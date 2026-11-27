@@ -1816,8 +1816,12 @@ fn child_uri(uri: &Uri, name: &EntryName) -> Result<Uri, hics_fm_core::UriError>
 }
 
 fn make_row(uri: &Uri, entry: &DirEntry) -> Result<qobject::UiRow, hics_fm_core::UriError> {
+    // REQ-I18N-025: a displayed name is isolated (FSI…PDI) so its digits cannot jump
+    // against a right-to-left layout. The `uri` stays raw: it is the identity used for
+    // every operation, and isolation characters must never reach it (REQ-I18N-028).
+    let display = entry.name.display_one_line();
     Ok(qobject::UiRow {
-        name: entry.name.display_one_line().into_owned(),
+        name: hics_fm_core::isolate_name(&display),
         uri: child_uri(uri, &entry.name)?.to_string(),
         directory: entry.kind == EntryKind::Directory,
         id: entry.id.0,

@@ -14,6 +14,12 @@ ApplicationWindow {
     minimumWidth: 640
     minimumHeight: 480
     title: qsTr("Дед Пихто — Файлы")
+    // REQ-I18N-024: the whole layout mirrors for a right-to-left UI. Icons, numbers,
+    // paths and shortcuts explicitly opt out where the spec says so (§4.6); everything
+    // else inherits the mirrored order.
+    LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
+    LayoutMirroring.childrenInherit: true
+    readonly property bool mirrored: LayoutMirroring.enabled
     color: Theme.surface
     background: Rectangle { color: Theme.surface }
     font.family: Theme.fontFamily
@@ -189,6 +195,13 @@ ApplicationWindow {
                 TextField {
                     id: address
                     objectName: "addressField"
+                    // REQ-I18N-026: a path keeps its left-to-right segment order even in
+                    // a mirrored layout, and its text is isolated so a right-to-left
+                    // segment cannot reorder the whole string.
+                    LayoutMirroring.enabled: false
+                    LayoutMirroring.childrenInherit: false
+                    horizontalAlignment: TextInput.AlignLeft
+                    // REQ-I18N-026: isolate the path so its segments stay in LTR order.
                     Layout.minimumWidth: 140
                     Layout.fillWidth: true
                     text: folder.location

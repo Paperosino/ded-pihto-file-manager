@@ -2,7 +2,9 @@
 #![forbid(unsafe_code)]
 #![deny(rustdoc::broken_intra_doc_links)]
 
+mod bidi;
 mod clipboard;
+pub use bidi::{contains_bidi_controls, forbidden_bidi_characters, isolate_name, isolate_path, strip_isolates};
 pub use clipboard::{
     ClipboardEffect, EncodedFileClipboard, FILE_CLIPBOARD_BYTES, FILE_CLIPBOARD_ITEMS,
     FileClipboard, FileClipboardError, FileClipboardOffer, parse_file_clipboard,

@@ -192,7 +192,12 @@ Dialog {
             Rectangle {
                 Layout.fillWidth: true; height: 4; radius: 2; color: Theme.surfaceContainer
                 visible: job.busy
-                Rectangle { height: parent.height; radius: 2; color: Theme.primary; width: parent.width * (dialog.report.phase === 1 ? (dialog.report.checkedSources || 0) : dialog.report.processed) / Math.max(1, dialog.report.total) }
+                Rectangle { height: parent.height; radius: 2; color: Theme.primary; width: parent.width * (dialog.report.phase === 1 ? (dialog.report.checkedSources || 0) : dialog.report.processed) / Math.max(1, dialog.report.total)
+                    // REQ-I18N-027: in a right-to-left layout the fill starts at the
+                    // right edge; the width always describes progress from the start.
+                    LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
+                    anchors.right: Qt.application.layoutDirection === Qt.RightToLeft ? parent.right : undefined
+                }
             }
             Label { objectName: "copyPreflightProgress"; Layout.fillWidth: true; visible: job.busy && dialog.report.phase === 1; text: qsTr("Sources checked: %1 of %2").arg(dialog.report.checkedSources || 0).arg(dialog.report.total); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
             Label { Layout.fillWidth: true; visible: dialog.report.phase > 0 && dialog.report.phase !== 1 && dialog.report.phase !== 6; text: qsTr("Processed %1 of %2 · Copied %3 · Errors %4 · Warnings %5 · %6 bytes").arg(dialog.report.processed).arg(dialog.report.total).arg(dialog.report.copied).arg(dialog.report.failed).arg(dialog.report.warnings).arg(dialog.report.bytes); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }

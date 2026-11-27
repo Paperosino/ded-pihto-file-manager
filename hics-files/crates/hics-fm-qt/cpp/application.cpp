@@ -146,6 +146,10 @@ void install_translations(QQmlApplicationEngine& engine) {
 } // namespace
 
 void load_ui(QQmlApplicationEngine& engine) {
+    // REQ-I18N-024: the layout direction follows the application locale (Qt's default),
+    // and the probe can force right-to-left so mirroring is testable on any machine.
+    if (qEnvironmentVariableIntValue("HICS_FM_FORCE_RTL") == 1)
+        QGuiApplication::setLayoutDirection(Qt::RightToLeft);
     register_blob_types();
     install_translations(engine);
     engine.rootContext()->setContextProperty("fileClipboardReader", new WaylandClipboardReader(&engine));
@@ -1202,6 +1206,35 @@ void SmokeProbe::check() {
         }
         return;
     }
+    // RTL proof (REQ-I18N-024/026/027): the layout mirrors, and the path field keeps its
+    // left-to-right segment order.
+    if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_RTL") && !m_rtlChecked) {
+        auto* window = qobject_cast<QQuickWindow*>(root);
+        auto* address = root->findChild<QQuickItem*>("addressField");
+        if (!window || !address) { QCoreApplication::exit(531); return; }
+        const bool appRtl = QGuiApplication::layoutDirection() == Qt::RightToLeft;
+        const bool windowMirrored = window->property("mirrored").toBool();
+        const bool addressMirrored = address->property("LayoutMirroring")
+                                         .value<QObject*>()
+                                     && address->property("LayoutMirroring").value<QObject*>()
+                                            ->property("enabled")
+                                            .toBool();
+        std::fprintf(stderr, "RTL: app=%d window=%d address=%d\n", static_cast<int>(appRtl),
+            static_cast<int>(windowMirrored), static_cast<int>(addressMirrored));
+        if (!appRtl || !windowMirrored) {
+            qWarning() << "RTL probe: the layout did not mirror";
+            QCoreApplication::exit(532);
+            return;
+        }
+        if (addressMirrored) {
+            qWarning() << "RTL probe: the path field must stay left-to-right";
+            QCoreApplication::exit(533);
+            return;
+        }
+        std::fprintf(stderr, "PASS: RTL layout mirrored, path stays LTR\n");
+        m_rtlChecked = true;
+    }
+
     // Translation proof (REQ-I18N-001/006): the UI must render in the language the
     // catalog was loaded for, not fall back to English or an empty string.
     if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_LANGUAGE") && !m_languageChecked) {
@@ -3310,7 +3343,8 @@ int run_gui_test(QQmlApplicationEngine& engine, const QString& output, int expec
     // Long multi-step flows (trash panel) need more headroom than a single capture.
     const bool long_flow = qEnvironmentVariableIntValue("HICS_FM_SMOKE_TRASH") == 1
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_MOVE") == 1
-        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_LANGUAGE");
+        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_LANGUAGE")
+        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_RTL");
     const int budget = long_flow ? 45000 : 10000;
     QTimer::singleShot(budget, &probe, &SmokeProbe::timed_out);
     return QCoreApplication::exec();

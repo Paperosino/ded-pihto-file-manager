@@ -22,9 +22,16 @@ Rectangle {
         anchors.leftMargin: Theme.medium
         anchors.rightMargin: Theme.medium
         spacing: Theme.medium
+        // A row always reads icon → name → type, in that order, whichever way the
+        // application layout runs: mirroring the row would put the type label between the
+        // icon and the name it belongs to. The chrome above (toolbar, breadcrumb) still
+        // mirrors through HicsFileManager (REQ-I18N-024).
+        LayoutMirroring.enabled: false
+        LayoutMirroring.childrenInherit: false
         MaterialIcon { symbol: row.isDirectory ? "folder" : "draft"; color: Theme.primary; font.pixelSize: Math.min(24, row.controller.rowHeight - 6) }
         Label { text: row.name; textFormat: Text.PlainText; color: Theme.mOnSurface; elide: Text.ElideMiddle; Layout.fillWidth: true }
-        Label { text: row.isDirectory ? qsTr("Folder") : qsTr("File"); color: Theme.mOnSurfaceVariant }
+        // Numbers and short type words never mirror (§4.6), so the column stays put.
+        Label { text: row.isDirectory ? qsTr("Folder") : qsTr("File"); color: Theme.mOnSurfaceVariant; LayoutMirroring.enabled: false }
     }
     ColumnLayout {
         visible: row.controller.icons
