@@ -1,5 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!DOCTYPE TS>
+<?xml version='1.0' encoding='utf-8'?>
 <TS version="2.1" language="en_US" sourcelanguage="en_US">
 <context>
     <name>CopyDialog</name>
@@ -164,8 +163,8 @@
         <translation>Preparation rate: %1</translation>
     </message>
     <message>
-        <source>The estimate covers preparing the current file&apos;s data, including sparse areas. Verification, metadata and committing the result may take additional time.</source>
-        <translation>The estimate covers preparing the current file&apos;s data, including sparse areas. Verification, metadata and committing the result may take additional time.</translation>
+        <source>The estimate covers preparing the current file's data, including sparse areas. Verification, metadata and committing the result may take additional time.</source>
+        <translation>The estimate covers preparing the current file's data, including sparse areas. Verification, metadata and committing the result may take additional time.</translation>
     </message>
     <message>
         <source>Data estimate: %1 bytes · Available to you: %2 bytes</source>
@@ -295,8 +294,8 @@
         <translation>The last available report. It stays available after the dialog closes until the next job finishes. A saved report can be loaded from the operation journal after a restart.</translation>
     </message>
     <message>
-        <source>The JSON report contains every result, full failure reasons and exact URIs, including names that do not fit the preview list. Saving replaces only the app&apos;s previously exported report.</source>
-        <translation>The JSON report contains every result, full failure reasons and exact URIs, including names that do not fit the preview list. Saving replaces only the app&apos;s previously exported report.</translation>
+        <source>The JSON report contains every result, full failure reasons and exact URIs, including names that do not fit the preview list. Saving replaces only the app's previously exported report.</source>
+        <translation>The JSON report contains every result, full failure reasons and exact URIs, including names that do not fit the preview list. Saving replaces only the app's previously exported report.</translation>
     </message>
     <message>
         <source>Problems</source>
@@ -405,12 +404,12 @@
         <translation>Icon size: %1 px</translation>
     </message>
     <message>
-        <source>Input: &quot;%1%2&quot;</source>
-        <translation>Input: &quot;%1%2&quot;</translation>
+        <source>Input: "%1%2"</source>
+        <translation>Input: "%1%2"</translation>
     </message>
     <message>
-        <source>Prefix: &quot;%1&quot; → %2</source>
-        <translation>Prefix: &quot;%1&quot; → %2</translation>
+        <source>Prefix: "%1" → %2</source>
+        <translation>Prefix: "%1" → %2</translation>
     </message>
     <message>
         <source>Search…</source>
@@ -734,10 +733,8 @@
         <translation>Discard folder creation</translation>
     </message>
     <message>
-        <source>Byte name: <byte value="x0"/>HH — one byte, 
- — newline, \ — backslash. Escape sequences keep the original bytes.</source>
-        <translation>Byte name: <byte value="x0"/>HH — one byte, 
- — newline, \ — backslash. Escape sequences keep the original bytes.</translation>
+        <source>Byte name: &lt;byte value="x0"/&gt;HH — one byte, \n — newline, \\ — backslash. Escape sequences keep the original bytes.</source>
+        <translation>Byte name: &lt;byte value="x0"/&gt;HH — one byte, \n — newline, \\ — backslash. Escape sequences keep the original bytes.</translation>
     </message>
     <message>
         <source>Renaming…</source>
@@ -854,8 +851,8 @@
         <translation>Modified</translation>
     </message>
     <message>
-        <source>These are the link&apos;s own properties, not its target&apos;s.</source>
-        <translation>These are the link&apos;s own properties, not its target&apos;s.</translation>
+        <source>These are the link's own properties, not its target's.</source>
+        <translation>These are the link's own properties, not its target's.</translation>
     </message>
     <message>
         <source>Close</source>
@@ -988,8 +985,8 @@
         <translation>Choose an application</translation>
     </message>
     <message>
-        <source>The file &quot;%1&quot; may contain commands. Open it in an application you trust.</source>
-        <translation>The file &quot;%1&quot; may contain commands. Open it in an application you trust.</translation>
+        <source>The file "%1" may contain commands. Open it in an application you trust.</source>
+        <translation>The file "%1" may contain commands. Open it in an application you trust.</translation>
     </message>
     <message>
         <source>Cancel</source>
@@ -1055,20 +1052,130 @@
         <translation>Clear</translation>
     </message>
     <message>
-        <source>Delete &quot;%1&quot; permanently? It cannot be restored.</source>
-        <translation>Delete &quot;%1&quot; permanently? It cannot be restored.</translation>
+        <source>Delete "%1" permanently? It cannot be restored.</source>
+        <translation>Delete "%1" permanently? It cannot be restored.</translation>
     </message>
     <message>
         <source>Delete forever</source>
         <translation>Delete forever</translation>
     </message>
     <message>
-        <source>&quot;%1&quot; already exists. Restore under a different name?</source>
-        <translation>&quot;%1&quot; already exists. Restore under a different name?</translation>
+        <source>"%1" already exists. Restore under a different name?</source>
+        <translation>"%1" already exists. Restore under a different name?</translation>
     </message>
     <message>
         <source>Under a new name</source>
         <translation>Under a new name</translation>
+    </message>
+</context>
+<context>
+    <name>hics</name>
+    <message>
+        <source>Invalid byte name. Use \xHH, \n, \r, \t, \u{HEX} or \\. A name cannot contain / or NUL.</source>
+        <translation>Invalid byte name. Use \xHH, \n, \r, \t, \u{HEX} or \\. A name cannot contain / or NUL.</translation>
+    </message>
+    <message>
+        <source>The source object has no verified identity. Cancel, refresh the folder (F5) and select the object again.</source>
+        <translation>The source object has no verified identity. Cancel, refresh the folder (F5) and select the object again.</translation>
+    </message>
+    <message>
+        <source>Remove bidirectional control characters from the new name. Ordinary Arabic and Hebrew letters are allowed.</source>
+        <translation>Remove bidirectional control characters from the new name. Ordinary Arabic and Hebrew letters are allowed.</translation>
+    </message>
+    <message>
+        <source>The file service is not running. Restart the application.</source>
+        <translation>The file service is not running. Restart the application.</translation>
+    </message>
+    <message>
+        <source>The home folder setting must be an absolute path.</source>
+        <translation>The home folder setting must be an absolute path.</translation>
+    </message>
+    <message>
+        <source>There is nothing to move to the trash.</source>
+        <translation>There is nothing to move to the trash.</translation>
+    </message>
+    <message>
+        <source>There is nothing to move.</source>
+        <translation>There is nothing to move.</translation>
+    </message>
+    <message>
+        <source>The destination folder is not valid.</source>
+        <translation>The destination folder is not valid.</translation>
+    </message>
+    <message>
+        <source>The search text is too long.</source>
+        <translation>The search text is too long.</translation>
+    </message>
+    <message>
+        <source>The folder is still loading. Try again in a moment.</source>
+        <translation>The folder is still loading. Try again in a moment.</translation>
+    </message>
+    <message>
+        <source>"%1" has left the folder since it was listed.</source>
+        <extracomment>%1 is the object's displayed name.</extracomment>
+        <translation>"%1" has left the folder since it was listed.</translation>
+    </message>
+    <message>
+        <source>An object with this name already exists in the destination: %1</source>
+        <extracomment>%1 is the object's name in the destination.</extracomment>
+        <translation>An object with this name already exists in the destination: %1</translation>
+    </message>
+    <message>
+        <source>The trash refused this object: %1</source>
+        <extracomment>%1 is the file name or path that was refused.</extracomment>
+        <translation>The trash refused this object: %1</translation>
+    </message>
+    <message>
+        <source>The operation was cancelled.</source>
+        <translation>The operation was cancelled.</translation>
+    </message>
+    <message>
+        <source>Folders can only be moved within one filesystem for now.</source>
+        <translation>Folders can only be moved within one filesystem for now.</translation>
+    </message>
+    <message>
+        <source>You do not have permission to move this object to the trash.</source>
+        <translation>You do not have permission to move this object to the trash.</translation>
+    </message>
+    <message>
+        <source>The object no longer exists.</source>
+        <translation>The object no longer exists.</translation>
+    </message>
+    <message>
+        <source>The filesystem is read-only.</source>
+        <translation>The filesystem is read-only.</translation>
+    </message>
+    <message>
+        <source>Another process is using this object.</source>
+        <translation>Another process is using this object.</translation>
+    </message>
+    <message>
+        <source>Access to the object or to the trash was denied.</source>
+        <translation>Access to the object or to the trash was denied.</translation>
+    </message>
+    <message>
+        <source>The trash is on another filesystem; moving it by copying is not supported yet.</source>
+        <translation>The trash is on another filesystem; moving it by copying is not supported yet.</translation>
+    </message>
+    <message>
+        <source>The move is incomplete: %1</source>
+        <extracomment>%1 is the backend's diagnostic detail.</extracomment>
+        <translation>The move is incomplete: %1</translation>
+    </message>
+    <message>
+        <source>The move was refused: %1</source>
+        <extracomment>%1 is the backend's diagnostic detail.</extracomment>
+        <translation>The move was refused: %1</translation>
+    </message>
+    <message>
+        <source>Unexpected state: %1</source>
+        <extracomment>%1 is an internal diagnostic detail, shown after the sentence.</extracomment>
+        <translation>Unexpected state: %1</translation>
+    </message>
+    <message>
+        <source>An unexpected problem occurred (%1). Please report it.</source>
+        <extracomment>%1 is the untranslated message code, kept for bug reports.</extracomment>
+        <translation>An unexpected problem occurred (%1). Please report it.</translation>
     </message>
 </context>
 </TS>

@@ -1,5 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!DOCTYPE TS>
+<?xml version='1.0' encoding='utf-8'?>
 <TS version="2.1" language="ru_RU" sourcelanguage="en_US">
 <context>
     <name>CopyDialog</name>
@@ -164,7 +163,7 @@
         <translation>Темп подготовки: %1</translation>
     </message>
     <message>
-        <source>The estimate covers preparing the current file&apos;s data, including sparse areas. Verification, metadata and committing the result may take additional time.</source>
+        <source>The estimate covers preparing the current file's data, including sparse areas. Verification, metadata and committing the result may take additional time.</source>
         <translation>Оценка относится к подготовке данных текущего файла, включая разреженные участки. Проверка, сохранение метаданных и фиксация результата могут занять дополнительное время.</translation>
     </message>
     <message>
@@ -295,7 +294,7 @@
         <translation>Последний доступный отчёт. Он остаётся доступен после закрытия диалога, до завершения следующего задания. Сохранённый отчёт можно загрузить через журнал операций после перезапуска.</translation>
     </message>
     <message>
-        <source>The JSON report contains every result, full failure reasons and exact URIs, including names that do not fit the preview list. Saving replaces only the app&apos;s previously exported report.</source>
+        <source>The JSON report contains every result, full failure reasons and exact URIs, including names that do not fit the preview list. Saving replaces only the app's previously exported report.</source>
         <translation>JSON-отчёт содержит все результаты, полные причины отказа и точные URI, включая имена, которые не помещаются в предварительный список. Сохранение заменяет только ранее экспортированный отчёт приложения.</translation>
     </message>
     <message>
@@ -405,11 +404,11 @@
         <translation>Размер значков: %1 px</translation>
     </message>
     <message>
-        <source>Input: &quot;%1%2&quot;</source>
+        <source>Input: "%1%2"</source>
         <translation>Ввод: «%1%2»</translation>
     </message>
     <message>
-        <source>Prefix: &quot;%1&quot; → %2</source>
+        <source>Prefix: "%1" → %2</source>
         <translation>Набор: «%1» → %2</translation>
     </message>
     <message>
@@ -734,10 +733,8 @@
         <translation>Отменить создание папки</translation>
     </message>
     <message>
-        <source>Byte name: <byte value="x0"/>HH — one byte, 
- — newline, \ — backslash. Escape sequences keep the original bytes.</source>
-        <translation>Байтовое имя: &lt;byte value="x0"/&gt;HH — один байт, 
- — перевод строки, \ — обратная косая черта. Escape-последовательности сохраняют исходные байты.</translation>
+        <source>Byte name: &lt;byte value="x0"/&gt;HH — one byte, \n — newline, \\ — backslash. Escape sequences keep the original bytes.</source>
+        <translation>Байтовое имя: &lt;byte value="x0"/&gt;HH — один байт, \n — перевод строки, \\ — обратная косая черта. Escape-последовательности сохраняют исходные байты.</translation>
     </message>
     <message>
         <source>Renaming…</source>
@@ -854,7 +851,7 @@
         <translation>Время изменения</translation>
     </message>
     <message>
-        <source>These are the link&apos;s own properties, not its target&apos;s.</source>
+        <source>These are the link's own properties, not its target's.</source>
         <translation>Показаны свойства самой ссылки, а не её цели.</translation>
     </message>
     <message>
@@ -988,7 +985,7 @@
         <translation>Выберите приложение</translation>
     </message>
     <message>
-        <source>The file &quot;%1&quot; may contain commands. Open it in an application you trust.</source>
+        <source>The file "%1" may contain commands. Open it in an application you trust.</source>
         <translation>Файл «%1» может содержать команды. Откройте его в приложении, которому доверяете.</translation>
     </message>
     <message>
@@ -1055,7 +1052,7 @@
         <translation>Очистить</translation>
     </message>
     <message>
-        <source>Delete &quot;%1&quot; permanently? It cannot be restored.</source>
+        <source>Delete "%1" permanently? It cannot be restored.</source>
         <translation>Удалить «%1» навсегда? Восстановить его будет нельзя.</translation>
     </message>
     <message>
@@ -1063,12 +1060,122 @@
         <translation>Удалить навсегда</translation>
     </message>
     <message>
-        <source>&quot;%1&quot; already exists. Restore under a different name?</source>
+        <source>"%1" already exists. Restore under a different name?</source>
         <translation>«%1» уже существует. Восстановить под другим именем?</translation>
     </message>
     <message>
         <source>Under a new name</source>
         <translation>Под новым именем</translation>
+    </message>
+</context>
+<context>
+    <name>hics</name>
+    <message>
+        <source>Invalid byte name. Use \xHH, \n, \r, \t, \u{HEX} or \\. A name cannot contain / or NUL.</source>
+        <translation>Некорректное байтовое имя. Используйте \xHH, \n, \r, \t, \u{HEX} или \\. Имя не может содержать / и NUL.</translation>
+    </message>
+    <message>
+        <source>The source object has no verified identity. Cancel, refresh the folder (F5) and select the object again.</source>
+        <translation>Нет проверенной идентичности исходного объекта. Отмените ввод, обновите каталог (F5) и выберите объект заново.</translation>
+    </message>
+    <message>
+        <source>Remove bidirectional control characters from the new name. Ordinary Arabic and Hebrew letters are allowed.</source>
+        <translation>Удалите управляющие символы направления письма из нового имени. Обычные арабские и еврейские буквы разрешены.</translation>
+    </message>
+    <message>
+        <source>The file service is not running. Restart the application.</source>
+        <translation>Служба файлов не запущена. Перезапустите приложение.</translation>
+    </message>
+    <message>
+        <source>The home folder setting must be an absolute path.</source>
+        <translation>Настройка домашней папки должна быть абсолютным путём.</translation>
+    </message>
+    <message>
+        <source>There is nothing to move to the trash.</source>
+        <translation>Нечего перемещать в корзину.</translation>
+    </message>
+    <message>
+        <source>There is nothing to move.</source>
+        <translation>Нечего перемещать.</translation>
+    </message>
+    <message>
+        <source>The destination folder is not valid.</source>
+        <translation>Некорректный каталог назначения.</translation>
+    </message>
+    <message>
+        <source>The search text is too long.</source>
+        <translation>Слишком длинный текст поиска.</translation>
+    </message>
+    <message>
+        <source>The folder is still loading. Try again in a moment.</source>
+        <translation>Каталог ещё загружается. Повторите через мгновение.</translation>
+    </message>
+    <message>
+        <source>"%1" has left the folder since it was listed.</source>
+        <extracomment>%1 is the object's displayed name.</extracomment>
+        <translation>«%1» больше нет в каталоге с момента показа.</translation>
+    </message>
+    <message>
+        <source>An object with this name already exists in the destination: %1</source>
+        <extracomment>%1 is the object's name in the destination.</extracomment>
+        <translation>Объект с таким именем уже есть в назначении: %1</translation>
+    </message>
+    <message>
+        <source>The trash refused this object: %1</source>
+        <extracomment>%1 is the file name or path that was refused.</extracomment>
+        <translation>Корзина отклонила объект: %1</translation>
+    </message>
+    <message>
+        <source>The operation was cancelled.</source>
+        <translation>Операция отменена.</translation>
+    </message>
+    <message>
+        <source>Folders can only be moved within one filesystem for now.</source>
+        <translation>Папки пока перемещаются только в пределах одной файловой системы.</translation>
+    </message>
+    <message>
+        <source>You do not have permission to move this object to the trash.</source>
+        <translation>Нет прав на перемещение этого объекта в корзину.</translation>
+    </message>
+    <message>
+        <source>The object no longer exists.</source>
+        <translation>Объект больше не существует.</translation>
+    </message>
+    <message>
+        <source>The filesystem is read-only.</source>
+        <translation>Файловая система доступна только для чтения.</translation>
+    </message>
+    <message>
+        <source>Another process is using this object.</source>
+        <translation>Объект занят другим процессом.</translation>
+    </message>
+    <message>
+        <source>Access to the object or to the trash was denied.</source>
+        <translation>Нет доступа к объекту или к корзине.</translation>
+    </message>
+    <message>
+        <source>The trash is on another filesystem; moving it by copying is not supported yet.</source>
+        <translation>Корзина находится на другой файловой системе; перенос через копирование пока не поддержан.</translation>
+    </message>
+    <message>
+        <source>The move is incomplete: %1</source>
+        <extracomment>%1 is the backend's diagnostic detail.</extracomment>
+        <translation>Перемещение неполное: %1</translation>
+    </message>
+    <message>
+        <source>The move was refused: %1</source>
+        <extracomment>%1 is the backend's diagnostic detail.</extracomment>
+        <translation>Перемещение отклонено: %1</translation>
+    </message>
+    <message>
+        <source>Unexpected state: %1</source>
+        <extracomment>%1 is an internal diagnostic detail, shown after the sentence.</extracomment>
+        <translation>Неожиданное состояние: %1</translation>
+    </message>
+    <message>
+        <source>An unexpected problem occurred (%1). Please report it.</source>
+        <extracomment>%1 is the untranslated message code, kept for bug reports.</extracomment>
+        <translation>Произошла непредвиденная ошибка (%1). Сообщите о ней.</translation>
     </message>
 </context>
 </TS>

@@ -56,6 +56,8 @@ fn qsb_executable() -> Result<std::path::PathBuf, Box<dyn std::error::Error>> {
 /// compiled inside it, so every blob file must be declared explicitly.
 fn track_blob_sources() {
     for file in [
+        "cpp/messages.cpp",
+        "cpp/messages.h",
         "cpp/blob_raster.cpp",
         "cpp/blob_raster.h",
         "cpp/blobs/blobgroup.cpp",
@@ -125,6 +127,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .file("cpp/clipboard_reader.cpp")
                 .file("cpp/clipboard_intent.cpp")
                 .file("cpp/search_text.cpp")
+                .file("cpp/messages.cpp")
                 .include("cpp/blobs")
                 .file("cpp/blobs/blobgroup.cpp")
                 .file("cpp/blobs/blobshape.cpp")

@@ -17,6 +17,7 @@
 #include "application.h"
 #include "gl_setup.h"
 #include "blob_raster.h"
+#include "messages.h"
 #include <QGuiApplication>
 #include "palette.h"
 #include "palette_roles.h"
@@ -1203,6 +1204,19 @@ void SmokeProbe::check() {
             return;
         }
         std::fprintf(stderr, "PASS: UI rendered in %s: %s\n", qPrintable(expected), qPrintable(text));
+        // The error catalog must produce sentences too, never a bare code (REQ-I18N-002).
+        const auto trashText = hics::hics_message(QStringLiteral("trash_permission"), QString());
+        const auto internalText =
+            hics::hics_message(QStringLiteral("internal_state"), QStringLiteral("probe"));
+        const bool codeLeaked = trashText.contains(QStringLiteral("trash_permission"))
+            || internalText.contains(QStringLiteral("internal_state"));
+        if (trashText.isEmpty() || internalText.isEmpty() || codeLeaked) {
+            qWarning() << "language probe: message catalog" << trashText << internalText;
+            QCoreApplication::exit(522);
+            return;
+        }
+        std::fprintf(stderr, "PASS: error catalog in %s: %s | %s\n", qPrintable(expected),
+            qPrintable(trashText), qPrintable(internalText));
         m_languageChecked = true;
         // Fall through to the normal smoke path so the run still captures a frame and
         // reports the standard PASS lines.

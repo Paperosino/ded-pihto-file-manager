@@ -30,6 +30,10 @@ mod qobject {
         include!("folder_model_shim.h");
         include!("application.h");
         include!("gl_setup.h");
+        include!("messages.h");
+        /// Translate a Rust-side message code through the Qt catalog
+        /// (context `Hics::Files::Errors`, REQ-I18N-002).
+        fn hics_message(code: &QString, arguments: &QString) -> QString;
         fn roots_ready(engine: &QQmlApplicationEngine) -> bool;
         fn load_ui(engine: Pin<&mut QQmlApplicationEngine>);
         /// Ask Qt for the desktop OpenGL profile required by the SDF membrane probe.
@@ -396,19 +400,20 @@ impl qobject::FolderModel {
             return;
         }
         let Some(target) = self.rust().rename_target.clone() else {
+            self.as_mut()
+                .set_creation_error(message(codes::FOLDER_MOVED_OUT, &[""]));
             return;
         };
         if self.rust().uri.as_ref() != Some(&target.parent) {
-            self.set_creation_error(QString::from(
-                "Каталог изменился. Отмените редактирование и выберите объект заново.",
-            ));
+            let name = target.name.display_one_line().into_owned();
+            self.set_creation_error(message(codes::FOLDER_MOVED_OUT, &[&name]));
             return;
         }
         let desired = if target.name.needs_escaped_edit() {
             match EntryName::from_escaped_text(&name.to_string()) {
                 Ok(name) => name,
                 Err(_) => {
-                    self.set_creation_error(QString::from("Некорректное байтовое имя. Используйте \\xHH, \\n, \\r, \\t, \\u{HEX} или \\\\. Имя не может содержать / и NUL."));
+                    self.set_creation_error(message(codes::INVALID_BYTE_NAME, &[]));
                     return;
                 },
             }
@@ -429,7 +434,7 @@ impl qobject::FolderModel {
             return;
         }
         let Some(identity) = target.identity else {
-            self.set_creation_error(QString::from("Нет проверенной идентичности исходного объекта. Отмените ввод, обновите каталог (F5) и выберите объект заново."));
+            self.set_creation_error(message(codes::MISSING_SOURCE_IDENTITY, &[]));
             return;
         };
         self.start_namespace_change(desired, Some((target.source, identity)));
@@ -456,7 +461,7 @@ impl qobject::FolderModel {
         source: Option<(Uri, hics_fm_vfs::LocalIdentity)>,
     ) {
         if name.contains_bidi_controls() {
-            self.set_creation_error(QString::from("Удалите управляющие символы направления письма из нового имени. Обычные арабские и еврейские буквы разрешены."));
+            self.set_creation_error(message(codes::BIDI_CONTROLS_IN_NAME, &[]));
             return;
         }
         let Some(parent) = self.rust().uri.clone() else {
@@ -478,11 +483,11 @@ impl qobject::FolderModel {
             },
         };
         let Some(runtime) = crate::RUNTIME.get() else {
-            self.set_creation_error(QString::from("Runtime not initialized"));
+            self.set_creation_error(message(codes::RUNTIME_UNAVAILABLE, &[]));
             return;
         };
         let Some(serial) = self.rust().creation_serial.checked_add(1) else {
-            self.set_creation_error(QString::from("Creation serial exhausted"));
+            self.set_creation_error(internal_state("creation_serial_exhausted"));
             return;
         };
         let mut context = OpContext::new(DirGeneration(self.rust().generation));
@@ -585,7 +590,7 @@ impl qobject::FolderModel {
             Some(uri) => self.start_listing(uri),
             None => self
                 .as_mut()
-                .set_error(QString::from("HOME must contain an absolute directory path")),
+                .set_error(message(codes::HOME_NOT_ABSOLUTE, &[])),
         }
     }
     pub fn go_up(self: Pin<&mut Self>) {
@@ -700,15 +705,15 @@ impl qobject::FolderModel {
             paths.push(path);
         }
         if paths.is_empty() {
-            self.as_mut().set_trash_error(QString::from("Нечего перемещать в корзину."));
+            self.as_mut().set_trash_error(message(codes::NOTHING_TO_TRASH, &[]));
             return;
         }
         let Some(runtime) = crate::RUNTIME.get() else {
-            self.as_mut().set_trash_error(QString::from("Runtime not initialized"));
+            self.as_mut().set_trash_error(message(codes::RUNTIME_UNAVAILABLE, &[]));
             return;
         };
         let Some(serial) = self.rust().trash_serial.checked_add(1) else {
-            self.as_mut().set_trash_error(QString::from("Trash serial exhausted"));
+            self.as_mut().set_trash_error(internal_state("trash_serial_exhausted"));
             return;
         };
         let cancellation = CancellationToken::new();
@@ -804,11 +809,11 @@ impl qobject::FolderModel {
             return;
         }
         let Some(runtime) = crate::RUNTIME.get() else {
-            self.as_mut().set_trash_error(QString::from("Runtime not initialized"));
+            self.as_mut().set_trash_error(message(codes::RUNTIME_UNAVAILABLE, &[]));
             return;
         };
         let Some(serial) = self.rust().trash_serial.checked_add(1) else {
-            self.as_mut().set_trash_error(QString::from("Trash serial exhausted"));
+            self.as_mut().set_trash_error(internal_state("trash_serial_exhausted"));
             return;
         };
         let cancellation = CancellationToken::new();
@@ -867,6 +872,8 @@ impl qobject::FolderModel {
     /// trash flow uses, because both are "objects leave this folder" operations.
     pub fn move_selection_to(mut self: Pin<&mut Self>, destination: &QString) {
         if self.rust().trashing || self.rust().busy {
+            // Say why nothing happened instead of silently ignoring the request.
+            self.as_mut().set_trash_error(message(codes::DIRECTORY_BUSY, &[]));
             return;
         }
         let destination_text = destination.to_string();
@@ -876,7 +883,7 @@ impl qobject::FolderModel {
             Uri::from_absolute_bytes(destination_text.as_bytes())
         };
         let Ok(destination_uri) = parsed else {
-            self.as_mut().set_trash_error(QString::from("Некорректный каталог назначения."));
+            self.as_mut().set_trash_error(message(codes::INVALID_DESTINATION, &[]));
             return;
         };
         let Some(parent) = self.rust().uri.clone() else {
@@ -892,15 +899,15 @@ impl qobject::FolderModel {
             targets.push((source, target));
         }
         if targets.is_empty() {
-            self.as_mut().set_trash_error(QString::from("Нечего перемещать."));
+            self.as_mut().set_trash_error(message(codes::NOTHING_TO_MOVE, &[]));
             return;
         }
         let Some(runtime) = crate::RUNTIME.get() else {
-            self.as_mut().set_trash_error(QString::from("Runtime not initialized"));
+            self.as_mut().set_trash_error(message(codes::RUNTIME_UNAVAILABLE, &[]));
             return;
         };
         let Some(serial) = self.rust().trash_serial.checked_add(1) else {
-            self.as_mut().set_trash_error(QString::from("Move serial exhausted"));
+            self.as_mut().set_trash_error(internal_state("move_serial_exhausted"));
             return;
         };
         let cancellation = CancellationToken::new();
@@ -918,14 +925,13 @@ impl qobject::FolderModel {
             let mut failures: Vec<String> = Vec::new();
             for (source, target) in targets {
                 if cancellation.is_cancelled() {
-                    failures.push(String::from("Перемещение отменено"));
+                    failures.push(message(codes::OPERATION_CANCELLED, &[]).to_string());
                     break;
                 }
                 // No-clobber pre-check; the backend still refuses atomically on a race.
                 let target_path = local_path_of(&target);
                 if target_path.as_ref().is_some_and(|path| path.symlink_metadata().is_ok()) {
-                    failures
-                        .push(format!("{}: объект с таким именем уже есть в назначении", source));
+                    failures.push(message(codes::DESTINATION_EXISTS, &[&source.to_string()]).to_string());
                     continue;
                 }
                 let context = OpContext::new(DirGeneration(generation));
@@ -1127,7 +1133,7 @@ impl qobject::FolderModel {
         }
         if text.len() > 16 * 1024 {
             self.as_mut().clear_type_ahead();
-            self.set_type_ahead_error(QString::from("Search text exceeds 16 KiB"));
+            self.set_type_ahead_error(message(codes::SEARCH_TEXT_TOO_LONG, &[]));
             return;
         }
         let Some(serial) = self.rust().type_ahead_serial.checked_add(1) else {
@@ -1148,7 +1154,7 @@ impl qobject::FolderModel {
     }
     fn launch_type_ahead(mut self: Pin<&mut Self>, request: TypeAheadRequest) {
         let Some(runtime) = crate::RUNTIME.get() else {
-            self.set_type_ahead_error(QString::from("Runtime not initialized"));
+            self.set_type_ahead_error(message(codes::RUNTIME_UNAVAILABLE, &[]));
             return;
         };
         let entries = Arc::clone(&self.rust().entries);
@@ -1249,7 +1255,7 @@ impl qobject::FolderModel {
             return;
         }
         let Some(runtime) = crate::RUNTIME.get() else {
-            self.set_error(QString::from("Runtime not initialized"));
+            self.set_error(message(codes::RUNTIME_UNAVAILABLE, &[]));
             return;
         };
         let uri = self.rust().uri.clone();
@@ -1335,7 +1341,7 @@ impl qobject::FolderModel {
                         } else {
                             model.as_mut().rust_mut().row_by_id = old_map;
                             model.as_mut().rust_mut().visible = old_visible;
-                            model.as_mut().set_error(QString::from("Invalid sort projection"));
+                            model.as_mut().set_error(internal_state("sort_projection"));
                         }
                     },
                     Ok(Some((_, Err(error), _))) => {
@@ -1462,7 +1468,7 @@ impl qobject::FolderModel {
         if !applied {
             self.as_mut().rust_mut().row_by_id = old_map;
             self.as_mut().rust_mut().visible = old_visible;
-            self.as_mut().set_error(QString::from("Invalid visibility projection patch"));
+            self.as_mut().set_error(internal_state("visibility_projection_patch"));
             let pending = self.as_mut().rust_mut().pending_navigation.take();
             if let Some(uri) = pending {
                 self.start_listing(uri);
@@ -1491,14 +1497,14 @@ impl qobject::FolderModel {
             return;
         }
         let Some(runtime) = crate::RUNTIME.get() else {
-            self.set_error(QString::from("Runtime not initialized"));
+            self.set_error(message(codes::RUNTIME_UNAVAILABLE, &[]));
             return;
         };
         self.rust().sort_cancellation.cancel();
         self.as_mut().set_sorting(false);
         self.rust().cancellation.cancel();
         let Some(generation) = self.rust().generation.checked_add(1) else {
-            self.set_error(QString::from("Directory generation exhausted"));
+            self.set_error(internal_state("directory_generation_exhausted"));
             return;
         };
         self.as_mut().rust_mut().history.visit(uri.clone());
@@ -1575,7 +1581,7 @@ impl qobject::FolderModel {
                                         entries.extend(batch);
                                         model.as_mut().append_rows(&projected);
                                     } else {
-                                        model.as_mut().set_error(QString::from("Directory snapshot is unexpectedly shared while loading"));
+                                        model.as_mut().set_error(internal_state("directory_snapshot_shared"));
                                         model.as_mut().set_busy(false);
                                     }
                                 }
@@ -1758,36 +1764,44 @@ fn delete_entry_in(parent: &Path, name: &std::ffi::CStr) -> std::io::Result<()> 
 }
 
 /// Human-readable reason for a failed move (REQ-OPS-041/043).
-fn describe_move_error(error: &VfsError) -> String {
+fn describe_move_error(error: &VfsError) -> QString {
     match error {
         VfsError::Unsupported { op, .. } if *op == "move directory across filesystems" => {
-            "Папки пока перемещаются только в пределах одной файловой системы.".to_owned()
+            message(codes::MOVE_DIRECTORY_ACROSS_FILESYSTEMS, &[])
         },
-        VfsError::Published { source, .. } => source.to_string(),
-        VfsError::InvalidInput(message) => message.clone(),
+        VfsError::Published { source, .. } => message(codes::MOVE_PARTIAL, &[&source.to_string()]),
+        VfsError::InvalidInput(_) => message(codes::MOVE_REFUSED, &[error_message(error)]),
         other => describe_trash_error(other),
     }
 }
 
-/// Human-readable reason for a failed trash attempt (REQ-OPS-063).
-fn describe_trash_error(error: &VfsError) -> String {
+/// Localized reason for a failed trash attempt (REQ-OPS-063, REQ-I18N-002).
+///
+/// The backend returns a structured error; the sentence is chosen by code and translated
+/// in the Qt catalog, so no display text lives in Rust.
+fn describe_trash_error(error: &VfsError) -> QString {
     match error {
-        VfsError::PermissionDenied { .. } => {
-            "Нет прав на перемещение этого объекта в корзину.".to_owned()
-        },
-        VfsError::NotFound { .. } => "Объект больше не существует.".to_owned(),
-        VfsError::InvalidInput(message) => message.clone(),
+        VfsError::PermissionDenied { .. } => message(codes::TRASH_PERMISSION, &[]),
+        VfsError::NotFound { .. } => message(codes::TRASH_MISSING, &[]),
+        VfsError::InvalidInput(_) => message(codes::TRASH_REFUSED, &[error_message(error)]),
         VfsError::Io { source, .. } => match source.raw_os_error() {
-            Some(libc::EROFS) => "Файловая система доступна только для чтения.".to_owned(),
-            Some(libc::EBUSY) => "Объект занят другим процессом.".to_owned(),
-            Some(libc::EACCES) => "Нет доступа к объекту или к корзине.".to_owned(),
-            Some(libc::EXDEV) => {
-                "Корзина находится на другой файловой системе; перенос через копирование пока не поддержан."
-                    .to_owned()
-            },
-            _ => source.to_string(),
+            Some(libc::EROFS) => message(codes::TRASH_READ_ONLY, &[]),
+            Some(libc::EBUSY) => message(codes::TRASH_BUSY, &[]),
+            Some(libc::EACCES) => message(codes::TRASH_NO_ACCESS, &[]),
+            Some(libc::EXDEV) => message(codes::TRASH_OTHER_FILESYSTEM, &[]),
+            _ => message(codes::TRASH_REFUSED, &[&source.to_string()]),
         },
-        other => other.to_string(),
+        other => message(codes::TRASH_REFUSED, &[&other.to_string()]),
+    }
+}
+
+/// The backend's own detail for an error, used as a parameter, never as UI text.
+fn error_message(error: &VfsError) -> &str {
+    match error {
+        VfsError::InvalidInput(message) => message,
+        VfsError::Unsupported { op, .. } => op,
+        // Other variants carry no message of their own; they are described by code.
+        _ => "",
     }
 }
 
@@ -1913,4 +1927,47 @@ mod location_tests {
         assert_eq!(location_text(&normal), "/Новая папка/100%");
         Ok(())
     }
+}
+
+/// Stable message codes reported to the Qt layer.
+///
+/// The Rust side never carries display text (REQ-I18N-002): a code plus positional
+/// parameters goes to `hics_message`, which produces the localized sentence from the
+/// catalog context `Hics::Files::Errors`.
+pub(crate) mod codes {
+    pub(crate) const INVALID_BYTE_NAME: &str = "invalid_byte_name";
+    pub(crate) const MISSING_SOURCE_IDENTITY: &str = "missing_source_identity";
+    pub(crate) const BIDI_CONTROLS_IN_NAME: &str = "bidi_controls_in_name";
+    pub(crate) const RUNTIME_UNAVAILABLE: &str = "runtime_unavailable";
+    pub(crate) const HOME_NOT_ABSOLUTE: &str = "home_not_absolute";
+    pub(crate) const NOTHING_TO_TRASH: &str = "nothing_to_trash";
+    pub(crate) const NOTHING_TO_MOVE: &str = "nothing_to_move";
+    pub(crate) const INVALID_DESTINATION: &str = "invalid_destination";
+    pub(crate) const SEARCH_TEXT_TOO_LONG: &str = "search_text_too_long";
+    pub(crate) const DIRECTORY_BUSY: &str = "directory_busy";
+    pub(crate) const FOLDER_MOVED_OUT: &str = "folder_moved_out";
+    pub(crate) const DESTINATION_EXISTS: &str = "destination_exists";
+    pub(crate) const TRASH_REFUSED: &str = "trash_refused";
+    pub(crate) const OPERATION_CANCELLED: &str = "operation_cancelled";
+    pub(crate) const MOVE_DIRECTORY_ACROSS_FILESYSTEMS: &str = "move_directory_across_filesystems";
+    pub(crate) const TRASH_PERMISSION: &str = "trash_permission";
+    pub(crate) const TRASH_MISSING: &str = "trash_missing";
+    pub(crate) const TRASH_READ_ONLY: &str = "trash_read_only";
+    pub(crate) const TRASH_BUSY: &str = "trash_busy";
+    pub(crate) const TRASH_NO_ACCESS: &str = "trash_no_access";
+    pub(crate) const TRASH_OTHER_FILESYSTEM: &str = "trash_other_filesystem";
+    pub(crate) const MOVE_PARTIAL: &str = "move_partial";
+    pub(crate) const MOVE_REFUSED: &str = "move_refused";
+    pub(crate) const INTERNAL_STATE: &str = "internal_state";
+}
+
+/// Localized text for a message code, with optional positional parameters.
+pub(crate) fn message(code: &str, arguments: &[&str]) -> QString {
+    let joined = arguments.join("\u{1f}");
+    qobject::hics_message(&QString::from(code), &QString::from(&joined))
+}
+
+/// Localized text for an internal diagnostic, shown after a generic sentence.
+pub(crate) fn internal_state(key: &str) -> QString {
+    message(codes::INTERNAL_STATE, &[key])
 }
