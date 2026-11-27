@@ -5,3 +5,5 @@ hics-files/build/
 *.qmlc
 __pycache__/
 *.pyc
+# Subagent scratch trees (never committed: they are copies of the workspace).
+.backend-local-sandbox/
