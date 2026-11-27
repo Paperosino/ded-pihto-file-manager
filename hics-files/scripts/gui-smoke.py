@@ -41,6 +41,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
     (home / "file2.txt").write_text("second file")
     (home / "file10.txt").write_text("#!/bin/sh\n")
     blob_probe = os.environ.get("HICS_FM_SMOKE_BLOB") == "1"
+    trash_probe = os.environ.get("HICS_FM_SMOKE_TRASH") == "1"
     report_probe = os.environ.get("HICS_FM_SMOKE_COPY_REPORT") == "1"
     if report_probe and os.environ.get("HICS_FM_SMOKE_COPY_JOB") != "1":
         raise SystemExit("copy report probe requires a real COPY_JOB fixture")
@@ -438,7 +439,23 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         print("PASS: stable refresh/cursor/selection/scroll, failure snapshot/recovery and own-copy automatic refresh without reset")
         if watch_probe:
             print("PASS: external namespace/replacement and moved-directory detection via " + ("real polling fallback" if poll_probe else "real inotify") + ", without F5; automatic recovery after return")
-    print(f"PASS: actual QML root, {int(environment['HICS_FM_EXPECTED_ROWS']) + int(refresh_probe)} directory rows, frame saved to {output}")
+    removed = 2 if trash_probe else 0
+    # The trash probe must leave the freedesktop trash exactly as the flow describes:
+    # one file inside Trash/files with a matching .trashinfo, and nothing else removed.
+    if trash_probe:
+        state = home / "state"
+        trash_root = Path(environment.get("XDG_DATA_HOME", str(private / "data"))) / "Trash"
+        files = sorted(p.name for p in (trash_root / "files").iterdir()) if (trash_root / "files").is_dir() else []
+        infos = sorted(p.name for p in (trash_root / "info").iterdir()) if (trash_root / "info").is_dir() else []
+        assert files == ["file2.txt"], f"trash content must be the trashed file, got {files}"
+        assert infos == ["file2.txt.trashinfo"], f"trashinfo must keep the object name, got {infos}"
+        body = (trash_root / "info" / "file2.txt.trashinfo").read_text()
+        assert body.startswith("[Trash Info]\n"), body
+        assert f"Path={home}/file2.txt" in body, body
+        assert not (home / "file2.txt").exists(), "trashed file must no longer be in the fixture home"
+        assert not (home / "file10.txt").exists(), "permanently deleted file must be gone"
+        assert (home / folder_name).is_dir(), "the folder must be untouched"
+    print(f"PASS: actual QML root, {int(environment['HICS_FM_EXPECTED_ROWS']) + int(refresh_probe) - removed} directory rows, frame saved to {output}")
     if copy_guard_probe:
         assert (home / "file2.txt").read_bytes() == b"second file"
         assert not (home / "copy-guard-original.saved").exists()

@@ -153,6 +153,8 @@ FocusScope {
     property int viewGeneration: 0
     signal modeReady()
     signal activationRequested(int row)
+    /// Shift+Delete: permanent removal, always confirmed by the window.
+    signal permanentDeleteRequested()
     signal contextOpenRequested(int row, bool ask)
     signal propertiesRequested(int row)
     function activate(row) { activationRequested(row) }
@@ -192,6 +194,21 @@ FocusScope {
         MenuItem { objectName: "copyToAction"; text: qsTr("Копировать в…"); enabled: root.directoryModel.selectedCount > 0 && !root.directoryModel.busy; onTriggered: root.copyToRequested() }
         MenuItem { text: qsTr("Скопировать путь"); enabled: root.directoryModel.selectedCount > 0 && !root.directoryModel.busy; onTriggered: root.directoryModel.copySelectionText(false) }
         MenuItem { text: qsTr("Скопировать имя"); enabled: root.directoryModel.selectedCount > 0 && !root.directoryModel.busy; onTriggered: root.directoryModel.copySelectionText(true) }
+        MenuSeparator {}
+        MenuItem {
+            objectName: "trashAction"
+            text: qsTr("Переместить в корзину")
+            enabled: root.directoryModel.selectedCount > 0 && !root.directoryModel.busy && !root.directoryModel.trashing
+            onTriggered: root.directoryModel.trashSelection()
+        }
+        MenuItem {
+            objectName: "deletePermanentlyAction"
+            // Permanent removal is never the default action (REQ-OPS-062): it asks
+            // for explicit confirmation and lists the objects.
+            text: qsTr("Удалить безвозвратно…")
+            enabled: root.directoryModel.selectedCount > 0 && !root.directoryModel.busy && !root.directoryModel.trashing
+            onTriggered: root.permanentDeleteRequested()
+        }
         MenuSeparator {}
         MenuItem { text: qsTr("Выделить всё"); onTriggered: root.directoryModel.selectAll() }
         MenuItem { text: qsTr("Инвертировать выделение"); enabled: root.directoryModel.count > 0 && !root.directoryModel.busy; onTriggered: root.directoryModel.invertSelection() }
@@ -431,6 +448,16 @@ FocusScope {
                 if (event.modifiers & Qt.ControlModifier) directoryModel.anchorRange(currentIndex)
                 directoryModel.selectRow(currentIndex, (event.modifiers & Qt.ControlModifier) ? 1 : 2)
             }
+            break
+        case Qt.Key_Delete:
+            // Delete means "move to the trash" (REQ-OPS-060). Shift+Delete is
+            // permanent and therefore goes through an explicit confirmation dialog
+            // opened by the window; the view only reports the intent.
+            if (event.isAutoRepeat) { event.accepted = true; return }
+            if (typeInput.text.length || directoryModel.selectedCount === 0) return
+            clearTypeAhead()
+            if (event.modifiers & Qt.ShiftModifier) root.permanentDeleteRequested()
+            else directoryModel.trashSelection()
             break
         case Qt.Key_Escape:
             if (typeInput.text.length || typeInput.inputMethodComposing) { clearTypeAhead(); Qt.inputMethod.reset() }

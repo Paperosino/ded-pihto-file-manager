@@ -15,4 +15,5 @@ CopyReportDialog 1.0 CopyReportDialog.qml
 HicsBlob 1.0 HicsBlob.qml
 BlobPopup 1.0 BlobPopup.qml
 HicsMenu 1.0 HicsMenu.qml
+PermanentDeleteDialog 1.0 PermanentDeleteDialog.qml
 BlobMembraneFixture 1.0 BlobMembraneFixture.qml

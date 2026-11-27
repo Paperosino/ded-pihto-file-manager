@@ -3103,7 +3103,8 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "trash::trash is the only deletion path implemented so far (moves to the spec-compliant trash); permanent deletion is a separate explicit call (trash::purge) that is not bound to any default shortcut. UI wiring is the next slice."
+    "trash::trash is the only deletion path implemented so far (moves to the spec-compliant trash); permanent deletion is a separate explicit call (trash::purge) that is not bound to any default shortcut. UI wiring is the next slice.",
+    "FolderModel.trashSelection is bound to Delete in FileView and to the context menu action; the GUI probe HICS_FM_SMOKE_TRASH verifies the file lands in Trash/files with a matching trashinfo."
    ],
    "verification_evidence": []
   },
@@ -3123,8 +3124,10 @@
    "source": "docs/spec/07-file-operations.md",
    "line": 188,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
+   "status": "partial",
+   "implementation_evidence": [
+    "Permanent deletion is reachable only via Shift+Delete or the 'Удалить безвозвратно…' menu item, opens PermanentDeleteDialog with the object list and requires the explicit confirm button; the model refuses permanent removal of directories."
+   ],
    "verification_evidence": []
   },
   {
@@ -3134,7 +3137,8 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "trash.rs reports EACCES/ENOENT/EROFS per operation with the affected path; immutable-flag (FS_IMMUTABLE_FL) detection and the dedicated UI messages are not implemented yet."
+    "trash.rs reports EACCES/ENOENT/EROFS per operation with the affected path; immutable-flag (FS_IMMUTABLE_FL) detection and the dedicated UI messages are not implemented yet.",
+    "Trash failures map EACCES/EROFS/EBUSY/EXDEV/ENOENT to distinct Russian messages shown in the trash error banner; FS_IMMUTABLE_FL detection is still missing."
    ],
    "verification_evidence": []
   },
@@ -3145,7 +3149,8 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "trash::purge is a separate API from restore/trash; it is not reachable from the default Delete action. UI separation is pending."
+    "trash::purge is a separate API from restore/trash; it is not reachable from the default Delete action. UI separation is pending.",
+    "purge() exists as a separate API and the permanent-delete dialog is a distinct, error-coloured surface; an 'empty trash' action and panel are not wired yet."
    ],
    "verification_evidence": []
   },

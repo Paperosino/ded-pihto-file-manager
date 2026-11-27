@@ -68,6 +68,10 @@ mod qobject {
         #[qproperty(i32, selected_count, cxx_name = "selectedCount")]
         #[qproperty(bool, can_back, cxx_name = "canBack")]
         #[qproperty(bool, can_forward, cxx_name = "canForward")]
+        #[qproperty(bool, trashing, cxx_name = "trashing")]
+        #[qproperty(i32, trash_total, cxx_name = "trashTotal")]
+        #[qproperty(i32, trash_done, cxx_name = "trashDone")]
+        #[qproperty(QString, trash_error, cxx_name = "trashError")]
         type FolderModel = super::FolderModelRust;
         #[qinvokable]
         #[cxx_name = "prepareRename"]
@@ -78,6 +82,19 @@ mod qobject {
         #[qinvokable]
         #[cxx_name = "createDirectory"]
         fn create_directory(self: Pin<&mut FolderModel>, name: &QString);
+        /// Move the current selection to the freedesktop trash (REQ-OPS-060).
+        #[qinvokable]
+        #[cxx_name = "trashSelection"]
+        fn trash_selection(self: Pin<&mut FolderModel>);
+        /// Cancel a running trash job; already moved objects stay in the trash.
+        #[qinvokable]
+        #[cxx_name = "cancelTrash"]
+        fn cancel_trash(self: Pin<&mut FolderModel>);
+        /// Permanently delete the selection. Only reachable after explicit confirmation
+        /// (REQ-OPS-062); never bound to the plain Delete key.
+        #[qinvokable]
+        #[cxx_name = "deleteSelectionPermanently"]
+        fn delete_selection_permanently(self: Pin<&mut FolderModel>);
         #[qinvokable]
         #[cxx_name = "clearCreationError"]
         fn clear_creation_error(self: Pin<&mut FolderModel>);
@@ -116,6 +133,10 @@ mod qobject {
         #[qinvokable]
         #[cxx_name = "rowName"]
         fn row_name(self: &FolderModel, row: i32) -> QString;
+        /// Names of the selected rows in display order, for confirmation dialogs.
+        #[qinvokable]
+        #[cxx_name = "selectedNamesJson"]
+        fn selected_names_json(self: &FolderModel) -> QString;
         #[qinvokable]
         #[cxx_name = "goHome"]
         fn go_home(self: Pin<&mut FolderModel>);
@@ -298,6 +319,12 @@ pub struct FolderModelRust {
     row_by_id: BTreeMap<EntryId, i32>,
     can_back: bool,
     can_forward: bool,
+    trashing: bool,
+    trash_total: i32,
+    trash_done: i32,
+    trash_error: QString,
+    trash_serial: u64,
+    trash_cancellation: CancellationToken,
     history: NavigationHistory,
     generation: u64,
     cancellation: CancellationToken,
@@ -312,6 +339,7 @@ impl Drop for FolderModelRust {
         self.creation_cancellation.cancel();
         self.sort_cancellation.cancel();
         self.type_ahead_cancellation.cancel();
+        self.trash_cancellation.cancel();
     }
 }
 
@@ -637,6 +665,208 @@ impl qobject::FolderModel {
         }
         QString::from(&crate::copy_sources::encode(&sources).unwrap_or_default())
     }
+    /// Move every selected object to the freedesktop trash.
+    ///
+    /// This is the default Delete action (REQ-OPS-060): permanent removal is a separate
+    /// explicit command. The job runs on the Rust runtime and the blocking pool; the
+    /// folder is re-read only after all objects have been processed, so a partially
+    /// finished batch still shows an accurate directory.
+    pub fn trash_selection(mut self: Pin<&mut Self>) {
+        if self.rust().trashing || self.rust().busy {
+            return;
+        }
+        let Some(parent) = self.rust().uri.clone() else {
+            return;
+        };
+        let mut paths = Vec::new();
+        // Collect the ids first: building paths may need to report an error through `self`.
+        let selected: Vec<EntryId> = self.rust().selection.ids().collect();
+        for id in selected {
+            let Some(row) = self.rust().row_by_id.get(&id).copied() else { continue };
+            let Some(entry) = self.entry_at_row(row) else { continue };
+            let Ok(uri) = child_uri(&parent, &entry.name) else { continue };
+            let Some(path) = local_path_of(&uri) else {
+                self.as_mut().set_trash_error(QString::from(
+                    "Выбранный объект не является локальным файлом; корзина доступна только для локальных путей.",
+                ));
+                return;
+            };
+            paths.push(path);
+        }
+        if paths.is_empty() {
+            self.as_mut().set_trash_error(QString::from("Нечего перемещать в корзину."));
+            return;
+        }
+        let Some(runtime) = crate::RUNTIME.get() else {
+            self.as_mut().set_trash_error(QString::from("Runtime not initialized"));
+            return;
+        };
+        let Some(serial) = self.rust().trash_serial.checked_add(1) else {
+            self.as_mut().set_trash_error(QString::from("Trash serial exhausted"));
+            return;
+        };
+        let cancellation = CancellationToken::new();
+        self.as_mut().rust_mut().trash_serial = serial;
+        self.as_mut().rust_mut().trash_cancellation = cancellation.clone();
+        self.as_mut().set_trashing(true);
+        self.as_mut().set_trash_total(i32::try_from(paths.len()).unwrap_or(i32::MAX));
+        self.as_mut().set_trash_done(0);
+        self.as_mut().set_trash_error(QString::default());
+        let generation = self.rust().generation;
+        let qt = self.qt_thread();
+        runtime.spawn(async move {
+            let mut done = 0i32;
+            let mut failures: Vec<String> = Vec::new();
+            for path in paths {
+                if cancellation.is_cancelled() {
+                    failures.push(String::from("Операция отменена"));
+                    break;
+                }
+                let attempt = path.clone();
+                let outcome = tokio::task::spawn_blocking(move || {
+                    hics_fm_backend_local::trash::trash(&attempt)
+                })
+                .await;
+                match outcome {
+                    Ok(Ok(_)) => done += 1,
+                    Ok(Err(error)) => {
+                        failures.push(format!("{}: {}", path.display(), describe_trash_error(&error)))
+                    },
+                    Err(error) => failures.push(format!("{}: {}", path.display(), error)),
+                }
+                let report = (done, failures.join("
+"));
+                let _ = qt.queue(move |mut model: Pin<&mut qobject::FolderModel>| {
+                    if model.rust().trash_serial != serial {
+                        return;
+                    }
+                    model.as_mut().set_trash_done(report.0);
+                    if !report.1.is_empty() {
+                        model.as_mut().set_trash_error(QString::from(&report.1));
+                    }
+                });
+            }
+            let summary = failures.join("
+");
+            let _ = qt.queue(move |mut model: Pin<&mut qobject::FolderModel>| {
+                if model.rust().trash_serial != serial {
+                    return;
+                }
+                model.as_mut().set_trashing(false);
+                if !summary.is_empty() {
+                    model.as_mut().set_trash_error(QString::from(&summary));
+                }
+                // Re-read the directory only if the user is still looking at it.
+                if model.rust().generation == generation && done > 0 {
+                    model.as_mut().refresh();
+                }
+            });
+        });
+    }
+
+    /// Permanently delete the selected objects. The caller must have confirmed first.
+    pub fn delete_selection_permanently(mut self: Pin<&mut Self>) {
+        if self.rust().trashing || self.rust().busy {
+            return;
+        }
+        let Some(parent) = self.rust().uri.clone() else {
+            return;
+        };
+        let selected: Vec<EntryId> = self.rust().selection.ids().collect();
+        let mut targets = Vec::new();
+        for id in selected {
+            let Some(row) = self.rust().row_by_id.get(&id).copied() else { continue };
+            let Some(entry) = self.entry_at_row(row) else { continue };
+            if entry.kind == EntryKind::Directory {
+                // Deleting a directory tree without a journaled transaction would be
+                // unrecoverable; the trash path exists for exactly that case.
+                self.as_mut().set_trash_error(QString::from(
+                    "Папки удаляются только через корзину: безвозвратное удаление папок пока не поддерживается.",
+                ));
+                return;
+            }
+            let Ok(uri) = child_uri(&parent, &entry.name) else { continue };
+            let Some(path) = local_path_of(&uri) else { continue };
+            targets.push(path);
+        }
+        if targets.is_empty() {
+            return;
+        }
+        let Some(runtime) = crate::RUNTIME.get() else {
+            self.as_mut().set_trash_error(QString::from("Runtime not initialized"));
+            return;
+        };
+        let Some(serial) = self.rust().trash_serial.checked_add(1) else {
+            self.as_mut().set_trash_error(QString::from("Trash serial exhausted"));
+            return;
+        };
+        let cancellation = CancellationToken::new();
+        self.as_mut().rust_mut().trash_serial = serial;
+        self.as_mut().rust_mut().trash_cancellation = cancellation.clone();
+        self.as_mut().set_trashing(true);
+        self.as_mut().set_trash_total(i32::try_from(targets.len()).unwrap_or(i32::MAX));
+        self.as_mut().set_trash_done(0);
+        self.as_mut().set_trash_error(QString::default());
+        let generation = self.rust().generation;
+        let qt = self.qt_thread();
+        runtime.spawn(async move {
+            let mut done = 0i32;
+            let mut failures: Vec<String> = Vec::new();
+            for path in targets {
+                if cancellation.is_cancelled() {
+                    failures.push(String::from("Операция отменена"));
+                    break;
+                }
+                let attempt = path.clone();
+                let outcome = tokio::task::spawn_blocking(move || std::fs::remove_file(&attempt)).await;
+                match outcome {
+                    Ok(Ok(())) => done += 1,
+                    Ok(Err(error)) => failures.push(format!("{}: {error}", path.display())),
+                    Err(error) => failures.push(format!("{}: {error}", path.display())),
+                }
+            }
+            let summary = failures.join("\n");
+            let _ = qt.queue(move |mut model: Pin<&mut qobject::FolderModel>| {
+                if model.rust().trash_serial != serial {
+                    return;
+                }
+                model.as_mut().set_trash_done(done);
+                model.as_mut().set_trashing(false);
+                if !summary.is_empty() {
+                    model.as_mut().set_trash_error(QString::from(&summary));
+                }
+                if model.rust().generation == generation && done > 0 {
+                    model.as_mut().refresh();
+                }
+            });
+        });
+    }
+
+    /// Cancel a running trash job. Objects already moved stay in the trash.
+    pub fn cancel_trash(self: Pin<&mut Self>) {
+        if !self.rust().trashing {
+            return;
+        }
+        self.rust().trash_cancellation.cancel();
+    }
+
+    pub fn selected_names_json(&self) -> QString {
+        let mut names = Vec::new();
+        let mut rows: Vec<i32> = self
+            .rust()
+            .selection
+            .ids()
+            .filter_map(|id| self.rust().row_by_id.get(&id).copied())
+            .collect();
+        rows.sort_unstable();
+        for row in rows.into_iter().take(50) {
+            if let Some(name) = self.entry_at_row(row) {
+                names.push(name.name.display_one_line().into_owned());
+            }
+        }
+        QString::from(&serde_json::to_string(&names).unwrap_or_else(|_| String::from("[]")))
+    }
+
     pub fn row_name(&self, row: i32) -> QString {
         QString::from(
             &self
@@ -1321,6 +1551,38 @@ pub(crate) fn load(engine: Pin<&mut cxx_qt_lib::QQmlApplicationEngine>) {
 /// Ask Qt for the desktop OpenGL profile used by the SDF membrane probe.
 pub(crate) fn prepare_blob_probe_graphics() {
     qobject::prepare_blob_probe_graphics();
+}
+
+/// Convert a local `file://` URI to a filesystem path without losing raw bytes.
+fn local_path_of(uri: &Uri) -> Option<std::path::PathBuf> {
+    use std::os::unix::ffi::OsStringExt;
+    let bytes = uri.local_bytes();
+    if bytes.is_empty() {
+        return None;
+    }
+    Some(std::path::PathBuf::from(std::ffi::OsString::from_vec(bytes.to_vec())))
+}
+
+/// Human-readable reason for a failed trash attempt (REQ-OPS-063).
+fn describe_trash_error(error: &VfsError) -> String {
+    match error {
+        VfsError::PermissionDenied { .. } => {
+            "Нет прав на перемещение этого объекта в корзину.".to_owned()
+        },
+        VfsError::NotFound { .. } => "Объект больше не существует.".to_owned(),
+        VfsError::InvalidInput(message) => message.clone(),
+        VfsError::Io { source, .. } => match source.raw_os_error() {
+            Some(libc::EROFS) => "Файловая система доступна только для чтения.".to_owned(),
+            Some(libc::EBUSY) => "Объект занят другим процессом.".to_owned(),
+            Some(libc::EACCES) => "Нет доступа к объекту или к корзине.".to_owned(),
+            Some(libc::EXDEV) => {
+                "Корзина находится на другой файловой системе; перенос через копирование пока не поддержан."
+                    .to_owned()
+            },
+            _ => source.to_string(),
+        },
+        other => other.to_string(),
+    }
 }
 
 fn child_uri(uri: &Uri, name: &EntryName) -> Result<Uri, hics_fm_core::UriError> {

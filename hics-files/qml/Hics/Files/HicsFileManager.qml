@@ -40,6 +40,11 @@ ApplicationWindow {
         onClosed: if (window.pendingReportDirectory.length) { const uri = window.pendingReportDirectory; window.pendingReportDirectory = ""; Qt.callLater(() => folder.openDirectory(uri)) }
     }
     PropertiesDialog { id: properties; returnFocusItem: view }
+    PermanentDeleteDialog {
+        id: permanentDelete
+        returnFocusItem: view
+        onConfirmed: folder.deleteSelectionPermanently()
+    }
     CopyDialog {
         id: copyDialog
         returnFocusItem: view
@@ -55,6 +60,12 @@ ApplicationWindow {
     onActiveChanged: syncWatchActivity()
     onVisibilityChanged: syncWatchActivity()
     Component.onCompleted: syncWatchActivity()
+    function showPermanentDelete() {
+        if (folder.busy || folder.trashing || folder.selectedCount === 0) return
+        const names = JSON.parse(folder.selectedNamesJson())
+        permanentDelete.names = names
+        permanentDelete.open()
+    }
     function showCopyDialog() {
         if (!folder.busy && folder.selectedCount > 0) copyDialog.showFor(folder.selectedSourcesJson(), folder.location)
     }
@@ -130,6 +141,7 @@ ApplicationWindow {
         id: folder
         objectName: "folderModel"
         Component.onCompleted: goHome()
+        onTrashErrorChanged: { if (trashError.length) trashErrorBanner.show(trashError) }
         onLocationChanged: { activation.cancel(); fileClipboardReader.cancel() }
     }
     header: Rectangle {
@@ -319,8 +331,9 @@ ApplicationWindow {
             Layout.fillWidth: true
             Layout.fillHeight: true
             directoryModel: folder
-            externalModalOpen: properties.visible || riskDialog.visible || recoveryDialog.visible || copyDialog.visible || copyReport.visible
+            externalModalOpen: properties.visible || riskDialog.visible || recoveryDialog.visible || copyDialog.visible || copyReport.visible || permanentDelete.visible
             onCopyToRequested: window.showCopyDialog()
+            onPermanentDeleteRequested: window.showPermanentDelete()
             onActivationRequested: row => window.activateRow(row, false)
             onContextOpenRequested: (row, ask) => window.activateRow(row, ask)
             onPropertiesRequested: row => {
@@ -328,6 +341,28 @@ ApplicationWindow {
                 if (uri.length && !folder.busy) properties.showFor(uri, folder.rowName(row))
             }
             focus: true
+        }
+        Rectangle {
+            id: trashErrorBanner
+            objectName: "trashErrorBanner"
+            Layout.fillWidth: true
+            visible: false
+            implicitHeight: trashErrorLabel.implicitHeight + Theme.spaceL * 2
+            color: Theme.mErrorContainer
+            radius: Theme.radiusMedium
+            function show(message) { trashErrorLabel.text = message; visible = true }
+            Label {
+                id: trashErrorLabel
+                objectName: "trashErrorLabel"
+                anchors.fill: parent
+                anchors.margins: Theme.spaceL
+                color: Theme.mOnErrorContainer
+                wrapMode: Text.WrapAnywhere
+                maximumLineCount: 4
+                elide: Text.ElideRight
+                font.family: Theme.fontFamily
+            }
+            TapHandler { onTapped: trashErrorBanner.visible = false }
         }
         Label {
             Layout.fillWidth: true

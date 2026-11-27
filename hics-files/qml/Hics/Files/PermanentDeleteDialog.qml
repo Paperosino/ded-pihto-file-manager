@@ -1,0 +1,93 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+
+// Confirmation for irreversible deletion (REQ-OPS-062).
+//
+// Permanent removal must never be the default action: this dialog names the objects,
+// states that the trash is bypassed, and only the second, explicitly worded button acts.
+// Cancel receives the initial focus, so a mistaken Enter cannot destroy anything.
+Dialog {
+    id: dialog
+    objectName: "permanentDeleteDialog"
+    property var names: []
+    property Item returnFocusItem
+    signal confirmed()
+
+    readonly property int count: names.length
+    readonly property string summary: {
+        if (count === 0) return ""
+        const listed = names.slice(0, 5).join(", ")
+        return count > 5 ? listed + qsTr(" и ещё %1").arg(count - 5) : listed
+    }
+
+    parent: Overlay.overlay
+    anchors.centerIn: parent
+    width: Math.min(560, parent ? parent.width - 32 : 560)
+    padding: Theme.space2XL
+    modal: true
+    closePolicy: Popup.CloseOnEscape
+    onOpened: { cancelButton.forceActiveFocus() }
+    onClosed: if (returnFocusItem) returnFocusItem.forceActiveFocus()
+
+    font.family: Theme.fontFamily
+    background: Rectangle {
+        color: Theme.surfaceContainerHigh
+        radius: Theme.blobLargeRadius
+        border.width: 1
+        border.color: Theme.error
+    }
+    header: Label {
+        text: qsTr("Удалить безвозвратно?")
+        font.pixelSize: Theme.fontLarge
+        color: Theme.mOnSurface
+        padding: Theme.space2XL
+        bottomPadding: Theme.spaceM
+    }
+    contentItem: ColumnLayout {
+        spacing: Theme.spaceM
+        Label {
+            Layout.fillWidth: true
+            text: qsTr("Файлы будут удалены, минуя корзину. Восстановить их будет нельзя.")
+            color: Theme.mOnSurfaceVariant
+            wrapMode: Text.Wrap
+        }
+        Label {
+            objectName: "permanentDeleteSummary"
+            Layout.fillWidth: true
+            text: qsTr("Будет удалено: %1").arg(dialog.count) + (dialog.summary.length ? ": " + dialog.summary : "")
+            color: Theme.mOnSurface
+            wrapMode: Text.WrapAnywhere
+            maximumLineCount: 6
+            elide: Text.ElideRight
+        }
+    }
+    footer: Item {
+        implicitHeight: 72
+        RowLayout {
+            anchors.fill: parent
+            anchors.margins: Theme.space2XL
+            anchors.topMargin: Theme.spaceS
+            spacing: Theme.spaceS
+            Item { Layout.fillWidth: true }
+            ToolbarButton {
+                id: cancelButton
+                objectName: "permanentDeleteCancel"
+                text: qsTr("Отмена")
+                onClicked: dialog.close()
+            }
+            ToolbarButton {
+                objectName: "permanentDeleteConfirm"
+                text: qsTr("Удалить навсегда")
+                onClicked: { dialog.confirmed(); dialog.close() }
+            }
+        }
+    }
+    enter: Transition {
+        NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Motion.popupEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.popupEffectsCurve }
+    }
+    exit: Transition {
+        NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Motion.popupEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.popupEffectsCurve }
+    }
+}

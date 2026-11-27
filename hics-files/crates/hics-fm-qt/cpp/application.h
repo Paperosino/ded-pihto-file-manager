@@ -53,6 +53,8 @@ private:
     int m_restoreReportStage = 0;
     int m_blobStage = 0;
     int m_menuShotStage = 0;
+    int m_trashStage = 0;
+    int m_trashRetries = 0;
     int m_menuRetries = 0;
     QSharedPointer<QQuickItemGrabResult> m_menuGrab;
     QSharedPointer<QQuickItemGrabResult> m_blobGrab;

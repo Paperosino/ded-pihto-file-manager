@@ -1056,6 +1056,97 @@ void SmokeProbe::check() {
         }
         return;
     }
+    // Trash flow proof (REQ-OPS-060/062): Delete moves the selection to the freedesktop
+    // trash, Shift+Delete opens the confirmation dialog and permanently removes the file
+    // only after the explicit confirm button is pressed.
+    if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TRASH") == 1 && m_trashStage < 5) {
+        auto* folder = root->findChild<QObject*>("folderModel");
+        auto* view = root->findChild<QQuickItem*>("folderView");
+        auto* window = qobject_cast<QQuickWindow*>(root);
+        if (!folder || !view || !window) { QCoreApplication::exit(460); return; }
+        auto sendKey = [&](int key, Qt::KeyboardModifiers modifiers) {
+            QKeyEvent press(QEvent::KeyPress, key, modifiers);
+            QCoreApplication::sendEvent(window, &press);
+            QKeyEvent release(QEvent::KeyRelease, key, modifiers);
+            QCoreApplication::sendEvent(window, &release);
+        };
+        if (m_trashStage == 0) {
+            if (folder->property("busy").toBool()) return;
+            // Select "file2.txt" (row 1 in the fixture) and press Delete.
+            QMetaObject::invokeMethod(folder, "selectRow", Q_ARG(int, 1), Q_ARG(int, 0));
+            view->forceActiveFocus();
+            m_trashStage = 1;
+            sendKey(Qt::Key_Delete, Qt::NoModifier);
+            QTimer::singleShot(80, this, &SmokeProbe::check);
+            return;
+        }
+        if (m_trashStage == 1) {
+            if (folder->property("trashing").toBool()) {
+                if (m_trashRetries++ < 200) { QTimer::singleShot(50, this, &SmokeProbe::check); return; }
+                qWarning() << "trash probe: delete never finished";
+                QCoreApplication::exit(461); return;
+            }
+            const auto error = folder->property("trashError").toString();
+            if (!error.isEmpty()) { qWarning() << "trash probe:" << error; QCoreApplication::exit(462); return; }
+            if (folder->property("count").toInt() != m_expected - 1) {
+                qWarning() << "trash probe: row count" << folder->property("count").toInt();
+                QCoreApplication::exit(463); return;
+            }
+            std::fprintf(stderr, "PASS: Delete moved the selection to the freedesktop trash\n");
+            // Now Shift+Delete on the remaining file (row 0 is the fixture folder, which
+            // is deliberately refused by the permanent path) must ask for confirmation.
+            m_trashRetries = 0;
+            m_trashStage = 2;
+            const int fileRow = folder->property("count").toInt() - 1;
+            QMetaObject::invokeMethod(folder, "selectRow", Q_ARG(int, fileRow), Q_ARG(int, 0));
+            view->forceActiveFocus();
+            sendKey(Qt::Key_Delete, Qt::ShiftModifier);
+            QTimer::singleShot(120, this, &SmokeProbe::check);
+            return;
+        }
+        if (m_trashStage == 2) {
+            auto* dialog = root->findChild<QObject*>("permanentDeleteDialog");
+            if (!dialog) { QCoreApplication::exit(464); return; }
+            if (!dialog->property("visible").toBool()) {
+                if (m_trashRetries++ < 40) { QTimer::singleShot(50, this, &SmokeProbe::check); return; }
+                qWarning() << "trash probe: confirmation dialog did not open";
+                QCoreApplication::exit(465); return;
+            }
+            // Nothing may be deleted until the confirm button is pressed.
+            if (folder->property("count").toInt() != m_expected - 1) {
+                qWarning() << "trash probe: dialog already deleted something";
+                QCoreApplication::exit(466); return;
+            }
+            auto* confirm = root->findChild<QQuickItem*>("permanentDeleteConfirm");
+            if (!confirm || !confirm->isVisible()) { QCoreApplication::exit(467); return; }
+            const auto point = confirm->mapToScene(QPointF(confirm->width() / 2, confirm->height() / 2));
+            QMouseEvent press(QEvent::MouseButtonPress, point, point, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+            QCoreApplication::sendEvent(window, &press);
+            QMouseEvent release(QEvent::MouseButtonRelease, point, point, Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+            QCoreApplication::sendEvent(window, &release);
+            std::fprintf(stderr, "PASS: Shift+Delete asked for confirmation before permanent removal\n");
+            m_trashRetries = 0;
+            m_trashStage = 3;
+            QTimer::singleShot(120, this, &SmokeProbe::check);
+            return;
+        }
+        if (m_trashStage == 3) {
+            if (folder->property("trashing").toBool()) {
+                if (m_trashRetries++ < 200) { QTimer::singleShot(50, this, &SmokeProbe::check); return; }
+                QCoreApplication::exit(468); return;
+            }
+            if (folder->property("count").toInt() != m_expected - 2) {
+                qWarning() << "trash probe: count after permanent delete" << folder->property("count").toInt()
+                           << "error" << folder->property("trashError");
+                QCoreApplication::exit(469); return;
+            }
+            std::fprintf(stderr, "PASS: confirmed permanent deletion removed the file\n");
+            m_trashStage = 5;
+            QMetaObject::invokeMethod(this, &SmokeProbe::check, Qt::QueuedConnection);
+            return;
+        }
+        return;
+    }
     if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RECOVERY") == 1 && m_recoveryStage < 6) {
         auto* dialog = root->findChild<QObject*>("recoveryDialog");
         auto* recovery = root->findChild<QObject*>("recoveryModel");
@@ -2799,7 +2890,10 @@ void SmokeProbe::check() {
             m_copyReportStage=6;
         } else return;
     }
-    if (model->property("count").toInt()!=m_expected) { QCoreApplication::exit(3); return; }
+    // The trash probe legitimately removes rows, so it compares against its own count.
+    const int expectedRows = qEnvironmentVariableIntValue("HICS_FM_SMOKE_TRASH") == 1
+        ? m_expected - 2 : m_expected;
+    if (model->property("count").toInt()!=expectedRows) { QCoreApplication::exit(3); return; }
     if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_PROPERTIES") == 1) {
         auto* metadata = root->findChild<QObject*>("propertiesModel");
         auto* dialog = root->findChild<QObject*>("propertiesDialog");
