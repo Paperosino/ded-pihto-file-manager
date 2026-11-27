@@ -836,8 +836,8 @@
         <translation>Размер</translation>
     </message>
     <message>
-        <source>%1 bytes</source>
-        <translation>%1 байт</translation>
+        <source>%1 (%2 bytes)</source>
+        <translation>%1 (%2 байт)</translation>
     </message>
     <message>
         <source>Unavailable</source>

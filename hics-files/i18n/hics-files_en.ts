@@ -836,8 +836,8 @@
         <translation>Size</translation>
     </message>
     <message>
-        <source>%1 bytes</source>
-        <translation>%1 bytes</translation>
+        <source>%1 (%2 bytes)</source>
+        <translation>%1 (%2 bytes)</translation>
     </message>
     <message>
         <source>Unavailable</source>

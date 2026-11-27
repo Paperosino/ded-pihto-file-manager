@@ -1,0 +1,28 @@
+#pragma once
+
+#include <QObject>
+#include <QString>
+
+/// Locale-aware formatting shared by QML views (REQ-I18N-011/012/013).
+///
+/// Exposed to QML as the context property `Format`, like `hicsPalette`. Sizes go through
+/// `QLocale::formattedDataSize` with an explicit format (SI by default), and the exact
+/// byte count is available separately for the properties view.
+class FormatHelper : public QObject
+{
+    Q_OBJECT
+
+public:
+    explicit FormatHelper(QObject* parent = nullptr);
+
+    /// Human-readable size, e.g. `1,5 kB` in `ru` and `1.5 kB` in `en`.
+    /// A missing or negative size yields an empty string, never `0 B`.
+    Q_INVOKABLE QString dataSize(qint64 bytes) const;
+
+    /// Exact byte count grouped by the locale, e.g. `1 234 567` — never rounded
+    /// (REQ-I18N-013).
+    Q_INVOKABLE QString exactBytes(qint64 bytes) const;
+
+    /// Integer or decimal number in the current locale.
+    Q_INVOKABLE QString number(double value, int decimals = 0) const;
+};

@@ -20,6 +20,7 @@
 #include "messages.h"
 #include <QGuiApplication>
 #include "palette.h"
+#include "format.h"
 #include "palette_roles.h"
 #include <QQmlExpression>
 #include <QColor>
@@ -137,6 +138,8 @@ void load_ui(QQmlApplicationEngine& engine) {
     install_translations(engine);
     engine.rootContext()->setContextProperty("fileClipboardReader", new WaylandClipboardReader(&engine));
     engine.rootContext()->setContextProperty("hicsPalette", new HicsPalette(&engine));
+    // Locale-aware numbers and sizes for QML (REQ-I18N-011/012/013).
+    engine.rootContext()->setContextProperty("Format", new FormatHelper(&engine));
     engine.rootContext()->setContextProperty("hicsReducedMotion", qEnvironmentVariableIntValue("HICS_FM_REDUCED_MOTION") == 1);
     engine.rootContext()->setContextProperty("hicsBlobProbe", qEnvironmentVariableIntValue("HICS_FM_SMOKE_BLOB") == 1);
     {
@@ -1242,6 +1245,28 @@ void SmokeProbe::check() {
             }
         }
         std::fprintf(stderr, "PASS: plural forms in %s\n", qPrintable(expected));
+        // Size formatting (REQ-I18N-012/013): SI units by default, exact bytes kept.
+        FormatHelper format;
+        //: Probe values are fixed so the assertion is about formatting, not about a file.
+        const auto size1034 = format.dataSize(1034);
+        const auto sizeMega = format.dataSize(1048576);
+        const auto exact = format.exactBytes(1234567);
+        std::fprintf(stderr, "SIZE %s: 1034=%s 1MiB=%s exact=%s\n", qPrintable(expected),
+            qPrintable(size1034), qPrintable(sizeMega), qPrintable(exact));
+        // SI: 1034 B is 1.03 kB (1.01 would mean IEC); 1 MiB is 1.05 MB. Qt localizes the
+        // unit letters for Russian («кБ»/«МБ»), so the numeric part is what is asserted.
+        const bool smallIsSi = size1034.startsWith(QLatin1String("1,")) || size1034.startsWith(QLatin1String("1."));
+        const bool megaIsSi = sizeMega.startsWith(QLatin1String("1,05")) || sizeMega.startsWith(QLatin1String("1.05"));
+        if (!smallIsSi || !megaIsSi) {
+            qWarning() << "language probe: sizes are not SI" << size1034 << sizeMega;
+            QCoreApplication::exit(525);
+            return;
+        }
+        if (exact != QLocale().toString(qint64(1234567))) {
+            qWarning() << "language probe: exact bytes not locale formatted" << exact;
+            QCoreApplication::exit(526);
+            return;
+        }
         m_languageChecked = true;
         // Fall through to the normal smoke path so the run still captures a frame and
         // reports the standard PASS lines.

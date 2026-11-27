@@ -67,7 +67,16 @@ Dialog {
                 label: qsTr("Type")
                 value: [qsTr("Unknown"), qsTr("Folder"), qsTr("File"), qsTr("Symbolic link"), qsTr("Special file")][metadata.kind]
             }
-            PropertyField { Layout.fillWidth: true; visible: !metadata.busy && !metadata.error.length; label: qsTr("Size"); value: metadata.size.length ? qsTr("%1 bytes").arg(metadata.size) : qsTr("Unavailable") }
+            // REQ-I18N-012/013: the human-readable size follows the locale, while the exact byte
+            // count is always shown so there is no argument about the real number.
+            PropertyField {
+                Layout.fillWidth: true
+                visible: !metadata.busy && !metadata.error.length
+                label: qsTr("Size")
+                value: metadata.size.length
+                    ? qsTr("%1 (%2 bytes)").arg(Format.dataSize(Number(metadata.size))).arg(Format.exactBytes(Number(metadata.size)))
+                    : qsTr("Unavailable")
+            }
             PropertyField { Layout.fillWidth: true; visible: !metadata.busy && !metadata.error.length; label: qsTr("Permissions"); value: metadata.permissions || qsTr("Unavailable") }
             PropertyField { Layout.fillWidth: true; visible: !metadata.busy && !metadata.error.length; label: qsTr("Owner"); value: metadata.owner || qsTr("Unavailable") }
             PropertyField {
