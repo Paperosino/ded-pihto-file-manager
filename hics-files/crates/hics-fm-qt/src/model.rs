@@ -34,6 +34,7 @@ mod qobject {
         /// Translate a Rust-side message code through the Qt catalog
         /// (context `Hics::Files::Errors`, REQ-I18N-002).
         fn hics_message(code: &QString, arguments: &QString) -> QString;
+        include!("relative_time.h");
         fn roots_ready(engine: &QQmlApplicationEngine) -> bool;
         fn load_ui(engine: Pin<&mut QQmlApplicationEngine>);
         /// Ask Qt for the desktop OpenGL profile required by the SDF membrane probe.

@@ -9,6 +9,7 @@
 #include <QJsonObject>
 #include <QJsonArray>
 #include <QGuiApplication>
+#include <QDateTime>
 #include <QLocale>
 #include <QTranslator>
 #include <QOpenGLContext>
@@ -1260,6 +1261,27 @@ void SmokeProbe::check() {
         if (!smallIsSi || !megaIsSi) {
             qWarning() << "language probe: sizes are not SI" << size1034 << sizeMega;
             QCoreApplication::exit(525);
+            return;
+        }
+        // Relative time (REQ-I18N-014): the buckets must be distinct and translated.
+        const auto nowSecs = QDateTime::currentSecsSinceEpoch();
+        const auto relJustNow = format.relativeTime(nowSecs - 10, 0);
+        const auto relMinutes = format.relativeTime(nowSecs - 5 * 60, 0);
+        const auto relYesterday = format.relativeTime(nowSecs - 26 * 3600, 0);
+        std::fprintf(stderr, "REL %s: just=%s 5min=%s yday=%s\n", qPrintable(expected),
+            qPrintable(relJustNow), qPrintable(relMinutes), qPrintable(relYesterday));
+        if (relJustNow.isEmpty() || relMinutes.isEmpty() || relYesterday.isEmpty()
+            || relJustNow == relMinutes || relMinutes == relYesterday) {
+            qWarning() << "language probe: relative time buckets not distinct";
+            QCoreApplication::exit(527);
+            return;
+        }
+        if (expected == QLatin1String("ru")
+            && (!relJustNow.contains(QStringLiteral("олько что"))
+                || !relMinutes.contains(QStringLiteral("минут")))) {
+            qWarning() << "language probe: relative time not translated" << relJustNow
+                       << relMinutes;
+            QCoreApplication::exit(528);
             return;
         }
         if (exact != QLocale().toString(qint64(1234567))) {

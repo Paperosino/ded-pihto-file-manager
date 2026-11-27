@@ -1,1188 +1,1246 @@
 <?xml version='1.0' encoding='utf-8'?>
 <TS version="2.1" language="en_US" sourcelanguage="en_US">
-<context>
-    <name>CopyDialog</name>
-    <message>
-        <source>Copy to folder</source>
-        <translation>Copy to folder</translation>
-    </message>
-    <message>
-        <source>unknown</source>
-        <translation>unknown</translation>
-    </message>
-    <message>
-        <source>%1 MiB/s</source>
-        <translation>%1 MiB/s</translation>
-    </message>
-    <message>
-        <source>%1 KiB/s</source>
-        <translation>%1 KiB/s</translation>
-    </message>
-    <message>
-        <source>%1 B/s</source>
-        <translation>%1 B/s</translation>
-    </message>
-    <message>
-        <source>Selected: %1</source>
-        <translation>Selected: %1</translation>
-    </message>
-    <message>
-        <source>Could not capture the selection. Refresh the folder or select fewer items: at most 10 000 items and 4 MiB of data per run.</source>
-        <translation>Could not capture the selection. Refresh the folder or select fewer items: at most 10 000 items and 4 MiB of data per run.</translation>
-    </message>
-    <message>
-        <source>Files, folders and symbolic links are copied. Existing objects are never overwritten.</source>
-        <translation>Files, folders and symbolic links are copied. Existing objects are never overwritten.</translation>
-    </message>
-    <message>
-        <source>Destination folder</source>
-        <translation>Destination folder</translation>
-    </message>
-    <message>
-        <source>Go</source>
-        <translation>Go</translation>
-    </message>
-    <message>
-        <source>Up one level</source>
-        <translation>Up one level</translation>
-    </message>
-    <message>
-        <source>Home folder</source>
-        <translation>Home folder</translation>
-    </message>
-    <message>
-        <source>Create folder here</source>
-        <translation>Create folder here</translation>
-    </message>
-    <message>
-        <source>Keep both</source>
-        <translation>Keep both</translation>
-    </message>
-    <message>
-        <source>When names collide, add a number before the extension for every file in this job. Existing files are not modified.</source>
-        <translation>When names collide, add a number before the extension for every file in this job. Existing files are not modified.</translation>
-    </message>
-    <message>
-        <source>New folder in %1</source>
-        <translation>New folder in %1</translation>
-    </message>
-    <message>
-        <source>New folder name</source>
-        <translation>New folder name</translation>
-    </message>
-    <message>
-        <source>Creating…</source>
-        <translation>Creating…</translation>
-    </message>
-    <message>
-        <source>Create</source>
-        <translation>Create</translation>
-    </message>
-    <message>
-        <source>Discard input</source>
-        <translation>Discard input</translation>
-    </message>
-    <message>
-        <source>Folder auto-refresh: polling</source>
-        <translation>Folder auto-refresh: polling</translation>
-    </message>
-    <message>
-        <source>Cancelling…</source>
-        <translation>Cancelling…</translation>
-    </message>
-    <message>
-        <source>Paused</source>
-        <translation>Paused</translation>
-    </message>
-    <message>
-        <source>Pausing… The current step is finishing.</source>
-        <translation>Pausing… The current step is finishing.</translation>
-    </message>
-    <message>
-        <source>Checking sources and destination…</source>
-        <translation>Checking sources and destination…</translation>
-    </message>
-    <message>
-        <source>Copying…</source>
-        <translation>Copying…</translation>
-    </message>
-    <message>
-        <source>Finished with errors</source>
-        <translation>Finished with errors</translation>
-    </message>
-    <message>
-        <source>Copy finished</source>
-        <translation>Copy finished</translation>
-    </message>
-    <message>
-        <source>Cancelled. Completed copies are kept.</source>
-        <translation>Cancelled. Completed copies are kept.</translation>
-    </message>
-    <message>
-        <source>Operations stopped</source>
-        <translation>Operations stopped</translation>
-    </message>
-    <message>
-        <source>Waiting for confirmation</source>
-        <translation>Waiting for confirmation</translation>
-    </message>
-    <message>
-        <source>Sources checked: %1 of %2</source>
-        <translation>Sources checked: %1 of %2</translation>
-    </message>
-    <message>
-        <source>Processed %1 of %2 · Copied %3 · Errors %4 · Warnings %5 · %6 bytes</source>
-        <translation>Processed %1 of %2 · Copied %3 · Errors %4 · Warnings %5 · %6 bytes</translation>
-    </message>
-    <message>
-        <source>Copying folder contents and preserving metadata… Detailed tree progress is not available yet.</source>
-        <translation>Copying folder contents and preserving metadata… Detailed tree progress is not available yet.</translation>
-    </message>
-    <message>
-        <source>Data prepared · Verifying and saving the result…</source>
-        <translation>Data prepared · Verifying and saving the result…</translation>
-    </message>
-    <message>
-        <source>Current file: prepared %1 of %2 bytes</source>
-        <translation>Current file: prepared %1 of %2 bytes</translation>
-    </message>
-    <message>
-        <source>Preparing the current file…</source>
-        <translation>Preparing the current file…</translation>
-    </message>
-    <message>
-        <source>Waiting for data… Time estimate unavailable.</source>
-        <translation>Waiting for data… Time estimate unavailable.</translation>
-    </message>
-    <message>
-        <source>Preparation rate: %1 · current file about %2 s left</source>
-        <translation>Preparation rate: %1 · current file about %2 s left</translation>
-    </message>
-    <message>
-        <source>Preparation rate: %1</source>
-        <translation>Preparation rate: %1</translation>
-    </message>
-    <message>
-        <source>The estimate covers preparing the current file's data, including sparse areas. Verification, metadata and committing the result may take additional time.</source>
-        <translation>The estimate covers preparing the current file's data, including sparse areas. Verification, metadata and committing the result may take additional time.</translation>
-    </message>
-    <message>
-        <source>Data estimate: %1 bytes · Available to you: %2 bytes</source>
-        <translation>Data estimate: %1 bytes · Available to you: %2 bytes</translation>
-    </message>
-    <message>
-        <source>The first 200 results are shown. Totals include every processed item.</source>
-        <translation>The first 200 results are shown. Totals include every processed item.</translation>
-    </message>
-    <message>
-        <source>Report</source>
-        <translation>Report</translation>
-    </message>
-    <message>
-        <source>Resume</source>
-        <translation>Resume</translation>
-    </message>
-    <message>
-        <source>Pause</source>
-        <translation>Pause</translation>
-    </message>
-    <message>
-        <source>Continue</source>
-        <translation>Continue</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation>Copy</translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation>Cancel</translation>
-    </message>
-    <message>
-        <source>Close</source>
-        <translation>Close</translation>
-    </message>
-</context>
-<context>
-    <name>CopyReportDialog</name>
-    <message>
-        <source>Outcome not confirmed</source>
-        <translation>Outcome not confirmed</translation>
-    </message>
-    <message>
-        <source>Copied</source>
-        <translation>Copied</translation>
-    </message>
-    <message>
-        <source>Warning</source>
-        <translation>Warning</translation>
-    </message>
-    <message>
-        <source>Cancelled</source>
-        <translation>Cancelled</translation>
-    </message>
-    <message>
-        <source>Not processed</source>
-        <translation>Not processed</translation>
-    </message>
-    <message>
-        <source>Error</source>
-        <translation>Error</translation>
-    </message>
-    <message>
-        <source>Source: %1</source>
-        <translation>Source: %1</translation>
-    </message>
-    <message>
-        <source>Destination: %1</source>
-        <translation>Destination: %1</translation>
-    </message>
-    <message>
-        <source>Operation: %1</source>
-        <translation>Operation: %1</translation>
-    </message>
-    <message>
-        <source>Data size: %1 bytes</source>
-        <translation>Data size: %1 bytes</translation>
-    </message>
-    <message>
-        <source>Extended attributes were not preserved: the filesystem does not support them.</source>
-        <translation>Extended attributes were not preserved: the filesystem does not support them.</translation>
-    </message>
-    <message>
-        <source>Saving the SELinux context is denied by the current permissions.</source>
-        <translation>Saving the SELinux context is denied by the current permissions.</translation>
-    </message>
-    <message>
-        <source>Saving file capabilities is denied by the current permissions.</source>
-        <translation>Saving file capabilities is denied by the current permissions.</translation>
-    </message>
-    <message>
-        <source>Tree steps completed: %1</source>
-        <translation>Tree steps completed: %1</translation>
-    </message>
-    <message>
-        <source>The first 25 steps are shown. The full list is in the saved JSON report.</source>
-        <translation>The first 25 steps are shown. The full list is in the saved JSON report.</translation>
-    </message>
-    <message>
-        <source>Copy report</source>
-        <translation>Copy report</translation>
-    </message>
-    <message>
-        <source>Job cancelled. Completed copies are kept.</source>
-        <translation>Job cancelled. Completed copies are kept.</translation>
-    </message>
-    <message>
-        <source>Operations stopped. The reason is listed below.</source>
-        <translation>Operations stopped. The reason is listed below.</translation>
-    </message>
-    <message>
-        <source>Finished with errors.</source>
-        <translation>Finished with errors.</translation>
-    </message>
-    <message>
-        <source>Copy finished.</source>
-        <translation>Copy finished.</translation>
-    </message>
-    <message>
-        <source>Copied: %1 · Errors: %2 · Warnings: %3 · Not processed: %4</source>
-        <translation>Copied: %1 · Errors: %2 · Warnings: %3 · Not processed: %4</translation>
-    </message>
-    <message>
-        <source>The last available report. It stays available after the dialog closes until the next job finishes. A saved report can be loaded from the operation journal after a restart.</source>
-        <translation>The last available report. It stays available after the dialog closes until the next job finishes. A saved report can be loaded from the operation journal after a restart.</translation>
-    </message>
-    <message>
-        <source>The JSON report contains every result, full failure reasons and exact URIs, including names that do not fit the preview list. Saving replaces only the app's previously exported report.</source>
-        <translation>The JSON report contains every result, full failure reasons and exact URIs, including names that do not fit the preview list. Saving replaces only the app's previously exported report.</translation>
-    </message>
-    <message>
-        <source>Problems</source>
-        <translation>Problems</translation>
-    </message>
-    <message>
-        <source>Errors, warnings, cancelled and unprocessed objects</source>
-        <translation>Errors, warnings, cancelled and unprocessed objects</translation>
-    </message>
-    <message>
-        <source>Name, reason or URI</source>
-        <translation>Name, reason or URI</translation>
-    </message>
-    <message>
-        <source>Search the copy results</source>
-        <translation>Search the copy results</translation>
-    </message>
-    <message>
-        <source>Clear</source>
-        <translation>Clear</translation>
-    </message>
-    <message>
-        <source>No results</source>
-        <translation>No results</translation>
-    </message>
-    <message>
-        <source>Hide details</source>
-        <translation>Hide details</translation>
-    </message>
-    <message>
-        <source>Details</source>
-        <translation>Details</translation>
-    </message>
-    <message>
-        <source>Result details: %1</source>
-        <translation>Result details: %1</translation>
-    </message>
-    <message>
-        <source>Back</source>
-        <translation>Back</translation>
-    </message>
-    <message>
-        <source>Search…</source>
-        <translation>Search…</translation>
-    </message>
-    <message>
-        <source>Page %1 of %2 · Total: %3</source>
-        <translation>Page %1 of %2 · Total: %3</translation>
-    </message>
-    <message>
-        <source>Next</source>
-        <translation>Next</translation>
-    </message>
-    <message>
-        <source>Saving…</source>
-        <translation>Saving…</translation>
-    </message>
-    <message>
-        <source>Save the full report</source>
-        <translation>Save the full report</translation>
-    </message>
-    <message>
-        <source>Summary</source>
-        <translation>Summary</translation>
-    </message>
-    <message>
-        <source>Results</source>
-        <translation>Results</translation>
-    </message>
-    <message>
-        <source>Show in folder</source>
-        <translation>Show in folder</translation>
-    </message>
-    <message>
-        <source>Close</source>
-        <translation>Close</translation>
-    </message>
-</context>
-<context>
-    <name>FileDelegate</name>
-    <message>
-        <source>Folder</source>
-        <translation>Folder</translation>
-    </message>
-    <message>
-        <source>File</source>
-        <translation>File</translation>
-    </message>
-    <message>
-        <source>An unusual name is shown without control characters. Exact bytes are available in the URI and properties: %1</source>
-        <translation>An unusual name is shown without control characters. Exact bytes are available in the URI and properties: %1</translation>
-    </message>
-    <message>
-        <source>Exact URI: %1</source>
-        <translation>Exact URI: %1</translation>
-    </message>
-</context>
-<context>
-    <name>FileView</name>
-    <message>
-        <source>New folder</source>
-        <translation>New folder</translation>
-    </message>
-    <message>
-        <source>Icon size: %1 px</source>
-        <translation>Icon size: %1 px</translation>
-    </message>
-    <message>
-        <source>Input: "%1%2"</source>
-        <translation>Input: "%1%2"</translation>
-    </message>
-    <message>
-        <source>Prefix: "%1" → %2</source>
-        <translation>Prefix: "%1" → %2</translation>
-    </message>
-    <message>
-        <source>Search…</source>
-        <translation>Search…</translation>
-    </message>
-    <message>
-        <source>No matches</source>
-        <translation>No matches</translation>
-    </message>
-    <message>
-        <source>Rename</source>
-        <translation>Rename</translation>
-    </message>
-    <message>
-        <source>Create folder</source>
-        <translation>Create folder</translation>
-    </message>
-    <message>
-        <source>Open</source>
-        <translation>Open</translation>
-    </message>
-    <message>
-        <source>Open with…</source>
-        <translation>Open with…</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation>Copy</translation>
-    </message>
-    <message>
-        <source>Copy to…</source>
-        <translation>Copy to…</translation>
-    </message>
-    <message>
-        <source>Move to…</source>
-        <translation>Move to…</translation>
-    </message>
-    <message>
-        <source>Copy path</source>
-        <translation>Copy path</translation>
-    </message>
-    <message>
-        <source>Copy name</source>
-        <translation>Copy name</translation>
-    </message>
-    <message>
-        <source>Move to trash</source>
-        <translation>Move to trash</translation>
-    </message>
-    <message>
-        <source>Delete permanently…</source>
-        <translation>Delete permanently…</translation>
-    </message>
-    <message>
-        <source>Select all</source>
-        <translation>Select all</translation>
-    </message>
-    <message>
-        <source>Invert selection</source>
-        <translation>Invert selection</translation>
-    </message>
-    <message>
-        <source>Deselect</source>
-        <translation>Deselect</translation>
-    </message>
-    <message>
-        <source>Properties</source>
-        <translation>Properties</translation>
-    </message>
-</context>
-<context>
-    <name>HicsFileManager</name>
-    <message>
-        <source>Дед Пихто — Файлы</source>
-        <translation>Дед Пихто — Файлы</translation>
-    </message>
-    <message>
-        <source>Back</source>
-        <translation>Back</translation>
-    </message>
-    <message>
-        <source>Forward</source>
-        <translation>Forward</translation>
-    </message>
-    <message>
-        <source>Home</source>
-        <translation>Home</translation>
-    </message>
-    <message>
-        <source>Up</source>
-        <translation>Up</translation>
-    </message>
-    <message>
-        <source>Folder path</source>
-        <translation>Folder path</translation>
-    </message>
-    <message>
-        <source>Discard path input</source>
-        <translation>Discard path input</translation>
-    </message>
-    <message>
-        <source>Selection</source>
-        <translation>Selection</translation>
-    </message>
-    <message>
-        <source>Select all</source>
-        <translation>Select all</translation>
-    </message>
-    <message>
-        <source>Invert selection</source>
-        <translation>Invert selection</translation>
-    </message>
-    <message>
-        <source>Deselect</source>
-        <translation>Deselect</translation>
-    </message>
-    <message>
-        <source>View</source>
-        <translation>View</translation>
-    </message>
-    <message>
-        <source>Icons</source>
-        <translation>Icons</translation>
-    </message>
-    <message>
-        <source>List</source>
-        <translation>List</translation>
-    </message>
-    <message>
-        <source>Increase icon size</source>
-        <translation>Increase icon size</translation>
-    </message>
-    <message>
-        <source>Decrease icon size</source>
-        <translation>Decrease icon size</translation>
-    </message>
-    <message>
-        <source>Default icon size</source>
-        <translation>Default icon size</translation>
-    </message>
-    <message>
-        <source>Show hidden files</source>
-        <translation>Show hidden files</translation>
-    </message>
-    <message>
-        <source>Sort: %1, %2</source>
-        <translation>Sort: %1, %2</translation>
-    </message>
-    <message>
-        <source>size</source>
-        <translation>size</translation>
-    </message>
-    <message>
-        <source>modified</source>
-        <translation>modified</translation>
-    </message>
-    <message>
-        <source>name</source>
-        <translation>name</translation>
-    </message>
-    <message>
-        <source>descending</source>
-        <translation>descending</translation>
-    </message>
-    <message>
-        <source>ascending</source>
-        <translation>ascending</translation>
-    </message>
-    <message>
-        <source>Ascending</source>
-        <translation>Ascending</translation>
-    </message>
-    <message>
-        <source>Descending</source>
-        <translation>Descending</translation>
-    </message>
-    <message>
-        <source>Name</source>
-        <translation>Name</translation>
-    </message>
-    <message>
-        <source>Size</source>
-        <translation>Size</translation>
-    </message>
-    <message>
-        <source>Modified</source>
-        <translation>Modified</translation>
-    </message>
-    <message>
-        <source>Folders first</source>
-        <translation>Folders first</translation>
-    </message>
-    <message>
-        <source>Clear sorting</source>
-        <translation>Clear sorting</translation>
-    </message>
-    <message>
-        <source>Open</source>
-        <translation>Open</translation>
-    </message>
-    <message>
-        <source>Open with…</source>
-        <translation>Open with…</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation>Copy</translation>
-    </message>
-    <message>
-        <source>Copy to…</source>
-        <translation>Copy to…</translation>
-    </message>
-    <message>
-        <source>Move to…</source>
-        <translation>Move to…</translation>
-    </message>
-    <message>
-        <source>Rename</source>
-        <translation>Rename</translation>
-    </message>
-    <message>
-        <source>Create folder</source>
-        <translation>Create folder</translation>
-    </message>
-    <message>
-        <source>Properties</source>
-        <translation>Properties</translation>
-    </message>
-    <message>
-        <source>Trash</source>
-        <translation>Trash</translation>
-    </message>
-    <message>
-        <source>Operation journal</source>
-        <translation>Operation journal</translation>
-    </message>
-    <message>
-        <source>Refresh</source>
-        <translation>Refresh</translation>
-    </message>
-    <message>
-        <source>Opening file…</source>
-        <translation>Opening file…</translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation>Cancel</translation>
-    </message>
-    <message>
-        <source>Reading folder…</source>
-        <translation>Reading folder…</translation>
-    </message>
-    <message>
-        <source>Preparing clipboard…</source>
-        <translation>Preparing clipboard…</translation>
-    </message>
-    <message>
-        <source>Sorting…</source>
-        <translation>Sorting…</translation>
-    </message>
-    <message>
-        <source>Refreshing folder…</source>
-        <translation>Refreshing folder…</translation>
-    </message>
-    <message>
-        <source>Selected: %1 of %2 · auto-refresh by polling</source>
-        <translation>Selected: %1 of %2 · auto-refresh by polling</translation>
-    </message>
-    <message>
-        <source>Selected: %1 of %2</source>
-        <translation>Selected: %1 of %2</translation>
-    </message>
-</context>
-<context>
-    <name>MoveDialog</name>
-    <message>
-        <source>Move to…</source>
-        <translation>Move to…</translation>
-    </message>
-    <message>
-        <source>Up</source>
-        <translation>Up</translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation>Cancel</translation>
-    </message>
-    <message>
-        <source>Move here</source>
-        <translation>Move here</translation>
-    </message>
-</context>
-<context>
-    <name>NewFolderEditor</name>
-    <message>
-        <source>New name</source>
-        <translation>New name</translation>
-    </message>
-    <message>
-        <source>New folder name</source>
-        <translation>New folder name</translation>
-    </message>
-    <message>
-        <source>Object name</source>
-        <translation>Object name</translation>
-    </message>
-    <message>
-        <source>Rename</source>
-        <translation>Rename</translation>
-    </message>
-    <message>
-        <source>Create folder</source>
-        <translation>Create folder</translation>
-    </message>
-    <message>
-        <source>Discard rename</source>
-        <translation>Discard rename</translation>
-    </message>
-    <message>
-        <source>Discard folder creation</source>
-        <translation>Discard folder creation</translation>
-    </message>
-    <message>
-        <source>Byte name: &lt;byte value="x0"/&gt;HH — one byte, \n — newline, \\ — backslash. Escape sequences keep the original bytes.</source>
-        <translation>Byte name: &lt;byte value="x0"/&gt;HH — one byte, \n — newline, \\ — backslash. Escape sequences keep the original bytes.</translation>
-    </message>
-    <message>
-        <source>Renaming…</source>
-        <translation>Renaming…</translation>
-    </message>
-    <message>
-        <source>Creating folder…</source>
-        <translation>Creating folder…</translation>
-    </message>
-</context>
-<context>
-    <name>PermanentDeleteDialog</name>
-    <message>
-        <source>%1 and %2 more</source>
-        <translation>%1 and %2 more</translation>
-    </message>
-    <message>
-        <source>Delete permanently?</source>
-        <translation>Delete permanently?</translation>
-    </message>
-    <message>
-        <source>Files will be deleted, bypassing the trash. They cannot be restored.</source>
-        <translation>Files will be deleted, bypassing the trash. They cannot be restored.</translation>
-    </message>
-    <message numerus="yes">
-        <source>To be deleted: %n — %1</source>
-        <extracomment>%n is the number of objects; %1 is the list of their names.</extracomment>
-        <translation><numerusform>To be deleted: %n — %1</numerusform></translation>
-    </message>
-    <message numerus="yes">
-        <source>To be deleted: %n</source>
-        <translation><numerusform>To be deleted: %n</numerusform></translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation>Cancel</translation>
-    </message>
-    <message>
-        <source>Delete forever</source>
-        <translation>Delete forever</translation>
-    </message>
-</context>
-<context>
-    <name>PropertiesDialog</name>
-    <message>
-        <source>Properties</source>
-        <translation>Properties</translation>
-    </message>
-    <message>
-        <source>Name</source>
-        <translation>Name</translation>
-    </message>
-    <message>
-        <source>Location</source>
-        <translation>Location</translation>
-    </message>
-    <message>
-        <source>Hide name bytes</source>
-        <translation>Hide name bytes</translation>
-    </message>
-    <message>
-        <source>Show name bytes</source>
-        <translation>Show name bytes</translation>
-    </message>
-    <message>
-        <source>Name bytes (hex)</source>
-        <translation>Name bytes (hex)</translation>
-    </message>
-    <message>
-        <source>Reading properties…</source>
-        <translation>Reading properties…</translation>
-    </message>
-    <message>
-        <source>Type</source>
-        <translation>Type</translation>
-    </message>
-    <message>
-        <source>Unknown</source>
-        <translation>Unknown</translation>
-    </message>
-    <message>
-        <source>Folder</source>
-        <translation>Folder</translation>
-    </message>
-    <message>
-        <source>File</source>
-        <translation>File</translation>
-    </message>
-    <message>
-        <source>Symbolic link</source>
-        <translation>Symbolic link</translation>
-    </message>
-    <message>
-        <source>Special file</source>
-        <translation>Special file</translation>
-    </message>
-    <message>
-        <source>Size</source>
-        <translation>Size</translation>
-    </message>
-    <message>
-        <source>%1 (%2 bytes)</source>
-        <translation>%1 (%2 bytes)</translation>
-    </message>
-    <message>
-        <source>Unavailable</source>
-        <translation>Unavailable</translation>
-    </message>
-    <message>
-        <source>Permissions</source>
-        <translation>Permissions</translation>
-    </message>
-    <message>
-        <source>Owner</source>
-        <translation>Owner</translation>
-    </message>
-    <message>
-        <source>Modified</source>
-        <translation>Modified</translation>
-    </message>
-    <message>
-        <source>These are the link's own properties, not its target's.</source>
-        <translation>These are the link's own properties, not its target's.</translation>
-    </message>
-    <message>
-        <source>Close</source>
-        <translation>Close</translation>
-    </message>
-</context>
-<context>
-    <name>RecoveryDialog</name>
-    <message>
-        <source>Some extended attributes were not preserved: the filesystem does not support them.</source>
-        <translation>Some extended attributes were not preserved: the filesystem does not support them.</translation>
-    </message>
-    <message>
-        <source>Could not save the SELinux context: insufficient permissions.</source>
-        <translation>Could not save the SELinux context: insufficient permissions.</translation>
-    </message>
-    <message>
-        <source>Could not save file capabilities: insufficient permissions.</source>
-        <translation>Could not save file capabilities: insufficient permissions.</translation>
-    </message>
-    <message>
-        <source>Operation journal</source>
-        <translation>Operation journal</translation>
-    </message>
-    <message>
-        <source>Report on the last copy</source>
-        <translation>Report on the last copy</translation>
-    </message>
-    <message>
-        <source>Reading report…</source>
-        <translation>Reading report…</translation>
-    </message>
-    <message>
-        <source>Load saved report</source>
-        <translation>Load saved report</translation>
-    </message>
-    <message>
-        <source>Unfinished operations and metadata warnings are shown here.</source>
-        <translation>Unfinished operations and metadata warnings are shown here.</translation>
-    </message>
-    <message>
-        <source>Warnings are kept in the history. Check the listed metadata; a completed operation cannot be confirmed again.</source>
-        <translation>Warnings are kept in the history. Check the listed metadata; a completed operation cannot be confirmed again.</translation>
-    </message>
-    <message>
-        <source>Check the files yourself. Confirming releases the operation lock and keeps the history; it does not mean the operation succeeded. Files are not modified; no cancellation operation is created.</source>
-        <translation>Check the files yourself. Confirming releases the operation lock and keeps the history; it does not mean the operation succeeded. Files are not modified; no cancellation operation is created.</translation>
-    </message>
-    <message>
-        <source>Reading and writing the journal…</source>
-        <translation>Reading and writing the journal…</translation>
-    </message>
-    <message>
-        <source>Folder creation</source>
-        <translation>Folder creation</translation>
-    </message>
-    <message>
-        <source>File copy</source>
-        <translation>File copy</translation>
-    </message>
-    <message>
-        <source>Hard link</source>
-        <translation>Hard link</translation>
-    </message>
-    <message>
-        <source>Folder metadata</source>
-        <translation>Folder metadata</translation>
-    </message>
-    <message>
-        <source>Symbolic link copy</source>
-        <translation>Symbolic link copy</translation>
-    </message>
-    <message>
-        <source>Rename</source>
-        <translation>Rename</translation>
-    </message>
-    <message>
-        <source>Steps written: %1. Outcome not confirmed.</source>
-        <translation>Steps written: %1. Outcome not confirmed.</translation>
-    </message>
-    <message>
-        <source>Confirm review</source>
-        <translation>Confirm review</translation>
-    </message>
-    <message>
-        <source>I checked the result…</source>
-        <translation>I checked the result…</translation>
-    </message>
-    <message>
-        <source>Folder metadata saved with warnings</source>
-        <translation>Folder metadata saved with warnings</translation>
-    </message>
-    <message>
-        <source>Link copied with warnings</source>
-        <translation>Link copied with warnings</translation>
-    </message>
-    <message>
-        <source>Copied with warnings</source>
-        <translation>Copied with warnings</translation>
-    </message>
-    <message>
-        <source>Operation finished; the listed metadata needs review.</source>
-        <translation>Operation finished; the listed metadata needs review.</translation>
-    </message>
-    <message>
-        <source>Link text saved; the listed metadata needs review.</source>
-        <translation>Link text saved; the listed metadata needs review.</translation>
-    </message>
-    <message>
-        <source>Data copied; the listed metadata needs review.</source>
-        <translation>Data copied; the listed metadata needs review.</translation>
-    </message>
-    <message>
-        <source>No unfinished operations or warnings</source>
-        <translation>No unfinished operations or warnings</translation>
-    </message>
-    <message>
-        <source>Refresh</source>
-        <translation>Refresh</translation>
-    </message>
-    <message>
-        <source>Close</source>
-        <translation>Close</translation>
-    </message>
-</context>
-<context>
-    <name>RiskDialog</name>
-    <message>
-        <source>Choose an application</source>
-        <translation>Choose an application</translation>
-    </message>
-    <message>
-        <source>The file "%1" may contain commands. Open it in an application you trust.</source>
-        <translation>The file "%1" may contain commands. Open it in an application you trust.</translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation>Cancel</translation>
-    </message>
-    <message>
-        <source>Choose</source>
-        <translation>Choose</translation>
-    </message>
-</context>
-<context>
-    <name>TrashPanel</name>
-    <message>
-        <source>Trash</source>
-        <translation>Trash</translation>
-    </message>
-    <message numerus="yes">
-        <source>Items: %n</source>
-        <extracomment>%n is the number of objects in the trash; use the plural form the language needs.</extracomment>
-        <translation><numerusform>Items: %n</numerusform></translation>
-    </message>
-    <message numerus="yes">
-        <source>%n records could not be read: they are listed below without restore.</source>
-        <extracomment>%n is the number of unreadable records; the list below is shown without restore.</extracomment>
-        <translation><numerusform>%n records could not be read: they are listed below without restore.</numerusform></translation>
-    </message>
-    <message>
-        <source>The original path is taken — restoring will offer a new name</source>
-        <translation>The original path is taken — restoring will offer a new name</translation>
-    </message>
-    <message>
-        <source>Restore</source>
-        <translation>Restore</translation>
-    </message>
-    <message>
-        <source>Delete forever…</source>
-        <translation>Delete forever…</translation>
-    </message>
-    <message>
-        <source>The trash is empty.</source>
-        <translation>The trash is empty.</translation>
-    </message>
-    <message>
-        <source>Empty the trash permanently</source>
-        <translation>Empty the trash permanently</translation>
-    </message>
-    <message>
-        <source>Empty the trash…</source>
-        <translation>Empty the trash…</translation>
-    </message>
-    <message>
-        <source>Close</source>
-        <translation>Close</translation>
-    </message>
-    <message>
-        <source>Delete every object in the trash permanently? They cannot be restored.</source>
-        <translation>Delete every object in the trash permanently? They cannot be restored.</translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation>Cancel</translation>
-    </message>
-    <message>
-        <source>Clear</source>
-        <translation>Clear</translation>
-    </message>
-    <message>
-        <source>Delete "%1" permanently? It cannot be restored.</source>
-        <translation>Delete "%1" permanently? It cannot be restored.</translation>
-    </message>
-    <message>
-        <source>Delete forever</source>
-        <translation>Delete forever</translation>
-    </message>
-    <message>
-        <source>"%1" already exists. Restore under a different name?</source>
-        <translation>"%1" already exists. Restore under a different name?</translation>
-    </message>
-    <message>
-        <source>Under a new name</source>
-        <translation>Under a new name</translation>
-    </message>
-</context>
-<context>
-    <name>hics</name>
-    <message>
-        <source>Invalid byte name. Use \xHH, \n, \r, \t, \u{HEX} or \\. A name cannot contain / or NUL.</source>
-        <translation>Invalid byte name. Use \xHH, \n, \r, \t, \u{HEX} or \\. A name cannot contain / or NUL.</translation>
-    </message>
-    <message>
-        <source>The source object has no verified identity. Cancel, refresh the folder (F5) and select the object again.</source>
-        <translation>The source object has no verified identity. Cancel, refresh the folder (F5) and select the object again.</translation>
-    </message>
-    <message>
-        <source>Remove bidirectional control characters from the new name. Ordinary Arabic and Hebrew letters are allowed.</source>
-        <translation>Remove bidirectional control characters from the new name. Ordinary Arabic and Hebrew letters are allowed.</translation>
-    </message>
-    <message>
-        <source>The file service is not running. Restart the application.</source>
-        <translation>The file service is not running. Restart the application.</translation>
-    </message>
-    <message>
-        <source>The home folder setting must be an absolute path.</source>
-        <translation>The home folder setting must be an absolute path.</translation>
-    </message>
-    <message>
-        <source>There is nothing to move to the trash.</source>
-        <translation>There is nothing to move to the trash.</translation>
-    </message>
-    <message>
-        <source>There is nothing to move.</source>
-        <translation>There is nothing to move.</translation>
-    </message>
-    <message>
-        <source>The destination folder is not valid.</source>
-        <translation>The destination folder is not valid.</translation>
-    </message>
-    <message>
-        <source>The search text is too long.</source>
-        <translation>The search text is too long.</translation>
-    </message>
-    <message>
-        <source>The folder is still loading. Try again in a moment.</source>
-        <translation>The folder is still loading. Try again in a moment.</translation>
-    </message>
-    <message>
-        <source>"%1" has left the folder since it was listed.</source>
-        <extracomment>%1 is the object's displayed name.</extracomment>
-        <translation>"%1" has left the folder since it was listed.</translation>
-    </message>
-    <message>
-        <source>An object with this name already exists in the destination: %1</source>
-        <extracomment>%1 is the object's name in the destination.</extracomment>
-        <translation>An object with this name already exists in the destination: %1</translation>
-    </message>
-    <message>
-        <source>The trash refused this object: %1</source>
-        <extracomment>%1 is the file name or path that was refused.</extracomment>
-        <translation>The trash refused this object: %1</translation>
-    </message>
-    <message>
-        <source>The operation was cancelled.</source>
-        <translation>The operation was cancelled.</translation>
-    </message>
-    <message>
-        <source>Folders can only be moved within one filesystem for now.</source>
-        <translation>Folders can only be moved within one filesystem for now.</translation>
-    </message>
-    <message>
-        <source>You do not have permission to move this object to the trash.</source>
-        <translation>You do not have permission to move this object to the trash.</translation>
-    </message>
-    <message>
-        <source>The object no longer exists.</source>
-        <translation>The object no longer exists.</translation>
-    </message>
-    <message>
-        <source>The filesystem is read-only.</source>
-        <translation>The filesystem is read-only.</translation>
-    </message>
-    <message>
-        <source>Another process is using this object.</source>
-        <translation>Another process is using this object.</translation>
-    </message>
-    <message>
-        <source>Access to the object or to the trash was denied.</source>
-        <translation>Access to the object or to the trash was denied.</translation>
-    </message>
-    <message>
-        <source>The trash is on another filesystem; moving it by copying is not supported yet.</source>
-        <translation>The trash is on another filesystem; moving it by copying is not supported yet.</translation>
-    </message>
-    <message>
-        <source>The move is incomplete: %1</source>
-        <extracomment>%1 is the backend's diagnostic detail.</extracomment>
-        <translation>The move is incomplete: %1</translation>
-    </message>
-    <message>
-        <source>The move was refused: %1</source>
-        <extracomment>%1 is the backend's diagnostic detail.</extracomment>
-        <translation>The move was refused: %1</translation>
-    </message>
-    <message>
-        <source>Unexpected state: %1</source>
-        <extracomment>%1 is an internal diagnostic detail, shown after the sentence.</extracomment>
-        <translation>Unexpected state: %1</translation>
-    </message>
-    <message>
-        <source>An unexpected problem occurred (%1). Please report it.</source>
-        <extracomment>%1 is the untranslated message code, kept for bug reports.</extracomment>
-        <translation>An unexpected problem occurred (%1). Please report it.</translation>
-    </message>
-</context>
+    <context>
+        <name>CopyDialog</name>
+        <message>
+            <source>Copy to folder</source>
+            <translation>Copy to folder</translation>
+        </message>
+        <message>
+            <source>unknown</source>
+            <translation>unknown</translation>
+        </message>
+        <message>
+            <source>%1 MiB/s</source>
+            <translation>%1 MiB/s</translation>
+        </message>
+        <message>
+            <source>%1 KiB/s</source>
+            <translation>%1 KiB/s</translation>
+        </message>
+        <message>
+            <source>%1 B/s</source>
+            <translation>%1 B/s</translation>
+        </message>
+        <message>
+            <source>Selected: %1</source>
+            <translation>Selected: %1</translation>
+        </message>
+        <message>
+            <source>Could not capture the selection. Refresh the folder or select fewer items: at most 10 000 items and 4 MiB of data per run.</source>
+            <translation>Could not capture the selection. Refresh the folder or select fewer items: at most 10 000 items and 4 MiB of data per run.</translation>
+        </message>
+        <message>
+            <source>Files, folders and symbolic links are copied. Existing objects are never overwritten.</source>
+            <translation>Files, folders and symbolic links are copied. Existing objects are never overwritten.</translation>
+        </message>
+        <message>
+            <source>Destination folder</source>
+            <translation>Destination folder</translation>
+        </message>
+        <message>
+            <source>Go</source>
+            <translation>Go</translation>
+        </message>
+        <message>
+            <source>Up one level</source>
+            <translation>Up one level</translation>
+        </message>
+        <message>
+            <source>Home folder</source>
+            <translation>Home folder</translation>
+        </message>
+        <message>
+            <source>Create folder here</source>
+            <translation>Create folder here</translation>
+        </message>
+        <message>
+            <source>Keep both</source>
+            <translation>Keep both</translation>
+        </message>
+        <message>
+            <source>When names collide, add a number before the extension for every file in this job. Existing files are not modified.</source>
+            <translation>When names collide, add a number before the extension for every file in this job. Existing files are not modified.</translation>
+        </message>
+        <message>
+            <source>New folder in %1</source>
+            <translation>New folder in %1</translation>
+        </message>
+        <message>
+            <source>New folder name</source>
+            <translation>New folder name</translation>
+        </message>
+        <message>
+            <source>Creating…</source>
+            <translation>Creating…</translation>
+        </message>
+        <message>
+            <source>Create</source>
+            <translation>Create</translation>
+        </message>
+        <message>
+            <source>Discard input</source>
+            <translation>Discard input</translation>
+        </message>
+        <message>
+            <source>Folder auto-refresh: polling</source>
+            <translation>Folder auto-refresh: polling</translation>
+        </message>
+        <message>
+            <source>Cancelling…</source>
+            <translation>Cancelling…</translation>
+        </message>
+        <message>
+            <source>Paused</source>
+            <translation>Paused</translation>
+        </message>
+        <message>
+            <source>Pausing… The current step is finishing.</source>
+            <translation>Pausing… The current step is finishing.</translation>
+        </message>
+        <message>
+            <source>Checking sources and destination…</source>
+            <translation>Checking sources and destination…</translation>
+        </message>
+        <message>
+            <source>Copying…</source>
+            <translation>Copying…</translation>
+        </message>
+        <message>
+            <source>Finished with errors</source>
+            <translation>Finished with errors</translation>
+        </message>
+        <message>
+            <source>Copy finished</source>
+            <translation>Copy finished</translation>
+        </message>
+        <message>
+            <source>Cancelled. Completed copies are kept.</source>
+            <translation>Cancelled. Completed copies are kept.</translation>
+        </message>
+        <message>
+            <source>Operations stopped</source>
+            <translation>Operations stopped</translation>
+        </message>
+        <message>
+            <source>Waiting for confirmation</source>
+            <translation>Waiting for confirmation</translation>
+        </message>
+        <message>
+            <source>Sources checked: %1 of %2</source>
+            <translation>Sources checked: %1 of %2</translation>
+        </message>
+        <message>
+            <source>Processed %1 of %2 · Copied %3 · Errors %4 · Warnings %5 · %6 bytes</source>
+            <translation>Processed %1 of %2 · Copied %3 · Errors %4 · Warnings %5 · %6 bytes</translation>
+        </message>
+        <message>
+            <source>Copying folder contents and preserving metadata… Detailed tree progress is not available yet.</source>
+            <translation>Copying folder contents and preserving metadata… Detailed tree progress is not available yet.</translation>
+        </message>
+        <message>
+            <source>Data prepared · Verifying and saving the result…</source>
+            <translation>Data prepared · Verifying and saving the result…</translation>
+        </message>
+        <message>
+            <source>Current file: prepared %1 of %2 bytes</source>
+            <translation>Current file: prepared %1 of %2 bytes</translation>
+        </message>
+        <message>
+            <source>Preparing the current file…</source>
+            <translation>Preparing the current file…</translation>
+        </message>
+        <message>
+            <source>Waiting for data… Time estimate unavailable.</source>
+            <translation>Waiting for data… Time estimate unavailable.</translation>
+        </message>
+        <message>
+            <source>Preparation rate: %1 · current file about %2 s left</source>
+            <translation>Preparation rate: %1 · current file about %2 s left</translation>
+        </message>
+        <message>
+            <source>Preparation rate: %1</source>
+            <translation>Preparation rate: %1</translation>
+        </message>
+        <message>
+            <source>The estimate covers preparing the current file's data, including sparse areas. Verification, metadata and committing the result may take additional time.</source>
+            <translation>The estimate covers preparing the current file's data, including sparse areas. Verification, metadata and committing the result may take additional time.</translation>
+        </message>
+        <message>
+            <source>Data estimate: %1 bytes · Available to you: %2 bytes</source>
+            <translation>Data estimate: %1 bytes · Available to you: %2 bytes</translation>
+        </message>
+        <message>
+            <source>The first 200 results are shown. Totals include every processed item.</source>
+            <translation>The first 200 results are shown. Totals include every processed item.</translation>
+        </message>
+        <message>
+            <source>Report</source>
+            <translation>Report</translation>
+        </message>
+        <message>
+            <source>Resume</source>
+            <translation>Resume</translation>
+        </message>
+        <message>
+            <source>Pause</source>
+            <translation>Pause</translation>
+        </message>
+        <message>
+            <source>Continue</source>
+            <translation>Continue</translation>
+        </message>
+        <message>
+            <source>Copy</source>
+            <translation>Copy</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Close</translation>
+        </message>
+    </context>
+    <context>
+        <name>CopyReportDialog</name>
+        <message>
+            <source>Outcome not confirmed</source>
+            <translation>Outcome not confirmed</translation>
+        </message>
+        <message>
+            <source>Copied</source>
+            <translation>Copied</translation>
+        </message>
+        <message>
+            <source>Warning</source>
+            <translation>Warning</translation>
+        </message>
+        <message>
+            <source>Cancelled</source>
+            <translation>Cancelled</translation>
+        </message>
+        <message>
+            <source>Not processed</source>
+            <translation>Not processed</translation>
+        </message>
+        <message>
+            <source>Error</source>
+            <translation>Error</translation>
+        </message>
+        <message>
+            <source>Source: %1</source>
+            <translation>Source: %1</translation>
+        </message>
+        <message>
+            <source>Destination: %1</source>
+            <translation>Destination: %1</translation>
+        </message>
+        <message>
+            <source>Operation: %1</source>
+            <translation>Operation: %1</translation>
+        </message>
+        <message>
+            <source>Data size: %1 bytes</source>
+            <translation>Data size: %1 bytes</translation>
+        </message>
+        <message>
+            <source>Extended attributes were not preserved: the filesystem does not support them.</source>
+            <translation>Extended attributes were not preserved: the filesystem does not support them.</translation>
+        </message>
+        <message>
+            <source>Saving the SELinux context is denied by the current permissions.</source>
+            <translation>Saving the SELinux context is denied by the current permissions.</translation>
+        </message>
+        <message>
+            <source>Saving file capabilities is denied by the current permissions.</source>
+            <translation>Saving file capabilities is denied by the current permissions.</translation>
+        </message>
+        <message>
+            <source>Tree steps completed: %1</source>
+            <translation>Tree steps completed: %1</translation>
+        </message>
+        <message>
+            <source>The first 25 steps are shown. The full list is in the saved JSON report.</source>
+            <translation>The first 25 steps are shown. The full list is in the saved JSON report.</translation>
+        </message>
+        <message>
+            <source>Copy report</source>
+            <translation>Copy report</translation>
+        </message>
+        <message>
+            <source>Job cancelled. Completed copies are kept.</source>
+            <translation>Job cancelled. Completed copies are kept.</translation>
+        </message>
+        <message>
+            <source>Operations stopped. The reason is listed below.</source>
+            <translation>Operations stopped. The reason is listed below.</translation>
+        </message>
+        <message>
+            <source>Finished with errors.</source>
+            <translation>Finished with errors.</translation>
+        </message>
+        <message>
+            <source>Copy finished.</source>
+            <translation>Copy finished.</translation>
+        </message>
+        <message>
+            <source>Copied: %1 · Errors: %2 · Warnings: %3 · Not processed: %4</source>
+            <translation>Copied: %1 · Errors: %2 · Warnings: %3 · Not processed: %4</translation>
+        </message>
+        <message>
+            <source>The last available report. It stays available after the dialog closes until the next job finishes. A saved report can be loaded from the operation journal after a restart.</source>
+            <translation>The last available report. It stays available after the dialog closes until the next job finishes. A saved report can be loaded from the operation journal after a restart.</translation>
+        </message>
+        <message>
+            <source>The JSON report contains every result, full failure reasons and exact URIs, including names that do not fit the preview list. Saving replaces only the app's previously exported report.</source>
+            <translation>The JSON report contains every result, full failure reasons and exact URIs, including names that do not fit the preview list. Saving replaces only the app's previously exported report.</translation>
+        </message>
+        <message>
+            <source>Problems</source>
+            <translation>Problems</translation>
+        </message>
+        <message>
+            <source>Errors, warnings, cancelled and unprocessed objects</source>
+            <translation>Errors, warnings, cancelled and unprocessed objects</translation>
+        </message>
+        <message>
+            <source>Name, reason or URI</source>
+            <translation>Name, reason or URI</translation>
+        </message>
+        <message>
+            <source>Search the copy results</source>
+            <translation>Search the copy results</translation>
+        </message>
+        <message>
+            <source>Clear</source>
+            <translation>Clear</translation>
+        </message>
+        <message>
+            <source>No results</source>
+            <translation>No results</translation>
+        </message>
+        <message>
+            <source>Hide details</source>
+            <translation>Hide details</translation>
+        </message>
+        <message>
+            <source>Details</source>
+            <translation>Details</translation>
+        </message>
+        <message>
+            <source>Result details: %1</source>
+            <translation>Result details: %1</translation>
+        </message>
+        <message>
+            <source>Back</source>
+            <translation>Back</translation>
+        </message>
+        <message>
+            <source>Search…</source>
+            <translation>Search…</translation>
+        </message>
+        <message>
+            <source>Page %1 of %2 · Total: %3</source>
+            <translation>Page %1 of %2 · Total: %3</translation>
+        </message>
+        <message>
+            <source>Next</source>
+            <translation>Next</translation>
+        </message>
+        <message>
+            <source>Saving…</source>
+            <translation>Saving…</translation>
+        </message>
+        <message>
+            <source>Save the full report</source>
+            <translation>Save the full report</translation>
+        </message>
+        <message>
+            <source>Summary</source>
+            <translation>Summary</translation>
+        </message>
+        <message>
+            <source>Results</source>
+            <translation>Results</translation>
+        </message>
+        <message>
+            <source>Show in folder</source>
+            <translation>Show in folder</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Close</translation>
+        </message>
+    </context>
+    <context>
+        <name>FileDelegate</name>
+        <message>
+            <source>Folder</source>
+            <translation>Folder</translation>
+        </message>
+        <message>
+            <source>File</source>
+            <translation>File</translation>
+        </message>
+        <message>
+            <source>An unusual name is shown without control characters. Exact bytes are available in the URI and properties: %1</source>
+            <translation>An unusual name is shown without control characters. Exact bytes are available in the URI and properties: %1</translation>
+        </message>
+        <message>
+            <source>Exact URI: %1</source>
+            <translation>Exact URI: %1</translation>
+        </message>
+    </context>
+    <context>
+        <name>FileView</name>
+        <message>
+            <source>New folder</source>
+            <translation>New folder</translation>
+        </message>
+        <message>
+            <source>Icon size: %1 px</source>
+            <translation>Icon size: %1 px</translation>
+        </message>
+        <message>
+            <source>Input: "%1%2"</source>
+            <translation>Input: "%1%2"</translation>
+        </message>
+        <message>
+            <source>Prefix: "%1" → %2</source>
+            <translation>Prefix: "%1" → %2</translation>
+        </message>
+        <message>
+            <source>Search…</source>
+            <translation>Search…</translation>
+        </message>
+        <message>
+            <source>No matches</source>
+            <translation>No matches</translation>
+        </message>
+        <message>
+            <source>Rename</source>
+            <translation>Rename</translation>
+        </message>
+        <message>
+            <source>Create folder</source>
+            <translation>Create folder</translation>
+        </message>
+        <message>
+            <source>Open</source>
+            <translation>Open</translation>
+        </message>
+        <message>
+            <source>Open with…</source>
+            <translation>Open with…</translation>
+        </message>
+        <message>
+            <source>Copy</source>
+            <translation>Copy</translation>
+        </message>
+        <message>
+            <source>Copy to…</source>
+            <translation>Copy to…</translation>
+        </message>
+        <message>
+            <source>Move to…</source>
+            <translation>Move to…</translation>
+        </message>
+        <message>
+            <source>Copy path</source>
+            <translation>Copy path</translation>
+        </message>
+        <message>
+            <source>Copy name</source>
+            <translation>Copy name</translation>
+        </message>
+        <message>
+            <source>Move to trash</source>
+            <translation>Move to trash</translation>
+        </message>
+        <message>
+            <source>Delete permanently…</source>
+            <translation>Delete permanently…</translation>
+        </message>
+        <message>
+            <source>Select all</source>
+            <translation>Select all</translation>
+        </message>
+        <message>
+            <source>Invert selection</source>
+            <translation>Invert selection</translation>
+        </message>
+        <message>
+            <source>Deselect</source>
+            <translation>Deselect</translation>
+        </message>
+        <message>
+            <source>Properties</source>
+            <translation>Properties</translation>
+        </message>
+    </context>
+    <context>
+        <name>HicsFileManager</name>
+        <message>
+            <source>Дед Пихто — Файлы</source>
+            <translation>Дед Пихто — Файлы</translation>
+        </message>
+        <message>
+            <source>Back</source>
+            <translation>Back</translation>
+        </message>
+        <message>
+            <source>Forward</source>
+            <translation>Forward</translation>
+        </message>
+        <message>
+            <source>Home</source>
+            <translation>Home</translation>
+        </message>
+        <message>
+            <source>Up</source>
+            <translation>Up</translation>
+        </message>
+        <message>
+            <source>Folder path</source>
+            <translation>Folder path</translation>
+        </message>
+        <message>
+            <source>Discard path input</source>
+            <translation>Discard path input</translation>
+        </message>
+        <message>
+            <source>Selection</source>
+            <translation>Selection</translation>
+        </message>
+        <message>
+            <source>Select all</source>
+            <translation>Select all</translation>
+        </message>
+        <message>
+            <source>Invert selection</source>
+            <translation>Invert selection</translation>
+        </message>
+        <message>
+            <source>Deselect</source>
+            <translation>Deselect</translation>
+        </message>
+        <message>
+            <source>View</source>
+            <translation>View</translation>
+        </message>
+        <message>
+            <source>Icons</source>
+            <translation>Icons</translation>
+        </message>
+        <message>
+            <source>List</source>
+            <translation>List</translation>
+        </message>
+        <message>
+            <source>Increase icon size</source>
+            <translation>Increase icon size</translation>
+        </message>
+        <message>
+            <source>Decrease icon size</source>
+            <translation>Decrease icon size</translation>
+        </message>
+        <message>
+            <source>Default icon size</source>
+            <translation>Default icon size</translation>
+        </message>
+        <message>
+            <source>Show hidden files</source>
+            <translation>Show hidden files</translation>
+        </message>
+        <message>
+            <source>Sort: %1, %2</source>
+            <translation>Sort: %1, %2</translation>
+        </message>
+        <message>
+            <source>size</source>
+            <translation>size</translation>
+        </message>
+        <message>
+            <source>modified</source>
+            <translation>modified</translation>
+        </message>
+        <message>
+            <source>name</source>
+            <translation>name</translation>
+        </message>
+        <message>
+            <source>descending</source>
+            <translation>descending</translation>
+        </message>
+        <message>
+            <source>ascending</source>
+            <translation>ascending</translation>
+        </message>
+        <message>
+            <source>Ascending</source>
+            <translation>Ascending</translation>
+        </message>
+        <message>
+            <source>Descending</source>
+            <translation>Descending</translation>
+        </message>
+        <message>
+            <source>Name</source>
+            <translation>Name</translation>
+        </message>
+        <message>
+            <source>Size</source>
+            <translation>Size</translation>
+        </message>
+        <message>
+            <source>Modified</source>
+            <translation>Modified</translation>
+        </message>
+        <message>
+            <source>Folders first</source>
+            <translation>Folders first</translation>
+        </message>
+        <message>
+            <source>Clear sorting</source>
+            <translation>Clear sorting</translation>
+        </message>
+        <message>
+            <source>Open</source>
+            <translation>Open</translation>
+        </message>
+        <message>
+            <source>Open with…</source>
+            <translation>Open with…</translation>
+        </message>
+        <message>
+            <source>Copy</source>
+            <translation>Copy</translation>
+        </message>
+        <message>
+            <source>Copy to…</source>
+            <translation>Copy to…</translation>
+        </message>
+        <message>
+            <source>Move to…</source>
+            <translation>Move to…</translation>
+        </message>
+        <message>
+            <source>Rename</source>
+            <translation>Rename</translation>
+        </message>
+        <message>
+            <source>Create folder</source>
+            <translation>Create folder</translation>
+        </message>
+        <message>
+            <source>Properties</source>
+            <translation>Properties</translation>
+        </message>
+        <message>
+            <source>Trash</source>
+            <translation>Trash</translation>
+        </message>
+        <message>
+            <source>Operation journal</source>
+            <translation>Operation journal</translation>
+        </message>
+        <message>
+            <source>Refresh</source>
+            <translation>Refresh</translation>
+        </message>
+        <message>
+            <source>Opening file…</source>
+            <translation>Opening file…</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <source>Reading folder…</source>
+            <translation>Reading folder…</translation>
+        </message>
+        <message>
+            <source>Preparing clipboard…</source>
+            <translation>Preparing clipboard…</translation>
+        </message>
+        <message>
+            <source>Sorting…</source>
+            <translation>Sorting…</translation>
+        </message>
+        <message>
+            <source>Refreshing folder…</source>
+            <translation>Refreshing folder…</translation>
+        </message>
+        <message>
+            <source>Selected: %1 of %2 · auto-refresh by polling</source>
+            <translation>Selected: %1 of %2 · auto-refresh by polling</translation>
+        </message>
+        <message>
+            <source>Selected: %1 of %2</source>
+            <translation>Selected: %1 of %2</translation>
+        </message>
+    </context>
+    <context>
+        <name>MoveDialog</name>
+        <message>
+            <source>Move to…</source>
+            <translation>Move to…</translation>
+        </message>
+        <message>
+            <source>Up</source>
+            <translation>Up</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <source>Move here</source>
+            <translation>Move here</translation>
+        </message>
+    </context>
+    <context>
+        <name>NewFolderEditor</name>
+        <message>
+            <source>New name</source>
+            <translation>New name</translation>
+        </message>
+        <message>
+            <source>New folder name</source>
+            <translation>New folder name</translation>
+        </message>
+        <message>
+            <source>Object name</source>
+            <translation>Object name</translation>
+        </message>
+        <message>
+            <source>Rename</source>
+            <translation>Rename</translation>
+        </message>
+        <message>
+            <source>Create folder</source>
+            <translation>Create folder</translation>
+        </message>
+        <message>
+            <source>Discard rename</source>
+            <translation>Discard rename</translation>
+        </message>
+        <message>
+            <source>Discard folder creation</source>
+            <translation>Discard folder creation</translation>
+        </message>
+        <message>
+            <source>Byte name: &lt;byte value="x0"/&gt;HH — one byte, \n — newline, \\ — backslash. Escape sequences keep the original bytes.</source>
+            <translation>Byte name: &lt;byte value="x0"/&gt;HH — one byte, \n — newline, \\ — backslash. Escape sequences keep the original bytes.</translation>
+        </message>
+        <message>
+            <source>Renaming…</source>
+            <translation>Renaming…</translation>
+        </message>
+        <message>
+            <source>Creating folder…</source>
+            <translation>Creating folder…</translation>
+        </message>
+    </context>
+    <context>
+        <name>PermanentDeleteDialog</name>
+        <message>
+            <source>%1 and %2 more</source>
+            <translation>%1 and %2 more</translation>
+        </message>
+        <message>
+            <source>Delete permanently?</source>
+            <translation>Delete permanently?</translation>
+        </message>
+        <message>
+            <source>Files will be deleted, bypassing the trash. They cannot be restored.</source>
+            <translation>Files will be deleted, bypassing the trash. They cannot be restored.</translation>
+        </message>
+        <message numerus="yes">
+            <source>To be deleted: %n — %1</source>
+            <extracomment>%n is the number of objects; %1 is the list of their names.</extracomment>
+            <translation>
+                <numerusform>To be deleted: %n — %1</numerusform>
+            </translation>
+        </message>
+        <message numerus="yes">
+            <source>To be deleted: %n</source>
+            <translation>
+                <numerusform>To be deleted: %n</numerusform>
+            </translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <source>Delete forever</source>
+            <translation>Delete forever</translation>
+        </message>
+    </context>
+    <context>
+        <name>PropertiesDialog</name>
+        <message>
+            <source>Properties</source>
+            <translation>Properties</translation>
+        </message>
+        <message>
+            <source>Name</source>
+            <translation>Name</translation>
+        </message>
+        <message>
+            <source>Location</source>
+            <translation>Location</translation>
+        </message>
+        <message>
+            <source>Hide name bytes</source>
+            <translation>Hide name bytes</translation>
+        </message>
+        <message>
+            <source>Show name bytes</source>
+            <translation>Show name bytes</translation>
+        </message>
+        <message>
+            <source>Name bytes (hex)</source>
+            <translation>Name bytes (hex)</translation>
+        </message>
+        <message>
+            <source>Reading properties…</source>
+            <translation>Reading properties…</translation>
+        </message>
+        <message>
+            <source>Type</source>
+            <translation>Type</translation>
+        </message>
+        <message>
+            <source>Unknown</source>
+            <translation>Unknown</translation>
+        </message>
+        <message>
+            <source>Folder</source>
+            <translation>Folder</translation>
+        </message>
+        <message>
+            <source>File</source>
+            <translation>File</translation>
+        </message>
+        <message>
+            <source>Symbolic link</source>
+            <translation>Symbolic link</translation>
+        </message>
+        <message>
+            <source>Special file</source>
+            <translation>Special file</translation>
+        </message>
+        <message>
+            <source>Size</source>
+            <translation>Size</translation>
+        </message>
+        <message>
+            <source>%1 (%2 bytes)</source>
+            <translation>%1 (%2 bytes)</translation>
+        </message>
+        <message>
+            <source>Unavailable</source>
+            <translation>Unavailable</translation>
+        </message>
+        <message>
+            <source>Permissions</source>
+            <translation>Permissions</translation>
+        </message>
+        <message>
+            <source>Owner</source>
+            <translation>Owner</translation>
+        </message>
+        <message>
+            <source>Modified</source>
+            <translation>Modified</translation>
+        </message>
+        <message>
+            <source>These are the link's own properties, not its target's.</source>
+            <translation>These are the link's own properties, not its target's.</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Close</translation>
+        </message>
+    </context>
+    <context>
+        <name>RecoveryDialog</name>
+        <message>
+            <source>Some extended attributes were not preserved: the filesystem does not support them.</source>
+            <translation>Some extended attributes were not preserved: the filesystem does not support them.</translation>
+        </message>
+        <message>
+            <source>Could not save the SELinux context: insufficient permissions.</source>
+            <translation>Could not save the SELinux context: insufficient permissions.</translation>
+        </message>
+        <message>
+            <source>Could not save file capabilities: insufficient permissions.</source>
+            <translation>Could not save file capabilities: insufficient permissions.</translation>
+        </message>
+        <message>
+            <source>Operation journal</source>
+            <translation>Operation journal</translation>
+        </message>
+        <message>
+            <source>Report on the last copy</source>
+            <translation>Report on the last copy</translation>
+        </message>
+        <message>
+            <source>Reading report…</source>
+            <translation>Reading report…</translation>
+        </message>
+        <message>
+            <source>Load saved report</source>
+            <translation>Load saved report</translation>
+        </message>
+        <message>
+            <source>Unfinished operations and metadata warnings are shown here.</source>
+            <translation>Unfinished operations and metadata warnings are shown here.</translation>
+        </message>
+        <message>
+            <source>Warnings are kept in the history. Check the listed metadata; a completed operation cannot be confirmed again.</source>
+            <translation>Warnings are kept in the history. Check the listed metadata; a completed operation cannot be confirmed again.</translation>
+        </message>
+        <message>
+            <source>Check the files yourself. Confirming releases the operation lock and keeps the history; it does not mean the operation succeeded. Files are not modified; no cancellation operation is created.</source>
+            <translation>Check the files yourself. Confirming releases the operation lock and keeps the history; it does not mean the operation succeeded. Files are not modified; no cancellation operation is created.</translation>
+        </message>
+        <message>
+            <source>Reading and writing the journal…</source>
+            <translation>Reading and writing the journal…</translation>
+        </message>
+        <message>
+            <source>Folder creation</source>
+            <translation>Folder creation</translation>
+        </message>
+        <message>
+            <source>File copy</source>
+            <translation>File copy</translation>
+        </message>
+        <message>
+            <source>Hard link</source>
+            <translation>Hard link</translation>
+        </message>
+        <message>
+            <source>Folder metadata</source>
+            <translation>Folder metadata</translation>
+        </message>
+        <message>
+            <source>Symbolic link copy</source>
+            <translation>Symbolic link copy</translation>
+        </message>
+        <message>
+            <source>Rename</source>
+            <translation>Rename</translation>
+        </message>
+        <message>
+            <source>Steps written: %1. Outcome not confirmed.</source>
+            <translation>Steps written: %1. Outcome not confirmed.</translation>
+        </message>
+        <message>
+            <source>Confirm review</source>
+            <translation>Confirm review</translation>
+        </message>
+        <message>
+            <source>I checked the result…</source>
+            <translation>I checked the result…</translation>
+        </message>
+        <message>
+            <source>Folder metadata saved with warnings</source>
+            <translation>Folder metadata saved with warnings</translation>
+        </message>
+        <message>
+            <source>Link copied with warnings</source>
+            <translation>Link copied with warnings</translation>
+        </message>
+        <message>
+            <source>Copied with warnings</source>
+            <translation>Copied with warnings</translation>
+        </message>
+        <message>
+            <source>Operation finished; the listed metadata needs review.</source>
+            <translation>Operation finished; the listed metadata needs review.</translation>
+        </message>
+        <message>
+            <source>Link text saved; the listed metadata needs review.</source>
+            <translation>Link text saved; the listed metadata needs review.</translation>
+        </message>
+        <message>
+            <source>Data copied; the listed metadata needs review.</source>
+            <translation>Data copied; the listed metadata needs review.</translation>
+        </message>
+        <message>
+            <source>No unfinished operations or warnings</source>
+            <translation>No unfinished operations or warnings</translation>
+        </message>
+        <message>
+            <source>Refresh</source>
+            <translation>Refresh</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Close</translation>
+        </message>
+    </context>
+    <context>
+        <name>RiskDialog</name>
+        <message>
+            <source>Choose an application</source>
+            <translation>Choose an application</translation>
+        </message>
+        <message>
+            <source>The file "%1" may contain commands. Open it in an application you trust.</source>
+            <translation>The file "%1" may contain commands. Open it in an application you trust.</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <source>Choose</source>
+            <translation>Choose</translation>
+        </message>
+    </context>
+    <context>
+        <name>TrashPanel</name>
+        <message>
+            <source>Trash</source>
+            <translation>Trash</translation>
+        </message>
+        <message numerus="yes">
+            <source>Items: %n</source>
+            <extracomment>%n is the number of objects in the trash; use the plural form the language needs.</extracomment>
+            <translation>
+                <numerusform>Items: %n</numerusform>
+            </translation>
+        </message>
+        <message numerus="yes">
+            <source>%n records could not be read: they are listed below without restore.</source>
+            <extracomment>%n is the number of unreadable records; the list below is shown without restore.</extracomment>
+            <translation>
+                <numerusform>%n records could not be read: they are listed below without restore.</numerusform>
+            </translation>
+        </message>
+        <message>
+            <source>The original path is taken — restoring will offer a new name</source>
+            <translation>The original path is taken — restoring will offer a new name</translation>
+        </message>
+        <message>
+            <source>Restore</source>
+            <translation>Restore</translation>
+        </message>
+        <message>
+            <source>Delete forever…</source>
+            <translation>Delete forever…</translation>
+        </message>
+        <message>
+            <source>The trash is empty.</source>
+            <translation>The trash is empty.</translation>
+        </message>
+        <message>
+            <source>Empty the trash permanently</source>
+            <translation>Empty the trash permanently</translation>
+        </message>
+        <message>
+            <source>Empty the trash…</source>
+            <translation>Empty the trash…</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Close</translation>
+        </message>
+        <message>
+            <source>Delete every object in the trash permanently? They cannot be restored.</source>
+            <translation>Delete every object in the trash permanently? They cannot be restored.</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <source>Clear</source>
+            <translation>Clear</translation>
+        </message>
+        <message>
+            <source>Delete "%1" permanently? It cannot be restored.</source>
+            <translation>Delete "%1" permanently? It cannot be restored.</translation>
+        </message>
+        <message>
+            <source>Delete forever</source>
+            <translation>Delete forever</translation>
+        </message>
+        <message>
+            <source>"%1" already exists. Restore under a different name?</source>
+            <translation>"%1" already exists. Restore under a different name?</translation>
+        </message>
+        <message>
+            <source>Under a new name</source>
+            <translation>Under a new name</translation>
+        </message>
+    </context>
+    <context>
+        <name>hics</name>
+        <message>
+            <source>Invalid byte name. Use \xHH, \n, \r, \t, \u{HEX} or \\. A name cannot contain / or NUL.</source>
+            <translation>Invalid byte name. Use \xHH, \n, \r, \t, \u{HEX} or \\. A name cannot contain / or NUL.</translation>
+        </message>
+        <message>
+            <source>The source object has no verified identity. Cancel, refresh the folder (F5) and select the object again.</source>
+            <translation>The source object has no verified identity. Cancel, refresh the folder (F5) and select the object again.</translation>
+        </message>
+        <message>
+            <source>Remove bidirectional control characters from the new name. Ordinary Arabic and Hebrew letters are allowed.</source>
+            <translation>Remove bidirectional control characters from the new name. Ordinary Arabic and Hebrew letters are allowed.</translation>
+        </message>
+        <message>
+            <source>The file service is not running. Restart the application.</source>
+            <translation>The file service is not running. Restart the application.</translation>
+        </message>
+        <message>
+            <source>The home folder setting must be an absolute path.</source>
+            <translation>The home folder setting must be an absolute path.</translation>
+        </message>
+        <message>
+            <source>There is nothing to move to the trash.</source>
+            <translation>There is nothing to move to the trash.</translation>
+        </message>
+        <message>
+            <source>There is nothing to move.</source>
+            <translation>There is nothing to move.</translation>
+        </message>
+        <message>
+            <source>The destination folder is not valid.</source>
+            <translation>The destination folder is not valid.</translation>
+        </message>
+        <message>
+            <source>The search text is too long.</source>
+            <translation>The search text is too long.</translation>
+        </message>
+        <message>
+            <source>The folder is still loading. Try again in a moment.</source>
+            <translation>The folder is still loading. Try again in a moment.</translation>
+        </message>
+        <message>
+            <source>"%1" has left the folder since it was listed.</source>
+            <extracomment>%1 is the object's displayed name.</extracomment>
+            <translation>"%1" has left the folder since it was listed.</translation>
+        </message>
+        <message>
+            <source>An object with this name already exists in the destination: %1</source>
+            <extracomment>%1 is the object's name in the destination.</extracomment>
+            <translation>An object with this name already exists in the destination: %1</translation>
+        </message>
+        <message>
+            <source>The trash refused this object: %1</source>
+            <extracomment>%1 is the file name or path that was refused.</extracomment>
+            <translation>The trash refused this object: %1</translation>
+        </message>
+        <message>
+            <source>The operation was cancelled.</source>
+            <translation>The operation was cancelled.</translation>
+        </message>
+        <message>
+            <source>Folders can only be moved within one filesystem for now.</source>
+            <translation>Folders can only be moved within one filesystem for now.</translation>
+        </message>
+        <message>
+            <source>You do not have permission to move this object to the trash.</source>
+            <translation>You do not have permission to move this object to the trash.</translation>
+        </message>
+        <message>
+            <source>The object no longer exists.</source>
+            <translation>The object no longer exists.</translation>
+        </message>
+        <message>
+            <source>The filesystem is read-only.</source>
+            <translation>The filesystem is read-only.</translation>
+        </message>
+        <message>
+            <source>Another process is using this object.</source>
+            <translation>Another process is using this object.</translation>
+        </message>
+        <message>
+            <source>Access to the object or to the trash was denied.</source>
+            <translation>Access to the object or to the trash was denied.</translation>
+        </message>
+        <message>
+            <source>The trash is on another filesystem; moving it by copying is not supported yet.</source>
+            <translation>The trash is on another filesystem; moving it by copying is not supported yet.</translation>
+        </message>
+        <message>
+            <source>The move is incomplete: %1</source>
+            <extracomment>%1 is the backend's diagnostic detail.</extracomment>
+            <translation>The move is incomplete: %1</translation>
+        </message>
+        <message>
+            <source>The move was refused: %1</source>
+            <extracomment>%1 is the backend's diagnostic detail.</extracomment>
+            <translation>The move was refused: %1</translation>
+        </message>
+        <message>
+            <source>Just now</source>
+            <translation>Just now</translation>
+        </message>
+        <message numerus="yes">
+            <source>%n minutes ago</source>
+            <extracomment>%n is the number of minutes since the object changed.</extracomment>
+            <translation>
+                <numerusform>%n minutes ago</numerusform>
+            </translation>
+        </message>
+        <message numerus="yes">
+            <source>in %n minutes</source>
+            <extracomment>%n is the number of minutes until the object changes.</extracomment>
+            <translation>
+                <numerusform>in %n minutes</numerusform>
+            </translation>
+        </message>
+        <message>
+            <source>today, %1</source>
+            <extracomment>%1 is a locale-formatted clock time, e.g. 14:32.</extracomment>
+            <translation>today, %1</translation>
+        </message>
+        <message>
+            <source>yesterday, %1</source>
+            <extracomment>%1 is a locale-formatted clock time, e.g. 14:32.</extracomment>
+            <translation>yesterday, %1</translation>
+        </message>
+        <message>
+            <source>tomorrow, %1</source>
+            <extracomment>%1 is a locale-formatted clock time, e.g. 14:32.</extracomment>
+            <translation>tomorrow, %1</translation>
+        </message>
+        <message>
+            <source>on %1</source>
+            <extracomment>%1 is a locale weekday name, e.g. Monday.</extracomment>
+            <translation>on %1</translation>
+        </message>
+        <message>
+            <source>next %1</source>
+            <extracomment>%1 is a locale weekday name, e.g. Monday.</extracomment>
+            <translation>next %1</translation>
+        </message>
+        <message>
+            <source>%1</source>
+            <extracomment>%1 is a locale-formatted day and month, e.g. 12 November.
+----------
+%1 is a locale-formatted full date, e.g. 12.11.2026.</extracomment>
+            <translation>%1</translation>
+        </message>
+        <message>
+            <source>Unexpected state: %1</source>
+            <extracomment>%1 is an internal diagnostic detail, shown after the sentence.</extracomment>
+            <translation>Unexpected state: %1</translation>
+        </message>
+        <message>
+            <source>An unexpected problem occurred (%1). Please report it.</source>
+            <extracomment>%1 is the untranslated message code, kept for bug reports.</extracomment>
+            <translation>An unexpected problem occurred (%1). Please report it.</translation>
+        </message>
+    </context>
 </TS>

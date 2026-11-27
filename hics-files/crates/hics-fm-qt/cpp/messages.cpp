@@ -24,6 +24,12 @@ QString tr(const char* source)
     return QCoreApplication::translate(kContext, source);
 }
 
+/// Plural variant: Qt selects the `numerusform` for `count`.
+QString trn(const char* source, int count)
+{
+    return QCoreApplication::translate(kContext, source, nullptr, count);
+}
+
 } // namespace
 
 namespace hics {
@@ -112,6 +118,53 @@ QString hics_message(const QString& code, const QString& arguments)
     if (key == QLatin1String("move_refused")) {
         //: %1 is the backend's diagnostic detail.
         return tr("The move was refused: %1").arg(parts.value(0));
+    }
+    if (key == QLatin1String("relative_just_now")) {
+        return tr("Just now");
+    }
+    if (key == QLatin1String("relative_minutes_ago_n")) {
+        // lupdate cannot see through the trn() wrapper, so each plural literal is also
+        // declared for extraction with its context spelled out (REQ-I18N-004).
+        //: %n is the number of minutes since the object changed.
+        static const char* const kContext_kMinutesAgo =
+            QT_TRANSLATE_NOOP("hics", "%n minutes ago");
+        Q_UNUSED(kContext_kMinutesAgo);
+        return trn("%n minutes ago", parts.value(0).toInt());
+    }
+    if (key == QLatin1String("relative_in_minutes_n")) {
+        //: %n is the number of minutes until the object changes.
+        static const char* const kContext_kInMinutes =
+            QT_TRANSLATE_NOOP("hics", "in %n minutes");
+        Q_UNUSED(kContext_kInMinutes);
+        return trn("in %n minutes", parts.value(0).toInt());
+    }
+    if (key == QLatin1String("relative_today")) {
+        //: %1 is a locale-formatted clock time, e.g. 14:32.
+        return tr("today, %1").arg(parts.value(0));
+    }
+    if (key == QLatin1String("relative_yesterday")) {
+        //: %1 is a locale-formatted clock time, e.g. 14:32.
+        return tr("yesterday, %1").arg(parts.value(0));
+    }
+    if (key == QLatin1String("relative_tomorrow")) {
+        //: %1 is a locale-formatted clock time, e.g. 14:32.
+        return tr("tomorrow, %1").arg(parts.value(0));
+    }
+    if (key == QLatin1String("relative_weekday_ago")) {
+        //: %1 is a locale weekday name, e.g. Monday.
+        return tr("on %1").arg(parts.value(0));
+    }
+    if (key == QLatin1String("relative_weekday_ahead")) {
+        //: %1 is a locale weekday name, e.g. Monday.
+        return tr("next %1").arg(parts.value(0));
+    }
+    if (key == QLatin1String("relative_day_and_month")) {
+        //: %1 is a locale-formatted day and month, e.g. 12 November.
+        return tr("%1").arg(parts.value(0));
+    }
+    if (key == QLatin1String("relative_full_date")) {
+        //: %1 is a locale-formatted full date, e.g. 12.11.2026.
+        return tr("%1").arg(parts.value(0));
     }
     if (key == QLatin1String("internal_state")) {
         //: %1 is an internal diagnostic detail, shown after the sentence.

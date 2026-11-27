@@ -8,6 +8,7 @@ mod operations;
 mod properties;
 mod recovery;
 mod report_pages;
+mod relative_time;
 mod report_store;
 pub mod search_text;
 mod transfer_estimate;

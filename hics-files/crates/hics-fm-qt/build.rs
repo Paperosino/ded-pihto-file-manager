@@ -58,6 +58,7 @@ fn track_blob_sources() {
     for file in [
         "cpp/format.cpp",
         "cpp/format.h",
+        "cpp/relative_time.h",
         "cpp/messages.cpp",
         "cpp/messages.h",
         "cpp/blob_raster.cpp",
@@ -98,6 +99,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 "src/recovery.rs",
                 "src/trash_model.rs",
                 "src/copy_job.rs",
+                // Format.relativeTime: the bridge lives beside the tested thresholds.
+                "src/relative_time.rs",
             ],
             qml_files: &[] as &[&str],
             ..Default::default()

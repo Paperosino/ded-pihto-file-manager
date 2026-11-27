@@ -25,4 +25,9 @@ public:
 
     /// Integer or decimal number in the current locale.
     Q_INVOKABLE QString number(double value, int decimals = 0) const;
+
+    /// Relative time for `timestamp` (Unix seconds) using the spec's §4.3 thresholds
+    /// (REQ-I18N-014). `utcOffsetSeconds` is the caller's offset for that instant, so
+    /// day boundaries follow the user's own calendar rather than a 24-hour window.
+    Q_INVOKABLE QString relativeTime(qint64 timestamp, int utcOffsetSeconds) const;
 };
