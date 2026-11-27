@@ -1027,6 +1027,11 @@
             </translation>
         </message>
         <message>
+            <source>%1 (in %2)</source>
+            <extracomment>%1 is the original path, %2 the trash directory it lives in.</extracomment>
+            <translation>%1 (in %2)</translation>
+        </message>
+        <message>
             <source>The original path is taken — restoring will offer a new name</source>
             <translation>The original path is taken — restoring will offer a new name</translation>
         </message>

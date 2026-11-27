@@ -7,7 +7,10 @@
 use cxx_qt::Threading;
 use cxx_qt_lib::QString;
 use hics_fm_backend_local::trash;
-use std::path::{Path, PathBuf};
+use std::{
+    os::unix::ffi::OsStrExt,
+    path::{Path, PathBuf},
+};
 use std::pin::Pin;
 
 #[cxx_qt::bridge(namespace = "hics")]
@@ -75,25 +78,56 @@ fn entry_json(entry: &trash::TrashEntry) -> serde_json::Value {
     })
 }
 
+/// Read every trash the user can see: the home trash and the per-mount ones.
+///
+/// Spec §5: “For showing trashed files, implementations SHOULD support (1) and (2) at the
+/// same time.” A trash that cannot be read is reported as a problem, never silently
+/// dropped, and an empty result is only an error when *no* trash could be found at all.
 fn read_trash() -> Result<(serde_json::Value, serde_json::Value), String> {
-    let Some(root) = trash::home_trash() else {
+    let locations = trash::discover_all();
+    if locations.is_empty() && trash::home_trash().is_none() {
         return Err("Не удалось определить домашнюю корзину (нет XDG_DATA_HOME и HOME).".to_owned());
-    };
-    let location = trash::TrashLocation { root, mount_scoped: false };
-    let (entries, problems) = trash::list(&location).map_err(|error| error.to_string())?;
-    let rows: Vec<_> = entries.iter().map(entry_json).collect();
+    }
+    let mut rows = Vec::new();
+    let mut problems = Vec::new();
+    for location in &locations {
+        match trash::list(location) {
+            Ok((entries, location_problems)) => {
+                // The panel can only restore by name inside the home trash, so an entry
+                // from another mount says where it lives; the UI shows it.
+                let scope = if location.mount_scoped {
+                    location.root.to_string_lossy().into_owned()
+                } else {
+                    String::new()
+                };
+                rows.extend(entries.iter().map(|entry| {
+                    let mut row = entry_json(entry);
+                    if let Some(map) = row.as_object_mut() {
+                        map.insert("scope".into(), serde_json::Value::String(scope.clone()));
+                    }
+                    row
+                }));
+                problems.extend(location_problems);
+            },
+            Err(error) => problems.push(format!("{}: {error}", location.root.display())),
+        }
+    }
     Ok((serde_json::Value::Array(rows), serde_json::json!(problems)))
 }
 
-/// Find one entry by its object name in the home trash.
+/// Find one entry by its object name across every visible trash.
+///
+/// The search covers the same locations the panel lists, so an entry shown from a
+/// per-mount trash can still be restored or purged. Names are compared as raw bytes.
 fn find_entry(name: &str) -> Result<trash::TrashEntry, String> {
-    let root = trash::home_trash().ok_or_else(|| "Домашняя корзина недоступна".to_owned())?;
-    let location = trash::TrashLocation { root, mount_scoped: false };
-    let (entries, _) = trash::list(&location).map_err(|error| error.to_string())?;
-    entries
-        .into_iter()
-        .find(|entry| entry.name.to_string_lossy() == name)
-        .ok_or_else(|| format!("Запись «{name}» больше не находится в корзине."))
+    let wanted = name.as_bytes();
+    for location in trash::discover_all() {
+        let Ok((entries, _)) = trash::list(&location) else { continue };
+        if let Some(entry) = entries.into_iter().find(|entry| entry.name.as_os_str().as_bytes() == wanted) {
+            return Ok(entry);
+        }
+    }
+    Err(format!("Запись «{name}» больше не находится в корзине."))
 }
 
 /// Alternative path next to the original: `name (restored).ext`, then numbered.
@@ -206,11 +240,16 @@ impl qobject::TrashModel {
     /// Permanently delete everything in the home trash.
     pub fn empty_all(self: Pin<&mut Self>) {
         self.run_job(|| {
-            let root =
-                trash::home_trash().ok_or_else(|| "Домашняя корзина недоступна".to_owned())?;
-            let location = trash::TrashLocation { root, mount_scoped: false };
-            let (entries, _) = trash::list(&location).map_err(|error| error.to_string())?;
+            // “Empty the trash” clears every visible trash, not only the home one: an
+            // entry the panel shows must be removable from the panel.
             let mut failures = Vec::new();
+            let mut entries = Vec::new();
+            for location in trash::discover_all() {
+                match trash::list(&location) {
+                    Ok((found, _)) => entries.extend(found),
+                    Err(error) => failures.push(format!("{}: {error}", location.root.display())),
+                }
+            }
             for entry in &entries {
                 if let Err(error) = trash::purge(entry) {
                     failures.push(format!("{}: {error}", entry.original.display()));

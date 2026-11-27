@@ -199,6 +199,88 @@ pub fn home_trash() -> Option<PathBuf> {
     data_home().map(|data| data.join("Trash"))
 }
 
+/// Every trash directory the user can see, home trash first.
+///
+/// Spec (<https://specifications.freedesktop.org/trash/1.0/#trash-directories>):
+/// “For showing trashed files, implementations SHOULD support (1) and (2) at the same
+/// time”, i.e. the home trash *and* the per-mount trashes of every mounted top directory.
+///
+/// Only locations that already exist as a usable trash are returned: discovery never
+/// creates a directory, because listing must not have side effects. Each candidate is
+/// checked with the same rules as trashing — a real directory, owned by this user, not a
+/// symlink — so a foreign `.Trash` is never listed.
+///
+/// Directories are de-duplicated by device and inode, so a top directory that is also the
+/// home filesystem contributes one entry, not two.
+#[must_use]
+pub fn discover_all() -> Vec<TrashLocation> {
+    let uid = current_uid();
+    let mut found: Vec<TrashLocation> = Vec::new();
+    let mut seen: Vec<(u64, u64)> = Vec::new();
+    let mut consider = |root: PathBuf, mount_scoped: bool| {
+        if !usable_existing_trash(&root, uid) {
+            return;
+        }
+        let Ok(meta) = fs::symlink_metadata(root.join("files")) else { return };
+        if seen.contains(&(meta.dev(), meta.ino())) {
+            return;
+        }
+        seen.push((meta.dev(), meta.ino()));
+        found.push(TrashLocation { root, mount_scoped });
+    };
+    if let Some(home) = home_trash() {
+        consider(home, false);
+    }
+    for topdir in mount_points() {
+        // Method (1): the administrator's shared `.Trash`, then this user's subdirectory.
+        let shared = topdir.join(".Trash");
+        if topdir_trash_passes(&shared, uid) {
+            consider(shared.join(uid.to_string()), true);
+        }
+        // Method (2): the per-user directory on that mount.
+        consider(private_trash_root(&topdir, uid), true);
+    }
+    found
+}
+
+/// Whether `root` is an existing trash this user may list: a real directory, owned by
+/// `uid`, with real `files/` and `info/` children.
+///
+/// Exposed for tests: [`discover_all`] can only reach directories that sit on a real mount
+/// point, so the rejection rules are pinned here where a test can build each case.
+pub fn usable_existing_trash(root: &Path, uid: u32) -> bool {
+    if verify_trash_root(root, uid).is_err() {
+        return false;
+    }
+    ["files", "info"].iter().all(|child| {
+        let path = root.join(child);
+        fs::symlink_metadata(&path).is_ok_and(|meta| meta.is_dir() && !meta.file_type().is_symlink())
+    })
+}
+
+/// Every mount point from `/proc/mounts` that is an absolute, real directory.
+///
+/// This is the *path* list only; identity decisions stay with [`MountFacts`]. Order is the
+/// kernel's, and duplicates (one filesystem mounted twice) are kept because each mount can
+/// carry its own `.Trash-$uid`.
+fn mount_points() -> Vec<PathBuf> {
+    let Ok(mounts) = fs::read("/proc/mounts") else { return Vec::new() };
+    let mut points = Vec::new();
+    for line in mounts.split(|byte| *byte == b'\n') {
+        let mut fields = line.split(|byte| *byte == b' ');
+        if fields.next().is_none() {
+            continue;
+        }
+        let Some(mount) = fields.next() else { continue };
+        let path = PathBuf::from(OsString::from_vec(unescape_mount_path(mount)));
+        if path.components().next() != Some(Component::RootDir) || !path.is_dir() {
+            continue;
+        }
+        points.push(path);
+    }
+    points
+}
+
 /// The numeric user id used for `$topdir/.Trash/$uid` and `$topdir/.Trash-$uid`.
 #[must_use]
 pub fn current_uid() -> u32 {

@@ -143,12 +143,16 @@ Dialog {
                                 Layout.fillWidth: true
                                 font.family: Theme.fontFamily
                             }
+                            //: %1 is the original path, %2 the trash directory it lives in.
                             Label {
-                                text: row.modelData.original
+                                text: row.modelData.scope
+                                    ? qsTr("%1 (in %2)").arg(row.modelData.original).arg(row.modelData.scope)
+                                    : row.modelData.original
                                 color: Theme.mOnSurfaceVariant
                                 elide: Text.ElideMiddle
                                 Layout.fillWidth: true
                                 font.pixelSize: Theme.fontSmall
+                                textFormat: Text.PlainText
                             }
                             Label {
                                 visible: row.modelData.conflict === true

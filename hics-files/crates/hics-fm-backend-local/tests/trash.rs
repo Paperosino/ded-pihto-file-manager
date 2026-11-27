@@ -639,3 +639,88 @@ fn an_object_from_another_filesystem_uses_that_mount_not_the_home_trash() -> Tes
     }
     Ok(())
 }
+
+#[test]
+fn discovery_lists_the_home_trash() -> TestResult {
+    // Spec §5: “For showing trashed files, implementations SHOULD support (1) and (2) at
+    // the same time.” The home trash is always one of them.
+    let sandbox = Sandbox::new()?;
+    let file = sandbox.work().join("discover-me.txt");
+    write(&file, b"x")?;
+    let trashed = trash::trash(&file)?;
+
+    let found = trash::discover_all();
+    let home = trash::home_trash().ok_or("home trash")?;
+    assert!(
+        found.iter().any(|location| location.root == home && !location.mount_scoped),
+        "home trash missing from {found:?}"
+    );
+    // Listing is read-only: the object is still there and discovery added nothing.
+    assert!(trashed.trashed.exists(), "discovery must not move or delete anything");
+    Ok(())
+}
+
+#[test]
+fn a_trash_is_only_usable_when_it_is_a_real_directory_owned_by_this_user() -> TestResult {
+    // The rejection rules `discover_all` applies to every candidate. A symlink, a foreign
+    // owner or a file instead of a directory must all be refused: following a symlinked
+    // `files/` would list objects outside the trash and could restore over them.
+    let uid = trash::current_uid();
+    let real = tempfile::tempdir()?;
+    fs::create_dir(real.path().join("files"))?;
+    fs::create_dir(real.path().join("info"))?;
+    assert!(trash::usable_existing_trash(real.path(), uid), "a private trash is usable");
+
+    // A symlinked root.
+    let link_root = tempfile::tempdir()?;
+    let root_link = link_root.path().join("Trash");
+    std::os::unix::fs::symlink(real.path(), &root_link)?;
+    assert!(
+        !trash::usable_existing_trash(&root_link, uid),
+        "a symlinked trash root must be refused"
+    );
+
+    // A symlinked `files/` inside an otherwise valid root.
+    let linked_children = tempfile::tempdir()?;
+    fs::create_dir(linked_children.path().join("info"))?;
+    std::os::unix::fs::symlink(real.path().join("files"), linked_children.path().join("files"))?;
+    assert!(
+        !trash::usable_existing_trash(linked_children.path(), uid),
+        "a symlinked files/ must be refused"
+    );
+
+    // Missing children.
+    let empty = tempfile::tempdir()?;
+    assert!(
+        !trash::usable_existing_trash(empty.path(), uid),
+        "a trash without files/ and info/ is not usable"
+    );
+
+    // A foreign owner (only testable when the uid differs from ours).
+    if uid != 0 {
+        assert!(
+            !trash::usable_existing_trash(real.path(), uid + 1),
+            "a trash owned by another user must be refused"
+        );
+    }
+
+    // A file instead of a directory.
+    let file_root = tempfile::tempdir()?;
+    let as_file = file_root.path().join("Trash");
+    write(&as_file, b"x")?;
+    assert!(!trash::usable_existing_trash(&as_file, uid), "a regular file is not a trash");
+    Ok(())
+}
+
+#[test]
+fn discovery_does_not_create_missing_trash_directories() -> TestResult {
+    let sandbox = Sandbox::new()?;
+    let root = sandbox.location().root.clone();
+    // Nothing has been trashed yet, so the sandbox trash does not exist.
+    let before = root.exists();
+    let _ = trash::discover_all();
+    if !before {
+        assert!(!root.exists(), "discovery must not create {root:?}");
+    }
+    Ok(())
+}
