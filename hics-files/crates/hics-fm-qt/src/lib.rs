@@ -36,6 +36,12 @@ pub fn smoke(
 }
 
 /// Load the application root, reporting asynchronous creation failure through the event loop.
+/// Install the OpenGL surface format/profile before any window exists.
+pub fn prepare_blob_probe_graphics() {
+    model::prepare_blob_probe_graphics();
+}
+
+/// Create the QML engine contents, blob types and context properties.
 pub fn load_ui(engine: std::pin::Pin<&mut cxx_qt_lib::QQmlApplicationEngine>) {
     model::load(engine);
 }

@@ -29,8 +29,11 @@ mod qobject {
     unsafe extern "C++" {
         include!("folder_model_shim.h");
         include!("application.h");
+        include!("gl_setup.h");
         fn roots_ready(engine: &QQmlApplicationEngine) -> bool;
         fn load_ui(engine: Pin<&mut QQmlApplicationEngine>);
+        /// Ask Qt for the desktop OpenGL profile required by the SDF membrane probe.
+        fn prepare_blob_probe_graphics();
         fn run_gui_test(
             engine: Pin<&mut QQmlApplicationEngine>,
             output: &QString,
@@ -1313,6 +1316,11 @@ pub(crate) fn smoke(
 
 pub(crate) fn load(engine: Pin<&mut cxx_qt_lib::QQmlApplicationEngine>) {
     qobject::load_ui(engine);
+}
+
+/// Ask Qt for the desktop OpenGL profile used by the SDF membrane probe.
+pub(crate) fn prepare_blob_probe_graphics() {
+    qobject::prepare_blob_probe_graphics();
 }
 
 fn child_uri(uri: &Uri, name: &EntryName) -> Result<Uri, hics_fm_core::UriError> {

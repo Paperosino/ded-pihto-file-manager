@@ -115,6 +115,17 @@ ApplicationWindow {
         const uri = folder.rowUri(row)
         if (!folder.busy && uri.length) activation.open(uri, folder.rowName(row), ask)
     }
+    // Scene-graph smoke surface for the SDF membrane (HICS_FM_SMOKE_BLOB).
+    Loader {
+        id: blobFixtureLoader
+        active: typeof hicsBlobProbe !== "undefined" && hicsBlobProbe
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.margins: Theme.spaceL
+        sourceComponent: BlobMembraneFixture {
+            shaderPath: typeof hicsBlobShaders !== "undefined" ? hicsBlobShaders : true
+        }
+    }
     FolderModel {
         id: folder
         objectName: "folderModel"

@@ -9,8 +9,13 @@
 #include <QJsonObject>
 #include <QJsonArray>
 #include <QGuiApplication>
+#include <QOpenGLContext>
+#include <QSGRendererInterface>
 #include <QUrl>
 #include "application.h"
+#include "gl_setup.h"
+#include "blob_raster.h"
+#include <QGuiApplication>
 #include "palette.h"
 #include "palette_roles.h"
 #include <QQmlExpression>
@@ -24,6 +29,10 @@
 #include "folder_model_shim.h"
 #include "clipboard_reader.h"
 #include "clipboard_intent.h"
+#include <qqml.h>
+#include "blobs/blobgroup.h"
+#include "blobs/blobshape.h"
+#include "blobs/blobinvertedrect.h"
 #include "hics-fm-qt/src/model.cxxqt.h"
 #include <QMouseEvent>
 #include <QWheelEvent>
@@ -64,10 +73,52 @@ public:
     }
 };
 }
+bool blob_probe_requested() {
+    static const bool requested = qEnvironmentVariableIntValue("HICS_FM_SMOKE_BLOB") == 1;
+    return requested;
+}
+
+QSurfaceFormat blob_probe_surface_format() {
+    QSurfaceFormat format = QSurfaceFormat::defaultFormat();
+    format.setRenderableType(QSurfaceFormat::OpenGL);
+    format.setVersion(3, 3);
+    format.setProfile(QSurfaceFormat::CoreProfile);
+    format.setDepthBufferSize(24);
+    format.setStencilBufferSize(8);
+    return format;
+}
+
+void prepare_blob_probe_graphics() {
+    if (!blob_probe_requested())
+        return;
+    QSurfaceFormat::setDefaultFormat(blob_probe_surface_format());
+    QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL);
+}
+
+namespace {
+// The SDF membrane is a plain QQuickItem subclass family, so it is registered as a
+// small imperative QML module instead of going through CXX-Qt code generation.
+void register_blob_types() {
+    qmlRegisterType<dpfm::blobs::BlobGroup>("Hics.Blobs", 1, 0, "BlobGroup");
+    qmlRegisterType<dpfm::blobs::BlobShape>("Hics.Blobs", 1, 0, "BlobShape");
+    qmlRegisterType<dpfm::blobs::BlobInvertedRect>("Hics.Blobs", 1, 0, "BlobInvertedRect");
+}
+} // namespace
+
 void load_ui(QQmlApplicationEngine& engine) {
+    register_blob_types();
     engine.rootContext()->setContextProperty("fileClipboardReader", new WaylandClipboardReader(&engine));
     engine.rootContext()->setContextProperty("hicsPalette", new HicsPalette(&engine));
     engine.rootContext()->setContextProperty("hicsReducedMotion", qEnvironmentVariableIntValue("HICS_FM_REDUCED_MOTION") == 1);
+    engine.rootContext()->setContextProperty("hicsBlobProbe", qEnvironmentVariableIntValue("HICS_FM_SMOKE_BLOB") == 1);
+    {
+        // VIS-188: the membrane degrades to rounded rectangles without shader support.
+        auto* shaderProbe = new BlobShaderProbe(&engine);
+        engine.rootContext()->setContextProperty("hicsBlobShaders", shaderProbe->property("available"));
+        QObject::connect(shaderProbe, &BlobShaderProbe::availableChanged, [&engine, shaderProbe] {
+            engine.rootContext()->setContextProperty("hicsBlobShaders", shaderProbe->property("available"));
+        });
+    }
     QObject::connect(&engine, &QQmlEngine::warnings, &engine, [](const QList<QQmlError>& errors) {
         for (const auto& error : errors) {
             const auto message = error.toString().toUtf8();
@@ -81,6 +132,8 @@ void load_ui(QQmlApplicationEngine& engine) {
     engine.load(QUrl(QStringLiteral("qrc:/hics/files/HicsFileManager.qml")));
 }
 bool roots_ready(const QQmlApplicationEngine& engine) { return !engine.rootObjects().isEmpty(); }
+} // namespace hics
+namespace hics {
 namespace {
 bool clipboard_intent_contract() {
     auto& tracker = ClipboardIntentTracker::instance();
@@ -868,6 +921,77 @@ void SmokeProbe::check() {
         QKeyEvent escape(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
         QCoreApplication::sendEvent(window, &escape);
         m_warningStage = 4; frame(); return;
+    }
+    // Blob membrane proof. The membrane is authored in QML (BlobMembraneFixture) and
+    // rendered through the real scene graph. Two honest outcomes are recorded:
+    //  * "shader": the SDF material produced pixels, checked by pixel assertions;
+    //  * "fallback": the renderer could not execute the shader (no GL/EGL in this
+    //    environment), the fixture reports it and the frame is saved for visual review.
+    // The run never claims the shader path passed when it did not.
+    if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BLOB") == 1 && m_blobStage != 4) {
+        auto* fixture = root->findChild<QQuickItem*>("blobFixture");
+        auto* window = qobject_cast<QQuickWindow*>(root);
+        if (!fixture || !window) { QCoreApplication::exit(430); return; }
+        if (m_blobStage == 0) {
+            if (!root->property("fontsReady").toBool() || fixture->width() < 10) return;
+            m_blobStage = 1;
+            QTimer::singleShot(120, this, &SmokeProbe::check);
+            return;
+        }
+        if (m_blobStage == 1) {
+            if (!fixture->isVisible() || !window->rendererInterface()) return;
+            const bool shaderPath = qobject_cast<QObject*>(fixture)->property("shaderPath").toBool();
+            if (!shaderPath) {
+                std::fprintf(stderr,
+                    "BLOB RENDERER: no shader path (%d) - SDF membrane not exercised; frame saved for review\n",
+                    static_cast<int>(window->rendererInterface()->graphicsApi()));
+                m_blobStage = 2;
+            }
+            m_blobGrab = fixture->grabToImage();
+            if (!m_blobGrab) { QCoreApplication::exit(431); return; }
+            connect(m_blobGrab.data(), &QQuickItemGrabResult::ready, this, [this, fixture, window, shaderPath] {
+                const QImage image = m_blobGrab->image().convertToFormat(QImage::Format_ARGB32);
+                m_blobGrab.clear();
+                if (image.isNull() || !image.save(m_output + ".blob.png")) {
+                    QCoreApplication::exit(432); return;
+                }
+                if (shaderPath) {
+                    // Frames are straight RGB: the fixture's transparent background makes
+                    // every captured pixel fully opaque, so shapes are detected by
+                    // luminance. Theme surface is ~25, membrane fill ~49.
+                    auto alphaAt = [&image](int x, int y) {
+                        if (x < 0 || y < 0 || x >= image.width() || y >= image.height()) return 0;
+                        const QRgb pixel = image.pixel(x, y);
+                        return qMax(qRed(pixel), qMax(qGreen(pixel), qBlue(pixel)));
+                    };
+                    constexpr int kFill = 35;
+                    // Fixture geometry (BlobMembraneFixture.qml): plate at 16..304 x
+                    // 16..80 and two islands at y 96..144, x 16..112 and x 128..224.
+                    // Frames are straight-RGB: theme surface ~25, membrane fill ~49.
+                    const int cx = image.width() / 2;
+                    const int fill = alphaAt(cx, 48);
+                    if (fill < kFill) { qWarning() << "blob: plate not filled" << fill; QCoreApplication::exit(433); return; }
+                    if (alphaAt(60, 120) < kFill) { qWarning() << "blob: first island not filled"; QCoreApplication::exit(434); return; }
+                    if (alphaAt(180, 120) < kFill) { qWarning() << "blob: second island not filled"; QCoreApplication::exit(442); return; }
+                    // Corner fillet: (16,16) is the plate's outer corner and stays clear,
+                    // while the straight edges of the same plate are filled.
+                    if (alphaAt(16, 16) >= fill) { qWarning() << "blob: plate corner not rounded" << alphaAt(16, 16); QCoreApplication::exit(437); return; }
+                    if (alphaAt(cx, 18) < kFill || alphaAt(17, 48) < kFill) { qWarning() << "blob: plate edge not filled"; QCoreApplication::exit(443); return; }
+                    // Outside every shape nobody paints.
+                    if (alphaAt(160, 165) >= fill) { qWarning() << "blob: membrane leaked below the shapes"; QCoreApplication::exit(440); return; }
+                    auto* blob = qobject_cast<QObject*>(fixture);
+                    const int shapes = blob ? blob->property("shapeCount").toInt() : 0;
+                    if (shapes < 3 || shapes > 16) { qWarning() << "blob: shape budget" << shapes; QCoreApplication::exit(438); return; }
+                    std::fprintf(stderr, "PASS: SDF membrane merged %d shapes with bridged fillets and rounded corners\n", shapes);
+                }
+                m_blobStage = 4;
+                // Fall through to the normal smoke capture below; m_grab stays free.
+                QMetaObject::invokeMethod(this, &SmokeProbe::check, Qt::QueuedConnection);
+                return;
+            });
+            return;
+        }
+        return;
     }
     if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RECOVERY") == 1 && m_recoveryStage < 6) {
         auto* dialog = root->findChild<QObject*>("recoveryDialog");

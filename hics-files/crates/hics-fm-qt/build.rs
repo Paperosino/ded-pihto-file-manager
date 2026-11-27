@@ -1,7 +1,84 @@
 //! Build the Hics.Files QML module and its C++ projection cache.
+use std::{path::Path, process::Command};
+
+/// Compile the SDF blob shaders into Qt resources with Qt's own `qsb` tool.
+///
+/// The shaders are authored once (ported from the HICS shell) and must not be
+/// re-typed as GLSL strings: a stale copy would silently change the membrane.
+fn compile_blob_shaders() -> Result<(), Box<dyn std::error::Error>> {
+    // The output lives in the crate directory because ui.qrc must name a fixed path.
+    let target = std::path::PathBuf::from("shaders");
+    for (name, _stage) in [("dpfm_blob.vert", "vertex"), ("dpfm_blob.frag", "fragment")] {
+        let source = format!("cpp/blobs/shaders/{name}");
+        println!("cargo:rerun-if-changed={source}");
+        let _ = std::fs::create_dir_all(&target);
+        let file_name = format!("{name}.qsb");
+        let destination = target.join(&file_name);
+        // ui.qrc stops at the first existing candidate, so keep one fixed path in sync.
+        let embedded = std::path::PathBuf::from(&file_name);
+        if destination.exists()
+            && destination.metadata()?.modified()? >= Path::new(&source).metadata()?.modified()?
+        {
+            continue;
+        }
+        let qsb = qsb_executable()?;
+        let status = Command::new(&qsb)
+            // The offscreen Qt platform runs on desktop GLSL 1.20; include it so the
+            // shader works on both the RHI OpenGL 110 path and 300 es/330 contexts.
+            // Qt 6.12's batch renderer always initialises materials with the batchable
+            // vertex variant and rewrites it (adding the z-order attribute); a shader baked
+            // without --batchable therefore has no usable pipeline and draws nothing.
+            .args(["--batchable", "--glsl", "120,150,300es,330", "-o"])
+            .arg(&destination)
+            .arg(&source)
+            .status()?;
+        if !status.success() {
+            return Err(format!("qsb failed for {source} ({_stage} stage)").into());
+        }
+        std::fs::copy(&destination, &embedded)?;
+    }
+    Ok(())
+}
+
+fn qsb_executable() -> Result<std::path::PathBuf, Box<dyn std::error::Error>> {
+    if let Ok(explicit) = std::env::var("QSB") {
+        return Ok(explicit.into());
+    }
+    for candidate in ["/usr/lib/qt6/bin/qsb", "/usr/lib64/qt6/bin/qsb", "/usr/bin/qsb6"] {
+        if Path::new(candidate).exists() {
+            return Ok(candidate.into());
+        }
+    }
+    Err("Qt `qsb` shader tool not found; set QSB to its path".into())
+}
+
+/// Cargo only re-runs this script when a tracked input changes; the C++ sources are
+/// compiled inside it, so every blob file must be declared explicitly.
+fn track_blob_sources() {
+    for file in [
+        "cpp/blob_raster.cpp",
+        "cpp/blob_raster.h",
+        "cpp/blobs/blobgroup.cpp",
+        "cpp/blobs/blobgroup.h",
+        "cpp/blobs/blobshape.cpp",
+        "cpp/blobs/blobshape.h",
+        "cpp/blobs/blobinvertedrect.cpp",
+        "cpp/blobs/blobinvertedrect.h",
+        "cpp/blobs/blobmaterial.cpp",
+        "cpp/blobs/blobmaterial.h",
+        "cpp/blobs/shaders/dpfm_blob.frag",
+        "cpp/blobs/shaders/dpfm_blob.vert",
+        "ui.qrc",
+    ] {
+        println!("cargo:rerun-if-changed={file}");
+    }
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    track_blob_sources();
     let icu = pkg_config::Config::new().atleast_version("70").probe("icu-uc")?;
     let wayland = pkg_config::Config::new().atleast_version("1.20").probe("wayland-client")?;
+    compile_blob_shaders()?;
     cxx_qt_build::CxxQtBuilder::library(cxx_qt_build::Interface::default())
         .qt_module("Quick")
         .qt_module("Concurrent")
@@ -27,6 +104,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .qobject_header("cpp/portal_client.h")
         .qobject_header("cpp/clipboard_reader.h")
         .qobject_header("cpp/clipboard_intent.h")
+        .qobject_header("cpp/blobs/blobgroup.h")
+        .qobject_header("cpp/blobs/blobshape.h")
+        .qobject_header("cpp/blobs/blobinvertedrect.h")
+        .qobject_header("cpp/blob_raster.h")
         .cc_builder(|cc| {
             for path in &icu.include_paths {
                 cc.include(path);
@@ -42,7 +123,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .file("cpp/portal_client.cpp")
                 .file("cpp/clipboard_reader.cpp")
                 .file("cpp/clipboard_intent.cpp")
-                .file("cpp/search_text.cpp");
+                .file("cpp/search_text.cpp")
+                .include("cpp/blobs")
+                .file("cpp/blobs/blobgroup.cpp")
+                .file("cpp/blobs/blobshape.cpp")
+                .file("cpp/blobs/blobmaterial.cpp")
+                .file("cpp/blobs/blobinvertedrect.cpp")
+                .file("cpp/blob_raster.cpp");
         })
         .build();
     Ok(())

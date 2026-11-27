@@ -7,10 +7,61 @@ QtObject {
     readonly property string fontFamily: bodyFont.name
     readonly property string symbolFamily: symbolFont.name
     readonly property bool reducedMotion: hicsReducedMotion
+    // --- Motion tokens (HICS Config/tokens.hpp + HICS_DESIGN §8–9) ---------------
+    // Durations in milliseconds. Curves are two three-segment cubic sequences of six
+    // numbers each ("c1x,c1y,c2x,c2y,endX,endY"), exactly as the shell builds them.
+    readonly property int smallDuration: reducedMotion ? 0 : 200
+    readonly property int normalDuration: reducedMotion ? 0 : 400
+    readonly property int largeDuration: reducedMotion ? 0 : 600
+    readonly property int extraLargeDuration: reducedMotion ? 0 : 1000
     readonly property int effectsDuration: reducedMotion ? 0 : 200
     readonly property int fastEffectsDuration: reducedMotion ? 0 : 150
+    readonly property int slowEffectsDuration: reducedMotion ? 0 : 300
+    readonly property int fastSpatialDuration: reducedMotion ? 0 : 350
+    readonly property int defaultSpatialDuration: reducedMotion ? 0 : 500
+    readonly property int slowSpatialDuration: reducedMotion ? 0 : 650
+    readonly property list<real> standardCurve: [0.2, 0, 0, 1, 1, 1]
+    readonly property list<real> standardAccelCurve: [0.3, 0, 1, 1, 1, 1]
+    readonly property list<real> standardDecelCurve: [0, 0, 0, 1, 1, 1]
+    readonly property list<real> emphasizedCurve: [0.05, 0, 0.133, 0.06, 0.167, 0.4, 0.208, 0.82, 0.25, 1, 1, 1]
     readonly property list<real> fastEffectsCurve: [0.31, 0.94, 0.34, 1, 1, 1]
     readonly property list<real> effectsCurve: [0.34, 0.8, 0.34, 1, 1, 1]
+    readonly property list<real> slowEffectsCurve: [0.34, 0.88, 0.34, 1, 1, 1]
+    readonly property list<real> fastSpatialCurve: [0.42, 1.67, 0.21, 0.9, 1, 1]
+    readonly property list<real> defaultSpatialCurve: [0.38, 1.21, 0.22, 1, 1, 1]
+    readonly property list<real> slowSpatialCurve: [0.39, 1.29, 0.35, 0.98, 1, 1]
+
+    // --- Spacing / padding / rounding scales (HICS tokens.hpp) --------------------
+    readonly property int spaceXS: 4
+    readonly property int spaceS: 8
+    readonly property int spaceM: 12
+    readonly property int spaceL: 16
+    readonly property int spaceXL: 20
+    readonly property int space2XL: 28
+    readonly property int space3XL: 32
+    readonly property int space4XL: 48
+    readonly property int padXS: spaceXS
+    readonly property int padS: spaceS
+    readonly property int padM: spaceM
+    readonly property int padL: spaceL
+    readonly property int padXL: spaceXL
+    readonly property int pad2XL: space2XL
+    readonly property int radiusXS: 4
+    readonly property int radiusFull: 999
+
+    // --- Typography (FontSizeTokens) ---------------------------------------------
+    readonly property int fontSmall: 11
+    readonly property int fontSmaller: 12
+    readonly property int fontNormal: 13
+    readonly property int fontLarger: 15
+    readonly property int fontLarge: 18
+    readonly property int fontExtraLarge: 28
+
+    // --- Blob membrane -----------------------------------------------------------
+    // One authored cluster (button + popup, bar) shares a group; shape budget is 16.
+    readonly property int blobSmoothing: 32
+    readonly property int blobLargeRadius: 28
+    readonly property int blobMaxShapes: 16
     readonly property list<int> iconSizes: [16, 24, 32, 48, 64]
     readonly property list<int> rowHeights: [22, 26, 32, 40, 48]
     readonly property int defaultZoom: 2

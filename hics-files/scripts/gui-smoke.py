@@ -40,6 +40,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
     home.mkdir()
     (home / "file2.txt").write_text("second file")
     (home / "file10.txt").write_text("#!/bin/sh\n")
+    blob_probe = os.environ.get("HICS_FM_SMOKE_BLOB") == "1"
     report_probe = os.environ.get("HICS_FM_SMOKE_COPY_REPORT") == "1"
     if report_probe and os.environ.get("HICS_FM_SMOKE_COPY_JOB") != "1":
         raise SystemExit("copy report probe requires a real COPY_JOB fixture")
@@ -105,7 +106,13 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         XDG_DATA_HOME=str(private / "data"),
         XDG_STATE_HOME=str(private / "state"),
         QT_QPA_PLATFORM="offscreen",
-        QT_QUICK_BACKEND="software",
+        # Scene-graph shaders need a GPU-capable RHI: with the software rasterizer the
+        # membrane can only fall back to plain rectangles. The blob probe therefore asks
+        # for the OpenGL backend (surfaceless EGL below); everything else stays software.
+        QT_QUICK_BACKEND="opengl" if blob_probe else "software",
+        # Surfaceless EGL gives the offscreen window a real driver context without a
+        # DRM master, so the membrane shader is compiled by the actual GPU driver.
+        **({"EGL_PLATFORM": "surfaceless"} if blob_probe else {}),
         QT_FORCE_STDERR_LOGGING="1",
         DBUS_SESSION_BUS_ADDRESS="unix:path=/nonexistent-hics-fm-test-bus",
         HICS_FM_SMOKE_OUTPUT=str(output),

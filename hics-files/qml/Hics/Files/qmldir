@@ -11,3 +11,6 @@ RecoveryDialog 1.0 RecoveryDialog.qml
 CopyDialog 1.0 CopyDialog.qml
 
 CopyReportDialog 1.0 CopyReportDialog.qml
+HicsBlob 1.0 HicsBlob.qml
+BlobPopup 1.0 BlobPopup.qml
+BlobMembraneFixture 1.0 BlobMembraneFixture.qml

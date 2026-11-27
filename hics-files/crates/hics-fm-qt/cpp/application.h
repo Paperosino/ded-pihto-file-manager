@@ -8,10 +8,12 @@
 namespace hics {
 class FolderModelShim;
 void load_ui(QQmlApplicationEngine& engine);
+
 bool roots_ready(const QQmlApplicationEngine& engine);
 int run_gui_test(QQmlApplicationEngine& engine, const QString& output, int expected);
 class SmokeProbe : public QObject {
     Q_OBJECT
+    friend struct SmokeProbeAccess;
 public:
     SmokeProbe(QQmlApplicationEngine& engine, QString output, int expected);
 public slots:
@@ -49,6 +51,8 @@ private:
     int m_copyGuardStage = 0;
     int m_transferFigureStage = 0;
     int m_restoreReportStage = 0;
+    int m_blobStage = 0;
+    QSharedPointer<QQuickItemGrabResult> m_blobGrab;
     bool m_restoreReportRetried = false;
     QString m_copyGuardSources;
     int m_rawRenameStage = 0;

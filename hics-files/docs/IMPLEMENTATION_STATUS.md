@@ -993,3 +993,15 @@ DestinationInsideSource — отдельный typed VfsError с русским 
 Проверки: 221 workspace tests PASS, offline locked workspace build и strict all-target Clippy PASS после итогового typed-error изменения. Actual filesystem batch tests: recursive/link keep-both, hardlink identity, literal broken links, full report save/load; source replacement показывает retained partial root/steps/detail/refresh. Report page cap25 и поиск по шагу99 из100 PASS. GUI COPY_TREE PASS в normal и narrow/reduced-motion; private captured directory/link sources добавлены test-only snapshot injection, затем настоящий QML picker/start/retry и actual filesystem/journal assertions (это не native selection/crash acceptance). 103-source keep-both/report/export/restart/error-retry regression PASS. Кадры picker/result просмотрены; QML parser и requirement index1865/0 duplicates PASS.
 
 Открыто: detailed live tree progress, complete step pagination в GUI, grouped durable lifecycle/Undo/resume, merge/replace, отдельные hardlink selections, unreadable group FD, special entries, efficient shared ancestry policy, полная native FS/metadata/race/crash/power-loss/visual matrix и остальная спецификация. HICS checkout чистый; установка/default handlers не менялись. Детали — COPY_UI.md/TREE_COPY.md; README и requirement evidence обновлены, статусы затронутых требований остаются partial.
+
+## SDF-мембрана HICS (BlobGroup) и полный набор токенов (27.11.2026, dpfm)
+
+Портирован механизм блобов оболочки (`shell/plugin/src/Hyprstack/Blobs`) в крейт `hics-fm-qt` как модуль `Hics.Blobs`: `BlobGroup` (общий цвет, smoothing, тень), `BlobShape` (скруглённый прямоугольник с независимыми радиусами углов) и `BlobInvertedRect` (рамка с вырезом для popup-мембран). Шейдеры `dpfm_blob.{vert,frag}` скопированы из HICS и скомпилированы `qsb` при сборке; умолчательный бюджет — 16 прямоугольников на группу.
+
+Важное отличие от HICS-оригинала: Qt 6.12 batch-рендерер всегда инициализирует материал батчабельным вариантом вершинного шейдера, поэтому шейдер компилируется с `--batchable` (без этого материал молча не рисует). Uniform-блок заполняется только в пределах реального размера буфера (Qt берёт его из рефлексии шейдера), лишние прямоугольники отбрасываются — запись за границу буфера ранее приводила к повреждению кучи.
+
+Без шейдера (программный растеризатор) мембрана деградирует до `QSGSimpleRectNode` с тем же цветом, как и требует VIS-188; hit testing и раскладка не меняются.
+
+Оформление: `Theme.qml` дополнен полным набором токенов HICS — spacing/rounding/padding (4…48), размеры шрифтов, все кривые движения (`standard`, `emphasized`, `fast/default/slow spatial/effects`) и длительности; радиус мембраны 28 (`blobLargeRadius`).
+
+Проверено: `HICS_FM_SMOKE_BLOB` рендерит фикстуру через настоящий шейдер (surfaceless EGL + OpenGL RHI) и проверяет пиксели — плита залита, два острова на месте, внешний угол скруглён, ниже фигур ничего не рисуется; на программном растеризаторе прогон честно сообщает `BLOB RENDERER: no shader path` и сохраняет кадр. Регрессия: 221 тест, строгий Clippy, GUI-smoke NAV/SELECTION/VIEWS PASS.

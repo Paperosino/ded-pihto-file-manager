@@ -23,6 +23,9 @@ fn run() -> Result<(), Box<dyn Error>> {
         .build()?;
     hics_fm_qt::install_runtime(runtime.handle().clone())
         .map_err(|_| "runtime already initialized")?;
+    // The SDF blob membrane is a custom scene-graph shader; its smoke probe needs the
+    // desktop OpenGL profile before the first window creates a context.
+    hics_fm_qt::prepare_blob_probe_graphics();
     let mut app = QGuiApplication::new();
     let mut engine = QQmlApplicationEngine::new();
     let status;
