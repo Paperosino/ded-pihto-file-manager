@@ -67,7 +67,8 @@ Dialog {
             }
             Label {
                 objectName: "trashPanelCount"
-                text: qsTr("Items: %1").arg(trashModel.count)
+                //: %n is the number of objects in the trash; use the plural form the language needs.
+                text: qsTr("Items: %n", "", trashModel.count)
                 color: Theme.mOnSurfaceVariant
             }
         }
@@ -90,7 +91,8 @@ Dialog {
         Label {
             Layout.fillWidth: true
             visible: panel.problems.length > 0
-            text: qsTr("%1 records could not be read: they are listed below without restore.").arg(panel.problems.length)
+            //: %n is the number of unreadable records; the list below is shown without restore.
+            text: qsTr("%n records could not be read: they are listed below without restore.", "", panel.problems.length)
             color: Theme.mOnSurfaceVariant
             wrapMode: Text.Wrap
         }

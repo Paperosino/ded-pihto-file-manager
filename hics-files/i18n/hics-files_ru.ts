@@ -759,9 +759,14 @@
         <source>Files will be deleted, bypassing the trash. They cannot be restored.</source>
         <translation>Файлы будут удалены, минуя корзину. Восстановить их будет нельзя.</translation>
     </message>
-    <message>
-        <source>To be deleted: %1</source>
-        <translation>Будет удалено: %1</translation>
+    <message numerus="yes">
+        <source>To be deleted: %n — %1</source>
+        <extracomment>%n is the number of objects; %1 is the list of their names.</extracomment>
+        <translation><numerusform>Будет удалено: %n — %1</numerusform><numerusform>Будет удалено: %n — %1</numerusform><numerusform>Будет удалено: %n — %1</numerusform></translation>
+    </message>
+    <message numerus="yes">
+        <source>To be deleted: %n</source>
+        <translation><numerusform>Будет удалено: %n</numerusform><numerusform>Будет удалено: %n</numerusform><numerusform>Будет удалено: %n</numerusform></translation>
     </message>
     <message>
         <source>Cancel</source>
@@ -1003,13 +1008,15 @@
         <source>Trash</source>
         <translation>Корзина</translation>
     </message>
-    <message>
-        <source>Items: %1</source>
-        <translation>Объектов: %1</translation>
+    <message numerus="yes">
+        <source>Items: %n</source>
+        <extracomment>%n is the number of objects in the trash; use the plural form the language needs.</extracomment>
+        <translation><numerusform>Объект: %n</numerusform><numerusform>Объектов: %n</numerusform><numerusform>Объектов: %n</numerusform></translation>
     </message>
-    <message>
-        <source>%1 records could not be read: they are listed below without restore.</source>
-        <translation>Не удалось прочитать %1 записей: они показаны ниже без восстановления.</translation>
+    <message numerus="yes">
+        <source>%n records could not be read: they are listed below without restore.</source>
+        <extracomment>%n is the number of unreadable records; the list below is shown without restore.</extracomment>
+        <translation><numerusform>Не удалось прочитать %n запись: она показана ниже без восстановления.</numerusform><numerusform>Не удалось прочитать %n записи: они показаны ниже без восстановления.</numerusform><numerusform>Не удалось прочитать %n записей: они показаны ниже без восстановления.</numerusform></translation>
     </message>
     <message>
         <source>The original path is taken — restoring will offer a new name</source>

@@ -759,9 +759,14 @@
         <source>Files will be deleted, bypassing the trash. They cannot be restored.</source>
         <translation>Files will be deleted, bypassing the trash. They cannot be restored.</translation>
     </message>
-    <message>
-        <source>To be deleted: %1</source>
-        <translation>To be deleted: %1</translation>
+    <message numerus="yes">
+        <source>To be deleted: %n — %1</source>
+        <extracomment>%n is the number of objects; %1 is the list of their names.</extracomment>
+        <translation><numerusform>To be deleted: %n — %1</numerusform></translation>
+    </message>
+    <message numerus="yes">
+        <source>To be deleted: %n</source>
+        <translation><numerusform>To be deleted: %n</numerusform></translation>
     </message>
     <message>
         <source>Cancel</source>
@@ -1003,13 +1008,15 @@
         <source>Trash</source>
         <translation>Trash</translation>
     </message>
-    <message>
-        <source>Items: %1</source>
-        <translation>Items: %1</translation>
+    <message numerus="yes">
+        <source>Items: %n</source>
+        <extracomment>%n is the number of objects in the trash; use the plural form the language needs.</extracomment>
+        <translation><numerusform>Items: %n</numerusform></translation>
     </message>
-    <message>
-        <source>%1 records could not be read: they are listed below without restore.</source>
-        <translation>%1 records could not be read: they are listed below without restore.</translation>
+    <message numerus="yes">
+        <source>%n records could not be read: they are listed below without restore.</source>
+        <extracomment>%n is the number of unreadable records; the list below is shown without restore.</extracomment>
+        <translation><numerusform>%n records could not be read: they are listed below without restore.</numerusform></translation>
     </message>
     <message>
         <source>The original path is taken — restoring will offer a new name</source>

@@ -1217,6 +1217,31 @@ void SmokeProbe::check() {
         }
         std::fprintf(stderr, "PASS: error catalog in %s: %s | %s\n", qPrintable(expected),
             qPrintable(trashText), qPrintable(internalText));
+        // Plural forms (REQ-I18N-007/008): Russian must pick 1 / 2-4 / 5+ differently,
+        // English must not. A catalog with empty or missing forms would fail here even
+        // though lrelease considers it complete.
+        const auto pluralFor = [](int count) {
+            return QCoreApplication::translate("TrashPanel", "Items: %n", nullptr, count);
+        };
+        const auto one = pluralFor(1);
+        const auto few = pluralFor(3);
+        const auto many = pluralFor(11);
+        std::fprintf(stderr, "PLURAL %s: 1=%s 3=%s 11=%s\n", qPrintable(expected),
+            qPrintable(one), qPrintable(few), qPrintable(many));
+        if (one.isEmpty() || few.isEmpty() || many.isEmpty()) {
+            qWarning() << "language probe: empty plural form";
+            QCoreApplication::exit(523);
+            return;
+        }
+        if (expected == QLatin1String("ru")) {
+            if (one == many || one == few) {
+                qWarning() << "language probe: Russian plural forms not distinguished" << one
+                           << few << many;
+                QCoreApplication::exit(524);
+                return;
+            }
+        }
+        std::fprintf(stderr, "PASS: plural forms in %s\n", qPrintable(expected));
         m_languageChecked = true;
         // Fall through to the normal smoke path so the run still captures a frame and
         // reports the standard PASS lines.

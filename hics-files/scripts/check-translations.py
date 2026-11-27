@@ -72,11 +72,15 @@ def check_catalog(path: Path, language: str, problems: list[str]) -> int:
             problems.append(f"{path}: unfinished translation for {source!r} (REQ-I18N-006)")
             continue
 
-        if placeholders(source) != placeholders(translation):
-            problems.append(
-                f"{path}: placeholder mismatch for {source!r} → {translation!r} "
-                f"({placeholders(source)} vs {placeholders(translation)}, REQ-I18N-041)"
-            )
+        # A plural message holds one placeholder set per form; each form must match the
+        # source exactly, so they are compared one by one instead of as concatenated text.
+        forms = [("".join(form.itertext()) or "") for form in translation_el.findall("numerusform")]
+        for form in forms or [translation]:
+            if placeholders(source) != placeholders(form):
+                problems.append(
+                    f"{path}: placeholder mismatch for {source!r} → {form!r} "
+                    f"({placeholders(source)} vs {placeholders(form)}, REQ-I18N-041)"
+                )
 
         numerus = translation_el.findall("numerusform")
         if numerus and "%n" not in source:

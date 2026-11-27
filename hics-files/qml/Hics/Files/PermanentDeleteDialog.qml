@@ -56,7 +56,10 @@ Dialog {
         Label {
             objectName: "permanentDeleteSummary"
             Layout.fillWidth: true
-            text: qsTr("To be deleted: %1").arg(dialog.count) + (dialog.summary.length ? ": " + dialog.summary : "")
+            //: %n is the number of objects; %1 is the list of their names.
+            text: dialog.summary.length
+                ? qsTr("To be deleted: %n — %1", "", dialog.count).arg(dialog.summary)
+                : qsTr("To be deleted: %n", "", dialog.count)
             color: Theme.mOnSurface
             wrapMode: Text.WrapAnywhere
             maximumLineCount: 6
