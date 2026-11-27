@@ -1,0 +1,133 @@
+//! Real metadata queries and deterministic cancellation while the blocking pool is occupied.
+use hics_fm_backend_local::LocalBackend;
+use hics_fm_core::{DirGeneration, Uri};
+use hics_fm_vfs::{EntryKind, Follow, OpContext, StatSync, VfsBackend, VfsError};
+use std::{
+    ffi::OsString,
+    fs,
+    os::unix::{
+        ffi::{OsStrExt, OsStringExt},
+        fs::symlink,
+    },
+    time::Instant,
+};
+
+#[tokio::test]
+async fn metadata_preserves_names_and_link_policy() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    let raw = OsString::from_vec(vec![b'f', 0xff]);
+    fs::write(dir.path().join(&raw), b"payload")?;
+    symlink(&raw, dir.path().join("link"))?;
+    symlink("missing", dir.path().join("broken"))?;
+    let uri = |name: &std::ffi::OsStr| {
+        Uri::from_absolute_bytes(dir.path().join(name).as_os_str().as_bytes())
+    };
+    let cx = || OpContext::new(DirGeneration(1));
+    let file = LocalBackend.stat(&uri(&raw)?, Follow::NoFollow, StatSync::Refresh, cx()).await?;
+    assert_eq!(file.kind, EntryKind::File);
+    assert_eq!(file.size, Some(7));
+    assert!(file.mode.is_some());
+    assert!(file.mtime.is_some());
+    assert!(file.local_identity.is_some());
+    let link_uri = uri(std::ffi::OsStr::new("link"))?;
+    let link = LocalBackend.stat(&link_uri, Follow::NoFollow, StatSync::Cached, cx()).await?;
+    assert_eq!(link.kind, EntryKind::Symlink);
+    assert_ne!(link.local_identity, file.local_identity);
+    let target = LocalBackend.stat(&link_uri, Follow::Follow, StatSync::Cached, cx()).await?;
+    assert_eq!(target.local_identity, file.local_identity);
+    let batch = hics_fm_vfs::stat_batch(
+        std::sync::Arc::new(LocalBackend),
+        vec![link_uri.clone(), uri(&raw)?],
+        Follow::NoFollow,
+        StatSync::Cached,
+        cx(),
+        std::num::NonZeroUsize::new(2).ok_or("nonzero concurrency")?,
+    )
+    .await?;
+    assert_eq!(batch.len(), 2);
+    assert_eq!(batch[0].kind, EntryKind::Symlink);
+    assert_eq!(batch[0].local_identity, link.local_identity);
+    assert_eq!(batch[1].local_identity, file.local_identity);
+    assert_eq!(batch[1].size, Some(7));
+
+    let broken_uri = uri(std::ffi::OsStr::new("broken"))?;
+    assert_eq!(
+        LocalBackend.stat(&broken_uri, Follow::NoFollow, StatSync::Cached, cx()).await?.kind,
+        EntryKind::Symlink
+    );
+    assert!(matches!(
+        LocalBackend.stat(&broken_uri, Follow::Follow, StatSync::Cached, cx()).await,
+        Err(VfsError::NotFound { .. })
+    ));
+    let root = LocalBackend
+        .stat(&Uri::from_absolute_bytes(b"/")?, Follow::NoFollow, StatSync::Cached, cx())
+        .await?;
+    assert_eq!(root.kind, EntryKind::Directory);
+    let trailing = Uri::from_absolute_bytes(format!("{}/", dir.path().display()).as_bytes())?;
+    assert_eq!(
+        LocalBackend.stat(&trailing, Follow::NoFollow, StatSync::Cached, cx()).await?.kind,
+        EntryKind::Directory
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn metadata_rejects_cancelled_and_expired_contexts() -> Result<(), Box<dyn std::error::Error>>
+{
+    let uri = Uri::from_absolute_bytes(b"/")?;
+    let cancelled = OpContext::new(DirGeneration(1));
+    cancelled.cancellation.cancel();
+    assert!(matches!(
+        LocalBackend.stat(&uri, Follow::NoFollow, StatSync::Cached, cancelled).await,
+        Err(VfsError::Cancelled)
+    ));
+    let mut expired = OpContext::new(DirGeneration(2));
+    expired.deadline = Some(Instant::now());
+    assert!(matches!(
+        LocalBackend.stat(&uri, Follow::NoFollow, StatSync::Cached, expired).await,
+        Err(VfsError::Timeout)
+    ));
+    Ok(())
+}
+
+#[test]
+fn cancellation_and_drop_while_worker_is_queued() -> Result<(), Box<dyn std::error::Error>> {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .max_blocking_threads(1)
+        .build()?;
+    runtime.block_on(async {
+        let (release, wait) = std::sync::mpsc::channel::<()>();
+        let (started, ready) = tokio::sync::oneshot::channel();
+        let blocker = tokio::task::spawn_blocking(move || {
+            let _ = started.send(());
+            let _ = wait.recv();
+        });
+        ready.await?;
+        let uri = Uri::from_absolute_bytes(b"/")?;
+        let parent = OpContext::new(DirGeneration(3));
+        let mut query = LocalBackend.stat(&uri, Follow::NoFollow, StatSync::Cached, parent.clone());
+        std::future::poll_fn(|context| {
+            assert!(query.as_mut().poll(context).is_pending());
+            std::task::Poll::Ready(())
+        })
+        .await;
+        parent.cancellation.cancel();
+        assert!(matches!(query.await, Err(VfsError::Cancelled)));
+
+        let independent = OpContext::new(DirGeneration(4));
+        let mut dropped =
+            LocalBackend.stat(&uri, Follow::NoFollow, StatSync::Cached, independent.clone());
+        std::future::poll_fn(|context| {
+            assert!(dropped.as_mut().poll(context).is_pending());
+            std::task::Poll::Ready(())
+        })
+        .await;
+        drop(dropped);
+        assert!(!independent.cancellation.is_cancelled());
+        drop(release);
+        blocker.await?;
+        Ok::<(), Box<dyn std::error::Error>>(())
+    })?;
+    Ok(())
+}

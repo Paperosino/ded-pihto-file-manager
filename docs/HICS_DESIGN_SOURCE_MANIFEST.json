@@ -1,0 +1,368 @@
+{
+  "schema": 1,
+  "date": "2026-11-27",
+  "repository": "Paperosino/horse-in-coat-shell",
+  "commit": "b04210662ebb1820350c46a51507f93bfcda9f08",
+  "files": [
+    {
+      "id": "E01",
+      "path": "shell/plugin/src/Hyprstack/Config/tokens.hpp",
+      "line": 30,
+      "sha256": "5205981d2217fb112711c93ca233435de77ca22793dcef0cba13d6347a84683e",
+      "meaning": "Базовые размеры и motion-кривые",
+      "evidence": "source inspection; no runtime validation"
+    },
+    {
+      "id": "E02",
+      "path": "shell/plugin/src/Hyprstack/Config/appearanceconfig.hpp",
+      "line": 184,
+      "sha256": "937c4a5f6c68d836a7e483e2bc36158175ca1215d3e2aa4173a3d0deb80438d7",
+      "meaning": "Типографика, профиль доступности и прозрачности",
+      "evidence": "source inspection; no runtime validation"
+    },
+    {
+      "id": "E03",
+      "path": "shell/services/Colours.qml",
+      "line": 22,
+      "sha256": "1882c08be519b8f5a1b895ad3713731b94ca2f4d4710b171f37a4fd9d17f092e",
+      "meaning": "Палитра, high contrast и слои",
+      "evidence": "source inspection; no runtime validation"
+    },
+    {
+      "id": "E04",
+      "path": "shell/components/StyledText.qml",
+      "line": 14,
+      "sha256": "ed6b2efc7bc60823fe4f045eb4b94a1627867b45e3aede5a8e2341199307007a",
+      "meaning": "Текст и рендеринг",
+      "evidence": "source inspection; no runtime validation"
+    },
+    {
+      "id": "E05",
+      "path": "shell/components/MaterialIcon.qml",
+      "line": 8,
+      "sha256": "433e9d302ba60ed35e18d38d1c6c0d5c94dc152a8965cea0eaf527053cf4c58d",
+      "meaning": "Рендеринг глифов",
+      "evidence": "source inspection; no runtime validation"
+    },
+    {
+      "id": "E06",
+      "path": "shell/components/StateLayer.qml",
+      "line": 17,
+      "sha256": "83c39823dfce87b93ea91d4acd137807646d94a9edf3c669f4473baa7a746e3b",
+      "meaning": "Hover, ripple, focus и keyboard hooks",
+      "evidence": "source inspection; no runtime validation"
+    },
+    {
+      "id": "E07",
+      "path": "shell/components/controls/ButtonBase.qml",
+      "line": 47,
+      "sha256": "491d1f1a3bada740050c7b698732d100e3c4319dc1b7e6c3c831c52ec4edb483",
+      "meaning": "Морфология кнопок и disabled colours",
+      "evidence": "source inspection; no runtime validation"
+    },
+    {
+      "id": "E08",
+      "path": "shell/components/controls/IconButton.qml",
+      "line": 31,
+      "sha256": "2d67244a8e085d0bded5d451c82fc28f8b27cbafbec3ba83118b521954ba207d",
+      "meaning": "Геометрия и семантика icon button",
+      "evidence": "source inspection; no runtime validation"
+    },
+    {
+      "id": "E09",
+      "path": "shell/components/controls/IconTextButton.qml",
+      "line": 79,
+      "sha256": "7bba68748a8b0097b4e9e51f8d3442ad6f42acb33d5bb65809d8c0d4e9c9e648",
+      "meaning": "Кнопка с текстом и иконкой",
+      "evidence": "source inspection; no runtime validation"
+    },
+    {
+      "id": "E10",
+      "path": "shell/components/controls/StyledTextField.qml",
+      "line": 25,
+      "sha256": "5c0ec72abe5941eeb792dfb1487aa55fd03ea9258efcc01998a1eca72799a456",
+      "meaning": "Outlined/filled, validation и supporting text",
+      "evidence": "source inspection; no runtime validation"
+    },
+    {
+      "id": "E11",
+      "path": "shell/components/controls/TextFieldBase.qml",
+      "line": 15,
+      "sha256": "aa9872f317a62882df9f22cfa2d1edbcd1b58ce394aee6c80598a8413d7f5d9b",
+      "meaning": "Выделение текста и анимированная каретка",
+      "evidence": "source inspection; no runtime validation"
+    },
+    {
+      "id": "E12",
+      "path": "shell/components/controls/SearchBar.qml",
+      "line": 28,
+      "sha256": "a9926c61bbacb75b9a730dc402ca864327d300fa269e414fb8ff6dd939e14275",
+      "meaning": "Поиск и clear button",
+      "evidence": "source inspection; no runtime validation"
+    },
+    {
+      "id": "E13",
+      "path": "shell/components/controls/SplitButton.qml",
+      "line": 39,
+      "sha256": "39dd0f319682fa81ab75df6a5e95cf7e35abf42ea8ed5a005da56a23884cfc65",
+      "meaning": "Раздельные кнопки и соединённые края",
+      "evidence": "source inspection; no runtime validation"
+    },
+    {
+      "id": "E14",
+      "path": "shell/components/controls/Menu.qml",
+      "line": 47,
+      "sha256": "78fd67b753905d88e7e39e81303df85e5e094d33e751e8aa03da76bbf2f6edbb",
+      "meaning": "Overlay, clamp, scroll и active item",
+      "evidence": "source inspection; no runtime validation"
+    },
+    {
+      "id": "E15",
+      "path": "shell/components/effects/Elevation.qml",
+      "line": 24,
+      "sha256": "e99e8cfa2c52038f2049a98927882bf4f510c96d79fab1637e32f935700038c5",
+      "meaning": "Тень отдельно от интерактивного контейнера",
+      "evidence": "source inspection; no runtime validation"
+    },
+    {
+      "id": "E16",
+      "path": "shell/modules/nexus/common/ConnectedRect.qml",
+      "line": 13,
+      "sha256": "4b56bbc0fba5084b0b96469de0c4c43e37f12947c35174b0a8cc32436f36a36d",
+      "meaning": "Радиусы объединённых строк",
+      "evidence": "source inspection; no runtime validation"
+    },
+    {
+      "id": "E17",
+      "path": "shell/modules/nexus/common/SettingsCard.qml",
+      "line": 148,
+      "sha256": "a635862137b9f8ed1cc7fa5d1fb7069c47db65a174ab565af1945c742164d84c",
+      "meaning": "Раскрытие карточки и уведомление layout",
+      "evidence": "source inspection; no runtime validation"
+    },
+    {
+      "id": "E18",
+      "path": "shell/modules/nexus/common/PageBase.qml",
+      "line": 38,
+      "sha256": "e653f9a09dbee822a9f289db013695bbb32438a2b7808d731a6a556a97b05322",
+      "meaning": "Прокрутка и переизмерение содержимого",
+      "evidence": "source inspection; no runtime validation"
+    },
+    {
+      "id": "E19",
+      "path": "shell/modules/nexus/common/SelectRow.qml",
+      "line": 32,
+      "sha256": "86eab3f03efd8bf25890c492eb6d5c32d8d4a65d7f3fca6a2839cbe5969eb442",
+      "meaning": "Адаптивная строка настройки",
+      "evidence": "source inspection; no runtime validation"
+    },
+    {
+      "id": "E20",
+      "path": "shell/modules/nexus/common/InfoRow.qml",
+      "line": 76,
+      "sha256": "960234a60b37feb566423682861768a2c2d804f1c23ddca52e4e4f6ea30c856e",
+      "meaning": "Длинные значения и подписи",
+      "evidence": "source inspection; no runtime validation"
+    },
+    {
+      "id": "E21",
+      "path": "shell/modules/nexus/common/FeatureError.qml",
+      "line": 13,
+      "sha256": "c1d50b7a809193045f362c4e9ddc827a5cb04f5d59a5eb6ad10fb8a98f55936a",
+      "meaning": "Ошибка с сохранением текста при закрытии",
+      "evidence": "source inspection; no runtime validation"
+    },
+    {
+      "id": "E22",
+      "path": "shell/modules/nexus/common/DialogRowButton.qml",
+      "line": 33,
+      "sha256": "8a980317a6a26b109a546b6faaa2cf3701dd2896d60a441550950f3b88cc4a2b",
+      "meaning": "Морфинг кнопки в диалог",
+      "evidence": "source inspection; no runtime validation"
+    },
+    {
+      "id": "E23",
+      "path": "shell/modules/nexus/common/BlobPopup.qml",
+      "line": 30,
+      "sha256": "b3120f697f9d9da040631f7c206585d3090e2a6d59c8980ed2492bf7af9b934c",
+      "meaning": "Связанный popup",
+      "evidence": "source inspection; no runtime validation"
+    },
+    {
+      "id": "E24",
+      "path": "shell/plugin/src/Hyprstack/Blobs/shaders/blob.frag",
+      "line": 45,
+      "sha256": "628a35f535a64191daea65af0bd4ac80e5ec1b4a0be9297df8013b9a9803b37a",
+      "meaning": "SDF объединение и ограничения геометрии",
+      "evidence": "source inspection; no runtime validation"
+    },
+    {
+      "id": "E25",
+      "path": "shell/plugin/src/Hyprstack/Blobs/blobrect.cpp",
+      "line": 48,
+      "sha256": "71645ba1e87fc444f09e03680a6ef734ce1b552e38adbec9a863d42fa1e2e4bb",
+      "meaning": "Физика деформации",
+      "evidence": "source inspection; no runtime validation"
+    },
+    {
+      "id": "E26",
+      "path": "shell/components/MotionSpring.qml",
+      "line": 11,
+      "sha256": "fdb5a14b5be1e0a0de50c788ca7a4320be38c0637278c41fa858e596f792e8e0",
+      "meaning": "Пружина и остановка",
+      "evidence": "source inspection; no runtime validation"
+    },
+    {
+      "id": "E27",
+      "path": "shell/components/Anim.qml",
+      "line": 25,
+      "sha256": "fe2a36393ee877b4c9ad1e6fcd5156098b83f009f5988ca57937442ec8b72429",
+      "meaning": "Motion dispatch и reduced motion",
+      "evidence": "source inspection; no runtime validation"
+    },
+    {
+      "id": "E28",
+      "path": "shell/components/AnchorAnim.qml",
+      "line": 21,
+      "sha256": "470fe1916eaa091cc5b053566eab8688e670584f04568482696f59954bfe9897",
+      "meaning": "Anchor transition без локального reduced-motion guard",
+      "evidence": "source inspection; no runtime validation"
+    },
+    {
+      "id": "E29",
+      "path": "shell/components/controls/StyledScrollBar.qml",
+      "line": 48,
+      "sha256": "36597cca8f60f97e75cf5cf0f8bc26d4b2ba1ea7ec8cbfb4e61d5167ae801da2",
+      "meaning": "Полоса прокрутки и нормализация позиции",
+      "evidence": "source inspection; no runtime validation"
+    },
+    {
+      "id": "E30",
+      "path": "shell/components/containers/VerticalFadeFlickable.qml",
+      "line": 27,
+      "sha256": "a6c2c3fc27616297b80fddbf8c94cab38ff576c2353b0b7419557b43ec72fc10",
+      "meaning": "Затухание края через mask layer",
+      "evidence": "source inspection; no runtime validation"
+    },
+    {
+      "id": "E31",
+      "path": "shell/components/containers/StyledFlickable.qml",
+      "line": 7,
+      "sha256": "531148039587e360ef37d330b350891de017f3b965b5bc2823122b4df8422f6d",
+      "meaning": "Rebound workaround",
+      "evidence": "source inspection; no runtime validation"
+    },
+    {
+      "id": "E32",
+      "path": "shell/components/images/FadeImage.qml",
+      "line": 30,
+      "sha256": "0508b06456979d969c854ea21ed58ae83f625da0cbd71e2c399cbc243d40f57e",
+      "meaning": "Lifecycle картинки при смене source",
+      "evidence": "source inspection; no runtime validation"
+    },
+    {
+      "id": "E33",
+      "path": "shell/components/images/CachingImage.qml",
+      "line": 14,
+      "sha256": "2936c93dac22b332c7d0e93217aedea22060bb6e162239068e7e6348fe092521",
+      "meaning": "Размер decode с учётом DPR",
+      "evidence": "source inspection; no runtime validation"
+    },
+    {
+      "id": "E34",
+      "path": "shell/components/filedialog/FileDialog.qml",
+      "line": 32,
+      "sha256": "2645b679610e515d59bd58294346966cbd3897f96a9a73f24e05092b68b8d1ba",
+      "meaning": "Существующий chooser, не полноценный файловый менеджер",
+      "evidence": "source inspection; no runtime validation"
+    },
+    {
+      "id": "E35",
+      "path": "shell/components/filedialog/Sidebar.qml",
+      "line": 46,
+      "sha256": "2e0f082ae75e7d44abdd6611827a3e83820dd443da341380cddb799595385298",
+      "meaning": "Существующая навигация chooser",
+      "evidence": "source inspection; no runtime validation"
+    },
+    {
+      "id": "E36",
+      "path": "shell/components/filedialog/FolderContents.qml",
+      "line": 21,
+      "sha256": "5e4b10b4ba961154a9116860ca581953c3f205c2815fd5f05f9516d04b38b508",
+      "meaning": "Grid chooser и current item",
+      "evidence": "source inspection; no runtime validation"
+    },
+    {
+      "id": "E37",
+      "path": "shell/components/containers/StyledWindow.qml",
+      "line": 7,
+      "sha256": "bad4c1c661c209ce631673ccd840df3b642a56c49034ebebac0e5c97546c0b12",
+      "meaning": "Layer-shell wrapper и scope экрана",
+      "evidence": "source inspection; no runtime validation"
+    },
+    {
+      "id": "E38",
+      "path": "shell/plugin/src/Hyprstack/Config/tokensattached.cpp",
+      "line": 37,
+      "sha256": "6779fe0ea3f1e2d369d6ab0a6e8a44a2304f920e6281f02a7458a70ae7845cbe",
+      "meaning": "Наследование экранного профиля",
+      "evidence": "source inspection; no runtime validation"
+    },
+    {
+      "id": "E39",
+      "path": "shell/services/FontRendering.qml",
+      "line": 16,
+      "sha256": "d246f7c3e9eec2d31fe0d687f4c156174564882c8fef4efe4456d55996ae8c50",
+      "meaning": "Пользовательская политика текста",
+      "evidence": "source inspection; no runtime validation"
+    },
+    {
+      "id": "E40",
+      "path": "shell/Widgets/NText.qml",
+      "line": 5,
+      "sha256": "70caafb8b473e03ceb4acb243f8ccf449748f65a81a1afc9787b6f8dee7e84b3",
+      "meaning": "Старые wrappers с иным контрактом размера",
+      "evidence": "source inspection; no runtime validation"
+    },
+    {
+      "id": "E41",
+      "path": "shell/modules/dock/DockContent.qml",
+      "line": 38,
+      "sha256": "715265b5cf9c7a9075f74cf1028d4904d338de831fe35cbe7f9e02114d187446",
+      "meaning": "Док: geometry/input и motion gates",
+      "evidence": "source inspection; no runtime validation"
+    },
+    {
+      "id": "E42",
+      "path": "shell/components/SettingsContextMenu.qml",
+      "line": 15,
+      "sha256": "b9cba57dfc4ec1e86c174785d595f8748c24957a78653ee3edc091e92f0acde4",
+      "meaning": "Другой тип popup и entrance",
+      "evidence": "source inspection; no runtime validation"
+    },
+    {
+      "id": "E43",
+      "path": "tests/integration_settings_design.py",
+      "line": 14,
+      "sha256": "4e2c60e45641ef39225d5d6e792ca96f82420bb3f6411540a2fd360d96cc439e",
+      "meaning": "Существующий дизайн-тест; в этом исследовании не запускался",
+      "evidence": "source inspection; no runtime validation"
+    },
+    {
+      "id": "E44",
+      "path": "tests/integration_window_tokens.py",
+      "line": 6,
+      "sha256": "0b52ea5f4d46636eaafab70809aaf699e13061ba4f1347a3121ef65a2c60946b",
+      "meaning": "Существующий screen scope тест; не запускался",
+      "evidence": "source inspection; no runtime validation"
+    },
+    {
+      "id": "E45",
+      "path": "shell/plugin/src/Hyprstack/Config/anim.cpp",
+      "line": 65,
+      "sha256": "e187932c49c9340209a547461b4ca0fd141e52163b608b14a90207240875e9bd",
+      "meaning": "Построение BezierSpline",
+      "evidence": "source inspection; no runtime validation"
+    }
+  ]
+}

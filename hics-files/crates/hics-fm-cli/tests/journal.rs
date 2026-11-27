@@ -1,0 +1,118 @@
+//! Actual CLI process review/acknowledgement with private journals only.
+use hics_fm_ops::{Event, EventKind, Journal, Limits, MutationKind, OpId, State};
+use std::{fs, process::Command};
+fn cli(path: &std::path::Path) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_hics-fm-cli"));
+    command.arg("journal").arg(path).arg("--json");
+    command
+}
+#[test]
+fn actual_cli_reports_then_records_explicit_review_without_filesystem_mutation()
+-> Result<(), Box<dyn std::error::Error>> {
+    let root = tempfile::tempdir()?;
+    let path = root.path().join("undo.jsonl");
+    let target = root.path().join("preserved");
+    fs::write(&target, b"user content")?;
+    let id = OpId::new()?;
+    let mut journal = Journal::open(&path, Limits::default())?;
+    journal.append(Event::new(
+        id,
+        EventKind::Begin {
+            symlink: None,
+            directory_metadata: None,
+            hardlink: None,
+            mkdir: None,
+            copy: None,
+            observed: None,
+            kind: MutationKind::Mkdir,
+            source: None,
+            target: hics_fm_core::Uri::from_absolute_bytes(target.as_os_str().as_encoded_bytes())?
+                .to_string(),
+        },
+    )?)?;
+    drop(journal);
+    let before = fs::read(&path)?;
+    use std::os::unix::fs::PermissionsExt;
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o400))?;
+    let listed = cli(&path).output()?;
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o600))?;
+    assert!(listed.status.success());
+    let report: serde_json::Value = serde_json::from_slice(&listed.stdout)?;
+    assert_eq!(report["pending"][0]["op"], id.to_string());
+    assert!(report["reviewed"].is_null());
+    assert_eq!(fs::read(&path)?, before);
+    let acknowledged = cli(&path).arg("--ack-reviewed").arg(id.to_string()).output()?;
+    assert!(acknowledged.status.success());
+    let report: serde_json::Value = serde_json::from_slice(&acknowledged.stdout)?;
+    assert_eq!(report["pending"].as_array().map(Vec::len), Some(0));
+    assert_eq!(report["reviewed"], id.to_string());
+    assert_eq!(fs::read(target)?, b"user content");
+    assert!(fs::read(&path)?.starts_with(&before));
+    let journal = Journal::open_existing(&path, Limits::default())?;
+    assert_eq!(journal.state(id), Some(State::Reviewed));
+    Ok(())
+}
+#[test]
+fn cli_does_not_create_missing_or_repair_corrupt_logs() -> Result<(), Box<dyn std::error::Error>> {
+    let root = tempfile::tempdir()?;
+    let missing = root.path().join("missing.jsonl");
+    assert!(!cli(&missing).output()?.status.success());
+    assert!(!missing.exists());
+    let path = root.path().join("undo.jsonl");
+    drop(Journal::open(&path, Limits::default())?);
+    fs::write(&path, b"{broken}\n")?;
+    let before = fs::read(&path)?;
+    assert!(
+        !cli(&path).arg("--ack-reviewed").arg(OpId::new()?.to_string()).output()?.status.success()
+    );
+    assert_eq!(fs::read(path)?, before);
+    Ok(())
+}
+
+#[test]
+fn cli_exposes_committed_warnings_without_reclassifying_or_rewriting()
+-> Result<(), Box<dyn std::error::Error>> {
+    let root = tempfile::tempdir()?;
+    let path = root.path().join("undo.jsonl");
+    let op = OpId::new()?;
+    let mut journal = Journal::open(&path, Limits::default())?;
+    let mut options = hics_fm_vfs::CopyFileOptions::private_data();
+    options.preserve_xattrs = true;
+    options.allow_metadata_warnings = true;
+    journal.append(Event::new(
+        op,
+        EventKind::Begin {
+            symlink: None,
+            directory_metadata: None,
+            hardlink: None,
+            mkdir: None,
+            kind: MutationKind::CopyFile,
+            copy: Some(options.into()),
+            observed: None,
+            source: Some("file:///source".into()),
+            target: "file:///target".into(),
+        },
+    )?)?;
+    journal.append(Event::new(
+        op,
+        EventKind::Commit {
+            items: 1,
+            bytes: 42,
+            warnings: Some(hics_fm_ops::MetadataWarnings {
+                xattrs_unsupported: true,
+                selinux_denied: false,
+                capabilities_denied: false,
+            }),
+        },
+    )?)?;
+    drop(journal);
+    let before = fs::read(&path)?;
+    let output = cli(&path).output()?;
+    assert!(output.status.success());
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout)?;
+    assert_eq!(report["pending"], serde_json::json!([]));
+    assert_eq!(report["warnings"][0]["bytes"], 42);
+    assert_eq!(report["warnings"][0]["warnings"]["xattrs_unsupported"], true);
+    assert_eq!(fs::read(path)?, before);
+    Ok(())
+}

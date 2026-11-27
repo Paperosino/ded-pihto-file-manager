@@ -1,0 +1,273 @@
+//! Real filesystem contract for atomic no-clobber rename.
+use hics_fm_backend_local::LocalBackend;
+use hics_fm_core::{DirGeneration, Uri};
+use hics_fm_vfs::{OpContext, RenameFlags, VfsBackend, VfsError};
+use std::{
+    fs,
+    os::unix::{
+        ffi::OsStrExt,
+        fs::{MetadataExt, symlink},
+    },
+    time::Instant,
+};
+fn uri(path: &std::path::Path) -> Result<Uri, hics_fm_core::UriError> {
+    Uri::from_absolute_bytes(path.as_os_str().as_bytes())
+}
+fn context() -> OpContext {
+    OpContext::new(DirGeneration(1))
+}
+
+#[tokio::test]
+async fn preserves_raw_name_inode_contents_and_symlink_object()
+-> Result<(), Box<dyn std::error::Error>> {
+    let directory = tempfile::tempdir()?;
+    let source = directory.path().join("-old name");
+    let target = directory.path().join(std::ffi::OsStr::from_bytes(b"new \xff name"));
+    fs::write(&source, b"unchanged contents")?;
+    let inode = fs::metadata(&source)?.ino();
+    LocalBackend.rename(&uri(&source)?, &uri(&target)?, RenameFlags::NoReplace, context()).await?;
+    assert!(!source.exists());
+    assert_eq!(fs::metadata(&target)?.ino(), inode);
+    assert_eq!(fs::read(&target)?, b"unchanged contents");
+    let link = directory.path().join("dangling");
+    let moved_link = directory.path().join("moved-link");
+    symlink("missing-target", &link)?;
+    LocalBackend
+        .rename(&uri(&link)?, &uri(&moved_link)?, RenameFlags::NoReplace, context())
+        .await?;
+    assert!(fs::symlink_metadata(&link).is_err());
+    assert_eq!(fs::read_link(&moved_link)?, std::path::Path::new("missing-target"));
+    let folder = directory.path().join("folder");
+    fs::create_dir(&folder)?;
+    fs::write(folder.join("child"), b"child")?;
+    let moved = directory.path().join("folder-renamed");
+    LocalBackend.rename(&uri(&folder)?, &uri(&moved)?, RenameFlags::NoReplace, context()).await?;
+    assert_eq!(fs::read(moved.join("child"))?, b"child");
+    Ok(())
+}
+
+#[tokio::test]
+async fn all_existing_destination_kinds_are_preserved() -> Result<(), Box<dyn std::error::Error>> {
+    let directory = tempfile::tempdir()?;
+    let source = directory.path().join("source");
+    fs::write(&source, b"source")?;
+    let file = directory.path().join("file");
+    fs::write(&file, b"destination")?;
+    let folder = directory.path().join("directory");
+    fs::create_dir(&folder)?;
+    let link = directory.path().join("symlink");
+    symlink("missing", &link)?;
+    let hardlink = directory.path().join("hardlink");
+    fs::hard_link(&source, &hardlink)?;
+    for target in [&file, &folder, &link, &hardlink, &source] {
+        let result = LocalBackend
+            .rename(&uri(&source)?, &uri(target)?, RenameFlags::NoReplace, context())
+            .await;
+        assert!(
+            matches!(result, Err(VfsError::Io { source, .. }) if source.kind() == std::io::ErrorKind::AlreadyExists)
+        );
+        assert_eq!(fs::read(&source)?, b"source");
+    }
+    assert_eq!(fs::read(&file)?, b"destination");
+    assert!(folder.is_dir());
+    assert_eq!(fs::read_link(&link)?, std::path::Path::new("missing"));
+    assert_eq!(fs::read(&hardlink)?, b"source");
+    Ok(())
+}
+
+#[tokio::test]
+async fn concurrent_destinations_have_exactly_one_winner() -> Result<(), Box<dyn std::error::Error>>
+{
+    let directory = tempfile::tempdir()?;
+    let a = directory.path().join("a");
+    let b = directory.path().join("b");
+    let to = directory.path().join("destination");
+    fs::write(&a, b"a")?;
+    fs::write(&b, b"b")?;
+    let (a_uri, b_uri, to_uri) = (uri(&a)?, uri(&b)?, uri(&to)?);
+    let (first, second) = tokio::join!(
+        LocalBackend.rename(&a_uri, &to_uri, RenameFlags::NoReplace, context()),
+        LocalBackend.rename(&b_uri, &to_uri, RenameFlags::NoReplace, context()),
+    );
+    assert_ne!(first.is_ok(), second.is_ok());
+    let (loser, contents) = if first.is_ok() {
+        assert_eq!(fs::read(&to)?, b"a");
+        assert!(!a.exists());
+        (second, fs::read(&b)?)
+    } else {
+        assert_eq!(fs::read(&to)?, b"b");
+        assert!(!b.exists());
+        (first, fs::read(&a)?)
+    };
+    assert!(
+        matches!(loser, Err(VfsError::Io { source, .. }) if source.kind() == std::io::ErrorKind::AlreadyExists)
+    );
+    assert!(contents == b"a" || contents == b"b");
+    Ok(())
+}
+
+#[tokio::test]
+async fn invalid_cancelled_expired_and_missing_sources_do_not_mutate()
+-> Result<(), Box<dyn std::error::Error>> {
+    let directory = tempfile::tempdir()?;
+    let source = directory.path().join("source");
+    let target = directory.path().join("target");
+    fs::write(&source, b"preserved")?;
+    for suffix in ["/", "/.", "/.."] {
+        let invalid =
+            Uri::from_absolute_bytes(format!("{}{suffix}", directory.path().display()).as_bytes())?;
+        assert!(matches!(
+            LocalBackend.rename(&uri(&source)?, &invalid, RenameFlags::NoReplace, context()).await,
+            Err(VfsError::InvalidInput(_))
+        ));
+        assert!(matches!(
+            LocalBackend.rename(&invalid, &uri(&target)?, RenameFlags::NoReplace, context()).await,
+            Err(VfsError::InvalidInput(_))
+        ));
+    }
+    let cancelled = context();
+    cancelled.cancellation.cancel();
+    assert!(matches!(
+        LocalBackend
+            .rename(&uri(&source)?, &uri(&target)?, RenameFlags::NoReplace, cancelled)
+            .await,
+        Err(VfsError::Cancelled)
+    ));
+    let mut expired = context();
+    expired.deadline = Some(Instant::now());
+    assert!(matches!(
+        LocalBackend.rename(&uri(&source)?, &uri(&target)?, RenameFlags::NoReplace, expired).await,
+        Err(VfsError::Timeout)
+    ));
+    let missing = uri(&directory.path().join("missing"))?;
+    assert!(
+        matches!(LocalBackend.rename(&missing, &uri(&target)?, RenameFlags::NoReplace, context()).await, Err(VfsError::NotFound { uri }) if uri == missing)
+    );
+    assert_eq!(fs::read(&source)?, b"preserved");
+    assert!(!target.exists());
+    Ok(())
+}
+
+#[tokio::test]
+async fn distinct_parent_descriptors_support_same_filesystem_move_without_clobber()
+-> Result<(), Box<dyn std::error::Error>> {
+    let directory = tempfile::tempdir()?;
+    let left = directory.path().join("left");
+    let right = directory.path().join("right");
+    fs::create_dir(&left)?;
+    fs::create_dir(&right)?;
+    let source = left.join("source");
+    let target = right.join("target");
+    fs::write(&source, b"move across directories")?;
+    let before = fs::metadata(&source)?;
+    LocalBackend.rename(&uri(&source)?, &uri(&target)?, RenameFlags::NoReplace, context()).await?;
+    let after = fs::metadata(&target)?;
+    assert_eq!((before.dev(), before.ino()), (after.dev(), after.ino()));
+    assert!(!source.exists());
+    assert_eq!(fs::read(&target)?, b"move across directories");
+    fs::write(&source, b"second source")?;
+    let result = LocalBackend
+        .rename(&uri(&source)?, &uri(&target)?, RenameFlags::NoReplace, context())
+        .await;
+    assert!(
+        matches!(result, Err(VfsError::Io { source, .. }) if source.kind() == std::io::ErrorKind::AlreadyExists)
+    );
+    assert_eq!(fs::read(&source)?, b"second source");
+    assert_eq!(fs::read(&target)?, b"move across directories");
+    Ok(())
+}
+
+#[tokio::test]
+async fn guarded_rename_refuses_distinct_source_then_accepts_strengthened_observation()
+-> Result<(), Box<dyn std::error::Error>> {
+    use hics_fm_vfs::{Follow, StatSync};
+    let temp = tempfile::tempdir()?;
+    let source = temp.path().join("source");
+    let saved = temp.path().join("saved");
+    let target = temp.path().join("target");
+    fs::write(&source, b"original")?;
+    let observed = LocalBackend
+        .stat(&uri(&source)?, Follow::NoFollow, StatSync::Refresh, context())
+        .await?
+        .local_identity
+        .ok_or("missing identity")?;
+    fs::rename(&source, &saved)?;
+    fs::write(&source, b"replacement")?;
+    let result = LocalBackend
+        .rename(
+            &uri(&source)?,
+            &uri(&target)?,
+            RenameFlags::NoReplaceChecked { expected_source: observed },
+            context(),
+        )
+        .await;
+    assert!(matches!(result, Err(VfsError::SourceChanged { .. })));
+    assert_eq!(fs::read(&source)?, b"replacement");
+    assert_eq!(fs::read(&saved)?, b"original");
+    assert!(!target.exists());
+    let actual = LocalBackend
+        .stat(&uri(&source)?, Follow::NoFollow, StatSync::Refresh, context())
+        .await?
+        .local_identity
+        .ok_or("missing identity")?;
+    assert_ne!(observed.inode, actual.inode);
+    let weak = hics_fm_vfs::LocalIdentity { birth: None, mount_id: None, ..actual };
+    LocalBackend
+        .rename(
+            &uri(&source)?,
+            &uri(&target)?,
+            RenameFlags::NoReplaceChecked { expected_source: weak },
+            context(),
+        )
+        .await?;
+    assert_eq!(fs::read(&target)?, b"replacement");
+    assert!(!source.exists());
+    assert_eq!(fs::read(&saved)?, b"original");
+    Ok(())
+}
+#[tokio::test]
+async fn guarded_symlink_checks_link_object_without_following_its_target()
+-> Result<(), Box<dyn std::error::Error>> {
+    use hics_fm_vfs::{Follow, StatSync};
+    let temp = tempfile::tempdir()?;
+    let outside = temp.path().join("outside");
+    let link = temp.path().join("link");
+    let target = temp.path().join("moved-link");
+    fs::write(&outside, b"outside data")?;
+    symlink(&outside, &link)?;
+    let original = LocalBackend
+        .stat(&uri(&outside)?, Follow::NoFollow, StatSync::Refresh, context())
+        .await?
+        .local_identity
+        .ok_or("missing identity")?;
+    assert!(matches!(
+        LocalBackend
+            .rename(
+                &uri(&link)?,
+                &uri(&target)?,
+                RenameFlags::NoReplaceChecked { expected_source: original },
+                context()
+            )
+            .await,
+        Err(VfsError::SourceChanged { .. })
+    ));
+    assert!(fs::symlink_metadata(&link)?.is_symlink());
+    assert!(!target.exists());
+    let observed = LocalBackend
+        .stat(&uri(&link)?, Follow::NoFollow, StatSync::Refresh, context())
+        .await?
+        .local_identity
+        .ok_or("missing identity")?;
+    LocalBackend
+        .rename(
+            &uri(&link)?,
+            &uri(&target)?,
+            RenameFlags::NoReplaceChecked { expected_source: observed },
+            context(),
+        )
+        .await?;
+    assert!(fs::symlink_metadata(&target)?.is_symlink());
+    assert_eq!(fs::read_link(&target)?, outside);
+    assert_eq!(fs::read(&outside)?, b"outside data");
+    Ok(())
+}

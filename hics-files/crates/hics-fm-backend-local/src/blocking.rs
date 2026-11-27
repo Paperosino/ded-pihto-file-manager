@@ -1,0 +1,167 @@
+//! Shared bounded blocking filesystem request lifetime and cancellation.
+use hics_fm_vfs::{OpContext, VfsError};
+use std::{
+    future::Future,
+    pin::Pin,
+    sync::{Arc, LazyLock},
+};
+
+pub(crate) static SLOTS: LazyLock<Arc<tokio::sync::Semaphore>> =
+    LazyLock::new(|| Arc::new(tokio::sync::Semaphore::new(8)));
+struct Request<T> {
+    context: OpContext,
+    worker: tokio::task::JoinHandle<Result<T, VfsError>>,
+}
+impl<T> Drop for Request<T> {
+    fn drop(&mut self) {
+        self.context.cancellation.cancel();
+        // Tokio can abort queued blocking work, but cannot interrupt an already running syscall.
+        self.worker.abort();
+    }
+}
+
+pub(crate) fn run<T: Send + 'static, F: FnOnce() -> Result<T, VfsError> + Send + 'static>(
+    context: OpContext,
+    operation: F,
+) -> Pin<Box<dyn Future<Output = Result<T, VfsError>> + Send>> {
+    let context = context.child();
+    Box::pin(async move {
+        context.check()?;
+        let runtime = tokio::runtime::Handle::try_current().map_err(|_| {
+            VfsError::InvalidInput("filesystem request requires a running Tokio runtime".into())
+        })?;
+        let deadline = context.deadline;
+        let permit = tokio::select! {
+            biased;
+            _ = context.cancellation.cancelled() => return Err(VfsError::Cancelled),
+            _ = wait_deadline(deadline) => return Err(VfsError::Timeout),
+            result = SLOTS.clone().acquire_owned() => result.map_err(|error| VfsError::Worker(error.to_string()))?,
+        };
+        context.check()?;
+        let worker_context = context.clone();
+        let worker = runtime.spawn_blocking(move || {
+            let _permit = permit;
+            worker_context.check()?;
+            let result = operation();
+            worker_context.check()?;
+            result
+        });
+        let mut request = Request { context, worker };
+        let deadline = request.context.deadline;
+        let token = request.context.cancellation.clone();
+        tokio::select! {
+            biased;
+            _ = token.cancelled() => Err(VfsError::Cancelled),
+            _ = wait_deadline(deadline) => Err(VfsError::Timeout),
+            result = &mut request.worker => {
+                request.context.check()?;
+                result.map_err(|error| VfsError::Worker(error.to_string()))?
+            }
+        }
+    })
+}
+
+async fn wait_deadline(deadline: Option<std::time::Instant>) {
+    match deadline {
+        Some(at) => tokio::time::sleep_until(tokio::time::Instant::from_std(at)).await,
+        None => std::future::pending::<()>().await,
+    }
+}
+
+/// Admit a namespace mutation on the shared bounded pool.
+/// After admission, observe the syscall result even if cancellation/deadline arrives:
+/// reporting cancellation after a successful mutation would conceal its side effect.
+pub(crate) fn run_mutation<
+    T: Send + 'static,
+    F: FnOnce(&OpContext) -> Result<T, VfsError> + Send + 'static,
+>(
+    context: OpContext,
+    operation: F,
+) -> Pin<Box<dyn Future<Output = Result<T, VfsError>> + Send>> {
+    run_mutation_with_slots(context, SLOTS.clone(), operation)
+}
+
+fn run_mutation_with_slots<
+    T: Send + 'static,
+    F: FnOnce(&OpContext) -> Result<T, VfsError> + Send + 'static,
+>(
+    context: OpContext,
+    slots: Arc<tokio::sync::Semaphore>,
+    operation: F,
+) -> Pin<Box<dyn Future<Output = Result<T, VfsError>> + Send>> {
+    let context = context.child();
+    Box::pin(async move {
+        context.check()?;
+        let runtime = tokio::runtime::Handle::try_current().map_err(|_| {
+            VfsError::InvalidInput("filesystem request requires a running Tokio runtime".into())
+        })?;
+        let permit = tokio::select! {
+            biased;
+            _ = context.cancellation.cancelled() => return Err(VfsError::Cancelled),
+            _ = wait_deadline(context.deadline) => return Err(VfsError::Timeout),
+            result = slots.acquire_owned() => result.map_err(|error| VfsError::Worker(error.to_string()))?,
+        };
+        context.check()?;
+        let worker_context = context.clone();
+        let worker = runtime.spawn_blocking(move || {
+            let _permit = permit;
+            worker_context.check()?;
+            operation(&worker_context)
+        });
+        let mut request = Request { context, worker };
+        (&mut request.worker).await.map_err(|error| VfsError::Worker(error.to_string()))?
+    })
+}
+
+#[cfg(test)]
+mod mutation_tests {
+    use super::*;
+    #[tokio::test]
+    async fn cancellation_while_waiting_for_mutation_slot_never_runs_operation()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let slots = Arc::new(tokio::sync::Semaphore::new(1));
+        let held = slots.clone().acquire_owned().await?;
+        let context = OpContext::new(hics_fm_core::DirGeneration(1));
+        let cancellation = context.cancellation.clone();
+        let ran = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let observed = ran.clone();
+        let mut pending = run_mutation_with_slots(context, slots.clone(), move |_| {
+            observed.store(true, std::sync::atomic::Ordering::SeqCst);
+            Ok(())
+        });
+        std::future::poll_fn(|cx| {
+            assert!(pending.as_mut().poll(cx).is_pending());
+            std::task::Poll::Ready(())
+        })
+        .await;
+        cancellation.cancel();
+        assert!(matches!(pending.await, Err(VfsError::Cancelled)));
+        drop(held);
+        assert!(!ran.load(std::sync::atomic::Ordering::SeqCst));
+        assert_eq!(slots.available_permits(), 1);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn cancellation_after_commit_does_not_hide_success()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let context = OpContext::new(hics_fm_core::DirGeneration(1));
+        let cancellation = context.cancellation.clone();
+        let (committed, observed) = tokio::sync::oneshot::channel();
+        let (release, wait) = std::sync::mpsc::channel();
+        let request = tokio::spawn(run_mutation_with_slots(
+            context,
+            Arc::new(tokio::sync::Semaphore::new(1)),
+            move |_| {
+                let _ = committed.send(());
+                wait.recv().map_err(|error| VfsError::Worker(error.to_string()))?;
+                Ok(42)
+            },
+        ));
+        observed.await?;
+        cancellation.cancel();
+        release.send(())?;
+        assert_eq!(request.await??, 42);
+        Ok(())
+    }
+}

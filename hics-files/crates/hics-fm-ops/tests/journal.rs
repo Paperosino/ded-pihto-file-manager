@@ -1,0 +1,244 @@
+//! Journal durability boundaries, replay, torn-tail preservation and file hardening.
+use hics_fm_core::Uri;
+use hics_fm_ops::{Event, EventKind, Journal, JournalError, Limits, MutationKind, OpId, State};
+use std::{
+    fs,
+    io::Write,
+    os::unix::fs::{PermissionsExt, symlink},
+};
+fn begin(id: OpId) -> Result<Event, JournalError> {
+    Event::new(
+        id,
+        EventKind::Begin {
+            symlink: None,
+            directory_metadata: None,
+            hardlink: None,
+            mkdir: None,
+            copy: None,
+            observed: None,
+            kind: MutationKind::Rename,
+            source: Some(
+                Uri::from_absolute_bytes(b"/tmp/raw\xff\n\".txt")
+                    .map_err(|_| JournalError::Invalid("fixture"))?
+                    .to_string(),
+            ),
+            target: "file:///tmp/new%20name.txt".into(),
+        },
+    )
+}
+fn commit(id: OpId) -> Result<Event, JournalError> {
+    Event::new(id, EventKind::Commit { warnings: None, items: 1, bytes: 0 })
+}
+
+#[test]
+fn boundaries_roundtrip_and_preserve_pending_and_aborted_operations()
+-> Result<(), Box<dyn std::error::Error>> {
+    let root = tempfile::tempdir()?;
+    let path = root.path().join("undo.jsonl");
+    let (done, pending, aborted) = (OpId::new()?, OpId::new()?, OpId::new()?);
+    assert_ne!(done, pending);
+    let mut journal = Journal::open(&path, Limits::default())?;
+    journal.append(begin(done)?)?;
+    let prefix = fs::read(&path)?;
+    journal.append(Event::new(
+        done,
+        EventKind::StepDone {
+            observed: None,
+            step: 7,
+            created: Some("file:///tmp/new%20name.txt".into()),
+            tmp: None,
+        },
+    )?)?;
+    journal.append(commit(done)?)?;
+    journal.append(begin(pending)?)?;
+    journal.append(begin(aborted)?)?;
+    journal.append(Event::new(
+        aborted,
+        EventKind::Abort { reason: "Cancelled before mutation".into() },
+    )?)?;
+    assert!(fs::read(&path)?.starts_with(&prefix));
+    let expected = journal.events().to_vec();
+    drop(journal);
+    let loaded = Journal::open(&path, Limits::default())?;
+    assert_eq!(loaded.events(), expected);
+    assert_eq!(loaded.state(done), Some(State::Committed));
+    assert_eq!(loaded.state(pending), Some(State::Pending));
+    assert_eq!(loaded.state(aborted), Some(State::Aborted));
+    for line in fs::read_to_string(&path)?.lines() {
+        let event: serde_json::Value = serde_json::from_str(line)?;
+        assert_eq!(event["op"].as_str().map(str::len), Some(26));
+        assert_eq!(event["ts"].as_str().map(str::len), Some(24));
+        assert!(event["ts"].as_str().is_some_and(|value| value.ends_with('Z')));
+    }
+    drop(loaded);
+    assert!(matches!(
+        Journal::open(&path, Limits { operations: 2, ..Limits::default() }),
+        Err(JournalError::Capacity)
+    ));
+    Ok(())
+}
+
+#[test]
+fn every_torn_commit_prefix_is_preserved_and_blocks_append()
+-> Result<(), Box<dyn std::error::Error>> {
+    let root = tempfile::tempdir()?;
+    let path = root.path().join("undo.jsonl");
+    let id = OpId::new()?;
+    let mut journal = Journal::open(&path, Limits::default())?;
+    journal.append(begin(id)?)?;
+    let boundary = fs::read(&path)?.len();
+    journal.append(commit(id)?)?;
+    drop(journal);
+    let complete = fs::read(&path)?;
+    for end in boundary..=complete.len() {
+        fs::write(&path, &complete[..end])?;
+        let mut loaded = Journal::open(&path, Limits::default())?;
+        assert_eq!(
+            loaded.state(id),
+            Some(if end == complete.len() { State::Committed } else { State::Pending })
+        );
+        assert_eq!(
+            loaded.tail_offset(),
+            if end > boundary && end < complete.len() { Some(boundary) } else { None }
+        );
+        if loaded.tail_offset().is_some() {
+            assert!(matches!(loaded.append(commit(id)?), Err(JournalError::TornTail)));
+        }
+        assert_eq!(fs::read(&path)?, &complete[..end]);
+    }
+    Ok(())
+}
+
+#[test]
+fn invalid_transitions_and_caps_never_write_partial_records()
+-> Result<(), Box<dyn std::error::Error>> {
+    let root = tempfile::tempdir()?;
+    let path = root.path().join("undo.jsonl");
+    let id = OpId::new()?;
+    let mut journal = Journal::open(&path, Limits { operations: 1, ..Limits::default() })?;
+    assert!(matches!(journal.append(commit(id)?), Err(JournalError::Invalid(_))));
+    assert_eq!(fs::metadata(&path)?.len(), 0);
+    journal.append(begin(id)?)?;
+    let before = fs::read(&path)?;
+    assert!(matches!(journal.append(begin(id)?), Err(JournalError::Invalid(_))));
+    assert_eq!(fs::read(&path)?, before);
+    journal.append(Event::new(
+        id,
+        EventKind::StepDone { observed: None, step: 2, created: None, tmp: None },
+    )?)?;
+    let before = fs::read(&path)?;
+    assert!(matches!(
+        journal.append(Event::new(
+            id,
+            EventKind::StepDone { observed: None, step: 2, created: None, tmp: None }
+        )?),
+        Err(JournalError::Invalid(_))
+    ));
+    assert_eq!(fs::read(&path)?, before);
+    let before = fs::read(&path)?;
+    assert!(matches!(
+        journal.append(Event::new(id, EventKind::Abort { reason: "x".repeat(100_000) })?),
+        Err(JournalError::Capacity)
+    ));
+    assert_eq!(fs::read(&path)?, before);
+    journal.append(commit(id)?)?;
+    let before = fs::read(&path)?;
+    assert!(matches!(journal.append(commit(id)?), Err(JournalError::Invalid(_))));
+    assert!(matches!(journal.append(begin(OpId::new()?)?), Err(JournalError::Capacity)));
+    assert_eq!(fs::read(&path)?, before);
+    drop(journal);
+    let small = root.path().join("small.jsonl");
+    let mut journal = Journal::open(&small, Limits { record_bytes: 64, ..Limits::default() })?;
+    assert!(matches!(journal.append(begin(id)?), Err(JournalError::Capacity)));
+    assert_eq!(fs::metadata(small)?.len(), 0);
+    Ok(())
+}
+
+#[test]
+fn complete_corruption_and_unknown_version_are_not_repaired_silently()
+-> Result<(), Box<dyn std::error::Error>> {
+    let root = tempfile::tempdir()?;
+    let path = root.path().join("undo.jsonl");
+    let id = OpId::new()?;
+    let mut journal = Journal::open(&path, Limits::default())?;
+    journal.append(begin(id)?)?;
+    drop(journal);
+    let prefix = fs::read(&path)?;
+    for tail in [b"{broken}\n".as_slice(), b"\n"] {
+        let mut file = fs::OpenOptions::new().append(true).open(&path)?;
+        file.write_all(tail)?;
+        drop(file);
+        let bytes = fs::read(&path)?;
+        assert!(matches!(Journal::open(&path, Limits::default()), Err(JournalError::Corrupt(_))));
+        assert_eq!(fs::read(&path)?, bytes);
+        fs::write(&path, &prefix)?;
+    }
+    let mut future = commit(id)?;
+    future.v = 2;
+    let mut bytes = serde_json::to_vec(&future)?;
+    bytes.push(b'\n');
+    fs::OpenOptions::new().append(true).open(&path)?.write_all(&bytes)?;
+    let before = fs::read(&path)?;
+    assert!(matches!(Journal::open(&path, Limits::default()), Err(JournalError::Corrupt(_))));
+    assert_eq!(fs::read(&path)?, before);
+    Ok(())
+}
+
+#[test]
+fn exclusive_lock_and_private_file_checks_protect_existing_bytes()
+-> Result<(), Box<dyn std::error::Error>> {
+    let root = tempfile::tempdir()?;
+    let path = root.path().join("undo.jsonl");
+    let journal = Journal::open(&path, Limits::default())?;
+    assert_eq!(fs::metadata(&path)?.permissions().mode() & 0o077, 0);
+    assert!(
+        matches!(Journal::open(&path, Limits::default()), Err(JournalError::Io(error)) if error.kind() == std::io::ErrorKind::WouldBlock)
+    );
+    drop(journal);
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o644))?;
+    assert!(matches!(Journal::open(&path, Limits::default()), Err(JournalError::UnsafeFile)));
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o600))?;
+    let alias = root.path().join("alias.jsonl");
+    fs::hard_link(&path, &alias)?;
+    assert!(matches!(Journal::open(&alias, Limits::default()), Err(JournalError::UnsafeFile)));
+    fs::remove_file(&alias)?;
+    symlink(&path, &alias)?;
+    assert!(matches!(Journal::open(&alias, Limits::default()), Err(JournalError::Io(_))));
+    fs::set_permissions(root.path(), fs::Permissions::from_mode(0o770))?;
+    let unsafe_path = root.path().join("not-created.jsonl");
+    assert!(matches!(
+        Journal::open(&unsafe_path, Limits::default()),
+        Err(JournalError::UnsafeFile)
+    ));
+    assert!(!unsafe_path.exists());
+    fs::set_permissions(root.path(), fs::Permissions::from_mode(0o700))?;
+    assert_eq!(fs::metadata(path)?.len(), 0);
+    Ok(())
+}
+
+#[test]
+fn reserved_terminal_budget_cannot_be_consumed_by_other_operations()
+-> Result<(), Box<dyn std::error::Error>> {
+    let root = tempfile::tempdir()?;
+    let path = root.path().join("undo.jsonl");
+    let limits = Limits { bytes: 8192, record_bytes: 4096, events: 3, operations: 2 };
+    let mut journal = Journal::open(&path, limits)?;
+    let owner = OpId::new()?;
+    journal.reserve(owner, 3, 4096)?;
+    assert!(matches!(journal.append(begin(OpId::new()?)?), Err(JournalError::Capacity)));
+    journal.append(begin(owner)?)?;
+    journal.release_reservation(owner); // Pending operation retains its terminal budget.
+    assert!(matches!(journal.append(begin(OpId::new()?)?), Err(JournalError::Capacity)));
+    journal.append(Event::new(
+        owner,
+        EventKind::StepDone {
+            observed: None,
+            step: 0,
+            created: Some("file:///tmp/result".into()),
+            tmp: None,
+        },
+    )?)?;
+    journal.append(commit(owner)?)?;
+    assert_eq!(journal.state(owner), Some(State::Committed));
+    Ok(())
+}

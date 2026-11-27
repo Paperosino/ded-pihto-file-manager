@@ -1,0 +1,54 @@
+//! Standalone Rust/Qt Quick file manager application.
+use cxx_qt_lib::{QGuiApplication, QQmlApplicationEngine, QString};
+use std::{
+    error::Error,
+    io::{self, Write},
+    process::ExitCode,
+};
+fn main() -> ExitCode {
+    match run() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            let _ = writeln!(io::stderr().lock(), "hics-fm-app: {error}");
+            ExitCode::FAILURE
+        },
+    }
+}
+fn run() -> Result<(), Box<dyn Error>> {
+    let cpus = std::thread::available_parallelism()?.get();
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(cpus)
+        .max_blocking_threads(cpus.clamp(2, 8))
+        .enable_all()
+        .build()?;
+    hics_fm_qt::install_runtime(runtime.handle().clone())
+        .map_err(|_| "runtime already initialized")?;
+    let mut app = QGuiApplication::new();
+    let mut engine = QQmlApplicationEngine::new();
+    let status;
+    {
+        let mut pinned = engine.as_mut().ok_or("cannot construct QML engine")?;
+        hics_fm_qt::load_ui(pinned.as_mut());
+
+        status = if std::env::args().any(|arg| arg == "--smoke-test") {
+            let output = std::env::var("HICS_FM_SMOKE_OUTPUT")?;
+            let expected = std::env::var("HICS_FM_EXPECTED_ROWS")?.parse::<i32>()?;
+            hics_fm_qt::smoke(pinned, &QString::from(&output), expected)
+        } else {
+            app.as_mut().ok_or("cannot construct GUI application")?.exec()
+        };
+    }
+    drop(engine);
+    drop(app);
+    let started = std::time::Instant::now();
+    let budget = std::time::Duration::from_secs(2);
+    let drained = runtime.block_on(hics_fm_qt::drain_operations(budget));
+    runtime.shutdown_timeout(budget.saturating_sub(started.elapsed()));
+    if status != 0 {
+        return Err(format!("GUI exited with status {status}").into());
+    }
+    if !drained {
+        return Err("operation shutdown deadline exceeded; journal reconciliation required".into());
+    }
+    Ok(())
+}

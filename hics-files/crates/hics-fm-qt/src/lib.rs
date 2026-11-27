@@ -1,0 +1,47 @@
+//! Rust/Qt projection bridge. Filesystem work stays on the Rust runtime and blocking pool.
+mod activation;
+mod clipboard;
+mod copy_job;
+mod copy_sources;
+mod model;
+mod operations;
+mod properties;
+mod recovery;
+mod report_pages;
+mod report_store;
+pub mod search_text;
+mod transfer_estimate;
+mod type_ahead;
+use std::sync::OnceLock;
+static RUNTIME: OnceLock<tokio::runtime::Handle> = OnceLock::new();
+
+/// Register the application's runtime before constructing QML objects.
+pub fn install_runtime(handle: tokio::runtime::Handle) -> Result<(), tokio::runtime::Handle> {
+    RUNTIME.set(handle)
+}
+
+/// Whether the synchronous QML root creation succeeded.
+#[must_use]
+pub fn engine_ready(engine: &cxx_qt_lib::QQmlApplicationEngine) -> bool {
+    model::engine_ready(engine)
+}
+
+/// Run an isolated diagnostic event loop until directory completion and image capture.
+pub fn smoke(
+    engine: std::pin::Pin<&mut cxx_qt_lib::QQmlApplicationEngine>,
+    output: &cxx_qt_lib::QString,
+    expected: i32,
+) -> i32 {
+    model::smoke(engine, output, expected)
+}
+
+/// Load the application root, reporting asynchronous creation failure through the event loop.
+pub fn load_ui(engine: std::pin::Pin<&mut cxx_qt_lib::QQmlApplicationEngine>) {
+    model::load(engine);
+}
+
+/// Drain owned namespace jobs after the Qt event loop has stopped.
+/// The caller supplies a finite shutdown budget; incomplete jobs remain journaled.
+pub async fn drain_operations(timeout: std::time::Duration) -> bool {
+    operations::drain(timeout).await
+}

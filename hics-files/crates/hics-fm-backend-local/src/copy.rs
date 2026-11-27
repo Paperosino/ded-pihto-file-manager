@@ -1,0 +1,790 @@
+//! Atomic no-clobber regular-file copy. Unpublished O_TMPFILE is reclaimed by FD lifetime.
+use crate::namespace::opened;
+use hics_fm_core::Uri;
+use hics_fm_vfs::{CopyFileOptions, CopyMethod, CopyReceipt, OpContext, VfsError};
+use std::{
+    ffi::CString,
+    fs::{File, Metadata, OpenOptions, Permissions},
+    io,
+    os::{
+        fd::AsRawFd,
+        unix::fs::{FileExt, MetadataExt, OpenOptionsExt, PermissionsExt},
+    },
+};
+const CHUNK: usize = 1024 * 1024;
+const BUFFER: usize = 256 * 1024;
+#[derive(Clone, Copy)]
+enum Checkpoint {
+    SourcePinned,
+    DataComplete,
+    BeforePublish,
+    Published,
+}
+pub(crate) fn copy(
+    from: Uri,
+    to: Uri,
+    options: CopyFileOptions,
+    context: OpContext,
+) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<CopyReceipt, VfsError>> + Send>> {
+    crate::blocking::run_mutation(context, move |context| {
+        copy_inner(&from, &to, options, context, |_| {})
+    })
+}
+fn unsupported(op: &'static str) -> VfsError {
+    VfsError::Unsupported { op, scheme: "file" }
+}
+fn unchanged(before: &Metadata, after: &Metadata) -> bool {
+    before.dev() == after.dev()
+        && before.ino() == after.ino()
+        && before.size() == after.size()
+        && before.mtime() == after.mtime()
+        && before.mtime_nsec() == after.mtime_nsec()
+        && before.ctime() == after.ctime()
+        && before.ctime_nsec() == after.ctime_nsec()
+}
+fn copy_inner(
+    from: &Uri,
+    to: &Uri,
+    options: CopyFileOptions,
+    context: &OpContext,
+    mut checkpoint: impl FnMut(Checkpoint),
+) -> Result<CopyReceipt, VfsError> {
+    context.blocking_copy_step()?;
+    if options.preserve_acl && !options.preserve_mode {
+        return Err(VfsError::InvalidInput("preserving ACL requires preserving mode".into()));
+    }
+    let (source_parent, source_name) = crate::namespace::split(from)?;
+    let (target_parent, target_name) = crate::namespace::split(to)?;
+    let parent = crate::namespace::open(source_parent, from)?;
+    // Pin without opening device/FIFO contents. Never follow a source leaf symlink.
+    let pinned = opened(&parent, &source_name, libc::O_PATH | libc::O_NOFOLLOW, 0)
+        .map_err(|e| VfsError::from_io(e, from))?;
+    if let Some(expected) = options.expected_source {
+        let observed = crate::sys::stat_at(
+            pinned.as_raw_fd(),
+            b"",
+            hics_fm_vfs::Follow::NoFollow,
+            hics_fm_vfs::StatSync::Refresh,
+        )
+        .map_err(|e| VfsError::from_io(e, from))?
+        .local_identity;
+        if observed != Some(expected) {
+            return Err(VfsError::SourceChanged { uri: from.clone() });
+        }
+    }
+    let initial = pinned.metadata().map_err(|e| VfsError::from_io(e, from))?;
+    if !initial.is_file() {
+        return Err(unsupported("copy_file requires a regular source without following symlinks"));
+    }
+    let mut filesystem = std::mem::MaybeUninit::<libc::statfs>::uninit();
+    // SAFETY: valid pinned FD; statfs initializes the complete output on success.
+    if unsafe { libc::fstatfs(pinned.as_raw_fd(), filesystem.as_mut_ptr()) } != 0 {
+        return Err(VfsError::from_io(io::Error::last_os_error(), from));
+    }
+    let filesystem = unsafe { filesystem.assume_init() };
+    if matches!(
+        filesystem.f_type,
+        libc::PROC_SUPER_MAGIC
+            | libc::SYSFS_MAGIC
+            | libc::DEBUGFS_MAGIC
+            | libc::TRACEFS_MAGIC
+            | libc::SECURITYFS_MAGIC
+            | libc::CGROUP_SUPER_MAGIC
+            | libc::CGROUP2_SUPER_MAGIC
+    ) {
+        return Err(unsupported("copy pseudo-files requires bounded stream semantics"));
+    }
+    if options.preserve_mode && initial.mode() & 0o7000 != 0 {
+        return Err(unsupported("copy special permission bits requires an explicit policy"));
+    }
+    let size = i64::try_from(initial.size())
+        .map_err(|_| VfsError::InvalidInput("file exceeds signed offset range".into()))?;
+    checkpoint(Checkpoint::SourcePinned);
+    context.blocking_copy_step()?;
+    // This trusted proc path reopens the already pinned regular inode, not the user path.
+    let source = OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_CLOEXEC | libc::O_NONBLOCK)
+        .open(format!("/proc/self/fd/{}", pinned.as_raw_fd()))
+        .map_err(|e| VfsError::from_io(e, from))?;
+    let before = source.metadata().map_err(|e| VfsError::from_io(e, from))?;
+    if !unchanged(&initial, &before) {
+        return Err(VfsError::SourceChanged { uri: from.clone() });
+    }
+    let extra = crate::copy_metadata::Snapshot::read(&source, from, options, context)?;
+    let target = crate::namespace::open(target_parent, to)?;
+    if let Some(expected) = options.expected_target_parent {
+        let actual = crate::sys::stat_at(
+            target.as_raw_fd(),
+            b"",
+            hics_fm_vfs::Follow::NoFollow,
+            hics_fm_vfs::StatSync::Refresh,
+        )
+        .map_err(|e| VfsError::from_io(e, to))?
+        .local_identity;
+        if !actual.is_some_and(|actual| expected.matches_observation(actual)) {
+            return Err(VfsError::DestinationChanged { uri: to.clone() });
+        }
+    }
+    let map_target = |e| VfsError::from_io(e, to);
+    let sync_directory = if options.strict_durability {
+        Some(opened(&target, c".", libc::O_RDONLY | libc::O_DIRECTORY, 0).map_err(map_target)?)
+    } else {
+        None
+    };
+    context.blocking_copy_step()?;
+    let output = opened(&target, c".", libc::O_TMPFILE | libc::O_RDWR, 0o600).map_err(|e| {
+        if matches!(
+            e.raw_os_error(),
+            Some(libc::EOPNOTSUPP | libc::EINVAL | libc::ENOSYS | libc::EISDIR)
+        ) {
+            unsupported("atomic copy requires O_TMPFILE support")
+        } else {
+            map_target(e)
+        }
+    })?;
+    if let Some(progress) = &context.copy_progress {
+        progress.begin(initial.size());
+    }
+    let mut method = CopyMethod::NoData;
+    let mut cloned = false;
+    if options.reflink && initial.dev() == output.metadata().map_err(map_target)?.dev() {
+        context.blocking_copy_step()?;
+        // SAFETY: two live regular-file descriptors; FICLONE takes an integer source FD.
+        if unsafe { libc::ioctl(output.as_raw_fd(), libc::FICLONE, source.as_raw_fd()) } == 0 {
+            cloned = true;
+            method = CopyMethod::Reflink;
+        } else {
+            let error = io::Error::last_os_error();
+            if !capability_error(&error) && error.raw_os_error() != Some(libc::ENOTTY) {
+                return Err(map_target(error));
+            }
+            output.set_len(0).map_err(map_target)?;
+        }
+    }
+    if !cloned {
+        let mut position = 0;
+        let mut paths = TransferPaths { cfr: true, sendfile: true, buffer: Vec::new() };
+        while position < size {
+            context.blocking_copy_step()?;
+            let (start, end) = if options.preserve_sparse {
+                let start = match seek(&source, position, libc::SEEK_DATA) {
+                    Ok(n) => n,
+                    Err(e) if e.raw_os_error() == Some(libc::ENXIO) => break,
+                    Err(e) if capability_error(&e) => {
+                        return Err(unsupported("sparse extent discovery"));
+                    },
+                    Err(e) => return Err(VfsError::from_io(e, from)),
+                };
+                if start >= size {
+                    break;
+                }
+                let end = seek(&source, start, libc::SEEK_HOLE)
+                    .map_err(|e| VfsError::from_io(e, from))?
+                    .min(size);
+                if start < position || end <= start {
+                    return Err(VfsError::InvalidInput("invalid sparse extent".into()));
+                }
+                (start, end)
+            } else {
+                (position, size)
+            };
+            method =
+                paths.transfer(&source, &output, start, end, context).map_err(
+                    |error| match error {
+                        VfsError::Io { source, .. }
+                            if source.kind() == io::ErrorKind::UnexpectedEof =>
+                        {
+                            VfsError::SourceChanged { uri: from.clone() }
+                        },
+                        other => other,
+                    },
+                )?;
+            position = end;
+        }
+    }
+    output.set_len(initial.size()).map_err(map_target)?;
+    if let Some(progress) = &context.copy_progress {
+        progress.finalizing();
+    }
+    checkpoint(Checkpoint::DataComplete);
+    context.blocking_copy_step()?;
+    // A regular-looking stream can report size zero while yielding data (some
+    // virtual/FUSE files). Never publish a truncated fixed-size snapshot as success.
+    let mut trailing = [0; 1];
+    loop {
+        context.blocking_copy_step()?;
+        match source.read_at(&mut trailing, initial.size()) {
+            Ok(0) => break,
+            Ok(_) => return Err(VfsError::SourceChanged { uri: from.clone() }),
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => {},
+            Err(error) => return Err(VfsError::from_io(error, from)),
+        }
+    }
+    if !unchanged(&before, &source.metadata().map_err(|e| VfsError::from_io(e, from))?) {
+        return Err(VfsError::SourceChanged { uri: from.clone() });
+    }
+    let mode = if options.preserve_mode { initial.mode() & 0o777 } else { 0o600 };
+    output.set_permissions(Permissions::from_mode(mode)).map_err(map_target)?;
+    let warnings = extra.apply(&output, to, context)?;
+    if !unchanged(&before, &source.metadata().map_err(|e| VfsError::from_io(e, from))?) {
+        return Err(VfsError::SourceChanged { uri: from.clone() });
+    }
+    if options.preserve_times {
+        let times = [
+            libc::timespec { tv_sec: initial.atime(), tv_nsec: initial.atime_nsec() },
+            libc::timespec { tv_sec: initial.mtime(), tv_nsec: initial.mtime_nsec() },
+        ];
+        // SAFETY: two initialized timespecs and a live regular output descriptor.
+        if unsafe { libc::futimens(output.as_raw_fd(), times.as_ptr()) } != 0 {
+            return Err(map_target(io::Error::last_os_error()));
+        }
+    }
+    if options.strict_durability {
+        output.sync_all().map_err(map_target)?;
+    }
+    let published_identity = crate::sys::stat_at(
+        output.as_raw_fd(),
+        b"",
+        hics_fm_vfs::Follow::NoFollow,
+        hics_fm_vfs::StatSync::Refresh,
+    )
+    .map_err(map_target)?
+    .local_identity;
+    checkpoint(Checkpoint::BeforePublish);
+    context.blocking_copy_step()?;
+    // A pause may have lasted arbitrarily long after the previous observation.
+    if !unchanged(&before, &source.metadata().map_err(|e| VfsError::from_io(e, from))?) {
+        return Err(VfsError::SourceChanged { uri: from.clone() });
+    }
+    let descriptor = CString::new(format!("/proc/self/fd/{}", output.as_raw_fd()))
+        .map_err(|e| VfsError::InvalidInput(e.to_string()))?;
+    // SAFETY: source is our own live O_TMPFILE FD via procfs. AT_SYMLINK_FOLLOW
+    // follows only that trusted proc link, NOT the destination leaf. linkat atomically
+    // refuses every existing target entry, including a dangling symlink.
+    if unsafe {
+        libc::linkat(
+            libc::AT_FDCWD,
+            descriptor.as_ptr(),
+            target.as_raw_fd(),
+            target_name.as_ptr(),
+            libc::AT_SYMLINK_FOLLOW,
+        )
+    } != 0
+    {
+        return Err(map_target(io::Error::last_os_error()));
+    }
+    checkpoint(Checkpoint::Published);
+    // Cancellation after publication must not conceal a committed namespace change.
+    if let Some(directory) = sync_directory {
+        directory.sync_all().map_err(|source| VfsError::Published { uri: to.clone(), source })?;
+    }
+    let mut receipt = CopyReceipt::new(initial.size(), method, cloned || options.preserve_sparse);
+    receipt.published_identity = published_identity;
+    receipt.warnings = warnings;
+    Ok(receipt)
+}
+fn capability_error(error: &io::Error) -> bool {
+    matches!(
+        error.raw_os_error(),
+        Some(libc::ENOSYS | libc::EOPNOTSUPP | libc::EXDEV | libc::EINVAL)
+    )
+}
+fn seek(file: &File, offset: i64, whence: i32) -> io::Result<i64> {
+    // SAFETY: owned descriptor; scalar offset and valid whence, no borrowed pointers.
+    let result = unsafe { libc::lseek(file.as_raw_fd(), offset, whence) };
+    if result < 0 { Err(io::Error::last_os_error()) } else { Ok(result) }
+}
+struct TransferPaths {
+    cfr: bool,
+    sendfile: bool,
+    buffer: Vec<u8>,
+}
+impl TransferPaths {
+    fn transfer(
+        &mut self,
+        source: &File,
+        target: &File,
+        mut position: i64,
+        end: i64,
+        context: &OpContext,
+    ) -> Result<CopyMethod, VfsError> {
+        let fail = |source| VfsError::Io { source, uri: None };
+        let mut method = CopyMethod::NoData;
+        while position < end {
+            context.blocking_copy_step()?;
+            let count = usize::try_from((end - position).min(CHUNK as i64))
+                .map_err(|e| VfsError::InvalidInput(e.to_string()))?;
+            let n = if self.cfr {
+                let mut input = position;
+                let mut output = position;
+                // SAFETY: two owned regular FDs and distinct initialized offset pointers.
+                let n = unsafe {
+                    libc::copy_file_range(
+                        source.as_raw_fd(),
+                        &mut input,
+                        target.as_raw_fd(),
+                        &mut output,
+                        count,
+                        0,
+                    )
+                };
+                if n < 0 {
+                    let error = io::Error::last_os_error();
+                    if error.kind() == io::ErrorKind::Interrupted {
+                        continue;
+                    }
+                    if capability_error(&error) {
+                        self.cfr = false;
+                        continue;
+                    }
+                    return Err(fail(error));
+                }
+                if n == 0 {
+                    self.cfr = false;
+                    continue;
+                }
+                method = CopyMethod::CopyFileRange;
+                n
+            } else if self.sendfile {
+                seek(target, position, libc::SEEK_SET).map_err(fail)?;
+                let mut offset = position;
+                // SAFETY: owned FDs and initialized source offset pointer; target position set above.
+                let n = unsafe {
+                    libc::sendfile(target.as_raw_fd(), source.as_raw_fd(), &mut offset, count)
+                };
+                if n < 0 {
+                    let error = io::Error::last_os_error();
+                    if error.kind() == io::ErrorKind::Interrupted {
+                        continue;
+                    }
+                    if capability_error(&error) {
+                        self.sendfile = false;
+                        continue;
+                    }
+                    return Err(fail(error));
+                }
+                if n == 0 {
+                    self.sendfile = false;
+                    continue;
+                }
+                method = CopyMethod::Sendfile;
+                n
+            } else {
+                if self.buffer.is_empty() {
+                    self.buffer.resize(BUFFER, 0);
+                }
+                let count = count.min(self.buffer.len());
+                let offset =
+                    u64::try_from(position).map_err(|e| VfsError::InvalidInput(e.to_string()))?;
+                let n = match source.read_at(&mut self.buffer[..count], offset) {
+                    Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+                    result => result.map_err(fail)?,
+                };
+                let mut written = 0;
+                while written < n {
+                    context.blocking_copy_step()?;
+                    match target.write_at(&self.buffer[written..n], offset + written as u64) {
+                        Ok(0) => return Err(fail(io::Error::from(io::ErrorKind::WriteZero))),
+                        Ok(n) => written += n,
+                        Err(e) if e.kind() == io::ErrorKind::Interrupted => {},
+                        Err(e) => return Err(fail(e)),
+                    }
+                }
+                method = CopyMethod::Buffered;
+                isize::try_from(n).map_err(|e| VfsError::InvalidInput(e.to_string()))?
+            };
+            if n == 0 {
+                return Err(fail(io::Error::from(io::ErrorKind::UnexpectedEof)));
+            }
+            position += i64::try_from(n).map_err(|e| VfsError::InvalidInput(e.to_string()))?;
+            if let Some(progress) = &context.copy_progress {
+                progress.advance_to(
+                    u64::try_from(position).map_err(|e| VfsError::InvalidInput(e.to_string()))?,
+                );
+            }
+        }
+        Ok(method)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use hics_fm_core::DirGeneration;
+    use std::{
+        os::unix::{ffi::OsStrExt, fs::symlink},
+        path::Path,
+    };
+    type TestResult = Result<(), Box<dyn std::error::Error>>;
+    fn uri(path: &Path) -> Result<Uri, hics_fm_core::UriError> {
+        Uri::from_absolute_bytes(path.as_os_str().as_bytes())
+    }
+    fn context() -> OpContext {
+        OpContext::new(DirGeneration(1))
+    }
+    fn options() -> CopyFileOptions {
+        let mut options = CopyFileOptions::private_data();
+        options.reflink = false;
+        options
+    }
+    #[tokio::test]
+    async fn native_pause_before_publication_resumes_cancels_and_revalidates() -> TestResult {
+        use hics_fm_vfs::{CopyPause, PauseStatus};
+        use std::{sync::Arc, time::Duration};
+        for action in 0..3 {
+            let root = tempfile::tempdir()?;
+            let source = root.path().join("source");
+            let target = root.path().join("target");
+            std::fs::write(&source, b"complete data")?;
+            let pause = Arc::new(CopyPause::default());
+            let mut states = pause.subscribe();
+            let mut context = context();
+            context.copy_pause = Some(pause.clone());
+            let cancellation = context.cancellation.clone();
+            let from = uri(&source)?;
+            let to = uri(&target)?;
+            let worker = tokio::task::spawn_blocking(move || {
+                copy_inner(&from, &to, options(), &context, |point| {
+                    if matches!(point, Checkpoint::BeforePublish) {
+                        if let Some(pause) = &context.copy_pause {
+                            pause.request(true);
+                        }
+                    }
+                })
+            });
+            {
+                let _state = tokio::time::timeout(
+                    Duration::from_secs(3),
+                    states.wait_for(|state| state.status() == PauseStatus::Paused),
+                )
+                .await??;
+            }
+            assert!(!target.exists());
+            if action == 1 {
+                cancellation.cancel();
+            } else {
+                if action == 2 {
+                    std::fs::write(&source, b"changed source while paused")?;
+                }
+                pause.request(false);
+            }
+            let result = tokio::time::timeout(Duration::from_secs(3), worker).await??;
+            match action {
+                0 => {
+                    result?;
+                    assert_eq!(std::fs::read(&target)?, b"complete data");
+                },
+                1 => {
+                    assert!(matches!(result, Err(VfsError::Cancelled)));
+                    assert!(!target.exists());
+                },
+                _ => {
+                    assert!(matches!(result, Err(VfsError::SourceChanged { .. })));
+                    assert!(!target.exists());
+                },
+            }
+            assert_ne!(pause.status(), PauseStatus::Paused);
+            assert_eq!(std::fs::read_dir(root.path())?.count(), if action == 0 { 2 } else { 1 });
+        }
+        Ok(())
+    }
+    #[tokio::test]
+    async fn dropping_paused_mutation_owner_wakes_worker_and_reclaims_temp() -> TestResult {
+        use hics_fm_vfs::{CopyPause, PauseStatus};
+        use std::{sync::Arc, time::Duration};
+        let root = tempfile::tempdir()?;
+        let source = root.path().join("source");
+        let target = root.path().join("target");
+        std::fs::write(&source, b"owned data")?;
+        let mut context = context();
+        let pause = Arc::new(CopyPause::default());
+        context.copy_pause = Some(pause.clone());
+        let mut states = pause.subscribe();
+        let from = uri(&source)?;
+        let to = uri(&target)?;
+        let (finished, completion) = tokio::sync::oneshot::channel();
+        let operation = crate::blocking::run_mutation(context, move |context| {
+            let result = copy_inner(&from, &to, options(), context, |point| {
+                if matches!(point, Checkpoint::BeforePublish) {
+                    if let Some(pause) = &context.copy_pause {
+                        pause.request(true);
+                    }
+                }
+            });
+            let _ = finished.send(matches!(result, Err(VfsError::Cancelled)));
+            result
+        });
+        let owner = tokio::spawn(operation);
+        {
+            let _state = tokio::time::timeout(
+                Duration::from_secs(3),
+                states.wait_for(|state| state.status() == PauseStatus::Paused),
+            )
+            .await??;
+        }
+        assert!(!target.exists());
+        owner.abort();
+        assert!(owner.await.is_err_and(|error| error.is_cancelled()));
+        assert!(tokio::time::timeout(Duration::from_secs(3), completion).await??);
+        assert_ne!(pause.status(), PauseStatus::Paused);
+        assert!(!target.exists());
+        assert_eq!(std::fs::read_dir(root.path())?.count(), 1);
+        assert_eq!(std::fs::read(source)?, b"owned data");
+        Ok(())
+    }
+    #[test]
+    fn pause_after_publication_does_not_hide_success() -> TestResult {
+        use hics_fm_vfs::{CopyPause, PauseStatus};
+        let root = tempfile::tempdir()?;
+        let source = root.path().join("source");
+        let target = root.path().join("target");
+        std::fs::write(&source, b"committed")?;
+        let mut context = context();
+        let pause = std::sync::Arc::new(CopyPause::default());
+        context.copy_pause = Some(pause.clone());
+        let receipt = copy_inner(&uri(&source)?, &uri(&target)?, options(), &context, |point| {
+            if matches!(point, Checkpoint::Published) {
+                pause.request(true);
+                context.cancellation.cancel();
+            }
+        })?;
+        assert_eq!(receipt.logical_bytes, 9);
+        assert_eq!(pause.status(), PauseStatus::Requested);
+        assert_eq!(std::fs::read(target)?, b"committed");
+        Ok(())
+    }
+    #[test]
+    fn real_copy_progress_covers_data_before_publication_but_never_implies_success() -> TestResult {
+        use hics_fm_vfs::{CopyProgress, CopyStage};
+        use std::sync::Arc;
+        let root = tempfile::tempdir()?;
+        let source = root.path().join("source");
+        let target = root.path().join("target");
+        for sparse in [false, true] {
+            let file = File::create(&source)?;
+            file.set_len(4 * CHUNK as u64 + 37)?;
+            if !sparse {
+                file.write_all_at(&vec![0x5a; 4 * CHUNK + 37], 0)?;
+            } else {
+                file.write_all_at(b"last", 4 * CHUNK as u64)?;
+            }
+            let mut context = context();
+            let progress = Arc::new(CopyProgress::default());
+            context.copy_progress = Some(progress.clone());
+            let mut staged = false;
+            let result = copy_inner(&uri(&source)?, &uri(&target)?, options(), &context, |point| {
+                if matches!(point, Checkpoint::DataComplete) {
+                    let state = progress.snapshot();
+                    assert_eq!(state.total_bytes, Some(4 * CHUNK as u64 + 37));
+                    assert_eq!(state.logical_bytes, 4 * CHUNK as u64 + 37);
+                    assert_eq!(state.stage, CopyStage::Finalizing);
+                    assert!(!target.exists());
+                    staged = true;
+                    context.cancellation.cancel();
+                }
+            });
+            assert!(staged);
+            assert!(matches!(result, Err(VfsError::Cancelled)));
+            assert!(!target.exists());
+            assert_eq!(std::fs::read_dir(root.path())?.count(), 1);
+            assert_eq!(progress.snapshot().stage, CopyStage::Finalizing);
+        }
+        Ok(())
+    }
+    #[test]
+    fn cancellation_before_publication_reclaims_unnamed_inode() -> TestResult {
+        let root = tempfile::tempdir()?;
+        let source = root.path().join("source");
+        let target = root.path().join("target");
+        std::fs::write(&source, b"complete data")?;
+        for stage in [Checkpoint::DataComplete, Checkpoint::BeforePublish] {
+            let context = context();
+            let result = copy_inner(&uri(&source)?, &uri(&target)?, options(), &context, |point| {
+                if std::mem::discriminant(&point) == std::mem::discriminant(&stage) {
+                    context.cancellation.cancel();
+                }
+            });
+            assert!(matches!(result, Err(VfsError::Cancelled)));
+            assert!(!target.exists());
+            assert_eq!(std::fs::read_dir(root.path())?.count(), 1);
+            assert_eq!(std::fs::read(&source)?, b"complete data");
+        }
+        Ok(())
+    }
+    #[test]
+    fn cancellation_after_publication_returns_actual_success() -> TestResult {
+        let root = tempfile::tempdir()?;
+        let source = root.path().join("source");
+        let target = root.path().join("target");
+        std::fs::write(&source, b"complete data")?;
+        let context = context();
+        let receipt = copy_inner(&uri(&source)?, &uri(&target)?, options(), &context, |point| {
+            if matches!(point, Checkpoint::Published) {
+                context.cancellation.cancel();
+            }
+        })?;
+        assert_eq!(receipt.logical_bytes, 13);
+        assert_eq!(std::fs::read(target)?, b"complete data");
+        Ok(())
+    }
+    #[test]
+    fn concurrent_target_symlink_is_not_followed_or_removed() -> TestResult {
+        let root = tempfile::tempdir()?;
+        let source = root.path().join("source");
+        let target = root.path().join("target");
+        let sentinel = root.path().join("sentinel");
+        std::fs::write(&source, b"copy")?;
+        std::fs::write(&sentinel, b"keep")?;
+        let mut injected = Ok(());
+        let result = copy_inner(&uri(&source)?, &uri(&target)?, options(), &context(), |point| {
+            if matches!(point, Checkpoint::BeforePublish) {
+                injected = symlink(&sentinel, &target);
+            }
+        });
+        injected?;
+        assert!(
+            matches!(result, Err(VfsError::Io { source, .. }) if source.raw_os_error() == Some(libc::EEXIST))
+        );
+        assert_eq!(std::fs::read(&sentinel)?, b"keep");
+        assert_eq!(std::fs::read_link(&target)?, sentinel);
+        assert_eq!(std::fs::read_dir(root.path())?.count(), 3);
+        Ok(())
+    }
+    #[test]
+    fn changed_source_is_not_published() -> TestResult {
+        let root = tempfile::tempdir()?;
+        let source = root.path().join("source");
+        let target = root.path().join("target");
+        std::fs::write(&source, b"copy")?;
+        let mut changed = Ok(());
+        let result = copy_inner(&uri(&source)?, &uri(&target)?, options(), &context(), |point| {
+            if matches!(point, Checkpoint::DataComplete) {
+                changed = std::fs::write(&source, b"now different size");
+            }
+        });
+        changed?;
+        assert!(matches!(result, Err(VfsError::SourceChanged { .. })));
+        assert!(!target.exists());
+        assert_eq!(std::fs::read_dir(root.path())?.count(), 1);
+        Ok(())
+    }
+    #[test]
+    fn path_replacement_does_not_switch_pinned_source() -> TestResult {
+        let root = tempfile::tempdir()?;
+        let source = root.path().join("source");
+        let saved = root.path().join("saved");
+        let target = root.path().join("target");
+        let replacement = root.path().join("replacement");
+        std::fs::write(&source, b"original")?;
+        std::fs::write(&replacement, b"replacement")?;
+        let mut changed = Ok(());
+        // Namespace replacement changes the pinned inode's ctime. It must either
+        // reject that observation or copy the pinned inode; never copy replacement.
+        let result = copy_inner(&uri(&source)?, &uri(&target)?, options(), &context(), |point| {
+            if matches!(point, Checkpoint::SourcePinned) {
+                changed = std::fs::rename(&source, &saved)
+                    .and_then(|()| std::fs::rename(&replacement, &source));
+            }
+        });
+        changed?;
+        match result {
+            Ok(_) => assert_eq!(std::fs::read(&target)?, b"original"),
+            Err(VfsError::SourceChanged { .. }) => assert!(!target.exists()),
+            Err(error) => return Err(error.into()),
+        }
+        assert_eq!(std::fs::read(source)?, b"replacement");
+        Ok(())
+    }
+    #[test]
+    fn fallback_transfers_exact_multichunk_data_and_reports_short_read() -> TestResult {
+        let root = tempfile::tempdir()?;
+        let source = tempfile::tempfile_in(root.path())?;
+        let bytes: Vec<_> =
+            (0..CHUNK * 3 + 17).map(|n| u8::try_from(n % 251)).collect::<Result<_, _>>()?;
+        source.write_all_at(&bytes, 0)?;
+        for (cfr, sendfile, expected) in
+            [(false, true, CopyMethod::Sendfile), (false, false, CopyMethod::Buffered)]
+        {
+            let target = tempfile::tempfile_in(root.path())?;
+            let mut paths = TransferPaths { cfr, sendfile, buffer: Vec::new() };
+            let size = i64::try_from(bytes.len())?;
+            let method = paths.transfer(&source, &target, 0, size, &context())?;
+            assert!(method == expected || (!sendfile && method == CopyMethod::Buffered));
+            let mut actual = vec![0; bytes.len()];
+            target.read_exact_at(&mut actual, 0)?;
+            assert_eq!(actual, bytes);
+            assert!(
+                matches!(paths.transfer(&source, &target, size, size + 1, &context()), Err(VfsError::Io { source, .. }) if source.kind() == io::ErrorKind::UnexpectedEof)
+            );
+        }
+        Ok(())
+    }
+    #[test]
+    fn destination_parent_replacement_cannot_redirect_publication() -> TestResult {
+        let root = tempfile::tempdir()?;
+        let source = root.path().join("source");
+        let destination = root.path().join("destination");
+        let saved = root.path().join("saved");
+        let outside = root.path().join("outside");
+        std::fs::write(&source, b"complete")?;
+        std::fs::create_dir(&destination)?;
+        std::fs::create_dir(&outside)?;
+        let target = destination.join("target");
+        let mut changed = Ok(());
+        copy_inner(&uri(&source)?, &uri(&target)?, options(), &context(), |point| {
+            if matches!(point, Checkpoint::BeforePublish) {
+                assert!(!target.exists());
+                changed = std::fs::rename(&destination, &saved)
+                    .and_then(|()| symlink(&outside, &destination));
+            }
+        })?;
+        changed?;
+        assert_eq!(std::fs::read(saved.join("target"))?, b"complete");
+        assert_eq!(std::fs::read_dir(outside)?.count(), 0);
+        Ok(())
+    }
+    #[test]
+    fn changed_xattr_after_snapshot_prevents_publication() -> TestResult {
+        let root = tempfile::tempdir()?;
+        let source = root.path().join("source");
+        let target = root.path().join("target");
+        std::fs::write(&source, b"contents")?;
+        let file = File::open(&source)?;
+        // SAFETY: owned source FD and valid name/value buffers.
+        assert_eq!(
+            unsafe {
+                libc::fsetxattr(
+                    file.as_raw_fd(),
+                    c"user.state".as_ptr(),
+                    b"old".as_ptr().cast(),
+                    3,
+                    0,
+                )
+            },
+            0
+        );
+        let mut options = options();
+        options.preserve_xattrs = true;
+        let mut native_result = 0;
+        let result = copy_inner(&uri(&source)?, &uri(&target)?, options, &context(), |point| {
+            if matches!(point, Checkpoint::DataComplete) {
+                // SAFETY: same owned fixture descriptor and valid name/value buffers.
+                native_result = unsafe {
+                    libc::fsetxattr(
+                        file.as_raw_fd(),
+                        c"user.state".as_ptr(),
+                        b"new".as_ptr().cast(),
+                        3,
+                        0,
+                    )
+                };
+            }
+        });
+        assert_eq!(native_result, 0);
+        assert!(matches!(result, Err(VfsError::SourceChanged { .. })));
+        assert!(!target.exists());
+        assert_eq!(std::fs::read_dir(root.path())?.count(), 1);
+        Ok(())
+    }
+}

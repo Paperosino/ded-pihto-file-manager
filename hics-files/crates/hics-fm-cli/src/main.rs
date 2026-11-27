@@ -1,0 +1,186 @@
+//! Local listing, metadata and explicit journal-review CLI.
+#![forbid(unsafe_code)]
+
+use hics_fm_backend_local::LocalBackend;
+use hics_fm_core::{DirGeneration, Uri, natural_compare};
+use hics_fm_vfs::{
+    EntryKind, Follow, ListOptions, OpContext, StatSync, StatxLike, Timestamp, VfsBackend,
+};
+use std::{
+    env,
+    error::Error,
+    io::{self, Write},
+    os::unix::ffi::OsStrExt,
+    process::ExitCode,
+};
+
+fn main() -> ExitCode {
+    match run() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            let _ = writeln!(io::stderr().lock(), "hics-fm-cli: {error}");
+            ExitCode::FAILURE
+        },
+    }
+}
+
+fn run() -> Result<(), Box<dyn Error>> {
+    let mut args = env::args_os().skip(1);
+    let command = args.next().unwrap_or_default();
+    if command == "--help" || command == "-h" {
+        writeln!(
+            io::stdout().lock(),
+            "Usage: hics-fm-cli list ABSOLUTE_PATH [--json] [--hidden]\n       hics-fm-cli stat ABSOLUTE_PATH [--json] [--follow] [--refresh]\n       hics-fm-cli journal ABSOLUTE_JOURNAL_PATH [--json] [--ack-reviewed ULID]"
+        )?;
+        return Ok(());
+    }
+    if command == "journal" {
+        return journal_command(args);
+    }
+    if command != "list" && command != "stat" {
+        return Err("expected 'list', 'stat' or 'journal'; see --help".into());
+    }
+    let path = args.next().ok_or("missing absolute directory path")?;
+    let mut json = false;
+    let mut hidden = false;
+    let mut follow = Follow::NoFollow;
+    let mut sync = StatSync::Cached;
+    for arg in args {
+        match arg.to_str() {
+            Some("--json") => json = true,
+            Some("--hidden") if command == "list" => hidden = true,
+            Some("--follow") if command == "stat" => follow = Follow::Follow,
+            Some("--refresh") if command == "stat" => sync = StatSync::Refresh,
+            _ => return Err(format!("unknown option: {}", arg.to_string_lossy()).into()),
+        }
+    }
+    let uri = if path.as_bytes().starts_with(b"file://") {
+        Uri::parse(path.to_str().ok_or("URI must be valid UTF-8")?)?
+    } else {
+        Uri::from_absolute_bytes(path.as_bytes())?
+    };
+    let cpus = std::thread::available_parallelism()?.get();
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(cpus)
+        .max_blocking_threads(cpus.clamp(2, 8))
+        .enable_all()
+        .build()?;
+    if command == "stat" {
+        let metadata = runtime.block_on(LocalBackend.stat(
+            &uri,
+            follow,
+            sync,
+            OpContext::new(DirGeneration(1)),
+        ))?;
+        let value = metadata_json(&metadata, &uri);
+        let mut out = io::BufWriter::new(io::stdout().lock());
+        if json {
+            serde_json::to_writer(&mut out, &value)?;
+        } else {
+            serde_json::to_writer_pretty(&mut out, &value)?;
+        }
+        writeln!(out)?;
+        out.flush()?;
+        return Ok(());
+    }
+    let entries = runtime.block_on(async {
+        let mut options = ListOptions::default();
+        options.include_hidden = hidden;
+        let mut stream = LocalBackend.list(&uri, options, OpContext::new(DirGeneration(1)))?;
+        let mut entries = Vec::new();
+        let mut complete = false;
+        while let Some(batch) = stream.next().await {
+            let batch = batch?;
+            complete |= batch.complete;
+            entries.extend(batch.entries);
+        }
+        stream
+            .close()
+            .await
+            .map_err(|error| hics_fm_vfs::VfsError::InvalidInput(error.to_string()))?;
+        if !complete {
+            return Err(hics_fm_vfs::VfsError::Cancelled);
+        }
+        entries.sort_by(|a, b| {
+            (a.kind != EntryKind::Directory)
+                .cmp(&(b.kind != EntryKind::Directory))
+                .then_with(|| natural_compare(a.name.as_bytes(), b.name.as_bytes()))
+        });
+        Ok::<_, hics_fm_vfs::VfsError>(entries)
+    })?;
+    let mut out = io::BufWriter::new(io::stdout().lock());
+    if json {
+        let rows: Vec<_> = entries.iter().map(|entry| serde_json::json!({
+            "name": entry.name.display(), "name_bytes": entry.name.as_bytes(), "kind": format!("{:?}",entry.kind), "id":entry.id.0,
+        })).collect();
+        serde_json::to_writer(&mut out, &rows)?;
+        writeln!(out)?;
+    } else {
+        for entry in entries {
+            let suffix = if entry.kind == EntryKind::Directory { "/" } else { "" };
+            writeln!(out, "{}{}", entry.name.display().escape_debug(), suffix)?;
+        }
+    }
+    out.flush()?;
+    Ok(())
+}
+
+fn metadata_json(meta: &StatxLike, uri: &Uri) -> serde_json::Value {
+    let timestamp =
+        |time: Option<Timestamp>| time.map(|t| serde_json::json!({"sec":t.sec,"nsec":t.nsec}));
+    serde_json::json!({
+        "uri":uri.as_str(), "mask":meta.mask, "kind":format!("{:?}",meta.kind),
+        "mode":meta.mode, "nlink":meta.nlink, "uid":meta.uid, "gid":meta.gid, "ino":meta.ino,
+        "size":meta.size, "blocks":meta.blocks, "blksize":meta.blksize,
+        "atime":timestamp(meta.atime), "mtime":timestamp(meta.mtime), "ctime":timestamp(meta.ctime),
+        "btime":timestamp(meta.btime), "dev":meta.dev, "rdev":meta.rdev, "mnt_id":meta.mnt_id,
+        "attributes":meta.attributes, "attributes_mask":meta.attributes_mask,
+    })
+}
+
+fn journal_command(
+    mut args: impl Iterator<Item = std::ffi::OsString>,
+) -> Result<(), Box<dyn Error>> {
+    let path = args.next().ok_or("missing absolute journal path")?;
+    let mut json = false;
+    let mut reviewed = None;
+    while let Some(arg) = args.next() {
+        match arg.to_str() {
+            Some("--json") => json = true,
+            Some("--ack-reviewed") if reviewed.is_none() => {
+                let id = args.next().ok_or("missing reviewed operation ID")?;
+                reviewed = Some(
+                    hics_fm_ops::OpId::try_from(
+                        id.into_string().map_err(|_| "operation ID must be UTF-8")?,
+                    )
+                    .map_err(|error| format!("invalid operation ID: {error}"))?,
+                );
+            },
+            _ => return Err(format!("unknown/duplicate option: {}", arg.to_string_lossy()).into()),
+        }
+    }
+    let path = std::path::Path::new(&path);
+    let report = if let Some(op) = reviewed {
+        let mut journal =
+            hics_fm_ops::Journal::open_existing(path, hics_fm_ops::Limits::default())?;
+        hics_fm_ops::acknowledge_reviewed(&mut journal, op)?;
+        hics_fm_ops::RecoveryReport {
+            pending: hics_fm_ops::recovery_entries(&journal),
+            warnings: hics_fm_ops::warning_entries(&journal),
+            torn_tail_offset: journal.tail_offset(),
+        }
+    } else {
+        hics_fm_ops::inspect_recovery_file(path, hics_fm_ops::Limits::default())?
+    };
+    let report = serde_json::json!({"reviewed": reviewed.map(|op| op.to_string()),
+        "pending": report.pending, "warnings": report.warnings, "torn_tail_offset": report.torn_tail_offset});
+    let mut output = io::BufWriter::new(io::stdout().lock());
+    if json {
+        serde_json::to_writer(&mut output, &report)?;
+    } else {
+        serde_json::to_writer_pretty(&mut output, &report)?;
+    }
+    writeln!(output)?;
+    output.flush()?;
+    Ok(())
+}

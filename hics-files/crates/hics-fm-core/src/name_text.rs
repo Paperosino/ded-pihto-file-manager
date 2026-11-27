@@ -1,0 +1,211 @@
+//! Presentation and explicit byte editing, independent of filesystem identity.
+use crate::{EntryName, NameError};
+use std::{borrow::Cow, fmt::Write};
+
+/// Invalid explicit byte-name input. Never silently drop an escape or normalize text.
+#[derive(Debug, thiserror::Error)]
+pub enum NameTextError {
+    /// An escape is incomplete, unknown or outside the Unicode scalar range.
+    #[error("invalid name escape")]
+    Escape,
+    /// The bounded byte editor input is too large.
+    #[error("name editor input is too large")]
+    TooLong,
+    /// Decoded bytes do not form a valid directory-entry name.
+    #[error(transparent)]
+    Name(#[from] NameError),
+}
+
+/// Unicode Bidi_Control property, Unicode PropList: 061C, 200E–200F,
+/// 202A–202E and 2066–2069. Joiners and ordinary RTL letters are not controls.
+fn bidi_control(c: char) -> bool {
+    matches!(c, '\u{061C}' | '\u{200E}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
+}
+fn escaped_char(c: char) -> bool {
+    c == '\\'
+        || c.is_control()
+        || matches!(c, '\u{2028}' | '\u{2029}' | '\u{FFFD}')
+        || bidi_control(c)
+}
+/// Whether one-line name/address text needs visible escaping. Ordinary RTL
+/// letters, combining sequences and emoji joiners remain unchanged.
+#[must_use]
+pub fn needs_text_escaping(text: &str) -> bool {
+    text.chars().any(escaped_char)
+}
+impl EntryName {
+    /// Whether a single-line rename field needs explicit byte escapes.
+    #[must_use]
+    pub fn needs_escaped_edit(&self) -> bool {
+        std::str::from_utf8(self.as_bytes()).map_or(true, needs_text_escaping)
+    }
+    /// Safe single-line display. Invalid bytes have a replacement+hex marker;
+    /// controls, backslashes and bidi formatting are visible, not executed.
+    /// This string must never be used as an operation name.
+    #[must_use]
+    pub fn display_one_line(&self) -> Cow<'_, str> {
+        self.present(false)
+    }
+    /// Reversible explicit byte-editor text. Only use its parser when the UI
+    /// identifies this mode; ordinary user-entered backslashes stay ordinary bytes.
+    #[must_use]
+    pub fn edit_text(&self) -> Cow<'_, str> {
+        self.present(true)
+    }
+    fn present(&self, editor: bool) -> Cow<'_, str> {
+        if let Ok(text) = std::str::from_utf8(self.as_bytes()) {
+            if !needs_text_escaping(text) {
+                return Cow::Borrowed(text);
+            }
+        }
+        let mut out = String::new();
+        for chunk in self.as_bytes().utf8_chunks() {
+            for c in chunk.valid().chars() {
+                match c {
+                    '\\' => out.push_str("\\\\"),
+                    '\n' => out.push_str("\\n"),
+                    '\r' => out.push_str("\\r"),
+                    '\t' => out.push_str("\\t"),
+                    c if escaped_char(c) => {
+                        let _ = write!(out, "\\u{{{:X}}}", u32::from(c));
+                    },
+                    c => out.push(c),
+                }
+            }
+            for byte in chunk.invalid() {
+                if editor {
+                    let _ = write!(out, "\\x{byte:02X}");
+                } else {
+                    let _ = write!(out, "\u{FFFD}[{byte:02X}]");
+                }
+            }
+        }
+        Cow::Owned(out)
+    }
+    /// Exact byte decoder for the explicitly labelled rename editor.
+    /// Supports backslash, n/r/t, two-digit xHH and u{Unicode scalar} escapes.
+    pub fn from_escaped_text(text: &str) -> Result<Self, NameTextError> {
+        if text.len() > 4096 {
+            return Err(NameTextError::TooLong);
+        }
+        let mut bytes = Vec::with_capacity(text.len());
+        let mut chars = text.chars();
+        let append = |bytes: &mut Vec<u8>, c: char| {
+            let mut buffer = [0_u8; 4];
+            bytes.extend_from_slice(c.encode_utf8(&mut buffer).as_bytes());
+        };
+        while let Some(c) = chars.next() {
+            if c != '\\' {
+                append(&mut bytes, c);
+                continue;
+            }
+            match chars.next().ok_or(NameTextError::Escape)? {
+                '\\' => bytes.push(b'\\'),
+                'n' => bytes.push(b'\n'),
+                'r' => bytes.push(b'\r'),
+                't' => bytes.push(b'\t'),
+                'x' => {
+                    let a =
+                        chars.next().and_then(|c| c.to_digit(16)).ok_or(NameTextError::Escape)?;
+                    let b =
+                        chars.next().and_then(|c| c.to_digit(16)).ok_or(NameTextError::Escape)?;
+                    bytes.push(u8::try_from(a * 16 + b).map_err(|_| NameTextError::Escape)?);
+                },
+                'u' => {
+                    if chars.next() != Some('{') {
+                        return Err(NameTextError::Escape);
+                    }
+                    let mut value = 0_u32;
+                    let mut count = 0;
+                    loop {
+                        let c = chars.next().ok_or(NameTextError::Escape)?;
+                        if c == '}' {
+                            break;
+                        }
+                        count += 1;
+                        if count > 6 {
+                            return Err(NameTextError::Escape);
+                        }
+                        value = value * 16 + c.to_digit(16).ok_or(NameTextError::Escape)?;
+                    }
+                    if count == 0 {
+                        return Err(NameTextError::Escape);
+                    }
+                    append(&mut bytes, char::from_u32(value).ok_or(NameTextError::Escape)?);
+                },
+                _ => return Err(NameTextError::Escape),
+            }
+        }
+        Ok(Self::new(bytes)?)
+    }
+    /// Detect actual formatting controls even when other bytes are not valid UTF-8.
+    #[must_use]
+    pub fn contains_bidi_controls(&self) -> bool {
+        self.as_bytes().utf8_chunks().any(|chunk| chunk.valid().chars().any(bidi_control))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn every_name_byte_round_trips_without_normalization_or_real_display_controls()
+    -> Result<(), Box<dyn std::error::Error>> {
+        for byte in 1..=255_u8 {
+            if byte == b'/' {
+                continue;
+            }
+            let name = EntryName::new(vec![b'x', byte])?;
+            assert_eq!(EntryName::from_escaped_text(&name.edit_text())?, name);
+            assert!(!name.display_one_line().chars().any(|c| c.is_control()
+                || matches!(c, '\u{2028}' | '\u{2029}')
+                || bidi_control(c)));
+        }
+        for text in ["é", "e\u{301}", "שלום 12.txt", "👨‍👩‍👧", "\\n", "\u{FFFD}[FF]"]
+        {
+            let name = EntryName::new(text.as_bytes().to_vec())?;
+            assert_eq!(EntryName::from_escaped_text(&name.edit_text())?, name);
+        }
+        assert_eq!(
+            EntryName::new(b"raw-\xff\n.txt".to_vec())?.display_one_line(),
+            "raw-\u{FFFD}[FF]\\n.txt"
+        );
+        assert_ne!(
+            EntryName::new(b"raw-\xff.txt".to_vec())?.display_one_line(),
+            EntryName::new("raw-�[FF].txt".as_bytes().to_vec())?.display_one_line()
+        );
+        Ok(())
+    }
+    #[test]
+    fn malformed_escapes_invalid_names_and_bidi_controls_are_distinguished()
+    -> Result<(), Box<dyn std::error::Error>> {
+        for bad in [
+            "\\",
+            "\\q",
+            "\\x0G",
+            "\\xF",
+            "\\u{}",
+            "\\u{D800}",
+            "\\u{110000}",
+            "\\u{0000000}",
+            "\\u{123",
+        ] {
+            assert!(matches!(EntryName::from_escaped_text(bad), Err(NameTextError::Escape)));
+        }
+        for bad in ["\\x00", "a\\x2Fb", ".", "..", ""] {
+            assert!(matches!(EntryName::from_escaped_text(bad), Err(NameTextError::Name(_))));
+        }
+        assert!(matches!(
+            EntryName::from_escaped_text(&"x".repeat(4097)),
+            Err(NameTextError::TooLong)
+        ));
+        for text in ["x\u{061C}", "x\u{200E}", "x\u{202E}", "x\u{2068}", "x\u{2069}"] {
+            let name = EntryName::new(text.as_bytes().to_vec())?;
+            assert!(name.contains_bidi_controls());
+            assert!(name.needs_escaped_edit());
+            assert_eq!(EntryName::from_escaped_text(&name.edit_text())?, name);
+        }
+        assert!(!EntryName::new("שלום👨‍👩‍👧".as_bytes().to_vec())?.contains_bidi_controls());
+        Ok(())
+    }
+}

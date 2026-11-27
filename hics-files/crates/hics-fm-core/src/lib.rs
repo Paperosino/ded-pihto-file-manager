@@ -1,0 +1,46 @@
+//! File manager domain types. This crate performs no I/O and has no runtime dependency.
+#![forbid(unsafe_code)]
+#![deny(rustdoc::broken_intra_doc_links)]
+
+mod clipboard;
+pub use clipboard::{
+    ClipboardEffect, EncodedFileClipboard, FILE_CLIPBOARD_BYTES, FILE_CLIPBOARD_ITEMS,
+    FileClipboard, FileClipboardError, FileClipboardOffer, parse_file_clipboard,
+};
+mod history;
+mod name;
+mod name_text;
+mod selection;
+mod sort;
+mod type_ahead;
+mod uri;
+
+pub use history::NavigationHistory;
+pub use name::{EntryName, NameError};
+pub use name_text::{NameTextError, needs_text_escaping};
+pub use selection::Selection;
+pub use sort::{EntrySort, NameSort, SortEntry, SortField, natural_compare};
+pub use type_ahead::{
+    MatchKind, MatchRank, MatchText, type_ahead_find, type_ahead_rank, type_ahead_rows,
+};
+pub use uri::{Uri, UriError};
+
+/// Stable identity within one directory generation; not an inode or row number.
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub struct EntryId(pub u64);
+
+/// Epoch of a directory request. Late responses from old epochs must be discarded.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub struct DirGeneration(pub u64);
+
+/// Stable identity of an operation, independent of the initiating view.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub struct JobId(pub u64);
+
+/// Session identity of a mounted volume.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub struct VolumeId(pub u32);
+
+/// Position in a projected view, deliberately distinct from [`EntryId`].
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct EntryIndex(pub u32);

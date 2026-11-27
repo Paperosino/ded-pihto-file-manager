@@ -1,0 +1,20 @@
+[package]
+name = "hics-fm-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+[[bin]]
+name = "hics-fm-cli"
+path = "src/main.rs"
+[dependencies]
+hics-fm-core.workspace = true
+hics-fm-ops.workspace = true
+hics-fm-vfs.workspace = true
+hics-fm-backend-local.workspace = true
+tokio.workspace = true
+serde_json.workspace = true
+[dev-dependencies]
+tempfile.workspace = true
+[lints]
+workspace = true

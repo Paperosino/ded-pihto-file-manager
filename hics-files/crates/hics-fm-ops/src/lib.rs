@@ -1,0 +1,36 @@
+//! Filesystem operation engine foundation: durable append-only event journal.
+//! Blocking APIs in this crate must run outside the UI/render thread.
+mod journal;
+pub use journal::{
+    Event, EventKind, Journal, JournalError, Limits, MutationKind, ObjectIdentity, OpId, State,
+};
+
+mod engine;
+pub use engine::{Mutation, OperationEngine, OperationError, Receipt};
+
+mod recovery;
+pub use recovery::{
+    CopyWarningEntry, RecoveryEntry, RecoveryReport, acknowledge_reviewed, inspect_recovery_file,
+    recovery_entries, warning_entries,
+};
+
+mod copy_policy;
+pub use copy_policy::{CopyPolicy, MetadataWarnings};
+
+mod tree_plan;
+pub use tree_plan::{PlannedEntry, TreeLimits, TreePlan, TreeStep, plan_tree, plan_tree_ref};
+
+mod mkdir_policy;
+pub use mkdir_policy::MkdirPolicy;
+
+mod hardlink_policy;
+pub use hardlink_policy::HardlinkPolicy;
+
+mod directory_metadata_policy;
+pub use directory_metadata_policy::DirectoryMetadataPolicy;
+
+mod symlink_policy;
+pub use symlink_policy::SymlinkCopyPolicy;
+
+mod tree_execute;
+pub use tree_execute::TreeCopyError;

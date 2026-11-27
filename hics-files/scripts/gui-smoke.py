@@ -1,0 +1,470 @@
+#!/usr/bin/env python3
+"""Run the compiled real QML root against a private fixture home, never the host UI."""
+import argparse
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+
+root = Path(__file__).resolve().parents[1]
+parser = argparse.ArgumentParser()
+parser.add_argument("--binary", type=Path, default=root / "target/debug/hics-fm-app")
+parser.add_argument("--output", type=Path, required=True)
+parser.add_argument("--journal-fixture", choices=("pending", "corrupt", "reviewed", "gui-reviewed", "gui-copy-reviewed", "warnings"))
+parser.add_argument("--cli-binary", type=Path, default=root / "target/debug/hics-fm-cli")
+args = parser.parse_args()
+output = args.output.resolve()
+output.parent.mkdir(parents=True, exist_ok=True)
+def object_identity(metadata):
+    return {"device_major": os.major(metadata.st_dev), "device_minor": os.minor(metadata.st_dev), "inode": metadata.st_ino, "birth": None}
+
+def directory_metadata_policy(source, target, allow_warnings=False):
+    def stamp(value):
+        return [value // 1_000_000_000, value % 1_000_000_000]
+    return {"expected_target": object_identity(target), "expected_target_mount": None, "expected_source_mount": None,
+        "source_ctime": stamp(source.st_ctime_ns), "mode": source.st_mode & 0o7777,
+        "atime": stamp(source.st_atime_ns), "mtime": stamp(source.st_mtime_ns), "preserve_xattrs": True,
+        "preserve_acl": False, "allow_metadata_warnings": allow_warnings, "strict_durability": True}
+
+def symlink_copy_policy(source, parent, allow_warnings=False):
+    def stamp(value):
+        return [value // 1_000_000_000, value % 1_000_000_000]
+    return {"expected_parent": object_identity(parent), "expected_parent_mount": None, "expected_source_mount": None,
+        "source_ctime": stamp(source.st_ctime_ns), "atime": stamp(source.st_atime_ns), "mtime": stamp(source.st_mtime_ns),
+        "preserve_xattrs": True, "allow_metadata_warnings": allow_warnings, "sync_parent": True}
+
+with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
+    private = Path(directory)
+    home = private / "home"
+    home.mkdir()
+    (home / "file2.txt").write_text("second file")
+    (home / "file10.txt").write_text("#!/bin/sh\n")
+    report_probe = os.environ.get("HICS_FM_SMOKE_COPY_REPORT") == "1"
+    if report_probe and os.environ.get("HICS_FM_SMOKE_COPY_JOB") != "1":
+        raise SystemExit("copy report probe requires a real COPY_JOB fixture")
+    report_pages_probe = os.environ.get("HICS_FM_SMOKE_REPORT_PAGES") == "1"
+    if report_pages_probe:
+        if not report_probe or os.environ.get("HICS_FM_SMOKE_COPY_RENAME") != "1":
+            raise SystemExit("report pages requires real COPY_REPORT and COPY_RENAME fixture")
+        for index in range(100):
+            (home / f"report-{index:04}.txt").write_text(f"report fixture {index}")
+    poll_probe = os.environ.get("HICS_FM_SMOKE_POLL") == "1"
+    watch_probe = os.environ.get("HICS_FM_SMOKE_WATCH") == "1" or poll_probe
+    refresh_probe = os.environ.get("HICS_FM_SMOKE_REFRESH") == "1" or watch_probe
+    if refresh_probe:
+        for i in range(120):
+            (home / f"item-{i:04}.txt").write_bytes(b"refresh item")
+    raw_destination = os.environ.get("HICS_FM_SMOKE_RAW_DESTINATION") == "1"
+    if raw_destination and os.environ.get("HICS_FM_SMOKE_COPY_MKDIR") == "1":
+        raise SystemExit("raw destination uses an existing directory; mkdir editing has its own fixture")
+    folder_name = os.fsdecode(b"folder-\xff\n") if raw_destination else "folder"
+    (home / folder_name).mkdir()
+    space_warning = os.environ.get("HICS_FM_SMOKE_SPACE_WARNING") == "1"
+    if space_warning:
+        if os.environ.get("HICS_FM_SMOKE_COPY_JOB") == "1" or args.journal_fixture:
+            raise SystemExit("space-warning fixture must run separately from copy/history fixtures")
+        space = os.statvfs(home)
+        # Sparse logical length exceeds available storage; this allocates no file data.
+        space_source_size = space.f_bavail * space.f_frsize + 4 * 1024**3
+        with (home / "file2.txt").open("r+b") as source:
+            source.truncate(space_source_size)
+
+    os.utime(home / "file2.txt", ns=(1_700_000_000_000_000_100, 1_700_000_000_000_000_100))
+    os.utime(home / "file10.txt", ns=(1_700_000_000_000_000_200, 1_700_000_000_000_000_200))
+    (home / ".private").write_text("hidden file")
+    raw_clipboard = os.environ.get("HICS_FM_SMOKE_RAW_CLIPBOARD") == "1"
+    if raw_clipboard:
+        os.close(os.open(os.fsencode(home) + b"/raw-\xff.txt", os.O_CREAT | os.O_WRONLY, 0o600))
+        (home / "line\nbreak.txt").write_text("newline name")
+    copy_guard_probe = os.environ.get("HICS_FM_SMOKE_COPY_GUARD") == "1"
+    if copy_guard_probe and (args.journal_fixture or any(os.environ.get("HICS_FM_SMOKE_"+flag)=="1" for flag in ["MKDIR","RENAME","RAW_RENAME","COPY_JOB","REFRESH","POLL","WATCH","RENAME_GUARD"])):
+        raise SystemExit("copy guard uses a separate isolated journal fixture")
+    transfer_figure = os.environ.get("HICS_FM_SMOKE_TRANSFER_FIGURE") == "1"
+    if transfer_figure and (args.journal_fixture or any(os.environ.get("HICS_FM_SMOKE_"+flag)=="1" for flag in ["MKDIR","RENAME","COPY_JOB","REFRESH","POLL","WATCH","RENAME_GUARD","COPY_GUARD"])):
+        raise SystemExit("synthetic transfer rendering uses an isolated nonmutating fixture")
+    guard_probe = os.environ.get("HICS_FM_SMOKE_RENAME_GUARD") == "1"
+    if guard_probe and any(os.environ.get("HICS_FM_SMOKE_"+flag)=="1" for flag in ["MKDIR","RENAME","RAW_RENAME","COPY_JOB","REFRESH","POLL","WATCH"]):
+        raise SystemExit("rename guard uses a separate nonmutating journal fixture")
+    raw_rename = os.environ.get("HICS_FM_SMOKE_RAW_RENAME") == "1"
+    if raw_rename and (not raw_clipboard or os.environ.get("HICS_FM_SMOKE_COPY_JOB") == "1"):
+        raise SystemExit("raw rename requires raw clipboard fixture and runs separately from fixed copy filenames")
+    if raw_rename:
+        with open(os.fsencode(home) + b"/raw-\xff.txt", "wb") as source:
+            source.write(b"raw rename contents")
+    environment = dict(os.environ)
+    if watch_probe:
+        environment["HICS_FM_SMOKE_REFRESH"] = "1"
+        environment["HICS_FM_SMOKE_WATCH"] = "1"
+    if poll_probe:
+        environment["HICS_FM_WATCH_MODE"] = "poll"
+    environment.update(
+        HOME=str(home),
+        XDG_CONFIG_HOME=str(private / "config"),
+        XDG_CACHE_HOME=str(private / "cache"),
+        XDG_DATA_HOME=str(private / "data"),
+        XDG_STATE_HOME=str(private / "state"),
+        QT_QPA_PLATFORM="offscreen",
+        QT_QUICK_BACKEND="software",
+        QT_FORCE_STDERR_LOGGING="1",
+        DBUS_SESSION_BUS_ADDRESS="unix:path=/nonexistent-hics-fm-test-bus",
+        HICS_FM_SMOKE_OUTPUT=str(output),
+        HICS_FM_EXPECTED_ROWS="103" if report_pages_probe else "123" if refresh_probe else "5" if raw_clipboard else "3",
+        HICS_FM_TEST_DESTINATION_URI=(home / folder_name).as_uri() if raw_destination else "",
+    )
+    if report_probe:
+        environment["HICS_FM_TEST_REPORT_DIRECTORY"] = str(private / "state/hics-fm/reports")
+    tree_probe = environment.get("HICS_FM_SMOKE_COPY_TREE") == "1"
+    if tree_probe:
+        if environment.get("HICS_FM_SMOKE_COPY_JOB") != "1" or any(environment.get(flag) == "1" for flag in ("HICS_FM_SMOKE_COPY_RENAME", "HICS_FM_SMOKE_COPY_MKDIR")):
+            raise SystemExit("tree probe requires COPY_JOB, separately from COPY_RENAME/COPY_MKDIR")
+        tree_source = private / "tree-source"
+        (tree_source / "sub").mkdir(parents=True)
+        (tree_source / "a").write_bytes(b"tree payload")
+        os.link(tree_source / "a", tree_source / "sub/b")
+        (tree_source / "sub/link").symlink_to("../missing")
+        tree_link = private / "literal-link"
+        tree_link.symlink_to("missing-referent")
+        def captured(path):
+            m = path.lstat()
+            return {"uri": path.as_uri(), "identity": {"deviceMajor": os.major(m.st_dev), "deviceMinor": os.minor(m.st_dev), "inode": str(m.st_ino), "mount": None, "birth": None}}
+        environment["HICS_FM_TEST_TREE_SOURCES"] = json.dumps([captured(tree_source), captured(tree_link)])
+    journal_before = None
+    directory_metadata_probe = environment.get("HICS_FM_SMOKE_DIRECTORY_METADATA") == "1"
+    symlink_probe = environment.get("HICS_FM_SMOKE_SYMLINK_COPY") == "1"
+    if symlink_probe:
+        if directory_metadata_probe or args.journal_fixture not in ("gui-reviewed", "warnings"):
+            raise SystemExit("symlink probe requires separate gui-reviewed or warnings fixture")
+        symlink_victim = private / "symlink-victim"
+        symlink_victim.write_bytes(b"untouched symlink referent")
+        symlink_victim.chmod(0o600)
+        victim_before = symlink_victim.stat()
+        symlink_source = private / "source-link"
+        symlink_target = private / "copied-link"
+        symlink_source.symlink_to(symlink_victim)
+        if args.journal_fixture == "warnings":
+            symlink_target.symlink_to(symlink_victim)
+    if directory_metadata_probe and args.journal_fixture not in ("gui-reviewed", "warnings"):
+        raise SystemExit("directory metadata probe requires gui-reviewed or warnings fixture")
+    if args.journal_fixture:
+        mutation_probe = environment.get("HICS_FM_SMOKE_MKDIR") == "1" or environment.get("HICS_FM_SMOKE_RENAME") == "1" or environment.get("HICS_FM_SMOKE_COPY_JOB") == "1"
+        if args.journal_fixture in ("reviewed", "gui-reviewed", "gui-copy-reviewed", "warnings") and not mutation_probe:
+            raise SystemExit("reviewed fixture requires a mutation probe")
+        if args.journal_fixture not in ("reviewed", "gui-reviewed", "gui-copy-reviewed", "warnings") and mutation_probe:
+            raise SystemExit("journal failure fixture cannot run success mutation probes")
+        journal_path = private / "state/hics-fm/undo.jsonl"
+        journal_path.parent.mkdir(parents=True, mode=0o700)
+        if args.journal_fixture in ("pending", "reviewed", "gui-reviewed", "gui-copy-reviewed", "warnings"):
+            journal_path.write_text(json.dumps({"v": 1, "op": "01D39ZY06FGSCTVN4T2V9PKHFZ", "ts": "2026-11-27T00:00:00.000Z", "k": "op.begin", "kind": "mkdir", "source": None, "target": (home / "must-not-exist").as_uri()}) + "\n")
+        else:
+            journal_path.write_text("{broken}\n")
+        if args.journal_fixture == "gui-copy-reviewed":
+            seed = json.loads(journal_path.read_text())
+            seed.update(kind="copy", source=(home / "file2.txt").as_uri(), copy={"reflink": True, "preserve_sparse": True, "preserve_mode": False, "preserve_times": False, "preserve_xattrs": False, "strict_durability": False})
+            journal_path.write_text(json.dumps(seed) + "\n")
+        if environment.get("HICS_FM_SMOKE_HARDLINK_RECOVERY") == "1":
+            if args.journal_fixture != "gui-reviewed":
+                raise SystemExit("hardlink recovery requires gui-reviewed fixture")
+            source_stat = (home / "file2.txt").stat()
+            parent_stat = home.stat()
+            observed = {"device_major": os.major(source_stat.st_dev), "device_minor": os.minor(source_stat.st_dev), "inode": source_stat.st_ino, "birth": None}
+            parent_observed = {"device_major": os.major(parent_stat.st_dev), "device_minor": os.minor(parent_stat.st_dev), "inode": parent_stat.st_ino, "birth": None}
+            seed = json.loads(journal_path.read_text())
+            seed.update(kind="hardlink", source=(home / "file2.txt").as_uri(), observed=observed,
+                hardlink={"expected_parent": parent_observed, "expected_parent_mount": None, "expected_source_mount": None, "strict_durability": True})
+            journal_path.write_text(json.dumps(seed) + "\n")
+        if directory_metadata_probe and args.journal_fixture == "gui-reviewed":
+            metadata_source = home / folder_name
+            metadata_source.chmod(0o750)
+            metadata_target = private / "metadata-target"
+            metadata_target.mkdir(mode=0o700)
+            (metadata_target / "kept").write_bytes(b"preserve metadata target contents")
+            metadata_before = metadata_target.stat()
+            seed = json.loads(journal_path.read_text())
+            seed.update(kind="directory_metadata", source=metadata_source.as_uri(), target=metadata_target.as_uri(),
+                observed=object_identity(metadata_source.stat()), directory_metadata=directory_metadata_policy(metadata_source.stat(), metadata_before))
+            journal_path.write_text(json.dumps(seed) + "\n")
+        if symlink_probe and args.journal_fixture == "gui-reviewed":
+            seed = json.loads(journal_path.read_text())
+            seed.update(kind="copy_symlink", source=symlink_source.as_uri(), target=symlink_target.as_uri(),
+                observed=object_identity(symlink_source.lstat()),
+                symlink=symlink_copy_policy(symlink_source.lstat(), private.stat()))
+            journal_path.write_text(json.dumps(seed) + "\n")
+        if args.journal_fixture == "warnings":
+            warning_source = private / "warning-source"
+            warning_target = private / "completed-copy"
+            if symlink_probe:
+                warning_source, warning_target = symlink_source, symlink_target
+            elif directory_metadata_probe:
+                warning_source.mkdir(mode=0o750)
+                warning_target.mkdir(mode=0o700)
+                (warning_target / "kept").write_bytes(b"preserve metadata warning contents")
+                metadata_before = warning_target.stat()
+            else:
+                warning_source.write_bytes(b"complete copy data")
+                warning_target.write_bytes(warning_source.read_bytes())
+            common = {"v": 1, "op": "01D39ZY06FGSCTVN4T2V9PKHFZ", "ts": "2026-11-27T00:00:00.000Z"}
+            policy = {"reflink": True, "preserve_sparse": True, "preserve_mode": False, "preserve_times": False, "preserve_xattrs": True, "allow_metadata_warnings": True, "strict_durability": False}
+            observed_stat = warning_target.lstat()
+            observed = {"device_major": os.major(observed_stat.st_dev), "device_minor": os.minor(observed_stat.st_dev), "inode": observed_stat.st_ino, "birth": None}
+            records = [dict(common, k="op.begin", kind="copy", source=warning_source.as_uri(), target=warning_target.as_uri(), copy=policy), dict(common, k="step.done", step=0, created=warning_target.as_uri(), tmp=None, observed=observed), dict(common, k="op.commit", items=1, bytes=18, warnings={"xattrs_unsupported": True, "selinux_denied": True, "capabilities_denied": True})]
+            if directory_metadata_probe:
+                records[0].pop("copy")
+                records[0].update(kind="directory_metadata", observed=object_identity(warning_source.stat()),
+                    directory_metadata=directory_metadata_policy(warning_source.stat(), warning_target.stat(), True))
+                records[1]["created"] = None
+                records[2]["bytes"] = 0
+            if symlink_probe:
+                records[0].pop("copy")
+                records[0].update(kind="copy_symlink", observed=object_identity(warning_source.lstat()),
+                    symlink=symlink_copy_policy(warning_source.lstat(), private.stat(), True))
+                records[2]["bytes"] = 0
+            journal_path.write_text("".join(json.dumps(event) + "\n" for event in records))
+            environment["HICS_FM_SMOKE_WARNINGS"] = "1"
+        journal_path.chmod(0o600)
+        journal_before = journal_path.read_bytes()
+        environment["HICS_FM_SMOKE_JOURNAL_FAILURE"] = "0" if args.journal_fixture in ("reviewed", "gui-reviewed", "gui-copy-reviewed", "warnings") else "1"
+    if args.journal_fixture in ("gui-reviewed", "gui-copy-reviewed"):
+        environment["HICS_FM_SMOKE_RECOVERY"] = "1"
+    for key in ("QT_PLUGIN_PATH", "QML_IMPORT_PATH", "LD_LIBRARY_PATH"):
+        environment.pop(key, None)
+    if args.journal_fixture == "reviewed":
+        reviewed = subprocess.run([str(args.cli_binary.resolve()), "journal", str(journal_path), "--json", "--ack-reviewed", "01D39ZY06FGSCTVN4T2V9PKHFZ"], env=environment, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=10)
+        if reviewed.returncode:
+            raise SystemExit(f"CLI review failed: {reviewed.stderr}")
+        assert json.loads(reviewed.stdout)["pending"] == []
+        journal_before = journal_path.read_bytes()
+    result = subprocess.run(
+        [str(args.binary.resolve()), "--smoke-test"], env=environment,
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=20,
+    )
+    if result.returncode:
+        raise SystemExit(f"GUI smoke failed ({result.returncode}):\n{result.stderr}")
+    if transfer_figure:
+        for suffix in (".transfer-3.png", ".transfer-4.png", ".transfer-7.png", ".transfer-8.png", ".transfer-9.png", ".transfer-10.png", ".transfer-11.png", ".transfer-12.png", ".transfer-13.png"):
+            assert Path(str(output)+suffix).read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
+        journal = private / "state/hics-fm/undo.jsonl"
+        assert not journal.exists() or not journal.read_bytes()
+        assert not list((home / folder_name).iterdir())
+        print("PASS: synthetic preflight/rate/ETA/pause/resume/stall/finalizing QML frames, exact large-byte strings, no filesystem mutations")
+    if report_probe:
+        report_path = private / "state/hics-fm/reports/last-copy-report.json"
+        saved_report = json.loads(report_path.read_text())
+        assert saved_report["format"] == "hics-copy-report" and saved_report["version"] == 1
+        assert saved_report["resultsComplete"]
+        assert len(saved_report["results"]) == saved_report["summary"]["processed"]
+        assert len(saved_report["requestedSources"]) == saved_report["summary"]["total"]
+        assert report_path.stat().st_mode & 0o777 == 0o600
+        journal = [json.loads(line) for line in (private / "state/hics-fm/undo.jsonl").read_text().splitlines()]
+        begins = {record["op"]: record for record in journal if record["k"] == "op.begin"}
+        for record in saved_report["results"]:
+            if record["status"] in ("ok", "warning"):
+                assert begins[record["operationId"]]["target"] == record["targetUri"]
+                assert begins[record["operationId"]]["source"] == record["uri"]
+        assert Path(str(output)+".report-search.png").read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
+        assert Path(str(output)+".report-error.png").read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
+        assert Path(str(output)+".report.png").read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
+        if report_pages_probe:
+            assert len(saved_report["results"]) == 103
+            for suffix in (".report-results.png", ".report-details.png"):
+                assert Path(str(output)+suffix).read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
+        before_report = report_path.read_bytes()
+        before_journal = (private / "state/hics-fm/undo.jsonl").read_bytes()
+        restored_environment = environment.copy()
+        for key in list(restored_environment):
+            if key.startswith("HICS_FM_SMOKE_") and key != "HICS_FM_SMOKE_NARROW":
+                restored_environment.pop(key)
+        restored_environment["HICS_FM_SMOKE_RESTORE_REPORT"] = "1"
+        restored_output = Path(str(output) + ".restored.png")
+        restored_environment["HICS_FM_SMOKE_OUTPUT"] = str(restored_output)
+        restored = subprocess.run([str(args.binary.resolve()), "--smoke-test"], env=restored_environment,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=20)
+        if restored.returncode or "hics-fm-qml:" in restored.stderr:
+            raise SystemExit(f"Restored-report GUI failed ({restored.returncode}):\n{restored.stderr}")
+        assert restored_output.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
+        assert report_path.read_bytes() == before_report
+        assert (private / "state/hics-fm/undo.jsonl").read_bytes() == before_journal
+        print("PASS: second application process loads saved report via journal button and renders full results without journal/file mutation")
+        backup = Path(str(report_path) + ".retry-fixture")
+        backup.write_bytes(before_report)
+        backup.chmod(0o600)
+        report_path.write_bytes(b"{broken-report")
+        retry_environment = restored_environment.copy()
+        retry_environment["HICS_FM_SMOKE_RESTORE_RETRY"] = "1"
+        retry_output = Path(str(output) + ".restore-retry.png")
+        retry_environment["HICS_FM_SMOKE_OUTPUT"] = str(retry_output)
+        retry = subprocess.run([str(args.binary.resolve()), "--smoke-test"], env=retry_environment,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=20)
+        if retry.returncode or "hics-fm-qml:" in retry.stderr:
+            raise SystemExit(f"Report restore retry GUI failed ({retry.returncode}):\n{retry.stderr}")
+        assert retry_output.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
+        assert Path(str(retry_output) + ".load-error.png").read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
+        assert report_path.read_bytes() == before_report
+        assert (private / "state/hics-fm/undo.jsonl").read_bytes() == before_journal
+        backup.unlink()
+        print("PASS: malformed saved report shows GUI error, preserves empty state and permits actual retry after private fixture repair")
+
+        print("PASS: actual saved complete report accessible after copy dialog close/reset, private mode and schema")
+    if "hics-fm-qml:" in result.stderr:
+        raise SystemExit(f"QML warnings in GUI smoke:\n{result.stderr}")
+    if not output.exists() or output.read_bytes()[:8] != b"\x89PNG\r\n\x1a\n":
+        raise SystemExit("GUI did not produce a PNG frame")
+    if journal_before is not None:
+        if args.journal_fixture in ("reviewed", "gui-reviewed", "gui-copy-reviewed", "warnings"):
+            assert journal_path.read_bytes().startswith(journal_before), "reviewed history was rewritten"
+            print("PASS: journal history preserved and subsequent actual GUI mutations allowed")
+        else:
+            assert journal_path.read_bytes() == journal_before, "recovery evidence was changed"
+            print(f"PASS: {args.journal_fixture} journal blocked GUI mutation and preserved original bytes")
+        assert not (home / "must-not-exist").exists(), "review changed the uncertain filesystem target"
+        if environment.get("HICS_FM_SMOKE_HARDLINK_RECOVERY") == "1":
+            seed_after = json.loads(journal_path.read_text().splitlines()[0])
+            assert seed_after["kind"] == "hardlink" and seed_after["hardlink"]["strict_durability"]
+            assert (home / "file2.txt").stat().st_nlink == 1
+            print("PASS: uncertain hardlink reviewed through GUI without creating/removing any link")
+
+        if symlink_probe:
+            victim_after = symlink_victim.stat()
+            assert (victim_after.st_mode, victim_after.st_ctime_ns, victim_after.st_atime_ns, victim_after.st_mtime_ns) == (victim_before.st_mode, victim_before.st_ctime_ns, victim_before.st_atime_ns, victim_before.st_mtime_ns)
+            assert symlink_victim.read_bytes() == b"untouched symlink referent"
+            assert os.readlink(symlink_source) == str(symlink_victim)
+            if args.journal_fixture == "warnings":
+                assert os.readlink(symlink_target) == str(symlink_victim)
+            else:
+                assert not symlink_target.exists() and not symlink_target.is_symlink()
+            print("PASS: symlink recovery/warning inspection preserves literal links and referent mode/timestamps/payload")
+        elif directory_metadata_probe:
+            inspected = warning_target if args.journal_fixture == "warnings" else metadata_target
+            after_metadata = inspected.stat()
+            assert after_metadata.st_mode == metadata_before.st_mode and after_metadata.st_ctime_ns == metadata_before.st_ctime_ns
+            expected_contents = b"preserve metadata warning contents" if args.journal_fixture == "warnings" else b"preserve metadata target contents"
+            assert (inspected / "kept").read_bytes() == expected_contents
+            print("PASS: directory metadata recovery/warning UI preserves existing directory attributes and contents")
+        elif args.journal_fixture == "warnings":
+            assert warning_target.read_bytes() == warning_source.read_bytes() == b"complete copy data", "warning inspection changed copied data"
+    if environment.get("HICS_FM_SMOKE_MKDIR") == "1" or environment.get("HICS_FM_SMOKE_RENAME") == "1" or environment.get("HICS_FM_SMOKE_COPY_JOB") == "1" or raw_rename:
+        journal = private / "state/hics-fm/undo.jsonl"
+        records = [json.loads(line) for line in journal.read_text().splitlines()]
+        pending = set()
+        for event in records:
+            if event["k"] == "op.begin":
+                assert event["op"] not in pending
+                pending.add(event["op"])
+                if event["kind"] == "rename":
+                    assert event.get("observed"), "rename begin lacks source observation"
+            elif event["k"] == "step.done":
+                assert event.get("observed"), "successful step lacks target observation"
+            elif event["k"] in ("op.commit", "op.abort", "op.reviewed"):
+                pending.remove(event["op"])
+        assert not pending, "GUI exit left an unconfirmed mutation"
+        expected = (5 if environment.get("HICS_FM_SMOKE_MKDIR") == "1" else 0) + (8 if environment.get("HICS_FM_SMOKE_RENAME") == "1" else 0)
+        if raw_rename:
+            expected += 3
+        if environment.get("HICS_FM_SMOKE_COPY_JOB") == "1":
+            expected += 5 * (int(environment["HICS_FM_EXPECTED_ROWS"]) - 1)
+            if environment.get("HICS_FM_SMOKE_COPY_RENAME") == "1":
+                expected += 3 * (int(environment["HICS_FM_EXPECTED_ROWS"]) - 1)
+            if environment.get("HICS_FM_SMOKE_COPY_MKDIR") == "1":
+                expected += 5
+        if args.journal_fixture in ("reviewed", "gui-reviewed", "gui-copy-reviewed", "warnings"):
+            expected += 3 if args.journal_fixture == "warnings" else 2
+        if tree_probe:
+            expected += 28  # 7 tree commits + root-conflict abort + literal-link commit/conflict.
+        assert len(records) == expected, (len(records), expected)
+        print("PASS: actual GUI mutations persisted begin/step/terminal records with identities")
+    if environment.get("HICS_FM_SMOKE_COPY_JOB") == "1":
+        copy_target = home / folder_name
+        if environment.get("HICS_FM_SMOKE_COPY_MKDIR") == "1":
+            copy_target /= "Новая папка"
+            assert copy_target.is_dir()
+            assert (home / "folder/occupied").read_bytes() == b"existing target"
+        assert (copy_target / "file2.txt").read_bytes() == b"second file"
+        assert (copy_target / "file10.txt").read_bytes() == b"#!/bin/sh\n"
+        assert (home / "file2.txt").read_bytes() == b"second file"
+        records = [json.loads(line) for line in (private / "state/hics-fm/undo.jsonl").read_text().splitlines()]
+        sources = {(home / "file2.txt").as_uri(), (home / "file10.txt").as_uri()}
+        if raw_clipboard:
+            raw_target = Path(os.fsdecode(os.fsencode(copy_target) + b"/raw-\xff.txt"))
+            assert raw_target.read_bytes() == b""
+            assert (copy_target / "line\nbreak.txt").read_bytes() == b"newline name"
+            sources.update({Path(os.fsdecode(os.fsencode(home) + b"/raw-\xff.txt")).as_uri(), (home / "line\nbreak.txt").as_uri()})
+        if environment.get("HICS_FM_SMOKE_COPY_MKDIR") == "1":
+            mkdir_ids = {event["op"] for event in records if event["k"] == "op.begin" and event["kind"] == "mkdir" and event["target"] == copy_target.as_uri()}
+            conflicts = {event["op"] for event in records if event["k"] == "op.begin" and event["kind"] == "mkdir" and event["target"] == (home / "folder/occupied").as_uri()}
+            assert len(conflicts) == 1
+            assert sum(event["k"] == "op.abort" and event["op"] in conflicts for event in records) == 1
+            assert len(mkdir_ids) == 1, "destination mkdir did not persist exactly one operation"
+            assert sum(event["k"] == "op.commit" and event["op"] in mkdir_ids for event in records) == 1
+            assert all(".." not in event.get("target", "").split("/") for event in records if event["k"] == "op.begin" and event["kind"] == "mkdir"), "invalid '..' input started a mutation"
+        copy_ids = {event["op"] for event in records if event["k"] == "op.begin" and event["kind"] == "copy" and event["source"] in sources}
+        rename_copy = environment.get("HICS_FM_SMOKE_COPY_RENAME") == "1"
+        assert sum(event["k"] == "op.commit" and event["op"] in copy_ids for event in records) == len(sources) * (2 if rename_copy else 1)
+        if rename_copy:
+            assert (copy_target / "file2 (2).txt").is_dir()
+            assert (copy_target / "file2 (3).txt").read_bytes() == b"second file"
+            assert (copy_target / "file10 (2).txt").read_bytes() == b"#!/bin/sh\n"
+            if raw_clipboard:
+                renamed_raw = Path(os.fsdecode(os.fsencode(copy_target) + b"/raw-\xff (2).txt"))
+                assert renamed_raw.read_bytes() == b""
+                assert (copy_target / "line\nbreak (2).txt").read_bytes() == b"newline name"
+        assert sum(event["k"] == "op.abort" and event["op"] in copy_ids for event in records) == len(sources)
+        if tree_probe:
+            copied_tree = copy_target / "tree-source"
+            assert (copied_tree / "a").read_bytes() == b"tree payload"
+            assert (copied_tree / "a").stat().st_ino == (copied_tree / "sub/b").stat().st_ino
+            assert (copied_tree / "a").stat().st_ino != (tree_source / "a").stat().st_ino
+            assert os.readlink(copied_tree / "sub/link") == "../missing"
+            assert os.readlink(copy_target / "literal-link") == "missing-referent"
+            tree_begins = [r for r in records if r["k"] == "op.begin" and r.get("source", "") and r["source"].startswith(tree_source.as_uri())]
+            assert any(r["kind"] == "hardlink" for r in records if r["k"] == "op.begin")
+            assert sum(r["kind"] == "directory_metadata" for r in tree_begins) == 2
+            print("PASS: real QML copy job recursively copies injected captured directory/link fixtures, preserves new hardlink group, refuses existing roots")
+        print("PASS: actual copy files, source/conflict preservation and durable copy terminals")
+    if refresh_probe:
+        assert (home / "!inserted.txt").read_bytes() == b"inserted"
+        assert not (home / "item-0090.txt").exists()
+        assert (home / "item-0060.txt").read_bytes() == b"replacement"
+        assert not (home / "draft-in-progress.txt").exists()
+        assert (home / "file2.txt").read_bytes() == (home / "file2 (2).txt").read_bytes() == b"second file"
+        events = [json.loads(line) for line in (private / "state/hics-fm/undo.jsonl").read_text().splitlines()]
+        assert len(events) == 3 and events[-1]["k"] == "op.commit"
+        print("PASS: stable refresh/cursor/selection/scroll, failure snapshot/recovery and own-copy automatic refresh without reset")
+        if watch_probe:
+            print("PASS: external namespace/replacement and moved-directory detection via " + ("real polling fallback" if poll_probe else "real inotify") + ", without F5; automatic recovery after return")
+    print(f"PASS: actual QML root, {int(environment['HICS_FM_EXPECTED_ROWS']) + int(refresh_probe)} directory rows, frame saved to {output}")
+    if copy_guard_probe:
+        assert (home / "file2.txt").read_bytes() == b"second file"
+        assert not (home / "copy-guard-original.saved").exists()
+        assert list((home / "folder").iterdir()) == []
+        journal = private / "state/hics-fm/undo.jsonl"
+        assert not journal.exists() or journal.read_bytes() == b"", "stale source copy wrote mutation records"
+        print("PASS: frozen selection identity rejects replacement with main watcher stopped; no target/mutation records and both objects preserved")
+    if guard_probe:
+        assert (home / "file2.txt").read_bytes() == b"second file"
+        assert not (home / "guard-original.saved").exists() and not (home / "guard-denied.txt").exists()
+        journal = private / "state/hics-fm/undo.jsonl"
+        assert not journal.exists() or journal.read_bytes() == b"", "stale selection wrote journal mutation records"
+        print("PASS: stale captured rename source refused with watcher stopped; draft/focus/data preserved and no mutation records")
+    if raw_rename:
+        original = os.fsencode(home) + b"/raw-\xff.txt"
+        renamed = os.fsencode(home) + b"/new-\xff.txt"
+        assert not os.path.lexists(original)
+        with open(renamed, "rb") as source:
+            assert source.read() == b"raw rename contents"
+        assert (home / "line\nbreak.txt").read_bytes() == b"newline name"
+        events = [json.loads(line) for line in (private / "state/hics-fm/undo.jsonl").read_text().splitlines()]
+        assert len(events) == 3 and events[0]["source"].endswith("/raw-%FF.txt") and events[0]["target"].endswith("/new-%FF.txt")
+        print("PASS: no-op/invalid escape/bidi refusal without journal mutations; actual raw-byte rename and hex properties")
+    if space_warning:
+        assert (home / "file2.txt").stat().st_size == space_source_size
+        with (home / "file2.txt").open("rb") as source:
+            assert source.read(11) == b"second file"
+        assert not list((home / "folder").iterdir())
+        journal = private / "state/hics-fm/undo.jsonl"
+        assert not journal.exists() or journal.read_bytes() == b"", "space confirmation started a mutation"
+        print("PASS: actual sparse-file space warning, cancellation without mutation/source changes")
+    for flag in ("HICS_FM_SMOKE_SELECTION", "HICS_FM_SMOKE_INPUT", "HICS_FM_SMOKE_NAV", "HICS_FM_SMOKE_PROPERTIES", "HICS_FM_SMOKE_VIEWS", "HICS_FM_SMOKE_HIDDEN", "HICS_FM_SMOKE_SORT", "HICS_FM_SMOKE_ACTIVATE", "HICS_FM_SMOKE_TYPEAHEAD", "HICS_FM_SMOKE_FOCUS", "HICS_FM_SMOKE_MKDIR", "HICS_FM_SMOKE_RENAME", "HICS_FM_SMOKE_JOURNAL_FAILURE", "HICS_FM_SMOKE_FILE_CLIPBOARD", "HICS_FM_SMOKE_CLIPBOARD_READER", "HICS_FM_SMOKE_COPY_JOB", "HICS_FM_SMOKE_SPACE_WARNING", "HICS_FM_SMOKE_COPY_RENAME", "HICS_FM_SMOKE_RAW_DESTINATION", "HICS_FM_SMOKE_RAW_RENAME", "HICS_FM_SMOKE_REFRESH", "HICS_FM_SMOKE_REFRESH_GRID"):
+        if environment.get(flag) == "1":
+            print(f"PASS: {flag}")
+    if result.stderr.strip():
+        print(result.stderr.strip())

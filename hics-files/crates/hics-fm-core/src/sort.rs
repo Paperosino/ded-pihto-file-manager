@@ -1,0 +1,262 @@
+use std::cmp::Ordering;
+
+/// Compare names naturally without parsing arbitrary-length numeric runs into integers.
+/// Equal numeric values use run length and then byte order for a deterministic total order.
+///
+/// ```
+/// use hics_fm_core::natural_compare;
+/// assert!(natural_compare(b"file2", b"file10").is_lt());
+/// ```
+#[must_use]
+pub fn natural_compare(mut left: &[u8], mut right: &[u8]) -> Ordering {
+    while let (Some(&a), Some(&b)) = (left.first(), right.first()) {
+        if a.is_ascii_digit() && b.is_ascii_digit() {
+            let la = left.iter().take_while(|c| c.is_ascii_digit()).count();
+            let lb = right.iter().take_while(|c| c.is_ascii_digit()).count();
+            let (aa, ar) = left.split_at(la);
+            let (bb, br) = right.split_at(lb);
+            let az = aa.iter().position(|&c| c != b'0').unwrap_or(aa.len());
+            let bz = bb.iter().position(|&c| c != b'0').unwrap_or(bb.len());
+            let an = aa.get(az..).unwrap_or_default();
+            let bn = bb.get(bz..).unwrap_or_default();
+            let order = an.len().cmp(&bn.len()).then_with(|| an.cmp(bn)).then(la.cmp(&lb));
+            if order != Ordering::Equal {
+                return order;
+            }
+            left = ar;
+            right = br;
+        } else {
+            let order = a.cmp(&b);
+            if order != Ordering::Equal {
+                return order;
+            }
+            left = left.get(1..).unwrap_or_default();
+            right = right.get(1..).unwrap_or_default();
+        }
+    }
+    left.len().cmp(&right.len())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn comparator_is_total_transitive_and_handles_unbounded_numbers() {
+        let names: &[&[u8]] = &[
+            b"",
+            b"a",
+            b"a0",
+            b"a00",
+            b"a2",
+            b"a10",
+            b"a9999999999999999999999999999999999999999",
+            b"a\xff",
+        ];
+        for a in names {
+            for b in names {
+                assert_eq!(natural_compare(a, b), natural_compare(b, a).reverse());
+                for c in names {
+                    if natural_compare(a, b).is_le() && natural_compare(b, c).is_le() {
+                        assert!(natural_compare(a, c).is_le());
+                    }
+                }
+            }
+        }
+        for pair in names.windows(2) {
+            assert!(natural_compare(pair[0], pair[1]).is_lt());
+        }
+    }
+}
+
+/// Natural name ordering policy, independent of filesystem access and view rows.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct NameSort {
+    /// Reverse name ordering, leaving directory grouping independent.
+    pub descending: bool,
+    /// Keep directories before other entries in either direction.
+    pub directories_first: bool,
+}
+impl Default for NameSort {
+    fn default() -> Self {
+        Self { descending: false, directories_first: true }
+    }
+}
+impl NameSort {
+    /// Compare raw names. Equal names remain equal; callers use EntryId as a final tie-break.
+    #[must_use]
+    pub fn compare(
+        self,
+        left: &[u8],
+        left_directory: bool,
+        right: &[u8],
+        right_directory: bool,
+    ) -> Ordering {
+        let group = if self.directories_first {
+            right_directory.cmp(&left_directory)
+        } else {
+            Ordering::Equal
+        };
+        group.then_with(|| {
+            let names = natural_compare(left, right);
+            if self.descending { names.reverse() } else { names }
+        })
+    }
+}
+#[cfg(test)]
+mod policy_tests {
+    use super::*;
+    #[test]
+    fn descending_does_not_reverse_directories_first() {
+        let sort = NameSort { descending: true, ..NameSort::default() };
+        assert!(sort.compare(b"a", true, b"z", false).is_lt());
+        assert!(sort.compare(b"file2", false, b"file10", false).is_gt());
+        assert!(sort.compare(b"\xff2", false, b"\xff10", false).is_gt());
+        let ungrouped = NameSort { directories_first: false, ..sort };
+        assert!(ungrouped.compare(b"a", true, b"z", false).is_gt());
+    }
+}
+
+/// A primary field for directory ordering. Unknown metadata is always last.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum SortField {
+    /// Natural byte-name order.
+    #[default]
+    Name,
+    /// Logical size, not allocated blocks.
+    Size,
+    /// Unix modification time with nanosecond precision.
+    Modified,
+}
+
+/// Borrowed sort key; does not perform metadata I/O.
+#[derive(Clone, Copy, Debug)]
+pub struct SortEntry<'a> {
+    /// Raw name bytes.
+    pub name: &'a [u8],
+    /// Directory grouping flag.
+    pub directory: bool,
+    /// Logical size if available.
+    pub size: Option<u64>,
+    /// Modification time (seconds, nanoseconds) if available.
+    pub modified: Option<(i64, u32)>,
+    /// Stable final tie-break, never reversed.
+    pub id: crate::EntryId,
+}
+
+/// Ordering independent from Qt and filesystem access.
+#[derive(Clone, Copy, Debug)]
+pub struct EntrySort {
+    /// Primary field.
+    pub field: SortField,
+    /// Reverse known values only.
+    pub descending: bool,
+    /// Group directories before files independently from primary-field direction.
+    pub directories_first: bool,
+}
+impl Default for EntrySort {
+    fn default() -> Self {
+        Self { field: SortField::Name, descending: false, directories_first: true }
+    }
+}
+impl EntrySort {
+    /// Keep directories first and equal field values ordered by EntryId.
+    #[must_use]
+    pub fn compare(self, left: SortEntry<'_>, right: SortEntry<'_>) -> Ordering {
+        let direction = |order: Ordering| if self.descending { order.reverse() } else { order };
+        (if self.directories_first {
+            right.directory.cmp(&left.directory)
+        } else {
+            Ordering::Equal
+        })
+        .then_with(|| match self.field {
+            SortField::Name => direction(natural_compare(left.name, right.name)),
+            SortField::Size => compare_optional(left.size, right.size, self.descending),
+            SortField::Modified => compare_optional(left.modified, right.modified, self.descending),
+        })
+        .then_with(|| left.id.cmp(&right.id))
+    }
+}
+fn compare_optional<T: Ord>(left: Option<T>, right: Option<T>, descending: bool) -> Ordering {
+    match (left, right) {
+        (Some(left), Some(right)) => {
+            if descending {
+                right.cmp(&left)
+            } else {
+                left.cmp(&right)
+            }
+        },
+        (Some(_), None) => Ordering::Less,
+        (None, Some(_)) => Ordering::Greater,
+        (None, None) => Ordering::Equal,
+    }
+}
+
+#[cfg(test)]
+mod metadata_sort_tests {
+    use super::*;
+    use crate::EntryId;
+    #[test]
+    fn numeric_unknown_and_equal_keys_keep_total_order_in_both_directions() {
+        let base = SortEntry {
+            name: b"z",
+            directory: false,
+            size: Some(10),
+            modified: Some((-1, 2)),
+            id: EntryId(1),
+        };
+        for descending in [false, true] {
+            for field in [SortField::Size, SortField::Modified] {
+                let sort = EntrySort { field, descending, ..EntrySort::default() };
+                let unknown = SortEntry { size: None, modified: None, id: EntryId(2), ..base };
+                assert!(sort.compare(base, unknown).is_lt());
+                assert!(sort.compare(unknown, base).is_gt());
+                assert!(
+                    sort.compare(base, SortEntry { name: b"a", id: EntryId(2), ..base }).is_lt()
+                );
+                assert!(sort.compare(SortEntry { directory: true, ..unknown }, base).is_lt());
+            }
+        }
+        let newer = SortEntry { modified: Some((-1, 3)), ..base };
+        assert!(
+            EntrySort { field: SortField::Modified, descending: false, ..EntrySort::default() }
+                .compare(base, newer)
+                .is_lt()
+        );
+        assert!(
+            EntrySort { field: SortField::Size, descending: true, ..EntrySort::default() }
+                .compare(base, SortEntry { size: Some(u64::MAX), ..base })
+                .is_gt()
+        );
+    }
+    #[test]
+    fn optional_directory_grouping_is_independent_of_all_primary_fields() {
+        let file = SortEntry {
+            name: b"a",
+            directory: false,
+            size: Some(1),
+            modified: Some((1, 0)),
+            id: EntryId(1),
+        };
+        let directory = SortEntry {
+            name: b"z",
+            directory: true,
+            size: Some(9),
+            modified: Some((9, 0)),
+            id: EntryId(2),
+        };
+        for field in [SortField::Name, SortField::Size, SortField::Modified] {
+            for descending in [false, true] {
+                let grouped = EntrySort { field, descending, directories_first: true };
+                let mixed = EntrySort { directories_first: false, ..grouped };
+                assert!(grouped.compare(directory, file).is_lt());
+                assert_eq!(mixed.compare(directory, file).is_lt(), descending);
+                assert_eq!(
+                    mixed.compare(file, directory),
+                    mixed.compare(directory, file).reverse()
+                );
+            }
+        }
+        assert!(EntrySort::default().directories_first);
+    }
+}

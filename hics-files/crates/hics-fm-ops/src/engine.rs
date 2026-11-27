@@ -1,0 +1,914 @@
+//! Bounded journaled execution of the currently implemented namespace mutations.
+use crate::{Event, EventKind, Journal, JournalError, Limits, MutationKind, ObjectIdentity, OpId};
+use hics_fm_core::{EntryName, Uri};
+use hics_fm_vfs::{
+    CopyFileOptions, CopyReceipt, EntryKind, Follow, OpContext, RenameFlags, StatSync, VfsBackend,
+    VfsError,
+};
+use std::{
+    collections::BTreeMap,
+    future::Future,
+    os::unix::fs::DirBuilderExt,
+    path::PathBuf,
+    sync::{
+        Arc, Mutex as StdMutex, Weak,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::{Duration, Instant},
+};
+use tokio::sync::{Mutex, Semaphore};
+const RUNNING: u32 = 4;
+
+/// Single-object namespace intent. No replacement, recursive mkdir, or implicit shell.
+#[derive(Clone, Debug)]
+pub enum Mutation {
+    /// Copy the literal bytes and selected metadata of one captured symlink.
+    CopySymlink {
+        /// Source link URI, never the referent URI.
+        source: Uri,
+        /// New no-clobber destination name.
+        target: Uri,
+        /// Captured identities/initial times and link metadata policy.
+        options: hics_fm_vfs::SymlinkCopyOptions,
+    },
+    /// Apply captured source directory metadata to an existing copied directory.
+    DirectoryMetadata {
+        /// Original directory whose initial metadata was captured.
+        source: Uri,
+        /// Existing copied target directory.
+        target: Uri,
+        /// Captured identity/initial metadata and preservation choices.
+        options: hics_fm_vfs::DirectoryMetadataOptions,
+    },
+    /// Add a no-clobber hard-link name for an already captured regular inode.
+    Hardlink {
+        /// Existing regular inode location (normally the first copied group member).
+        source: Uri,
+        /// New destination name.
+        target: Uri,
+        /// Captured source identity, not a path-based guess.
+        expected_source: hics_fm_vfs::LocalIdentity,
+        /// Captured destination parent identity.
+        expected_parent: hics_fm_vfs::LocalIdentity,
+    },
+    /// Copy one regular file with no-clobber publication and explicit policy.
+    CopyFile {
+        /// Source URI.
+        source: Uri,
+        /// Final destination URI.
+        target: Uri,
+        /// Exact preservation/durability request.
+        options: CopyFileOptions,
+    },
+    /// Create a directory under a captured parent with strict child/parent durability.
+    MkdirChecked {
+        /// Destination URI.
+        target: Uri,
+        /// Initial rwx bits, subject to umask; recursive copying normally uses 0700.
+        mode: u32,
+        /// Parent observation captured during traversal/execution.
+        expected_parent: hics_fm_vfs::LocalIdentity,
+    },
+    /// Create exactly one directory.
+    Mkdir {
+        /// Destination URI.
+        target: Uri,
+        /// rwx bits, subject to umask.
+        mode: u32,
+    },
+    /// Rename/move one entry using RENAME_NOREPLACE.
+    Rename {
+        /// Original URI.
+        source: Uri,
+        /// Destination URI.
+        target: Uri,
+        /// Optional earlier observation (for example the selected UI object).
+        /// With no earlier observation, engine admission captures the fresh source.
+        expected_source: Option<hics_fm_vfs::LocalIdentity>,
+    },
+}
+/// Successful filesystem result with a durable journal terminal event.
+#[derive(Clone, Debug)]
+pub struct Receipt {
+    /// Durable operation ID.
+    pub op: OpId,
+    /// Actual destination.
+    pub target: Uri,
+    /// Post-mutation observation, not an authorization token for deletion.
+    pub observed: ObjectIdentity,
+    /// Copy transfer receipt, absent for namespace-only operations.
+    pub copied: Option<CopyReceipt>,
+    /// Full session-local observation of a checked created directory, including mount id.
+    /// Used as the next child operation's precondition; not an owned descriptor/capability.
+    pub created_directory: Option<hics_fm_vfs::LocalIdentity>,
+    /// Existing-directory metadata application result, absent for namespace/data operations.
+    pub directory_metadata: Option<hics_fm_vfs::DirectoryMetadataReceipt>,
+    /// Literal symlink copy observation, absent for all other operations.
+    pub symlink: Option<hics_fm_vfs::SymlinkCopyReceipt>,
+}
+/// Failure stage matters: Uncertain/Worker must not be treated as proof of rollback.
+#[derive(Debug, thiserror::Error)]
+pub enum OperationError {
+    /// Backend/preflight failure. A backend error does not prove remote atomic rollback.
+    #[error("{0}")]
+    Backend(#[from] VfsError),
+    /// Journal failure before starting the namespace syscall.
+    #[error("operation journal unavailable: {0}")]
+    Journal(#[from] JournalError),
+    /// Bounded admission queue exhausted.
+    #[error("operation queue is full")]
+    Busy,
+    /// Existing incomplete/uncertain history requires reconciliation.
+    #[error("operation journal requires recovery")]
+    RecoveryRequired,
+    /// The filesystem may have changed, but the journal/identity was not confirmed.
+    #[error("operation {op} needs reconciliation: {detail}")]
+    Uncertain {
+        /// Operation whose begin was persisted.
+        op: OpId,
+        /// Bounded diagnostic cause.
+        detail: String,
+    },
+    /// Worker failed; callers must not infer successful mutation.
+    #[error("operation worker failed: {0}")]
+    Worker(String),
+}
+struct Inner {
+    backend: Arc<dyn VfsBackend>,
+    journal: Arc<Mutex<Journal>>,
+    queue: Arc<Semaphore>,
+    running: Arc<Semaphore>,
+    directories: StdMutex<BTreeMap<String, Weak<Mutex<()>>>>,
+    paused: AtomicBool,
+    closing: AtomicBool,
+}
+/// Shared process engine handle. Current admission is FIFO, not the full priority scheduler.
+#[derive(Clone)]
+pub struct OperationEngine(Arc<Inner>);
+struct CancelOnDrop(OpContext);
+impl Drop for CancelOnDrop {
+    fn drop(&mut self) {
+        self.0.cancellation.cancel();
+    }
+}
+impl OperationEngine {
+    /// Execute a prepared tree sequentially with per-step durable receipts.
+    /// A failure retains successful steps; no automatic cleanup, overwrite or resume.
+    pub async fn copy_tree(
+        &self,
+        plan: &crate::TreePlan,
+        target: Uri,
+        expected_parent: hics_fm_vfs::LocalIdentity,
+        policy: CopyFileOptions,
+        context: OpContext,
+    ) -> Result<Vec<Receipt>, crate::TreeCopyError> {
+        crate::tree_execute::execute(
+            self,
+            self.0.backend.as_ref(),
+            plan,
+            target,
+            expected_parent,
+            policy,
+            context,
+        )
+        .await
+    }
+
+    /// Create private state parents and open/replay the journal off-thread.
+    /// Pending/torn history prevents namespace changes; no recovery cleanup is performed.
+    pub async fn open(
+        path: PathBuf,
+        backend: Arc<dyn VfsBackend>,
+        limits: Limits,
+    ) -> Result<Self, OperationError> {
+        let journal = tokio::task::spawn_blocking(move || {
+            if !path.is_absolute() {
+                return Err(JournalError::Invalid("journal path must be absolute"));
+            }
+            let parent = path.parent().ok_or(JournalError::Invalid("journal parent required"))?;
+            std::fs::DirBuilder::new().recursive(true).mode(0o700).create(parent)?;
+            Journal::open(&path, limits)
+        })
+        .await
+        .map_err(|error| OperationError::Worker(error.to_string()))??;
+        if journal.tail_offset().is_some() || journal.unresolved().next().is_some() {
+            return Err(OperationError::RecoveryRequired);
+        }
+        Ok(Self(Arc::new(Inner {
+            backend,
+            journal: Arc::new(Mutex::new(journal)),
+            queue: Arc::new(Semaphore::new(64)),
+            running: Arc::new(Semaphore::new(RUNNING as usize)),
+            directories: StdMutex::new(BTreeMap::new()),
+            paused: AtomicBool::new(false),
+            closing: AtomicBool::new(false),
+        })))
+    }
+    /// Admit at most 64 requests and 4 running jobs. Dropping the caller cancels
+    /// pre-commit work; an admitted task still records the actual mutation outcome.
+    pub async fn execute(
+        &self,
+        mutation: Mutation,
+        context: OpContext,
+    ) -> Result<Receipt, OperationError> {
+        let context = context.child();
+        let guard = CancelOnDrop(context.clone());
+        self.ready()?;
+        context.check()?;
+        let queued = self.0.queue.clone().try_acquire_owned().map_err(|_| OperationError::Busy)?;
+        let running = wait(&context, self.0.running.clone().acquire_owned())
+            .await?
+            .map_err(|error| OperationError::Worker(error.to_string()))?;
+        self.ready()?;
+        context.check()?;
+        let engine = self.clone();
+        let (sender, receiver) = tokio::sync::oneshot::channel();
+        tokio::spawn(async move {
+            let (_queued, _running) = (queued, running);
+            let result = engine.run(mutation, context).await;
+            drop(engine);
+            drop((_queued, _running));
+            let _ = sender.send(result);
+        });
+        let result = match receiver.await {
+            Ok(result) => result,
+            Err(error) => {
+                self.0.paused.store(true, Ordering::Release);
+                return Err(OperationError::Worker(error.to_string()));
+            },
+        };
+        drop(guard);
+        result
+    }
+    /// Inspect unresolved entries after an uncertain result. Running operations are
+    /// not exposed as recovery work. All journal access stays off the calling thread.
+    pub async fn recovery_entries(&self) -> Result<Vec<crate::RecoveryEntry>, OperationError> {
+        self.recovery_report().await.map(|report| report.pending)
+    }
+    /// Coherent bounded snapshot of pending recovery work and completed warnings.
+    pub async fn recovery_report(&self) -> Result<crate::RecoveryReport, OperationError> {
+        if self.0.closing.load(Ordering::Acquire) {
+            return Err(VfsError::Cancelled.into());
+        }
+        let admission =
+            self.0.queue.clone().try_acquire_owned().map_err(|_| OperationError::Busy)?;
+        let shared = self.0.clone();
+        self.journal(move |journal| {
+            let _admission = admission;
+            if journal.tail_offset().is_some() {
+                return Err(JournalError::TornTail.into());
+            }
+            Ok(crate::RecoveryReport {
+                pending: if shared.paused.load(Ordering::Acquire) {
+                    crate::recovery_entries(journal)
+                } else {
+                    Vec::new()
+                },
+                torn_tail_offset: None,
+                warnings: crate::warning_entries(journal),
+            })
+        })
+        .await
+    }
+    /// Explicitly acknowledge one reviewed uncertain result without touching its
+    /// filesystem objects. Waits for owned jobs before persisting the decision.
+    /// This does not assert success or make the operation eligible for undo.
+    pub async fn acknowledge_reviewed(
+        &self,
+        op: OpId,
+        context: OpContext,
+    ) -> Result<(), OperationError> {
+        if self.0.closing.load(Ordering::Acquire) {
+            return Err(VfsError::Cancelled.into());
+        }
+        let context = context.child();
+        let _cancel = CancelOnDrop(context.clone());
+        context.check()?;
+        let admission =
+            self.0.queue.clone().try_acquire_owned().map_err(|_| OperationError::Busy)?;
+        let exclusive = wait(&context, self.0.running.clone().acquire_many_owned(RUNNING))
+            .await?
+            .map_err(|error| OperationError::Worker(error.to_string()))?;
+        if self.0.closing.load(Ordering::Acquire) {
+            return Err(VfsError::Cancelled.into());
+        }
+        let shared = self.0.clone();
+        self.journal(move |journal| {
+            let (_exclusive, _admission) = (exclusive, admission);
+            context.check()?;
+            crate::acknowledge_reviewed(journal, op)?;
+            if journal.tail_offset().is_none() && journal.unresolved().next().is_none() {
+                shared.paused.store(false, Ordering::Release);
+            }
+            Ok(())
+        })
+        .await
+    }
+    /// Stop admission and wait for owned jobs within a bounded shutdown budget.
+    pub async fn drain(&self, timeout: Duration) -> bool {
+        self.0.closing.store(true, Ordering::Release);
+        matches!(
+            tokio::time::timeout(timeout, self.0.running.clone().acquire_many_owned(RUNNING)).await,
+            Ok(Ok(_))
+        )
+    }
+    fn ready(&self) -> Result<(), OperationError> {
+        if self.0.paused.load(Ordering::Acquire) {
+            return Err(OperationError::RecoveryRequired);
+        }
+        if self.0.closing.load(Ordering::Acquire) {
+            return Err(VfsError::Cancelled.into());
+        }
+        Ok(())
+    }
+    async fn journal<T: Send + 'static>(
+        &self,
+        work: impl FnOnce(&mut Journal) -> Result<T, OperationError> + Send + 'static,
+    ) -> Result<T, OperationError> {
+        let mut journal = self.0.journal.clone().lock_owned().await;
+        let result = tokio::task::spawn_blocking(move || work(&mut journal)).await;
+        let result = match result {
+            Ok(result) => result,
+            Err(error) => {
+                self.0.paused.store(true, Ordering::Release);
+                return Err(OperationError::Worker(error.to_string()));
+            },
+        };
+        if matches!(
+            &result,
+            Err(OperationError::Journal(
+                JournalError::Io(_) | JournalError::Poisoned | JournalError::TornTail
+            ))
+        ) {
+            self.0.paused.store(true, Ordering::Release);
+        }
+        result
+    }
+    async fn run(&self, mutation: Mutation, context: OpContext) -> Result<Receipt, OperationError> {
+        self.ready()?;
+        context.check()?;
+        let (source, target, kind) = match &mutation {
+            Mutation::Mkdir { target, mode } | Mutation::MkdirChecked { target, mode, .. } => {
+                if mode & !0o777 != 0 {
+                    return Err(VfsError::InvalidInput("invalid mkdir mode".into()).into());
+                }
+                (None, target.clone(), MutationKind::Mkdir)
+            },
+            Mutation::CopySymlink { source, target, options } => {
+                options.validate()?;
+                (Some(source.clone()), target.clone(), MutationKind::CopySymlink)
+            },
+            Mutation::DirectoryMetadata { source, target, options } => {
+                options.validate()?;
+                (Some(source.clone()), target.clone(), MutationKind::DirectoryMetadata)
+            },
+            Mutation::Hardlink { source, target, .. } => {
+                (Some(source.clone()), target.clone(), MutationKind::Hardlink)
+            },
+            Mutation::Rename { source, target, .. } => {
+                (Some(source.clone()), target.clone(), MutationKind::Rename)
+            },
+            Mutation::CopyFile { source, target, .. } => {
+                (Some(source.clone()), target.clone(), MutationKind::CopyFile)
+            },
+        };
+        if target.as_str().len() > 32 * 1024
+            || source.as_ref().is_some_and(|source| source.as_str().len() > 32 * 1024)
+        {
+            return Err(VfsError::InvalidInput("namespace URI exceeds journal bound".into()).into());
+        }
+        let mut keys = vec![parent_key(&target)?];
+        if let Some(source) = &source {
+            keys.push(parent_key(source)?);
+        }
+        keys.sort();
+        keys.dedup();
+        let locks = {
+            let mut registry = self
+                .0
+                .directories
+                .lock()
+                .map_err(|_| OperationError::Worker("directory registry poisoned".into()))?;
+            registry.retain(|_, lock| lock.strong_count() > 0);
+            keys.into_iter()
+                .map(|key| {
+                    let lock = registry
+                        .get(&key)
+                        .and_then(Weak::upgrade)
+                        .unwrap_or_else(|| Arc::new(Mutex::new(())));
+                    registry.insert(key, Arc::downgrade(&lock));
+                    lock
+                })
+                .collect::<Vec<_>>()
+        };
+        let mut held = Vec::new();
+        for lock in locks {
+            held.push(wait(&context, lock.lock_owned()).await?);
+        }
+        context.check()?;
+        self.ready()?;
+        let source_metadata = if let Some(source) = &source {
+            Some(
+                self.0
+                    .backend
+                    .stat(source, Follow::NoFollow, StatSync::Refresh, context.child())
+                    .await?,
+            )
+        } else {
+            None
+        };
+        let expected_source = source_metadata.as_ref().and_then(|metadata| metadata.local_identity);
+        if let Mutation::Rename { source, expected_source: Some(expected), .. } = &mutation {
+            if !expected_source.is_some_and(|actual| expected.matches_observation(actual)) {
+                return Err(VfsError::SourceChanged { uri: source.clone() }.into());
+            }
+        }
+        if let Mutation::CopyFile { source, options, .. } = &mutation {
+            if options.expected_source.is_some() && options.expected_source != expected_source {
+                return Err(VfsError::SourceChanged { uri: source.clone() }.into());
+            }
+        }
+        if let Mutation::Hardlink { source, expected_source: expected, .. } = &mutation {
+            if !source_metadata.as_ref().is_some_and(|metadata| {
+                metadata.kind == EntryKind::File
+                    && metadata
+                        .local_identity
+                        .is_some_and(|actual| expected.matches_observation(actual))
+            }) {
+                return Err(VfsError::SourceChanged { uri: source.clone() }.into());
+            }
+        }
+        let hardlink_policy = match &mutation {
+            Mutation::Hardlink { expected_source, expected_parent, .. } => {
+                Some(crate::HardlinkPolicy {
+                    expected_parent: (*expected_parent).into(),
+                    expected_parent_mount: expected_parent.mount_id,
+                    expected_source_mount: expected_source.mount_id,
+                    strict_durability: true,
+                })
+            },
+            _ => None,
+        };
+        if let Mutation::DirectoryMetadata { source, options, .. } = &mutation {
+            if !source_metadata.as_ref().is_some_and(|metadata| {
+                metadata.kind == EntryKind::Directory
+                    && metadata
+                        .local_identity
+                        .is_some_and(|id| options.expected_source.matches_observation(id))
+                    && options.source_ctime.is_none_or(|stamp| metadata.ctime == Some(stamp))
+            }) {
+                return Err(VfsError::SourceChanged { uri: source.clone() }.into());
+            }
+        }
+        let directory_metadata_policy = match &mutation {
+            Mutation::DirectoryMetadata { options, .. } => {
+                Some(crate::DirectoryMetadataPolicy::from(*options))
+            },
+            _ => None,
+        };
+        if let Mutation::CopySymlink { source, options, .. } = &mutation {
+            if !source_metadata.as_ref().is_some_and(|meta| {
+                meta.kind == EntryKind::Symlink
+                    && meta
+                        .local_identity
+                        .is_some_and(|id| options.expected_source.matches_observation(id))
+                    && options.source_ctime.is_none_or(|t| meta.ctime == Some(t))
+            }) {
+                return Err(VfsError::SourceChanged { uri: source.clone() }.into());
+            }
+        }
+        let symlink_policy = match &mutation {
+            Mutation::CopySymlink { options, .. } => Some(crate::SymlinkCopyPolicy::from(*options)),
+            _ => None,
+        };
+        let before = source_metadata.map(identity).transpose()?;
+        let copy_policy = match &mutation {
+            Mutation::CopyFile { options, .. } => Some(crate::CopyPolicy::from(*options)),
+            _ => None,
+        };
+        let mkdir_policy = match &mutation {
+            Mutation::MkdirChecked { mode, expected_parent, .. } => Some(crate::MkdirPolicy {
+                mode: *mode,
+                expected_parent: (*expected_parent).into(),
+                expected_mount: expected_parent.mount_id,
+                strict_durability: true,
+            }),
+            _ => None,
+        };
+        let begin_source = source.as_ref().map(ToString::to_string);
+        let begin_target = target.to_string();
+        let admission_context = context.clone();
+        let op = self
+            .journal(move |journal| {
+                admission_context.check()?;
+                let op = OpId::new()?;
+                let begin = Event::new(
+                    op,
+                    EventKind::Begin {
+                        copy: copy_policy,
+                        mkdir: mkdir_policy,
+                        hardlink: hardlink_policy,
+                        directory_metadata: directory_metadata_policy.map(Box::new),
+                        symlink: symlink_policy.map(Box::new),
+                        observed: before,
+                        kind,
+                        source: begin_source,
+                        target: begin_target.clone(),
+                    },
+                )?;
+                let step = Event::new(
+                    op,
+                    EventKind::StepDone {
+                        observed: None,
+                        step: 0,
+                        created: (kind != MutationKind::DirectoryMetadata).then_some(begin_target),
+                        tmp: None,
+                    },
+                )?;
+                let size = serde_json::to_vec(&begin)
+                    .map_err(|_| JournalError::Invalid("begin encoding"))?
+                    .len()
+                    + serde_json::to_vec(&step)
+                        .map_err(|_| JournalError::Invalid("step encoding"))?
+                        .len()
+                    + 2
+                    + 512
+                    + 4096; // identity (fixed numeric fields) + bounded terminal record.
+                journal.reserve(op, 3, size)?;
+                if let Err(error) = journal.append(begin) {
+                    journal.release_reservation(op);
+                    return Err(error.into());
+                }
+                Ok(op)
+            })
+            .await?;
+        let mut created_directory = None;
+        let mut linked_file = None;
+        let mut applied_metadata = None;
+        let mut copied_symlink = None;
+        let result = if self.0.paused.load(Ordering::Acquire) {
+            Err(VfsError::Cancelled)
+        } else {
+            match mutation {
+                Mutation::CopySymlink { source, target, options } => {
+                    match self
+                        .0
+                        .backend
+                        .copy_symlink(&source, &target, options, context.child())
+                        .await
+                    {
+                        Ok(receipt) => {
+                            copied_symlink = Some(receipt);
+                            Ok(None)
+                        },
+                        Err(error) => Err(error),
+                    }
+                },
+                Mutation::DirectoryMetadata { source, target, options } => {
+                    match self
+                        .0
+                        .backend
+                        .set_directory_metadata(&source, &target, options, context.child())
+                        .await
+                    {
+                        Ok(receipt) => {
+                            applied_metadata = Some(receipt);
+                            Ok(None)
+                        },
+                        Err(error) => Err(error),
+                    }
+                },
+                Mutation::Hardlink { source, target, expected_source, expected_parent } => {
+                    match self
+                        .0
+                        .backend
+                        .hard_link(
+                            &source,
+                            &target,
+                            expected_source,
+                            expected_parent,
+                            context.child(),
+                        )
+                        .await
+                    {
+                        Ok(observed) => {
+                            linked_file = Some(observed);
+                            Ok(None)
+                        },
+                        Err(error) => Err(error),
+                    }
+                },
+                Mutation::MkdirChecked { target, mode, expected_parent } => {
+                    match self
+                        .0
+                        .backend
+                        .mkdir_checked(&target, mode, expected_parent, context.child())
+                        .await
+                    {
+                        Ok(observed) => {
+                            created_directory = Some(observed);
+                            Ok(None)
+                        },
+                        Err(error) => Err(error),
+                    }
+                },
+                Mutation::Mkdir { target, mode } => {
+                    self.0.backend.mkdir(&target, mode, context.child()).await.map(|()| None)
+                },
+                Mutation::Rename { source, target, .. } => match expected_source {
+                    Some(expected_source) => self
+                        .0
+                        .backend
+                        .rename(
+                            &source,
+                            &target,
+                            RenameFlags::NoReplaceChecked { expected_source },
+                            context.child(),
+                        )
+                        .await
+                        .map(|()| None),
+                    None => {
+                        Err(VfsError::Unsupported { op: "rename source identity", scheme: "file" })
+                    },
+                },
+                Mutation::CopyFile { source, target, mut options } => {
+                    options.expected_source = expected_source;
+                    self.0
+                        .backend
+                        .copy_file(&source, &target, options, context.child())
+                        .await
+                        .map(Some)
+                },
+            }
+        };
+        if let Err(error) = result {
+            if ambiguous_backend_error(&error) {
+                let detail = error.to_string();
+                let flushed = self
+                    .journal(|journal| {
+                        journal.sync_for_recovery()?;
+                        Ok(())
+                    })
+                    .await;
+                return Err(self.uncertain(
+                    op,
+                    match flushed {
+                        Ok(()) => detail,
+                        Err(log) => format!("{detail}; {log}"),
+                    },
+                ));
+            }
+            let reason = error.to_string().chars().take(256).collect::<String>();
+            if let Err(log_error) = self
+                .journal(move |journal| {
+                    journal.append(Event::new(op, EventKind::Abort { reason })?)?;
+                    Ok(())
+                })
+                .await
+            {
+                return Err(self.uncertain(op, log_error.to_string()));
+            }
+            return Err(error.into());
+        }
+        let copied = result?;
+        // Namespace commit happened: cancellation must not mask the result or skip journal completion.
+        let mut observation = OpContext::new(context.generation);
+        observation.deadline = Some(Instant::now() + Duration::from_secs(5));
+        let after =
+            self.0
+                .backend
+                .stat(&target, Follow::NoFollow, StatSync::Refresh, observation)
+                .await
+                .and_then(|metadata| {
+                    if let Some(copy) = copied {
+                        if metadata.kind != EntryKind::File
+                            || metadata.size != Some(copy.logical_bytes)
+                            || copy.published_identity.is_none()
+                            || metadata.local_identity != copy.published_identity
+                        {
+                            return Err(VfsError::InvalidInput(
+                                "published copy identity/type/size changed before observation"
+                                    .into(),
+                            ));
+                        }
+                    }
+                    if let Some(receipt) = copied_symlink {
+                        if metadata.kind != EntryKind::Symlink
+                            || metadata.size != Some(receipt.link_bytes)
+                            || !metadata
+                                .local_identity
+                                .is_some_and(|id| receipt.identity.matches_observation(id))
+                        {
+                            return Err(VfsError::InvalidInput(
+                                "published symlink identity/type/length changed before observation"
+                                    .into(),
+                            ));
+                        }
+                        if let Some(policy) = symlink_policy {
+                            if policy.atime.is_some_and(|(sec, nsec)| {
+                                metadata.atime != Some(hics_fm_vfs::Timestamp { sec, nsec })
+                            }) || policy.mtime.is_some_and(|(sec, nsec)| {
+                                metadata.mtime != Some(hics_fm_vfs::Timestamp { sec, nsec })
+                            }) {
+                                return Err(VfsError::InvalidInput(
+                                    "symlink times changed before observation".into(),
+                                ));
+                            }
+                        }
+                    }
+                    if let Some(receipt) = applied_metadata {
+                        if metadata.kind != EntryKind::Directory
+                            || !metadata
+                                .local_identity
+                                .is_some_and(|id| receipt.identity.matches_observation(id))
+                        {
+                            return Err(VfsError::InvalidInput(
+                                "directory metadata target changed before observation".into(),
+                            ));
+                        }
+                        if let Some(policy) = directory_metadata_policy {
+                            if policy.mode.is_some_and(|m| {
+                                metadata.mode.map(|value| value & 0o7777) != Some(m)
+                            }) || policy.atime.is_some_and(|(sec, nsec)| {
+                                metadata.atime != Some(hics_fm_vfs::Timestamp { sec, nsec })
+                            }) || policy.mtime.is_some_and(|(sec, nsec)| {
+                                metadata.mtime != Some(hics_fm_vfs::Timestamp { sec, nsec })
+                            }) {
+                                return Err(VfsError::InvalidInput(
+                                    "directory metadata changed before observation".into(),
+                                ));
+                            }
+                        }
+                    }
+                    if let Some(expected) = linked_file {
+                        if metadata.kind != EntryKind::File
+                            || !metadata
+                                .local_identity
+                                .is_some_and(|actual| expected.matches_observation(actual))
+                        {
+                            return Err(VfsError::InvalidInput(
+                                "hard link identity changed before observation".into(),
+                            ));
+                        }
+                    }
+                    if let Some(expected) = created_directory {
+                        if metadata.kind != EntryKind::Directory
+                            || !metadata
+                                .local_identity
+                                .is_some_and(|actual| expected.matches_observation(actual))
+                        {
+                            return Err(VfsError::InvalidInput(
+                                "created directory identity changed before observation".into(),
+                            ));
+                        }
+                    }
+                    if kind == MutationKind::Rename
+                        && !expected_source.is_some_and(|expected| {
+                            metadata
+                                .local_identity
+                                .is_some_and(|actual| expected.matches_observation(actual))
+                        })
+                    {
+                        return Err(VfsError::InvalidInput(
+                            "renamed source identity changed before observation".into(),
+                        ));
+                    }
+                    identity(metadata)
+                });
+        let observed = after.as_ref().ok().copied();
+        let changed_identity = before.is_some()
+            && match kind {
+                MutationKind::Rename | MutationKind::Hardlink => observed != before,
+                MutationKind::CopyFile | MutationKind::CopySymlink => {
+                    before.zip(observed).is_some_and(|(source, target)| {
+                        source.device_major == target.device_major
+                            && source.device_minor == target.device_minor
+                            && source.inode == target.inode
+                    })
+                },
+                MutationKind::Mkdir | MutationKind::DirectoryMetadata => false,
+            };
+        let needs_recovery = after.is_err() || changed_identity;
+        let logged_target = target.to_string();
+        if let Err(error) = self
+            .journal(move |journal| {
+                journal.append(Event::new(
+                    op,
+                    EventKind::StepDone {
+                        observed,
+                        step: 0,
+                        created: (kind != MutationKind::DirectoryMetadata).then_some(logged_target),
+                        tmp: None,
+                    },
+                )?)?;
+                if needs_recovery {
+                    journal.sync_for_recovery()?;
+                } else {
+                    journal.append(Event::new(
+                        op,
+                        EventKind::Commit {
+                            warnings: copied
+                                .filter(|copy| !copy.warnings.is_empty())
+                                .map(|copy| copy.warnings.into())
+                                .or_else(|| {
+                                    applied_metadata
+                                        .filter(|receipt| !receipt.warnings.is_empty())
+                                        .map(|receipt| receipt.warnings.into())
+                                })
+                                .or_else(|| {
+                                    copied_symlink
+                                        .filter(|receipt| !receipt.warnings.is_empty())
+                                        .map(|receipt| receipt.warnings.into())
+                                }),
+                            items: 1,
+                            bytes: copied.map_or(0, |copy| copy.logical_bytes),
+                        },
+                    )?)?;
+                }
+                Ok(())
+            })
+            .await
+        {
+            return Err(self.uncertain(op, error.to_string()));
+        }
+        match after {
+            Ok(observed) if !changed_identity => Ok(Receipt {
+                op,
+                target,
+                observed,
+                copied,
+                created_directory,
+                directory_metadata: applied_metadata,
+                symlink: copied_symlink,
+            }),
+            Ok(_) => Err(self.uncertain(op, "source/target identity changed externally".into())),
+            Err(error) => Err(self.uncertain(op, error.to_string())),
+        }
+    }
+    fn uncertain(&self, op: OpId, detail: String) -> OperationError {
+        self.0.paused.store(true, Ordering::Release);
+        OperationError::Uncertain { op, detail }
+    }
+}
+fn parent_key(uri: &Uri) -> Result<String, VfsError> {
+    let path = uri.local_bytes();
+    let split = path
+        .iter()
+        .rposition(|&byte| byte == b'/')
+        .ok_or_else(|| VfsError::InvalidInput("absolute child URI required".into()))?;
+    EntryName::new(path[split + 1..].to_vec())
+        .map_err(|error| VfsError::InvalidInput(error.to_string()))?;
+    let parent = if split == 0 { b"/".as_slice() } else { &path[..split] };
+    Uri::from_absolute_bytes(parent)
+        .map(|uri| uri.to_string())
+        .map_err(|error| VfsError::InvalidInput(error.to_string()))
+}
+fn identity(metadata: hics_fm_vfs::StatxLike) -> Result<ObjectIdentity, VfsError> {
+    metadata
+        .local_identity
+        .map(ObjectIdentity::from)
+        .ok_or(VfsError::Unsupported { op: "persistent object identity", scheme: "file" })
+}
+async fn wait<T>(context: &OpContext, future: impl Future<Output = T>) -> Result<T, VfsError> {
+    context.check()?;
+    tokio::select! {
+        biased;
+        _ = context.cancellation.cancelled() => Err(VfsError::Cancelled),
+        _ = async { match context.deadline { Some(at) => tokio::time::sleep_until(tokio::time::Instant::from_std(at)).await, None => std::future::pending().await } } => Err(VfsError::Timeout),
+        result = future => Ok(result),
+    }
+}
+
+fn ambiguous_backend_error(error: &VfsError) -> bool {
+    match error {
+        VfsError::Cancelled
+        | VfsError::Timeout
+        | VfsError::PermissionDenied { .. }
+        | VfsError::NotFound { .. }
+        | VfsError::InvalidInput(_)
+        | VfsError::Unsupported { .. }
+        | VfsError::SourceChanged { .. }
+        | VfsError::DestinationChanged { .. } => false,
+        VfsError::Io { source, .. } => !matches!(
+            source.raw_os_error(),
+            Some(
+                libc::EEXIST
+                    | libc::EMLINK
+                    | libc::EACCES
+                    | libc::EPERM
+                    | libc::ENOENT
+                    | libc::EROFS
+                    | libc::ENOSPC
+                    | libc::EDQUOT
+                    | libc::EXDEV
+                    | libc::ENAMETOOLONG
+                    | libc::ENOTDIR
+                    | libc::EISDIR
+                    | libc::ENOTEMPTY
+                    | libc::EINVAL
+                    | libc::ELOOP
+            )
+        ),
+        _ => true,
+    }
+}

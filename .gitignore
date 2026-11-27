@@ -1,0 +1,7 @@
+# Generated build outputs of the hics-files Rust/CXX-Qt workspace.
+hics-files/target/
+hics-files/build/
+.DS_Store
+*.qmlc
+__pycache__/
+*.pyc

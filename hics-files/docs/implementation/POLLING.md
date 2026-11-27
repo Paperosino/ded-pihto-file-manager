@@ -1,0 +1,53 @@
+# Адаптивный polling-fallback открытого каталога
+
+Продолжение WATCHER.md и §9.4 `06-vfs.md`. Это локальный directory-metadata observer. Рекурсивный scheduler, сетевые интервалы/тома и полная watcher architecture ещё требуют реализации.
+
+## Выбор механизма и переходы
+
+LocalBackend выбирает polling при исчерпании process inotify budget (32 instances), а также ENOSPC/EMFILE/ENFILE/ENOMEM/ENOSYS/EOPNOTSUPP во время native registration. PermissionDenied, cancellation и timeout не маскируются успешным наблюдением. Для диагностики можно явно выбрать `HICS_FM_WATCH_MODE=poll`; это не симуляция events — выполняются настоящие metadata probes.
+
+Native subscription обёрнута adaptive lifetime owner. IN_MOVE_SELF/DELETE_SELF/IGNORED/UNMOUNT сохраняют свой typed event, но закрывают старый fd/permit и переводят наблюдение на polling исходного URI. Recoverable native resource errors/неожиданное завершение native stream также переходят на polling с Rescan hint. Старый inode не продолжает тайком обслуживать новый display path. Политика активности/последнего доступа переносится в новый observer. Pending transition/event хранится в owner между receive futures: activity-driven cancellation во время регистрации не превращает stream в ложный terminal None. Если регистрация fallback сама не удалась, Qt показывает реальную ошибку, F5 остаётся доступен.
+
+Polling при временном NotFound сохраняет Missing fingerprint и продолжает ждать. Missing→Present/Present→Missing вызывает Rescan. Восстановление исходного path обнаруживается автоматически; ручной F5 для этого больше не обязателен. Нативная подписка автоматически обратно не восстанавливается: после fallback остаётся polling до новой navigation/registration. Полное parent-watch/rebind, mount events и retry/backoff ещё не завершены.
+
+`WatchSubscription.mechanism()` сообщает текущий Inotify/Polling, а не только механизм начальной регистрации. Qt обновляет watchMechanism; idle status/destination picker показывают «автообновление опросом» существующими HICS fonts/colors. HICS_FM_LOG=debug печатает механизм при старте и переходе без имени файла/секретов; serial всё ещё per-model, не глобальный WatchId.
+
+## Политика времени
+
+VFS PollPolicy использует std::time::Instant:
+
+| Состояние | Интервал |
+|---|---|
+| Active: окно в фокусе | 1 s |
+| Visible: видно без фокуса | 5 s |
+| Background: скрыто/минимизировано | 30 s |
+| Suspended/неактивность ≥ 600 s вне Active | ∞ |
+
+Window.active/visibility управляют состоянием главного view и destination picker. Новых вкладок пока нет, но setWatchActivity API принимает соответствующее background состояние. Becoming Active считается доступом; touch сбрасывает idle и возобновляет paused observer. Прозрачный QObject event filter замечает KeyPress/MouseButtonPress/Wheel/TouchBegin внутри приложения, вызывает touchWatcher у двух существующих моделей и всегда возвращает false. Он не перехватывает событие и не работает на каждом mouse move.
+
+Изменение активности передаётся одним watch-channel latest-value сообщением с access counter. Observer task выбирает cancellation/activity/event, отменяет старое ожидание безопасно и применяет новую политику. Backend хранит next_due между вызовами: частый ввод не откладывает очередной probe. Missed ticks не догоняются серией запросов. При idle pause нет активного polling timer; доступ/смена состояния будит task через channel. Native inotify delivery ещё не адаптирует тяжёлый refresh под background — это отдельная открытая работа.
+
+## Наблюдение и честные ограничения
+
+Probe — existing LocalBackend.stat(Follow, Cached/DONT_SYNC) в bounded blocking pool. Deadline каждого probe ≤ 5 s и не позже deadline подписки. Выполняется descriptor-relative lookup; это не обещание ровно одного syscall на тик. Blocked syscall нельзя насильно прервать существующим cancellation token.
+
+Fingerprint содержит kind/dev/inode/mount/birth/mtime/ctime/size с сохранением optional полей; NotFound — отдельное Missing. Смена fingerprint вызывает полный authoritative stable refresh. Никакого обхода детей/рекурсивного размера/диска в Qt thread. Это detection hint, не pinned capability и не разрешение на destructive operation.
+
+**Directory-only polling может пропустить изменение содержимого дочернего файла, если parent fingerprint не изменился.** Последовательные операции с одинаковым итоговым fingerprint, coarse timestamps/атрибутный кэш сети также могут скрыть изменения. Полный content/child-metadata freshness контракт этим не доказан. Не заявляются NFS/SMB/SFTP/DAV freshness, per-mount intervals, полный event algebra/rename-cookie following, recursive polling или whole-desktop idle detection. Используются только реальные доступные backend observations.
+
+## Проверки
+
+- Pure monotonic policy: 1/5/30/∞, граница 599/600 s, touch/resume, переходы Visible/Background/Active. Не десятиминутный native wall-clock прогон.
+- Real metadata stream: raw-byte/LF parent, namespace change, Missing→Present после rename return, explicit suspension/quiet wait, cancellation.
+- Реально исчерпан injected local instance budget (Semaphore(0)) → WatchMechanism::Polling → external create detected. errno policy отдельно проверяет ENOSPC/resource errors и не принимает EACCES/cancel. Системные sysctl/лимиты не менялись; настоящий kernel ENOSPC fault injection ещё не выполнен.
+- Controlled receive-drop test удерживает все metadata admission slots, начинает переход, удаляет receive future и проверяет сохранение pending event и последующее завершение регистрации без потери наблюдения. Это детерминированная state-machine проверка, не естественное воспроизведение редкого kernel бага.
+- Native delete test проверяет смену механизма на Polling и автоматическое обнаружение recreated path.
+- GUI `HICS_FM_SMOKE_POLL=1` использует настоящий принудительно выбранный polling, assert mechanism, pause→keyboard input observer→resume, external namespace mutations без refresh/F5, selection/cursor/persistent index/pixel anchor, rename draft/replacement refusal, исчезновение и автоматический возврат view. Для background refresh во время draft test actor меняет namespace parent: child-only content detection не подменяется успешным тестом.
+- Это software/offscreen acceptance. Poll GUI принудительно задаёт Active для предсказуемого 1 s интервала; реальный фокус/видимость всех платформ не объявлены принятыми. Native/a11y/power/performance matrix остаётся открытой.
+
+```bash
+HICS_FM_SMOKE_POLL=1 python3 scripts/gui-smoke.py --output /tmp/poll-list.png
+HICS_FM_SMOKE_POLL=1 HICS_FM_SMOKE_REFRESH_GRID=1 HICS_FM_SMOKE_NARROW=1 HICS_FM_REDUCED_MOTION=1 python3 scripts/gui-smoke.py --output /tmp/poll-grid.png
+```
+
+Первичные основания: [inotify(7)](https://man7.org/linux/man-pages/man7/inotify.7.html), [statx(2)](https://man7.org/linux/man-pages/man2/statx.2.html). Все 1865 требований и VIS supplement сохраняются; перечисленные проверки не означают завершения всей спецификации.

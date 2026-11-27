@@ -1,0 +1,190 @@
+{
+  "schema": 1,
+  "date": "2026-11-27",
+  "scope": "incoming markdown files; read-only inventory, not full semantic review",
+  "files": [
+    {
+      "path": "hics-files/README.md",
+      "sha256": "1e71ff25cf4c952ed890d7dd8d3777621733011b7b612c94f9db77c076bb14c0",
+      "lines": 44
+    },
+    {
+      "path": "hics-files/docs/spec/00-vision.md",
+      "sha256": "1863da74f735604ee0d1c3f85c2749c63f55c2d71f85d66a444ada4c749bed2c",
+      "lines": 304
+    },
+    {
+      "path": "hics-files/docs/spec/01-competitive-analysis.md",
+      "sha256": "d0044c0237e4d7ac4a3fb1ee1c8303799ddf6a2f49ceb910de32cbe3bc49388e",
+      "lines": 1278
+    },
+    {
+      "path": "hics-files/docs/spec/02-history-of-technologies.md",
+      "sha256": "2398b9a9b4f9d284f64d0790a5a17fe1d3195fa89b0bc8a4dd71b1fc33aa1a75",
+      "lines": 1089
+    },
+    {
+      "path": "hics-files/docs/spec/03-tech-radar.md",
+      "sha256": "9141a0782d50b3637713abbb578d6d82a535efada75716618e9fda9788bf9ead",
+      "lines": 525
+    },
+    {
+      "path": "hics-files/docs/spec/04-architecture.md",
+      "sha256": "a4850016ee5dba63e1987b91f8ce14a57e9380b6b8d9793779b1ac609d9a6c6b",
+      "lines": 508
+    },
+    {
+      "path": "hics-files/docs/spec/05-async-runtime.md",
+      "sha256": "ee11d3aa975a3a0423f0ae03a37a60225c51a5264ffbc50eb0e330e91a94816a",
+      "lines": 369
+    },
+    {
+      "path": "hics-files/docs/spec/06-vfs.md",
+      "sha256": "5fe35e4414b23756ba8714c6285bb4a2660e4c7f5fccd178d594c2c6ddef94c0",
+      "lines": 2157
+    },
+    {
+      "path": "hics-files/docs/spec/07-file-operations.md",
+      "sha256": "66f60b4abbdae7794250383e3542a74836719ae44bea0b6d9d515e71648d07ee",
+      "lines": 628
+    },
+    {
+      "path": "hics-files/docs/spec/08-metadata.md",
+      "sha256": "0113edb283a4c929f1304cae8c11647886e6285328e67f127872e483f39c865f",
+      "lines": 1885
+    },
+    {
+      "path": "hics-files/docs/spec/09-search-and-index.md",
+      "sha256": "5750e4d95766045605fd9879c04d283b9ff5992ebf79650eecab2e6378cd3f2a",
+      "lines": 1628
+    },
+    {
+      "path": "hics-files/docs/spec/10-thumbnails-and-preview.md",
+      "sha256": "a0bea6410c1e2bf74ea97a9ff68f38198c15b4a8bce7a0eb9e004cf7163b1b2a",
+      "lines": 1661
+    },
+    {
+      "path": "hics-files/docs/spec/11-ui-architecture.md",
+      "sha256": "c5ab4fba156bed1cd4323d0805066a37f42f50632c8d9bf413a09c040234e682",
+      "lines": 467
+    },
+    {
+      "path": "hics-files/docs/spec/12-views.md",
+      "sha256": "9ff1d546a596aa5d41f53db6803f84be9219c7622593121ba7281b1cf299958a",
+      "lines": 361
+    },
+    {
+      "path": "hics-files/docs/spec/13-interaction.md",
+      "sha256": "0fe1105a1cf0c48fdfbc95f6813c8312592cfe832f4c69ac2c3eabd19dd09ac5",
+      "lines": 1693
+    },
+    {
+      "path": "hics-files/docs/spec/14-keyboard.md",
+      "sha256": "82273d6000e34b2a62cb0dca95cb2265c5fd55be9a9c777800580ecbf59dfa08",
+      "lines": 972
+    },
+    {
+      "path": "hics-files/docs/spec/15-places-bookmarks-tags.md",
+      "sha256": "8261d3039748b511eeb375daf6874e9d327b4aec20f67a7a3ca7072a602a36b4",
+      "lines": 309
+    },
+    {
+      "path": "hics-files/docs/spec/16-archives.md",
+      "sha256": "2077ed4c14a8a5a4057d6e03fda0ce3ae6ea38154f429df141f0da6e9cc2fdec",
+      "lines": 1351
+    },
+    {
+      "path": "hics-files/docs/spec/17-network-remote.md",
+      "sha256": "2fa2246c577ec104918406fd64613644b6d54e8b178d0c7222f9ee1bafe680ca",
+      "lines": 1496
+    },
+    {
+      "path": "hics-files/docs/spec/18-system-integration.md",
+      "sha256": "860870d0a6e8e1e31bea738a639ce6b4b5bd966c15899d629e546cf7df807648",
+      "lines": 394
+    },
+    {
+      "path": "hics-files/docs/spec/19-performance.md",
+      "sha256": "6aac022f9d14c365c83a7a2f45a10d470943e6c841f48299ab0258af945b8fab",
+      "lines": 414
+    },
+    {
+      "path": "hics-files/docs/spec/20-security.md",
+      "sha256": "1dad92f97eba7260bb3ffd0eeba43ea32de16bc4ceeb447a09b271842af71f60",
+      "lines": 344
+    },
+    {
+      "path": "hics-files/docs/spec/21-accessibility-i18n.md",
+      "sha256": "38f132aad44504f1569e7068cb490dc041154c89aa909ee4793f351915efe798",
+      "lines": 855
+    },
+    {
+      "path": "hics-files/docs/spec/22-testing-qa.md",
+      "sha256": "c8408be3f2977d097255ab5f5447b58849123aafc18edf3c8774cfdad9596ebd",
+      "lines": 1722
+    },
+    {
+      "path": "hics-files/docs/spec/24-api-for-hics.md",
+      "sha256": "8b6d1e025387e8679893557eb435b3043b5578540884fa8d98c4bc676169b00d",
+      "lines": 401
+    },
+    {
+      "path": "hics-files/docs/spec/25-roadmap.md",
+      "sha256": "c9f417e3545cdae12ca013d3f27e2b8dddb270ef27daef7ea40db542e4a54c6d",
+      "lines": 297
+    },
+    {
+      "path": "hics-files/docs/spec/26-risks.md",
+      "sha256": "bc7f2bbd5c590acbfe4f74c54e219214517fd55bbe760a96334ca038e0bff5af",
+      "lines": 282
+    },
+    {
+      "path": "hics-files/docs/spec/27-glossary.md",
+      "sha256": "2387738d61d91985ab2ae84a8a049bb25a5f2fab824d02c97b17ad68a66cf3cc",
+      "lines": 205
+    },
+    {
+      "path": "hics-files/docs/spec/28-references.md",
+      "sha256": "5d6d788abfde72715a5c8e0cedbc7d07ea7b6aaf458e6aa8a3e3bdae1c34674d",
+      "lines": 681
+    },
+    {
+      "path": "hics-files/docs/spec/29-engineering-guidelines.md",
+      "sha256": "498c099df207a2d59281e640c3439295e7d095380ce917e9cd7dbcbdaf0ba8cb",
+      "lines": 1525
+    },
+    {
+      "path": "hics-files/docs/spec/ARCH-SKELETON.md",
+      "sha256": "8816a550808ce0f195063ce44e22e6ee6fd7a4ae922c71a58eb09292c033e82c",
+      "lines": 153
+    },
+    {
+      "path": "hics-files/docs/spec/CONVENTIONS.md",
+      "sha256": "4a0f5cd8d0f8eb441fe0dc0050238be7d930a7032a8f48400486061fb7fae3af",
+      "lines": 143
+    },
+    {
+      "path": "hics-files/docs/spec/ID-REGISTRY.md",
+      "sha256": "cb1e1b9cf4ad189f18023303823412d880addb75a19cd7b11770a53f723e8097",
+      "lines": 150
+    },
+    {
+      "path": "hics-files/docs/spec/README.md",
+      "sha256": "2456568597b8365c85975a27a8d04f42069bf78b08a9bd83e6693bde32e27b36",
+      "lines": 237
+    },
+    {
+      "path": "hics-files/docs/spec/REVIEW-2026-11-27.md",
+      "sha256": "e9d5c1eaecd9c037030e5befd4a05e0d1e980aa74698dff5762452595ebfecda",
+      "lines": 495
+    },
+    {
+      "path": "hics-files/research/facts.md",
+      "sha256": "e3568b9f1897d9dad908891dc1d89e18a6301ac666c10738ac14db19e099e85f",
+      "lines": 544
+    }
+  ],
+  "numbered_documents": 29,
+  "normative_table_ids": 1865,
+  "duplicates": {}
+}

@@ -1,0 +1,358 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import Hics.Files 1.0
+
+ApplicationWindow {
+    id: window
+    readonly property bool fontsReady: Theme.bodyFont.status === FontLoader.Ready && Theme.symbolFont.status === FontLoader.Ready
+    readonly property int motionDuration: Theme.effectsDuration
+    visible: true
+    width: 1100
+    height: 760
+    minimumWidth: 640
+    minimumHeight: 480
+    title: qsTr("Дед Пихто — Файлы")
+    color: Theme.surface
+    background: Rectangle { color: Theme.surface }
+    font.family: Theme.fontFamily
+    property bool pendingCopyReport: false
+    property string pendingReportDirectory: ""
+    function openPendingCopyReport() { if (pendingCopyReport) { pendingCopyReport = false; Qt.callLater(() => copyReport.open()) } }
+    RecoveryDialog {
+        id: recoveryDialog
+        returnFocusItem: view
+        hasCopyReport: copyDialog.reportJob.hasReport
+        restoringCopyReport: copyDialog.reportJob.restoringReport
+        canLoadCopyReport: !copyDialog.reportJob.busy && !copyDialog.reportJob.savingReport
+        copyReportLoadStatus: copyDialog.reportJob.reportStatus
+        copyReportLoadError: copyDialog.reportJob.reportError
+        onLoadCopyReportRequested: copyDialog.reportJob.loadSavedReport()
+        onCopyReportRequested: { window.pendingCopyReport = true; recoveryDialog.close() }
+        onClosed: window.openPendingCopyReport()
+    }
+    CopyReportDialog {
+        id: copyReport
+        copyJob: copyDialog.reportJob
+        returnFocusItem: view
+        onShowDirectory: directory => { window.pendingReportDirectory = directory; copyReport.close() }
+        onClosed: if (window.pendingReportDirectory.length) { const uri = window.pendingReportDirectory; window.pendingReportDirectory = ""; Qt.callLater(() => folder.openDirectory(uri)) }
+    }
+    PropertiesDialog { id: properties; returnFocusItem: view }
+    CopyDialog {
+        id: copyDialog
+        returnFocusItem: view
+        onDirectoryChanged: directory => folder.refreshDirectory(directory)
+        onReportRequested: { window.pendingCopyReport = true; copyDialog.close() }
+        onClosed: window.openPendingCopyReport()
+    }
+    function syncWatchActivity() {
+        const state = !window.visible || window.visibility === Window.Minimized ? 2 : window.active ? 0 : 1
+        if (folder) folder.setWatchActivity(state)
+        if (copyDialog) copyDialog.setWatchActivity(state)
+    }
+    onActiveChanged: syncWatchActivity()
+    onVisibilityChanged: syncWatchActivity()
+    Component.onCompleted: syncWatchActivity()
+    function showCopyDialog() {
+        if (!folder.busy && folder.selectedCount > 0) copyDialog.showFor(folder.selectedSourcesJson(), folder.location)
+    }
+    function showProperties() {
+        const uri = folder.rowUri(view.currentIndex)
+        if (uri.length && !folder.busy) properties.showFor(uri, folder.rowName(view.currentIndex))
+    }
+    readonly property bool focusNavigationAllowed: !view.newFolderEditing && !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible
+        && !selectionMenu.visible && !viewMenu.visible && !sortMenu.visible && !openMenu.visible
+        && !view.contextMenuVisible && !view.typeAheadComposing && !address.inputMethodComposing
+    function focusAddress() {
+        address.forceActiveFocus(Qt.ShortcutFocusReason)
+        address.selectAll()
+    }
+    function cancelAddressEdit() {
+        address.text = Qt.binding(() => folder.location)
+        view.forceActiveFocus(Qt.ShortcutFocusReason)
+    }
+    function cycleFocus(reverse) {
+        const regions = [view, address].filter(item => item.visible && item.enabled)
+        if (!regions.length) return
+        let index = regions.findIndex(item => item.activeFocus)
+        if (index < 0) index = reverse ? 0 : -1
+        const next = regions[(index + (reverse ? -1 : 1) + regions.length) % regions.length]
+        if (next === address) focusAddress()
+        else next.forceActiveFocus(reverse ? Qt.BacktabFocusReason : Qt.TabFocusReason)
+    }
+    property string sortCursorIdentity: ""
+    Connections {
+        target: folder
+        function onSortAboutToApply() { window.sortCursorIdentity = folder.rowIdentity(view.currentIndex) }
+        function onSortApplied() { view.currentIndex = folder.rowForIdentity(window.sortCursorIdentity) }
+    }
+    function toggleHidden() {
+        view.currentIndex = folder.toggleHidden(view.currentIndex)
+        view.forceActiveFocus()
+    }
+    FileActivation {
+        id: activation
+        objectName: "fileActivation"
+        onDirectoryResolved: uri => folder.openDirectory(uri)
+    }
+    Connections {
+        target: activation
+        function onNeedsChoiceChanged() {
+            if (activation.needsChoice) riskDialog.open()
+            else riskDialog.close()
+        }
+    }
+    RiskDialog {
+        id: riskDialog
+        fileName: activation.displayName
+        onChoose: activation.confirmChoice()
+        onDismiss: activation.cancel()
+        returnFocusItem: view
+    }
+    function activateRow(row, ask) {
+        const uri = folder.rowUri(row)
+        if (!folder.busy && uri.length) activation.open(uri, folder.rowName(row), ask)
+    }
+    FolderModel {
+        id: folder
+        objectName: "folderModel"
+        Component.onCompleted: goHome()
+        onLocationChanged: { activation.cancel(); fileClipboardReader.cancel() }
+    }
+    header: Rectangle {
+        enabled: !view.newFolderEditing
+        height: window.width < 900 ? 120 : 72
+        color: Theme.surfaceContainer
+        GridLayout {
+            columns: window.width < 900 ? 1 : 2
+            rowSpacing: Theme.small
+            columnSpacing: Theme.small
+            anchors.fill: parent
+            anchors.margins: Theme.medium
+            RowLayout {
+                objectName: "navigationToolbar"
+                Layout.fillWidth: true
+                spacing: Theme.small
+                ToolbarButton { objectName: "backButton"; text: qsTr("Назад"); symbol: "arrow_back"; compact: true; enabled: folder.canBack; onClicked: folder.goBack() }
+                ToolbarButton { objectName: "forwardButton"; text: qsTr("Вперёд"); symbol: "arrow_forward"; compact: true; enabled: folder.canForward; onClicked: folder.goForward() }
+                ToolbarButton { objectName: "homeButton"; text: qsTr("Домой"); symbol: "home"; compact: true; onClicked: folder.goHome() }
+                ToolbarButton { objectName: "upButton"; text: qsTr("Вверх"); symbol: "arrow_upward"; compact: true; onClicked: folder.goUp() }
+                TextField {
+                    id: address
+                    objectName: "addressField"
+                    Layout.minimumWidth: 140
+                    Layout.fillWidth: true
+                    text: folder.location
+                    color: Theme.mOnSurface
+                    selectionColor: Theme.primaryContainer
+                    selectedTextColor: Theme.mOnPrimaryContainer
+                    selectByMouse: true
+                    onAccepted: { if (folder.openDirectory(text)) view.forceActiveFocus(Qt.ShortcutFocusReason) }
+                    Keys.onEscapePressed: event => {
+                        window.cancelAddressEdit()
+                        event.accepted = true
+                    }
+                    background: Rectangle { color: Theme.surfaceContainerHigh; radius: Theme.medium; border.color: address.activeFocus ? Theme.primary : Theme.outlineVariant; border.width: address.activeFocus ? 2 : 1 }
+                    Accessible.name: qsTr("Путь к папке")
+                }
+                ToolbarButton {
+                    objectName: "cancelAddressButton"
+                    text: qsTr("Отменить ввод пути")
+                    symbol: "close"
+                    compact: true
+                    visible: address.text !== folder.location
+                    onClicked: window.cancelAddressEdit()
+                    Keys.onEscapePressed: event => { window.cancelAddressEdit(); event.accepted = true }
+                }
+            }
+            RowLayout {
+                objectName: "actionToolbar"
+                Layout.alignment: Qt.AlignRight
+                spacing: Theme.small
+                ToolbarButton {
+                    objectName: "selectionButton"
+                    text: qsTr("Выделение")
+                    symbol: "select_all"
+                    compact: true
+                    onClicked: selectionMenu.popup()
+                    Menu {
+                        id: selectionMenu
+                        objectName: "selectionMenu"
+                        palette.window: Theme.surfaceContainerHigh
+                        palette.windowText: Theme.mOnSurface
+                        palette.text: Theme.mOnSurface
+                        palette.buttonText: Theme.mOnSurface
+                        palette.highlight: Theme.primaryContainer
+                        palette.highlightedText: Theme.mOnSurface
+                        font.family: Theme.fontFamily
+                        background: Rectangle { color: Theme.surfaceContainerHigh; radius: Theme.radiusMedium; border.color: Theme.outlineVariant; border.width: 1 }
+                        MenuItem { text: qsTr("Выделить всё"); onTriggered: folder.selectAll() }
+                        MenuItem { objectName: "invertSelectionAction"; text: qsTr("Инвертировать выделение"); enabled: folder.count > 0 && !folder.busy; onTriggered: folder.invertSelection() }
+                        MenuItem { text: qsTr("Снять выделение"); onTriggered: folder.clearSelection() }
+                    }
+                }
+                ToolbarButton {
+                    text: qsTr("Вид")
+                    symbol: view.icons ? "grid_view" : "view_list"
+                    compact: true
+                    onClicked: viewMenu.popup()
+                    Menu {
+                        id: viewMenu
+                        palette.window: Theme.surfaceContainerHigh
+                        palette.windowText: Theme.mOnSurface
+                        palette.text: Theme.mOnSurface
+                        palette.highlight: Theme.primaryContainer
+                        palette.highlightedText: Theme.mOnSurface
+                        font.family: Theme.fontFamily
+                        background: Rectangle { color: Theme.surfaceContainerHigh; radius: Theme.radiusMedium; border.color: Theme.outlineVariant; border.width: 1 }
+                        MenuItem { text: qsTr("Значки"); checkable: true; checked: view.icons; onTriggered: view.setIcons(true) }
+                        MenuItem { text: qsTr("Список"); checkable: true; checked: !view.icons; onTriggered: view.setIcons(false) }
+                        MenuSeparator {}
+                        MenuItem { objectName: "zoomInAction"; text: qsTr("Увеличить размер значков"); enabled: view.zoomLevel < Theme.iconSizes.length - 1; onTriggered: view.changeZoom(1) }
+                        MenuItem { text: qsTr("Уменьшить размер значков"); enabled: view.zoomLevel > 0; onTriggered: view.changeZoom(-1) }
+                        MenuItem { text: qsTr("Размер по умолчанию"); enabled: view.zoomLevel !== Theme.defaultZoom; onTriggered: view.resetZoom() }
+                        MenuSeparator {}
+                        MenuItem { text: qsTr("Показывать скрытые файлы"); enabled: !folder.sorting && !folder.refreshing; checkable: true; checked: folder.showHidden; onTriggered: window.toggleHidden() }
+                    }
+                }
+                Item {
+                    implicitWidth: 48
+                    implicitHeight: 40
+                    ToolbarButton {
+                    anchors.fill: parent
+                    visible: !folder.sorting && !folder.refreshing
+                    objectName: "sortButton"
+                    text: qsTr("Сортировка: %1, %2").arg(folder.sortField === 1 ? qsTr("размер") : folder.sortField === 2 ? qsTr("изменение") : qsTr("имя")).arg(folder.sortDescending ? qsTr("по убыванию") : qsTr("по возрастанию"))
+                    symbol: folder.sortDescending ? "arrow_downward" : "arrow_upward"
+                    compact: true
+                    enabled: !folder.busy
+                    onClicked: sortMenu.popup()
+                    Menu {
+                        id: sortMenu
+                        enabled: !folder.refreshing
+                        palette.window: Theme.surfaceContainerHigh
+                        palette.windowText: Theme.mOnSurface
+                        palette.text: Theme.mOnSurface
+                        palette.highlight: Theme.primaryContainer
+                        palette.highlightedText: Theme.mOnSurface
+                        font.family: Theme.fontFamily
+                        background: Rectangle { color: Theme.surfaceContainerHigh; radius: Theme.radiusMedium; border.color: Theme.outlineVariant; border.width: 1 }
+                        MenuItem {
+                            text: folder.sortDescending ? qsTr("По возрастанию") : qsTr("По убыванию")
+                            onTriggered: { view.forceActiveFocus(); folder.toggleSort() }
+                        }
+                        MenuSeparator {}
+                        MenuItem { text: qsTr("Имя"); checkable: true; checked: folder.sortField === 0; onTriggered: { view.forceActiveFocus(); folder.sortBy(0, folder.sortDescending) } }
+                        MenuItem { text: qsTr("Размер"); checkable: true; checked: folder.sortField === 1; onTriggered: { view.forceActiveFocus(); folder.sortBy(1, folder.sortDescending) } }
+                        MenuItem { text: qsTr("Время изменения"); checkable: true; checked: folder.sortField === 2; onTriggered: { view.forceActiveFocus(); folder.sortBy(2, folder.sortDescending) } }
+                        MenuSeparator {}
+                        MenuItem { objectName: "foldersFirstAction"; text: qsTr("Папки сначала"); checkable: true; checked: !folder.mixDirectories; onTriggered: { view.forceActiveFocus(); folder.setFoldersFirst(folder.mixDirectories) } }
+                    }
+                }
+                    ToolbarButton {
+                        anchors.fill: parent
+                        objectName: "cancelSortButton"
+                        visible: folder.sorting
+                        text: qsTr("Отменить сортировку")
+                        symbol: "close"
+                        compact: true
+                        onClicked: { folder.cancelSort(); view.forceActiveFocus() }
+                    }
+                }
+                ToolbarButton {
+                    text: qsTr("Открыть")
+                    symbol: "open_in_new"
+                    compact: true
+                    enabled: !folder.busy && view.currentIndex >= 0
+                    onClicked: openMenu.popup()
+                    Menu {
+                        id: openMenu
+                        palette.window: Theme.surfaceContainerHigh
+                        palette.windowText: Theme.mOnSurface
+                        palette.text: Theme.mOnSurface
+                        palette.highlight: Theme.primaryContainer
+                        palette.highlightedText: Theme.mOnSurface
+                        font.family: Theme.fontFamily
+                        background: Rectangle { color: Theme.surfaceContainerHigh; radius: Theme.radiusMedium; border.color: Theme.outlineVariant; border.width: 1 }
+                        MenuItem { text: qsTr("Открыть"); onTriggered: window.activateRow(view.currentIndex, false) }
+                        MenuItem { text: qsTr("Открыть с…"); onTriggered: window.activateRow(view.currentIndex, true) }
+                    }
+                }
+                ToolbarButton { objectName: "copyFilesButton"; text: qsTr("Копировать"); symbol: "content_copy"; compact: true; enabled: folder.selectedCount > 0 && !folder.busy; onClicked: folder.copySelectionFiles() }
+                ToolbarButton { objectName: "copyToButton"; text: qsTr("Копировать в…"); symbol: "file_copy"; compact: true; enabled: folder.selectedCount > 0 && !folder.busy; onClicked: window.showCopyDialog() }
+                ToolbarButton { objectName: "renameButton"; text: qsTr("Переименовать"); symbol: "edit"; compact: true; enabled: !folder.busy && !folder.creatingDirectory && folder.selectedCount === 1; onClicked: view.beginRename() }
+                ToolbarButton { objectName: "newFolderButton"; text: qsTr("Создать папку"); symbol: "create_new_folder"; compact: true; enabled: !folder.busy && !folder.creatingDirectory; onClicked: view.beginNewFolder() }
+                ToolbarButton { objectName: "propertiesButton"; text: qsTr("Свойства"); symbol: "info"; compact: true; enabled: view.currentIndex >= 0 && view.currentIndex < folder.count && !folder.busy; onClicked: window.showProperties() }
+                ToolbarButton { objectName: "recoveryButton"; text: qsTr("Журнал операций"); symbol: "history"; compact: true; onClicked: recoveryDialog.open() }
+                ToolbarButton { text: qsTr("Обновить"); symbol: "refresh"; compact: true; onClicked: folder.refresh() }
+            }
+        }
+    }
+    ColumnLayout {
+        anchors.fill: parent
+        anchors.margins: Theme.medium
+        spacing: Theme.small
+        Label {
+            Layout.fillWidth: true
+            visible: folder.error.length > 0 || folder.clipboardError.length > 0 || folder.watchError.length > 0
+            text: folder.error || folder.clipboardError || folder.watchError
+            textFormat: Text.PlainText
+            color: Theme.error
+            wrapMode: Text.Wrap
+            Accessible.role: Accessible.AlertMessage
+        }
+        FileView {
+            id: view
+            objectName: "folderView"
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            directoryModel: folder
+            externalModalOpen: properties.visible || riskDialog.visible || recoveryDialog.visible || copyDialog.visible || copyReport.visible
+            onCopyToRequested: window.showCopyDialog()
+            onActivationRequested: row => window.activateRow(row, false)
+            onContextOpenRequested: (row, ask) => window.activateRow(row, ask)
+            onPropertiesRequested: row => {
+                const uri = folder.rowUri(row)
+                if (uri.length && !folder.busy) properties.showFor(uri, folder.rowName(row))
+            }
+            focus: true
+        }
+        Label {
+            Layout.fillWidth: true
+            visible: activation.preparationError.length > 0 || activation.portalError.length > 0
+            text: activation.preparationError || activation.portalError
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            color: Theme.error
+            Accessible.role: Accessible.AlertMessage
+        }
+        RowLayout {
+            visible: activation.preparing || activation.portalBusy
+            Layout.fillWidth: true
+            Label { text: qsTr("Открытие файла…"); color: Theme.mOnSurfaceVariant; Layout.fillWidth: true }
+            ToolbarButton { text: qsTr("Отменить"); onClicked: { activation.cancel(); view.forceActiveFocus() } }
+        }
+        Label { Layout.fillWidth: true; textFormat: Text.PlainText; elide: Text.ElideRight; text: view.typeAheadStatus || (folder.busy ? qsTr("Чтение каталога…") : folder.clipboardBusy ? qsTr("Подготовка буфера обмена…") : folder.sorting ? qsTr("Сортировка…") : folder.refreshing ? qsTr("Обновление каталога…") : qsTr("Выделено: %1 из %2").arg(folder.selectedCount).arg(folder.count) + (folder.watchMechanism === "polling" ? qsTr(" · автообновление опросом") : "")); color: Theme.mOnSurfaceVariant }
+    }
+    TapHandler { enabled: !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible; acceptedButtons: Qt.BackButton; onTapped: folder.goBack() }
+    TapHandler { enabled: !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible; acceptedButtons: Qt.ForwardButton; onTapped: folder.goForward() }
+    Shortcut { sequences: ["Ctrl+=", "Ctrl++"]; enabled: !view.newFolderEditing && !view.activeFocus && !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible; onActivated: view.changeZoom(1) }
+    Shortcut { sequence: "Ctrl+-"; enabled: !view.newFolderEditing && !view.activeFocus && !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible; onActivated: view.changeZoom(-1) }
+    Shortcut { sequence: "Ctrl+0"; enabled: !view.newFolderEditing && !view.activeFocus && !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible; onActivated: view.resetZoom() }
+    Shortcut { sequence: "Ctrl+H"; enabled: !view.newFolderEditing && !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible && !folder.sorting && !folder.refreshing; onActivated: window.toggleHidden() }
+    Shortcut { sequence: "Ctrl+Shift+L"; enabled: !view.newFolderEditing && view.activeFocus && !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible && !folder.busy && !folder.sorting && !folder.refreshing; onActivated: sortMenu.popup() }
+    Shortcut { sequence: "Ctrl+1"; enabled: !view.newFolderEditing && view.activeFocus && !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible; onActivated: view.setIcons(true) }
+    Shortcut { sequence: "Ctrl+2"; enabled: !view.newFolderEditing && view.activeFocus && !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible; onActivated: view.setIcons(false) }
+    Shortcut { sequence: "Alt+Return"; enabled: !view.newFolderEditing && view.activeFocus && !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible; onActivated: window.showProperties() }
+    Shortcut { sequence: "Alt+Left"; enabled: !view.newFolderEditing && !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible; onActivated: folder.goBack() }
+    Shortcut { sequence: "Alt+Right"; enabled: !view.newFolderEditing && !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible; onActivated: folder.goForward() }
+    Shortcut { sequence: "Alt+Up"; enabled: !view.newFolderEditing && !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible; onActivated: folder.goUp() }
+    Shortcut { sequence: "Ctrl+L"; enabled: !view.newFolderEditing && !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible; onActivated: window.focusAddress() }
+    Shortcut { sequence: "F6"; enabled: !view.newFolderEditing && window.focusNavigationAllowed; onActivated: window.cycleFocus(false) }
+    Shortcut { sequence: "Shift+F6"; enabled: !view.newFolderEditing && window.focusNavigationAllowed; onActivated: window.cycleFocus(true) }
+    Shortcut { sequence: "F2"; autoRepeat: false; enabled: !view.newFolderEditing && view.activeFocus && !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible && !folder.busy && !folder.creatingDirectory && folder.selectedCount === 1 && !view.typeAheadComposing; onActivated: view.beginRename() }
+    Shortcut { sequences: ["Ctrl+Shift+N", "F7"]; autoRepeat: false; enabled: !view.newFolderEditing && !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible && !folder.busy && !folder.creatingDirectory && !view.typeAheadComposing && !address.inputMethodComposing; onActivated: view.beginNewFolder() }
+    Shortcut { sequence: "F5"; enabled: !view.newFolderEditing && !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible; onActivated: folder.refresh() }
+}

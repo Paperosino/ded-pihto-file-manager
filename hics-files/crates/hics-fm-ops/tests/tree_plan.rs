@@ -1,0 +1,333 @@
+//! Real and fault-injected contracts for recursive source preparation.
+use hics_fm_backend_local::LocalBackend;
+use hics_fm_core::{DirGeneration, EntryId, EntryName, Uri};
+use hics_fm_ops::{TreeLimits, TreeStep, plan_tree};
+use hics_fm_vfs::{
+    CopyPause, DirEntry, DirStream, DirectoryBatch, EntryKind, Follow, ListOptions, OpContext,
+    StatSync, StatxLike, VfsBackend, VfsError,
+};
+use std::{
+    future::Future,
+    os::unix::{ffi::OsStrExt, fs::symlink, net::UnixListener},
+    path::Path,
+    pin::Pin,
+    sync::Arc,
+};
+fn uri(path: &Path) -> Result<Uri, Box<dyn std::error::Error>> {
+    Ok(Uri::from_absolute_bytes(path.as_os_str().as_bytes())?)
+}
+fn context() -> OpContext {
+    OpContext::new(DirGeneration(123))
+}
+async fn metadata(source: &Uri) -> Result<StatxLike, VfsError> {
+    LocalBackend.stat(source, Follow::NoFollow, StatSync::Refresh, context()).await
+}
+
+#[tokio::test]
+async fn real_tree_orders_steps_preserves_raw_names_and_groups_hardlinks_without_following_links()
+-> Result<(), Box<dyn std::error::Error>> {
+    let root = tempfile::tempdir()?;
+    let source = root.path().join("source");
+    std::fs::create_dir(&source)?;
+    std::fs::create_dir_all(source.join("sub/empty"))?;
+    std::fs::write(source.join("a"), b"abc")?;
+    std::fs::hard_link(source.join("a"), source.join("b"))?;
+    std::fs::write(source.join(".hidden"), b"hidden")?;
+    std::fs::write(source.join(std::ffi::OsStr::from_bytes(b"raw-\xff\n")), b"raw")?;
+    std::fs::write(source.join("sub/file"), b"data")?;
+    symlink(".", source.join("loop-link"))?;
+    symlink("../outside", source.join("outside-link"))?;
+    std::fs::create_dir(root.path().join("outside"))?;
+    std::fs::write(root.path().join("outside/secret"), b"do not scan")?;
+    let _socket = UnixListener::bind(source.join("socket"))?;
+    let source_uri = uri(&source)?;
+    let expected = metadata(&source_uri).await?.local_identity.ok_or("identity")?;
+    let plan =
+        plan_tree(Arc::new(LocalBackend), source_uri, expected, TreeLimits::default(), context())
+            .await?;
+    let outside = uri(&root.path().join("outside"))?;
+    let outside_id = metadata(&outside).await?.local_identity.ok_or("outside identity")?;
+    plan.check_destination(&LocalBackend, &outside, outside_id, context()).await?;
+    let nested = uri(&source.join("sub"))?;
+    let nested_id = metadata(&nested).await?.local_identity.ok_or("nested identity")?;
+    assert!(matches!(
+        plan.check_destination(&LocalBackend, &nested, nested_id, context()).await,
+        Err(VfsError::DestinationInsideSource { .. })
+    ));
+    assert_eq!(plan.logical_bytes, Some(19));
+    assert_eq!(plan.entries.len(), 11);
+    assert_eq!(plan.hardlink_groups.len(), 1);
+    assert_eq!(plan.hardlink_groups[0].len(), 2);
+    assert!(plan.entries.iter().any(|n| n.entry.name.as_bytes() == b"raw-\xff\n"));
+    assert!(!plan.entries.iter().any(|n| n.entry.name.as_bytes() == b"secret"));
+    assert_eq!(plan.steps.first(), Some(&TreeStep::CreateDirectory(0)));
+    assert_eq!(plan.steps.last(), Some(&TreeStep::FinalizeDirectory(0)));
+    for (index, node) in plan.entries.iter().enumerate() {
+        if node.entry.kind == EntryKind::Directory {
+            assert!(node.directory_metadata.is_some());
+            let create = plan
+                .steps
+                .iter()
+                .position(|s| *s == TreeStep::CreateDirectory(index))
+                .ok_or("create")?;
+            let finish = plan
+                .steps
+                .iter()
+                .position(|s| *s == TreeStep::FinalizeDirectory(index))
+                .ok_or("finish")?;
+            for (child, entry) in
+                plan.entries.iter().enumerate().filter(|(_, e)| e.parent == Some(index))
+            {
+                let action = if entry.entry.kind == EntryKind::Directory {
+                    TreeStep::CreateDirectory(child)
+                } else {
+                    TreeStep::CopyEntry(child)
+                };
+                let at = plan.steps.iter().position(|s| *s == action).ok_or("action")?;
+                assert!(create < at && at < finish);
+                if entry.entry.kind != EntryKind::Directory {
+                    for (sibling, _) in plan.entries.iter().enumerate().filter(|(_, e)| {
+                        e.parent == Some(index) && e.entry.kind == EntryKind::Directory
+                    }) {
+                        assert!(
+                            at < plan
+                                .steps
+                                .iter()
+                                .position(|s| *s == TreeStep::CreateDirectory(sibling))
+                                .ok_or("sibling")?
+                        );
+                    }
+                }
+            }
+        } else {
+            assert!(plan.steps.contains(&TreeStep::CopyEntry(index)));
+        }
+    }
+    assert!(source.join("a").exists() && !root.path().join("state").exists());
+    Ok(())
+}
+#[tokio::test]
+async fn guarded_listing_rejects_replacement_and_leaf_symlink_before_any_rows()
+-> Result<(), Box<dyn std::error::Error>> {
+    let root = tempfile::tempdir()?;
+    let source = root.path().join("source");
+    std::fs::create_dir(&source)?;
+    let source_uri = uri(&source)?;
+    let expected = metadata(&source_uri).await?.local_identity.ok_or("identity")?;
+    std::fs::rename(&source, root.path().join("old"))?;
+    std::fs::create_dir(&source)?;
+    std::fs::write(source.join("different"), b"different")?;
+    let mut options = ListOptions::default();
+    options.expected_directory = Some(expected);
+    let mut stream = LocalBackend.list(&source_uri, options.clone(), context())?;
+    assert!(matches!(stream.next().await, Some(Err(VfsError::SourceChanged { .. }))));
+    stream.close().await?;
+    std::fs::remove_dir_all(&source)?;
+    symlink("old", &source)?;
+    let mut stream = LocalBackend.list(&source_uri, options, context())?;
+    assert!(matches!(stream.next().await, Some(Err(_))));
+    stream.close().await?;
+    let mut trailing = source_uri.local_bytes().to_vec();
+    trailing.push(b'/');
+    let trailing = Uri::from_absolute_bytes(&trailing)?;
+    let mut guarded = ListOptions::default();
+    guarded.expected_directory = Some(expected);
+    let mut stream = LocalBackend.list(&trailing, guarded, context())?;
+    assert!(matches!(stream.next().await, Some(Err(_))));
+    stream.close().await?;
+    let mut normal = LocalBackend.list(&source_uri, ListOptions::default(), context())?;
+    assert!(normal.next().await.ok_or("batch")??.complete);
+    normal.close().await?;
+    Ok(())
+}
+#[tokio::test]
+async fn iterative_depth_budgets_pause_and_cancellation_return_no_partial_plan()
+-> Result<(), Box<dyn std::error::Error>> {
+    let root = tempfile::tempdir()?;
+    let source = root.path().join("source");
+    std::fs::create_dir(&source)?;
+    let mut path = source.clone();
+    for _ in 0..200 {
+        path.push("a");
+        std::fs::create_dir(&path)?;
+    }
+    let source_uri = uri(&source)?;
+    let expected = metadata(&source_uri).await?.local_identity.ok_or("identity")?;
+    let plan = plan_tree(
+        Arc::new(LocalBackend),
+        source_uri.clone(),
+        expected,
+        TreeLimits::default(),
+        context(),
+    )
+    .await?;
+    assert_eq!(plan.entries.len(), 201);
+    assert_eq!(plan.steps.len(), 402);
+    for limits in [
+        TreeLimits { entries: 1, ..TreeLimits::default() },
+        TreeLimits { depth: 10, ..TreeLimits::default() },
+        TreeLimits { uri_bytes: 1, ..TreeLimits::default() },
+    ] {
+        assert!(
+            plan_tree(Arc::new(LocalBackend), source_uri.clone(), expected, limits, context())
+                .await
+                .is_err()
+        );
+    }
+    let mut paused = context();
+    let control = Arc::new(CopyPause::default());
+    control.request(true);
+    paused.copy_pause = Some(control.clone());
+    let mut pending = Box::pin(plan_tree(
+        Arc::new(LocalBackend),
+        source_uri.clone(),
+        expected,
+        TreeLimits::default(),
+        paused.clone(),
+    ));
+    std::future::poll_fn(|cx| {
+        assert!(pending.as_mut().poll(cx).is_pending());
+        std::task::Poll::Ready(())
+    })
+    .await;
+    paused.cancellation.cancel();
+    assert!(matches!(pending.await, Err(VfsError::Cancelled)));
+    let mut resumed = context();
+    resumed.copy_pause = Some(control.clone());
+    let mut pending = Box::pin(plan_tree(
+        Arc::new(LocalBackend),
+        source_uri,
+        expected,
+        TreeLimits::default(),
+        resumed,
+    ));
+    std::future::poll_fn(|cx| {
+        assert!(pending.as_mut().poll(cx).is_pending());
+        std::task::Poll::Ready(())
+    })
+    .await;
+    control.request(false);
+    assert_eq!(pending.await?.entries.len(), 201);
+    Ok(())
+}
+#[derive(Clone, Copy)]
+enum Fault {
+    Cycle,
+    Duplicate,
+    Identity,
+    Generation,
+    Eof,
+    Error,
+}
+struct Broken {
+    root: StatxLike,
+    fault: Fault,
+}
+impl VfsBackend for Broken {
+    fn stat(
+        &self,
+        _: &Uri,
+        _: Follow,
+        _: StatSync,
+        _: OpContext,
+    ) -> Pin<Box<dyn Future<Output = Result<StatxLike, VfsError>> + Send>> {
+        let root = self.root.clone();
+        Box::pin(async move { Ok(root) })
+    }
+    fn list(
+        &self,
+        _: &Uri,
+        options: ListOptions,
+        context: OpContext,
+    ) -> Result<DirStream, VfsError> {
+        assert!(options.expected_directory.is_some() && options.include_hidden && options.stat_all);
+        let (sender, receiver) = tokio::sync::mpsc::channel(1);
+        let mut entry = DirEntry::new(
+            EntryId(1),
+            EntryName::new(b"child".to_vec()).map_err(|e| VfsError::InvalidInput(e.to_string()))?,
+            EntryKind::Directory,
+        );
+        entry.local_identity =
+            if matches!(self.fault, Fault::Identity) { None } else { self.root.local_identity };
+        let entries = if matches!(self.fault, Fault::Duplicate) {
+            vec![entry.clone(), entry]
+        } else {
+            vec![entry]
+        };
+        let generation = if matches!(self.fault, Fault::Generation) {
+            DirGeneration(999)
+        } else {
+            context.generation
+        };
+        let value = if matches!(self.fault, Fault::Error) {
+            Err(VfsError::Worker("fixture failure".into()))
+        } else {
+            Ok(DirectoryBatch::new(generation, entries, !matches!(self.fault, Fault::Eof)))
+        };
+        let worker = tokio::spawn(async move {
+            let _ = sender.send(value).await;
+        });
+        Ok(DirStream::new(receiver, context.child(), worker))
+    }
+}
+#[tokio::test]
+async fn cycles_duplicate_names_missing_id_stale_generation_and_missing_eof_fail_closed()
+-> Result<(), Box<dyn std::error::Error>> {
+    let root = tempfile::tempdir()?;
+    let source = uri(root.path())?;
+    let metadata = metadata(&source).await?;
+    let expected = metadata.local_identity.ok_or("identity")?;
+    for fault in [
+        Fault::Cycle,
+        Fault::Duplicate,
+        Fault::Identity,
+        Fault::Generation,
+        Fault::Eof,
+        Fault::Error,
+    ] {
+        let backend = Arc::new(Broken { root: metadata.clone(), fault });
+        assert!(
+            plan_tree(backend, source.clone(), expected, TreeLimits::default(), context())
+                .await
+                .is_err()
+        );
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn local_listing_producer_acknowledges_pause_before_emitting_and_wakes_on_cancel()
+-> Result<(), Box<dyn std::error::Error>> {
+    let root = tempfile::tempdir()?;
+    std::fs::write(root.path().join("file"), b"data")?;
+    let source = uri(root.path())?;
+    for cancel in [false, true] {
+        let mut request = context();
+        let pause = Arc::new(CopyPause::default());
+        pause.request(true);
+        request.copy_pause = Some(pause.clone());
+        let mut observation = pause.subscribe();
+        let mut stream = LocalBackend.list(&source, ListOptions::default(), request.clone())?;
+        while observation.borrow_and_update().status() != hics_fm_vfs::PauseStatus::Paused {
+            tokio::time::timeout(std::time::Duration::from_secs(5), observation.changed())
+                .await??;
+        }
+        let mut next = Box::pin(stream.next());
+        std::future::poll_fn(|cx| {
+            assert!(next.as_mut().poll(cx).is_pending());
+            std::task::Poll::Ready(())
+        })
+        .await;
+        if cancel {
+            request.cancellation.cancel();
+            assert!(matches!(next.await, Some(Err(VfsError::Cancelled))));
+        } else {
+            pause.request(false);
+            let batch = next.await.ok_or("batch")??;
+            assert!(batch.complete);
+            assert_eq!(batch.entries.len(), 1);
+        }
+        tokio::time::timeout(std::time::Duration::from_secs(5), stream.close()).await??;
+    }
+    Ok(())
+}

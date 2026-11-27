@@ -1,0 +1,91 @@
+//! Descriptor-based filesystem space, admitted on the shared blocking pool.
+use hics_fm_core::Uri;
+use hics_fm_vfs::{FilesystemSpace, OpContext, VfsError};
+use std::{
+    ffi::OsStr,
+    fs::OpenOptions,
+    future::Future,
+    mem::MaybeUninit,
+    os::{
+        fd::AsRawFd,
+        unix::{ffi::OsStrExt, fs::OpenOptionsExt},
+    },
+    pin::Pin,
+};
+
+pub(crate) fn query(
+    uri: Uri,
+    context: OpContext,
+) -> Pin<Box<dyn Future<Output = Result<FilesystemSpace, VfsError>> + Send>> {
+    crate::blocking::run(context, move || {
+        // Remove trailing separators so O_NOFOLLOW also protects "link/".
+        let path = uri.local_bytes();
+        let end = path.iter().rposition(|byte| *byte != b'/').map_or(1, |index| index + 1);
+        let directory = OpenOptions::new()
+            .read(true)
+            .custom_flags(libc::O_PATH | libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC)
+            .open(OsStr::from_bytes(&path[..end]))
+            .map_err(|error| VfsError::from_io(error, &uri))?;
+        let mut native = MaybeUninit::<libc::statvfs>::uninit();
+        // SAFETY: directory owns a live descriptor; native points to writable statvfs storage.
+        if unsafe { libc::fstatvfs(directory.as_raw_fd(), native.as_mut_ptr()) } != 0 {
+            return Err(VfsError::from_io(std::io::Error::last_os_error(), &uri));
+        }
+        // SAFETY: fstatvfs initialized the structure on success.
+        let native = unsafe { native.assume_init() };
+        if native.f_frsize == 0 {
+            return Err(VfsError::InvalidInput("filesystem returned zero allocation unit".into()));
+        }
+        if native.f_bavail > native.f_blocks {
+            return Err(VfsError::InvalidInput(
+                "filesystem returned inconsistent space counters".into(),
+            ));
+        }
+        Ok(FilesystemSpace {
+            available_bytes: u128::from(native.f_bavail) * u128::from(native.f_frsize),
+            total_bytes: u128::from(native.f_blocks) * u128::from(native.f_frsize),
+            allocation_unit: native.f_frsize,
+            read_only: native.f_flag & libc::ST_RDONLY != 0,
+            max_name_bytes: (native.f_namemax > 0).then_some(native.f_namemax),
+        })
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use hics_fm_core::DirGeneration;
+
+    #[tokio::test]
+    async fn directory_space_handles_raw_names_and_refuses_leaf_links_and_cancel()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let temp = tempfile::tempdir()?;
+        let path = temp.path().join(OsStr::from_bytes(b"raw-\xff"));
+        std::fs::create_dir(&path)?;
+        let uri = Uri::from_absolute_bytes(path.as_os_str().as_bytes())?;
+        let result = query(uri.clone(), OpContext::new(DirGeneration(1))).await?;
+        assert!(result.allocation_unit > 0);
+        assert!(result.total_bytes > 0);
+        assert!(result.available_bytes <= result.total_bytes);
+        let link = temp.path().join("link");
+        std::os::unix::fs::symlink(&path, &link)?;
+        for path in [link.clone(), link.join("")] {
+            let link_uri = Uri::from_absolute_bytes(path.as_os_str().as_bytes())?;
+            assert!(query(link_uri, OpContext::new(DirGeneration(2))).await.is_err());
+        }
+        let file = temp.path().join("file");
+        std::fs::write(&file, b"data")?;
+        assert!(
+            query(
+                Uri::from_absolute_bytes(file.as_os_str().as_bytes())?,
+                OpContext::new(DirGeneration(3))
+            )
+            .await
+            .is_err()
+        );
+        let context = OpContext::new(DirGeneration(4));
+        context.cancellation.cancel();
+        assert!(matches!(query(uri, context).await, Err(VfsError::Cancelled)));
+        Ok(())
+    }
+}

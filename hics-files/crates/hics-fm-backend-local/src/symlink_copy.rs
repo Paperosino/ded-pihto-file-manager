@@ -1,0 +1,232 @@
+//! Bounded literal link copy via pinned O_PATH source and checked destination parent.
+use hics_fm_core::Uri;
+use hics_fm_vfs::{
+    CopyFileOptions, EntryKind, Follow, OpContext, StatSync, StatxLike, SymlinkCopyOptions,
+    SymlinkCopyReceipt, VfsError,
+};
+use std::{ffi::CString, fs::File, io, os::fd::AsRawFd};
+const MAX_LINK: usize = 64 * 1024;
+fn observed(file: &File, uri: &Uri) -> Result<StatxLike, VfsError> {
+    crate::sys::stat_at(file.as_raw_fd(), b"", Follow::NoFollow, StatSync::Refresh)
+        .map_err(|e| VfsError::from_io(e, uri))
+}
+fn check_source(meta: &StatxLike, options: SymlinkCopyOptions, uri: &Uri) -> Result<(), VfsError> {
+    if meta.kind != EntryKind::Symlink
+        || !meta.local_identity.is_some_and(|id| options.expected_source.matches_observation(id))
+        || options.source_ctime.is_some_and(|t| meta.ctime != Some(t))
+    {
+        return Err(VfsError::SourceChanged { uri: uri.clone() });
+    }
+    Ok(())
+}
+fn read_link(file: &File, uri: &Uri, context: &OpContext) -> Result<Vec<u8>, VfsError> {
+    read_link_limited(file, uri, context, MAX_LINK)
+}
+fn read_link_limited(
+    file: &File,
+    uri: &Uri,
+    context: &OpContext,
+    limit: usize,
+) -> Result<Vec<u8>, VfsError> {
+    if limit == 0 || limit > MAX_LINK {
+        return Err(VfsError::InvalidInput("invalid link-read budget".into()));
+    }
+    let mut bytes = vec![0_u8; limit + 1];
+    loop {
+        context.check()?;
+        // SAFETY: retained symlink fd and a writable bounded buffer; empty path uses this inode.
+        let size = unsafe {
+            libc::readlinkat(file.as_raw_fd(), c"".as_ptr(), bytes.as_mut_ptr().cast(), bytes.len())
+        };
+        if size < 0 {
+            let error = io::Error::last_os_error();
+            if error.kind() == io::ErrorKind::Interrupted {
+                continue;
+            }
+            return Err(VfsError::from_io(error, uri));
+        }
+        let size = usize::try_from(size).map_err(|e| VfsError::InvalidInput(e.to_string()))?;
+        if size == 0 || size > limit {
+            return Err(VfsError::InvalidInput(
+                "symlink text is empty or exceeds 64 KiB budget".into(),
+            ));
+        }
+        bytes.truncate(size);
+        return Ok(bytes);
+    }
+}
+pub(crate) fn copy(
+    from: Uri,
+    to: Uri,
+    options: SymlinkCopyOptions,
+    context: OpContext,
+) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<SymlinkCopyReceipt, VfsError>> + Send>>
+{
+    crate::blocking::run_mutation(context, move |context| {
+        copy_inner(from, to, options, context, || Ok(()))
+    })
+}
+fn copy_inner(
+    from: Uri,
+    to: Uri,
+    options: SymlinkCopyOptions,
+    context: &OpContext,
+    before_create: impl FnOnce() -> Result<(), VfsError>,
+) -> Result<SymlinkCopyReceipt, VfsError> {
+    options.validate()?;
+    context.blocking_copy_step()?;
+    let (source_path, source_name) = crate::namespace::split(&from)?;
+    let (target_path, target_name) = crate::namespace::split(&to)?;
+    let source_parent = crate::namespace::open(source_path, &from)?;
+    let source =
+        crate::namespace::opened(&source_parent, &source_name, libc::O_PATH | libc::O_NOFOLLOW, 0)
+            .map_err(|e| VfsError::from_io(e, &from))?;
+    check_source(&observed(&source, &from)?, options, &from)?;
+    let bytes = read_link(&source, &from, context)?;
+    let text = CString::new(bytes.clone()).map_err(|e| VfsError::InvalidInput(e.to_string()))?;
+    let mut flags = CopyFileOptions::private_data();
+    flags.preserve_xattrs = options.preserve_xattrs;
+    flags.allow_metadata_warnings = options.allow_metadata_warnings;
+    let extra = crate::copy_metadata::Snapshot::read_symlink(&source, &from, flags, context)?;
+    check_source(&observed(&source, &from)?, options, &from)?;
+    let target = crate::namespace::open(target_path, &to)?;
+    let parent = observed(&target, &to)?;
+    if parent.kind != EntryKind::Directory
+        || !parent.local_identity.is_some_and(|id| options.expected_parent.matches_observation(id))
+    {
+        return Err(VfsError::DestinationChanged { uri: to });
+    }
+    let sync_parent = if options.sync_parent {
+        Some(
+            crate::namespace::opened(&target, c".", libc::O_RDONLY | libc::O_DIRECTORY, 0)
+                .map_err(|e| VfsError::from_io(e, &to))?,
+        )
+    } else {
+        None
+    };
+    context.blocking_copy_step()?;
+    check_source(&observed(&source, &from)?, options, &from)?;
+    let current = crate::sys::stat_at(
+        source_parent.as_raw_fd(),
+        source_name.as_bytes(),
+        Follow::NoFollow,
+        StatSync::Refresh,
+    )
+    .map_err(|e| VfsError::from_io(e, &from))?;
+    check_source(&current, options, &from)?;
+    before_create()?;
+    // SAFETY: raw target bytes are NUL-free; destination is one validated component under held fd.
+    if unsafe { libc::symlinkat(text.as_ptr(), target.as_raw_fd(), target_name.as_ptr()) } != 0 {
+        return Err(VfsError::from_io(io::Error::last_os_error(), &to));
+    }
+    // No rollback/delete or false cancellation after this boundary.
+    let finish = || -> Result<SymlinkCopyReceipt, VfsError> {
+        let created =
+            crate::namespace::opened(&target, &target_name, libc::O_PATH | libc::O_NOFOLLOW, 0)
+                .map_err(|e| VfsError::from_io(e, &to))?;
+        let first = observed(&created, &to)?;
+        if first.kind != EntryKind::Symlink {
+            return Err(VfsError::InvalidInput("created symlink type changed".into()));
+        }
+        let identity = first
+            .local_identity
+            .ok_or_else(|| VfsError::InvalidInput("created symlink identity unavailable".into()))?;
+        // Read back BEFORE restoring times so our own read does not alter the preserved atime.
+        if read_link(&created, &to, context)? != bytes {
+            return Err(VfsError::InvalidInput("created symlink text changed".into()));
+        }
+        let warnings = extra.apply_symlink(&created, &to, context)?;
+        if options.atime.is_some() || options.mtime.is_some() {
+            let stamp = |time: Option<hics_fm_vfs::Timestamp>| {
+                time.map_or(libc::timespec { tv_sec: 0, tv_nsec: libc::UTIME_OMIT }, |t| {
+                    libc::timespec { tv_sec: t.sec, tv_nsec: i64::from(t.nsec) }
+                })
+            };
+            let times = [stamp(options.atime), stamp(options.mtime)];
+            // SAFETY: pinned symlink inode, empty path, explicit NOFOLLOW and two initialized times.
+            if unsafe {
+                libc::utimensat(
+                    created.as_raw_fd(),
+                    c"".as_ptr(),
+                    times.as_ptr(),
+                    libc::AT_EMPTY_PATH | libc::AT_SYMLINK_NOFOLLOW,
+                )
+            } != 0
+            {
+                return Err(VfsError::from_io(io::Error::last_os_error(), &to));
+            }
+        }
+        if let Some(parent) = &sync_parent {
+            parent.sync_all().map_err(|e| VfsError::from_io(e, &to))?;
+        }
+        let actual = observed(&created, &to)?;
+        if actual.kind != EntryKind::Symlink
+            || !actual.local_identity.is_some_and(|id| identity.matches_observation(id))
+            || options.atime.is_some_and(|t| actual.atime != Some(t))
+            || options.mtime.is_some_and(|t| actual.mtime != Some(t))
+            || (identity.device_major == options.expected_source.device_major
+                && identity.device_minor == options.expected_source.device_minor
+                && identity.inode == options.expected_source.inode)
+        {
+            return Err(VfsError::InvalidInput(
+                "symlink identity/timestamps changed after publication".into(),
+            ));
+        }
+        Ok(SymlinkCopyReceipt { identity, link_bytes: bytes.len() as u64, warnings })
+    };
+    finish().map_err(|e| VfsError::Published { uri: to, source: io::Error::other(e.to_string()) })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use hics_fm_vfs::VfsBackend;
+    use std::os::unix::{ffi::OsStrExt, fs::symlink};
+    #[tokio::test]
+    async fn literal_copy_keeps_pinned_source_when_last_path_check_is_raced_and_read_budget_never_truncates()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let from = root.path().join("source");
+        let to = root.path().join("copy");
+        let retained = root.path().join("retained");
+        symlink(std::ffi::OsStr::from_bytes(b"../raw-\xff\n"), &from)?;
+        let from_uri = Uri::from_absolute_bytes(from.as_os_str().as_bytes())?;
+        let to_uri = Uri::from_absolute_bytes(to.as_os_str().as_bytes())?;
+        let parent = Uri::from_absolute_bytes(root.path().as_os_str().as_bytes())?;
+        let context = OpContext::new(hics_fm_core::DirGeneration(1));
+        let meta = crate::LocalBackend
+            .stat(&from_uri, Follow::NoFollow, StatSync::Refresh, context.child())
+            .await?;
+        let parent = crate::LocalBackend
+            .stat(&parent, Follow::NoFollow, StatSync::Refresh, context.child())
+            .await?
+            .local_identity
+            .ok_or("parent")?;
+        let options =
+            SymlinkCopyOptions::from_source(&meta, parent, CopyFileOptions::private_data())?;
+        let source_path = from.clone();
+        tokio::task::spawn_blocking(move || {
+            copy_inner(from_uri.clone(), to_uri, options, &context, || {
+                std::fs::rename(&source_path, &retained)
+                    .map_err(|e| VfsError::from_io(e, &from_uri))?;
+                symlink("replacement-referent", &source_path)
+                    .map_err(|e| VfsError::from_io(e, &from_uri))?;
+                Ok(())
+            })
+        })
+        .await??;
+        assert_eq!(std::fs::read_link(&to)?.as_os_str().as_bytes(), b"../raw-\xff\n");
+        assert_eq!(std::fs::read_link(&from)?.as_os_str().as_bytes(), b"replacement-referent");
+        let uri = Uri::from_absolute_bytes(to.as_os_str().as_bytes())?;
+        let (parent, name) = crate::namespace::split(&uri)?;
+        let parent = crate::namespace::open(parent, &uri)?;
+        let file = crate::namespace::opened(&parent, &name, libc::O_PATH | libc::O_NOFOLLOW, 0)?;
+        let scope = OpContext::new(hics_fm_core::DirGeneration(1));
+        assert!(read_link_limited(&file, &uri, &scope, 3).is_err());
+        assert_eq!(
+            read_link_limited(&file, &uri, &scope, b"../raw-\xff\n".len())?,
+            b"../raw-\xff\n"
+        );
+        Ok(())
+    }
+}

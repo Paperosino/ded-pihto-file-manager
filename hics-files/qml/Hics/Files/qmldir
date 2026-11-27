@@ -1,0 +1,13 @@
+singleton Theme 1.0 Theme.qml
+ToolbarButton 1.0 ToolbarButton.qml
+MaterialIcon 1.0 MaterialIcon.qml
+PropertyField 1.0 PropertyField.qml
+PropertiesDialog 1.0 PropertiesDialog.qml
+FileView 1.0 FileView.qml
+FileDelegate 1.0 FileDelegate.qml
+RiskDialog 1.0 RiskDialog.qml
+NewFolderEditor 1.0 NewFolderEditor.qml
+RecoveryDialog 1.0 RecoveryDialog.qml
+CopyDialog 1.0 CopyDialog.qml
+
+CopyReportDialog 1.0 CopyReportDialog.qml

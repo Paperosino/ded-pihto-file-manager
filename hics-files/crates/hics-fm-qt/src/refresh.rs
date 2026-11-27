@@ -1,0 +1,470 @@
+//! Same-directory refresh. Navigation still creates a distinct view generation.
+use super::*;
+
+fn reconcile(
+    old: &[DirEntry],
+    mut incoming: Vec<DirEntry>,
+    mut serial: u64,
+) -> Result<(Vec<DirEntry>, u64), VfsError> {
+    let by_name: BTreeMap<_, _> = old.iter().map(|entry| (entry.name.as_bytes(), entry)).collect();
+    let old_ids: BTreeSet<_> = old.iter().map(|entry| entry.id).collect();
+    if by_name.len() != old.len()
+        || old_ids.len() != old.len()
+        || old.iter().any(|entry| entry.id.0 > serial)
+    {
+        return Err(VfsError::InvalidInput("invalid old refresh snapshot".into()));
+    }
+    let mut seen = BTreeSet::new();
+    let mut old_physical = BTreeMap::<_, Option<&DirEntry>>::new();
+    let mut new_physical = BTreeMap::<_, usize>::new();
+    for entry in old {
+        if let Some(key) = strong_identity(entry) {
+            old_physical
+                .entry(key)
+                .and_modify(|candidate| *candidate = None)
+                .or_insert(Some(entry));
+        }
+    }
+    for entry in &incoming {
+        if !seen.insert(entry.name.as_bytes()) {
+            return Err(VfsError::InvalidInput("duplicate name in refreshed directory".into()));
+        }
+        if let Some(key) = strong_identity(entry) {
+            *new_physical.entry(key).or_default() += 1;
+        }
+    }
+    // Reserve every same-name match first: provisional records may never cause an ID
+    // to be assigned twice when a strong observation of a renamed inode also appears.
+    let retained: Vec<_> = incoming
+        .iter()
+        .map(|entry| {
+            by_name
+                .get(entry.name.as_bytes())
+                .filter(|old| compatible(old, entry))
+                .map(|entry| entry.id)
+        })
+        .collect();
+    let mut reserved: BTreeSet<_> = retained.iter().flatten().copied().collect();
+    drop(seen);
+    for (entry, retained) in incoming.iter_mut().zip(retained) {
+        let renamed = strong_identity(entry).and_then(|key| {
+            let candidate = old_physical.get(&key).copied().flatten()?;
+            if new_physical.get(&key) != Some(&1) {
+                return None;
+            }
+            (candidate.kind == entry.kind && !reserved.contains(&candidate.id))
+                .then_some(candidate.id)
+        });
+        entry.id = match retained.or(renamed) {
+            Some(id) => {
+                reserved.insert(id);
+                id
+            },
+            None => {
+                serial = serial
+                    .checked_add(1)
+                    .ok_or_else(|| VfsError::InvalidInput("view identity exhausted".into()))?;
+                EntryId(serial)
+            },
+        };
+    }
+    Ok((incoming, serial))
+}
+fn strong_identity(entry: &DirEntry) -> Option<hics_fm_vfs::LocalIdentity> {
+    let identity = entry.local_identity?;
+    identity.birth?;
+    identity.mount_id?;
+    Some(identity)
+}
+fn compatible(old: &DirEntry, entry: &DirEntry) -> bool {
+    old.kind == entry.kind
+        && match (old.local_identity, entry.local_identity) {
+            (Some(a), Some(b)) => {
+                a.device_major == b.device_major
+                    && a.device_minor == b.device_minor
+                    && a.inode == b.inode
+                    && !matches!((a.birth,b.birth),(Some(a),Some(b)) if a!=b)
+                    && !matches!((a.mount_id,b.mount_id),(Some(a),Some(b)) if a!=b)
+            },
+            _ => true, // Provisional raw-name matching is not a filesystem capability.
+        }
+}
+fn directory_key(uri: &Uri) -> &[u8] {
+    let bytes = uri.local_bytes();
+    let end = bytes.iter().rposition(|byte| *byte != b'/').map_or(1, |index| index + 1);
+    &bytes[..end]
+}
+impl qobject::FolderModel {
+    pub fn refresh(mut self: Pin<&mut Self>) {
+        if !self.rust().watching && !self.rust().watch_error.to_string().is_empty() {
+            if let Some(uri) = self.rust().uri.clone() {
+                self.as_mut().start_watching(uri);
+            }
+        }
+        self.as_mut().rust_mut().refresh_pending = true;
+        self.flush_refresh();
+    }
+    pub fn refresh_directory(self: Pin<&mut Self>, directory: &QString) {
+        let text = directory.to_string();
+        let parsed = if text.starts_with('/') {
+            Uri::from_absolute_bytes(text.as_bytes())
+        } else {
+            Uri::parse(&text)
+        };
+        let matches = parsed.ok().is_some_and(|target| {
+            self.rust()
+                .uri
+                .as_ref()
+                .is_some_and(|current| directory_key(&target) == directory_key(current))
+        });
+        if matches {
+            self.refresh();
+        }
+    }
+    pub fn flush_refresh(mut self: Pin<&mut Self>) {
+        if !self.rust().refresh_pending
+            || self.rust().uri.is_none()
+            || self.rust().busy
+            || self.rust().sorting
+            || self.rust().creating_directory
+            || self.rust().projecting
+            || self.rust().refreshing
+        {
+            return;
+        }
+        let Some(runtime) = crate::RUNTIME.get() else {
+            return;
+        };
+        let Some(serial) = self.rust().refresh_serial.checked_add(1) else {
+            self.set_error(QString::from("Refresh serial exhausted"));
+            return;
+        };
+        let Some(uri) = self.rust().uri.clone() else {
+            return;
+        };
+        let Some(generation) = self.rust().generation.checked_add(1) else {
+            self.set_error(QString::from("Directory generation exhausted"));
+            return;
+        };
+        self.as_mut().rust_mut().generation = generation;
+        let old = Arc::clone(&self.rust().entries);
+        let old_visible = self.rust().visible.clone();
+        let entry_serial = self.rust().entry_serial;
+        let hidden = self.rust().show_hidden;
+        let sort = EntrySort {
+            field: decode_sort_field(self.rust().sort_field).unwrap_or_default(),
+            descending: self.rust().sort_descending,
+            directories_first: !self.rust().mix_directories,
+        };
+        let context = OpContext::new(DirGeneration(generation));
+        let token = context.cancellation.clone();
+        self.as_mut().rust_mut().refresh_cancellation = token.clone();
+        self.as_mut().rust_mut().refresh_serial = serial;
+        self.as_mut().rust_mut().refresh_pending = false;
+        let qt = self.qt_thread();
+        self.as_mut().set_refreshing(true);
+        runtime.spawn(async move {
+            let result = async {
+                let incoming = collect(&uri, context.child(), sort, true).await?;
+                tokio::task::spawn_blocking(move || {
+                    context.check()?;
+                    let (entries, entry_serial) = reconcile(&old, incoming, entry_serial)?;
+                    let visible: Vec<_> = entries
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, entry)| hidden || !entry.name.is_hidden())
+                        .map(|(i, _)| i)
+                        .collect();
+                    let present: BTreeSet<_> = visible.iter().map(|&i| entries[i].id).collect();
+                    let old_ids: BTreeSet<_> = old_visible.iter().map(|&i| old[i].id).collect();
+                    let removed = old_visible
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, i)| !present.contains(&old[**i].id))
+                        .map(|(row, _)| {
+                            i32::try_from(row)
+                                .map_err(|error| VfsError::InvalidInput(error.to_string()))
+                        })
+                        .collect::<Result<Vec<_>, _>>()?;
+                    let inserted = visible
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, i)| !old_ids.contains(&entries[**i].id))
+                        .map(|(row, &i)| {
+                            Ok(qobject::RowInsertion {
+                                row: i32::try_from(row)
+                                    .map_err(|error| VfsError::InvalidInput(error.to_string()))?,
+                                entry: make_row(&uri, &entries[i])
+                                    .map_err(|error| VfsError::InvalidInput(error.to_string()))?,
+                            })
+                        })
+                        .collect::<Result<Vec<_>, VfsError>>()?;
+                    let old_by_id:BTreeMap<_,_>=old.iter().map(|entry|(entry.id,entry)).collect();
+                    let updates=visible.iter().enumerate().filter(|(_,i)|old_by_id.get(&entries[**i].id).is_some_and(|old|old.name!=entries[**i].name)).map(|(row,&i)| {
+                        Ok(qobject::RowInsertion{row:i32::try_from(row).map_err(|error|VfsError::InvalidInput(error.to_string()))?,entry:make_row(&uri,&entries[i]).map_err(|error|VfsError::InvalidInput(error.to_string()))?})
+                    }).collect::<Result<Vec<_>,VfsError>>()?;
+                    let by_id = visible
+                        .iter()
+                        .enumerate()
+                        .map(|(row, &i)| i32::try_from(row).map(|row| (entries[i].id, row)))
+                        .collect::<Result<BTreeMap<_, _>, _>>()
+                        .map_err(|error| VfsError::InvalidInput(error.to_string()))?;
+                    let order: Vec<_> = visible.iter().map(|&i| entries[i].id.0).collect();
+                    context.check()?;
+                    Ok::<_, VfsError>((
+                        Arc::new(entries),
+                        visible,
+                        present,
+                        removed,
+                        inserted,
+                        updates,
+                        by_id,
+                        order,
+                        entry_serial,
+                    ))
+                })
+                .await
+                .map_err(|error| VfsError::Worker(error.to_string()))?
+            }
+            .await;
+            let _ = qt.queue(move |mut model| {
+                if token.is_cancelled()
+                    || model.rust().generation != generation
+                    || model.rust().refresh_serial != serial
+                {
+                    return;
+                }
+                match result {
+                    Ok((
+                        entries,
+                        visible,
+                        present,
+                        removed,
+                        inserted,
+                        updates,
+                        by_id,
+                        order,
+                        entry_serial,
+                    )) => {
+                        model.as_mut().refresh_about_to_apply();
+                        if token.is_cancelled() || model.rust().generation != generation {
+                            return;
+                        }
+                        if model.rust().rename_target.as_ref().is_some_and(|target| !present.contains(&target.id) || by_id.get(&target.id).and_then(|row|usize::try_from(*row).ok()).and_then(|row|visible.get(row)).and_then(|index|entries.get(*index)).is_none_or(|entry|entry.name!=target.name)) {
+                            model.as_mut().rust_mut().rename_target=None;
+                            model.as_mut().set_creation_error(QString::from("Исходный объект изменился или исчез. Черновик сохранён; отмените ввод и выберите объект заново."));
+                        }
+                        model.as_mut().rust_mut().projecting = true;
+                        let applied = model.as_mut().patch_rows(&removed, &inserted)
+                            && model.as_mut().reorder_rows(&order);
+                        if !applied {
+                            model.as_mut().rust_mut().projecting = false;
+                            // Fail coherently instead of leaving Rust/cache row mappings different.
+                            let uri = model.rust().uri.clone();
+                            if let Some(uri) = uri {
+                                model.as_mut().start_listing(uri);
+                            }
+                            model.as_mut().set_error(QString::from(
+                                "Ошибка согласования модели. Каталог перечитывается.",
+                            ));
+                            return;
+                        }
+                        model.as_mut().rust_mut().entries = entries;
+                        model.as_mut().rust_mut().visible = visible;
+                        model.as_mut().rust_mut().row_by_id = by_id;
+                        model.as_mut().rust_mut().entry_serial = entry_serial;
+                        model.as_mut().rust_mut().selection.reconcile(&present);
+                        let updated=model.as_mut().update_rows(&updates);
+                        model.as_mut().rust_mut().projecting = false;
+                        if !updated {
+                            if let Some(uri)=model.rust().uri.clone() {model.as_mut().start_listing(uri);}
+                            model.as_mut().set_error(QString::from("Ошибка обновления строк. Каталог перечитывается."));return;
+                        }
+                        model.rust().type_ahead_cancellation.cancel();
+                        model.as_mut().rust_mut().type_ahead_pending = None;
+                        if *model.type_ahead_searching() {
+                            model.as_mut().set_type_ahead_error(QString::from(
+                                "Список обновлён; F3 повторит поиск.",
+                            ));
+                        }
+                        if model.rust().type_ahead_identity.is_some_and(|id| !present.contains(&id) || updates.iter().any(|update|update.entry.id==id.0))
+                        {
+                            model.as_mut().rust_mut().type_ahead_identity = None;
+                            model.as_mut().set_type_ahead_match(QString::default());
+                            model.as_mut().set_type_ahead_error(QString::from(
+                                "Результат изменился; F3 повторит поиск.",
+                            ));
+                        }
+                        let count = i32::try_from(model.rust().selection.len()).unwrap_or(i32::MAX);
+                        model.as_mut().set_selected_count(count);
+                        model.as_mut().set_error(QString::default());
+                        model.as_mut().refresh_applied();
+                        if let Some((parent, name, _)) =
+                            model.as_mut().rust_mut().pending_created.take_if(|(_, _, after)| generation > *after)
+                        {
+                            if model.rust().uri.as_ref() == Some(&parent) {
+                                let row = model
+                                    .rust()
+                                    .visible
+                                    .iter()
+                                    .position(|&i| model.rust().entries[i].name == name)
+                                    .and_then(|row| i32::try_from(row).ok());
+                                if let Some(row) = row {
+                                    model.as_mut().select_row(row, 0);
+                                    if model.rust().generation == generation {
+                                        model.as_mut().directory_created(row);
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    Err(error) => model.as_mut().set_error(QString::from(&format!(
+                        "Не удалось обновить каталог; показан предыдущий снимок: {error}"
+                    ))),
+                }
+                if token.is_cancelled() || model.rust().generation!=generation {return;}
+                let pending=model.as_mut().rust_mut().pending_navigation.take();
+                if let Some(uri)=pending {model.start_listing(uri);return;}
+                model.as_mut().set_refreshing(false);
+                // Destination pickers need the same coalesced drain without a FileView host.
+                model.flush_refresh();
+            });
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn entry(id: u64, name: &[u8], inode: Option<u64>) -> Result<DirEntry, VfsError> {
+        let mut entry = DirEntry::new(
+            EntryId(id),
+            EntryName::new(name.to_vec())
+                .map_err(|error| VfsError::InvalidInput(error.to_string()))?,
+            EntryKind::File,
+        );
+        entry.local_identity = inode.map(|inode| hics_fm_vfs::LocalIdentity {
+            device_major: 1,
+            device_minor: 2,
+            inode,
+            mount_id: Some(3),
+            birth: Some((4, 5)),
+        });
+        Ok(entry)
+    }
+    #[test]
+    fn refresh_keeps_raw_identity_and_allocates_new_ids_for_replacement_and_new_names()
+    -> Result<(), VfsError> {
+        let old = vec![
+            entry(1, b"raw-\xff", Some(10))?,
+            entry(2, b"deleted", Some(11))?,
+            entry(3, b"replaced", Some(12))?,
+        ];
+        let (new, serial) = reconcile(
+            &old,
+            vec![
+                entry(90, b"new", Some(13))?,
+                entry(91, b"raw-\xff", Some(10))?,
+                entry(92, b"replaced", Some(14))?,
+            ],
+            7,
+        )?;
+        assert_eq!(new.iter().map(|e| e.id.0).collect::<Vec<_>>(), vec![8, 1, 9]);
+        assert_eq!(serial, 9);
+        let mut selection = Selection::default();
+        selection.toggle(EntryId(1));
+        selection.toggle(EntryId(3));
+        selection.reconcile(&new.iter().map(|entry| entry.id).collect());
+        assert_eq!(selection.ids().collect::<Vec<_>>(), vec![EntryId(1)]);
+        Ok(())
+    }
+    #[test]
+    fn refresh_identity_strengthening_and_directory_hints_are_lossless()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let old = vec![entry(1, b"same", Some(3))?];
+        let mut weak = entry(9, b"same", Some(3))?;
+        if let Some(id) = weak.local_identity.as_mut() {
+            id.birth = None;
+            id.mount_id = None;
+        }
+        assert_eq!(reconcile(&old, vec![weak], 1)?.0[0].id, EntryId(1));
+        let mut replaced = entry(9, b"same", Some(3))?;
+        if let Some(id) = replaced.local_identity.as_mut() {
+            id.birth = Some((6, 7));
+        }
+        assert_ne!(reconcile(&old, vec![replaced], 1)?.0[0].id, EntryId(1));
+        assert_eq!(
+            directory_key(&Uri::from_absolute_bytes(b"/raw-\xff/")?),
+            directory_key(&Uri::from_absolute_bytes(b"/raw-\xff")?)
+        );
+        assert_eq!(directory_key(&Uri::from_absolute_bytes(b"///")?), b"/");
+        assert_ne!(
+            directory_key(&Uri::from_absolute_bytes(b"/a")?),
+            directory_key(&Uri::from_absolute_bytes(b"/ab")?)
+        );
+        Ok(())
+    }
+    #[test]
+    fn refresh_provisional_names_duplicate_rejection_and_counter_exhaustion_are_explicit()
+    -> Result<(), VfsError> {
+        let old = vec![entry(1, b"same", None)?];
+        assert_eq!(reconcile(&old, vec![entry(2, b"same", Some(3))?], 1)?.0[0].id, EntryId(1));
+        assert!(
+            reconcile(&old, vec![entry(2, b"same", None)?, entry(3, b"same", None)?], 1).is_err()
+        );
+        assert!(reconcile(&old, vec![entry(2, b"new", None)?], u64::MAX).is_err());
+        assert!(reconcile(&old, Vec::new(), 0).is_err());
+        Ok(())
+    }
+    #[test]
+    fn strong_unique_physical_renames_keep_ids_including_swaps_and_raw_names()
+    -> Result<(), VfsError> {
+        let old = vec![entry(1, b"a", Some(10))?, entry(2, b"b", Some(11))?];
+        let (new, serial) =
+            reconcile(&old, vec![entry(9, b"b", Some(10))?, entry(8, b"a", Some(11))?], 2)?;
+        assert_eq!(
+            new.iter().map(|entry| entry.id).collect::<Vec<_>>(),
+            vec![EntryId(1), EntryId(2)]
+        );
+        assert_eq!(serial, 2);
+        let (raw, serial) = reconcile(
+            &old,
+            vec![entry(9, b"raw-\xff\n", Some(10))?, entry(8, b"b", Some(11))?],
+            2,
+        )?;
+        assert_eq!(raw[0].id, EntryId(1));
+        assert_eq!(serial, 2);
+        let mut selection = Selection::default();
+        selection.toggle(EntryId(1));
+        selection.reconcile(&raw.iter().map(|entry| entry.id).collect());
+        assert_eq!(selection.ids().collect::<Vec<_>>(), vec![EntryId(1)]);
+        Ok(())
+    }
+    #[test]
+    fn ambiguous_or_incomplete_rename_identity_never_duplicates_or_steals_ids()
+    -> Result<(), VfsError> {
+        let old = vec![entry(1, b"a", Some(10))?];
+        let (provisional, _) =
+            reconcile(&old, vec![entry(8, b"a", None)?, entry(9, b"renamed", Some(10))?], 1)?;
+        assert_eq!(provisional[0].id, EntryId(1));
+        assert_ne!(provisional[1].id, EntryId(1));
+        let mut weak = entry(1, b"a", Some(10))?;
+        if let Some(identity) = weak.local_identity.as_mut() {
+            identity.birth = None;
+        }
+        assert_ne!(reconcile(&[weak], vec![entry(9, b"b", Some(10))?], 1)?.0[0].id, EntryId(1));
+        let links = vec![entry(1, b"a", Some(10))?, entry(2, b"link", Some(10))?];
+        let (new, _) =
+            reconcile(&links, vec![entry(9, b"b", Some(10))?, entry(8, b"link", Some(10))?], 2)?;
+        assert_ne!(new[0].id, EntryId(1));
+        assert_eq!(new[1].id, EntryId(2));
+        let mut wrong_birth = entry(9, b"renamed", Some(10))?;
+        if let Some(identity) = wrong_birth.local_identity.as_mut() {
+            identity.birth = Some((99, 0));
+        }
+        assert_ne!(reconcile(&old, vec![wrong_birth], 1)?.0[0].id, EntryId(1));
+        let duplicate = vec![entry(1, b"a", Some(10))?, entry(1, b"b", Some(11))?];
+        assert!(reconcile(&duplicate, vec![], 1).is_err());
+        Ok(())
+    }
+}

@@ -1,0 +1,17 @@
+[package]
+name = "hics-fm-backend-local"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+[dependencies]
+hics-fm-core.workspace = true
+hics-fm-vfs.workspace = true
+libc.workspace = true
+tokio.workspace = true
+[build-dependencies]
+pkg-config = "=0.3.32"
+[dev-dependencies]
+tempfile.workspace = true
+[lints]
+workspace = true

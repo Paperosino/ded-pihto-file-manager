@@ -1,0 +1,833 @@
+use hics_fm_core::Uri;
+use serde::{Deserialize, Serialize};
+use std::{
+    collections::BTreeMap,
+    ffi::CString,
+    fs::{File, OpenOptions},
+    io::{Read, Seek, SeekFrom, Write},
+    os::{
+        fd::{AsRawFd, FromRawFd},
+        unix::{
+            ffi::OsStrExt,
+            fs::{MetadataExt, OpenOptionsExt},
+        },
+    },
+    path::Path,
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+/// Globally unique operation identity, using canonical ULID serialization.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
+pub struct OpId(pub ulid::Ulid);
+impl TryFrom<String> for OpId {
+    type Error = ulid::DecodeError;
+    fn try_from(value: String) -> Result<Self, Self::Error> {
+        ulid::Ulid::from_string(&value).map(Self)
+    }
+}
+impl From<OpId> for String {
+    fn from(value: OpId) -> Self {
+        value.0.to_string()
+    }
+}
+impl std::fmt::Display for OpId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.0.fmt(f)
+    }
+}
+/// Observed filesystem identity, not by itself proof of ownership or permission to undo.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub struct ObjectIdentity {
+    /// Device major number.
+    pub device_major: u32,
+    /// Device minor number.
+    pub device_minor: u32,
+    /// Inode number, which can be reused after deletion.
+    pub inode: u64,
+    /// Optional birth timestamp (seconds, nanoseconds) strengthens reconciliation.
+    pub birth: Option<(i64, u32)>,
+}
+impl From<hics_fm_vfs::LocalIdentity> for ObjectIdentity {
+    fn from(value: hics_fm_vfs::LocalIdentity) -> Self {
+        Self {
+            device_major: value.device_major,
+            device_minor: value.device_minor,
+            inode: value.inode,
+            birth: value.birth,
+        }
+    }
+}
+impl OpId {
+    /// Create an ID using UTC milliseconds and OS randomness. Not a monotonic clock.
+    pub fn new() -> Result<Self, JournalError> {
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).map_err(|_| JournalError::Clock)?;
+        let millis = u64::try_from(now.as_millis()).map_err(|_| JournalError::Clock)?;
+        if millis >= (1_u64 << 48) {
+            return Err(JournalError::Clock);
+        }
+        let mut random = [0; 16];
+        getrandom::fill(&mut random).map_err(|error| JournalError::Entropy(error.to_string()))?;
+        Ok(Self(ulid::Ulid::from_parts(millis, u128::from_be_bytes(random))))
+    }
+}
+/// Currently supported mutation intents. More kinds require explicit recovery policy.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MutationKind {
+    /// Copy literal symbolic-link bytes without following the referent.
+    CopySymlink,
+    /// Apply final directory metadata after child population.
+    DirectoryMetadata,
+    /// Add a regular-file inode name with no replacement.
+    Hardlink,
+    /// Creation of one directory.
+    Mkdir,
+    /// Atomic no-clobber rename.
+    Rename,
+    /// Atomic publication of one complete regular-file copy.
+    #[serde(rename = "copy")]
+    CopyFile,
+}
+/// Version-one journal event payload.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "k")]
+pub enum EventKind {
+    /// Durable intent, written before a filesystem mutation.
+    #[serde(rename = "op.begin")]
+    Begin {
+        /// Literal symbolic-link copy intent; absent for all other kinds.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        symlink: Option<Box<crate::SymlinkCopyPolicy>>,
+        /// Existing-directory finalization intent, required for directory_metadata records.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        directory_metadata: Option<Box<crate::DirectoryMetadataPolicy>>,
+        /// Checked hard-link intent; required only for hardlink records.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        hardlink: Option<crate::HardlinkPolicy>,
+        /// Checked mkdir intent, absent for legacy mkdir and other operations.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        mkdir: Option<crate::MkdirPolicy>,
+        /// Explicit copy policy; absent for mkdir/rename and historical records.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        copy: Option<crate::CopyPolicy>,
+        /// Source identity observed before rename/copy; absent for mkdir and legacy records.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        observed: Option<ObjectIdentity>,
+        /// Mutation category.
+        kind: MutationKind,
+        /// Exact canonical source URI for rename/copy, absent for mkdir.
+        source: Option<String>,
+        /// Exact canonical destination URI.
+        target: String,
+    },
+    /// One successful step. Flushed by the next operation boundary.
+    #[serde(rename = "step.done")]
+    StepDone {
+        /// Target identity observed after mutation; absent if observation failed or legacy.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        observed: Option<ObjectIdentity>,
+        /// Step sequence number within the operation.
+        step: u64,
+        /// Created object, if any; URI preserves raw filename bytes.
+        created: Option<String>,
+        /// Temporary object, if any; this is not permission to delete it.
+        tmp: Option<String>,
+    },
+    /// Successful operation boundary.
+    #[serde(rename = "op.commit")]
+    Commit {
+        /// Nonfatal metadata losses, absent for historical records or full preservation.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        warnings: Option<crate::MetadataWarnings>,
+        /// Completed item count.
+        items: u64,
+        /// Completed byte count.
+        bytes: u64,
+    },
+    /// Explicit human review of an uncertain outcome. Does not claim success,
+    /// rollback or ownership and must not be offered as a verified undo entry.
+    #[serde(rename = "op.reviewed")]
+    Reviewed,
+    /// Failed/cancelled operation boundary, not proof that side effects were rolled back.
+    #[serde(rename = "op.abort")]
+    Abort {
+        /// Diagnostic reason without secrets.
+        reason: String,
+    },
+}
+/// One readable JSONL record. Unknown versions are rejected before any append.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub struct Event {
+    /// Schema version, currently one.
+    pub v: u32,
+    /// Operation identity.
+    pub op: OpId,
+    /// RFC3339 UTC timestamp with milliseconds.
+    pub ts: String,
+    /// Typed event payload.
+    #[serde(flatten)]
+    pub kind: EventKind,
+}
+impl Event {
+    /// Construct a current-version record, using wall time for diagnostics only.
+    pub fn new(op: OpId, kind: EventKind) -> Result<Self, JournalError> {
+        Ok(Self { v: 1, op, ts: timestamp()?, kind })
+    }
+}
+/// Persisted operation status, reconstructed without touching user files.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum State {
+    /// Begin without a terminal event; requires reconciliation, not automatic undo.
+    Pending,
+    /// Successful terminal event.
+    Committed,
+    /// Aborted terminal event; side effects may need reconciliation.
+    Aborted,
+    /// Outcome was explicitly reviewed, without claiming a reversible successful operation.
+    Reviewed,
+}
+/// Hard resource ceilings. Retention/segment rotation is a separate future layer.
+#[derive(Clone, Copy, Debug)]
+pub struct Limits {
+    /// Maximum on-disk segment size.
+    pub bytes: usize,
+    /// Maximum single JSONL record size including newline.
+    pub record_bytes: usize,
+    /// Maximum events retained in memory.
+    pub events: usize,
+    /// Maximum operation IDs retained in one segment.
+    pub operations: usize,
+}
+impl Default for Limits {
+    fn default() -> Self {
+        Self { bytes: 64 * 1024 * 1024, record_bytes: 64 * 1024, events: 100_000, operations: 500 }
+    }
+}
+/// Journal failure. Failure to record a boundary must prevent starting a new mutation.
+#[derive(Debug, thiserror::Error)]
+pub enum JournalError {
+    /// Native open/read/write/lock/fsync failure, preserving errno.
+    #[error("journal I/O: {0}")]
+    Io(#[from] std::io::Error),
+    /// Invalid or unsupported record; its byte offset is supplied.
+    #[error("invalid journal record at offset {0}")]
+    Corrupt(usize),
+    /// Invalid event transition or URI.
+    #[error("invalid journal event: {0}")]
+    Invalid(&'static str),
+    /// Limits exhausted; do not silently discard undo history.
+    #[error("journal capacity reached; segment rotation required")]
+    Capacity,
+    /// Truncated last record must be preserved/reconciled before appending.
+    #[error("journal has an incomplete tail; recovery required")]
+    TornTail,
+    /// A write/fsync failed; no more appends are safe on this instance.
+    #[error("journal writer is poisoned; reopen and reconcile")]
+    Poisoned,
+    /// Inspection descriptors cannot append or acknowledge records.
+    #[error("journal snapshot is read-only")]
+    ReadOnly,
+    /// A shared, non-regular or accessible-to-others file was rejected.
+    #[error("journal must be an owner-only regular file with one link")]
+    UnsafeFile,
+    /// Wall time is outside the supported UTC range.
+    #[error("unsupported wall clock")]
+    Clock,
+    /// The OS random source failed.
+    #[error("operation ID entropy: {0}")]
+    Entropy(String),
+}
+/// Exclusive bounded JSONL writer. Opening/replay never removes or alters user files.
+///
+/// A torn final line remains byte-for-byte intact. Append is blocked until a future
+/// recovery/segment-rotation layer reconciles it. Drop releases the flock.
+pub struct Journal {
+    file: File,
+    limits: Limits,
+    bytes: usize,
+    events: Vec<Event>,
+    states: BTreeMap<OpId, State>,
+    last_steps: BTreeMap<OpId, u64>,
+    tail_offset: Option<usize>,
+    poisoned: bool,
+    read_only: bool,
+    reservations: BTreeMap<OpId, (usize, usize)>,
+}
+impl Journal {
+    /// Open an existing parent directory and an owner-only, no-follow journal file.
+    /// Takes an exclusive nonblocking advisory lock for this descriptor's lifetime.
+    pub fn open(path: &Path, limits: Limits) -> Result<Self, JournalError> {
+        Self::open_mode(path, limits, true, true)
+    }
+    /// Open an existing journal without creating a missing file or parent.
+    /// Retains exclusive lock/ownership checks; inspection never appends implicitly.
+    pub fn open_existing(path: &Path, limits: Limits) -> Result<Self, JournalError> {
+        Self::open_mode(path, limits, false, true)
+    }
+    pub(crate) fn open_snapshot(path: &Path, limits: Limits) -> Result<Self, JournalError> {
+        Self::open_mode(path, limits, false, false)
+    }
+    fn open_mode(
+        path: &Path,
+        limits: Limits,
+        create: bool,
+        write_access: bool,
+    ) -> Result<Self, JournalError> {
+        if !path.is_absolute()
+            || limits.record_bytes == 0
+            || limits.record_bytes > limits.bytes
+            || limits.bytes > 64 * 1024 * 1024
+            || limits.events == 0
+            || limits.events > 100_000
+            || limits.operations == 0
+            || limits.operations > 500
+        {
+            return Err(JournalError::Invalid("invalid absolute path or limits"));
+        }
+        let parent = path.parent().ok_or(JournalError::Invalid("missing parent"))?;
+        let name = path.file_name().ok_or(JournalError::Invalid("missing file name"))?;
+        let name = CString::new(name.as_bytes())
+            .map_err(|_| JournalError::Invalid("invalid file name"))?;
+        let directory = OpenOptions::new()
+            .read(true)
+            .custom_flags(libc::O_DIRECTORY | libc::O_CLOEXEC | libc::O_NOFOLLOW)
+            .open(parent)?;
+        // SAFETY: geteuid is a side-effect-free process identity query.
+        let owner = unsafe { libc::geteuid() };
+        let directory_meta = directory.metadata()?;
+        if directory_meta.uid() != owner || directory_meta.mode() & 0o022 != 0 {
+            return Err(JournalError::UnsafeFile);
+        }
+        let flags = libc::O_NOCTTY
+            | libc::O_CLOEXEC
+            | libc::O_NOFOLLOW
+            | libc::O_NONBLOCK
+            | if write_access { libc::O_RDWR | libc::O_APPEND } else { libc::O_RDONLY };
+        // SAFETY: directory is live; name is NUL-terminated. Successful descriptor
+        // ownership is transferred exactly once to File below.
+        let mut fd = if create {
+            // SAFETY: live parent/name; O_EXCL prevents opening an existing target here.
+            unsafe {
+                libc::openat(
+                    directory.as_raw_fd(),
+                    name.as_ptr(),
+                    flags | libc::O_CREAT | libc::O_EXCL,
+                    0o600,
+                )
+            }
+        } else {
+            // SAFETY: live parent/name; no O_CREAT and no symlink following.
+            unsafe { libc::openat(directory.as_raw_fd(), name.as_ptr(), flags) }
+        };
+        if create && fd < 0 && std::io::Error::last_os_error().raw_os_error() == Some(libc::EEXIST)
+        {
+            // SAFETY: same live directory/name; no creation and no symlink following.
+            fd = unsafe { libc::openat(directory.as_raw_fd(), name.as_ptr(), flags) };
+        }
+        if fd < 0 {
+            return Err(std::io::Error::last_os_error().into());
+        }
+        // SAFETY: fd was successfully opened above and has no other Rust owner.
+        let mut file = unsafe { File::from_raw_fd(fd) };
+        let meta = file.metadata()?;
+        if !meta.is_file() || meta.nlink() != 1 || meta.uid() != owner || meta.mode() & 0o077 != 0 {
+            return Err(JournalError::UnsafeFile);
+        }
+        // SAFETY: file owns a live descriptor. Nonblocking lock does not wait on another process.
+        if unsafe {
+            libc::flock(
+                file.as_raw_fd(),
+                (if write_access { libc::LOCK_EX } else { libc::LOCK_SH }) | libc::LOCK_NB,
+            )
+        } != 0
+        {
+            return Err(std::io::Error::last_os_error().into());
+        }
+        // Also sync on reopen: a prior creation may have failed its directory sync.
+        if write_access {
+            directory.sync_all()?;
+        }
+        file.seek(SeekFrom::Start(0))?;
+        let mut bytes = Vec::new();
+        (&mut file)
+            .take(u64::try_from(limits.bytes).map_err(|_| JournalError::Capacity)? + 1)
+            .read_to_end(&mut bytes)?;
+        if bytes.len() > limits.bytes {
+            return Err(JournalError::Capacity);
+        }
+        let mut journal = Self {
+            file,
+            limits,
+            bytes: bytes.len(),
+            events: Vec::new(),
+            states: BTreeMap::new(),
+            last_steps: BTreeMap::new(),
+            tail_offset: None,
+            poisoned: false,
+            read_only: !write_access,
+            reservations: BTreeMap::new(),
+        };
+        let mut offset = 0;
+        for line in bytes.split_inclusive(|&byte| byte == b'\n') {
+            if line.len() > limits.record_bytes {
+                return Err(JournalError::Capacity);
+            }
+            if !line.ends_with(b"\n") {
+                journal.tail_offset = Some(offset);
+                break;
+            }
+            let event: Event =
+                serde_json::from_slice(line).map_err(|_| JournalError::Corrupt(offset))?;
+            journal.validate(&event).map_err(|error| match error {
+                JournalError::Capacity => JournalError::Capacity,
+                _ => JournalError::Corrupt(offset),
+            })?;
+            journal.accept(event);
+            offset += line.len();
+        }
+        Ok(journal)
+    }
+    /// Valid preceding events, in original order.
+    pub fn events(&self) -> &[Event] {
+        &self.events
+    }
+    /// Status for an operation seen in this segment.
+    pub fn state(&self, id: OpId) -> Option<State> {
+        self.states.get(&id).copied()
+    }
+    /// Byte offset of the preserved unterminated final line, if any.
+    pub fn tail_offset(&self) -> Option<usize> {
+        self.tail_offset
+    }
+    /// Operation IDs requiring reconciliation; abort with completed steps is also uncertain.
+    pub fn unresolved(&self) -> impl Iterator<Item = OpId> + '_ {
+        self.states.iter().filter_map(|(id, state)| {
+            (*state == State::Pending
+                || (*state == State::Aborted && self.last_steps.contains_key(id)))
+            .then_some(*id)
+        })
+    }
+    /// Reserve terminal-event capacity before mutation. The writer protects this budget
+    /// from all other appends until commit/abort. This is not a retention policy.
+    pub fn reserve(&mut self, op: OpId, events: usize, bytes: usize) -> Result<(), JournalError> {
+        self.writable()?;
+        if self.states.contains_key(&op) || self.reservations.contains_key(&op) || events < 2 {
+            return Err(JournalError::Invalid("invalid reservation"));
+        }
+        self.space(op, events, bytes, true)?;
+        self.reservations.insert(op, (events, bytes));
+        Ok(())
+    }
+    /// Release unused admission only when no operation is pending.
+    pub fn release_reservation(&mut self, op: OpId) {
+        if self.state(op) != Some(State::Pending) {
+            self.reservations.remove(&op);
+        }
+    }
+    /// Flush a pending recovery boundary without claiming commit or rollback.
+    pub fn sync_for_recovery(&mut self) -> Result<(), JournalError> {
+        self.writable()?;
+        if let Err(error) = self.file.sync_all() {
+            self.poisoned = true;
+            return Err(error.into());
+        }
+        Ok(())
+    }
+    fn writable(&self) -> Result<(), JournalError> {
+        if self.read_only {
+            return Err(JournalError::ReadOnly);
+        }
+        if self.poisoned {
+            return Err(JournalError::Poisoned);
+        }
+        if self.tail_offset.is_some() {
+            return Err(JournalError::TornTail);
+        }
+        Ok(())
+    }
+    fn space(
+        &self,
+        own: OpId,
+        events: usize,
+        bytes: usize,
+        new_op: bool,
+    ) -> Result<(), JournalError> {
+        let (mut event_total, mut byte_total, mut op_total) =
+            (self.events.len(), self.bytes, self.states.len());
+        for (id, (reserved_events, reserved_bytes)) in &self.reservations {
+            if *id == own {
+                continue;
+            }
+            event_total =
+                event_total.checked_add(*reserved_events).ok_or(JournalError::Capacity)?;
+            byte_total = byte_total.checked_add(*reserved_bytes).ok_or(JournalError::Capacity)?;
+            if !self.states.contains_key(id) {
+                op_total += 1;
+            }
+        }
+        if event_total.checked_add(events).is_none_or(|n| n > self.limits.events)
+            || byte_total.checked_add(bytes).is_none_or(|n| n > self.limits.bytes)
+            || op_total + usize::from(new_op) > self.limits.operations
+        {
+            return Err(JournalError::Capacity);
+        }
+        Ok(())
+    }
+    /// Append a checked event. Begin/commit/abort sync all prior writes before returning.
+    /// StepDone writes are intentionally synced by the next boundary, not per step.
+    pub fn append(&mut self, event: Event) -> Result<(), JournalError> {
+        self.writable()?;
+        self.validate(&event)?;
+        let mut bytes =
+            serde_json::to_vec(&event).map_err(|_| JournalError::Invalid("serialization"))?;
+        bytes.push(b'\n');
+        if bytes.len() > self.limits.record_bytes {
+            return Err(JournalError::Capacity);
+        }
+        if self
+            .reservations
+            .get(&event.op)
+            .is_some_and(|(events, size)| *events < 1 || *size < bytes.len())
+        {
+            return Err(JournalError::Capacity);
+        }
+        self.space(event.op, 1, bytes.len(), matches!(event.kind, EventKind::Begin { .. }))?;
+        let boundary = !matches!(event.kind, EventKind::StepDone { .. });
+        if let Err(error) = self
+            .file
+            .write_all(&bytes)
+            .and_then(|()| if boundary { self.file.sync_all() } else { Ok(()) })
+        {
+            self.poisoned = true;
+            return Err(error.into());
+        }
+        self.bytes += bytes.len();
+        if let Some((events, size)) = self.reservations.get_mut(&event.op) {
+            *events -= 1;
+            *size -= bytes.len();
+        }
+        if matches!(
+            event.kind,
+            EventKind::Commit { .. } | EventKind::Abort { .. } | EventKind::Reviewed
+        ) {
+            self.reservations.remove(&event.op);
+        }
+        self.accept(event);
+        Ok(())
+    }
+    fn validate(&self, event: &Event) -> Result<(), JournalError> {
+        let text_fields = match &event.kind {
+            EventKind::Begin { source, target, .. } => {
+                [event.ts.as_str(), source.as_deref().unwrap_or(""), target.as_str()]
+            },
+            EventKind::StepDone { created, tmp, .. } => {
+                [event.ts.as_str(), created.as_deref().unwrap_or(""), tmp.as_deref().unwrap_or("")]
+            },
+            EventKind::Abort { reason } => [event.ts.as_str(), reason.as_str(), ""],
+            EventKind::Commit { .. } | EventKind::Reviewed => [event.ts.as_str(), "", ""],
+        };
+        if text_fields
+            .into_iter()
+            .try_fold(0_usize, |sum, text| sum.checked_add(text.len()))
+            .is_none_or(|bytes| bytes > self.limits.record_bytes)
+        {
+            return Err(JournalError::Capacity);
+        }
+        if event.v != 1 || event.op.0.is_nil() {
+            return Err(JournalError::Invalid("unknown version or nil ID"));
+        }
+        if self.events.len() >= self.limits.events {
+            return Err(JournalError::Capacity);
+        }
+        let uri = |text: &str| {
+            Uri::parse(text).map(|_| ()).map_err(|_| JournalError::Invalid("invalid local URI"))
+        };
+        match &event.kind {
+            EventKind::Begin {
+                kind,
+                source,
+                target,
+                copy,
+                mkdir,
+                hardlink,
+                observed,
+                directory_metadata,
+                symlink,
+            } => {
+                if self.states.contains_key(&event.op) {
+                    return Err(JournalError::Invalid("duplicate begin"));
+                }
+                if self.states.len() >= self.limits.operations {
+                    return Err(JournalError::Capacity);
+                }
+                if (*kind != MutationKind::Mkdir) != source.is_some() {
+                    return Err(JournalError::Invalid("source/kind mismatch"));
+                }
+                if (*kind == MutationKind::CopyFile) != copy.is_some() {
+                    return Err(JournalError::Invalid("copy policy/kind mismatch"));
+                }
+                if (*kind == MutationKind::CopySymlink) != symlink.is_some() {
+                    return Err(JournalError::Invalid("symlink policy/kind mismatch"));
+                }
+                if let Some(policy) = symlink {
+                    if !policy.valid()
+                        || observed.is_none()
+                        || observed
+                            .is_some_and(|id| id.birth.is_some_and(|(_, ns)| ns >= 1_000_000_000))
+                    {
+                        return Err(JournalError::Invalid(
+                            "invalid symlink metadata/source policy",
+                        ));
+                    }
+                }
+                if (*kind == MutationKind::DirectoryMetadata) != directory_metadata.is_some() {
+                    return Err(JournalError::Invalid("directory metadata policy/kind mismatch"));
+                }
+                if let Some(policy) = directory_metadata {
+                    if !policy.valid()
+                        || observed.is_none()
+                        || observed
+                            .is_some_and(|id| id.birth.is_some_and(|(_, ns)| ns >= 1_000_000_000))
+                    {
+                        return Err(JournalError::Invalid(
+                            "invalid directory metadata policy/source observation",
+                        ));
+                    }
+                }
+                if (*kind == MutationKind::Hardlink) != hardlink.is_some() {
+                    return Err(JournalError::Invalid("hardlink policy/kind mismatch"));
+                }
+                if let Some(policy) = hardlink {
+                    if observed.is_none()
+                        || !policy.strict_durability
+                        || policy
+                            .expected_parent
+                            .birth
+                            .is_some_and(|(_, nsec)| nsec >= 1_000_000_000)
+                        || observed.is_some_and(|id| {
+                            id.birth.is_some_and(|(_, nsec)| nsec >= 1_000_000_000)
+                        })
+                    {
+                        return Err(JournalError::Invalid(
+                            "invalid hardlink identity/durability policy",
+                        ));
+                    }
+                }
+                if let Some(policy) = mkdir {
+                    if *kind != MutationKind::Mkdir
+                        || policy.mode & !0o777 != 0
+                        || !policy.strict_durability
+                        || policy
+                            .expected_parent
+                            .birth
+                            .is_some_and(|(_, nsec)| nsec >= 1_000_000_000)
+                    {
+                        return Err(JournalError::Invalid(
+                            "mkdir policy/kind mismatch or invalid policy",
+                        ));
+                    }
+                }
+                if let Some(source) = source {
+                    uri(source)?;
+                }
+                uri(target)?;
+            },
+            EventKind::Reviewed => {
+                if !self.unresolved().any(|id| id == event.op) {
+                    return Err(JournalError::Invalid(
+                        "only unresolved operations can be reviewed",
+                    ));
+                }
+            },
+            kind => {
+                if self.state(event.op) != Some(State::Pending) {
+                    return Err(JournalError::Invalid("event outside pending operation"));
+                }
+                if let EventKind::Commit { warnings: Some(warnings), .. } = kind {
+                    let policy = self.events.iter().find_map(|previous| {
+                        if previous.op == event.op {
+                            if let EventKind::Begin { copy, directory_metadata, symlink, .. } =
+                                &previous.kind
+                            {
+                                return Some(
+                                    copy.is_some_and(|policy| {
+                                        policy.allow_metadata_warnings && policy.preserve_xattrs
+                                    }) || directory_metadata.as_ref().is_some_and(|policy| {
+                                        policy.allow_metadata_warnings && policy.preserve_xattrs
+                                    }) || symlink.as_ref().is_some_and(|policy| {
+                                        policy.allow_metadata_warnings && policy.preserve_xattrs
+                                    }),
+                                );
+                            }
+                        }
+                        None
+                    });
+                    if warnings.is_empty() || policy != Some(true) {
+                        return Err(JournalError::Invalid(
+                            "warnings require an explicit copy metadata-loss policy",
+                        ));
+                    }
+                }
+                if let EventKind::StepDone { step, created, tmp, .. } = kind {
+                    if self.last_steps.get(&event.op).is_some_and(|previous| step <= previous) {
+                        return Err(JournalError::Invalid("non-increasing step number"));
+                    }
+                    if let Some(created) = created {
+                        uri(created)?;
+                    }
+                    if let Some(tmp) = tmp {
+                        uri(tmp)?;
+                    }
+                }
+            },
+        }
+        Ok(())
+    }
+    fn accept(&mut self, event: Event) {
+        let state = match event.kind {
+            EventKind::Begin { .. } => Some(State::Pending),
+            EventKind::Commit { .. } => Some(State::Committed),
+            EventKind::Abort { .. } => Some(State::Aborted),
+            EventKind::Reviewed => Some(State::Reviewed),
+            EventKind::StepDone { step, .. } => {
+                self.last_steps.insert(event.op, step);
+                None
+            },
+        };
+        if let Some(state) = state {
+            self.states.insert(event.op, state);
+        }
+        self.events.push(event);
+    }
+}
+fn timestamp() -> Result<String, JournalError> {
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).map_err(|_| JournalError::Clock)?;
+    let seconds = libc::time_t::try_from(now.as_secs()).map_err(|_| JournalError::Clock)?;
+    let mut result = std::mem::MaybeUninit::<libc::tm>::uninit();
+    // SAFETY: pointers reference valid input time and writable tm storage; gmtime_r
+    // is reentrant and initializes tm only on non-null return.
+    if unsafe { libc::gmtime_r(&seconds, result.as_mut_ptr()) }.is_null() {
+        return Err(JournalError::Clock);
+    }
+    // SAFETY: successful gmtime_r initialized result above.
+    let result = unsafe { result.assume_init() };
+    let year = result.tm_year.checked_add(1900).ok_or(JournalError::Clock)?;
+    if !(1970..=9999).contains(&year) {
+        return Err(JournalError::Clock);
+    }
+    Ok(format!(
+        "{year:04}-{:02}-{:02}T{:02}:{:02}:{:02}.{:03}Z",
+        result.tm_mon + 1,
+        result.tm_mday,
+        result.tm_hour,
+        result.tm_min,
+        result.tm_sec,
+        now.subsec_millis()
+    ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn failed_write_poisoning_prevents_further_append() -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("undo.jsonl");
+        let mut journal = Journal::open(&path, Limits::default())?;
+        // Fault injection: replace only this private test writer with a read-only FD.
+        journal.file = File::open(&path)?;
+        let event = Event::new(
+            OpId::new()?,
+            EventKind::Begin {
+                symlink: None,
+                directory_metadata: None,
+                hardlink: None,
+                mkdir: None,
+                copy: None,
+                observed: None,
+                kind: MutationKind::Mkdir,
+                source: None,
+                target: "file:///tmp/new".into(),
+            },
+        )?;
+        assert!(matches!(journal.append(event.clone()), Err(JournalError::Io(_))));
+        assert!(matches!(journal.append(event), Err(JournalError::Poisoned)));
+        assert!(journal.events().is_empty());
+        assert_eq!(std::fs::metadata(path)?.len(), 0);
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod sync_failure_tests {
+    use super::*;
+    #[test]
+    fn boundary_sync_failure_after_write_poisoning_is_not_reported_as_success()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("undo.jsonl");
+        let mut journal = Journal::open(&path, Limits::default())?;
+        let mut descriptors = [-1; 2];
+        // SAFETY: two writable integers receive newly owned pipe descriptors.
+        if unsafe { libc::pipe2(descriptors.as_mut_ptr(), libc::O_CLOEXEC | libc::O_NONBLOCK) } != 0
+        {
+            return Err(std::io::Error::last_os_error().into());
+        }
+        // SAFETY: pipe2 succeeded, and each descriptor is transferred once to File.
+        let mut reader = unsafe { File::from_raw_fd(descriptors[0]) };
+        // SAFETY: the write descriptor is distinct and has no other Rust owner.
+        journal.file = unsafe { File::from_raw_fd(descriptors[1]) };
+        let event = Event::new(
+            OpId::new()?,
+            EventKind::Begin {
+                symlink: None,
+                directory_metadata: None,
+                hardlink: None,
+                mkdir: None,
+                copy: None,
+                observed: None,
+                kind: MutationKind::Mkdir,
+                source: None,
+                target: "file:///tmp/new".into(),
+            },
+        )?;
+        assert!(matches!(journal.append(event.clone()), Err(JournalError::Io(_))));
+        let mut bytes = [0; 4096];
+        assert!(reader.read(&mut bytes)? > 0); // write succeeded; fsync on the pipe failed.
+        assert!(matches!(journal.append(event), Err(JournalError::Poisoned)));
+        assert!(journal.events().is_empty());
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod snapshot_tests {
+    use super::*;
+    #[test]
+    fn snapshot_is_not_an_append_capability() -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("undo.jsonl");
+        drop(Journal::open(&path, Limits::default())?);
+        let mut snapshot = Journal::open_snapshot(&path, Limits::default())?;
+        let event = Event::new(
+            OpId::new()?,
+            EventKind::Begin {
+                symlink: None,
+                directory_metadata: None,
+                hardlink: None,
+                mkdir: None,
+                copy: None,
+                observed: None,
+                kind: MutationKind::Mkdir,
+                source: None,
+                target: "file:///tmp/never-touched".into(),
+            },
+        )?;
+        assert!(matches!(snapshot.append(event), Err(JournalError::ReadOnly)));
+        assert!(matches!(snapshot.sync_for_recovery(), Err(JournalError::ReadOnly)));
+        assert_eq!(std::fs::metadata(path)?.len(), 0);
+        Ok(())
+    }
+}

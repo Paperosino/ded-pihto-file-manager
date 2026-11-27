@@ -1,0 +1,283 @@
+#include "folder_model_shim.h"
+#include "clipboard_intent.h"
+#include <QPointer>
+#include "hics-fm-qt/src/model.cxxqt.h"
+#include "hics-fm-qt/src/clipboard.cxx.h"
+#include <QMimeData>
+#include <QCoreApplication>
+#include <QThread>
+#include <QGuiApplication>
+#include <QClipboard>
+#include <QUrl>
+#include <QtConcurrent/QtConcurrentRun>
+#include <QVariant>
+#include <limits>
+#include <algorithm>
+
+namespace hics {
+FolderModelShim::FolderModelShim(QObject* parent) : QAbstractListModel(parent) {
+    (void)ClipboardIntentTracker::instance();
+    auto stale = [this] {
+        if (!m_pendingClipboard && m_clipboardError.isEmpty())
+            m_clipboardError = tr("Подготовка отменена: буфер изменился или начато другое копирование.");
+    };
+    connect(&m_clipboard, &QFutureWatcher<QString>::finished, this, [this, stale] {
+        auto completed = m_clipboard.future();
+        const auto text = completed.takeResult();
+        if (!ClipboardIntentTracker::instance().current(m_clipboardTicket)) stale();
+        else if (text.isNull()) m_clipboardError = tr("Выделение слишком велико для копирования текста (лимит 4 МиБ).");
+        else {
+            auto* mime = new QMimeData();mime->setText(text);
+            QPointer<FolderModelShim> guard(this);
+            ClipboardIntentTracker::instance().publish(m_clipboardTicket,mime);
+            if (!guard) return;
+        }
+        if (!m_clipboardError.isEmpty()) ClipboardIntentTracker::instance().fail(m_clipboardTicket);
+        finishClipboard();
+    });
+    connect(&m_fileClipboard, &QFutureWatcher<FilePayload>::finished, this, [this, stale] {
+        auto completed = m_fileClipboard.future();
+        const auto payload = completed.takeResult();
+        if (!ClipboardIntentTracker::instance().current(m_clipboardTicket)) stale();
+        else if (!payload.error.isEmpty()) m_clipboardError = payload.error;
+        else {
+            auto* mime = new QMimeData();
+            mime->setData(QStringLiteral("text/uri-list"), payload.uriList);
+            mime->setData(QStringLiteral("x-special/gnome-copied-files"), payload.gnome);
+            mime->setData(QStringLiteral("application/x-kde-cutselection"), payload.kde);
+            mime->setText(payload.text);
+            QPointer<FolderModelShim> guard(this);
+            ClipboardIntentTracker::instance().publish(m_clipboardTicket,mime);
+            if (!guard) return;
+        }
+        if (!m_clipboardError.isEmpty()) ClipboardIntentTracker::instance().fail(m_clipboardTicket);
+        finishClipboard();
+    });
+}
+FolderModelShim::~FolderModelShim() {
+    ClipboardIntentTracker::instance().fail(m_clipboardTicket);
+    if (m_pendingClipboard) ClipboardIntentTracker::instance().fail(m_pendingClipboard->ticket);
+}
+void FolderModelShim::copySelectionText(bool names) {
+    queueClipboard(names ? ClipboardKind::Names : ClipboardKind::Paths);
+}
+void FolderModelShim::copySelectionFiles() { queueClipboard(ClipboardKind::Files); }
+void FolderModelShim::queueClipboard(ClipboardKind kind) {
+    Q_ASSERT(QThread::currentThread() == thread());
+    constexpr qsizetype limit = 4 * 1024 * 1024;
+    QVector<QString> snapshot;
+    qsizetype size = 0;
+    quint64 ticket = 0;
+    for (const auto& row : m_rows) {
+        if (!row.selected) continue;
+        if (!ticket) {
+            ticket = ClipboardIntentTracker::instance().begin();
+            m_pendingClipboard.reset();m_clipboardError.clear();
+            if (!ticket) { m_clipboardError = tr("Счётчик буфера обмена исчерпан. Перезапустите приложение.");emit clipboardChanged();return; }
+        }
+        const bool files = kind == ClipboardKind::Files;
+        const qsizetype multiplier = files ? 3 : 2;
+        if ((files && snapshot.size() >= 10000) || row.uri.size() > (limit - size - 8) / multiplier) {
+            m_clipboardError = files ? tr("Выделение слишком велико для файлового буфера (лимит 4 МиБ или 10000 элементов).") : tr("Выделение слишком велико для копирования текста (лимит 4 МиБ).");
+            ClipboardIntentTracker::instance().fail(ticket);
+            emit clipboardChanged();return;
+        }
+        size += row.uri.size() * multiplier + (files ? 4 : 2);
+        snapshot.append(row.uri);
+    }
+    if (snapshot.isEmpty()) return;
+    ClipboardJob job{std::move(snapshot),kind,ticket};
+    if (m_clipboardBusy) { m_pendingClipboard = std::move(job);emit clipboardChanged(); }
+    else startClipboard(std::move(job));
+}
+void FolderModelShim::finishClipboard() {
+    if (m_pendingClipboard) {
+        auto pending = std::move(*m_pendingClipboard);m_pendingClipboard.reset();
+        if (ClipboardIntentTracker::instance().current(pending.ticket)) { startClipboard(std::move(pending));return; }
+        if (m_clipboardError.isEmpty()) m_clipboardError = tr("Подготовка отменена: буфер изменился или начато другое копирование.");
+    }
+    m_clipboardBusy = false;emit clipboardChanged();
+}
+void FolderModelShim::startClipboard(ClipboardJob job) {
+    m_clipboardTicket = job.ticket;m_clipboardBusy = true;
+    if (job.kind != ClipboardKind::Files) {
+        const bool names = job.kind == ClipboardKind::Names;
+        m_clipboard.setFuture(QtConcurrent::run([snapshot = std::move(job.uris), names] {
+            QStringList lines;
+            for (const auto& uri : snapshot) {
+                const auto encoded = names ? uri.mid(uri.lastIndexOf('/') + 1).toUtf8() : uri.mid(7).toUtf8();
+                const auto bytes = QByteArray::fromPercentEncoding(encoded);
+                const auto decoded = QString::fromUtf8(bytes);
+                lines.append(decoded.toUtf8() == bytes ? decoded : names ? QString::fromUtf8(encoded) : uri);
+            }
+            const auto result = lines.join('\n');
+            return result.size() * 2 <= 4 * 1024 * 1024 ? result : QString();
+        }));
+        emit clipboardChanged();
+        return;
+    }
+    m_fileClipboard.setFuture(QtConcurrent::run([snapshot = std::move(job.uris)] {
+        FilePayload result;
+        try {
+            ::rust::Vec<::rust::String> uris;
+            uris.reserve(static_cast<size_t>(snapshot.size()));
+            for (const auto& uri : snapshot) uris.push_back(::rust::String(uri.toStdString()));
+            const auto payload = encode_file_clipboard(std::move(uris), false);
+            result.uriList = QByteArray(reinterpret_cast<const char*>(payload.uri_list.data()), static_cast<qsizetype>(payload.uri_list.size()));
+            result.gnome = QByteArray(reinterpret_cast<const char*>(payload.gnome.data()), static_cast<qsizetype>(payload.gnome.size()));
+            result.kde = QByteArray(reinterpret_cast<const char*>(payload.kde.data()), static_cast<qsizetype>(payload.kde.size()));
+            result.text = QString::fromUtf8(payload.text.data(), static_cast<qsizetype>(payload.text.size()));
+        } catch (const std::exception& error) {
+            result.error = tr("Не удалось подготовить файловый буфер: ") + QString::fromUtf8(error.what());
+        }
+        return result;
+    }));
+    emit clipboardChanged();
+}
+QVariant FolderModelShim::data(const QModelIndex& index, int role) const {
+    if (!index.isValid() || index.column() != 0 || index.row() < 0 || index.row() >= count()) return {};
+    const auto& row = m_rows.at(index.row());
+    switch (role) {
+    case Qt::DisplayRole:
+    case NameRole: return row.name;
+    case IsDirectoryRole: return row.directory;
+    case IdentityRole: return QVariant::fromValue(row.id);
+    case UriRole: return row.uri;
+    case SelectedRole: return row.selected;
+    default: return {};
+    }
+}
+QHash<int, QByteArray> FolderModelShim::roleNames() const {
+    static const QHash<int, QByteArray> roles{{NameRole,"name"},{IsDirectoryRole,"isDirectory"},{IdentityRole,"entryId"},{UriRole,"entryUri"},{SelectedRole,"isSelected"}};
+    return roles;
+}
+void FolderModelShim::update_selection(::rust::Slice<const SelectionChange> changes) {
+    Q_ASSERT(QThread::currentThread() == thread());
+    int first = count(), last = -1;
+    for (const auto& change : changes) {
+        if (change.row < 0 || change.row >= count()) continue;
+        m_rows[change.row].selected = change.selected;
+        first = std::min(first, change.row);
+        last = std::max(last, change.row);
+    }
+    if (last >= first) emit dataChanged(index(first), index(last), {SelectedRole});
+}
+bool FolderModelShim::reorder_rows(::rust::Slice<const uint64_t> identities) {
+    Q_ASSERT(QThread::currentThread() == thread());
+    if (identities.size() != static_cast<size_t>(count())) return false;
+    QHash<quint64,int> positions;
+    for (int row=0; row<count(); ++row) {
+        if (positions.contains(m_rows[row].id)) return false;
+        positions.insert(m_rows[row].id,row);
+    }
+    QVector<int> permutation, inverse(count(), -1);
+    permutation.reserve(count());
+    bool changed = false;
+    for (size_t next=0; next<identities.size(); ++next) {
+        const auto found = positions.constFind(identities[next]);
+        if (found == positions.cend() || inverse[*found] != -1) return false;
+        const int row = static_cast<int>(next);
+        permutation.append(*found);
+        inverse[*found] = row;
+        changed = changed || *found != row;
+    }
+    if (!changed) return true;
+    QVector<CachedRow> ordered;
+    ordered.reserve(count());
+    emit layoutAboutToBeChanged({}, VerticalSortHint);
+    // Views can register persistent indexes in layoutAboutToBeChanged handlers.
+    const auto before = persistentIndexList();
+    QModelIndexList after;
+    after.reserve(before.size());
+    for (const auto& previous : before) after.append(index(inverse[previous.row()], previous.column()));
+    for (const int old : permutation) ordered.append(std::move(m_rows[old]));
+    m_rows.swap(ordered);
+    changePersistentIndexList(before, after);
+    emit layoutChanged({}, VerticalSortHint);
+    return true;
+}
+bool FolderModelShim::update_rows(::rust::Slice<const RowInsertion> updates) {
+    Q_ASSERT(QThread::currentThread() == thread());
+    int previous=-1;
+    for(const auto& update:updates) {
+        if(update.row<=previous || update.row>=count() || update.entry.id!=m_rows[update.row].id) return false;
+        previous=update.row;
+    }
+    int first=-1,last=-1;
+    for(const auto& update:updates) {
+        auto& cached=m_rows[update.row];
+        const auto name=QString::fromUtf8(update.entry.name.data(),static_cast<qsizetype>(update.entry.name.size()));
+        const auto uri=QString::fromUtf8(update.entry.uri.data(),static_cast<qsizetype>(update.entry.uri.size()));
+        if(cached.name==name && cached.uri==uri && cached.directory==update.entry.directory) continue;
+        cached.name=name;cached.uri=uri;cached.directory=update.entry.directory;
+        if(first>=0 && update.row!=last+1) {emit dataChanged(index(first,0),index(last,0),{NameRole,UriRole,IsDirectoryRole});first=-1;}
+        if(first<0) first=update.row;
+        last=update.row;
+    }
+    if(first>=0) emit dataChanged(index(first,0),index(last,0),{NameRole,UriRole,IsDirectoryRole});
+    return true;
+}
+bool FolderModelShim::patch_rows(::rust::Slice<const int32_t> removed, ::rust::Slice<const RowInsertion> inserted) {
+    Q_ASSERT(QThread::currentThread() == thread());
+    if (removed.size() > static_cast<size_t>(count())) return false;
+    int previous = -1;
+    for (const auto row : removed) {
+        if (row <= previous || row >= count()) return false;
+        previous = row;
+    }
+    const auto remaining = static_cast<size_t>(count()) - removed.size();
+    if (inserted.size() > static_cast<size_t>(std::numeric_limits<int>::max()) - remaining) return false;
+    size_t projected = remaining;
+    previous = -1;
+    for (const auto& insertion : inserted) {
+        if (insertion.row <= previous || static_cast<size_t>(insertion.row) > projected) return false;
+        previous = insertion.row;
+        ++projected;
+    }
+    // Remove backwards so original row numbers remain valid, grouping adjacent intervals.
+    size_t cursor = removed.size();
+    while (cursor) {
+        const int last = removed[cursor - 1];
+        int first = last;
+        --cursor;
+        while (cursor && removed[cursor - 1] == first - 1) first = removed[--cursor];
+        beginRemoveRows({}, first, last);
+        m_rows.remove(first, last - first + 1);
+        endRemoveRows();
+    }
+    cursor = 0;
+    while (cursor < inserted.size()) {
+        const size_t start = cursor;
+        const int first = inserted[start].row;
+        ++cursor;
+        while (cursor < inserted.size() && inserted[cursor].row == inserted[cursor - 1].row + 1) ++cursor;
+        const int length = static_cast<int>(cursor - start);
+        beginInsertRows({}, first, first + length - 1);
+        m_rows.insert(first, length, CachedRow{});
+        for (size_t offset = start; offset < cursor; ++offset) {
+            const auto& row = inserted[offset].entry;
+            m_rows[inserted[offset].row] = {
+                QString::fromUtf8(row.name.data(), static_cast<qsizetype>(row.name.size())),
+                QString::fromUtf8(row.uri.data(), static_cast<qsizetype>(row.uri.size())), row.directory, row.id};
+        }
+        endInsertRows();
+    }
+    if (!removed.empty() || !inserted.empty()) emit countChanged();
+    return true;
+}
+void FolderModelShim::clear_rows() {
+    Q_ASSERT(QThread::currentThread() == thread());
+    beginResetModel(); m_rows.clear(); endResetModel(); emit countChanged();
+}
+void FolderModelShim::append_rows(::rust::Slice<const UiRow> rows) {
+    Q_ASSERT(QThread::currentThread() == thread());
+    if (rows.empty() || rows.size() > static_cast<size_t>(std::numeric_limits<int>::max() - count())) return;
+    const int first=count();
+    beginInsertRows({}, first, first + static_cast<int>(rows.size()) - 1);
+    for (const auto& row : rows) {
+        m_rows.append({QString::fromUtf8(row.name.data(), static_cast<qsizetype>(row.name.size())),
+            QString::fromUtf8(row.uri.data(), static_cast<qsizetype>(row.uri.size())), row.directory, row.id});
+    }
+    endInsertRows(); emit countChanged();
+}
+}

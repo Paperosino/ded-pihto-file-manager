@@ -1,0 +1,28 @@
+cmake_minimum_required(VERSION 3.27)
+project(hics_files VERSION 0.1.0 LANGUAGES CXX)
+include(GNUInstallDirs)
+find_package(Qt6 6.9 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 Concurrent DBus)
+find_package(ICU 70 REQUIRED COMPONENTS uc)
+find_program(CARGO_EXECUTABLE cargo HINTS "$ENV{HOME}/.cargo/bin" REQUIRED)
+if(CMAKE_BUILD_TYPE STREQUAL "Release")
+    set(CARGO_PROFILE_ARGUMENT --release)
+    set(CARGO_PROFILE_DIRECTORY release)
+else()
+    set(CARGO_PROFILE_DIRECTORY debug)
+endif()
+set(CARGO_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/cargo")
+add_custom_target(hics-fm ALL
+    COMMAND "${CARGO_EXECUTABLE}" build --locked --workspace
+        --manifest-path "${CMAKE_SOURCE_DIR}/Cargo.toml"
+        --target-dir "${CARGO_OUTPUT_DIRECTORY}" ${CARGO_PROFILE_ARGUMENT}
+    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+    USES_TERMINAL
+    VERBATIM)
+install(PROGRAMS
+    "${CARGO_OUTPUT_DIRECTORY}/${CARGO_PROFILE_DIRECTORY}/hics-fm-app"
+    "${CARGO_OUTPUT_DIRECTORY}/${CARGO_PROFILE_DIRECTORY}/hics-fm-cli"
+    DESTINATION "${CMAKE_INSTALL_BINDIR}")
+enable_testing()
+add_test(NAME rust-contracts COMMAND "${CARGO_EXECUTABLE}" test --locked --workspace
+    --manifest-path "${CMAKE_SOURCE_DIR}/Cargo.toml"
+    --target-dir "${CARGO_OUTPUT_DIRECTORY}")

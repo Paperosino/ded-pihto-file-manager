@@ -1,0 +1,81 @@
+# Локальное копирование: одиночный regular-file primitive
+
+Реализация: `hics-fm-vfs/src/copy.rs`, `hics-fm-backend-local/src/copy.rs`. Основание: `07-file-operations.md` §4.2, §5.2–5.3. Это backend API `VfsBackend::copy_file`, **ещё не пользовательская команда копирования**: OperationEngine и журнал подключены; clipboard/QML-команда копирования пока не подключены. Полный scope ТЗ сохраняется.
+
+## Публикация и владение
+
+Источник открывается O_PATH|O_NOFOLLOW, его тип проверяется до открытия содержимого. FIFO/device/symlink не открываются для чтения. Уже закреплённый regular inode переоткрывается через `/proc/self/fd/N`; подмена исходного имени не переключает чтение на другой объект. Known proc/sys/debug/trace/security/cgroup pseudo-files отвергаются: их stat size не является контрактом длины потока.
+
+Назначение: pinned parent FD → `openat(".", O_TMPFILE|O_RDWR|O_CLOEXEC, 0600)` → перенос данных → ftruncate → проверка источника → fchmod → optional futimens → optional fsync inode → `linkat` для публикации → optional fsync каталога. O_TMPFILE+linkat — явно разрешённая альтернатива в §5.3 ТЗ и [open(2)](https://man7.org/linux/man-pages/man2/open.2.html). Для непривилегированного пользователя используется документированный `/proc/self/fd/N` с AT_SYMLINK_FOLLOW; флаг относится к нашему proc source, а не целевому имени.
+
+До linkat конечного имени нет. Никакое существующее имя, включая dangling symlink, не заменяется. После ошибки/отмены до публикации закрытие FD освобождает безымянный inode; cleanup не удаляет пользовательские пути. После linkat отмена не маскирует успешную публикацию. Ошибка последующего directory fsync возвращает отдельный `VfsError::Published`, а не ложное «ничего не изменилось». Durability не подтверждается аппаратным power-loss испытанием.
+
+## Перенос данных и метаданные
+
+| Условие | Реализованный путь |
+|---|---|
+| Reflink явно разрешён, тот же device | FICLONE; capability refusal → transfer fallback |
+| Обычные локальные FD | copy_file_range порциями до 1 МиБ |
+| CFR unavailable/cross-device/нулевой результат до ожидаемого EOF | sendfile с явными смещениями |
+| sendfile unavailable/нулевой результат | positioned read/write, буфер 256 КиБ |
+| preserve_sparse | SEEK_DATA/SEEK_HOLE, перенос только extents, ftruncate до logical size |
+| sparse discovery unavailable при запросе preservation | явный Unsupported; дыры не материализуются молча |
+
+Каждый цикл проверяет cancellation/deadline; EINTR и short I/O обрабатываются. Отсутствие полного ожидаемого содержимого не публикуется как успех. Размер, mtime и ctime источника сверяются до/после; дополнительно проверяется отсутствие данных за ожидаемым EOF. Это детектор изменений, **не** универсальный атомарный snapshot при конкурентной записи. Whole-file reflink даёт отдельные гарантии [FICLONE](https://man7.org/linux/man-pages/man2/ioctl_ficlonerange.2.html); семантика прочих FS требует расширения capability matrix. Ограничение CFR для дыр описано в [copy_file_range(2)](https://man7.org/linux/man-pages/man2/copy_file_range.2.html).
+
+Options выбираются явно: reflink, sparse, rwx mode, atime/mtime, xattrs, POSIX access ACL, strict durability. Нет неявного user-facing default. `private_data()` — служебная политика private mode 0600, а не обещанный `cp -a` по умолчанию. Preserve mode поддерживает rwx; special permission bits требуют будущей явной политики и сейчас вызывают отказ. Xattr и ACL теперь поддержаны на regular-file пути, по отдельным флагам (см. ниже). Owner, отдельная политика capabilities/SELinux и полная metadata policy ещё не реализованы. Timestamp сохраняется с наносекундами в пределах фактической точности FS.
+
+## Асинхронность и ограничения
+
+Используется существующий shared blocking pool (8 permits), операция и cleanup работают вне UI/runtime thread. Drop future отменяет queued/pre-publication work, но не прерывает уже выполняющийся syscall. Нельзя обещать ≤1 секунды отмены при зависшем mount/fsync/FICLONE. User-facing scheduler с admission/byte credits должен владеть copy jobs при интеграции; standalone primitive не заменяет его.
+
+Нет named-temp fallback для FS без O_TMPFILE; сейчас явный Unsupported. Зависимость от procfs честная: без него нет обхода через непроверенный исходный pathname. Parent FD не даёт полного RESOLVE_BENEATH для будущего рекурсивного дерева: промежуточные компоненты первоначального пути ещё разрешаются обычным open. Raw leaf bytes валидируются существующим EntryName. Receipt содержит logical size, последний использованный transfer method и факт requested/supported sparse preservation; это не identity token для Undo.
+
+Остаются: UI copy/paste и file clipboard, directory/symlink/special-file policies, именованный temp fallback с доказанным владением, recursion/self-descendant checks, полная metadata degradation/security policy, owner/hardlinks, полный batch/capability cache, прогресс/пауза/конфликты, проверки checksum/resume, Undo, FS matrix и нагрузочные SLA. Изолированный успех этого primitive не закрывает эти требования.
+
+## Проверки
+
+Actual VFS integration: non-UTF-8 names, multi-MiB contents, mode/timestamps/strict fsync path, CoW/inode independence, existing regular/dangling symlink preservation, sparse 128 МиБ и all-hole файл с проверкой blocks, cancellation/deadline/unsupported metadata/pseudo-source отказ, empty private file, конкурирующие copy с одним полным победителем.
+
+Deterministic unit checkpoints: cancellation перед publication освобождает inode; cancellation после publication возвращает фактический успех; source content change не публикуется; namespace source replacement не переключает inode; concurrent target symlink не затрагивает sentinel; replacement destination parent не перенаправляет запись. Sendfile и buffered paths проверены отдельно на нескольких chunks и short read. Это synthetic fault/race injection, не воспроизведение пользовательского бага. ENOSPC/EIO/fsync faults, настоящие SIGKILL/power loss и все FS пока не испытаны.
+
+
+## Подключение к OperationEngine
+
+`Mutation::CopyFile { source, target, options }` использует общую очередь 64 outstanding / 4 running и existing per-parent locks. До backend mutation сохраняется durable `op.begin` (`kind: copy`, source/target URI, observed source identity, все policy booleans текущего CopyFileOptions). Бюджет begin/step/terminal резервируется до изменения файлов. Copy policy обязательна только для kind copy; существующие mkdir/rename журналы по-прежнему читаются без этого поля. Это не автоматическая миграция неизвестных версий/форматов.
+
+Движок передаёт наблюдённую source identity как precondition. Local backend сравнивает её со statx(AT_EMPTY_PATH) на закреплённом source FD; подмена имени между preflight и open не переключает операцию незаметно. Если caller уже передал expected_source от своего выбора, engine сначала сверяет его с новым preflight; mismatch отказывает до Begin.
+
+Backend возвращает actual published identity, полученную через собственный output FD. После publication engine независимо проверяет target type/size/identity; copy не использует ошибочную проверку равенства source inode и target inode, предназначенную для rename. Несовпадение оставляет pending/step для manual review, а не commit чужого replacement. Receipt сам по себе не доказывает неизменность файла после завершения и не разрешает Undo/delete.
+
+Успех завершает StepDone + durable Commit с logical bytes (включая holes). Published error при directory fsync всегда Uncertain, даже если errno обычно означает pre-commit отказ; SourceChanged — определённый pre-publication Abort. Owned task завершает журнал после Drop caller. Нормальное завершение использует существующий bounded drain. Файлы неизвестного исхода не удаляются.
+
+Policy сохранена для анализа; автоматический resume по ней ещё не реализован. Transfer method доступен runtime receipt, но пока не записывается отдельным событием. Per-parent locks пока сериализуют соседние jobs; это не batch/fairness/performance acceptance. Полная metadata policy, прогресс и пользовательский сценарий copy/paste остаются открытыми.
+
+
+## Extended metadata snapshot и libacl
+
+`copy_metadata.rs` считывает requested metadata по открытому source FD до создания output inode: flistxattr/fgetxattr и access ACL через libacl. Набор хранится в owned snapshot, переносится на безымянный output после fchmod, до futimens/fsync/linkat. ACL применяется перед прочими xattr; повторный source size/mtime/ctime check после применения не допускает публикацию известного изменившегося snapshot. Это не транзакционный snapshot произвольно меняющихся атрибутов.
+
+Ограничения xattr: list до 64 КиБ, value до 64 КиБ, сумма values до 4 МиБ, до 2048 entries; размер проверяется перед value allocation. До трёх попыток при ERANGE, без бесконечного retry на изменяющемся источнике. Значения — binary Vec, имена сохраняют raw bytes, пустые значения не превращаются в отсутствие. Проверяется cancellation. Исчезнувший атрибут и исчерпанный retry при изменении источника дают SourceChanged без publication. Значения не включаются в журнал/диагностику.
+
+Копируются видимые `user.*`, `security.*`, `trusted.*`. [flistxattr](https://man7.org/linux/man-pages/man2/listxattr.2.html) может не показывать недоступные вызывающему атрибуты: полного перечисления скрытых namespace без прав не обещаем. Неизвестные namespace требуют отдельного API и вызывают Unsupported. `system.posix_acl_access/default` никогда не копируются как сырые xattr; отдельный preserve_acl управляет access ACL. Directory/default ACL replication ещё не реализована.
+
+ACL — opaque RAII allocation из `acl_get_fd`, проверка `acl_valid`, применение `acl_set_fd`, освобождение `acl_free`. Собственного бинарного ACL codec нет. Сохраняются named entries и MASK без acl_calc_mask/нормализации. Минимальная source ACL заменяет унаследованную extended ACL назначения, а не оставляет лишний named access. Preserve_acl требует preserve_mode; противоречивая политика отвергается до I/O. Вызовы опираются на [acl_get_fd(3)](https://man7.org/linux/man-pages/man3/acl_get_fd.3.html) и [acl_set_fd(3)](https://man7.org/linux/man-pages/man3/acl_set_fd.3.html).
+
+CopyPolicy сохраняет preserve_acl отдельно; отсутствующее поле в прежних copy records читается как false. Тогда ACL capability ещё не существовала, старый запрос preserve_xattrs ранее вообще отвергался. Никакой автоматический resume старого намерения не выполняется.
+
+По умолчанию metadata preservation строгое: ошибка до publication освобождает unnamed output; ENOTSUP переводится в явный Unsupported. Явный allow_metadata_warnings теперь разрешает только перечисленные ниже виды деградации. Security/trusted attrs пытаются установиться только в рамках существующих прав процесса: полная CAPS/SELinux policy, семантическая проверка capabilities и матрица FS остаются открытыми. Это не готовый default cp-a и не повод объявлять REQ-OPS-024 закрытым.
+
+Сборка проверяет libacl ≥2.3 через pkg-config, библиотека линкуется динамически; проверенная версия окружения 2.4.0. Новых crates для ACL/бинарного парсера нет, уже используемый pkg-config добавлен в build dependencies local backend. Установка системных пакетов не выполнялась.
+
+
+## Ограниченная деградация и сохранённые предупреждения
+
+`allow_metadata_warnings` по умолчанию false (включая старые journal policies). При true разрешены только: недоступность non-ACL xattrs (ENOTSUP), отказ в чтении/установке `security.selinux` по правам, отказ по правам для `security.capability`. Остальные attribute failures, EIO/ENOSPC/EINVAL, budget limits, cancellation и SourceChanged не превращаются в warning. ACL остаётся строгой: неудачная замена может оставить нежелательный inherited access, поэтому разрешение предупреждений не ослабляет эту проверку. Unknown namespaces по-прежнему требуют dedicated API.
+
+Три типизированных warning flags дедуплицируют повторные отказы до одного сообщения категории на операцию, без списка значений/имён атрибутов. Другие поддерживаемые xattr продолжают применяться после разрешённого отказа. Native data transfer и publication не охвачены обработчиком metadata degradation. Runtime CopyReceipt сохраняет flags; Commit записывает optional structured MetadataWarnings. Empty warnings не записываются. Journal validation требует copy policy с явным allow_metadata_warnings и preserve_xattrs; backend не может молча выдать loss под strict intent — terminal не принимается, результат Uncertain.
+
+RecoveryReport теперь содержит отдельный warnings список committed copies (op/source/target/completed/logical bytes/flags), newest commit first. Эти записи не становятся pending, не требуют Reviewed и не блокируют запуск новых mutations. История не очищается просмотром. CLI `journal ... --json` возвращает warnings; графический журнал показывает отдельные карточки «Скопировано с предупреждениями» с конкретными русскими пояснениями. Это manual journal view, не готовая система live progress/уведомлений копирования. Copy/paste UI по-прежнему отсутствует.
+
+Проверки source/target failures в metadata setter — deterministic fault injection, не настоящая FS без xattr/SELinux denial. Реальный copy engine с controlled warning receipt проверяет durable Commit/reopen/report и отказ strict-intent terminal; actual CLI process читает committed warning без изменения байтов. Полная FS/security matrix и предупреждения реальных удалённых backend ещё не приняты.

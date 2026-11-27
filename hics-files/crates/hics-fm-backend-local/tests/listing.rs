@@ -1,0 +1,124 @@
+//! Real temporary filesystem checks for the listing contract.
+use hics_fm_backend_local::LocalBackend;
+use hics_fm_core::{DirGeneration, Uri};
+use hics_fm_vfs::{EntryKind, ListOptions, OpContext, VfsBackend, VfsError};
+use std::{
+    collections::BTreeSet,
+    ffi::OsString,
+    fs,
+    os::unix::{
+        ffi::{OsStrExt, OsStringExt},
+        fs::symlink,
+    },
+    time::{Duration, Instant},
+};
+
+#[tokio::test]
+async fn listing_preserves_bytes_symlinks_and_generation() -> Result<(), Box<dyn std::error::Error>>
+{
+    let dir = tempfile::tempdir()?;
+    let raw = OsString::from_vec(vec![b'x', 0xff]);
+    fs::write(dir.path().join(&raw), b"payload")?;
+    fs::create_dir(dir.path().join("folder"))?;
+    fs::write(dir.path().join(".hidden"), b"")?;
+    symlink("missing", dir.path().join("broken"))?;
+    let uri = Uri::from_absolute_bytes(dir.path().as_os_str().as_bytes())?;
+    let mut options = ListOptions::default();
+    options.stat_all = true;
+    options.include_hidden = false;
+    let mut stream = LocalBackend.list(&uri, options, OpContext::new(DirGeneration(77)))?;
+    let mut entries = Vec::new();
+    let mut completed = false;
+    while let Some(batch) = stream.next().await {
+        let batch = batch?;
+        assert_eq!(batch.generation, DirGeneration(77));
+        completed |= batch.complete;
+        entries.extend(batch.entries);
+    }
+    stream.close().await?;
+    assert!(completed);
+    let names: BTreeSet<_> = entries.iter().map(|e| e.name.as_bytes()).collect();
+    assert_eq!(names, BTreeSet::from([raw.as_bytes(), b"folder".as_slice(), b"broken".as_slice()]));
+    assert!(entries.iter().any(|e| e.name.as_bytes() == b"broken" && e.kind == EntryKind::Symlink));
+    assert!(entries.iter().any(|e| e.name.as_bytes() == raw.as_bytes() && e.size == Some(7)));
+    Ok(())
+}
+
+#[tokio::test]
+async fn cancellation_releases_a_backpressured_producer() -> Result<(), Box<dyn std::error::Error>>
+{
+    let dir = tempfile::tempdir()?;
+    for n in 0..5000 {
+        fs::write(dir.path().join(format!("file{n}")), b"")?;
+    }
+    let uri = Uri::from_absolute_bytes(dir.path().as_os_str().as_bytes())?;
+    let context = OpContext::new(DirGeneration(1));
+    let token = context.cancellation.clone();
+    let mut options = ListOptions::default();
+    options.batch_max = 256;
+    let mut stream = LocalBackend.list(&uri, options, context)?;
+    assert!(stream.next().await.transpose()?.is_some());
+    token.cancel();
+    assert!(matches!(stream.next().await, Some(Err(VfsError::Cancelled))));
+    tokio::time::timeout(Duration::from_secs(3), stream.close()).await??;
+    Ok(())
+}
+
+#[tokio::test]
+async fn missing_directory_and_expired_deadline_are_errors()
+-> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    let uri = Uri::from_absolute_bytes(dir.path().join("missing").as_os_str().as_bytes())?;
+    let mut stream =
+        LocalBackend.list(&uri, ListOptions::default(), OpContext::new(DirGeneration(1)))?;
+    assert!(matches!(stream.next().await, Some(Err(VfsError::NotFound { .. }))));
+    stream.close().await?;
+    let mut context = OpContext::new(DirGeneration(2));
+    context.deadline = Some(Instant::now());
+    assert!(matches!(
+        LocalBackend.list(&uri, ListOptions::default(), context),
+        Err(VfsError::Timeout)
+    ));
+    Ok(())
+}
+
+async fn observed_entries(
+    uri: &Uri,
+) -> Result<Vec<hics_fm_vfs::DirEntry>, Box<dyn std::error::Error>> {
+    let mut options = ListOptions::default();
+    options.stat_all = true;
+    let mut stream = LocalBackend.list(uri, options, OpContext::new(DirGeneration(9)))?;
+    let mut result = Vec::new();
+    while let Some(batch) = stream.next().await {
+        result.extend(batch?.entries);
+    }
+    stream.close().await?;
+    Ok(result)
+}
+
+#[tokio::test]
+async fn object_identity_distinguishes_links_and_atomic_replacement()
+-> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    fs::write(dir.path().join("original"), b"first")?;
+    fs::hard_link(dir.path().join("original"), dir.path().join("hardlink"))?;
+    symlink("original", dir.path().join("symlink"))?;
+    let uri = Uri::from_absolute_bytes(dir.path().as_os_str().as_bytes())?;
+    let first = observed_entries(&uri).await?;
+    let identity = |entries: &[hics_fm_vfs::DirEntry], name: &[u8]| {
+        entries.iter().find(|entry| entry.name.as_bytes() == name).and_then(|e| e.local_identity)
+    };
+    let original = identity(&first, b"original");
+    assert!(original.is_some());
+    assert_eq!(original, identity(&first, b"hardlink"));
+    assert_ne!(original, identity(&first, b"symlink"));
+    let second = observed_entries(&uri).await?;
+    assert_eq!(original, identity(&second, b"original"));
+    // Keep the old inode alive via hardlink, making this replacement test independent of inode reuse.
+    fs::write(dir.path().join("replacement"), b"second")?;
+    fs::rename(dir.path().join("replacement"), dir.path().join("original"))?;
+    let replaced = observed_entries(&uri).await?;
+    assert_ne!(original, identity(&replaced, b"original"));
+    assert_eq!(original, identity(&replaced, b"hardlink"));
+    Ok(())
+}

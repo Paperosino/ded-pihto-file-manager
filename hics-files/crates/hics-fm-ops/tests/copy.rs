@@ -1,0 +1,570 @@
+//! Journaled single-file copies, including controlled failures after real publication.
+use hics_fm_backend_local::LocalBackend;
+use hics_fm_core::{DirGeneration, Uri};
+use hics_fm_ops::{
+    Event, EventKind, Journal, Limits, Mutation, MutationKind, OperationEngine, OperationError,
+    State,
+};
+use hics_fm_vfs::{
+    CopyFileOptions, CopyReceipt, DirStream, Follow, ListOptions, OpContext, StatSync, StatxLike,
+    VfsBackend, VfsError,
+};
+use std::{
+    future::Future,
+    path::{Path, PathBuf},
+    pin::Pin,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::Duration,
+};
+type TestResult = Result<(), Box<dyn std::error::Error>>;
+type Request<T> = Pin<Box<dyn Future<Output = Result<T, VfsError>> + Send>>;
+fn uri(path: &Path) -> Result<Uri, hics_fm_core::UriError> {
+    use std::os::unix::ffi::OsStrExt;
+    Uri::from_absolute_bytes(path.as_os_str().as_bytes())
+}
+fn context() -> OpContext {
+    OpContext::new(DirGeneration(1))
+}
+fn copy(source: &Path, target: &Path) -> Result<Mutation, hics_fm_core::UriError> {
+    Ok(Mutation::CopyFile {
+        source: uri(source)?,
+        target: uri(target)?,
+        options: CopyFileOptions::private_data(),
+    })
+}
+fn events(path: &Path) -> Result<Vec<Event>, Box<dyn std::error::Error>> {
+    std::fs::read_to_string(path)?
+        .lines()
+        .map(|line| serde_json::from_str(line).map_err(Into::into))
+        .collect()
+}
+#[tokio::test]
+async fn actual_copy_records_policy_distinct_inodes_bytes_and_conflict_abort() -> TestResult {
+    let root = tempfile::tempdir()?;
+    let path = root.path().join("undo.jsonl");
+    let source = root.path().join("source");
+    let target = root.path().join("target");
+    let bytes = vec![0xb9; 1024 * 1024 + 19];
+    std::fs::write(&source, &bytes)?;
+    let engine =
+        OperationEngine::open(path.clone(), Arc::new(LocalBackend), Limits::default()).await?;
+    let receipt = engine.execute(copy(&source, &target)?, context()).await?;
+    assert_eq!(receipt.copied.map(|copy| copy.logical_bytes), Some(u64::try_from(bytes.len())?));
+    assert_eq!(std::fs::read(&target)?, bytes);
+    let rows = events(&path)?;
+    assert_eq!(rows.len(), 3);
+    match &rows[0].kind {
+        EventKind::Begin {
+            symlink: None,
+            directory_metadata: None,
+            hardlink: None,
+            mkdir: None,
+            kind: MutationKind::CopyFile,
+            source: Some(from),
+            target: to,
+            observed: Some(source_id),
+            copy: Some(policy),
+        } => {
+            assert_eq!(from, &uri(&source)?.to_string());
+            assert_eq!(to, &uri(&target)?.to_string());
+            assert_ne!(source_id.inode, receipt.observed.inode);
+            assert!(policy.reflink && policy.preserve_sparse);
+            assert!(!policy.preserve_xattrs && !policy.preserve_mode);
+        },
+        other => return Err(format!("unexpected begin: {other:?}").into()),
+    }
+    assert!(
+        matches!(rows[2].kind,EventKind::Commit { warnings: None,items:1,bytes: n} if n == u64::try_from(bytes.len())?)
+    );
+    assert!(
+        matches!(engine.execute(copy(&source,&target)?,context()).await,Err(OperationError::Backend(VfsError::Io {source,..})) if source.raw_os_error()==Some(libc::EEXIST))
+    );
+    assert_eq!(std::fs::read(&target)?, bytes);
+    let rows = events(&path)?;
+    assert_eq!(rows.len(), 5);
+    assert!(matches!(rows[4].kind, EventKind::Abort { .. }));
+    drop(engine);
+    let journal = Journal::open_existing(&path, Limits::default())?;
+    assert_eq!(journal.state(receipt.op), Some(State::Committed));
+    assert!(journal.unresolved().next().is_none());
+    Ok(())
+}
+#[derive(Clone, Copy)]
+enum Fault {
+    Published,
+    ReplaceTarget,
+    ReplaceSource,
+    Gate,
+    Hardlink,
+    Warnings,
+}
+struct Backend {
+    path: PathBuf,
+    source: PathBuf,
+    target: PathBuf,
+    fault: Fault,
+    published: Arc<AtomicBool>,
+    entered: Arc<tokio::sync::Semaphore>,
+    release: Arc<tokio::sync::Semaphore>,
+}
+impl VfsBackend for Backend {
+    fn stat(
+        &self,
+        uri: &Uri,
+        follow: Follow,
+        sync: StatSync,
+        context: OpContext,
+    ) -> Request<StatxLike> {
+        LocalBackend.stat(uri, follow, sync, context)
+    }
+    fn list(
+        &self,
+        uri: &Uri,
+        options: ListOptions,
+        context: OpContext,
+    ) -> Result<DirStream, VfsError> {
+        LocalBackend.list(uri, options, context)
+    }
+    fn copy_file(
+        &self,
+        from: &Uri,
+        to: &Uri,
+        options: CopyFileOptions,
+        context: OpContext,
+    ) -> Request<CopyReceipt> {
+        let operation = LocalBackend.copy_file(from, to, options, context);
+        let (path, source, target, fault, published, entered, release) = (
+            self.path.clone(),
+            self.source.clone(),
+            self.target.clone(),
+            self.fault,
+            self.published.clone(),
+            self.entered.clone(),
+            self.release.clone(),
+        );
+        Box::pin(async move {
+            let rows =
+                tokio::task::spawn_blocking(move || events(&path).map_err(|e| e.to_string()))
+                    .await
+                    .map_err(|e| VfsError::Worker(e.to_string()))?
+                    .map_err(VfsError::Worker)?;
+            assert_eq!(rows.len(), 1);
+            assert!(matches!(
+                rows[0].kind,
+                EventKind::Begin { kind: MutationKind::CopyFile, copy: Some(_), .. }
+            ));
+            let source_for_link = source.clone();
+            if matches!(fault, Fault::ReplaceSource) {
+                tokio::task::spawn_blocking(move || {
+                    let saved = source.with_extension("saved");
+                    std::fs::rename(&source, saved)?;
+                    std::fs::write(source, b"substitute")
+                })
+                .await
+                .map_err(|e| VfsError::Worker(e.to_string()))?
+                .map_err(|source| VfsError::Io { source, uri: None })?;
+            }
+            if matches!(fault, Fault::Hardlink) {
+                let output = target.clone();
+                tokio::task::spawn_blocking(move || std::fs::hard_link(source_for_link, output))
+                    .await
+                    .map_err(|e| VfsError::Worker(e.to_string()))?
+                    .map_err(|source| VfsError::Io { source, uri: None })?;
+                let metadata = LocalBackend
+                    .stat(
+                        &uri(&target).map_err(|e| VfsError::Worker(e.to_string()))?,
+                        Follow::NoFollow,
+                        StatSync::Refresh,
+                        OpContext::new(DirGeneration(1)),
+                    )
+                    .await?;
+                let mut forged = CopyReceipt::new(
+                    metadata.size.unwrap_or(0),
+                    hics_fm_vfs::CopyMethod::Buffered,
+                    false,
+                );
+                forged.published_identity = metadata.local_identity;
+                return Ok(forged);
+            }
+            let mut receipt = operation.await?;
+            if matches!(fault, Fault::Warnings) {
+                receipt.warnings.xattrs_unsupported = true;
+                receipt.warnings.selinux_denied = true;
+            }
+            published.store(true, Ordering::Release);
+            entered.add_permits(1);
+            if matches!(fault, Fault::Gate) {
+                let _permit =
+                    release.acquire().await.map_err(|e| VfsError::Worker(e.to_string()))?;
+            }
+            if matches!(fault, Fault::Published) {
+                return Err(VfsError::Published {
+                    uri: uri(&target).map_err(|e| VfsError::Worker(e.to_string()))?,
+                    source: std::io::Error::from_raw_os_error(libc::EINVAL),
+                });
+            }
+            if matches!(fault, Fault::ReplaceTarget) {
+                tokio::task::spawn_blocking(move || {
+                    let replacement = target.with_extension("other");
+                    std::fs::write(&replacement, b"different")?;
+                    std::fs::rename(replacement, target)
+                })
+                .await
+                .map_err(|e| VfsError::Worker(e.to_string()))?
+                .map_err(|source| VfsError::Io { source, uri: None })?;
+            }
+            Ok(receipt)
+        })
+    }
+}
+fn backend(path: PathBuf, source: PathBuf, target: PathBuf, fault: Fault) -> Backend {
+    Backend {
+        path,
+        source,
+        target,
+        fault,
+        published: Arc::new(AtomicBool::new(false)),
+        entered: Arc::new(tokio::sync::Semaphore::new(0)),
+        release: Arc::new(tokio::sync::Semaphore::new(0)),
+    }
+}
+#[tokio::test]
+async fn source_replacement_after_begin_aborts_without_publication() -> TestResult {
+    let root = tempfile::tempdir()?;
+    let path = root.path().join("undo.jsonl");
+    let source = root.path().join("source");
+    let target = root.path().join("target");
+    std::fs::write(&source, b"original")?;
+    let engine = OperationEngine::open(
+        path.clone(),
+        Arc::new(backend(path.clone(), source.clone(), target.clone(), Fault::ReplaceSource)),
+        Limits::default(),
+    )
+    .await?;
+    assert!(matches!(
+        engine.execute(copy(&source, &target)?, context()).await,
+        Err(OperationError::Backend(VfsError::SourceChanged { .. }))
+    ));
+    assert!(!target.exists());
+    assert_eq!(std::fs::read(source)?, b"substitute");
+    let rows = events(&path)?;
+    assert_eq!(rows.len(), 2);
+    assert!(matches!(rows[1].kind, EventKind::Abort { .. }));
+    Ok(())
+}
+#[tokio::test]
+async fn postpublication_sync_error_is_uncertain_even_for_usually_definite_errno() -> TestResult {
+    let root = tempfile::tempdir()?;
+    let path = root.path().join("undo.jsonl");
+    let source = root.path().join("source");
+    let target = root.path().join("target");
+    std::fs::write(&source, b"original")?;
+    let engine = OperationEngine::open(
+        path.clone(),
+        Arc::new(backend(path.clone(), source.clone(), target.clone(), Fault::Published)),
+        Limits::default(),
+    )
+    .await?;
+    let op = match engine.execute(copy(&source, &target)?, context()).await {
+        Err(OperationError::Uncertain { op, .. }) => op,
+        other => return Err(format!("unexpected {other:?}").into()),
+    };
+    assert_eq!(std::fs::read(target)?, b"original");
+    let rows = events(&path)?;
+    assert_eq!(rows.len(), 1);
+    let pending = engine.recovery_entries().await?;
+    assert_eq!(pending[0].op, op);
+    assert!(pending[0].copy.is_some());
+    assert_eq!(pending[0].kind, MutationKind::CopyFile);
+    let untouched = root.path().join("untouched");
+    assert!(matches!(
+        engine.execute(copy(&source, &untouched)?, context()).await,
+        Err(OperationError::RecoveryRequired)
+    ));
+    assert!(!untouched.exists());
+    drop(engine);
+    assert!(matches!(
+        OperationEngine::open(path, Arc::new(LocalBackend), Limits::default()).await,
+        Err(OperationError::RecoveryRequired)
+    ));
+    Ok(())
+}
+#[tokio::test]
+async fn replaced_copy_target_is_not_committed_as_our_inode() -> TestResult {
+    let root = tempfile::tempdir()?;
+    let path = root.path().join("undo.jsonl");
+    let source = root.path().join("source");
+    let target = root.path().join("target");
+    std::fs::write(&source, b"original!")?;
+    let engine = OperationEngine::open(
+        path.clone(),
+        Arc::new(backend(path.clone(), source.clone(), target.clone(), Fault::ReplaceTarget)),
+        Limits::default(),
+    )
+    .await?;
+    assert!(matches!(
+        engine.execute(copy(&source, &target)?, context()).await,
+        Err(OperationError::Uncertain { .. })
+    ));
+    assert_eq!(std::fs::read(target)?, b"different");
+    let rows = events(&path)?;
+    assert_eq!(rows.len(), 2);
+    assert!(matches!(rows[1].kind, EventKind::StepDone { observed: None, .. }));
+    Ok(())
+}
+#[tokio::test]
+async fn dropped_copy_caller_still_gets_durable_terminal_after_publication() -> TestResult {
+    let root = tempfile::tempdir()?;
+    let path = root.path().join("undo.jsonl");
+    let source = root.path().join("source");
+    let target = root.path().join("target");
+    std::fs::write(&source, b"original")?;
+    let backend = backend(path.clone(), source.clone(), target.clone(), Fault::Gate);
+    let entered = backend.entered.clone();
+    let release = backend.release.clone();
+    let published = backend.published.clone();
+    let engine = OperationEngine::open(path.clone(), Arc::new(backend), Limits::default()).await?;
+    let owned = engine.clone();
+    let mutation = copy(&source, &target)?;
+    let caller = tokio::spawn(async move { owned.execute(mutation, context()).await });
+    let _permit = entered.acquire().await?;
+    assert!(published.load(Ordering::Acquire));
+    caller.abort();
+    assert!(caller.await.is_err());
+    release.add_permits(1);
+    assert!(engine.drain(Duration::from_secs(2)).await);
+    drop(engine);
+    let journal = Journal::open_existing(&path, Limits::default())?;
+    assert!(journal.unresolved().next().is_none());
+    assert!(matches!(
+        journal.events()[2].kind,
+        EventKind::Commit { warnings: None, items: 1, bytes: 8 }
+    ));
+    assert_eq!(std::fs::read(target)?, b"original");
+    Ok(())
+}
+
+#[tokio::test]
+async fn copy_preconditions_capacity_and_cancel_do_not_publish() -> TestResult {
+    let root = tempfile::tempdir()?;
+    let path = root.path().join("undo.jsonl");
+    let source = root.path().join("source");
+    let target = root.path().join("target");
+    let other = root.path().join("other");
+    std::fs::write(&source, b"original")?;
+    std::fs::write(&other, b"other")?;
+    let engine =
+        OperationEngine::open(path.clone(), Arc::new(LocalBackend), Limits::default()).await?;
+    let cancelled = context();
+    cancelled.cancellation.cancel();
+    assert!(matches!(
+        engine.execute(copy(&source, &target)?, cancelled).await,
+        Err(OperationError::Backend(VfsError::Cancelled))
+    ));
+    let mut options = CopyFileOptions::private_data();
+    options.expected_source = LocalBackend
+        .stat(&uri(&other)?, Follow::NoFollow, StatSync::Refresh, context())
+        .await?
+        .local_identity;
+    assert!(matches!(
+        engine
+            .execute(
+                Mutation::CopyFile { source: uri(&source)?, target: uri(&target)?, options },
+                context()
+            )
+            .await,
+        Err(OperationError::Backend(VfsError::SourceChanged { .. }))
+    ));
+    assert!(events(&path)?.is_empty());
+    assert!(!target.exists());
+    drop(engine);
+    let limits = Limits { events: 2, ..Limits::default() };
+    let engine = OperationEngine::open(path.clone(), Arc::new(LocalBackend), limits).await?;
+    assert!(matches!(
+        engine.execute(copy(&source, &target)?, context()).await,
+        Err(OperationError::Journal(_))
+    ));
+    assert!(events(&path)?.is_empty());
+    assert!(!target.exists());
+    Ok(())
+}
+
+#[test]
+fn copy_journal_requires_matching_source_and_complete_policy() -> TestResult {
+    let root = tempfile::tempdir()?;
+    let path = root.path().join("undo.jsonl");
+    let mut journal = Journal::open(&path, Limits::default())?;
+    let op = hics_fm_ops::OpId::new()?;
+    let from = uri(&root.path().join("source"))?.to_string();
+    let target = uri(&root.path().join("target"))?.to_string();
+    for (kind, source, copy) in [
+        (MutationKind::CopyFile, Some(from.clone()), None),
+        (MutationKind::CopyFile, None, Some(CopyFileOptions::private_data().into())),
+        (MutationKind::Mkdir, None, Some(CopyFileOptions::private_data().into())),
+    ] {
+        assert!(
+            journal
+                .append(Event::new(
+                    op,
+                    EventKind::Begin {
+                        symlink: None,
+                        directory_metadata: None,
+                        hardlink: None,
+                        mkdir: None,
+                        kind,
+                        source,
+                        target: target.clone(),
+                        observed: None,
+                        copy
+                    }
+                )?)
+                .is_err()
+        );
+        assert!(journal.events().is_empty());
+    }
+    let valid = Event::new(
+        op,
+        EventKind::Begin {
+            symlink: None,
+            directory_metadata: None,
+            hardlink: None,
+            mkdir: None,
+            kind: MutationKind::CopyFile,
+            source: Some(from),
+            target,
+            observed: None,
+            copy: Some(CopyFileOptions::private_data().into()),
+        },
+    )?;
+    let text = serde_json::to_string(&valid)?;
+    assert!(text.contains("\"kind\":\"copy\""));
+    journal.append(valid)?;
+    drop(journal);
+    assert_eq!(Journal::open_existing(&path, Limits::default())?.state(op), Some(State::Pending));
+    Ok(())
+}
+
+#[tokio::test]
+async fn backend_hardlink_is_not_accepted_as_an_independent_copy() -> TestResult {
+    let root = tempfile::tempdir()?;
+    let path = root.path().join("undo.jsonl");
+    let source = root.path().join("source");
+    let target = root.path().join("target");
+    std::fs::write(&source, b"original")?;
+    let engine = OperationEngine::open(
+        path.clone(),
+        Arc::new(backend(path.clone(), source.clone(), target.clone(), Fault::Hardlink)),
+        Limits::default(),
+    )
+    .await?;
+    assert!(matches!(
+        engine.execute(copy(&source, &target)?, context()).await,
+        Err(OperationError::Uncertain { .. })
+    ));
+    assert_eq!(std::fs::read(target)?, b"original");
+    let rows = events(&path)?;
+    assert_eq!(rows.len(), 2);
+    assert!(matches!(rows[1].kind, EventKind::StepDone { .. }));
+    assert_eq!(std::fs::read(source)?, b"original");
+    Ok(())
+}
+
+#[tokio::test]
+async fn acl_policy_is_journaled_and_old_copy_policy_remains_readable() -> TestResult {
+    let root = tempfile::tempdir()?;
+    let path = root.path().join("undo.jsonl");
+    let source = root.path().join("source");
+    let target = root.path().join("target");
+    std::fs::write(&source, b"metadata")?;
+    let mut options = CopyFileOptions::private_data();
+    options.preserve_mode = true;
+    options.preserve_acl = true;
+    options.preserve_xattrs = true;
+    let engine =
+        OperationEngine::open(path.clone(), Arc::new(LocalBackend), Limits::default()).await?;
+    engine
+        .execute(
+            Mutation::CopyFile { source: uri(&source)?, target: uri(&target)?, options },
+            context(),
+        )
+        .await?;
+    let rows = events(&path)?;
+    assert!(
+        matches!(rows[0].kind,EventKind::Begin{copy:Some(policy),..} if policy.preserve_acl && policy.preserve_xattrs)
+    );
+    let mut legacy = serde_json::to_value(&rows[0])?;
+    legacy["copy"].as_object_mut().ok_or("policy object missing")?.remove("preserve_acl");
+    let restored: Event = serde_json::from_value(legacy)?;
+    assert!(
+        matches!(restored.kind,EventKind::Begin{copy:Some(policy),..} if !policy.preserve_acl && policy.preserve_xattrs)
+    );
+    assert_eq!(std::fs::read(target)?, b"metadata");
+    Ok(())
+}
+
+#[tokio::test]
+async fn completed_metadata_warnings_are_durable_visible_and_do_not_require_review() -> TestResult {
+    let root = tempfile::tempdir()?;
+    let path = root.path().join("undo.jsonl");
+    let source = root.path().join("source");
+    let target = root.path().join("target");
+    std::fs::write(&source, b"warning data")?;
+    let engine = OperationEngine::open(
+        path.clone(),
+        Arc::new(backend(path.clone(), source.clone(), target.clone(), Fault::Warnings)),
+        Limits::default(),
+    )
+    .await?;
+    let mut options = CopyFileOptions::private_data();
+    options.allow_metadata_warnings = true;
+    options.preserve_xattrs = true;
+    let receipt = engine
+        .execute(
+            Mutation::CopyFile { source: uri(&source)?, target: uri(&target)?, options },
+            context(),
+        )
+        .await?;
+    assert!(
+        receipt
+            .copied
+            .is_some_and(|copy| copy.warnings.xattrs_unsupported && copy.warnings.selinux_denied)
+    );
+    let report = engine.recovery_report().await?;
+    assert!(report.pending.is_empty());
+    assert_eq!(report.warnings.len(), 1);
+    assert_eq!(report.warnings[0].bytes, 12);
+    assert_eq!(std::fs::read(&target)?, b"warning data");
+    drop(engine);
+    let report = hics_fm_ops::inspect_recovery_file(&path, Limits::default())?;
+    assert!(report.pending.is_empty());
+    assert_eq!(report.warnings[0].op, receipt.op);
+    let mut journal = Journal::open_existing(&path, Limits::default())?;
+    assert_eq!(journal.state(receipt.op), Some(State::Committed));
+    assert!(hics_fm_ops::acknowledge_reviewed(&mut journal, receipt.op).is_err());
+    Ok(())
+}
+
+#[tokio::test]
+async fn backend_cannot_hide_metadata_loss_under_a_strict_intent() -> TestResult {
+    let root = tempfile::tempdir()?;
+    let path = root.path().join("undo.jsonl");
+    let source = root.path().join("source");
+    let target = root.path().join("target");
+    std::fs::write(&source, b"warning data")?;
+    let engine = OperationEngine::open(
+        path.clone(),
+        Arc::new(backend(path.clone(), source.clone(), target.clone(), Fault::Warnings)),
+        Limits::default(),
+    )
+    .await?;
+    assert!(matches!(
+        engine.execute(copy(&source, &target)?, context()).await,
+        Err(OperationError::Uncertain { .. })
+    ));
+    assert!(events(&path)?.iter().all(|event| !matches!(event.kind, EventKind::Commit { .. })));
+    assert_eq!(std::fs::read(target)?, b"warning data");
+    Ok(())
+}

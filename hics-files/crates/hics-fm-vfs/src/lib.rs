@@ -1,0 +1,575 @@
+//! Runtime-neutral listing values and a bounded, cancellable async directory stream.
+#![forbid(unsafe_code)]
+
+mod poll;
+pub use poll::{PollPolicy, PollState};
+mod watch;
+pub use watch::{
+    RescanReason, WatchEvent, WatchMechanism, WatchMode, WatchRegistration, WatchSubscription,
+    Watcher,
+};
+
+mod pause;
+pub use pause::{CopyPause, PauseObservation, PauseStatus};
+mod copy;
+pub use copy::{
+    CopyFileOptions, CopyMethod, CopyProgress, CopyProgressSnapshot, CopyReceipt, CopyStage,
+    CopyWarnings,
+};
+mod batch;
+pub use batch::stat_batch;
+mod symlink_copy;
+pub use symlink_copy::{SymlinkCopyOptions, SymlinkCopyReceipt};
+mod directory_metadata;
+pub use directory_metadata::{DirectoryMetadataOptions, DirectoryMetadataReceipt};
+mod metadata;
+pub use metadata::{Follow, StatSync, StatxLike, Timestamp};
+
+/// A filesystem observation, not a reservation or a quota guarantee.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct FilesystemSpace {
+    /// Space available to an unprivileged caller, in bytes.
+    pub available_bytes: u128,
+    /// Total reported filesystem capacity, in bytes.
+    pub total_bytes: u128,
+    /// Allocation fragment size used for the returned block counts.
+    pub allocation_unit: u64,
+    /// The filesystem reports a read-only mount.
+    pub read_only: bool,
+    /// Reported maximum directory-entry length in bytes, if known.
+    pub max_name_bytes: Option<u64>,
+}
+
+use std::{future::Future, io, pin::Pin, time::Instant};
+
+use hics_fm_core::{DirGeneration, EntryId, EntryName, Uri};
+use tokio::{sync::mpsc, task::JoinHandle};
+use tokio_util::sync::CancellationToken;
+
+/// Machine-readable backend errors. UI translation belongs at the presentation boundary.
+#[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
+pub enum VfsError {
+    /// The requested object no longer exists.
+    #[error("not found: {uri}")]
+    NotFound {
+        /// Requested location.
+        uri: Uri,
+    },
+    /// Filesystem access was denied.
+    #[error("permission denied: {uri}")]
+    PermissionDenied {
+        /// Requested location.
+        uri: Uri,
+    },
+    /// This backend does not implement an operation.
+    #[error("unsupported operation: {op}")]
+    Unsupported {
+        /// Operation name.
+        op: &'static str,
+        /// Backend scheme.
+        scheme: &'static str,
+    },
+    /// Native filesystem failure, preserving its original errno.
+    #[error("{source}")]
+    Io {
+        /// Native cause.
+        source: io::Error,
+        /// Related URI, if known.
+        uri: Option<Uri>,
+    },
+    /// A namespace or metadata change happened, but completion/durability is uncertain.
+    /// Includes partially applied multi-step metadata, not only newly published entries.
+    /// Never translate this into a claim that no filesystem mutation happened.
+    #[error("filesystem changed at {uri}; completion or durability uncertain: {source}")]
+    Published {
+        /// Published location.
+        uri: Uri,
+        /// Original post-mutation error; may be a sync, observation or partial-metadata failure.
+        source: io::Error,
+    },
+    /// A checked source identity/content condition failed before final namespace publication.
+    #[error("source identity or content changed: {uri}")]
+    SourceChanged {
+        /// Opened source location.
+        uri: Uri,
+    },
+    /// Destination directory precondition failed before any publication.
+    #[error("destination directory identity changed: {uri}")]
+    DestinationChanged {
+        /// Requested destination location.
+        uri: Uri,
+    },
+    /// Recursive destination resolves inside a captured source directory tree.
+    #[error("destination is inside the source tree: {uri}")]
+    DestinationInsideSource {
+        /// Destination parent whose ancestry matched a source directory.
+        uri: Uri,
+    },
+    /// Cancellation was requested; no successful completion is implied.
+    #[error("cancelled")]
+    Cancelled,
+    /// The absolute monotonic deadline elapsed.
+    #[error("directory request timed out")]
+    Timeout,
+    /// A background worker failed before returning its operation result.
+    #[error("backend worker failed: {0}")]
+    Worker(String),
+    /// A worker returned malformed native records or invalid input.
+    #[error("invalid input: {0}")]
+    InvalidInput(String),
+}
+
+impl VfsError {
+    /// Map native errors without discarding errno or location.
+    pub fn from_io(source: io::Error, uri: &Uri) -> Self {
+        match source.kind() {
+            io::ErrorKind::NotFound => Self::NotFound { uri: uri.clone() },
+            io::ErrorKind::PermissionDenied => Self::PermissionDenied { uri: uri.clone() },
+            _ => Self::Io { source, uri: Some(uri.clone()) },
+        }
+    }
+}
+
+/// Entry type obtained without opening its content.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
+pub enum EntryKind {
+    /// Directory.
+    Directory,
+    /// Regular file.
+    File,
+    /// Symbolic link, not automatically followed.
+    Symlink,
+    /// Device, pipe, socket, or another special entry.
+    Special,
+    /// Type not known yet.
+    Unknown,
+}
+
+/// Observed local object identity, separate from a view's EntryId.
+///
+/// Device/inode may be reused after unlink. Birth time strengthens reconciliation when
+/// supported, but this observation is not an authorization token or an open file handle.
+/// Hard links share this identity; directory-entry identity must also include the raw name.
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub struct LocalIdentity {
+    /// Kernel device major number.
+    pub device_major: u32,
+    /// Kernel device minor number.
+    pub device_minor: u32,
+    /// Inode reported with STATX_INO, not a generated UI identity.
+    pub inode: u64,
+    /// Session mount ID, absent if STATX_MNT_ID was not returned; may be reused after unmount.
+    pub mount_id: Option<u64>,
+    /// Birth timestamp (Unix seconds, nanoseconds), absent if STATX_BTIME is unsupported.
+    pub birth: Option<(i64, u32)>,
+}
+
+impl LocalIdentity {
+    /// Compare a captured expectation against a fresh observation. Unknown expected
+    /// birth/mount fields may strengthen; known fields may not disappear or differ.
+    /// This is a precondition check, not an atomic namespace authorization primitive.
+    #[must_use]
+    pub fn matches_observation(self, actual: Self) -> bool {
+        self.device_major == actual.device_major
+            && self.device_minor == actual.device_minor
+            && self.inode == actual.inode
+            && self.birth.is_none_or(|value| actual.birth == Some(value))
+            && self.mount_id.is_none_or(|value| actual.mount_id == Some(value))
+    }
+}
+
+/// In-memory entry information. Display strings never replace raw name bytes.
+#[derive(Clone, Debug)]
+#[non_exhaustive]
+pub struct DirEntry {
+    /// Identity within the attached directory generation.
+    pub id: EntryId,
+    /// Exact Linux name bytes.
+    pub name: EntryName,
+    /// File type, without following symlinks.
+    pub kind: EntryKind,
+    /// Logical byte size, absent when not queried or unavailable.
+    pub size: Option<u64>,
+    /// Modification time, preserving nanoseconds when available.
+    pub modified: Option<Timestamp>,
+    /// Local identity when requested and reported by the backend.
+    pub local_identity: Option<LocalIdentity>,
+}
+
+impl DirEntry {
+    /// Construct an entry with lazily unknown metadata.
+    #[must_use]
+    pub fn new(id: EntryId, name: EntryName, kind: EntryKind) -> Self {
+        Self { id, name, kind, size: None, modified: None, local_identity: None }
+    }
+}
+
+/// A batch is associated with its request epoch; old epochs must not update new views.
+#[derive(Debug)]
+#[non_exhaustive]
+pub struct DirectoryBatch {
+    /// Request epoch.
+    pub generation: DirGeneration,
+    /// Owned batch entries.
+    pub entries: Vec<DirEntry>,
+    /// True only after the backend reached directory EOF successfully.
+    pub complete: bool,
+}
+
+impl DirectoryBatch {
+    /// Construct a batch; completion must reflect the actual backend EOF.
+    #[must_use]
+    pub fn new(generation: DirGeneration, entries: Vec<DirEntry>, complete: bool) -> Self {
+        Self { generation, entries, complete }
+    }
+}
+
+/// Directory listing policy. Batch size is validated rather than silently clamped.
+#[derive(Clone, Debug)]
+#[non_exhaustive]
+pub struct ListOptions {
+    /// Require the opened directory itself to match this captured observation.
+    /// Backends must verify the pinned object before emitting entries, or return Unsupported.
+    /// The leaf must not be followed as a symlink. None preserves normal navigation behavior.
+    pub expected_directory: Option<LocalIdentity>,
+    /// Entries per batch, 256 through 4096.
+    pub batch_max: usize,
+    /// Include dot-prefixed entries.
+    pub include_hidden: bool,
+    /// Query metadata for all entries; otherwise only DT_UNKNOWN needs a stat.
+    pub stat_all: bool,
+    /// Attribute synchronization policy when metadata is requested.
+    pub stat_sync: StatSync,
+}
+
+impl Default for ListOptions {
+    fn default() -> Self {
+        Self {
+            expected_directory: None,
+            batch_max: 1024,
+            include_hidden: true,
+            stat_all: false,
+            stat_sync: StatSync::Cached,
+        }
+    }
+}
+
+/// Cancellation and an absolute deadline, shared across every phase of a request.
+#[derive(Clone, Debug)]
+#[non_exhaustive]
+pub struct OpContext {
+    /// Child cancellation scope belonging to this request.
+    pub cancellation: CancellationToken,
+    /// Monotonic deadline, if applicable.
+    pub deadline: Option<Instant>,
+    /// Directory epoch.
+    pub generation: DirGeneration,
+    /// Optional latest-value observation for a single copy attempt.
+    pub copy_progress: Option<std::sync::Arc<CopyProgress>>,
+    /// Cooperative pause shared by one copy job and its child scopes.
+    pub copy_pause: Option<std::sync::Arc<CopyPause>>,
+}
+
+impl OpContext {
+    /// Construct a request context without a time limit.
+    #[must_use]
+    pub fn new(generation: DirGeneration) -> Self {
+        Self {
+            cancellation: CancellationToken::new(),
+            deadline: None,
+            generation,
+            copy_progress: None,
+            copy_pause: None,
+        }
+    }
+
+    /// Create an independently cancellable child request scope.
+    #[must_use]
+    pub fn child(&self) -> Self {
+        Self {
+            cancellation: self.cancellation.child_token(),
+            deadline: self.deadline,
+            generation: self.generation,
+            copy_progress: self.copy_progress.clone(),
+            copy_pause: self.copy_pause.clone(),
+        }
+    }
+
+    /// Pause a copy at a safe async boundary, while preserving cancellation/deadlines.
+    pub async fn copy_step(&self) -> Result<(), VfsError> {
+        self.check()?;
+        if let Some(pause) = &self.copy_pause {
+            pause.wait(self).await?;
+        }
+        self.check()
+    }
+    /// Check a copy boundary from a backend blocking worker only.
+    pub fn blocking_copy_step(&self) -> Result<(), VfsError> {
+        self.check()?;
+        if let Some(pause) = &self.copy_pause {
+            pause.blocking_step(self)?;
+        }
+        self.check()
+    }
+
+    /// Check cancellation before deadlines to preserve an explicit user cancellation.
+    pub fn check(&self) -> Result<(), VfsError> {
+        if self.cancellation.is_cancelled() {
+            return Err(VfsError::Cancelled);
+        }
+        if self.deadline.is_some_and(|deadline| Instant::now() >= deadline) {
+            return Err(VfsError::Timeout);
+        }
+        Ok(())
+    }
+}
+
+/// Bounded directory stream. Dropping its owner cancels the blocking producer.
+#[derive(Debug)]
+pub struct DirStream {
+    receiver: mpsc::Receiver<Result<DirectoryBatch, VfsError>>,
+    context: OpContext,
+    terminal: bool,
+    worker: Option<JoinHandle<()>>,
+}
+
+impl DirStream {
+    /// Assemble an owned producer/consumer pair.
+    #[must_use]
+    pub fn new(
+        receiver: mpsc::Receiver<Result<DirectoryBatch, VfsError>>,
+        context: OpContext,
+        worker: JoinHandle<()>,
+    ) -> Self {
+        Self { receiver, context, terminal: false, worker: Some(worker) }
+    }
+
+    /// Receive the next batch or error without blocking the calling event loop.
+    pub async fn next(&mut self) -> Option<Result<DirectoryBatch, VfsError>> {
+        if self.terminal {
+            return None;
+        }
+        let deadline = async {
+            match self.context.deadline {
+                Some(at) => tokio::time::sleep_until(tokio::time::Instant::from_std(at)).await,
+                None => std::future::pending::<()>().await,
+            }
+        };
+        let value = tokio::select! {
+            biased;
+            _ = self.context.cancellation.cancelled() => Some(Err(VfsError::Cancelled)),
+            _ = deadline => Some(Err(VfsError::Timeout)),
+            value = self.receiver.recv() => value,
+        };
+        if value.is_none() || matches!(value, Some(Err(_))) {
+            self.terminal = true;
+            self.receiver.close();
+        }
+        value
+    }
+
+    /// Cancel, close the receiver and wait for the owned worker to finish.
+    pub async fn close(mut self) -> Result<(), tokio::task::JoinError> {
+        self.context.cancellation.cancel();
+        self.receiver.close();
+        if let Some(worker) = self.worker.take() {
+            worker.await?;
+        }
+        Ok(())
+    }
+}
+
+impl Drop for DirStream {
+    fn drop(&mut self) {
+        self.context.cancellation.cancel();
+        self.receiver.close();
+    }
+}
+
+/// Atomic rename policy. Additional policies require explicit implementation and tests.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
+pub enum RenameFlags {
+    /// Never overwrite any existing destination entry, including a dangling symlink.
+    NoReplace,
+    /// No-clobber rename with a captured source precondition. The backend must reject
+    /// unsupported checks; stat-before-rename is not an atomic inode predicate.
+    NoReplaceChecked {
+        /// Expected source object without following a leaf symlink.
+        expected_source: LocalIdentity,
+    },
+}
+
+/// Initial VFS contract for the listing vertical slice. Further operations extend this trait.
+pub trait VfsBackend: Send + Sync + 'static {
+    /// Read-only ancestry observation for recursive-copy destination preparation.
+    /// Reject any ancestor matching a captured source directory, including aliases.
+    /// Success is not a lease: rename/mount changes require execution-time revalidation.
+    fn check_tree_destination(
+        &self,
+        _directory: &Uri,
+        _expected: LocalIdentity,
+        _source_directories: Vec<LocalIdentity>,
+        _context: OpContext,
+    ) -> Pin<Box<dyn Future<Output = Result<(), VfsError>> + Send>> {
+        Box::pin(async {
+            Err(VfsError::Unsupported { op: "check_tree_destination", scheme: "unknown" })
+        })
+    }
+
+    /// Query the filesystem of a direct directory without following its leaf symlink.
+    /// Unknown/unsupported statistics are errors, never fabricated free space.
+    fn filesystem_space(
+        &self,
+        _directory: &Uri,
+        _context: OpContext,
+    ) -> Pin<Box<dyn Future<Output = Result<FilesystemSpace, VfsError>> + Send>> {
+        Box::pin(async { Err(VfsError::Unsupported { op: "filesystem_space", scheme: "unknown" }) })
+    }
+
+    /// Copy one regular file with atomic no-clobber publication. No recursive traversal.
+    /// Requested identity preconditions must be checked before publication or rejected
+    /// as unsupported; a backend must never silently ignore them.
+    /// An error before publication leaves no final entry; Published explicitly reports
+    /// a committed namespace change whose durability is uncertain. Drop cancels work
+    /// before publication, but cannot undo an already published result.
+    fn copy_file(
+        &self,
+        _from: &Uri,
+        _to: &Uri,
+        _options: CopyFileOptions,
+        _context: OpContext,
+    ) -> Pin<Box<dyn Future<Output = Result<CopyReceipt, VfsError>> + Send>> {
+        Box::pin(async { Err(VfsError::Unsupported { op: "copy_file", scheme: "unknown" }) })
+    }
+
+    /// Rename an entry atomically without following its leaf symlink.
+    /// An unsupported atomic policy must fail, never degrade to check-then-rename.
+    /// In-flight commit has the same cancellation boundary as mkdir.
+    fn rename(
+        &self,
+        _from: &Uri,
+        _to: &Uri,
+        _flags: RenameFlags,
+        _context: OpContext,
+    ) -> Pin<Box<dyn Future<Output = Result<(), VfsError>> + Send>> {
+        Box::pin(async { Err(VfsError::Unsupported { op: "rename", scheme: "unknown" }) })
+    }
+
+    /// Create exactly one directory, never replacing an existing entry or creating parents.
+    /// Mode is masked by the process umask. Cancellation/deadline is checked before
+    /// mutation; after commit the actual result is returned, not a false cancellation.
+    /// Dropping an in-flight future cannot undo a committed filesystem operation.
+    fn mkdir(
+        &self,
+        _uri: &Uri,
+        _mode: u32,
+        _context: OpContext,
+    ) -> Pin<Box<dyn Future<Output = Result<(), VfsError>> + Send>> {
+        Box::pin(async { Err(VfsError::Unsupported { op: "mkdir", scheme: "unknown" }) })
+    }
+
+    /// Copy literal source symlink bytes without opening the referent or replacing a target.
+    /// Partial metadata/durability failures after symlinkat are Published, not rollback.
+    fn copy_symlink(
+        &self,
+        _from: &Uri,
+        _to: &Uri,
+        _options: SymlinkCopyOptions,
+        _context: OpContext,
+    ) -> Pin<Box<dyn Future<Output = Result<SymlinkCopyReceipt, VfsError>> + Send>> {
+        Box::pin(async { Err(VfsError::Unsupported { op: "copy_symlink", scheme: "unknown" }) })
+    }
+
+    /// Apply captured source metadata to an existing captured directory after its children.
+    /// No implicit chmod fallback. Any failure after the first possible mutation is Published;
+    /// callers must not infer rollback of a partially applied mode/ACL/xattr/time sequence.
+    fn set_directory_metadata(
+        &self,
+        _from: &Uri,
+        _to: &Uri,
+        _options: DirectoryMetadataOptions,
+        _context: OpContext,
+    ) -> Pin<Box<dyn Future<Output = Result<DirectoryMetadataReceipt, VfsError>> + Send>> {
+        Box::pin(async {
+            Err(VfsError::Unsupported { op: "set_directory_metadata", scheme: "unknown" })
+        })
+    }
+
+    /// Add one no-clobber name for a captured regular inode under a captured parent.
+    /// Never follow a user source leaf symlink or silently copy bytes as a substitute.
+    /// Strict inode/parent durability is required; postpublication failures are Published.
+    /// The returned identity is an observation, not ownership/Undo authority.
+    fn hard_link(
+        &self,
+        _from: &Uri,
+        _to: &Uri,
+        _expected_source: LocalIdentity,
+        _expected_parent: LocalIdentity,
+        _context: OpContext,
+    ) -> Pin<Box<dyn Future<Output = Result<LocalIdentity, VfsError>> + Send>> {
+        Box::pin(async { Err(VfsError::Unsupported { op: "hard_link", scheme: "unknown" }) })
+    }
+
+    /// Create one directory under a captured parent, with strict child/parent durability.
+    /// The backend checks the opened parent before mutation and never degrades to unchecked mkdir.
+    /// Returns a post-creation observation, not ownership or deletion authority. Any failure
+    /// after mkdir publication must be Published; cancellation cannot claim rollback.
+    fn mkdir_checked(
+        &self,
+        _uri: &Uri,
+        _mode: u32,
+        _expected_parent: LocalIdentity,
+        _context: OpContext,
+    ) -> Pin<Box<dyn Future<Output = Result<LocalIdentity, VfsError>> + Send>> {
+        Box::pin(async { Err(VfsError::Unsupported { op: "mkdir_checked", scheme: "unknown" }) })
+    }
+
+    /// Query one object's metadata without blocking the caller's thread.
+    /// Dropping the returned future cancels queued work; an in-flight syscall may finish later.
+    fn stat(
+        &self,
+        uri: &Uri,
+        follow: Follow,
+        sync: StatSync,
+        context: OpContext,
+    ) -> Pin<Box<dyn Future<Output = Result<StatxLike, VfsError>> + Send>>;
+
+    /// Start asynchronous directory enumeration on an existing runtime.
+    fn list(
+        &self,
+        uri: &Uri,
+        options: ListOptions,
+        context: OpContext,
+    ) -> Result<DirStream, VfsError>;
+}
+
+#[cfg(test)]
+mod source_identity_tests {
+    use super::*;
+    #[test]
+    fn expected_fields_may_strengthen_but_known_observations_may_not_weaken_or_change() {
+        let full = LocalIdentity {
+            device_major: 1,
+            device_minor: 2,
+            inode: 3,
+            mount_id: Some(4),
+            birth: Some((5, 6)),
+        };
+        let weak = LocalIdentity { birth: None, mount_id: None, ..full };
+        assert!(weak.matches_observation(full));
+        assert!(full.matches_observation(full));
+        assert!(!full.matches_observation(weak));
+        for changed in [
+            LocalIdentity { inode: 9, ..full },
+            LocalIdentity { device_minor: 9, ..full },
+            LocalIdentity { device_major: 9, ..full },
+            LocalIdentity { mount_id: Some(9), ..full },
+            LocalIdentity { birth: Some((9, 0)), ..full },
+        ] {
+            assert!(!full.matches_observation(changed));
+        }
+    }
+}

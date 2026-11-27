@@ -1,0 +1,93 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+Rectangle {
+    id: row
+    required property var controller
+    required property string name
+    required property string entryUri
+    required property bool isDirectory
+    required property bool isSelected
+    required property int index
+    width: controller.icons ? controller.cellWidth - 8 : controller.width
+    height: controller.icons ? controller.cellHeight - 8 : controller.rowHeight
+    radius: Theme.radiusSmall
+    color: isSelected ? Theme.primaryContainer : pointer.hovered ? Theme.surfaceContainer : "transparent"
+    border.width: controller.currentIndex === index && controller.activeFocus ? 2 : 0
+    border.color: Theme.primary
+    RowLayout {
+        visible: !row.controller.icons
+        anchors.fill: parent
+        anchors.leftMargin: Theme.medium
+        anchors.rightMargin: Theme.medium
+        spacing: Theme.medium
+        MaterialIcon { symbol: row.isDirectory ? "folder" : "draft"; color: Theme.primary; font.pixelSize: Math.min(24, row.controller.rowHeight - 6) }
+        Label { text: row.name; textFormat: Text.PlainText; color: Theme.mOnSurface; elide: Text.ElideMiddle; Layout.fillWidth: true }
+        Label { text: row.isDirectory ? qsTr("Папка") : qsTr("Файл"); color: Theme.mOnSurfaceVariant }
+    }
+    ColumnLayout {
+        visible: row.controller.icons
+        anchors.fill: parent
+        anchors.margins: Theme.small
+        spacing: 4
+        MaterialIcon {
+            symbol: row.isDirectory ? "folder" : "draft"
+            color: Theme.primary
+            font.pixelSize: row.controller.iconSize
+            Layout.alignment: Qt.AlignHCenter
+            Layout.fillHeight: true
+        }
+        Label {
+            text: row.name
+            textFormat: Text.PlainText
+            color: Theme.mOnSurface
+            elide: Text.ElideMiddle
+            horizontalAlignment: Text.AlignHCenter
+            Layout.fillWidth: true
+        }
+        Label {
+            text: row.isDirectory ? qsTr("Папка") : qsTr("Файл")
+            color: Theme.mOnSurfaceVariant
+            horizontalAlignment: Text.AlignHCenter
+            Layout.fillWidth: true
+        }
+    }
+    ToolTip {
+        id: nameTip
+        visible: pointer.hovered && !row.controller.newFolderEditing && !row.controller.externalModalOpen && !row.controller.contextMenuVisible && (row.name.indexOf("\\") >= 0 || row.name.indexOf("\uFFFD[") >= 0)
+        delay: 700
+        width: Math.max(128, Math.min(480, row.controller.width - 24))
+        text: qsTr("Особое имя показано без управляющих символов. Точные байты доступны в URI и свойствах: %1").arg(row.entryUri)
+        contentItem: Label { text: nameTip.text; textFormat: Text.PlainText; wrapMode: Text.WrapAnywhere; maximumLineCount: 8; elide: Text.ElideRight; color: Theme.mOnSurface; font.family: Theme.fontFamily }
+        background: Rectangle { color: Theme.surfaceContainerHighest; radius: Theme.radiusSmall; border.color: Theme.outlineVariant; border.width: 1 }
+        enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.fastEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.fastEffectsCurve } }
+        exit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Theme.fastEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.fastEffectsCurve } }
+    }
+    Accessible.description: qsTr("Точный URI: %1").arg(entryUri)
+    HoverHandler { id: pointer }
+    TapHandler {
+        onTapped: {
+            if (point.modifiers & (Qt.AltModifier | Qt.MetaModifier)) return
+            row.controller.clearTypeAhead()
+            row.controller.forceActiveFocus()
+            row.controller.currentIndex = row.index
+            row.controller.directoryModel.selectRow(row.index, row.controller.selectionModifiers(point.modifiers))
+        }
+        onDoubleTapped: {
+            if (!(point.modifiers & (Qt.ControlModifier | Qt.ShiftModifier | Qt.AltModifier | Qt.MetaModifier)))
+                row.controller.activate(row.index)
+        }
+    }
+    TapHandler {
+        acceptedButtons: Qt.RightButton
+        onTapped: {
+            if (point.modifiers & (Qt.AltModifier | Qt.MetaModifier)) return
+            const position = row.mapToItem(row.controller, point.position.x, point.position.y)
+            row.controller.showContext(row.index, row.isSelected, position.x, position.y)
+        }
+    }
+    Accessible.role: Accessible.ListItem
+    Accessible.name: name
+    Accessible.selected: isSelected
+}

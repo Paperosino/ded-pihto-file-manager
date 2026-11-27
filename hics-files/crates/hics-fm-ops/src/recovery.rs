@@ -1,0 +1,184 @@
+//! Review uncertain outcomes without replaying or deleting filesystem objects.
+use crate::{Event, EventKind, Journal, JournalError, MutationKind, ObjectIdentity, OpId, State};
+use serde::Serialize;
+use std::collections::{BTreeMap, BTreeSet};
+
+/// Bounded journal-derived review row. Paths/identities are evidence, not authorization.
+#[derive(Clone, Debug, Serialize)]
+pub struct RecoveryEntry {
+    /// Original operation ID.
+    pub op: OpId,
+    /// Original mutation category.
+    pub kind: MutationKind,
+    /// Source URI, if any.
+    pub source: Option<String>,
+    /// Destination URI.
+    pub target: String,
+    /// Original start timestamp; not a monotonic clock.
+    pub started: String,
+    /// Reconstructed uncertain state.
+    pub state: State,
+    /// Source observation before mutation, if available.
+    pub source_observed: Option<ObjectIdentity>,
+    /// Most recent target observation, if available.
+    pub target_observed: Option<ObjectIdentity>,
+    /// Number of reported completed steps, not proof of durable filesystem changes.
+    pub completed_steps: usize,
+    /// Requested copy policy, absent for namespace-only operations.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub copy: Option<crate::CopyPolicy>,
+    /// Captured checked-mkdir intent, absent for historical namespace records.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mkdir: Option<crate::MkdirPolicy>,
+    /// Hard-link intent, absent for other operation types.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hardlink: Option<crate::HardlinkPolicy>,
+    /// Existing-directory finalization intent, absent for other kinds.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub directory_metadata: Option<crate::DirectoryMetadataPolicy>,
+    /// Literal symlink copy intent, absent for other kinds.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub symlink: Option<crate::SymlinkCopyPolicy>,
+}
+/// Build a review list in original begin order. Reads only journal memory, never paths
+/// mentioned by its records. At most the segment's operation limit can be returned.
+pub fn recovery_entries(journal: &Journal) -> Vec<RecoveryEntry> {
+    let pending: BTreeSet<_> = journal.unresolved().collect();
+    let mut steps: BTreeMap<OpId, (usize, Option<ObjectIdentity>)> = BTreeMap::new();
+    for event in journal.events() {
+        if !pending.contains(&event.op) {
+            continue;
+        }
+        if let EventKind::StepDone { observed, .. } = event.kind {
+            let entry = steps.entry(event.op).or_default();
+            entry.0 += 1;
+            entry.1 = observed;
+        }
+    }
+    journal
+        .events()
+        .iter()
+        .filter_map(|event| {
+            if !pending.contains(&event.op) {
+                return None;
+            }
+            let EventKind::Begin {
+                copy,
+                mkdir,
+                hardlink,
+                kind,
+                source,
+                target,
+                observed,
+                directory_metadata,
+                symlink,
+            } = &event.kind
+            else {
+                return None;
+            };
+            let (count, target_observed) = steps.get(&event.op).copied().unwrap_or_default();
+            Some(RecoveryEntry {
+                op: event.op,
+                kind: *kind,
+                source: source.clone(),
+                target: target.clone(),
+                started: event.ts.clone(),
+                state: journal.state(event.op)?,
+                source_observed: *observed,
+                target_observed,
+                completed_steps: count,
+                copy: *copy,
+                mkdir: *mkdir,
+                hardlink: *hardlink,
+                directory_metadata: directory_metadata.as_deref().copied(),
+                symlink: symlink.as_deref().copied(),
+            })
+        })
+        .collect()
+}
+/// Persist explicit user review as a separate append-only terminal event.
+/// Does not inspect, move, delete, or claim ownership of any recorded user path.
+/// A repeated review is idempotent but still requires a healthy journal.
+pub fn acknowledge_reviewed(journal: &mut Journal, op: OpId) -> Result<(), JournalError> {
+    if journal.state(op) == Some(State::Reviewed) {
+        return journal.sync_for_recovery();
+    }
+    journal.append(Event::new(op, EventKind::Reviewed)?)
+}
+
+/// Owned read-only report, without any missing file/parent creation or target-path I/O.
+#[derive(Clone, Debug, Serialize)]
+pub struct RecoveryReport {
+    /// Unresolved operations in original begin order.
+    pub pending: Vec<RecoveryEntry>,
+    /// Preserved unterminated tail, if present; review cannot repair this condition.
+    pub torn_tail_offset: Option<usize>,
+    /// Successful copies with explicit metadata losses, newest completion first.
+    pub warnings: Vec<CopyWarningEntry>,
+}
+/// Inspect an existing private journal with O_RDONLY and a shared nonblocking lock.
+/// This blocking function belongs on a worker or diagnostic CLI thread, never the UI.
+pub fn inspect_recovery_file(
+    path: &std::path::Path,
+    limits: crate::Limits,
+) -> Result<RecoveryReport, JournalError> {
+    let journal = Journal::open_snapshot(path, limits)?;
+    Ok(RecoveryReport {
+        pending: recovery_entries(&journal),
+        torn_tail_offset: journal.tail_offset(),
+        warnings: warning_entries(&journal),
+    })
+}
+
+/// Completed copy with nonfatal metadata losses. Not an unresolved operation.
+#[derive(Clone, Debug, Serialize)]
+pub struct CopyWarningEntry {
+    /// Operation kind; directory metadata warnings are not data-copy receipts.
+    pub kind: MutationKind,
+    /// Durable operation ID.
+    pub op: OpId,
+    /// Source URI from its intent.
+    pub source: Option<String>,
+    /// Destination URI.
+    pub target: String,
+    /// Terminal event timestamp.
+    pub completed: String,
+    /// Completed logical data size.
+    pub bytes: u64,
+    /// Deduplicated metadata losses; no attribute values.
+    pub warnings: crate::MetadataWarnings,
+}
+/// List durable committed warnings without touching paths mentioned in the journal.
+pub fn warning_entries(journal: &Journal) -> Vec<CopyWarningEntry> {
+    let begins: BTreeMap<_, _> = journal
+        .events()
+        .iter()
+        .filter_map(|event| {
+            if let EventKind::Begin { source, target, kind, .. } = &event.kind {
+                Some((event.op, (source, target, kind)))
+            } else {
+                None
+            }
+        })
+        .collect();
+    journal
+        .events()
+        .iter()
+        .rev()
+        .filter_map(|event| {
+            let EventKind::Commit { warnings: Some(warnings), bytes, .. } = event.kind else {
+                return None;
+            };
+            let (source, target, kind) = begins.get(&event.op)?;
+            Some(CopyWarningEntry {
+                kind: **kind,
+                op: event.op,
+                source: (*source).clone(),
+                target: (*target).clone(),
+                completed: event.ts.clone(),
+                bytes,
+                warnings,
+            })
+        })
+        .collect()
+}

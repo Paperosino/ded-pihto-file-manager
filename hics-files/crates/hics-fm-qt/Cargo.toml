@@ -1,0 +1,26 @@
+[package]
+name = "hics-fm-qt"
+links = "hics-fm-qt"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+build = "build.rs"
+[dependencies]
+hics-fm-core.workspace = true
+hics-fm-ops.workspace = true
+hics-fm-vfs.workspace = true
+hics-fm-backend-local.workspace = true
+cxx.workspace = true
+cxx-qt.workspace = true
+cxx-qt-lib.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+libc.workspace = true
+[build-dependencies]
+pkg-config = "=0.3.32"
+cxx-qt-build.workspace = true
+[lints]
+workspace = true

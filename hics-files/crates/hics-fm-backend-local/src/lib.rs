@@ -1,0 +1,313 @@
+//! Linux local backend: bounded getdents64 listing and descriptor-relative statx.
+#![deny(rustdoc::broken_intra_doc_links)]
+
+mod ancestry;
+mod blocking;
+mod copy;
+mod copy_metadata;
+mod directory_metadata;
+mod hardlink;
+mod metadata;
+mod mkdir;
+mod namespace;
+mod poll;
+mod prepare;
+mod rename;
+mod space;
+mod symlink_copy;
+mod watch;
+mod xattr_fd;
+pub use prepare::{PreparedFile, PreparedOpen};
+mod sys;
+
+use std::{
+    ffi::OsStr,
+    fs::OpenOptions,
+    os::{
+        fd::AsRawFd,
+        unix::{ffi::OsStrExt, fs::OpenOptionsExt},
+    },
+};
+
+use hics_fm_core::{EntryId, EntryName, Uri};
+use hics_fm_vfs::{
+    DirEntry, DirStream, DirectoryBatch, EntryKind, ListOptions, OpContext, VfsBackend, VfsError,
+};
+use tokio::sync::mpsc;
+
+/// Local filesystem listing backend. All blocking filesystem work lives in spawn_blocking.
+#[derive(Debug, Default)]
+pub struct LocalBackend;
+
+impl VfsBackend for LocalBackend {
+    fn check_tree_destination(
+        &self,
+        directory: &Uri,
+        expected: hics_fm_vfs::LocalIdentity,
+        source_directories: Vec<hics_fm_vfs::LocalIdentity>,
+        context: OpContext,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), VfsError>> + Send>> {
+        ancestry::check(directory.clone(), expected, source_directories, context)
+    }
+
+    fn filesystem_space(
+        &self,
+        directory: &Uri,
+        context: OpContext,
+    ) -> std::pin::Pin<
+        Box<
+            dyn std::future::Future<Output = Result<hics_fm_vfs::FilesystemSpace, VfsError>> + Send,
+        >,
+    > {
+        space::query(directory.clone(), context)
+    }
+
+    fn copy_file(
+        &self,
+        from: &Uri,
+        to: &Uri,
+        options: hics_fm_vfs::CopyFileOptions,
+        context: OpContext,
+    ) -> std::pin::Pin<
+        Box<dyn std::future::Future<Output = Result<hics_fm_vfs::CopyReceipt, VfsError>> + Send>,
+    > {
+        copy::copy(from.clone(), to.clone(), options, context)
+    }
+
+    fn rename(
+        &self,
+        from: &Uri,
+        to: &Uri,
+        flags: hics_fm_vfs::RenameFlags,
+        context: OpContext,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), VfsError>> + Send>> {
+        rename::rename(from.clone(), to.clone(), flags, context)
+    }
+
+    fn mkdir(
+        &self,
+        uri: &Uri,
+        mode: u32,
+        context: OpContext,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), VfsError>> + Send>> {
+        mkdir::create(uri.clone(), mode, context)
+    }
+
+    fn copy_symlink(
+        &self,
+        from: &Uri,
+        to: &Uri,
+        options: hics_fm_vfs::SymlinkCopyOptions,
+        context: OpContext,
+    ) -> std::pin::Pin<
+        Box<
+            dyn std::future::Future<Output = Result<hics_fm_vfs::SymlinkCopyReceipt, VfsError>>
+                + Send,
+        >,
+    > {
+        symlink_copy::copy(from.clone(), to.clone(), options, context)
+    }
+
+    fn set_directory_metadata(
+        &self,
+        from: &Uri,
+        to: &Uri,
+        options: hics_fm_vfs::DirectoryMetadataOptions,
+        context: OpContext,
+    ) -> std::pin::Pin<
+        Box<
+            dyn std::future::Future<
+                    Output = Result<hics_fm_vfs::DirectoryMetadataReceipt, VfsError>,
+                > + Send,
+        >,
+    > {
+        directory_metadata::apply(from.clone(), to.clone(), options, context)
+    }
+
+    fn hard_link(
+        &self,
+        from: &Uri,
+        to: &Uri,
+        expected_source: hics_fm_vfs::LocalIdentity,
+        expected_parent: hics_fm_vfs::LocalIdentity,
+        context: OpContext,
+    ) -> std::pin::Pin<
+        Box<dyn std::future::Future<Output = Result<hics_fm_vfs::LocalIdentity, VfsError>> + Send>,
+    > {
+        hardlink::create(from.clone(), to.clone(), expected_source, expected_parent, context)
+    }
+
+    fn mkdir_checked(
+        &self,
+        uri: &Uri,
+        mode: u32,
+        expected_parent: hics_fm_vfs::LocalIdentity,
+        context: OpContext,
+    ) -> std::pin::Pin<
+        Box<dyn std::future::Future<Output = Result<hics_fm_vfs::LocalIdentity, VfsError>> + Send>,
+    > {
+        mkdir::create_checked(uri.clone(), mode, expected_parent, context)
+    }
+
+    fn stat(
+        &self,
+        uri: &Uri,
+        follow: hics_fm_vfs::Follow,
+        sync: hics_fm_vfs::StatSync,
+        context: OpContext,
+    ) -> std::pin::Pin<
+        Box<dyn std::future::Future<Output = Result<hics_fm_vfs::StatxLike, VfsError>> + Send>,
+    > {
+        metadata::stat(uri.clone(), follow, sync, context)
+    }
+
+    fn list(
+        &self,
+        uri: &Uri,
+        options: ListOptions,
+        context: OpContext,
+    ) -> Result<DirStream, VfsError> {
+        context.check()?;
+        if !(256..=4096).contains(&options.batch_max) {
+            return Err(VfsError::InvalidInput("batch_max must be between 256 and 4096".into()));
+        }
+        let runtime = tokio::runtime::Handle::try_current().map_err(|_| {
+            VfsError::InvalidInput("listing requires a running Tokio runtime".into())
+        })?;
+        let (sender, receiver) = mpsc::channel(8);
+        let context = context.child();
+        let stream_context = context.clone();
+        let uri = uri.clone();
+        let worker = tokio::task::spawn_blocking(move || {
+            let send = |value| -> Result<(), VfsError> {
+                // This block_on runs only on the dedicated blocking FS pool, never a runtime/UI thread.
+                runtime.block_on(async {
+                    let deadline = async {
+                        match context.deadline {
+                            Some(at) => {
+                                tokio::time::sleep_until(tokio::time::Instant::from_std(at)).await
+                            },
+                            None => std::future::pending::<()>().await,
+                        }
+                    };
+                    tokio::select! {
+                        biased;
+                        _ = context.cancellation.cancelled() => Err(VfsError::Cancelled),
+                        _ = deadline => Err(VfsError::Timeout),
+                        result = sender.send(value) => result.map_err(|_| VfsError::Cancelled),
+                    }
+                })
+            };
+            if let Err(error) = list_directory(&uri, &options, &context, &send) {
+                let _ = send(Err(error));
+            }
+        });
+        Ok(DirStream::new(receiver, stream_context, worker))
+    }
+}
+
+fn list_directory(
+    uri: &Uri,
+    options: &ListOptions,
+    context: &OpContext,
+    send: &impl Fn(Result<DirectoryBatch, VfsError>) -> Result<(), VfsError>,
+) -> Result<(), VfsError> {
+    context.blocking_copy_step()?;
+    // A trailing slash can force symlink resolution before O_NOFOLLOW takes effect.
+    // Preserve ordinary navigation spelling; guarded opens use the actual leaf component.
+    let path = uri.local_bytes();
+    let path = if options.expected_directory.is_some() {
+        let end = path.iter().rposition(|byte| *byte != b'/').map_or(1, |at| at + 1);
+        &path[..end]
+    } else {
+        path
+    };
+    let directory = OpenOptions::new()
+        .read(true)
+        .custom_flags(
+            libc::O_DIRECTORY
+                | libc::O_CLOEXEC
+                | if options.expected_directory.is_some() { libc::O_NOFOLLOW } else { 0 },
+        )
+        .open(OsStr::from_bytes(path))
+        .map_err(|error| VfsError::from_io(error, uri))?;
+    let fd = directory.as_raw_fd();
+    if let Some(expected) = options.expected_directory {
+        let actual =
+            sys::stat_at(fd, b".", hics_fm_vfs::Follow::NoFollow, hics_fm_vfs::StatSync::Refresh)
+                .map_err(|error| VfsError::from_io(error, uri))?;
+        if actual.kind != EntryKind::Directory
+            || !actual.local_identity.is_some_and(|id| expected.matches_observation(id))
+        {
+            return Err(VfsError::SourceChanged { uri: uri.clone() });
+        }
+    }
+    let mut buffer = vec![0_u8; 64 * 1024];
+    let mut entries = Vec::with_capacity(options.batch_max);
+    let mut next_id = 0_u64;
+    loop {
+        context.blocking_copy_step()?;
+        let count =
+            sys::read_directory(fd, &mut buffer).map_err(|error| VfsError::from_io(error, uri))?;
+        if count == 0 {
+            break;
+        }
+        let records =
+            sys::decode_records(buffer.get(..count).ok_or_else(|| {
+                VfsError::InvalidInput("invalid directory buffer length".into())
+            })?)?;
+        for (bytes, raw_type) in records {
+            context.blocking_copy_step()?;
+            if bytes == b"." || bytes == b".." {
+                continue;
+            }
+            let name =
+                EntryName::new(bytes).map_err(|error| VfsError::InvalidInput(error.to_string()))?;
+            if !options.include_hidden && name.is_hidden() {
+                continue;
+            }
+            next_id = next_id
+                .checked_add(1)
+                .ok_or_else(|| VfsError::InvalidInput("entry identity exhausted".into()))?;
+            let mut entry = DirEntry::new(EntryId(next_id), name, sys::kind(raw_type));
+            if options.stat_all || entry.kind == EntryKind::Unknown {
+                match sys::metadata_at(fd, entry.name.as_bytes(), options.stat_sync) {
+                    Ok(meta) => {
+                        if meta.kind != EntryKind::Unknown {
+                            entry.kind = meta.kind;
+                        }
+                        entry.size = meta.size;
+                        entry.modified = meta.mtime;
+                        entry.local_identity = meta.local_identity;
+                    },
+                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+                    Err(error) => return Err(VfsError::from_io(error, uri)),
+                }
+            }
+            entries.push(entry);
+            if entries.len() == options.batch_max {
+                send(Ok(DirectoryBatch::new(
+                    context.generation,
+                    std::mem::replace(&mut entries, Vec::with_capacity(options.batch_max)),
+                    false,
+                )))?;
+            }
+        }
+    }
+    context.blocking_copy_step()?;
+    send(Ok(DirectoryBatch::new(context.generation, entries, true)))
+}
+
+impl LocalBackend {
+    /// Prepare a stable local file descriptor or identify a directory on the bounded I/O pool.
+    /// This follows symlinks but never executes their target.
+    pub fn prepare_open(
+        &self,
+        uri: &Uri,
+        context: OpContext,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<PreparedOpen, VfsError>> + Send>>
+    {
+        let uri = uri.clone();
+        blocking::run(context, move || prepare::open(&uri))
+    }
+}

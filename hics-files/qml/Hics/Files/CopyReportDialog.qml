@@ -1,0 +1,203 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import Hics.Files 1.0
+Dialog {
+    id: dialog
+    objectName: "copyReportDialog"
+    required property var copyJob
+    property Item returnFocusItem
+    signal showDirectory(string directory)
+    property bool showResults: false
+    property int pageIndex: 0
+    readonly property var pageData: showResults && visible && copyJob.reportPage.length ? JSON.parse(copyJob.reportPage) : ({page: 0, pages: 1, count: 0, query: "", rows: []})
+    readonly property bool searchPending: showResults && visible && (searchDelay.running || reportSearch.inputMethodComposing || copyJob.reportLoading || (!copyJob.reportPageError.length && pageData.query !== reportSearch.text))
+    function loadPage(index) { if (reportSearch.inputMethodComposing) return; searchDelay.stop(); pageIndex = index; copyJob.searchReportPage(index, problems.checked, reportSearch.text) }
+    Timer { id: searchDelay; interval: 150; repeat: false; onTriggered: if (dialog.visible && dialog.showResults && !reportSearch.inputMethodComposing) dialog.loadPage(0) }
+    Shortcut { sequence: "Ctrl+F"; enabled: dialog.visible && dialog.showResults; onActivated: { reportSearch.forceActiveFocus(); reportSearch.selectAll() } }
+    function statusText(row) {
+        if (row.uncertain) return qsTr("Исход не подтверждён")
+        switch (row.status) {
+        case "ok": return qsTr("Скопировано")
+        case "warning": return qsTr("Предупреждение")
+        case "cancelled": return qsTr("Отменено")
+        case "unprocessed": return qsTr("Не обработано")
+        default: return qsTr("Ошибка")
+        }
+    }
+    function fullText(row) {
+        const lines = [row.detail || "", "", qsTr("Источник: %1").arg(row.uri)]
+        if (row.targetUri) lines.push(qsTr("Назначение: %1").arg(row.targetUri))
+        if (row.operationId) lines.push(qsTr("Операция: %1").arg(row.operationId))
+        if (row.logicalBytes !== undefined) lines.push(qsTr("Объём данных: %1 байт").arg(row.logicalBytes))
+        if (row.metadataWarnings) {
+            if (row.metadataWarnings.xattrsUnsupported) lines.push(qsTr("Расширенные атрибуты не сохранены: файловая система их не поддерживает."))
+            if (row.metadataWarnings.selinuxDenied) lines.push(qsTr("Сохранение контекста SELinux запрещено текущими правами."))
+            if (row.metadataWarnings.capabilitiesDenied) lines.push(qsTr("Сохранение capabilities файла запрещено текущими правами."))
+        }
+        if (row.completedSteps) {
+            lines.push("", qsTr("Выполнено шагов дерева: %1").arg(row.completedStepCount || row.completedSteps.length))
+            for (const step of row.completedSteps) lines.push(step.operationId + " → " + step.targetUri)
+            if (row.completedStepCount > row.completedSteps.length) lines.push(qsTr("Показаны первые 25 шагов. Полный список — в сохраняемом JSON-отчёте."))
+        }
+        return lines.join("\n")
+    }
+    Connections {
+        target: dialog.copyJob
+        function onReportSummaryChanged() { Qt.callLater(() => { if (dialog.visible && dialog.showResults) dialog.loadPage(0) }) }
+    }
+    readonly property var summary: copyJob.reportSummary.length ? JSON.parse(copyJob.reportSummary) : ({total: 0, processed: 0, copied: 0, failed: 0, warnings: 0, error: ""})
+    parent: Overlay.overlay
+    anchors.centerIn: parent
+    width: Math.min(700, parent ? parent.width - 32 : 700)
+    height: Math.min(680, parent ? parent.height - 32 : 680)
+    padding: 24
+    modal: true
+    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+    onOpened: { showResults = false; closeReport.forceActiveFocus() }
+    onAboutToHide: { searchDelay.stop(); copyJob.cancelReportPage() }
+    onClosed: if (returnFocusItem) returnFocusItem.forceActiveFocus()
+    background: Rectangle { color: Theme.surfaceContainerHigh; radius: 28; border.color: Theme.outlineVariant; border.width: 1 }
+    header: Label { text: qsTr("Отчёт о копировании"); font.family: Theme.fontFamily; font.pixelSize: 24; padding: 24; bottomPadding: 12; color: Theme.mOnSurface }
+    contentItem: ColumnLayout {
+        spacing: Theme.small
+        Label { visible: !dialog.showResults; Layout.fillWidth: true; text: dialog.summary.phase === 4 ? qsTr("Задание отменено. Завершённые копии сохранены.") : dialog.summary.phase === 5 ? qsTr("Операции остановлены. Причина указана ниже.") : dialog.summary.failed > 0 ? qsTr("Завершено с ошибками.") : qsTr("Копирование завершено."); color: dialog.summary.failed > 0 || dialog.summary.phase === 5 ? Theme.error : Theme.mOnSurface; wrapMode: Text.Wrap }
+        Label { objectName: "copyReportSummary"; Layout.fillWidth: true; text: qsTr("Скопировано: %1 · Ошибок: %2 · Предупреждений: %3 · Не обработано: %4").arg(dialog.summary.copied).arg(dialog.summary.failed).arg(dialog.summary.warnings).arg(Math.max(0, dialog.summary.total - dialog.summary.processed)); color: Theme.mOnSurface; wrapMode: Text.Wrap }
+
+        ScrollView {
+            id: reportScroll
+            objectName: "copyReportScroll"
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.minimumHeight: dialog.parent && dialog.parent.height < 600 ? 24 : 80
+            visible: !dialog.showResults
+            contentWidth: availableWidth
+            clip: true
+            ColumnLayout {
+                width: reportScroll.availableWidth
+                spacing: Theme.small
+                Label { Layout.fillWidth: true; text: qsTr("Последний доступный отчёт. Он остаётся доступен после закрытия диалога, до завершения следующего задания. Сохранённый отчёт можно загрузить через журнал операций после перезапуска."); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
+                Label { Layout.fillWidth: true; visible: dialog.summary.error.length > 0; text: dialog.summary.error; textFormat: Text.PlainText; color: Theme.error; wrapMode: Text.Wrap }
+                Label { Layout.fillWidth: true; text: qsTr("JSON-отчёт содержит все результаты, полные причины отказа и точные URI, включая имена, которые не помещаются в предварительный список. Сохранение заменяет только ранее экспортированный отчёт приложения."); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
+            }
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            visible: dialog.showResults
+            ToolbarButton { id: problems; objectName: "copyReportProblems"; text: qsTr("Проблемы"); checkable: true; onToggled: if (dialog.showResults) dialog.loadPage(0); Accessible.description: qsTr("Ошибки, предупреждения, отменённые и необработанные объекты") }
+            TextField {
+                id: reportSearch
+                objectName: "copyReportSearch"
+                Layout.fillWidth: true
+                maximumLength: 16384
+                placeholderText: qsTr("Имя, причина или URI")
+                placeholderTextColor: Theme.mOnSurfaceVariant
+                color: Theme.mOnSurface
+                selectionColor: Theme.primaryContainer
+                selectedTextColor: Theme.mOnSurface
+                font.family: Theme.fontFamily
+                onTextEdited: if (!inputMethodComposing) searchDelay.restart()
+                onInputMethodComposingChanged: { if (inputMethodComposing) searchDelay.stop(); else if (dialog.showResults && dialog.visible) searchDelay.restart() }
+                onAccepted: if (!inputMethodComposing) dialog.loadPage(0)
+                Keys.onEscapePressed: event => { if (inputMethodComposing) { Qt.inputMethod.reset(); event.accepted = true } else if (text.length) { clear(); dialog.loadPage(0); event.accepted = true } else event.accepted = false }
+                background: Rectangle { color: Theme.surfaceContainerLow; radius: Theme.radiusSmall; border.width: reportSearch.activeFocus ? 2 : 1; border.color: reportSearch.activeFocus ? Theme.primary : Theme.outlineVariant }
+                Accessible.name: qsTr("Поиск в результатах копирования")
+            }
+            ToolbarButton { objectName: "copyReportClearSearch"; text: qsTr("Очистить"); visible: reportSearch.text.length > 0; enabled: !reportSearch.inputMethodComposing; onClicked: { reportSearch.clear(); dialog.loadPage(0); reportSearch.forceActiveFocus() } }
+
+        }
+        Label { Layout.fillWidth: true; visible: dialog.showResults && dialog.copyJob.reportPageError.length > 0; text: dialog.copyJob.reportPageError; textFormat: Text.PlainText; color: Theme.error; wrapMode: Text.Wrap }
+        ListView {
+            id: reportResults
+            objectName: "copyReportResults"
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.minimumHeight: 40
+            visible: dialog.showResults
+            clip: true
+            spacing: Theme.small
+            model: dialog.searchPending ? [] : dialog.pageData.rows
+            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+            Label { anchors.centerIn: parent; visible: !dialog.searchPending && !dialog.copyJob.reportPageError.length && reportResults.count === 0; text: qsTr("Результатов нет"); color: Theme.mOnSurfaceVariant }
+            delegate: Frame {
+                id: resultRow
+                required property var modelData
+                property bool expanded: false
+                width: reportResults.width
+                padding: Theme.small
+                background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusMedium; border.color: Theme.outlineVariant; border.width: 1 }
+                contentItem: ColumnLayout {
+                    spacing: Theme.small / 2
+                    Label { Layout.fillWidth: true; text: resultRow.modelData.name || resultRow.modelData.uri; textFormat: Text.PlainText; color: Theme.mOnSurface; elide: Text.ElideRight }
+                    Label { Layout.fillWidth: true; text: dialog.statusText(resultRow.modelData); color: resultRow.modelData.status === "error" || resultRow.modelData.uncertain ? Theme.error : Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
+                    Label { Layout.fillWidth: true; text: resultRow.modelData.detail || ""; textFormat: Text.PlainText; color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight }
+                    ToolbarButton { objectName: "copyReportDetails"; text: resultRow.expanded ? qsTr("Скрыть подробности") : qsTr("Подробности"); onClicked: resultRow.expanded = !resultRow.expanded }
+                    ScrollView {
+                        id: detailScroll
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: Math.min(240, fullDetail.implicitHeight)
+                        visible: resultRow.expanded
+                        contentWidth: availableWidth
+                        clip: true
+                        TextArea {
+                            id: fullDetail
+                            objectName: "copyReportFullDetail"
+                            width: detailScroll.availableWidth
+                            readOnly: true
+                            selectByMouse: true
+                            wrapMode: TextEdit.WrapAtWordBoundaryOrAnywhere
+                            textFormat: TextEdit.PlainText
+                            text: dialog.fullText(resultRow.modelData)
+                            font.family: Theme.fontFamily
+                            color: Theme.mOnSurface
+                            selectionColor: Theme.primaryContainer
+                            selectedTextColor: Theme.mOnSurface
+                            background: Rectangle { color: Theme.surfaceContainerLow; radius: Theme.radiusSmall }
+                            Accessible.name: qsTr("Подробности результата: %1").arg(resultRow.modelData.name || resultRow.modelData.uri)
+                        }
+                    }
+                }
+            }
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            visible: dialog.showResults
+            ToolbarButton { objectName: "copyReportPrevious"; text: qsTr("Назад"); enabled: !dialog.searchPending && dialog.pageIndex > 0; onClicked: dialog.loadPage(dialog.pageIndex - 1) }
+            Label { Layout.fillWidth: true; text: dialog.searchPending ? qsTr("Поиск…") : qsTr("Страница %1 из %2 · Всего: %3").arg(dialog.pageData.page + 1).arg(dialog.pageData.pages).arg(dialog.pageData.count); color: Theme.mOnSurfaceVariant; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap }
+            ToolbarButton { objectName: "copyReportNext"; text: qsTr("Далее"); enabled: !dialog.searchPending && dialog.pageIndex + 1 < dialog.pageData.pages; onClicked: dialog.loadPage(dialog.pageIndex + 1) }
+        }
+        ToolbarButton { objectName: "saveCopyReport"; visible: !dialog.showResults; text: dialog.copyJob.savingReport ? qsTr("Сохранение…") : qsTr("Сохранить полный отчёт"); enabled: dialog.copyJob.hasReport && !dialog.copyJob.savingReport; onClicked: dialog.copyJob.saveReport() }
+        ScrollView {
+            id: statusScroll
+            Layout.fillWidth: true
+            Layout.preferredHeight: Math.min(dialog.parent && dialog.parent.height < 600 ? 48 : 80, statusLabel.implicitHeight)
+            visible: !dialog.showResults && dialog.copyJob.reportStatus.length > 0
+            contentWidth: availableWidth
+            clip: true
+            Label { id: statusLabel; objectName: "copyReportStatus"; width: statusScroll.availableWidth; text: dialog.copyJob.reportStatus; textFormat: Text.PlainText; wrapMode: Text.Wrap; color: dialog.copyJob.reportError ? Theme.error : Theme.mOnSurfaceVariant; Accessible.role: Accessible.StaticText }
+        }
+        ScrollView {
+            id: locationScroll
+            Layout.fillWidth: true
+            Layout.preferredHeight: dialog.parent && dialog.parent.height < 600 ? 44 : 60
+            visible: !dialog.showResults && dialog.copyJob.reportUri.length > 0
+            contentWidth: availableWidth
+            clip: true
+            TextArea { objectName: "copyReportLocation"; width: locationScroll.availableWidth; text: dialog.copyJob.reportUri; readOnly: true; padding: Theme.small / 2; selectByMouse: true; wrapMode: TextEdit.WrapAnywhere; textFormat: TextEdit.PlainText; color: Theme.mOnSurface; selectionColor: Theme.primaryContainer; selectedTextColor: Theme.mOnSurface; font.family: Theme.fontFamily; background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusSmall } }
+        }
+    }
+    footer: Item {
+        implicitHeight: 64
+        RowLayout {
+            anchors.right: parent.right; anchors.rightMargin: 24; anchors.verticalCenter: parent.verticalCenter
+            spacing: Theme.small
+            ToolbarButton { objectName: "viewCopyReportResults"; text: dialog.showResults ? qsTr("Сводка") : qsTr("Результаты"); onClicked: { if (dialog.showResults) { dialog.showResults = false; searchDelay.stop(); dialog.copyJob.cancelReportPage() } else { problems.checked = false; reportSearch.clear(); dialog.showResults = true; dialog.loadPage(0) } } }
+            ToolbarButton { objectName: "showCopyReportDirectory"; visible: !dialog.showResults && dialog.copyJob.reportUri.length > 0; text: qsTr("Показать в папке"); onClicked: dialog.showDirectory(dialog.copyJob.reportUri.slice(0, dialog.copyJob.reportUri.lastIndexOf("/"))) }
+            ToolbarButton { id: closeReport; text: qsTr("Закрыть"); onClicked: dialog.close() }
+        }
+    }
+
+    enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.fastEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.fastEffectsCurve } }
+    exit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Theme.fastEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.fastEffectsCurve } }
+}

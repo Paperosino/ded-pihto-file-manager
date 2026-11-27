@@ -1,0 +1,2767 @@
+{
+  "schema": 1,
+  "date": "2026-11-27",
+  "kind": "routing map, not semantic equivalence or approved merge",
+  "requirements": [
+    {
+      "source_id": "VIS-001",
+      "section": "2. Измерения и общая геометрия",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-01"
+    },
+    {
+      "source_id": "VIS-002",
+      "section": "2. Измерения и общая геометрия",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-01"
+    },
+    {
+      "source_id": "VIS-003",
+      "section": "2. Измерения и общая геометрия",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-01"
+    },
+    {
+      "source_id": "VIS-004",
+      "section": "2. Измерения и общая геометрия",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-01"
+    },
+    {
+      "source_id": "VIS-005",
+      "section": "2. Измерения и общая геометрия",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-01"
+    },
+    {
+      "source_id": "VIS-006",
+      "section": "2. Измерения и общая геометрия",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-01"
+    },
+    {
+      "source_id": "VIS-007",
+      "section": "2. Измерения и общая геометрия",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-01"
+    },
+    {
+      "source_id": "VIS-008",
+      "section": "2. Измерения и общая геометрия",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-01"
+    },
+    {
+      "source_id": "VIS-009",
+      "section": "2. Измерения и общая геометрия",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-01"
+    },
+    {
+      "source_id": "VIS-010",
+      "section": "2. Измерения и общая геометрия",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-01"
+    },
+    {
+      "source_id": "VIS-011",
+      "section": "3. Окно, chrome и пространственная иерархия",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/18-system-integration.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-02"
+    },
+    {
+      "source_id": "VIS-012",
+      "section": "3. Окно, chrome и пространственная иерархия",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/18-system-integration.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-02"
+    },
+    {
+      "source_id": "VIS-013",
+      "section": "3. Окно, chrome и пространственная иерархия",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/18-system-integration.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-02"
+    },
+    {
+      "source_id": "VIS-014",
+      "section": "3. Окно, chrome и пространственная иерархия",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/18-system-integration.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-02"
+    },
+    {
+      "source_id": "VIS-015",
+      "section": "3. Окно, chrome и пространственная иерархия",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/18-system-integration.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-02"
+    },
+    {
+      "source_id": "VIS-016",
+      "section": "3. Окно, chrome и пространственная иерархия",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/18-system-integration.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-02"
+    },
+    {
+      "source_id": "VIS-017",
+      "section": "3. Окно, chrome и пространственная иерархия",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/18-system-integration.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-02"
+    },
+    {
+      "source_id": "VIS-018",
+      "section": "3. Окно, chrome и пространственная иерархия",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/18-system-integration.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-02"
+    },
+    {
+      "source_id": "VIS-019",
+      "section": "3. Окно, chrome и пространственная иерархия",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/18-system-integration.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-02"
+    },
+    {
+      "source_id": "VIS-020",
+      "section": "3. Окно, chrome и пространственная иерархия",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/18-system-integration.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-02"
+    },
+    {
+      "source_id": "VIS-021",
+      "section": "4. Поверхности, палитра и контраст",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/18-system-integration.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-03"
+    },
+    {
+      "source_id": "VIS-022",
+      "section": "4. Поверхности, палитра и контраст",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/18-system-integration.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-03"
+    },
+    {
+      "source_id": "VIS-023",
+      "section": "4. Поверхности, палитра и контраст",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/18-system-integration.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-03"
+    },
+    {
+      "source_id": "VIS-024",
+      "section": "4. Поверхности, палитра и контраст",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/18-system-integration.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-03"
+    },
+    {
+      "source_id": "VIS-025",
+      "section": "4. Поверхности, палитра и контраст",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/18-system-integration.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-03"
+    },
+    {
+      "source_id": "VIS-026",
+      "section": "4. Поверхности, палитра и контраст",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/18-system-integration.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-03"
+    },
+    {
+      "source_id": "VIS-027",
+      "section": "4. Поверхности, палитра и контраст",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/18-system-integration.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-03"
+    },
+    {
+      "source_id": "VIS-028",
+      "section": "4. Поверхности, палитра и контраст",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/18-system-integration.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-03"
+    },
+    {
+      "source_id": "VIS-029",
+      "section": "4. Поверхности, палитра и контраст",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/18-system-integration.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-03"
+    },
+    {
+      "source_id": "VIS-030",
+      "section": "4. Поверхности, палитра и контраст",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/18-system-integration.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-03"
+    },
+    {
+      "source_id": "VIS-031",
+      "section": "5. Шрифт, имена и иконография",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/08-metadata.md",
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-04"
+    },
+    {
+      "source_id": "VIS-032",
+      "section": "5. Шрифт, имена и иконография",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/08-metadata.md",
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-04"
+    },
+    {
+      "source_id": "VIS-033",
+      "section": "5. Шрифт, имена и иконография",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/08-metadata.md",
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-04"
+    },
+    {
+      "source_id": "VIS-034",
+      "section": "5. Шрифт, имена и иконография",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/08-metadata.md",
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-04"
+    },
+    {
+      "source_id": "VIS-035",
+      "section": "5. Шрифт, имена и иконография",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/08-metadata.md",
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-04"
+    },
+    {
+      "source_id": "VIS-036",
+      "section": "5. Шрифт, имена и иконография",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/08-metadata.md",
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-04"
+    },
+    {
+      "source_id": "VIS-037",
+      "section": "5. Шрифт, имена и иконография",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/08-metadata.md",
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-04"
+    },
+    {
+      "source_id": "VIS-038",
+      "section": "5. Шрифт, имена и иконография",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/08-metadata.md",
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-04"
+    },
+    {
+      "source_id": "VIS-039",
+      "section": "5. Шрифт, имена и иконография",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/08-metadata.md",
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-04"
+    },
+    {
+      "source_id": "VIS-040",
+      "section": "5. Шрифт, имена и иконография",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/08-metadata.md",
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-04"
+    },
+    {
+      "source_id": "VIS-041",
+      "section": "6. Общая модель состояний и контролы",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-05"
+    },
+    {
+      "source_id": "VIS-042",
+      "section": "6. Общая модель состояний и контролы",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-05"
+    },
+    {
+      "source_id": "VIS-043",
+      "section": "6. Общая модель состояний и контролы",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-05"
+    },
+    {
+      "source_id": "VIS-044",
+      "section": "6. Общая модель состояний и контролы",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-05"
+    },
+    {
+      "source_id": "VIS-045",
+      "section": "6. Общая модель состояний и контролы",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-05"
+    },
+    {
+      "source_id": "VIS-046",
+      "section": "6. Общая модель состояний и контролы",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-05"
+    },
+    {
+      "source_id": "VIS-047",
+      "section": "6. Общая модель состояний и контролы",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-05"
+    },
+    {
+      "source_id": "VIS-048",
+      "section": "6. Общая модель состояний и контролы",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-05"
+    },
+    {
+      "source_id": "VIS-049",
+      "section": "6. Общая модель состояний и контролы",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-05"
+    },
+    {
+      "source_id": "VIS-050",
+      "section": "6. Общая модель состояний и контролы",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-05"
+    },
+    {
+      "source_id": "VIS-051",
+      "section": "7. Навигация, адрес и вкладки",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/14-keyboard.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-06"
+    },
+    {
+      "source_id": "VIS-052",
+      "section": "7. Навигация, адрес и вкладки",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/14-keyboard.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-06"
+    },
+    {
+      "source_id": "VIS-053",
+      "section": "7. Навигация, адрес и вкладки",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/14-keyboard.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-06"
+    },
+    {
+      "source_id": "VIS-054",
+      "section": "7. Навигация, адрес и вкладки",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/14-keyboard.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-06"
+    },
+    {
+      "source_id": "VIS-055",
+      "section": "7. Навигация, адрес и вкладки",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/14-keyboard.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-06"
+    },
+    {
+      "source_id": "VIS-056",
+      "section": "7. Навигация, адрес и вкладки",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/14-keyboard.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-06"
+    },
+    {
+      "source_id": "VIS-057",
+      "section": "7. Навигация, адрес и вкладки",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/14-keyboard.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-06"
+    },
+    {
+      "source_id": "VIS-058",
+      "section": "7. Навигация, адрес и вкладки",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/14-keyboard.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-06"
+    },
+    {
+      "source_id": "VIS-059",
+      "section": "7. Навигация, адрес и вкладки",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/14-keyboard.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-06"
+    },
+    {
+      "source_id": "VIS-060",
+      "section": "7. Навигация, адрес и вкладки",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/14-keyboard.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-06"
+    },
+    {
+      "source_id": "VIS-061",
+      "section": "8. Боковая область, устройства и split",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/15-places-bookmarks-tags.md",
+        "hics-files/docs/spec/17-network-remote.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-07"
+    },
+    {
+      "source_id": "VIS-062",
+      "section": "8. Боковая область, устройства и split",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/15-places-bookmarks-tags.md",
+        "hics-files/docs/spec/17-network-remote.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-07"
+    },
+    {
+      "source_id": "VIS-063",
+      "section": "8. Боковая область, устройства и split",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/15-places-bookmarks-tags.md",
+        "hics-files/docs/spec/17-network-remote.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-07"
+    },
+    {
+      "source_id": "VIS-064",
+      "section": "8. Боковая область, устройства и split",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/15-places-bookmarks-tags.md",
+        "hics-files/docs/spec/17-network-remote.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-07"
+    },
+    {
+      "source_id": "VIS-065",
+      "section": "8. Боковая область, устройства и split",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/15-places-bookmarks-tags.md",
+        "hics-files/docs/spec/17-network-remote.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-07"
+    },
+    {
+      "source_id": "VIS-066",
+      "section": "8. Боковая область, устройства и split",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/15-places-bookmarks-tags.md",
+        "hics-files/docs/spec/17-network-remote.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-07"
+    },
+    {
+      "source_id": "VIS-067",
+      "section": "8. Боковая область, устройства и split",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/15-places-bookmarks-tags.md",
+        "hics-files/docs/spec/17-network-remote.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-07"
+    },
+    {
+      "source_id": "VIS-068",
+      "section": "8. Боковая область, устройства и split",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/15-places-bookmarks-tags.md",
+        "hics-files/docs/spec/17-network-remote.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-07"
+    },
+    {
+      "source_id": "VIS-069",
+      "section": "8. Боковая область, устройства и split",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/15-places-bookmarks-tags.md",
+        "hics-files/docs/spec/17-network-remote.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-07"
+    },
+    {
+      "source_id": "VIS-070",
+      "section": "8. Боковая область, устройства и split",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/15-places-bookmarks-tags.md",
+        "hics-files/docs/spec/17-network-remote.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-07"
+    },
+    {
+      "source_id": "VIS-071",
+      "section": "9. Сетка и компактный вид",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/13-interaction.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-08"
+    },
+    {
+      "source_id": "VIS-072",
+      "section": "9. Сетка и компактный вид",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/13-interaction.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-08"
+    },
+    {
+      "source_id": "VIS-073",
+      "section": "9. Сетка и компактный вид",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/13-interaction.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-08"
+    },
+    {
+      "source_id": "VIS-074",
+      "section": "9. Сетка и компактный вид",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/13-interaction.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-08"
+    },
+    {
+      "source_id": "VIS-075",
+      "section": "9. Сетка и компактный вид",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/13-interaction.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-08"
+    },
+    {
+      "source_id": "VIS-076",
+      "section": "9. Сетка и компактный вид",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/13-interaction.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-08"
+    },
+    {
+      "source_id": "VIS-077",
+      "section": "9. Сетка и компактный вид",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/13-interaction.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-08"
+    },
+    {
+      "source_id": "VIS-078",
+      "section": "9. Сетка и компактный вид",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/13-interaction.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-08"
+    },
+    {
+      "source_id": "VIS-079",
+      "section": "9. Сетка и компактный вид",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/13-interaction.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-08"
+    },
+    {
+      "source_id": "VIS-080",
+      "section": "9. Сетка и компактный вид",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/13-interaction.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-08"
+    },
+    {
+      "source_id": "VIS-081",
+      "section": "10. Таблица, дерево, колонки и галерея",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/13-interaction.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-09"
+    },
+    {
+      "source_id": "VIS-082",
+      "section": "10. Таблица, дерево, колонки и галерея",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/13-interaction.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-09"
+    },
+    {
+      "source_id": "VIS-083",
+      "section": "10. Таблица, дерево, колонки и галерея",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/13-interaction.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-09"
+    },
+    {
+      "source_id": "VIS-084",
+      "section": "10. Таблица, дерево, колонки и галерея",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/13-interaction.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-09"
+    },
+    {
+      "source_id": "VIS-085",
+      "section": "10. Таблица, дерево, колонки и галерея",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/13-interaction.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-09"
+    },
+    {
+      "source_id": "VIS-086",
+      "section": "10. Таблица, дерево, колонки и галерея",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/13-interaction.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-09"
+    },
+    {
+      "source_id": "VIS-087",
+      "section": "10. Таблица, дерево, колонки и галерея",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/13-interaction.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-09"
+    },
+    {
+      "source_id": "VIS-088",
+      "section": "10. Таблица, дерево, колонки и галерея",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/13-interaction.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-09"
+    },
+    {
+      "source_id": "VIS-089",
+      "section": "10. Таблица, дерево, колонки и галерея",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/13-interaction.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-09"
+    },
+    {
+      "source_id": "VIS-090",
+      "section": "10. Таблица, дерево, колонки и галерея",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/13-interaction.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-09"
+    },
+    {
+      "source_id": "VIS-091",
+      "section": "11. Выделение, фокус и маршрутизация ввода",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/14-keyboard.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-10"
+    },
+    {
+      "source_id": "VIS-092",
+      "section": "11. Выделение, фокус и маршрутизация ввода",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/14-keyboard.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-10"
+    },
+    {
+      "source_id": "VIS-093",
+      "section": "11. Выделение, фокус и маршрутизация ввода",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/14-keyboard.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-10"
+    },
+    {
+      "source_id": "VIS-094",
+      "section": "11. Выделение, фокус и маршрутизация ввода",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/14-keyboard.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-10"
+    },
+    {
+      "source_id": "VIS-095",
+      "section": "11. Выделение, фокус и маршрутизация ввода",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/14-keyboard.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-10"
+    },
+    {
+      "source_id": "VIS-096",
+      "section": "11. Выделение, фокус и маршрутизация ввода",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/14-keyboard.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-10"
+    },
+    {
+      "source_id": "VIS-097",
+      "section": "11. Выделение, фокус и маршрутизация ввода",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/14-keyboard.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-10"
+    },
+    {
+      "source_id": "VIS-098",
+      "section": "11. Выделение, фокус и маршрутизация ввода",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/14-keyboard.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-10"
+    },
+    {
+      "source_id": "VIS-099",
+      "section": "11. Выделение, фокус и маршрутизация ввода",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/14-keyboard.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-10"
+    },
+    {
+      "source_id": "VIS-100",
+      "section": "11. Выделение, фокус и маршрутизация ввода",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/14-keyboard.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-10"
+    },
+    {
+      "source_id": "VIS-101",
+      "section": "12. Меню, tooltip и popup",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-11"
+    },
+    {
+      "source_id": "VIS-102",
+      "section": "12. Меню, tooltip и popup",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-11"
+    },
+    {
+      "source_id": "VIS-103",
+      "section": "12. Меню, tooltip и popup",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-11"
+    },
+    {
+      "source_id": "VIS-104",
+      "section": "12. Меню, tooltip и popup",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-11"
+    },
+    {
+      "source_id": "VIS-105",
+      "section": "12. Меню, tooltip и popup",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-11"
+    },
+    {
+      "source_id": "VIS-106",
+      "section": "12. Меню, tooltip и popup",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-11"
+    },
+    {
+      "source_id": "VIS-107",
+      "section": "12. Меню, tooltip и popup",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-11"
+    },
+    {
+      "source_id": "VIS-108",
+      "section": "12. Меню, tooltip и popup",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-11"
+    },
+    {
+      "source_id": "VIS-109",
+      "section": "12. Меню, tooltip и popup",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-11"
+    },
+    {
+      "source_id": "VIS-110",
+      "section": "12. Меню, tooltip и popup",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-11"
+    },
+    {
+      "source_id": "VIS-111",
+      "section": "13. Ввод, формы и inline rename",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/07-file-operations.md",
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-12"
+    },
+    {
+      "source_id": "VIS-112",
+      "section": "13. Ввод, формы и inline rename",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/07-file-operations.md",
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-12"
+    },
+    {
+      "source_id": "VIS-113",
+      "section": "13. Ввод, формы и inline rename",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/07-file-operations.md",
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-12"
+    },
+    {
+      "source_id": "VIS-114",
+      "section": "13. Ввод, формы и inline rename",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/07-file-operations.md",
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-12"
+    },
+    {
+      "source_id": "VIS-115",
+      "section": "13. Ввод, формы и inline rename",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/07-file-operations.md",
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-12"
+    },
+    {
+      "source_id": "VIS-116",
+      "section": "13. Ввод, формы и inline rename",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/07-file-operations.md",
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-12"
+    },
+    {
+      "source_id": "VIS-117",
+      "section": "13. Ввод, формы и inline rename",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/07-file-operations.md",
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-12"
+    },
+    {
+      "source_id": "VIS-118",
+      "section": "13. Ввод, формы и inline rename",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/07-file-operations.md",
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-12"
+    },
+    {
+      "source_id": "VIS-119",
+      "section": "13. Ввод, формы и inline rename",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/07-file-operations.md",
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-12"
+    },
+    {
+      "source_id": "VIS-120",
+      "section": "13. Ввод, формы и inline rename",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/07-file-operations.md",
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-12"
+    },
+    {
+      "source_id": "VIS-121",
+      "section": "14. Поиск, фильтры и состояния содержимого",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/09-search-and-index.md",
+        "hics-files/docs/spec/12-views.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-13"
+    },
+    {
+      "source_id": "VIS-122",
+      "section": "14. Поиск, фильтры и состояния содержимого",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/09-search-and-index.md",
+        "hics-files/docs/spec/12-views.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-13"
+    },
+    {
+      "source_id": "VIS-123",
+      "section": "14. Поиск, фильтры и состояния содержимого",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/09-search-and-index.md",
+        "hics-files/docs/spec/12-views.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-13"
+    },
+    {
+      "source_id": "VIS-124",
+      "section": "14. Поиск, фильтры и состояния содержимого",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/09-search-and-index.md",
+        "hics-files/docs/spec/12-views.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-13"
+    },
+    {
+      "source_id": "VIS-125",
+      "section": "14. Поиск, фильтры и состояния содержимого",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/09-search-and-index.md",
+        "hics-files/docs/spec/12-views.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-13"
+    },
+    {
+      "source_id": "VIS-126",
+      "section": "14. Поиск, фильтры и состояния содержимого",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/09-search-and-index.md",
+        "hics-files/docs/spec/12-views.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-13"
+    },
+    {
+      "source_id": "VIS-127",
+      "section": "14. Поиск, фильтры и состояния содержимого",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/09-search-and-index.md",
+        "hics-files/docs/spec/12-views.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-13"
+    },
+    {
+      "source_id": "VIS-128",
+      "section": "14. Поиск, фильтры и состояния содержимого",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/09-search-and-index.md",
+        "hics-files/docs/spec/12-views.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-13"
+    },
+    {
+      "source_id": "VIS-129",
+      "section": "14. Поиск, фильтры и состояния содержимого",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/09-search-and-index.md",
+        "hics-files/docs/spec/12-views.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-13"
+    },
+    {
+      "source_id": "VIS-130",
+      "section": "14. Поиск, фильтры и состояния содержимого",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/09-search-and-index.md",
+        "hics-files/docs/spec/12-views.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-13"
+    },
+    {
+      "source_id": "VIS-131",
+      "section": "15. Инспектор, миниатюры и быстрый просмотр",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/10-thumbnails-and-preview.md",
+        "hics-files/docs/spec/08-metadata.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-14"
+    },
+    {
+      "source_id": "VIS-132",
+      "section": "15. Инспектор, миниатюры и быстрый просмотр",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/10-thumbnails-and-preview.md",
+        "hics-files/docs/spec/08-metadata.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-14"
+    },
+    {
+      "source_id": "VIS-133",
+      "section": "15. Инспектор, миниатюры и быстрый просмотр",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/10-thumbnails-and-preview.md",
+        "hics-files/docs/spec/08-metadata.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-14"
+    },
+    {
+      "source_id": "VIS-134",
+      "section": "15. Инспектор, миниатюры и быстрый просмотр",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/10-thumbnails-and-preview.md",
+        "hics-files/docs/spec/08-metadata.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-14"
+    },
+    {
+      "source_id": "VIS-135",
+      "section": "15. Инспектор, миниатюры и быстрый просмотр",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/10-thumbnails-and-preview.md",
+        "hics-files/docs/spec/08-metadata.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-14"
+    },
+    {
+      "source_id": "VIS-136",
+      "section": "15. Инспектор, миниатюры и быстрый просмотр",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/10-thumbnails-and-preview.md",
+        "hics-files/docs/spec/08-metadata.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-14"
+    },
+    {
+      "source_id": "VIS-137",
+      "section": "15. Инспектор, миниатюры и быстрый просмотр",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/10-thumbnails-and-preview.md",
+        "hics-files/docs/spec/08-metadata.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-14"
+    },
+    {
+      "source_id": "VIS-138",
+      "section": "15. Инспектор, миниатюры и быстрый просмотр",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/10-thumbnails-and-preview.md",
+        "hics-files/docs/spec/08-metadata.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-14"
+    },
+    {
+      "source_id": "VIS-139",
+      "section": "15. Инспектор, миниатюры и быстрый просмотр",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/10-thumbnails-and-preview.md",
+        "hics-files/docs/spec/08-metadata.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-14"
+    },
+    {
+      "source_id": "VIS-140",
+      "section": "15. Инспектор, миниатюры и быстрый просмотр",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/10-thumbnails-and-preview.md",
+        "hics-files/docs/spec/08-metadata.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-14"
+    },
+    {
+      "source_id": "VIS-141",
+      "section": "16. Операции, конфликты и диалоги",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/07-file-operations.md",
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/18-system-integration.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-15"
+    },
+    {
+      "source_id": "VIS-142",
+      "section": "16. Операции, конфликты и диалоги",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/07-file-operations.md",
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/18-system-integration.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-15"
+    },
+    {
+      "source_id": "VIS-143",
+      "section": "16. Операции, конфликты и диалоги",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/07-file-operations.md",
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/18-system-integration.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-15"
+    },
+    {
+      "source_id": "VIS-144",
+      "section": "16. Операции, конфликты и диалоги",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/07-file-operations.md",
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/18-system-integration.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-15"
+    },
+    {
+      "source_id": "VIS-145",
+      "section": "16. Операции, конфликты и диалоги",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/07-file-operations.md",
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/18-system-integration.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-15"
+    },
+    {
+      "source_id": "VIS-146",
+      "section": "16. Операции, конфликты и диалоги",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/07-file-operations.md",
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/18-system-integration.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-15"
+    },
+    {
+      "source_id": "VIS-147",
+      "section": "16. Операции, конфликты и диалоги",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/07-file-operations.md",
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/18-system-integration.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-15"
+    },
+    {
+      "source_id": "VIS-148",
+      "section": "16. Операции, конфликты и диалоги",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/07-file-operations.md",
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/18-system-integration.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-15"
+    },
+    {
+      "source_id": "VIS-149",
+      "section": "16. Операции, конфликты и диалоги",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/07-file-operations.md",
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/18-system-integration.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-15"
+    },
+    {
+      "source_id": "VIS-150",
+      "section": "16. Операции, конфликты и диалоги",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/07-file-operations.md",
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/18-system-integration.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-15"
+    },
+    {
+      "source_id": "VIS-151",
+      "section": "17. Настройки и соединённые поверхности",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/18-system-integration.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-16"
+    },
+    {
+      "source_id": "VIS-152",
+      "section": "17. Настройки и соединённые поверхности",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/18-system-integration.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-16"
+    },
+    {
+      "source_id": "VIS-153",
+      "section": "17. Настройки и соединённые поверхности",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/18-system-integration.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-16"
+    },
+    {
+      "source_id": "VIS-154",
+      "section": "17. Настройки и соединённые поверхности",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/18-system-integration.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-16"
+    },
+    {
+      "source_id": "VIS-155",
+      "section": "17. Настройки и соединённые поверхности",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/18-system-integration.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-16"
+    },
+    {
+      "source_id": "VIS-156",
+      "section": "17. Настройки и соединённые поверхности",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/18-system-integration.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-16"
+    },
+    {
+      "source_id": "VIS-157",
+      "section": "17. Настройки и соединённые поверхности",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/18-system-integration.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-16"
+    },
+    {
+      "source_id": "VIS-158",
+      "section": "17. Настройки и соединённые поверхности",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/18-system-integration.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-16"
+    },
+    {
+      "source_id": "VIS-159",
+      "section": "17. Настройки и соединённые поверхности",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/18-system-integration.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-16"
+    },
+    {
+      "source_id": "VIS-160",
+      "section": "17. Настройки и соединённые поверхности",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/18-system-integration.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-16"
+    },
+    {
+      "source_id": "VIS-161",
+      "section": "18. Drag-and-drop: изображение действия",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/14-keyboard.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-17"
+    },
+    {
+      "source_id": "VIS-162",
+      "section": "18. Drag-and-drop: изображение действия",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/14-keyboard.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-17"
+    },
+    {
+      "source_id": "VIS-163",
+      "section": "18. Drag-and-drop: изображение действия",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/14-keyboard.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-17"
+    },
+    {
+      "source_id": "VIS-164",
+      "section": "18. Drag-and-drop: изображение действия",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/14-keyboard.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-17"
+    },
+    {
+      "source_id": "VIS-165",
+      "section": "18. Drag-and-drop: изображение действия",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/14-keyboard.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-17"
+    },
+    {
+      "source_id": "VIS-166",
+      "section": "18. Drag-and-drop: изображение действия",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/14-keyboard.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-17"
+    },
+    {
+      "source_id": "VIS-167",
+      "section": "18. Drag-and-drop: изображение действия",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/14-keyboard.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-17"
+    },
+    {
+      "source_id": "VIS-168",
+      "section": "18. Drag-and-drop: изображение действия",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/14-keyboard.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-17"
+    },
+    {
+      "source_id": "VIS-169",
+      "section": "18. Drag-and-drop: изображение действия",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/14-keyboard.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-17"
+    },
+    {
+      "source_id": "VIS-170",
+      "section": "18. Drag-and-drop: изображение действия",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/13-interaction.md",
+        "hics-files/docs/spec/14-keyboard.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-17"
+    },
+    {
+      "source_id": "VIS-171",
+      "section": "19. Motion grammar и временной контракт",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/19-performance.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-18"
+    },
+    {
+      "source_id": "VIS-172",
+      "section": "19. Motion grammar и временной контракт",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/19-performance.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-18"
+    },
+    {
+      "source_id": "VIS-173",
+      "section": "19. Motion grammar и временной контракт",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/19-performance.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-18"
+    },
+    {
+      "source_id": "VIS-174",
+      "section": "19. Motion grammar и временной контракт",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/19-performance.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-18"
+    },
+    {
+      "source_id": "VIS-175",
+      "section": "19. Motion grammar и временной контракт",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/19-performance.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-18"
+    },
+    {
+      "source_id": "VIS-176",
+      "section": "19. Motion grammar и временной контракт",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/19-performance.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-18"
+    },
+    {
+      "source_id": "VIS-177",
+      "section": "19. Motion grammar и временной контракт",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/19-performance.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-18"
+    },
+    {
+      "source_id": "VIS-178",
+      "section": "19. Motion grammar и временной контракт",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/19-performance.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-18"
+    },
+    {
+      "source_id": "VIS-179",
+      "section": "19. Motion grammar и временной контракт",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/19-performance.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-18"
+    },
+    {
+      "source_id": "VIS-180",
+      "section": "19. Motion grammar и временной контракт",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/19-performance.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-18"
+    },
+    {
+      "source_id": "VIS-181",
+      "section": "20. Reduced motion, эффекты и нагрузка",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/19-performance.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-19"
+    },
+    {
+      "source_id": "VIS-182",
+      "section": "20. Reduced motion, эффекты и нагрузка",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/19-performance.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-19"
+    },
+    {
+      "source_id": "VIS-183",
+      "section": "20. Reduced motion, эффекты и нагрузка",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/19-performance.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-19"
+    },
+    {
+      "source_id": "VIS-184",
+      "section": "20. Reduced motion, эффекты и нагрузка",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/19-performance.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-19"
+    },
+    {
+      "source_id": "VIS-185",
+      "section": "20. Reduced motion, эффекты и нагрузка",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/19-performance.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-19"
+    },
+    {
+      "source_id": "VIS-186",
+      "section": "20. Reduced motion, эффекты и нагрузка",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/19-performance.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-19"
+    },
+    {
+      "source_id": "VIS-187",
+      "section": "20. Reduced motion, эффекты и нагрузка",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/19-performance.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-19"
+    },
+    {
+      "source_id": "VIS-188",
+      "section": "20. Reduced motion, эффекты и нагрузка",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/19-performance.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-19"
+    },
+    {
+      "source_id": "VIS-189",
+      "section": "20. Reduced motion, эффекты и нагрузка",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/19-performance.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-19"
+    },
+    {
+      "source_id": "VIS-190",
+      "section": "20. Reduced motion, эффекты и нагрузка",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/19-performance.md",
+        "hics-files/docs/spec/21-accessibility-i18n.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-19"
+    },
+    {
+      "source_id": "VIS-191",
+      "section": "21. Прокрутка и устойчивость layout",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/13-interaction.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-20"
+    },
+    {
+      "source_id": "VIS-192",
+      "section": "21. Прокрутка и устойчивость layout",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/13-interaction.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-20"
+    },
+    {
+      "source_id": "VIS-193",
+      "section": "21. Прокрутка и устойчивость layout",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/13-interaction.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-20"
+    },
+    {
+      "source_id": "VIS-194",
+      "section": "21. Прокрутка и устойчивость layout",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/13-interaction.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-20"
+    },
+    {
+      "source_id": "VIS-195",
+      "section": "21. Прокрутка и устойчивость layout",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/13-interaction.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-20"
+    },
+    {
+      "source_id": "VIS-196",
+      "section": "21. Прокрутка и устойчивость layout",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/13-interaction.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-20"
+    },
+    {
+      "source_id": "VIS-197",
+      "section": "21. Прокрутка и устойчивость layout",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/13-interaction.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-20"
+    },
+    {
+      "source_id": "VIS-198",
+      "section": "21. Прокрутка и устойчивость layout",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/13-interaction.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-20"
+    },
+    {
+      "source_id": "VIS-199",
+      "section": "21. Прокрутка и устойчивость layout",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/13-interaction.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-20"
+    },
+    {
+      "source_id": "VIS-200",
+      "section": "21. Прокрутка и устойчивость layout",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/11-ui-architecture.md",
+        "hics-files/docs/spec/12-views.md",
+        "hics-files/docs/spec/13-interaction.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-20"
+    },
+    {
+      "source_id": "VIS-201",
+      "section": "22. Адаптация, локали и доступность",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/21-accessibility-i18n.md",
+        "hics-files/docs/spec/22-testing-qa.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-21"
+    },
+    {
+      "source_id": "VIS-202",
+      "section": "22. Адаптация, локали и доступность",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/21-accessibility-i18n.md",
+        "hics-files/docs/spec/22-testing-qa.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-21"
+    },
+    {
+      "source_id": "VIS-203",
+      "section": "22. Адаптация, локали и доступность",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/21-accessibility-i18n.md",
+        "hics-files/docs/spec/22-testing-qa.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-21"
+    },
+    {
+      "source_id": "VIS-204",
+      "section": "22. Адаптация, локали и доступность",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/21-accessibility-i18n.md",
+        "hics-files/docs/spec/22-testing-qa.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-21"
+    },
+    {
+      "source_id": "VIS-205",
+      "section": "22. Адаптация, локали и доступность",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/21-accessibility-i18n.md",
+        "hics-files/docs/spec/22-testing-qa.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-21"
+    },
+    {
+      "source_id": "VIS-206",
+      "section": "22. Адаптация, локали и доступность",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/21-accessibility-i18n.md",
+        "hics-files/docs/spec/22-testing-qa.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-21"
+    },
+    {
+      "source_id": "VIS-207",
+      "section": "22. Адаптация, локали и доступность",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/21-accessibility-i18n.md",
+        "hics-files/docs/spec/22-testing-qa.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-21"
+    },
+    {
+      "source_id": "VIS-208",
+      "section": "22. Адаптация, локали и доступность",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/21-accessibility-i18n.md",
+        "hics-files/docs/spec/22-testing-qa.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-21"
+    },
+    {
+      "source_id": "VIS-209",
+      "section": "22. Адаптация, локали и доступность",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/21-accessibility-i18n.md",
+        "hics-files/docs/spec/22-testing-qa.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-21"
+    },
+    {
+      "source_id": "VIS-210",
+      "section": "22. Адаптация, локали и доступность",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/21-accessibility-i18n.md",
+        "hics-files/docs/spec/22-testing-qa.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-21"
+    },
+    {
+      "source_id": "VIS-211",
+      "section": "23. Артефакты дизайна и критерии завершения",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/22-testing-qa.md",
+        "hics-files/docs/spec/29-engineering-guidelines.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-22"
+    },
+    {
+      "source_id": "VIS-212",
+      "section": "23. Артефакты дизайна и критерии завершения",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/22-testing-qa.md",
+        "hics-files/docs/spec/29-engineering-guidelines.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-22"
+    },
+    {
+      "source_id": "VIS-213",
+      "section": "23. Артефакты дизайна и критерии завершения",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/22-testing-qa.md",
+        "hics-files/docs/spec/29-engineering-guidelines.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-22"
+    },
+    {
+      "source_id": "VIS-214",
+      "section": "23. Артефакты дизайна и критерии завершения",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/22-testing-qa.md",
+        "hics-files/docs/spec/29-engineering-guidelines.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-22"
+    },
+    {
+      "source_id": "VIS-215",
+      "section": "23. Артефакты дизайна и критерии завершения",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/22-testing-qa.md",
+        "hics-files/docs/spec/29-engineering-guidelines.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-22"
+    },
+    {
+      "source_id": "VIS-216",
+      "section": "23. Артефакты дизайна и критерии завершения",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/22-testing-qa.md",
+        "hics-files/docs/spec/29-engineering-guidelines.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-22"
+    },
+    {
+      "source_id": "VIS-217",
+      "section": "23. Артефакты дизайна и критерии завершения",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/22-testing-qa.md",
+        "hics-files/docs/spec/29-engineering-guidelines.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-22"
+    },
+    {
+      "source_id": "VIS-218",
+      "section": "23. Артефакты дизайна и критерии завершения",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/22-testing-qa.md",
+        "hics-files/docs/spec/29-engineering-guidelines.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-22"
+    },
+    {
+      "source_id": "VIS-219",
+      "section": "23. Артефакты дизайна и критерии завершения",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/22-testing-qa.md",
+        "hics-files/docs/spec/29-engineering-guidelines.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-22"
+    },
+    {
+      "source_id": "VIS-220",
+      "section": "23. Артефакты дизайна и критерии завершения",
+      "source_document": "docs/DESIGN_REQUIREMENTS.md",
+      "candidate_owners": [
+        "hics-files/docs/spec/22-testing-qa.md",
+        "hics-files/docs/spec/29-engineering-guidelines.md"
+      ],
+      "action": "manual comparison: deduplicate / refine / conflict / add",
+      "normative_status": "not merged; no new REQ IDs allocated",
+      "acceptance_procedure": "QA-22"
+    }
+  ]
+}

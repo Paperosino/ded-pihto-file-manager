@@ -1,0 +1,341 @@
+//! Bounded fallback metadata scheduling; not a kernel io_uring batch implementation.
+use crate::{Follow, OpContext, StatSync, StatxLike, VfsBackend, VfsError};
+use hics_fm_core::Uri;
+use std::{num::NonZeroUsize, sync::Arc};
+use tokio::task::JoinSet;
+
+/// Read at most 1024 metadata snapshots with bounded in-flight backend requests.
+/// Results retain input order despite out-of-order completion. Any failure cancels the
+/// batch's child scope and drops unfinished futures; running kernel syscalls may finish later.
+/// Dropping this future also cancels its child requests without cancelling the caller's scope.
+/// Requires a Tokio runtime. This is the portable scheduler fallback, not a statx/io_uring ABI.
+pub async fn stat_batch(
+    backend: Arc<dyn VfsBackend>,
+    uris: Vec<Uri>,
+    follow: Follow,
+    sync: StatSync,
+    context: OpContext,
+    concurrency: NonZeroUsize,
+) -> Result<Vec<StatxLike>, VfsError> {
+    context.check()?;
+    if uris.len() > 1024 || concurrency.get() > 64 {
+        return Err(VfsError::InvalidInput("metadata batch exceeds scheduling limits".into()));
+    }
+    tokio::runtime::Handle::try_current()
+        .map_err(|_| VfsError::InvalidInput("metadata batch requires a Tokio runtime".into()))?;
+    let context = context.child();
+    let _cancel_on_drop = context.cancellation.clone().drop_guard();
+    let count = uris.len();
+    let mut pending = uris.into_iter().enumerate();
+    let mut jobs = JoinSet::new();
+    let mut results: Vec<Option<StatxLike>> = (0..count).map(|_| None).collect();
+    loop {
+        context.check()?;
+        while jobs.len() < concurrency.get() {
+            let Some((index, uri)) = pending.next() else {
+                break;
+            };
+            let backend = Arc::clone(&backend);
+            let request = context.child();
+            jobs.spawn(async move {
+                request.check()?;
+                let metadata = backend.stat(&uri, follow, sync, request.clone()).await?;
+                request.check()?;
+                Ok::<_, VfsError>((index, metadata))
+            });
+        }
+        if jobs.is_empty() {
+            break;
+        }
+        let finished = tokio::select! {
+            biased;
+            _ = context.cancellation.cancelled() => return Err(VfsError::Cancelled),
+            _ = deadline(context.deadline) => return Err(VfsError::Timeout),
+            finished = jobs.join_next() => finished,
+        };
+        context.check()?;
+        let (index, metadata) = finished
+            .ok_or_else(|| VfsError::Worker("metadata batch ended without a result".into()))?
+            .map_err(|error| VfsError::Worker(error.to_string()))??;
+        results[index] = Some(metadata);
+    }
+    context.check()?;
+    results
+        .into_iter()
+        .map(|value| value.ok_or_else(|| VfsError::Worker("missing metadata batch result".into())))
+        .collect()
+}
+async fn deadline(at: Option<std::time::Instant>) {
+    match at {
+        Some(at) => tokio::time::sleep_until(tokio::time::Instant::from_std(at)).await,
+        None => std::future::pending::<()>().await,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{DirStream, EntryKind, ListOptions};
+    use hics_fm_core::DirGeneration;
+    use std::{
+        future::Future,
+        pin::Pin,
+        sync::atomic::{AtomicUsize, Ordering},
+        time::{Duration, Instant},
+    };
+    use tokio::sync::{Notify, mpsc};
+    enum Event {
+        Started(usize),
+        Dropped,
+    }
+    struct Fake {
+        gates: Vec<Arc<Notify>>,
+        events: mpsc::UnboundedSender<Event>,
+        active: Arc<AtomicUsize>,
+        maximum: AtomicUsize,
+        failure: Option<usize>,
+    }
+    struct Active {
+        count: Arc<AtomicUsize>,
+        events: mpsc::UnboundedSender<Event>,
+    }
+    impl Drop for Active {
+        fn drop(&mut self) {
+            self.count.fetch_sub(1, Ordering::SeqCst);
+            let _ = self.events.send(Event::Dropped);
+        }
+    }
+    impl VfsBackend for Fake {
+        fn stat(
+            &self,
+            uri: &Uri,
+            follow: Follow,
+            sync: StatSync,
+            _context: OpContext,
+        ) -> Pin<Box<dyn Future<Output = Result<StatxLike, VfsError>> + Send>> {
+            assert_eq!(follow, Follow::NoFollow);
+            assert_eq!(sync, StatSync::Cached);
+            let Some(index) = uri
+                .as_str()
+                .rsplit('/')
+                .next()
+                .and_then(|value| value.parse::<usize>().ok())
+                .filter(|index| *index < self.gates.len())
+            else {
+                return Box::pin(async { Err(VfsError::InvalidInput("invalid fake URI".into())) });
+            };
+            let active = self.active.fetch_add(1, Ordering::SeqCst) + 1;
+            self.maximum.fetch_max(active, Ordering::SeqCst);
+            let guard = Active { count: Arc::clone(&self.active), events: self.events.clone() };
+            let _ = self.events.send(Event::Started(index));
+            let ready = self.gates[index].clone();
+            let fail = self.failure == Some(index);
+            Box::pin(async move {
+                let _guard = guard;
+                ready.notified().await;
+                if fail {
+                    return Err(VfsError::Unsupported { op: "injected stat", scheme: "fake" });
+                }
+                Ok(StatxLike {
+                    mask: 0,
+                    kind: EntryKind::File,
+                    mode: None,
+                    nlink: None,
+                    uid: None,
+                    gid: None,
+                    ino: None,
+                    size: Some(index as u64),
+                    blocks: None,
+                    blksize: 0,
+                    atime: None,
+                    mtime: None,
+                    ctime: None,
+                    btime: None,
+                    dev: (0, 0),
+                    rdev: (0, 0),
+                    mnt_id: None,
+                    attributes: 0,
+                    attributes_mask: 0,
+                    local_identity: None,
+                })
+            })
+        }
+        fn list(
+            &self,
+            _uri: &Uri,
+            _options: ListOptions,
+            _context: OpContext,
+        ) -> Result<DirStream, VfsError> {
+            unreachable!()
+        }
+    }
+    type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
+    fn fixture(
+        failure: Option<usize>,
+    ) -> TestResult<(Arc<Fake>, mpsc::UnboundedReceiver<Event>, Vec<Uri>)> {
+        let (tx, rx) = mpsc::unbounded_channel();
+        Ok((
+            Arc::new(Fake {
+                gates: (0..3).map(|_| Arc::new(Notify::new())).collect(),
+                events: tx,
+                active: Arc::new(AtomicUsize::new(0)),
+                maximum: AtomicUsize::new(0),
+                failure,
+            }),
+            rx,
+            (0..3)
+                .map(|index| Uri::parse(&format!("file:///{}", index)))
+                .collect::<Result<_, _>>()?,
+        ))
+    }
+    async fn started(events: &mut mpsc::UnboundedReceiver<Event>) -> TestResult<usize> {
+        loop {
+            if let Event::Started(index) = events.recv().await.ok_or("fake event channel closed")? {
+                return Ok(index);
+            }
+        }
+    }
+    async fn drained(fake: &Fake, events: &mut mpsc::UnboundedReceiver<Event>) -> TestResult {
+        while fake.active.load(Ordering::SeqCst) > 0 {
+            events.recv().await.ok_or("fake event channel closed")?;
+        }
+        Ok(())
+    }
+    #[tokio::test]
+    async fn bounded_admission_is_completion_driven_and_results_keep_input_order() -> TestResult {
+        let (fake, mut events, uris) = fixture(None)?;
+        let context = OpContext::new(DirGeneration(1));
+        let parent = context.cancellation.clone();
+        let batch = tokio::spawn(stat_batch(
+            fake.clone(),
+            uris,
+            Follow::NoFollow,
+            StatSync::Cached,
+            context,
+            NonZeroUsize::new(2).ok_or("nonzero concurrency")?,
+        ));
+        let mut first = vec![started(&mut events).await?, started(&mut events).await?];
+        first.sort();
+        assert_eq!(first, vec![0, 1]);
+        fake.gates[1].notify_one();
+        assert_eq!(started(&mut events).await?, 2);
+        fake.gates[2].notify_one();
+        fake.gates[0].notify_one();
+        let result = batch.await??;
+        assert_eq!(
+            result.iter().map(|value| value.size).collect::<Vec<_>>(),
+            vec![Some(0), Some(1), Some(2)]
+        );
+        assert_eq!(fake.maximum.load(Ordering::SeqCst), 2);
+        assert!(!parent.is_cancelled());
+        Ok(())
+    }
+    #[tokio::test]
+    async fn failure_and_owner_drop_release_siblings_without_starting_tail() -> TestResult {
+        for drop_owner in [false, true] {
+            let (fake, mut events, uris) = fixture(Some(0))?;
+            let context = OpContext::new(DirGeneration(1));
+            let parent = context.cancellation.clone();
+            let batch = tokio::spawn(stat_batch(
+                fake.clone(),
+                uris,
+                Follow::NoFollow,
+                StatSync::Cached,
+                context,
+                NonZeroUsize::new(2).ok_or("nonzero concurrency")?,
+            ));
+            started(&mut events).await?;
+            started(&mut events).await?;
+            if drop_owner {
+                batch.abort();
+                assert!(matches!(batch.await, Err(error) if error.is_cancelled()));
+            } else {
+                fake.gates[0].notify_one();
+                assert!(matches!(batch.await?, Err(VfsError::Unsupported { .. })));
+            }
+            drained(&fake, &mut events).await?;
+            assert!(!parent.is_cancelled());
+            while let Ok(event) = events.try_recv() {
+                assert!(!matches!(event, Event::Started(2)));
+            }
+        }
+        Ok(())
+    }
+    #[tokio::test]
+    async fn parent_cancel_and_deadline_bound_an_uncooperative_backend() -> TestResult {
+        for timeout in [false, true] {
+            let (fake, mut events, uris) = fixture(None)?;
+            let mut context = OpContext::new(DirGeneration(1));
+            let parent = context.cancellation.clone();
+            if timeout {
+                context.deadline = Some(Instant::now() + Duration::from_secs(1));
+            }
+            let batch = tokio::spawn(stat_batch(
+                fake.clone(),
+                uris,
+                Follow::NoFollow,
+                StatSync::Cached,
+                context,
+                NonZeroUsize::new(2).ok_or("nonzero concurrency")?,
+            ));
+            started(&mut events).await?;
+            started(&mut events).await?;
+            if !timeout {
+                parent.cancel();
+            }
+            let result = batch.await?;
+            assert!(if timeout {
+                matches!(result, Err(VfsError::Timeout))
+            } else {
+                matches!(result, Err(VfsError::Cancelled))
+            });
+            drained(&fake, &mut events).await?;
+        }
+        Ok(())
+    }
+    #[tokio::test]
+    async fn invalid_limits_and_expired_context_never_admit_backend_work() -> TestResult {
+        let (fake, mut events, uris) = fixture(None)?;
+        for oversized in [false, true] {
+            let input = if oversized { vec![uris[0].clone(); 1025] } else { uris.clone() };
+            let concurrency =
+                NonZeroUsize::new(if oversized { 2 } else { 65 }).ok_or("nonzero concurrency")?;
+            assert!(matches!(
+                stat_batch(
+                    fake.clone(),
+                    input,
+                    Follow::NoFollow,
+                    StatSync::Cached,
+                    OpContext::new(DirGeneration(1)),
+                    concurrency
+                )
+                .await,
+                Err(VfsError::InvalidInput(_))
+            ));
+        }
+        for cancelled in [false, true] {
+            let mut context = OpContext::new(DirGeneration(1));
+            context.deadline = Some(Instant::now());
+            if cancelled {
+                context.cancellation.cancel();
+            }
+            let result = stat_batch(
+                fake.clone(),
+                uris.clone(),
+                Follow::NoFollow,
+                StatSync::Cached,
+                context,
+                NonZeroUsize::new(2).ok_or("nonzero concurrency")?,
+            )
+            .await;
+            assert!(if cancelled {
+                matches!(result, Err(VfsError::Cancelled))
+            } else {
+                matches!(result, Err(VfsError::Timeout))
+            });
+        }
+        assert!(events.try_recv().is_err());
+        assert_eq!(fake.maximum.load(Ordering::SeqCst), 0);
+        Ok(())
+    }
+}

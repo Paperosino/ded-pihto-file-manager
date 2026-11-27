@@ -1,0 +1,35 @@
+#pragma once
+#include <QObject>
+#include <QMimeData>
+#include <QPointer>
+#include <memory>
+namespace hics {
+// GUI-thread-only publication receipt. A pending reader holds this exact intent, not a counter snapshot.
+struct ClipboardIntent {
+    enum Status { Preparing, Published, Failed };
+    quint64 ticket;
+    Status status = Preparing;
+};
+class ClipboardIntentTracker final : public QObject {
+    Q_OBJECT
+public:
+    static ClipboardIntentTracker& instance();
+    quint64 begin();
+    bool current(quint64 ticket) const;
+    void fail(quint64 ticket);
+    void publish(quint64 ticket, QMimeData* data); // always consumes data
+    std::shared_ptr<const ClipboardIntent> pending() const;
+    std::shared_ptr<const ClipboardIntent> latest() const { return m_intent; }
+    bool ownsPublished(const std::shared_ptr<const ClipboardIntent>& intent) const;
+signals:
+    void changed();
+private:
+    explicit ClipboardIntentTracker(QObject* parent);
+    void notify();
+    void advance();
+    quint64 m_generation = 0, m_publishing = 0;
+    bool m_exhausted = false, m_notificationQueued = false;
+    std::shared_ptr<ClipboardIntent> m_intent;
+    QPointer<QMimeData> m_ownedMime;
+};
+}

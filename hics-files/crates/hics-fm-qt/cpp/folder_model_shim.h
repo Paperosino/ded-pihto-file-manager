@@ -1,0 +1,57 @@
+#pragma once
+#include <QAbstractListModel>
+#include <QByteArray>
+#include <QString>
+#include <QFutureWatcher>
+#include <QVector>
+#include <optional>
+#include "rust/cxx.h"
+
+namespace hics {
+struct UiRow;
+struct RowInsertion;
+struct SelectionChange;
+// Projection cache only: data() never enters Rust or performs filesystem access.
+class FolderModelShim : public QAbstractListModel {
+    Q_OBJECT
+    Q_PROPERTY(int count READ count NOTIFY countChanged)
+    Q_PROPERTY(bool clipboardBusy READ clipboardBusy NOTIFY clipboardChanged)
+    Q_PROPERTY(QString clipboardError READ clipboardError NOTIFY clipboardChanged)
+public:
+    explicit FolderModelShim(QObject* parent = nullptr);
+    ~FolderModelShim() override;
+    bool clipboardBusy() const { return m_clipboardBusy; }
+    QString clipboardError() const { return m_clipboardError; }
+    Q_INVOKABLE void copySelectionText(bool names);
+    Q_INVOKABLE void copySelectionFiles();
+    enum Role { NameRole = Qt::UserRole + 1, IsDirectoryRole, IdentityRole, UriRole, SelectedRole };
+    int count() const { return static_cast<int>(m_rows.size()); }
+    int rowCount(const QModelIndex& parent = {}) const override { return parent.isValid() ? 0 : count(); }
+    QVariant data(const QModelIndex&, int role) const override;
+    QHash<int, QByteArray> roleNames() const override;
+    void clear_rows();
+    bool reorder_rows(::rust::Slice<const uint64_t> identities);
+    bool update_rows(::rust::Slice<const RowInsertion> updates);
+    bool patch_rows(::rust::Slice<const int32_t> removed, ::rust::Slice<const RowInsertion> inserted);
+    void update_selection(::rust::Slice<const SelectionChange> changes);
+    void append_rows(::rust::Slice<const UiRow> rows);
+signals:
+    void countChanged();
+    void clipboardChanged();
+private:
+    struct CachedRow { QString name; QString uri; bool directory; quint64 id; bool selected = false; };
+    QVector<CachedRow> m_rows;
+    enum class ClipboardKind { Paths, Names, Files };
+    struct ClipboardJob { QVector<QString> uris; ClipboardKind kind; quint64 ticket; };
+    std::optional<ClipboardJob> m_pendingClipboard;
+    void queueClipboard(ClipboardKind kind);
+    void startClipboard(ClipboardJob job);
+    void finishClipboard();
+    struct FilePayload { QByteArray uriList, gnome, kde; QString text, error; };
+    QFutureWatcher<FilePayload> m_fileClipboard;
+    quint64 m_clipboardTicket = 0;
+    QFutureWatcher<QString> m_clipboard;
+    QString m_clipboardError;
+    bool m_clipboardBusy = false;
+};
+}

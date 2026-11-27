@@ -1,0 +1,16 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+Text {
+    required property string symbol
+    text: symbol
+    font.family: Theme.symbolFamily
+    font.pixelSize: 24
+    font.variableAxes: ({ "FILL": 0, "wght": 400, "GRAD": -25, "opsz": 24 })
+    renderType: Text.CurveRendering
+    antialiasing: true
+    textFormat: Text.PlainText
+    color: Theme.mOnSurface
+    horizontalAlignment: Text.AlignHCenter
+    verticalAlignment: Text.AlignVCenter
+    Accessible.ignored: true
+}

@@ -1,0 +1,161 @@
+//! Checked no-clobber regular-file hard links for copied inode groups.
+use hics_fm_core::Uri;
+use hics_fm_vfs::{EntryKind, Follow, LocalIdentity, OpContext, StatSync, VfsError};
+use std::{ffi::CString, os::fd::AsRawFd};
+
+pub(crate) fn create(
+    from: Uri,
+    to: Uri,
+    expected_source: LocalIdentity,
+    expected_parent: LocalIdentity,
+    context: OpContext,
+) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<LocalIdentity, VfsError>> + Send>> {
+    crate::blocking::run_mutation(context, move |context| {
+        create_inner(from, to, expected_source, expected_parent, context, || Ok(()))
+    })
+}
+fn create_inner(
+    from: Uri,
+    to: Uri,
+    expected_source: LocalIdentity,
+    expected_parent: LocalIdentity,
+    context: &OpContext,
+    before_link: impl FnOnce() -> Result<(), VfsError>,
+) -> Result<LocalIdentity, VfsError> {
+    context.blocking_copy_step()?;
+    let (source_path, source_name) = crate::namespace::split(&from)?;
+    let (target_path, target_name) = crate::namespace::split(&to)?;
+    let source_parent = crate::namespace::open(source_path, &from)?;
+    let pinned =
+        crate::namespace::opened(&source_parent, &source_name, libc::O_PATH | libc::O_NOFOLLOW, 0)
+            .map_err(|error| VfsError::from_io(error, &from))?;
+    let metadata =
+        crate::sys::stat_at(pinned.as_raw_fd(), b"", Follow::NoFollow, StatSync::Refresh)
+            .map_err(|error| VfsError::from_io(error, &from))?;
+    if metadata.kind != EntryKind::File {
+        return Err(VfsError::Unsupported {
+            op: "hard link requires a regular file",
+            scheme: "file",
+        });
+    }
+    let observed = metadata
+        .local_identity
+        .filter(|id| expected_source.matches_observation(*id))
+        .ok_or_else(|| VfsError::SourceChanged { uri: from.clone() })?;
+    let descriptor_path = format!("/proc/self/fd/{}", pinned.as_raw_fd());
+    let descriptor = CString::new(descriptor_path.as_bytes())
+        .map_err(|error| VfsError::InvalidInput(error.to_string()))?;
+    // Reopen the pinned inode for strict sync, not the mutable source pathname.
+    let sync_source = std::fs::OpenOptions::new()
+        .read(true)
+        .open(&descriptor_path)
+        .map_err(|error| VfsError::from_io(error, &from))?;
+    let target = crate::namespace::open(target_path, &to)?;
+    let actual = crate::sys::stat_at(target.as_raw_fd(), b"", Follow::NoFollow, StatSync::Refresh)
+        .map_err(|error| VfsError::from_io(error, &to))?;
+    if actual.kind != EntryKind::Directory
+        || !actual.local_identity.is_some_and(|id| expected_parent.matches_observation(id))
+    {
+        return Err(VfsError::DestinationChanged { uri: to });
+    }
+    let sync_parent =
+        crate::namespace::opened(&target, c".", libc::O_RDONLY | libc::O_DIRECTORY, 0)
+            .map_err(|error| VfsError::from_io(error, &to))?;
+    context.blocking_copy_step()?;
+    let current = crate::sys::stat_at(
+        source_parent.as_raw_fd(),
+        source_name.as_bytes(),
+        Follow::NoFollow,
+        StatSync::Refresh,
+    )
+    .map_err(|error| VfsError::from_io(error, &from))?;
+    if current.kind != EntryKind::File
+        || !current.local_identity.is_some_and(|id| observed.matches_observation(id))
+    {
+        return Err(VfsError::SourceChanged { uri: from });
+    }
+    before_link()?;
+    // SAFETY: proc source refers to our live pinned fd; destination is one validated
+    // component under a held directory fd. The kernel atomically refuses existing names.
+    if unsafe {
+        libc::linkat(
+            libc::AT_FDCWD,
+            descriptor.as_ptr(),
+            target.as_raw_fd(),
+            target_name.as_ptr(),
+            libc::AT_SYMLINK_FOLLOW,
+        )
+    } != 0
+    {
+        return Err(VfsError::from_io(std::io::Error::last_os_error(), &to));
+    }
+    // No cancellation checks after publication: a committed new name is not a rollback.
+    let finish = || -> std::io::Result<LocalIdentity> {
+        sync_source.sync_all()?;
+        sync_parent.sync_all()?;
+        let actual = crate::sys::stat_at(
+            target.as_raw_fd(),
+            target_name.as_bytes(),
+            Follow::NoFollow,
+            StatSync::Refresh,
+        )?;
+        let identity = actual
+            .local_identity
+            .ok_or_else(|| std::io::Error::other("hard link target identity unavailable"))?;
+        if actual.kind != EntryKind::File || !observed.matches_observation(identity) {
+            return Err(std::io::Error::other(
+                "hard link target identity changed after publication",
+            ));
+        }
+        Ok(identity)
+    };
+    finish().map_err(|source| VfsError::Published { uri: to, source })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use hics_fm_vfs::VfsBackend;
+    use std::os::unix::ffi::OsStrExt;
+    #[tokio::test]
+    async fn pinned_inode_is_linked_when_source_path_is_replaced_after_final_check()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let source = root.path().join("source");
+        let target = root.path().join("target");
+        let retained = root.path().join("retained");
+        std::fs::write(&source, b"selected")?;
+        let from = Uri::from_absolute_bytes(source.as_os_str().as_bytes())?;
+        let to = Uri::from_absolute_bytes(target.as_os_str().as_bytes())?;
+        let parent = Uri::from_absolute_bytes(root.path().as_os_str().as_bytes())?;
+        let context = OpContext::new(hics_fm_core::DirGeneration(1));
+        let expected_source = crate::LocalBackend
+            .stat(&from, Follow::NoFollow, StatSync::Refresh, context.child())
+            .await?
+            .local_identity
+            .ok_or("source")?;
+        let expected_parent = crate::LocalBackend
+            .stat(&parent, Follow::NoFollow, StatSync::Refresh, context.child())
+            .await?
+            .local_identity
+            .ok_or("parent")?;
+        let source_copy = source.clone();
+        let retained_copy = retained.clone();
+        tokio::task::spawn_blocking(move || {
+            create_inner(from.clone(), to, expected_source, expected_parent, &context, || {
+                std::fs::rename(&source_copy, &retained_copy)
+                    .map_err(|e| VfsError::from_io(e, &from))?;
+                std::fs::write(&source_copy, b"replacement victim")
+                    .map_err(|e| VfsError::from_io(e, &from))?;
+                Ok(())
+            })
+        })
+        .await??;
+        use std::os::unix::fs::MetadataExt;
+        assert_eq!(std::fs::read(&target)?, b"selected");
+        assert_eq!(std::fs::read(&source)?, b"replacement victim");
+        assert_eq!(std::fs::metadata(&target)?.ino(), std::fs::metadata(&retained)?.ino());
+        assert_ne!(std::fs::metadata(&target)?.ino(), std::fs::metadata(&source)?.ino());
+        Ok(())
+    }
+}

@@ -1,0 +1,496 @@
+//! Linux shallow inotify, bounded registration and cancellation-aware reactor waits.
+use crate::LocalBackend;
+use hics_fm_core::Uri;
+use hics_fm_vfs::{
+    OpContext, RescanReason, VfsError, WatchEvent, WatchMode, WatchSubscription, Watcher,
+};
+use std::{
+    ffi::CString,
+    future::Future,
+    io,
+    os::fd::{AsRawFd, FromRawFd, OwnedFd},
+    pin::Pin,
+    sync::{Arc, LazyLock},
+    time::Duration,
+};
+use tokio::{
+    io::unix::AsyncFd,
+    sync::{OwnedSemaphorePermit, Semaphore},
+    time::Instant,
+};
+
+// One kernel instance per subscription isolates overflow scope. Share instances when
+// implementing recursive/multi-tab budgets; never silently allocate unlimited instances.
+static WATCH_SLOTS: LazyLock<Arc<Semaphore>> = LazyLock::new(|| Arc::new(Semaphore::new(32)));
+const MASK: u32 = libc::IN_CREATE
+    | libc::IN_DELETE
+    | libc::IN_MODIFY
+    | libc::IN_ATTRIB
+    | libc::IN_CLOSE_WRITE
+    | libc::IN_MOVED_FROM
+    | libc::IN_MOVED_TO
+    | libc::IN_DELETE_SELF
+    | libc::IN_MOVE_SELF
+    | libc::IN_ONLYDIR
+    | libc::IN_EXCL_UNLINK;
+const WINDOW: Duration = Duration::from_millis(200);
+struct Native {
+    fd: OwnedFd,
+    wd: i32,
+    _permit: OwnedSemaphorePermit,
+}
+struct Subscription {
+    native: AsyncFd<Native>,
+    context: OpContext,
+    pending: Option<Instant>,
+    terminal: bool,
+    after_overflow: Option<WatchEvent>,
+    buffer: Box<[u8; 65536]>,
+}
+impl AsRawFd for Native {
+    fn as_raw_fd(&self) -> i32 {
+        self.fd.as_raw_fd()
+    }
+}
+impl Watcher for LocalBackend {
+    fn watch(
+        &self,
+        target: &Uri,
+        mode: WatchMode,
+        context: OpContext,
+    ) -> hics_fm_vfs::WatchRegistration {
+        watch_with_budget(target.clone(), mode, context, WATCH_SLOTS.clone())
+    }
+}
+fn watch_with_budget(
+    target: Uri,
+    mode: WatchMode,
+    context: OpContext,
+    slots: Arc<Semaphore>,
+) -> hics_fm_vfs::WatchRegistration {
+    Box::pin(async move {
+        if matches!(mode, WatchMode::Recursive { .. }) {
+            return Err(VfsError::Unsupported { op: "recursive watch", scheme: "file" });
+        }
+        context.check()?;
+        if std::env::var("HICS_FM_WATCH_MODE").as_deref() == Ok("poll") {
+            return crate::poll::open(target, context).await;
+        }
+        let permit = match slots.try_acquire_owned() {
+            Ok(permit) => permit,
+            Err(_) => return crate::poll::open(target, context).await,
+        };
+        let observed = target.clone();
+        let native = crate::blocking::run(context.clone(), move || {
+            let target = observed;
+            let path = CString::new(target.local_bytes())
+                .map_err(|_| VfsError::InvalidInput("watch path contains NUL".into()))?;
+            // SAFETY: no pointers, returned owned descriptor checked before adoption.
+            let fd = unsafe { libc::inotify_init1(libc::IN_NONBLOCK | libc::IN_CLOEXEC) };
+            if fd < 0 {
+                return Err(VfsError::from_io(io::Error::last_os_error(), &target));
+            }
+            // SAFETY: unique successful syscall result transfers ownership once.
+            let fd = unsafe { OwnedFd::from_raw_fd(fd) };
+            // SAFETY: live fd and NUL-terminated path; mask restricts to directories.
+            let wd = unsafe { libc::inotify_add_watch(fd.as_raw_fd(), path.as_ptr(), MASK) };
+            if wd < 0 {
+                return Err(VfsError::from_io(io::Error::last_os_error(), &target));
+            }
+            Ok(Native { fd, wd, _permit: permit })
+        })
+        .await;
+        let native = match native {
+            Ok(native) => native,
+            Err(error) if fallback_error(&error) => {
+                return crate::poll::open(target, context).await;
+            },
+            Err(error) => return Err(error),
+        };
+        context.check()?;
+        let native = AsyncFd::new(native).map_err(|source| VfsError::Io { source, uri: None })?;
+        let subscription = Box::new(Subscription {
+            native,
+            context: context.clone(),
+            pending: None,
+            terminal: false,
+            after_overflow: None,
+            buffer: Box::new([0; 65536]),
+        });
+        Ok(Box::new(AdaptiveSubscription {
+            inner: Some(subscription),
+            pending_event: None,
+            target,
+            context,
+            policy: hics_fm_vfs::PollPolicy::new(std::time::Instant::now()),
+        }) as Box<dyn WatchSubscription>)
+    })
+}
+struct AdaptiveSubscription {
+    inner: Option<Box<dyn WatchSubscription>>,
+    pending_event: Option<WatchEvent>,
+    target: Uri,
+    context: OpContext,
+    policy: hics_fm_vfs::PollPolicy,
+}
+impl WatchSubscription for AdaptiveSubscription {
+    fn mechanism(&self) -> hics_fm_vfs::WatchMechanism {
+        self.inner.as_ref().map_or(hics_fm_vfs::WatchMechanism::Polling, |inner| inner.mechanism())
+    }
+    fn set_poll_state(&mut self, state: hics_fm_vfs::PollState) {
+        self.policy.set_state(state, std::time::Instant::now());
+        if let Some(inner) = &mut self.inner {
+            inner.set_poll_state(state);
+        }
+    }
+    fn touch(&mut self) {
+        self.policy.touch(std::time::Instant::now());
+        if let Some(inner) = &mut self.inner {
+            inner.touch();
+        }
+    }
+    fn next_event(
+        &mut self,
+    ) -> Pin<Box<dyn Future<Output = Result<Option<WatchEvent>, VfsError>> + Send + '_>> {
+        Box::pin(async move {
+            loop {
+                self.context.check()?;
+                if self.inner.is_none() {
+                    // Persist transition state across cancellation of this receive future.
+                    // Activity changes may drop next_event while registration waits for a slot.
+                    self.inner = Some(
+                        crate::poll::open_with_policy(
+                            self.target.clone(),
+                            self.context.clone(),
+                            self.policy.clone(),
+                        )
+                        .await?,
+                    );
+                    return Ok(self.pending_event.take());
+                }
+                let Some(inner) = &mut self.inner else {
+                    continue;
+                };
+                let native = inner.mechanism() == hics_fm_vfs::WatchMechanism::Inotify;
+                let event = inner.next_event().await;
+                let lost = native
+                    && (matches!(
+                        &event,
+                        Ok(None
+                            | Some(
+                                WatchEvent::Unmounted
+                                    | WatchEvent::Rescan { reason: RescanReason::Invalidated }
+                            ))
+                    ) || event.as_ref().is_err_and(fallback_error));
+                if !lost {
+                    return event;
+                }
+                // Release the old inode watch before probing the displayed path again.
+                self.inner = None;
+                self.pending_event = Some(match event {
+                    Ok(Some(event)) => event,
+                    _ => WatchEvent::Rescan { reason: RescanReason::Changed },
+                });
+            }
+        })
+    }
+}
+fn fallback_error(error: &VfsError) -> bool {
+    matches!(error, VfsError::Io { source, .. } if matches!(source.raw_os_error(), Some(libc::ENOSPC | libc::EMFILE | libc::ENFILE | libc::ENOMEM | libc::ENOSYS | libc::EOPNOTSUPP)))
+}
+/// Decode with unaligned byte reads: native records need not align with Rust structs.
+struct Decoded {
+    event: Option<WatchEvent>,
+    after_overflow: Option<WatchEvent>,
+}
+fn decode(bytes: &[u8], wd: i32) -> Result<Decoded, VfsError> {
+    let mut offset = 0usize;
+    let mut dirty = false;
+    let mut overflow = false;
+    let mut invalid = false;
+    let mut unmounted = false;
+    while offset < bytes.len() {
+        let header = bytes
+            .get(offset..offset + 16)
+            .ok_or_else(|| VfsError::InvalidInput("truncated inotify header".into()))?;
+        let word = |at: usize| {
+            u32::from_ne_bytes([header[at], header[at + 1], header[at + 2], header[at + 3]])
+        };
+        let record_wd = i32::from_ne_bytes([header[0], header[1], header[2], header[3]]);
+        let mask = word(4);
+        let size = usize::try_from(word(12))
+            .map_err(|_| VfsError::InvalidInput("inotify length overflow".into()))?;
+        offset = offset
+            .checked_add(16)
+            .and_then(|offset| offset.checked_add(size))
+            .filter(|end| *end <= bytes.len())
+            .ok_or_else(|| VfsError::InvalidInput("truncated inotify name".into()))?;
+        if mask & libc::IN_Q_OVERFLOW != 0 {
+            overflow = true;
+            continue;
+        }
+        if record_wd != wd {
+            return Err(VfsError::InvalidInput("unknown inotify watch descriptor".into()));
+        }
+        dirty = true;
+        invalid |= mask & (libc::IN_IGNORED | libc::IN_MOVE_SELF | libc::IN_DELETE_SELF) != 0;
+        unmounted |= mask & libc::IN_UNMOUNT != 0;
+    }
+    let terminal = if unmounted {
+        Some(WatchEvent::Unmounted)
+    } else if invalid {
+        Some(WatchEvent::Rescan { reason: RescanReason::Invalidated })
+    } else {
+        None
+    };
+    Ok(Decoded {
+        event: if overflow {
+            Some(WatchEvent::Overflow)
+        } else {
+            terminal
+                .or_else(|| dirty.then_some(WatchEvent::Rescan { reason: RescanReason::Changed }))
+        },
+        after_overflow: if overflow { terminal } else { None },
+    })
+}
+impl WatchSubscription for Subscription {
+    fn mechanism(&self) -> hics_fm_vfs::WatchMechanism {
+        hics_fm_vfs::WatchMechanism::Inotify
+    }
+    fn next_event(
+        &mut self,
+    ) -> Pin<Box<dyn Future<Output = Result<Option<WatchEvent>, VfsError>> + Send + '_>> {
+        Box::pin(async move {
+            loop {
+                self.context.check()?;
+                if self.terminal {
+                    return Ok(None);
+                }
+                if let Some(event) = self.after_overflow.take() {
+                    self.terminal = true;
+                    return Ok(Some(event));
+                }
+                let window = self.pending;
+                let deadline = self.context.deadline.map(Instant::from_std);
+                tokio::select! {
+                    biased;
+                    _=self.context.cancellation.cancelled()=>return Err(VfsError::Cancelled),
+                    _=wait(deadline)=>return Err(VfsError::Timeout),
+                    _=wait(window)=>{self.pending=None;return Ok(Some(WatchEvent::Rescan{reason:RescanReason::Changed}));},
+                    ready=self.native.readable()=>{
+                        let mut ready=ready.map_err(|source|VfsError::Io{source,uri:None})?;
+                        let buffer=&mut *self.buffer;
+                        let result=ready.try_io(|native| {
+                            // SAFETY: live inotify fd, writable full buffer, no retained pointers.
+                            let size=unsafe{libc::read(native.as_raw_fd(),buffer.as_mut_ptr().cast(),buffer.len())};
+                            if size<0 {Err(io::Error::last_os_error())} else {usize::try_from(size).map_err(io::Error::other)}
+                        });
+                        let size=match result {Err(_)=>continue,Ok(Err(error)) if error.kind()==io::ErrorKind::Interrupted=>continue,Ok(Err(source))=>return Err(VfsError::Io{source,uri:None}),Ok(Ok(size))=>size};
+                        if size==0 {return Err(VfsError::InvalidInput("unexpected inotify EOF".into()));}
+                        let decoded=decode(&self.buffer[..size],self.native.get_ref().wd)?;
+                        self.after_overflow=decoded.after_overflow;
+                        match decoded.event {
+                            Some(WatchEvent::Rescan{reason:RescanReason::Changed})=>{self.pending.get_or_insert_with(||Instant::now()+WINDOW);},
+                            Some(event)=>{
+                                self.pending=None;
+                                self.terminal=matches!(event,WatchEvent::Unmounted|WatchEvent::Rescan{reason:RescanReason::Invalidated});
+                                return Ok(Some(event));
+                            },
+                            None=>{},
+                        }
+                    }
+                }
+            }
+        })
+    }
+}
+async fn wait(at: Option<Instant>) {
+    match at {
+        Some(at) => tokio::time::sleep_until(at).await,
+        None => std::future::pending::<()>().await,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use hics_fm_core::DirGeneration;
+    use std::os::unix::ffi::OsStrExt;
+    fn record(wd: i32, mask: u32, name: &[u8]) -> Vec<u8> {
+        let mut bytes = Vec::new();
+        bytes.extend(wd.to_ne_bytes());
+        bytes.extend(mask.to_ne_bytes());
+        bytes.extend(0u32.to_ne_bytes());
+        bytes.extend(u32::try_from(name.len()).unwrap_or(0).to_ne_bytes());
+        bytes.extend(name);
+        bytes
+    }
+    #[test]
+    fn decoder_handles_unaligned_raw_names_overflow_and_terminal_without_loss()
+    -> Result<(), VfsError> {
+        assert_ne!(MASK & libc::IN_EXCL_UNLINK, 0);
+        assert_ne!(MASK & libc::IN_ONLYDIR, 0);
+        let mut records = record(4, libc::IN_CREATE, b"a-\xff\0");
+        records.extend(record(-1, libc::IN_Q_OVERFLOW, b""));
+        records.extend(record(4, libc::IN_IGNORED, b""));
+        let decoded = decode(&records, 4)?;
+        assert_eq!(decoded.event, Some(WatchEvent::Overflow));
+        assert_eq!(
+            decoded.after_overflow,
+            Some(WatchEvent::Rescan { reason: RescanReason::Invalidated })
+        );
+        assert!(decode(&records[..15], 4).is_err());
+        assert!(decode(&record(4, libc::IN_CREATE, b"x\0")[..17], 4).is_err());
+        assert!(decode(&record(5, libc::IN_CREATE, b""), 4).is_err());
+        assert_eq!(decode(&[], 4)?.event, None);
+        Ok(())
+    }
+    #[tokio::test]
+    async fn exhausted_instance_budget_selects_real_polling_and_errno_policy_is_explicit()
+    -> Result<(), Box<dyn std::error::Error>> {
+        use hics_fm_vfs::{PollState, WatchMechanism};
+        use std::os::unix::ffi::OsStrExt;
+        let temp = tempfile::tempdir()?;
+        let uri = Uri::from_absolute_bytes(temp.path().as_os_str().as_bytes())?;
+        let mut stream = watch_with_budget(
+            uri.clone(),
+            WatchMode::Shallow,
+            OpContext::new(DirGeneration(1)),
+            Arc::new(Semaphore::new(0)),
+        )
+        .await?;
+        assert_eq!(stream.mechanism(), WatchMechanism::Polling);
+        std::fs::write(temp.path().join("after-budget-exhaustion"), b"data")?;
+        stream.set_poll_state(PollState::Active);
+        assert_eq!(
+            tokio::time::timeout(Duration::from_secs(3), stream.next_event()).await??,
+            Some(WatchEvent::Rescan { reason: RescanReason::Changed })
+        );
+        for errno in
+            [libc::ENOSPC, libc::EMFILE, libc::ENFILE, libc::ENOMEM, libc::ENOSYS, libc::EOPNOTSUPP]
+        {
+            assert!(fallback_error(&VfsError::from_io(io::Error::from_raw_os_error(errno), &uri)));
+        }
+        assert!(!fallback_error(&VfsError::Cancelled));
+        assert!(!fallback_error(&VfsError::from_io(
+            io::Error::from_raw_os_error(libc::EACCES),
+            &uri
+        )));
+        Ok(())
+    }
+    #[tokio::test]
+    async fn real_burst_coalesces_raw_path_and_drop_has_no_producer_task()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let temp = tempfile::tempdir()?;
+        let path = temp.path().join(std::ffi::OsStr::from_bytes(b"raw-\xff\n"));
+        std::fs::create_dir(&path)?;
+        let uri = Uri::from_absolute_bytes(path.as_os_str().as_bytes())?;
+        let mut watch =
+            LocalBackend.watch(&uri, WatchMode::Shallow, OpContext::new(DirGeneration(1))).await?;
+        for index in 0..100 {
+            std::fs::write(path.join(format!("file-{index}")), b"data")?;
+        }
+        let start = Instant::now();
+        let event = tokio::time::timeout(Duration::from_secs(3), watch.next_event()).await??;
+        assert_eq!(event, Some(WatchEvent::Rescan { reason: RescanReason::Changed }));
+        assert!(start.elapsed() >= WINDOW);
+        assert!(tokio::time::timeout(Duration::from_millis(30), watch.next_event()).await.is_err());
+        drop(watch);
+        Ok(())
+    }
+    #[tokio::test]
+    async fn deletion_cancellation_deadline_and_unsupported_depth_are_explicit()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let temp = tempfile::tempdir()?;
+        let path = temp.path().join("watched");
+        std::fs::create_dir(&path)?;
+        let uri = Uri::from_absolute_bytes(path.as_os_str().as_bytes())?;
+        let context = OpContext::new(DirGeneration(1));
+        let mut watch = LocalBackend.watch(&uri, WatchMode::DirtyOnly, context.clone()).await?;
+        context.cancellation.cancel();
+        assert!(matches!(watch.next_event().await, Err(VfsError::Cancelled)));
+        drop(watch);
+        assert!(matches!(
+            LocalBackend
+                .watch(
+                    &uri,
+                    WatchMode::Recursive { depth: 2, max_dirs: 2000 },
+                    OpContext::new(DirGeneration(1))
+                )
+                .await,
+            Err(VfsError::Unsupported { .. })
+        ));
+        let mut expired = OpContext::new(DirGeneration(2));
+        expired.deadline = Some(std::time::Instant::now());
+        assert!(matches!(
+            LocalBackend.watch(&uri, WatchMode::Shallow, expired).await,
+            Err(VfsError::Timeout)
+        ));
+        let mut watch =
+            LocalBackend.watch(&uri, WatchMode::Shallow, OpContext::new(DirGeneration(3))).await?;
+        std::fs::remove_dir(&path)?;
+        assert_eq!(
+            tokio::time::timeout(Duration::from_secs(3), watch.next_event()).await??,
+            Some(WatchEvent::Rescan { reason: RescanReason::Invalidated })
+        );
+        assert_eq!(watch.mechanism(), hics_fm_vfs::WatchMechanism::Polling);
+        std::fs::create_dir(&path)?;
+        watch.set_poll_state(hics_fm_vfs::PollState::Active);
+        assert_eq!(
+            watch.next_event().await?,
+            Some(WatchEvent::Rescan { reason: RescanReason::Changed })
+        );
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod transition_tests {
+    use super::*;
+    use hics_fm_core::DirGeneration;
+    use std::os::unix::ffi::OsStrExt;
+    struct Invalidated;
+    impl WatchSubscription for Invalidated {
+        fn mechanism(&self) -> hics_fm_vfs::WatchMechanism {
+            hics_fm_vfs::WatchMechanism::Inotify
+        }
+        fn next_event(
+            &mut self,
+        ) -> Pin<Box<dyn Future<Output = Result<Option<WatchEvent>, VfsError>> + Send + '_>>
+        {
+            Box::pin(async { Ok(Some(WatchEvent::Rescan { reason: RescanReason::Invalidated })) })
+        }
+    }
+    #[tokio::test]
+    async fn dropping_receive_during_fallback_registration_preserves_pending_transition()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let temp = tempfile::tempdir()?;
+        let target = Uri::from_absolute_bytes(temp.path().as_os_str().as_bytes())?;
+        let mut stream = AdaptiveSubscription {
+            inner: Some(Box::new(Invalidated)),
+            pending_event: None,
+            target,
+            context: OpContext::new(DirGeneration(1)),
+            policy: hics_fm_vfs::PollPolicy::new(std::time::Instant::now()),
+        };
+        let held = crate::blocking::SLOTS.clone().acquire_many_owned(8).await?;
+        let mut receive = stream.next_event();
+        std::future::poll_fn(|cx| {
+            assert!(receive.as_mut().poll(cx).is_pending());
+            std::task::Poll::Ready(())
+        })
+        .await;
+        drop(receive);
+        assert!(stream.inner.is_none());
+        assert!(stream.pending_event.is_some());
+        stream.set_poll_state(hics_fm_vfs::PollState::Visible);
+        stream.touch();
+        drop(held);
+        let event = tokio::time::timeout(Duration::from_secs(5), stream.next_event()).await??;
+        assert_eq!(event, Some(WatchEvent::Rescan { reason: RescanReason::Invalidated }));
+        assert_eq!(stream.mechanism(), hics_fm_vfs::WatchMechanism::Polling);
+        assert!(stream.pending_event.is_none());
+        assert!(stream.inner.is_some());
+        Ok(())
+    }
+}

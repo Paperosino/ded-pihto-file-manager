@@ -1,0 +1,86 @@
+//! Descriptor preparation is pinned, byte-preserving, and does not read special files.
+use hics_fm_backend_local::{LocalBackend, PreparedOpen};
+use hics_fm_core::{DirGeneration, Uri};
+use hics_fm_vfs::{OpContext, VfsError};
+use std::{
+    ffi::OsString,
+    fs,
+    os::unix::{
+        ffi::{OsStrExt, OsStringExt},
+        fs::{FileExt, PermissionsExt, symlink},
+        net::UnixListener,
+    },
+    time::Instant,
+};
+
+fn context() -> OpContext {
+    OpContext::new(DirGeneration(1))
+}
+
+#[tokio::test]
+async fn pinned_document_survives_path_replacement() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    let name = OsString::from_vec(vec![b'd', 0xff]);
+    let path = dir.path().join(&name);
+    fs::write(&path, b"original")?;
+    let uri = Uri::from_absolute_bytes(path.as_os_str().as_bytes())?;
+    let PreparedOpen::File(prepared) = LocalBackend.prepare_open(&uri, context()).await? else {
+        return Err("not a document".into());
+    };
+    assert!(!prepared.chooser_recommended);
+    fs::write(dir.path().join("new"), b"replacement")?;
+    fs::rename(dir.path().join("new"), &path)?;
+    let mut bytes = [0; 8];
+    assert_eq!(prepared.file.read_at(&mut bytes, 0)?, 8);
+    assert_eq!(&bytes, b"original");
+    Ok(())
+}
+
+#[tokio::test]
+async fn links_risk_indicators_and_special_files() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    fs::write(dir.path().join("launcher.desktop"), b"[Desktop Entry]\nExec=untrusted\n")?;
+    fs::write(dir.path().join("script.txt"), b"#!/bin/sh\n")?;
+    fs::write(dir.path().join("executable"), b"plain text")?;
+    fs::set_permissions(dir.path().join("executable"), fs::Permissions::from_mode(0o744))?;
+    symlink("launcher.desktop", dir.path().join("alias.txt"))?;
+    symlink("missing", dir.path().join("broken"))?;
+    symlink(".", dir.path().join("directory"))?;
+    let socket = UnixListener::bind(dir.path().join("socket"))?;
+    for name in ["launcher.desktop", "script.txt", "executable", "alias.txt"] {
+        let uri = Uri::from_absolute_bytes(dir.path().join(name).as_os_str().as_bytes())?;
+        let PreparedOpen::File(prepared) = LocalBackend.prepare_open(&uri, context()).await? else {
+            return Err("not a file".into());
+        };
+        assert!(prepared.chooser_recommended, "{name}");
+    }
+    let uri = |name: &str| Uri::from_absolute_bytes(dir.path().join(name).as_os_str().as_bytes());
+    let PreparedOpen::Directory(directory) =
+        LocalBackend.prepare_open(&uri("directory")?, context()).await?
+    else {
+        return Err("not a directory handle".into());
+    };
+    assert!(directory.metadata()?.is_dir());
+    assert!(matches!(
+        LocalBackend.prepare_open(&uri("socket")?, context()).await,
+        Err(VfsError::Unsupported { .. })
+    ));
+    assert!(matches!(
+        LocalBackend.prepare_open(&uri("broken")?, context()).await,
+        Err(VfsError::NotFound { .. })
+    ));
+    drop(socket);
+    Ok(())
+}
+
+#[tokio::test]
+async fn activation_cancel_and_deadline_prevent_work() -> Result<(), Box<dyn std::error::Error>> {
+    let uri = Uri::from_absolute_bytes(b"/missing-activation-fixture")?;
+    let cancelled = context();
+    cancelled.cancellation.cancel();
+    assert!(matches!(LocalBackend.prepare_open(&uri, cancelled).await, Err(VfsError::Cancelled)));
+    let mut expired = context();
+    expired.deadline = Some(Instant::now());
+    assert!(matches!(LocalBackend.prepare_open(&uri, expired).await, Err(VfsError::Timeout)));
+    Ok(())
+}

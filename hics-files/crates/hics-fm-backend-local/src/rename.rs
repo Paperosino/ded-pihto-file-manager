@@ -1,0 +1,85 @@
+//! Atomic no-clobber rename using pinned parent descriptors.
+use hics_fm_core::Uri;
+use hics_fm_vfs::{OpContext, RenameFlags, VfsError};
+use std::os::fd::AsRawFd;
+
+pub(crate) fn rename(
+    from: Uri,
+    to: Uri,
+    flags: RenameFlags,
+    context: OpContext,
+) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), VfsError>> + Send>> {
+    crate::blocking::run_mutation(context, move |context| {
+        let native_flags = match flags {
+            RenameFlags::NoReplace | RenameFlags::NoReplaceChecked { .. } => libc::RENAME_NOREPLACE,
+            _ => return Err(VfsError::Unsupported { op: "rename policy", scheme: "file" }),
+        };
+        let (source_parent, source_name) = crate::namespace::split(&from)?;
+        let (target_parent, target_name) = crate::namespace::split(&to)?;
+        let source = crate::namespace::open(source_parent, &from)?;
+        context.check()?;
+        // A same-parent rename uses one pinned directory, even if its pathname is replaced.
+        let target = if source_parent == target_parent {
+            None
+        } else {
+            Some(crate::namespace::open(target_parent, &to)?)
+        };
+        let target_fd = target.as_ref().unwrap_or(&source).as_raw_fd();
+        // Keep the checked inode alive, including symlinks/FIFOs/devices, without opening
+        // content. Holding this fd does not make renameat2 conditional on its inode.
+        let _pin = if let RenameFlags::NoReplaceChecked { expected_source } = flags {
+            let pinned =
+                crate::namespace::opened(&source, &source_name, libc::O_PATH | libc::O_NOFOLLOW, 0)
+                    .map_err(|error| VfsError::from_io(error, &from))?;
+            let observed = crate::sys::stat_at(
+                pinned.as_raw_fd(),
+                b"",
+                hics_fm_vfs::Follow::NoFollow,
+                hics_fm_vfs::StatSync::Refresh,
+            )
+            .map_err(|error| VfsError::from_io(error, &from))?
+            .local_identity;
+            if !observed.is_some_and(|actual| expected_source.matches_observation(actual)) {
+                return Err(VfsError::SourceChanged { uri: from.clone() });
+            }
+            let current = crate::sys::stat_at(
+                source.as_raw_fd(),
+                source_name.as_bytes(),
+                hics_fm_vfs::Follow::NoFollow,
+                hics_fm_vfs::StatSync::Refresh,
+            )
+            .map_err(|error| VfsError::from_io(error, &from))?
+            .local_identity;
+            if current != observed {
+                return Err(VfsError::SourceChanged { uri: from.clone() });
+            }
+            Some(pinned)
+        } else {
+            None
+        };
+        context.check()?;
+        // SAFETY: both FDs are owned live directories; both names are validated
+        // NUL-terminated single components. Kernel checks destination atomically.
+        let result = unsafe {
+            libc::renameat2(
+                source.as_raw_fd(),
+                source_name.as_ptr(),
+                target_fd,
+                target_name.as_ptr(),
+                native_flags,
+            )
+        };
+        if result == 0 {
+            return Ok(());
+        }
+        let error = std::io::Error::last_os_error();
+        if matches!(error.raw_os_error(), Some(libc::ENOSYS) | Some(libc::EOPNOTSUPP)) {
+            return Err(VfsError::Unsupported {
+                op: "atomic rename without replacement",
+                scheme: "file",
+            });
+        }
+        let location = if error.kind() == std::io::ErrorKind::NotFound { &from } else { &to };
+        Err(VfsError::from_io(error, location))
+    })
+}

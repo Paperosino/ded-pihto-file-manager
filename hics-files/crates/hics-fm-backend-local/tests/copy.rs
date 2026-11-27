@@ -1,0 +1,248 @@
+//! Actual async VFS copy with no-clobber publication and explicit preservation policies.
+use hics_fm_backend_local::LocalBackend;
+use hics_fm_core::{DirGeneration, Uri};
+use hics_fm_vfs::{CopyFileOptions, CopyMethod, OpContext, VfsBackend, VfsError};
+use std::{
+    ffi::OsStr,
+    fs::{File, Permissions},
+    os::unix::{
+        ffi::OsStrExt,
+        fs::{FileExt, MetadataExt, PermissionsExt, symlink},
+    },
+    path::Path,
+    time::{Duration, Instant, SystemTime},
+};
+type TestResult = Result<(), Box<dyn std::error::Error>>;
+fn uri(path: &Path) -> Result<Uri, hics_fm_core::UriError> {
+    Uri::from_absolute_bytes(path.as_os_str().as_bytes())
+}
+fn context() -> OpContext {
+    OpContext::new(DirGeneration(1))
+}
+#[tokio::test]
+async fn exact_raw_names_metadata_and_strict_publication() -> TestResult {
+    let root = tempfile::tempdir()?;
+    let source = root.path().join(OsStr::from_bytes(b"source-\xff"));
+    let target = root.path().join(OsStr::from_bytes(b"target-\xfe"));
+    let bytes = vec![0x9d; 3 * 1024 * 1024 + 23];
+    std::fs::write(&source, &bytes)?;
+    std::fs::set_permissions(&source, Permissions::from_mode(0o640))?;
+    let source_file = File::open(&source)?;
+    let times = std::fs::FileTimes::new()
+        .set_accessed(SystemTime::UNIX_EPOCH + Duration::new(1_600_000_000, 123_456_789))
+        .set_modified(SystemTime::UNIX_EPOCH + Duration::new(1_600_000_100, 987_654_321));
+    source_file.set_times(times)?;
+    let before = source_file.metadata()?;
+    let mut options = CopyFileOptions::private_data();
+    options.preserve_mode = true;
+    options.preserve_times = true;
+    options.strict_durability = true;
+    let receipt =
+        LocalBackend.copy_file(&uri(&source)?, &uri(&target)?, options, context()).await?;
+    assert_eq!(receipt.logical_bytes, u64::try_from(bytes.len())?);
+    let copied = std::fs::metadata(&target)?;
+    assert_eq!(copied.mode() & 0o777, 0o640);
+    assert_eq!((copied.atime(), copied.atime_nsec()), (before.atime(), before.atime_nsec()));
+    assert_eq!((copied.mtime(), copied.mtime_nsec()), (before.mtime(), before.mtime_nsec()));
+    assert_eq!(std::fs::read(&target)?, bytes);
+    assert_ne!(copied.ino(), before.ino());
+    assert_eq!(std::fs::read_dir(root.path())?.count(), 2);
+    // Independent inode / CoW writes must never modify the source.
+    File::options().write(true).open(target)?.write_all_at(b"changed", 0)?;
+    assert_eq!(std::fs::read(source)?, bytes);
+    Ok(())
+}
+#[tokio::test]
+async fn existing_regular_and_dangling_symlink_are_preserved() -> TestResult {
+    let root = tempfile::tempdir()?;
+    let source = root.path().join("source");
+    let target = root.path().join("target");
+    std::fs::write(&source, b"new")?;
+    std::fs::write(&target, b"old")?;
+    let result = LocalBackend
+        .copy_file(&uri(&source)?, &uri(&target)?, CopyFileOptions::private_data(), context())
+        .await;
+    assert!(
+        matches!(result, Err(VfsError::Io { source, .. }) if source.raw_os_error() == Some(libc::EEXIST))
+    );
+    assert_eq!(std::fs::read(&target)?, b"old");
+    std::fs::remove_file(&target)?;
+    let absent = root.path().join("absent");
+    symlink(&absent, &target)?;
+    assert!(
+        LocalBackend
+            .copy_file(&uri(&source)?, &uri(&target)?, CopyFileOptions::private_data(), context())
+            .await
+            .is_err()
+    );
+    assert_eq!(std::fs::read_link(target)?, absent);
+    assert!(!absent.exists());
+    assert_eq!(std::fs::read_dir(root.path())?.count(), 2);
+    Ok(())
+}
+#[tokio::test]
+async fn sparse_and_all_hole_files_do_not_materialize_holes() -> TestResult {
+    let root = tempfile::tempdir()?;
+    let source = root.path().join("source");
+    let target = root.path().join("target");
+    let file = File::create(&source)?;
+    let size = 128 * 1024 * 1024;
+    file.set_len(size)?;
+    file.write_all_at(b"first", 1024 * 1024)?;
+    file.write_all_at(b"last", size - 4096)?;
+    let mut options = CopyFileOptions::private_data();
+    options.reflink = false;
+    let receipt =
+        LocalBackend.copy_file(&uri(&source)?, &uri(&target)?, options, context()).await?;
+    assert_eq!(receipt.logical_bytes, size);
+    assert!(receipt.sparse_preserved);
+    let output = File::open(&target)?;
+    let metadata = output.metadata()?;
+    assert_eq!(metadata.size(), size);
+    assert!(metadata.blocks() * 512 < size / 2);
+    let mut buffer = [0; 5];
+    output.read_exact_at(&mut buffer, 1024 * 1024)?;
+    assert_eq!(&buffer, b"first");
+    let mut buffer = [0; 4];
+    output.read_exact_at(&mut buffer, size - 4096)?;
+    assert_eq!(&buffer, b"last");
+    std::fs::remove_file(&target)?;
+    file.set_len(0)?;
+    file.set_len(size)?;
+    let receipt =
+        LocalBackend.copy_file(&uri(&source)?, &uri(&target)?, options, context()).await?;
+    assert_eq!(receipt.method, CopyMethod::NoData);
+    assert!(std::fs::metadata(target)?.blocks() * 512 < size / 2);
+    Ok(())
+}
+#[tokio::test]
+async fn cancel_deadline_invalid_acl_policy_and_special_sources_leave_no_target() -> TestResult {
+    let root = tempfile::tempdir()?;
+    let source = root.path().join("source");
+    let target = root.path().join("target");
+    std::fs::write(&source, b"bytes")?;
+    let cancelled = context();
+    cancelled.cancellation.cancel();
+    assert!(matches!(
+        LocalBackend
+            .copy_file(&uri(&source)?, &uri(&target)?, CopyFileOptions::private_data(), cancelled)
+            .await,
+        Err(VfsError::Cancelled)
+    ));
+    let mut expired = context();
+    expired.deadline = Some(Instant::now() - Duration::from_secs(1));
+    assert!(matches!(
+        LocalBackend
+            .copy_file(&uri(&source)?, &uri(&target)?, CopyFileOptions::private_data(), expired)
+            .await,
+        Err(VfsError::Timeout)
+    ));
+    let mut options = CopyFileOptions::private_data();
+    options.preserve_acl = true;
+    assert!(matches!(
+        LocalBackend.copy_file(&uri(&source)?, &uri(&target)?, options, context()).await,
+        Err(VfsError::InvalidInput(_))
+    ));
+    for source in [root.path().to_path_buf(), Path::new("/proc/self/status").to_path_buf()] {
+        assert!(matches!(
+            LocalBackend
+                .copy_file(
+                    &uri(&source)?,
+                    &uri(&target)?,
+                    CopyFileOptions::private_data(),
+                    context()
+                )
+                .await,
+            Err(VfsError::Unsupported { .. })
+        ));
+    }
+    let link = root.path().join("link");
+    symlink(&source, &link)?;
+    assert!(matches!(
+        LocalBackend
+            .copy_file(&uri(&link)?, &uri(&target)?, CopyFileOptions::private_data(), context())
+            .await,
+        Err(VfsError::Unsupported { .. })
+    ));
+    assert!(!target.exists());
+    assert_eq!(std::fs::read(source)?, b"bytes");
+    Ok(())
+}
+#[tokio::test]
+async fn empty_private_copy_is_complete_and_owner_only() -> TestResult {
+    let root = tempfile::tempdir()?;
+    let source = root.path().join("source");
+    let target = root.path().join("target");
+    std::fs::write(&source, b"")?;
+    std::fs::set_permissions(&source, Permissions::from_mode(0o777))?;
+    let receipt = LocalBackend
+        .copy_file(&uri(&source)?, &uri(&target)?, CopyFileOptions::private_data(), context())
+        .await?;
+    assert_eq!(receipt.logical_bytes, 0);
+    assert_eq!(std::fs::metadata(target)?.mode() & 0o777, 0o600);
+    Ok(())
+}
+
+#[tokio::test]
+async fn concurrent_publications_have_one_complete_winner() -> TestResult {
+    let root = tempfile::tempdir()?;
+    let a = root.path().join("a");
+    let b = root.path().join("b");
+    let target = root.path().join("target");
+    let a_bytes = vec![0x41; 1024 * 1024 + 1];
+    let b_bytes = vec![0x42; 2 * 1024 * 1024 + 3];
+    std::fs::write(&a, &a_bytes)?;
+    std::fs::write(&b, &b_bytes)?;
+    let (a, b, target) = (uri(&a)?, uri(&b)?, uri(&target)?);
+    let (first, second) = tokio::join!(
+        LocalBackend.copy_file(&a, &target, CopyFileOptions::private_data(), context()),
+        LocalBackend.copy_file(&b, &target, CopyFileOptions::private_data(), context())
+    );
+    assert_ne!(first.is_ok(), second.is_ok());
+    let winner = std::fs::read(root.path().join("target"))?;
+    assert_eq!(winner, if first.is_ok() { a_bytes } else { b_bytes });
+    assert_eq!(std::fs::read_dir(root.path())?.count(), 3);
+    Ok(())
+}
+
+#[tokio::test]
+async fn captured_destination_rejects_replacement_directory_and_symlink() -> TestResult {
+    use hics_fm_vfs::{Follow, StatSync};
+    for replace_with_link in [false, true] {
+        let root = tempfile::tempdir()?;
+        let source = root.path().join("source");
+        let destination = root.path().join("destination");
+        let original = root.path().join("original");
+        let other = root.path().join("other");
+        std::fs::write(&source, b"payload")?;
+        std::fs::create_dir(&destination)?;
+        std::fs::create_dir(&other)?;
+        let captured = LocalBackend
+            .stat(&uri(&destination)?, Follow::NoFollow, StatSync::Refresh, context())
+            .await?
+            .local_identity;
+        assert!(captured.is_some());
+        std::fs::rename(&destination, &original)?;
+        if replace_with_link {
+            symlink(&other, &destination)?;
+        } else {
+            std::fs::create_dir(&destination)?;
+        }
+        let mut options = CopyFileOptions::private_data();
+        options.expected_target_parent = captured;
+        let result = LocalBackend
+            .copy_file(&uri(&source)?, &uri(&destination.join("copy"))?, options, context())
+            .await;
+        assert!(matches!(result, Err(VfsError::DestinationChanged { .. })), "{result:?}");
+        for directory in [&original, &other, &destination] {
+            assert_eq!(std::fs::read_dir(directory)?.count(), 0);
+        }
+        assert_eq!(std::fs::read(&source)?, b"payload");
+        // The captured, renamed directory remains usable when explicitly addressed.
+        LocalBackend
+            .copy_file(&uri(&source)?, &uri(&original.join("copy"))?, options, context())
+            .await?;
+        assert_eq!(std::fs::read(original.join("copy"))?, b"payload");
+    }
+    Ok(())
+}
