@@ -3101,8 +3101,10 @@
    "source": "docs/spec/07-file-operations.md",
    "line": 186,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
+   "status": "partial",
+   "implementation_evidence": [
+    "trash::trash is the only deletion path implemented so far (moves to the spec-compliant trash); permanent deletion is a separate explicit call (trash::purge) that is not bound to any default shortcut. UI wiring is the next slice."
+   ],
    "verification_evidence": []
   },
   {
@@ -3110,8 +3112,10 @@
    "source": "docs/spec/07-file-operations.md",
    "line": 187,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
+   "status": "partial",
+   "implementation_evidence": [
+    "crates/hics-fm-backend-local/src/trash.rs implements freedesktop trash-spec 1.0: Trash/{files,info}, info/<name>.trashinfo with percent-encoded absolute Path and local-time DeletionDate, 0600 mode, O_NOFOLLOW, unique names, per-mount .Trash/$uid verification. See docs/implementation/TRASH.md."
+   ],
    "verification_evidence": []
   },
   {
@@ -3128,8 +3132,10 @@
    "source": "docs/spec/07-file-operations.md",
    "line": 189,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
+   "status": "partial",
+   "implementation_evidence": [
+    "trash.rs reports EACCES/ENOENT/EROFS per operation with the affected path; immutable-flag (FS_IMMUTABLE_FL) detection and the dedicated UI messages are not implemented yet."
+   ],
    "verification_evidence": []
   },
   {
@@ -3137,8 +3143,10 @@
    "source": "docs/spec/07-file-operations.md",
    "line": 190,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
+   "status": "partial",
+   "implementation_evidence": [
+    "trash::purge is a separate API from restore/trash; it is not reachable from the default Delete action. UI separation is pending."
+   ],
    "verification_evidence": []
   },
   {
@@ -3146,8 +3154,10 @@
    "source": "docs/spec/07-file-operations.md",
    "line": 191,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
+   "status": "partial",
+   "implementation_evidence": [
+    "trash::restore refuses an occupied original path (no silent rename) and returns the exact error; an alternative destination must be supplied explicitly by the caller."
+   ],
    "verification_evidence": []
   },
   {

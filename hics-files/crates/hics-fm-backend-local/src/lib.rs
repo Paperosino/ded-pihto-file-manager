@@ -14,6 +14,7 @@ mod poll;
 mod prepare;
 mod rename;
 mod space;
+pub mod trash;
 mod symlink_copy;
 mod watch;
 mod xattr_fd;
