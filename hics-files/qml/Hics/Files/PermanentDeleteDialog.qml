@@ -19,7 +19,7 @@ Dialog {
     readonly property string summary: {
         if (count === 0) return ""
         const listed = names.slice(0, 5).join(", ")
-        return count > 5 ? listed + qsTr(" и ещё %1").arg(count - 5) : listed
+        return count > 5 ? qsTr("%1 and %2 more").arg(listed).arg(count - 5) : listed
     }
 
     parent: Overlay.overlay
@@ -39,7 +39,7 @@ Dialog {
         border.color: Theme.error
     }
     header: Label {
-        text: qsTr("Удалить безвозвратно?")
+        text: qsTr("Delete permanently?")
         font.pixelSize: Theme.fontLarge
         color: Theme.mOnSurface
         padding: Theme.space2XL
@@ -49,14 +49,14 @@ Dialog {
         spacing: Theme.spaceM
         Label {
             Layout.fillWidth: true
-            text: qsTr("Файлы будут удалены, минуя корзину. Восстановить их будет нельзя.")
+            text: qsTr("Files will be deleted, bypassing the trash. They cannot be restored.")
             color: Theme.mOnSurfaceVariant
             wrapMode: Text.Wrap
         }
         Label {
             objectName: "permanentDeleteSummary"
             Layout.fillWidth: true
-            text: qsTr("Будет удалено: %1").arg(dialog.count) + (dialog.summary.length ? ": " + dialog.summary : "")
+            text: qsTr("To be deleted: %1").arg(dialog.count) + (dialog.summary.length ? ": " + dialog.summary : "")
             color: Theme.mOnSurface
             wrapMode: Text.WrapAnywhere
             maximumLineCount: 6
@@ -74,12 +74,12 @@ Dialog {
             ToolbarButton {
                 id: cancelButton
                 objectName: "permanentDeleteCancel"
-                text: qsTr("Отмена")
+                text: qsTr("Cancel")
                 onClicked: dialog.close()
             }
             ToolbarButton {
                 objectName: "permanentDeleteConfirm"
-                text: qsTr("Удалить навсегда")
+                text: qsTr("Delete forever")
                 onClicked: { dialog.confirmed(); dialog.close() }
             }
         }

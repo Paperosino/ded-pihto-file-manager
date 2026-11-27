@@ -24,7 +24,7 @@ Rectangle {
         spacing: Theme.medium
         MaterialIcon { symbol: row.isDirectory ? "folder" : "draft"; color: Theme.primary; font.pixelSize: Math.min(24, row.controller.rowHeight - 6) }
         Label { text: row.name; textFormat: Text.PlainText; color: Theme.mOnSurface; elide: Text.ElideMiddle; Layout.fillWidth: true }
-        Label { text: row.isDirectory ? qsTr("Папка") : qsTr("Файл"); color: Theme.mOnSurfaceVariant }
+        Label { text: row.isDirectory ? qsTr("Folder") : qsTr("File"); color: Theme.mOnSurfaceVariant }
     }
     ColumnLayout {
         visible: row.controller.icons
@@ -47,7 +47,7 @@ Rectangle {
             Layout.fillWidth: true
         }
         Label {
-            text: row.isDirectory ? qsTr("Папка") : qsTr("Файл")
+            text: row.isDirectory ? qsTr("Folder") : qsTr("File")
             color: Theme.mOnSurfaceVariant
             horizontalAlignment: Text.AlignHCenter
             Layout.fillWidth: true
@@ -58,13 +58,13 @@ Rectangle {
         visible: pointer.hovered && !row.controller.newFolderEditing && !row.controller.externalModalOpen && !row.controller.contextMenuVisible && (row.name.indexOf("\\") >= 0 || row.name.indexOf("\uFFFD[") >= 0)
         delay: 700
         width: Math.max(128, Math.min(480, row.controller.width - 24))
-        text: qsTr("Особое имя показано без управляющих символов. Точные байты доступны в URI и свойствах: %1").arg(row.entryUri)
+        text: qsTr("An unusual name is shown without control characters. Exact bytes are available in the URI and properties: %1").arg(row.entryUri)
         contentItem: Label { text: nameTip.text; textFormat: Text.PlainText; wrapMode: Text.WrapAnywhere; maximumLineCount: 8; elide: Text.ElideRight; color: Theme.mOnSurface; font.family: Theme.fontFamily }
         background: Rectangle { color: Theme.surfaceContainerHighest; radius: Theme.radiusSmall; border.color: Theme.outlineVariant; border.width: 1 }
         enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Motion.popupEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.popupEffectsCurve } }
         exit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Motion.popupEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.popupEffectsCurve } }
     }
-    Accessible.description: qsTr("Точный URI: %1").arg(entryUri)
+    Accessible.description: qsTr("Exact URI: %1").arg(entryUri)
     HoverHandler { id: pointer }
     TapHandler {
         onTapped: {

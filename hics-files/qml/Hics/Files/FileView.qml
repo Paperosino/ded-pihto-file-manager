@@ -28,7 +28,7 @@ FocusScope {
         directoryModel.clearCreationError()
         renamingEntry = false
         newFolderEditing = true
-        creationEditor.text = qsTr("Новая папка")
+        creationEditor.text = qsTr("New folder")
         Qt.callLater(() => { if (newFolderEditing) creationEditor.focusName() })
     }
     function cancelNewFolder() {
@@ -80,7 +80,7 @@ FocusScope {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         padding: Theme.small
-        text: qsTr("Размер значков: %1 px").arg(root.iconSize)
+        text: qsTr("Icon size: %1 px").arg(root.iconSize)
         color: Theme.mOnSurface
         background: Rectangle { color: Theme.surfaceContainerHigh; radius: Theme.radiusMedium; border.width: 1; border.color: Theme.outlineVariant }
         Accessible.role: Accessible.StaticText
@@ -96,8 +96,8 @@ FocusScope {
     readonly property bool typeAheadComposing: typeInput.inputMethodComposing
     readonly property bool typeAheadActivationReady: !typeInput.text.length || (!directoryModel.typeAheadSearching && directoryModel.typeAheadMatch.length > 0 && !directoryModel.typeAheadError.length)
     readonly property string typeAheadStatus: typeInput.inputMethodComposing
-        ? qsTr("Ввод: «%1%2»").arg(typeInput.text).arg(typeInput.preeditText)
-        : typeInput.text.length ? qsTr("Набор: «%1» → %2").arg(typeInput.text).arg(directoryModel.typeAheadError || directoryModel.typeAheadMatch || (directoryModel.typeAheadSearching ? qsTr("Поиск…") : qsTr("Совпадений нет"))) : ""
+        ? qsTr("Input: \"%1%2\"").arg(typeInput.text).arg(typeInput.preeditText)
+        : typeInput.text.length ? qsTr("Prefix: \"%1\" → %2").arg(typeInput.text).arg(directoryModel.typeAheadError || directoryModel.typeAheadMatch || (directoryModel.typeAheadSearching ? qsTr("Search…") : qsTr("No matches"))) : ""
     property int previousPrefixLength: 0
     property bool typeAheadReverse: false
     property bool typeAheadIncludeCurrent: false
@@ -187,20 +187,20 @@ FocusScope {
         font.family: Theme.fontFamily
         // Chrome (membrane plate, fillet, M03 transitions) comes from HicsMenu.
         onClosed: if (!root.newFolderEditing && !root.externalModalOpen) root.forceActiveFocus()
-        MenuItem { text: qsTr("Переименовать"); enabled: contextMenu.singleTarget && !root.directoryModel.creatingDirectory; onTriggered: root.beginRename() }
-        MenuItem { text: qsTr("Создать папку"); enabled: !root.directoryModel.busy && !root.directoryModel.creatingDirectory; onTriggered: root.beginNewFolder() }
-        MenuItem { text: qsTr("Открыть"); enabled: contextMenu.singleTarget; onTriggered: root.contextOpenRequested(contextMenu.targetRow, false) }
-        MenuItem { text: qsTr("Открыть с…"); enabled: contextMenu.singleTarget; onTriggered: root.contextOpenRequested(contextMenu.targetRow, true) }
+        MenuItem { text: qsTr("Rename"); enabled: contextMenu.singleTarget && !root.directoryModel.creatingDirectory; onTriggered: root.beginRename() }
+        MenuItem { text: qsTr("Create folder"); enabled: !root.directoryModel.busy && !root.directoryModel.creatingDirectory; onTriggered: root.beginNewFolder() }
+        MenuItem { text: qsTr("Open"); enabled: contextMenu.singleTarget; onTriggered: root.contextOpenRequested(contextMenu.targetRow, false) }
+        MenuItem { text: qsTr("Open with…"); enabled: contextMenu.singleTarget; onTriggered: root.contextOpenRequested(contextMenu.targetRow, true) }
         MenuSeparator {}
-        MenuItem { objectName: "copyFilesAction"; text: qsTr("Копировать"); enabled: root.directoryModel.selectedCount > 0 && !root.directoryModel.busy; onTriggered: root.directoryModel.copySelectionFiles() }
-        MenuItem { objectName: "copyToAction"; text: qsTr("Копировать в…"); enabled: root.directoryModel.selectedCount > 0 && !root.directoryModel.busy; onTriggered: root.copyToRequested() }
-        MenuItem { objectName: "moveToAction"; text: qsTr("Переместить в…"); enabled: root.directoryModel.selectedCount > 0 && !root.directoryModel.busy && !root.directoryModel.trashing; onTriggered: root.moveToRequested() }
-        MenuItem { text: qsTr("Скопировать путь"); enabled: root.directoryModel.selectedCount > 0 && !root.directoryModel.busy; onTriggered: root.directoryModel.copySelectionText(false) }
-        MenuItem { text: qsTr("Скопировать имя"); enabled: root.directoryModel.selectedCount > 0 && !root.directoryModel.busy; onTriggered: root.directoryModel.copySelectionText(true) }
+        MenuItem { objectName: "copyFilesAction"; text: qsTr("Copy"); enabled: root.directoryModel.selectedCount > 0 && !root.directoryModel.busy; onTriggered: root.directoryModel.copySelectionFiles() }
+        MenuItem { objectName: "copyToAction"; text: qsTr("Copy to…"); enabled: root.directoryModel.selectedCount > 0 && !root.directoryModel.busy; onTriggered: root.copyToRequested() }
+        MenuItem { objectName: "moveToAction"; text: qsTr("Move to…"); enabled: root.directoryModel.selectedCount > 0 && !root.directoryModel.busy && !root.directoryModel.trashing; onTriggered: root.moveToRequested() }
+        MenuItem { text: qsTr("Copy path"); enabled: root.directoryModel.selectedCount > 0 && !root.directoryModel.busy; onTriggered: root.directoryModel.copySelectionText(false) }
+        MenuItem { text: qsTr("Copy name"); enabled: root.directoryModel.selectedCount > 0 && !root.directoryModel.busy; onTriggered: root.directoryModel.copySelectionText(true) }
         MenuSeparator {}
         MenuItem {
             objectName: "trashAction"
-            text: qsTr("Переместить в корзину")
+            text: qsTr("Move to trash")
             enabled: root.directoryModel.selectedCount > 0 && !root.directoryModel.busy && !root.directoryModel.trashing
             onTriggered: root.directoryModel.trashSelection()
         }
@@ -208,16 +208,16 @@ FocusScope {
             objectName: "deletePermanentlyAction"
             // Permanent removal is never the default action (REQ-OPS-062): it asks
             // for explicit confirmation and lists the objects.
-            text: qsTr("Удалить безвозвратно…")
+            text: qsTr("Delete permanently…")
             enabled: root.directoryModel.selectedCount > 0 && !root.directoryModel.busy && !root.directoryModel.trashing
             onTriggered: root.permanentDeleteRequested()
         }
         MenuSeparator {}
-        MenuItem { text: qsTr("Выделить всё"); onTriggered: root.directoryModel.selectAll() }
-        MenuItem { text: qsTr("Инвертировать выделение"); enabled: root.directoryModel.count > 0 && !root.directoryModel.busy; onTriggered: root.directoryModel.invertSelection() }
-        MenuItem { text: qsTr("Снять выделение"); enabled: root.directoryModel.selectedCount > 0; onTriggered: root.directoryModel.clearSelection() }
+        MenuItem { text: qsTr("Select all"); onTriggered: root.directoryModel.selectAll() }
+        MenuItem { text: qsTr("Invert selection"); enabled: root.directoryModel.count > 0 && !root.directoryModel.busy; onTriggered: root.directoryModel.invertSelection() }
+        MenuItem { text: qsTr("Deselect"); enabled: root.directoryModel.selectedCount > 0; onTriggered: root.directoryModel.clearSelection() }
         MenuSeparator {}
-        MenuItem { text: qsTr("Свойства"); enabled: contextMenu.singleTarget; onTriggered: root.propertiesRequested(contextMenu.targetRow) }
+        MenuItem { text: qsTr("Properties"); enabled: contextMenu.singleTarget; onTriggered: root.propertiesRequested(contextMenu.targetRow) }
     }
     Connections {
         target: root.directoryModel

@@ -39,7 +39,7 @@ Dialog {
         border.color: Theme.outlineVariant
     }
     header: Label {
-        text: qsTr("Переместить в…")
+        text: qsTr("Move to…")
         font.pixelSize: Theme.fontLarge
         color: Theme.mOnSurface
         padding: Theme.space2XL
@@ -53,7 +53,7 @@ Dialog {
         RowLayout {
             Layout.fillWidth: true
             spacing: Theme.spaceS
-            ToolbarButton { objectName: "moveUpButton"; text: qsTr("Вверх"); symbol: "arrow_upward"; compact: true; enabled: picker.canBack || picker.location !== "/"; onClicked: picker.goUp() }
+            ToolbarButton { objectName: "moveUpButton"; text: qsTr("Up"); symbol: "arrow_upward"; compact: true; enabled: picker.canBack || picker.location !== "/"; onClicked: picker.goUp() }
             Label {
                 objectName: "moveDestinationPath"
                 Layout.fillWidth: true
@@ -122,12 +122,12 @@ Dialog {
             ToolbarButton {
                 id: cancelButton
                 objectName: "moveCancel"
-                text: qsTr("Отмена")
+                text: qsTr("Cancel")
                 onClicked: dialog.close()
             }
             ToolbarButton {
                 objectName: "moveConfirm"
-                text: qsTr("Переместить сюда")
+                text: qsTr("Move here")
                 enabled: !picker.busy
                 // `location` is a decoded path; the move API takes URIs.
                 onClicked: { dialog.close(); dialog.moveRequested("file://" + picker.location.replace(/^\/+/, "/")) }

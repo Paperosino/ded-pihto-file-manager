@@ -9,6 +9,8 @@
 #include <QJsonObject>
 #include <QJsonArray>
 #include <QGuiApplication>
+#include <QLocale>
+#include <QTranslator>
 #include <QOpenGLContext>
 #include <QSGRendererInterface>
 #include <QUrl>
@@ -105,8 +107,33 @@ void register_blob_types() {
 }
 } // namespace
 
+namespace {
+/// Install the catalog matching the user's locale.
+///
+/// The source language of the strings is English (spec 21 §4.9), so `en` needs no
+/// translator: Qt shows the source text when no catalog matches. `ru` is loaded from the
+/// embedded `.qm`; a missing or unreadable catalog leaves the English source in place
+/// rather than a half-translated UI.
+void install_translations(QQmlApplicationEngine& engine) {
+    static QTranslator translator;
+    const auto locale = QLocale::system();
+    const auto candidates = { QStringLiteral("ru"), QStringLiteral("en") };
+    for (const auto& language : candidates) {
+        if (locale.language() != QLocale(language).language())
+            continue;
+        const auto resource = QStringLiteral(":/hics/files/i18n/hics-files_%1.qm").arg(language);
+        if (!translator.load(resource))
+            break;
+        QCoreApplication::installTranslator(&translator);
+        return;
+    }
+    Q_UNUSED(engine);
+}
+} // namespace
+
 void load_ui(QQmlApplicationEngine& engine) {
     register_blob_types();
+    install_translations(engine);
     engine.rootContext()->setContextProperty("fileClipboardReader", new WaylandClipboardReader(&engine));
     engine.rootContext()->setContextProperty("hicsPalette", new HicsPalette(&engine));
     engine.rootContext()->setContextProperty("hicsReducedMotion", qEnvironmentVariableIntValue("HICS_FM_REDUCED_MOTION") == 1);
@@ -1159,6 +1186,28 @@ void SmokeProbe::check() {
         }
         return;
     }
+    // Translation proof (REQ-I18N-001/006): the UI must render in the language the
+    // catalog was loaded for, not fall back to English or an empty string.
+    if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_LANGUAGE") && !m_languageChecked) {
+        const auto expected = qEnvironmentVariable("HICS_FM_SMOKE_LANGUAGE");
+        auto* status = root->findChild<QObject*>("statusLabel");
+        if (!status) { QCoreApplication::exit(520); return; }
+        const auto text = status->property("text").toString();
+        // "Selected: %1 of %2" / "Выделено: %1 из %2" — a stable, always-visible string.
+        const bool russian = text.contains(QStringLiteral("Выделено"));
+        const bool english = text.contains(QStringLiteral("Selected"));
+        const bool wanted = expected == QLatin1String("ru") ? russian : english;
+        if (!wanted || text.isEmpty()) {
+            qWarning() << "language probe: status" << text << "for" << expected;
+            QCoreApplication::exit(521);
+            return;
+        }
+        std::fprintf(stderr, "PASS: UI rendered in %s: %s\n", qPrintable(expected), qPrintable(text));
+        m_languageChecked = true;
+        // Fall through to the normal smoke path so the run still captures a frame and
+        // reports the standard PASS lines.
+    }
+
     // Move proof (REQ-OPS-040). The picker dialog needs a live popup lifecycle that the
     // synchronous smoke run cannot reproduce reliably, so the probe drives the same
     // FolderModel entry point the dialog calls and then checks the filesystem result.
@@ -3134,7 +3183,8 @@ int run_gui_test(QQmlApplicationEngine& engine, const QString& output, int expec
     QTimer::singleShot(0, &probe, &SmokeProbe::check);
     // Long multi-step flows (trash panel) need more headroom than a single capture.
     const bool long_flow = qEnvironmentVariableIntValue("HICS_FM_SMOKE_TRASH") == 1
-        || qEnvironmentVariableIntValue("HICS_FM_SMOKE_MOVE") == 1;
+        || qEnvironmentVariableIntValue("HICS_FM_SMOKE_MOVE") == 1
+        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_LANGUAGE");
     const int budget = long_flow ? 45000 : 10000;
     QTimer::singleShot(budget, &probe, &SmokeProbe::timed_out);
     return QCoreApplication::exec();

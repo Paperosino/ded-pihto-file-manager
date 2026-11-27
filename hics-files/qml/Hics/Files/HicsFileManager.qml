@@ -182,10 +182,10 @@ ApplicationWindow {
                 objectName: "navigationToolbar"
                 Layout.fillWidth: true
                 spacing: Theme.small
-                ToolbarButton { objectName: "backButton"; text: qsTr("Назад"); symbol: "arrow_back"; compact: true; enabled: folder.canBack; onClicked: folder.goBack() }
-                ToolbarButton { objectName: "forwardButton"; text: qsTr("Вперёд"); symbol: "arrow_forward"; compact: true; enabled: folder.canForward; onClicked: folder.goForward() }
-                ToolbarButton { objectName: "homeButton"; text: qsTr("Домой"); symbol: "home"; compact: true; onClicked: folder.goHome() }
-                ToolbarButton { objectName: "upButton"; text: qsTr("Вверх"); symbol: "arrow_upward"; compact: true; onClicked: folder.goUp() }
+                ToolbarButton { objectName: "backButton"; text: qsTr("Back"); symbol: "arrow_back"; compact: true; enabled: folder.canBack; onClicked: folder.goBack() }
+                ToolbarButton { objectName: "forwardButton"; text: qsTr("Forward"); symbol: "arrow_forward"; compact: true; enabled: folder.canForward; onClicked: folder.goForward() }
+                ToolbarButton { objectName: "homeButton"; text: qsTr("Home"); symbol: "home"; compact: true; onClicked: folder.goHome() }
+                ToolbarButton { objectName: "upButton"; text: qsTr("Up"); symbol: "arrow_upward"; compact: true; onClicked: folder.goUp() }
                 TextField {
                     id: address
                     objectName: "addressField"
@@ -202,11 +202,11 @@ ApplicationWindow {
                         event.accepted = true
                     }
                     background: Rectangle { color: Theme.surfaceContainerHigh; radius: Theme.medium; border.color: address.activeFocus ? Theme.primary : Theme.outlineVariant; border.width: address.activeFocus ? 2 : 1 }
-                    Accessible.name: qsTr("Путь к папке")
+                    Accessible.name: qsTr("Folder path")
                 }
                 ToolbarButton {
                     objectName: "cancelAddressButton"
-                    text: qsTr("Отменить ввод пути")
+                    text: qsTr("Discard path input")
                     symbol: "close"
                     compact: true
                     visible: address.text !== folder.location
@@ -220,7 +220,7 @@ ApplicationWindow {
                 spacing: Theme.small
                 ToolbarButton {
                     objectName: "selectionButton"
-                    text: qsTr("Выделение")
+                    text: qsTr("Selection")
                     symbol: "select_all"
                     compact: true
                     onClicked: selectionMenu.popup()
@@ -234,13 +234,13 @@ ApplicationWindow {
                         palette.highlight: Theme.primaryContainer
                         palette.highlightedText: Theme.mOnSurface
                         // Chrome and M03 transitions come from HicsMenu (blob membrane).
-                        MenuItem { text: qsTr("Выделить всё"); onTriggered: folder.selectAll() }
-                        MenuItem { objectName: "invertSelectionAction"; text: qsTr("Инвертировать выделение"); enabled: folder.count > 0 && !folder.busy; onTriggered: folder.invertSelection() }
-                        MenuItem { text: qsTr("Снять выделение"); onTriggered: folder.clearSelection() }
+                        MenuItem { text: qsTr("Select all"); onTriggered: folder.selectAll() }
+                        MenuItem { objectName: "invertSelectionAction"; text: qsTr("Invert selection"); enabled: folder.count > 0 && !folder.busy; onTriggered: folder.invertSelection() }
+                        MenuItem { text: qsTr("Deselect"); onTriggered: folder.clearSelection() }
                     }
                 }
                 ToolbarButton {
-                    text: qsTr("Вид")
+                    text: qsTr("View")
                     symbol: view.icons ? "grid_view" : "view_list"
                     compact: true
                     onClicked: viewMenu.popup()
@@ -253,14 +253,14 @@ ApplicationWindow {
                         palette.highlightedText: Theme.mOnSurface
                         font.family: Theme.fontFamily
                         // Chrome and M03 transitions come from HicsMenu (blob membrane).
-                        MenuItem { text: qsTr("Значки"); checkable: true; checked: view.icons; onTriggered: view.setIcons(true) }
-                        MenuItem { text: qsTr("Список"); checkable: true; checked: !view.icons; onTriggered: view.setIcons(false) }
+                        MenuItem { text: qsTr("Icons"); checkable: true; checked: view.icons; onTriggered: view.setIcons(true) }
+                        MenuItem { text: qsTr("List"); checkable: true; checked: !view.icons; onTriggered: view.setIcons(false) }
                         MenuSeparator {}
-                        MenuItem { objectName: "zoomInAction"; text: qsTr("Увеличить размер значков"); enabled: view.zoomLevel < Theme.iconSizes.length - 1; onTriggered: view.changeZoom(1) }
-                        MenuItem { text: qsTr("Уменьшить размер значков"); enabled: view.zoomLevel > 0; onTriggered: view.changeZoom(-1) }
-                        MenuItem { text: qsTr("Размер по умолчанию"); enabled: view.zoomLevel !== Theme.defaultZoom; onTriggered: view.resetZoom() }
+                        MenuItem { objectName: "zoomInAction"; text: qsTr("Increase icon size"); enabled: view.zoomLevel < Theme.iconSizes.length - 1; onTriggered: view.changeZoom(1) }
+                        MenuItem { text: qsTr("Decrease icon size"); enabled: view.zoomLevel > 0; onTriggered: view.changeZoom(-1) }
+                        MenuItem { text: qsTr("Default icon size"); enabled: view.zoomLevel !== Theme.defaultZoom; onTriggered: view.resetZoom() }
                         MenuSeparator {}
-                        MenuItem { text: qsTr("Показывать скрытые файлы"); enabled: !folder.sorting && !folder.refreshing; checkable: true; checked: folder.showHidden; onTriggered: window.toggleHidden() }
+                        MenuItem { text: qsTr("Show hidden files"); enabled: !folder.sorting && !folder.refreshing; checkable: true; checked: folder.showHidden; onTriggered: window.toggleHidden() }
                     }
                 }
                 Item {
@@ -270,7 +270,7 @@ ApplicationWindow {
                     anchors.fill: parent
                     visible: !folder.sorting && !folder.refreshing
                     objectName: "sortButton"
-                    text: qsTr("Сортировка: %1, %2").arg(folder.sortField === 1 ? qsTr("размер") : folder.sortField === 2 ? qsTr("изменение") : qsTr("имя")).arg(folder.sortDescending ? qsTr("по убыванию") : qsTr("по возрастанию"))
+                    text: qsTr("Sort: %1, %2").arg(folder.sortField === 1 ? qsTr("size") : folder.sortField === 2 ? qsTr("modified") : qsTr("name")).arg(folder.sortDescending ? qsTr("descending") : qsTr("ascending"))
                     symbol: folder.sortDescending ? "arrow_downward" : "arrow_upward"
                     compact: true
                     enabled: !folder.busy
@@ -286,29 +286,29 @@ ApplicationWindow {
                         font.family: Theme.fontFamily
                         // Chrome and M03 transitions come from HicsMenu (blob membrane).
                         MenuItem {
-                            text: folder.sortDescending ? qsTr("По возрастанию") : qsTr("По убыванию")
+                            text: folder.sortDescending ? qsTr("Ascending") : qsTr("Descending")
                             onTriggered: { view.forceActiveFocus(); folder.toggleSort() }
                         }
                         MenuSeparator {}
-                        MenuItem { text: qsTr("Имя"); checkable: true; checked: folder.sortField === 0; onTriggered: { view.forceActiveFocus(); folder.sortBy(0, folder.sortDescending) } }
-                        MenuItem { text: qsTr("Размер"); checkable: true; checked: folder.sortField === 1; onTriggered: { view.forceActiveFocus(); folder.sortBy(1, folder.sortDescending) } }
-                        MenuItem { text: qsTr("Время изменения"); checkable: true; checked: folder.sortField === 2; onTriggered: { view.forceActiveFocus(); folder.sortBy(2, folder.sortDescending) } }
+                        MenuItem { text: qsTr("Name"); checkable: true; checked: folder.sortField === 0; onTriggered: { view.forceActiveFocus(); folder.sortBy(0, folder.sortDescending) } }
+                        MenuItem { text: qsTr("Size"); checkable: true; checked: folder.sortField === 1; onTriggered: { view.forceActiveFocus(); folder.sortBy(1, folder.sortDescending) } }
+                        MenuItem { text: qsTr("Modified"); checkable: true; checked: folder.sortField === 2; onTriggered: { view.forceActiveFocus(); folder.sortBy(2, folder.sortDescending) } }
                         MenuSeparator {}
-                        MenuItem { objectName: "foldersFirstAction"; text: qsTr("Папки сначала"); checkable: true; checked: !folder.mixDirectories; onTriggered: { view.forceActiveFocus(); folder.setFoldersFirst(folder.mixDirectories) } }
+                        MenuItem { objectName: "foldersFirstAction"; text: qsTr("Folders first"); checkable: true; checked: !folder.mixDirectories; onTriggered: { view.forceActiveFocus(); folder.setFoldersFirst(folder.mixDirectories) } }
                     }
                 }
                     ToolbarButton {
                         anchors.fill: parent
                         objectName: "cancelSortButton"
                         visible: folder.sorting
-                        text: qsTr("Отменить сортировку")
+                        text: qsTr("Clear sorting")
                         symbol: "close"
                         compact: true
                         onClicked: { folder.cancelSort(); view.forceActiveFocus() }
                     }
                 }
                 ToolbarButton {
-                    text: qsTr("Открыть")
+                    text: qsTr("Open")
                     symbol: "open_in_new"
                     compact: true
                     enabled: !folder.busy && view.currentIndex >= 0
@@ -322,19 +322,19 @@ ApplicationWindow {
                         palette.highlightedText: Theme.mOnSurface
                         font.family: Theme.fontFamily
                         // Chrome and M03 transitions come from HicsMenu (blob membrane).
-                        MenuItem { text: qsTr("Открыть"); onTriggered: window.activateRow(view.currentIndex, false) }
-                        MenuItem { text: qsTr("Открыть с…"); onTriggered: window.activateRow(view.currentIndex, true) }
+                        MenuItem { text: qsTr("Open"); onTriggered: window.activateRow(view.currentIndex, false) }
+                        MenuItem { text: qsTr("Open with…"); onTriggered: window.activateRow(view.currentIndex, true) }
                     }
                 }
-                ToolbarButton { objectName: "copyFilesButton"; text: qsTr("Копировать"); symbol: "content_copy"; compact: true; enabled: folder.selectedCount > 0 && !folder.busy; onClicked: folder.copySelectionFiles() }
-                ToolbarButton { objectName: "copyToButton"; text: qsTr("Копировать в…"); symbol: "file_copy"; compact: true; enabled: folder.selectedCount > 0 && !folder.busy; onClicked: window.showCopyDialog() }
-                ToolbarButton { objectName: "moveToButton"; text: qsTr("Переместить в…"); symbol: "drive_file_move"; compact: true; enabled: folder.selectedCount > 0 && !folder.busy && !folder.trashing; onClicked: window.showMoveDialog() }
-                ToolbarButton { objectName: "renameButton"; text: qsTr("Переименовать"); symbol: "edit"; compact: true; enabled: !folder.busy && !folder.creatingDirectory && folder.selectedCount === 1; onClicked: view.beginRename() }
-                ToolbarButton { objectName: "newFolderButton"; text: qsTr("Создать папку"); symbol: "create_new_folder"; compact: true; enabled: !folder.busy && !folder.creatingDirectory; onClicked: view.beginNewFolder() }
-                ToolbarButton { objectName: "propertiesButton"; text: qsTr("Свойства"); symbol: "info"; compact: true; enabled: view.currentIndex >= 0 && view.currentIndex < folder.count && !folder.busy; onClicked: window.showProperties() }
-                ToolbarButton { objectName: "trashButton"; text: qsTr("Корзина"); symbol: "delete"; compact: true; onClicked: trashPanel.open() }
-                ToolbarButton { objectName: "recoveryButton"; text: qsTr("Журнал операций"); symbol: "history"; compact: true; onClicked: recoveryDialog.open() }
-                ToolbarButton { text: qsTr("Обновить"); symbol: "refresh"; compact: true; onClicked: folder.refresh() }
+                ToolbarButton { objectName: "copyFilesButton"; text: qsTr("Copy"); symbol: "content_copy"; compact: true; enabled: folder.selectedCount > 0 && !folder.busy; onClicked: folder.copySelectionFiles() }
+                ToolbarButton { objectName: "copyToButton"; text: qsTr("Copy to…"); symbol: "file_copy"; compact: true; enabled: folder.selectedCount > 0 && !folder.busy; onClicked: window.showCopyDialog() }
+                ToolbarButton { objectName: "moveToButton"; text: qsTr("Move to…"); symbol: "drive_file_move"; compact: true; enabled: folder.selectedCount > 0 && !folder.busy && !folder.trashing; onClicked: window.showMoveDialog() }
+                ToolbarButton { objectName: "renameButton"; text: qsTr("Rename"); symbol: "edit"; compact: true; enabled: !folder.busy && !folder.creatingDirectory && folder.selectedCount === 1; onClicked: view.beginRename() }
+                ToolbarButton { objectName: "newFolderButton"; text: qsTr("Create folder"); symbol: "create_new_folder"; compact: true; enabled: !folder.busy && !folder.creatingDirectory; onClicked: view.beginNewFolder() }
+                ToolbarButton { objectName: "propertiesButton"; text: qsTr("Properties"); symbol: "info"; compact: true; enabled: view.currentIndex >= 0 && view.currentIndex < folder.count && !folder.busy; onClicked: window.showProperties() }
+                ToolbarButton { objectName: "trashButton"; text: qsTr("Trash"); symbol: "delete"; compact: true; onClicked: trashPanel.open() }
+                ToolbarButton { objectName: "recoveryButton"; text: qsTr("Operation journal"); symbol: "history"; compact: true; onClicked: recoveryDialog.open() }
+                ToolbarButton { text: qsTr("Refresh"); symbol: "refresh"; compact: true; onClicked: folder.refresh() }
             }
         }
     }
@@ -403,10 +403,12 @@ ApplicationWindow {
         RowLayout {
             visible: activation.preparing || activation.portalBusy
             Layout.fillWidth: true
-            Label { text: qsTr("Открытие файла…"); color: Theme.mOnSurfaceVariant; Layout.fillWidth: true }
-            ToolbarButton { text: qsTr("Отменить"); onClicked: { activation.cancel(); view.forceActiveFocus() } }
+            Label { text: qsTr("Opening file…"); color: Theme.mOnSurfaceVariant; Layout.fillWidth: true }
+            ToolbarButton { text: qsTr("Cancel"); onClicked: { activation.cancel(); view.forceActiveFocus() } }
         }
-        Label { Layout.fillWidth: true; textFormat: Text.PlainText; elide: Text.ElideRight; text: view.typeAheadStatus || (folder.busy ? qsTr("Чтение каталога…") : folder.clipboardBusy ? qsTr("Подготовка буфера обмена…") : folder.sorting ? qsTr("Сортировка…") : folder.refreshing ? qsTr("Обновление каталога…") : qsTr("Выделено: %1 из %2").arg(folder.selectedCount).arg(folder.count) + (folder.watchMechanism === "polling" ? qsTr(" · автообновление опросом") : "")); color: Theme.mOnSurfaceVariant }
+        Label { objectName: "statusLabel"; Layout.fillWidth: true; textFormat: Text.PlainText; elide: Text.ElideRight; text: view.typeAheadStatus || (folder.busy ? qsTr("Reading folder…") : folder.clipboardBusy ? qsTr("Preparing clipboard…") : folder.sorting ? qsTr("Sorting…") : folder.refreshing ? qsTr("Refreshing folder…") : (folder.watchMechanism === "polling"
+            ? qsTr("Selected: %1 of %2 · auto-refresh by polling").arg(folder.selectedCount).arg(folder.count)
+            : qsTr("Selected: %1 of %2").arg(folder.selectedCount).arg(folder.count))); color: Theme.mOnSurfaceVariant }
     }
     TapHandler { enabled: !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible; acceptedButtons: Qt.BackButton; onTapped: folder.goBack() }
     TapHandler { enabled: !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible; acceptedButtons: Qt.ForwardButton; onTapped: folder.goForward() }

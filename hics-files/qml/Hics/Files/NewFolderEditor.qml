@@ -42,19 +42,19 @@ Rectangle {
                 selectionColor: Theme.primaryContainer
                 selectedTextColor: Theme.mOnPrimaryContainer
                 placeholderTextColor: Theme.mOnSurfaceVariant
-                placeholderText: editor.renameMode ? qsTr("Новое имя") : qsTr("Имя новой папки")
-                Accessible.name: editor.renameMode ? qsTr("Новое имя объекта") : qsTr("Имя новой папки")
+                placeholderText: editor.renameMode ? qsTr("New name") : qsTr("New folder name")
+                Accessible.name: editor.renameMode ? qsTr("Object name") : qsTr("New folder name")
                 background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusSmall; border.width: nameField.activeFocus ? 2 : 1; border.color: nameField.activeFocus ? Theme.primary : Theme.outlineVariant }
                 function submit() { if (!inputMethodComposing) editor.submit() }
                 Keys.onReturnPressed: event => { if (event.isAutoRepeat) { event.accepted = true; return }; if (inputMethodComposing) { event.accepted = false; return }; submit(); event.accepted = true }
                 Keys.onEnterPressed: event => { if (event.isAutoRepeat) { event.accepted = true; return }; if (inputMethodComposing) { event.accepted = false; return }; submit(); event.accepted = true }
                 Keys.onEscapePressed: event => { if (inputMethodComposing) { event.accepted = false; return }; if (!editor.directoryModel.creatingDirectory) editor.cancelRequested(); event.accepted = true }
             }
-            ToolbarButton { objectName: "createFolderConfirm"; text: editor.renameMode ? qsTr("Переименовать") : qsTr("Создать папку"); symbol: "check"; compact: true; enabled: !editor.directoryModel.creatingDirectory && nameField.text.length > 0; onClicked: editor.submit() }
-            ToolbarButton { objectName: "createFolderCancel"; text: editor.renameMode ? qsTr("Отменить переименование") : qsTr("Отменить создание папки"); symbol: "close"; compact: true; enabled: !editor.directoryModel.creatingDirectory; onClicked: editor.cancelRequested() }
+            ToolbarButton { objectName: "createFolderConfirm"; text: editor.renameMode ? qsTr("Rename") : qsTr("Create folder"); symbol: "check"; compact: true; enabled: !editor.directoryModel.creatingDirectory && nameField.text.length > 0; onClicked: editor.submit() }
+            ToolbarButton { objectName: "createFolderCancel"; text: editor.renameMode ? qsTr("Discard rename") : qsTr("Discard folder creation"); symbol: "close"; compact: true; enabled: !editor.directoryModel.creatingDirectory; onClicked: editor.cancelRequested() }
         }
-        Label { objectName: "byteRenameHint"; Layout.fillWidth: true; visible: editor.renameMode && editor.directoryModel.renameEscaped; text: qsTr("Байтовое имя: \\xHH — байт, \\n — перевод строки, \\\\ — обратная косая черта. Escape-последовательности сохраняют исходные байты."); textFormat: Text.PlainText; color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
-        Label { Layout.fillWidth: true; visible: editor.directoryModel.creatingDirectory; text: editor.renameMode ? qsTr("Переименование…") : qsTr("Создание папки…"); color: Theme.mOnSurfaceVariant }
+        Label { objectName: "byteRenameHint"; Layout.fillWidth: true; visible: editor.renameMode && editor.directoryModel.renameEscaped; text: qsTr("Byte name: \\xHH — one byte, \\n — newline, \\\\ — backslash. Escape sequences keep the original bytes."); textFormat: Text.PlainText; color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
+        Label { Layout.fillWidth: true; visible: editor.directoryModel.creatingDirectory; text: editor.renameMode ? qsTr("Renaming…") : qsTr("Creating folder…"); color: Theme.mOnSurfaceVariant }
         Label { Layout.fillWidth: true; visible: editor.directoryModel.creationError.length > 0; text: editor.directoryModel.creationError; textFormat: Text.PlainText; color: Theme.error; wrapMode: Text.Wrap; Accessible.role: Accessible.AlertMessage }
     }
 }

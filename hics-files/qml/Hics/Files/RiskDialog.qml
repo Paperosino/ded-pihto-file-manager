@@ -23,9 +23,9 @@ Dialog {
     }
     font.family: Theme.fontFamily
     background: Rectangle { color: Theme.surfaceContainerHigh; radius: 28; border.width: 1; border.color: Theme.outlineVariant }
-    header: Label { text: qsTr("Выберите приложение"); font.pixelSize: 22; color: Theme.mOnSurface; padding: 24; bottomPadding: 12 }
+    header: Label { text: qsTr("Choose an application"); font.pixelSize: 22; color: Theme.mOnSurface; padding: 24; bottomPadding: 12 }
     contentItem: Label {
-        text: qsTr("Файл «%1» может содержать команды. Откройте его в приложении, которому доверяете.").arg(dialog.fileName)
+        text: qsTr("The file \"%1\" may contain commands. Open it in an application you trust.").arg(dialog.fileName)
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
         color: Theme.mOnSurface
@@ -40,10 +40,10 @@ Dialog {
             anchors.bottomMargin: 12
             spacing: Theme.small
             Item { Layout.fillWidth: true }
-            ToolbarButton { id: cancelButton; text: qsTr("Отмена"); onClicked: dialog.close() }
+            ToolbarButton { id: cancelButton; text: qsTr("Cancel"); onClicked: dialog.close() }
             ToolbarButton {
                 objectName: "riskChooseButton"
-                text: qsTr("Выбрать")
+                text: qsTr("Choose")
                 onClicked: { dialog.acceptedChoice = true; dialog.choose(); dialog.close() }
             }
         }

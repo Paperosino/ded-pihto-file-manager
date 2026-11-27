@@ -6,7 +6,7 @@ import Hics.Files 1.0
 Dialog {
     id: dialog
     objectName: "copyDialog"
-    title: qsTr("Копировать в каталог")
+    title: qsTr("Copy to folder")
     parent: Overlay.overlay
     anchors.centerIn: parent
     width: Math.min(720, parent ? parent.width - 32 : 720)
@@ -25,10 +25,10 @@ Dialog {
     readonly property bool choosingTarget: !job.busy && !destination.creatingDirectory && !creatingTarget
     readonly property var report: job.snapshot.length ? JSON.parse(job.snapshot) : ({checkedSources: 0, pauseStatus: "running", currentSpeedBps: null, currentEtaSeconds: null, currentStalled: false, currentBytes: "0", currentTotalBytes: null, currentStage: "preparing", requiredBytes: null, availableBytes: null, spaceWarning: "", phase: 0, total: 0, processed: 0, copied: 0, failed: 0, warnings: 0, bytes: "0", current: "", error: "", rows: [], truncated: false})
     function speedText(bytesPerSecond) {
-        if (!isFinite(bytesPerSecond) || bytesPerSecond <= 0) return qsTr("неизвестно")
-        if (bytesPerSecond >= 1048576) return qsTr("%1 МиБ/с").arg((bytesPerSecond / 1048576).toLocaleString(Qt.locale(), "f", 1))
-        if (bytesPerSecond >= 1024) return qsTr("%1 КиБ/с").arg((bytesPerSecond / 1024).toLocaleString(Qt.locale(), "f", 1))
-        return qsTr("%1 Б/с").arg(bytesPerSecond.toLocaleString(Qt.locale(), "f", 1))
+        if (!isFinite(bytesPerSecond) || bytesPerSecond <= 0) return qsTr("unknown")
+        if (bytesPerSecond >= 1048576) return qsTr("%1 MiB/s").arg((bytesPerSecond / 1048576).toLocaleString(Qt.locale(), "f", 1))
+        if (bytesPerSecond >= 1024) return qsTr("%1 KiB/s").arg((bytesPerSecond / 1024).toLocaleString(Qt.locale(), "f", 1))
+        return qsTr("%1 B/s").arg(bytesPerSecond.toLocaleString(Qt.locale(), "f", 1))
     }
     function setWatchActivity(state) { if (destination) destination.setWatchActivity(state) }
     function showFor(sources, initialTarget) {
@@ -72,10 +72,10 @@ Dialog {
             id: contents
             width: scroll.availableWidth
             spacing: Theme.small
-            Label { Layout.fillWidth: true; text: qsTr("Выделено: %1").arg(dialog.sourcesJson.length ? JSON.parse(dialog.sourcesJson).length : 0); color: Theme.mOnSurface; wrapMode: Text.Wrap }
-            Label { Layout.fillWidth: true; visible: !dialog.sourcesJson.length; text: qsTr("Не удалось зафиксировать выделение. Обновите каталог или уменьшите число выбранных элементов: не более 10 000 элементов и 4 МиБ данных за запуск."); color: Theme.error; wrapMode: Text.Wrap }
-            Label { Layout.fillWidth: true; visible: dialog.report.phase === 0; text: qsTr("Копируются файлы, папки и символические ссылки. Существующие объекты не перезаписываются."); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
-            Label { text: qsTr("Каталог назначения"); color: Theme.mOnSurfaceVariant }
+            Label { Layout.fillWidth: true; text: qsTr("Selected: %1").arg(dialog.sourcesJson.length ? JSON.parse(dialog.sourcesJson).length : 0); color: Theme.mOnSurface; wrapMode: Text.Wrap }
+            Label { Layout.fillWidth: true; visible: !dialog.sourcesJson.length; text: qsTr("Could not capture the selection. Refresh the folder or select fewer items: at most 10 000 items and 4 MiB of data per run."); color: Theme.error; wrapMode: Text.Wrap }
+            Label { Layout.fillWidth: true; visible: dialog.report.phase === 0; text: qsTr("Files, folders and symbolic links are copied. Existing objects are never overwritten."); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
+            Label { text: qsTr("Destination folder"); color: Theme.mOnSurfaceVariant }
             RowLayout {
                 Layout.fillWidth: true
                 TextField {
@@ -88,21 +88,21 @@ Dialog {
                     color: Theme.mOnSurface
                     selectionColor: Theme.primaryContainer
                     selectedTextColor: Theme.mOnPrimaryContainer
-                    Accessible.name: qsTr("Каталог назначения")
+                    Accessible.name: qsTr("Destination folder")
                     onTextEdited: dialog.pathEdited = true
                     background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusSmall; border.width: path.activeFocus ? 2 : 1; border.color: path.activeFocus ? Theme.primary : Theme.outlineVariant }
                     onAccepted: if (!inputMethodComposing) { dialog.pathEdited = false; destination.openDirectory(text) }
                 }
-                ToolbarButton { text: qsTr("Перейти"); symbol: "arrow_forward"; compact: true; enabled: dialog.canBrowse && path.text.length > 0; onClicked: { dialog.pathEdited = false; destination.openDirectory(path.text) } }
-                ToolbarButton { text: qsTr("На уровень выше"); symbol: "arrow_upward"; compact: true; enabled: dialog.canBrowse && !destination.busy; onClicked: { dialog.pathEdited = false; destination.goUp() } }
-                ToolbarButton { text: qsTr("Домашний каталог"); symbol: "home"; compact: true; enabled: dialog.canBrowse; onClicked: { dialog.pathEdited = false; destination.goHome() } }
+                ToolbarButton { text: qsTr("Go"); symbol: "arrow_forward"; compact: true; enabled: dialog.canBrowse && path.text.length > 0; onClicked: { dialog.pathEdited = false; destination.openDirectory(path.text) } }
+                ToolbarButton { text: qsTr("Up one level"); symbol: "arrow_upward"; compact: true; enabled: dialog.canBrowse && !destination.busy; onClicked: { dialog.pathEdited = false; destination.goUp() } }
+                ToolbarButton { text: qsTr("Home folder"); symbol: "home"; compact: true; enabled: dialog.canBrowse; onClicked: { dialog.pathEdited = false; destination.goHome() } }
             }
             Flow {
                 Layout.fillWidth: true
                 spacing: Theme.small
                 ToolbarButton {
                     objectName: "copyNewFolder"
-                    text: qsTr("Создать папку здесь")
+                    text: qsTr("Create folder here")
                     symbol: "create_new_folder"
                     visible: dialog.report.phase < 2
                     enabled: dialog.canBrowse && !destination.busy && !dialog.pathEdited && !destination.error.length
@@ -111,25 +111,25 @@ Dialog {
                 ToolbarButton {
                     id: keepBoth
                     objectName: "copyKeepBoth"
-                    text: qsTr("Сохранять оба")
+                    text: qsTr("Keep both")
                     symbol: checked ? "check" : ""
                     checkable: true
                     enabled: dialog.choosingTarget && dialog.report.phase !== 6
                     visible: dialog.report.phase !== 6
-                    Accessible.description: qsTr("При совпадении имени добавлять номер перед расширением для всех файлов этого задания. Существующие файлы не изменяются.")
+                    Accessible.description: qsTr("When names collide, add a number before the extension for every file in this job. Existing files are not modified.")
                 }
             }
             ColumnLayout {
                 Layout.fillWidth: true
                 visible: dialog.creatingTarget
-                Label { Layout.fillWidth: true; text: qsTr("Новая папка в %1").arg(destination.location); textFormat: Text.PlainText; wrapMode: Text.Wrap; color: Theme.mOnSurfaceVariant }
+                Label { Layout.fillWidth: true; text: qsTr("New folder in %1").arg(destination.location); textFormat: Text.PlainText; wrapMode: Text.Wrap; color: Theme.mOnSurfaceVariant }
                 TextField {
                     id: targetName
                     objectName: "copyNewFolderName"
                     Layout.fillWidth: true
                     enabled: !destination.creatingDirectory && !destination.busy
                     selectByMouse: true
-                    placeholderText: qsTr("Имя новой папки")
+                    placeholderText: qsTr("New folder name")
                     Accessible.name: placeholderText
                     color: Theme.mOnSurface
                     selectionColor: Theme.primaryContainer
@@ -144,12 +144,12 @@ Dialog {
                     }
                 }
                 RowLayout {
-                    ToolbarButton { objectName: "copyCreateFolder"; text: destination.creatingDirectory ? qsTr("Создание…") : qsTr("Создать"); enabled: !destination.creatingDirectory && !destination.busy && !targetName.inputMethodComposing; onClicked: destination.createDirectory(targetName.text) }
-                    ToolbarButton { text: qsTr("Отменить ввод"); enabled: !destination.creatingDirectory; onClicked: { dialog.creatingTarget = false; destination.clearCreationError(); path.forceActiveFocus() } }
+                    ToolbarButton { objectName: "copyCreateFolder"; text: destination.creatingDirectory ? qsTr("Creating…") : qsTr("Create"); enabled: !destination.creatingDirectory && !destination.busy && !targetName.inputMethodComposing; onClicked: destination.createDirectory(targetName.text) }
+                    ToolbarButton { text: qsTr("Discard input"); enabled: !destination.creatingDirectory; onClicked: { dialog.creatingTarget = false; destination.clearCreationError(); path.forceActiveFocus() } }
                 }
                 Label { Layout.fillWidth: true; visible: destination.creationError.length > 0; text: destination.creationError; textFormat: Text.PlainText; wrapMode: Text.Wrap; color: Theme.error; Accessible.role: Accessible.AlertMessage }
             }
-            Label { Layout.fillWidth: true; visible: destination.watchMechanism === "polling"; text: qsTr("Автообновление каталога: опрос"); color: Theme.mOnSurfaceVariant; textFormat: Text.PlainText }
+            Label { Layout.fillWidth: true; visible: destination.watchMechanism === "polling"; text: qsTr("Folder auto-refresh: polling"); color: Theme.mOnSurfaceVariant; textFormat: Text.PlainText }
             Label { Layout.fillWidth: true; visible: destination.watchError.length > 0; text: destination.watchError; textFormat: Text.PlainText; color: Theme.error; wrapMode: Text.Wrap; Accessible.role: Accessible.AlertMessage }
             Label { Layout.fillWidth: true; visible: destination.error.length > 0; text: destination.error; textFormat: Text.PlainText; color: Theme.error; wrapMode: Text.Wrap }
             ListView {
@@ -184,7 +184,7 @@ Dialog {
                 Layout.fillWidth: true
                 visible: dialog.report.phase > 0
                 objectName: "copyPhaseLabel"
-                text: dialog.cancelling && job.busy ? qsTr("Отмена…") : job.busy && job.pauseRequested ? (dialog.report.pauseStatus === "paused" ? qsTr("Приостановлено") : qsTr("Приостановка… Текущий шаг завершается.")) : ["", qsTr("Проверка источников и назначения…"), qsTr("Копирование…"), dialog.report.failed > 0 ? qsTr("Завершено с ошибками") : qsTr("Копирование завершено"), qsTr("Отменено. Завершённые копии сохранены."), qsTr("Операции остановлены"), qsTr("Ожидается подтверждение")][dialog.report.phase]
+                text: dialog.cancelling && job.busy ? qsTr("Cancelling…") : job.busy && job.pauseRequested ? (dialog.report.pauseStatus === "paused" ? qsTr("Paused") : qsTr("Pausing… The current step is finishing.")) : ["", qsTr("Checking sources and destination…"), qsTr("Copying…"), dialog.report.failed > 0 ? qsTr("Finished with errors") : qsTr("Copy finished"), qsTr("Cancelled. Completed copies are kept."), qsTr("Operations stopped"), qsTr("Waiting for confirmation")][dialog.report.phase]
                 color: dialog.report.failed > 0 || dialog.report.phase === 5 ? Theme.error : Theme.mOnSurface
                 wrapMode: Text.Wrap
                 Accessible.role: Accessible.StaticText
@@ -194,17 +194,17 @@ Dialog {
                 visible: job.busy
                 Rectangle { height: parent.height; radius: 2; color: Theme.primary; width: parent.width * (dialog.report.phase === 1 ? (dialog.report.checkedSources || 0) : dialog.report.processed) / Math.max(1, dialog.report.total) }
             }
-            Label { objectName: "copyPreflightProgress"; Layout.fillWidth: true; visible: job.busy && dialog.report.phase === 1; text: qsTr("Проверено источников: %1 из %2").arg(dialog.report.checkedSources || 0).arg(dialog.report.total); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
-            Label { Layout.fillWidth: true; visible: dialog.report.phase > 0 && dialog.report.phase !== 1 && dialog.report.phase !== 6; text: qsTr("Обработано %1 из %2 · Скопировано %3 · Ошибок %4 · Предупреждений %5 · %6 байт").arg(dialog.report.processed).arg(dialog.report.total).arg(dialog.report.copied).arg(dialog.report.failed).arg(dialog.report.warnings).arg(dialog.report.bytes); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
+            Label { objectName: "copyPreflightProgress"; Layout.fillWidth: true; visible: job.busy && dialog.report.phase === 1; text: qsTr("Sources checked: %1 of %2").arg(dialog.report.checkedSources || 0).arg(dialog.report.total); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
+            Label { Layout.fillWidth: true; visible: dialog.report.phase > 0 && dialog.report.phase !== 1 && dialog.report.phase !== 6; text: qsTr("Processed %1 of %2 · Copied %3 · Errors %4 · Warnings %5 · %6 bytes").arg(dialog.report.processed).arg(dialog.report.total).arg(dialog.report.copied).arg(dialog.report.failed).arg(dialog.report.warnings).arg(dialog.report.bytes); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
             Label {
                 objectName: "copyTransferProgress"
                 Layout.fillWidth: true
                 visible: job.busy && dialog.report.phase === 2
-                text: dialog.report.currentIsTree ? qsTr("Копирование содержимого папки и сохранение метаданных… Подробный прогресс дерева пока недоступен.") : dialog.report.currentStage === "finalizing"
-                    ? qsTr("Данные подготовлены · Проверка и сохранение результата…")
+                text: dialog.report.currentIsTree ? qsTr("Copying folder contents and preserving metadata… Detailed tree progress is not available yet.") : dialog.report.currentStage === "finalizing"
+                    ? qsTr("Data prepared · Verifying and saving the result…")
                     : dialog.report.currentTotalBytes !== null && dialog.report.currentTotalBytes !== undefined
-                        ? qsTr("Текущий файл: подготовлено %1 из %2 байт").arg(dialog.report.currentBytes || "0").arg(dialog.report.currentTotalBytes)
-                        : qsTr("Подготовка текущего файла…")
+                        ? qsTr("Current file: prepared %1 of %2 bytes").arg(dialog.report.currentBytes || "0").arg(dialog.report.currentTotalBytes)
+                        : qsTr("Preparing the current file…")
                 color: Theme.mOnSurfaceVariant
                 wrapMode: Text.Wrap
                 textFormat: Text.PlainText
@@ -229,9 +229,17 @@ Dialog {
                 Layout.fillWidth: true
                 visible: job.busy && !dialog.cancelling && !job.pauseRequested && dialog.report.pauseStatus !== "paused" && dialog.report.phase === 2 && dialog.report.currentStage === "data"
                     && (dialog.report.currentStalled || Number(dialog.report.currentSpeedBps) > 0)
-                text: dialog.report.currentStalled ? qsTr("Ожидание данных… Оценка времени недоступна.")
-                    : qsTr("Темп подготовки: %1").arg(dialog.speedText(Number(dialog.report.currentSpeedBps)))
-                        + (dialog.report.currentEtaSeconds > 0 ? qsTr(" · Текущий файл: ещё около %1 с").arg(Number(dialog.report.currentEtaSeconds).toLocaleString(Qt.locale(), "f", 0)) : "")
+                // One complete sentence per state (REQ-I18N-003): the ETA variant is not
+                // assembled from a separately translated prefix and suffix.
+                text: {
+                    if (dialog.report.currentStalled) return qsTr("Waiting for data… Time estimate unavailable.")
+                    const rate = dialog.speedText(Number(dialog.report.currentSpeedBps))
+                    if (dialog.report.currentEtaSeconds > 0) {
+                        const seconds = Number(dialog.report.currentEtaSeconds).toLocaleString(Qt.locale(), "f", 0)
+                        return qsTr("Preparation rate: %1 · current file about %2 s left").arg(rate).arg(seconds)
+                    }
+                    return qsTr("Preparation rate: %1").arg(rate)
+                }
                 color: Theme.mOnSurfaceVariant
                 wrapMode: Text.Wrap
                 textFormat: Text.PlainText
@@ -242,7 +250,7 @@ Dialog {
                     visible: estimateHover.hovered && estimateLabel.visible
                     delay: 700
                     width: Math.max(128, Math.min(480, dialog.width - 48))
-                    text: qsTr("Оценка относится к подготовке данных текущего файла, включая разреженные участки. Проверка, сохранение метаданных и фиксация результата могут занять дополнительное время.")
+                    text: qsTr("The estimate covers preparing the current file's data, including sparse areas. Verification, metadata and committing the result may take additional time.")
                     contentItem: Label { text: estimateTip.text; textFormat: Text.PlainText; wrapMode: Text.Wrap; color: Theme.mOnSurface; font.family: Theme.fontFamily }
                     background: Rectangle { color: Theme.surfaceContainerHighest; radius: Theme.radiusSmall; border.color: Theme.outlineVariant; border.width: 1 }
                     enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Motion.popupEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.popupEffectsCurve } }
@@ -250,10 +258,10 @@ Dialog {
                 }
             }
             Label { Layout.fillWidth: true; visible: job.busy && dialog.report.current.length > 0; text: dialog.report.current; textFormat: Text.PlainText; elide: Text.ElideMiddle; color: Theme.mOnSurfaceVariant }
-            Label { Layout.fillWidth: true; visible: !!dialog.report.availableBytes && dialog.report.phase !== 6; text: qsTr("Оценка данных: %1 байт · Доступно пользователю: %2 байт").arg(dialog.report.requiredBytes || qsTr("неизвестно")).arg(dialog.report.availableBytes); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
+            Label { Layout.fillWidth: true; visible: !!dialog.report.availableBytes && dialog.report.phase !== 6; text: qsTr("Data estimate: %1 bytes · Available to you: %2 bytes").arg(dialog.report.requiredBytes || qsTr("unknown")).arg(dialog.report.availableBytes); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
             Label { objectName: "copySpaceWarning"; Layout.fillWidth: true; visible: dialog.report.phase === 6; text: dialog.report.spaceWarning || ""; textFormat: Text.PlainText; color: Theme.error; wrapMode: Text.Wrap; Accessible.role: Accessible.AlertMessage }
             Label { Layout.fillWidth: true; visible: dialog.report.error.length > 0; text: dialog.report.error; textFormat: Text.PlainText; color: Theme.error; wrapMode: Text.Wrap; Accessible.role: Accessible.AlertMessage }
-            Label { Layout.fillWidth: true; visible: dialog.report.truncated; text: qsTr("Показаны первые 200 результатов. Общие счётчики включают все обработанные элементы."); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
+            Label { Layout.fillWidth: true; visible: dialog.report.truncated; text: qsTr("The first 200 results are shown. Totals include every processed item."); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
             ListView {
                 id: results
                 objectName: "copyResults"
@@ -283,10 +291,10 @@ Dialog {
             rowSpacing: Theme.small
             width: Math.min(implicitWidth, parent.width - 48)
             anchors.right: parent.right; anchors.rightMargin: 24; anchors.verticalCenter: parent.verticalCenter
-            ToolbarButton { objectName: "copyCompletedReport"; Layout.fillWidth: true; visible: !job.busy && job.hasReport; text: qsTr("Отчёт"); onClicked: dialog.reportRequested() }
-            ToolbarButton { objectName: "copyPause"; Layout.fillWidth: true; visible: job.busy && (dialog.report.phase === 1 || dialog.report.phase === 2); text: job.pauseRequested ? qsTr("Возобновить") : qsTr("Пауза"); enabled: !dialog.cancelling; onClicked: job.requestPause(!job.pauseRequested) }
-            ToolbarButton { objectName: "copyStart"; Layout.fillWidth: true; text: dialog.report.phase === 6 ? qsTr("Продолжить") : qsTr("Копировать"); symbol: "content_copy"; enabled: dialog.choosingTarget && !destination.busy && path.text.length > 0 && dialog.sourcesJson.length > 2; onClicked: { dialog.cancelling = false; job.start(dialog.sourcesJson, path.text, dialog.report.phase === 6, keepBoth.checked) } }
-            ToolbarButton { objectName: "copyCancel"; Layout.fillWidth: true; text: job.busy ? qsTr("Отменить") : qsTr("Закрыть"); enabled: !job.busy || !dialog.cancelling; onClicked: { if (job.busy) { dialog.cancelling = true; job.cancel() } else dialog.close() } }
+            ToolbarButton { objectName: "copyCompletedReport"; Layout.fillWidth: true; visible: !job.busy && job.hasReport; text: qsTr("Report"); onClicked: dialog.reportRequested() }
+            ToolbarButton { objectName: "copyPause"; Layout.fillWidth: true; visible: job.busy && (dialog.report.phase === 1 || dialog.report.phase === 2); text: job.pauseRequested ? qsTr("Resume") : qsTr("Pause"); enabled: !dialog.cancelling; onClicked: job.requestPause(!job.pauseRequested) }
+            ToolbarButton { objectName: "copyStart"; Layout.fillWidth: true; text: dialog.report.phase === 6 ? qsTr("Continue") : qsTr("Copy"); symbol: "content_copy"; enabled: dialog.choosingTarget && !destination.busy && path.text.length > 0 && dialog.sourcesJson.length > 2; onClicked: { dialog.cancelling = false; job.start(dialog.sourcesJson, path.text, dialog.report.phase === 6, keepBoth.checked) } }
+            ToolbarButton { objectName: "copyCancel"; Layout.fillWidth: true; text: job.busy ? qsTr("Cancel") : qsTr("Close"); enabled: !job.busy || !dialog.cancelling; onClicked: { if (job.busy) { dialog.cancelling = true; job.cancel() } else dialog.close() } }
         }
     }
     enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Motion.popupEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.popupEffectsCurve } }

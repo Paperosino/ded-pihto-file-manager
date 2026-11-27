@@ -25,4 +25,6 @@
 <file alias="BlobMembraneFixture.qml">../../qml/Hics/Files/BlobMembraneFixture.qml</file>
 <file alias="blob/dpfm_blob.vert.qsb">dpfm_blob.vert.qsb</file>
 <file alias="blob/dpfm_blob.frag.qsb">dpfm_blob.frag.qsb</file>
+<file alias="i18n/hics-files_en.qm">../../i18n/hics-files_en.qm</file>
+<file alias="i18n/hics-files_ru.qm">../../i18n/hics-files_ru.qm</file>
 </qresource></RCC>

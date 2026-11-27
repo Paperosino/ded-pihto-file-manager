@@ -60,14 +60,14 @@ Dialog {
             spacing: Theme.spaceM
             MaterialIcon { symbol: "delete"; color: Theme.primary; font.pixelSize: 24 }
             Label {
-                text: qsTr("Корзина")
+                text: qsTr("Trash")
                 font.pixelSize: Theme.fontLarge
                 color: Theme.mOnSurface
                 Layout.fillWidth: true
             }
             Label {
                 objectName: "trashPanelCount"
-                text: qsTr("Объектов: %1").arg(trashModel.count)
+                text: qsTr("Items: %1").arg(trashModel.count)
                 color: Theme.mOnSurfaceVariant
             }
         }
@@ -90,7 +90,7 @@ Dialog {
         Label {
             Layout.fillWidth: true
             visible: panel.problems.length > 0
-            text: qsTr("Не удалось прочитать %1 записей: они показаны ниже без восстановления.").arg(panel.problems.length)
+            text: qsTr("%1 records could not be read: they are listed below without restore.").arg(panel.problems.length)
             color: Theme.mOnSurfaceVariant
             wrapMode: Text.Wrap
         }
@@ -150,7 +150,7 @@ Dialog {
                             }
                             Label {
                                 visible: row.modelData.conflict === true
-                                text: qsTr("Исходный путь занят — восстановление предложит новое имя")
+                                text: qsTr("The original path is taken — restoring will offer a new name")
                                 color: Theme.tertiary
                                 wrapMode: Text.Wrap
                                 Layout.fillWidth: true
@@ -159,7 +159,7 @@ Dialog {
                         }
                         ToolbarButton {
                             objectName: "trashRestore-" + row.index
-                            text: qsTr("Восстановить")
+                            text: qsTr("Restore")
                             compact: true
                             enabled: !trashModel.busy
                             onClicked: {
@@ -177,7 +177,7 @@ Dialog {
                             objectName: "trashPurge-" + row.index
                             // Permanent removal is never a single click (REQ-OPS-062):
                             // it opens the confirmation with this object named.
-                            text: qsTr("Удалить навсегда…")
+                            text: qsTr("Delete forever…")
                             compact: true
                             enabled: !trashModel.busy
                             onClicked: {
@@ -195,7 +195,7 @@ Dialog {
         Label {
             Layout.fillWidth: true
             visible: panel.entries.length === 0 && !trashModel.busy
-            text: qsTr("Корзина пуста.")
+            text: qsTr("The trash is empty.")
             color: Theme.mOnSurfaceVariant
             horizontalAlignment: Text.AlignHCenter
         }
@@ -218,14 +218,14 @@ Dialog {
             }
             ToolbarButton {
                 objectName: "trashEmptyButton"
-                text: panel.confirmingEmpty ? qsTr("Очистить корзину безвозвратно") : qsTr("Очистить корзину…")
+                text: panel.confirmingEmpty ? qsTr("Empty the trash permanently") : qsTr("Empty the trash…")
                 enabled: trashModel.count > 0 && !trashModel.busy
                 onClicked: panel.confirmingEmpty = !panel.confirmingEmpty
             }
             ToolbarButton {
                 id: closeButton
                 objectName: "trashPanelClose"
-                text: qsTr("Закрыть")
+                text: qsTr("Close")
                 onClicked: panel.close()
             }
         }
@@ -246,7 +246,7 @@ Dialog {
             spacing: Theme.spaceM
             Label {
                 Layout.fillWidth: true
-                text: qsTr("Удалить все объекты из корзины навсегда? Восстановить их будет нельзя.")
+                text: qsTr("Delete every object in the trash permanently? They cannot be restored.")
                 color: Theme.mOnSurface
                 wrapMode: Text.Wrap
                 font.family: Theme.fontFamily
@@ -254,10 +254,10 @@ Dialog {
             RowLayout {
                 Layout.alignment: Qt.AlignRight
                 spacing: Theme.spaceS
-                ToolbarButton { text: qsTr("Отмена"); onClicked: confirmEmpty.close() }
+                ToolbarButton { text: qsTr("Cancel"); onClicked: confirmEmpty.close() }
                 ToolbarButton {
                     objectName: "trashEmptyConfirmButton"
-                    text: qsTr("Очистить")
+                    text: qsTr("Clear")
                     onClicked: { confirmEmpty.close(); panel.confirmingEmpty = false; trashModel.emptyAll() }
                 }
             }
@@ -281,7 +281,7 @@ Dialog {
             spacing: Theme.spaceM
             Label {
                 Layout.fillWidth: true
-                text: qsTr("Удалить «%1» навсегда? Восстановить его будет нельзя.").arg(panel.pendingOriginal)
+                text: qsTr("Delete \"%1\" permanently? It cannot be restored.").arg(panel.pendingOriginal)
                 color: Theme.mOnSurface
                 wrapMode: Text.WrapAnywhere
                 maximumLineCount: 6
@@ -291,10 +291,10 @@ Dialog {
             RowLayout {
                 Layout.alignment: Qt.AlignRight
                 spacing: Theme.spaceS
-                ToolbarButton { objectName: "trashPurgeCancel"; text: qsTr("Отмена"); onClicked: purgeDialog.close() }
+                ToolbarButton { objectName: "trashPurgeCancel"; text: qsTr("Cancel"); onClicked: purgeDialog.close() }
                 ToolbarButton {
                     objectName: "trashPurgeConfirmButton"
-                    text: qsTr("Удалить навсегда")
+                    text: qsTr("Delete forever")
                     onClicked: {
                         purgeDialog.close()
                         trashModel.purge(panel.pendingIndex, panel.pendingKey)
@@ -321,7 +321,7 @@ Dialog {
             spacing: Theme.spaceM
             Label {
                 Layout.fillWidth: true
-                text: qsTr("«%1» уже существует. Восстановить под другим именем?").arg(panel.pendingOriginal)
+                text: qsTr("\"%1\" already exists. Restore under a different name?").arg(panel.pendingOriginal)
                 color: Theme.mOnSurface
                 wrapMode: Text.WrapAnywhere
                 font.family: Theme.fontFamily
@@ -329,10 +329,10 @@ Dialog {
             RowLayout {
                 Layout.alignment: Qt.AlignRight
                 spacing: Theme.spaceS
-                ToolbarButton { text: qsTr("Отмена"); onClicked: conflictDialog.close() }
+                ToolbarButton { text: qsTr("Cancel"); onClicked: conflictDialog.close() }
                 ToolbarButton {
                     objectName: "trashRestoreAlternative"
-                    text: qsTr("Под новым именем")
+                    text: qsTr("Under a new name")
                     onClicked: {
                         conflictDialog.close()
                         trashModel.restoreWithAlternative(panel.pendingIndex, panel.pendingKey)

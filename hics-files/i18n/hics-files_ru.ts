@@ -1,0 +1,1074 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE TS>
+<TS version="2.1" language="ru_RU" sourcelanguage="en_US">
+<context>
+    <name>CopyDialog</name>
+    <message>
+        <source>Copy to folder</source>
+        <translation>Копировать в каталог</translation>
+    </message>
+    <message>
+        <source>unknown</source>
+        <translation>неизвестно</translation>
+    </message>
+    <message>
+        <source>%1 MiB/s</source>
+        <translation>%1 МиБ/с</translation>
+    </message>
+    <message>
+        <source>%1 KiB/s</source>
+        <translation>%1 КиБ/с</translation>
+    </message>
+    <message>
+        <source>%1 B/s</source>
+        <translation>%1 Б/с</translation>
+    </message>
+    <message>
+        <source>Selected: %1</source>
+        <translation>Выделено: %1</translation>
+    </message>
+    <message>
+        <source>Could not capture the selection. Refresh the folder or select fewer items: at most 10 000 items and 4 MiB of data per run.</source>
+        <translation>Не удалось зафиксировать выделение. Обновите каталог или уменьшите число выбранных элементов: не более 10 000 элементов и 4 МиБ данных за запуск.</translation>
+    </message>
+    <message>
+        <source>Files, folders and symbolic links are copied. Existing objects are never overwritten.</source>
+        <translation>Копируются файлы, папки и символические ссылки. Существующие объекты не перезаписываются.</translation>
+    </message>
+    <message>
+        <source>Destination folder</source>
+        <translation>Каталог назначения</translation>
+    </message>
+    <message>
+        <source>Go</source>
+        <translation>Перейти</translation>
+    </message>
+    <message>
+        <source>Up one level</source>
+        <translation>На уровень выше</translation>
+    </message>
+    <message>
+        <source>Home folder</source>
+        <translation>Домашний каталог</translation>
+    </message>
+    <message>
+        <source>Create folder here</source>
+        <translation>Создать папку здесь</translation>
+    </message>
+    <message>
+        <source>Keep both</source>
+        <translation>Сохранять оба</translation>
+    </message>
+    <message>
+        <source>When names collide, add a number before the extension for every file in this job. Existing files are not modified.</source>
+        <translation>При совпадении имени добавлять номер перед расширением для всех файлов этого задания. Существующие файлы не изменяются.</translation>
+    </message>
+    <message>
+        <source>New folder in %1</source>
+        <translation>Новая папка в %1</translation>
+    </message>
+    <message>
+        <source>New folder name</source>
+        <translation>Имя новой папки</translation>
+    </message>
+    <message>
+        <source>Creating…</source>
+        <translation>Создание…</translation>
+    </message>
+    <message>
+        <source>Create</source>
+        <translation>Создать</translation>
+    </message>
+    <message>
+        <source>Discard input</source>
+        <translation>Отменить ввод</translation>
+    </message>
+    <message>
+        <source>Folder auto-refresh: polling</source>
+        <translation>Автообновление каталога: опрос</translation>
+    </message>
+    <message>
+        <source>Cancelling…</source>
+        <translation>Отмена…</translation>
+    </message>
+    <message>
+        <source>Paused</source>
+        <translation>Приостановлено</translation>
+    </message>
+    <message>
+        <source>Pausing… The current step is finishing.</source>
+        <translation>Приостановка… Текущий шаг завершается.</translation>
+    </message>
+    <message>
+        <source>Checking sources and destination…</source>
+        <translation>Проверка источников и назначения…</translation>
+    </message>
+    <message>
+        <source>Copying…</source>
+        <translation>Копирование…</translation>
+    </message>
+    <message>
+        <source>Finished with errors</source>
+        <translation>Завершено с ошибками</translation>
+    </message>
+    <message>
+        <source>Copy finished</source>
+        <translation>Копирование завершено</translation>
+    </message>
+    <message>
+        <source>Cancelled. Completed copies are kept.</source>
+        <translation>Отменено. Завершённые копии сохранены.</translation>
+    </message>
+    <message>
+        <source>Operations stopped</source>
+        <translation>Операции остановлены</translation>
+    </message>
+    <message>
+        <source>Waiting for confirmation</source>
+        <translation>Ожидается подтверждение</translation>
+    </message>
+    <message>
+        <source>Sources checked: %1 of %2</source>
+        <translation>Проверено источников: %1 из %2</translation>
+    </message>
+    <message>
+        <source>Processed %1 of %2 · Copied %3 · Errors %4 · Warnings %5 · %6 bytes</source>
+        <translation>Обработано %1 из %2 · Скопировано %3 · Ошибок %4 · Предупреждений %5 · %6 байт</translation>
+    </message>
+    <message>
+        <source>Copying folder contents and preserving metadata… Detailed tree progress is not available yet.</source>
+        <translation>Копирование содержимого папки и сохранение метаданных… Подробный прогресс дерева пока недоступен.</translation>
+    </message>
+    <message>
+        <source>Data prepared · Verifying and saving the result…</source>
+        <translation>Данные подготовлены · Проверка и сохранение результата…</translation>
+    </message>
+    <message>
+        <source>Current file: prepared %1 of %2 bytes</source>
+        <translation>Текущий файл: подготовлено %1 из %2 байт</translation>
+    </message>
+    <message>
+        <source>Preparing the current file…</source>
+        <translation>Подготовка текущего файла…</translation>
+    </message>
+    <message>
+        <source>Waiting for data… Time estimate unavailable.</source>
+        <translation>Ожидание данных… Оценка времени недоступна.</translation>
+    </message>
+    <message>
+        <source>Preparation rate: %1 · current file about %2 s left</source>
+        <translation>Темп подготовки: %1 · текущий файл: ещё около %2 с</translation>
+    </message>
+    <message>
+        <source>Preparation rate: %1</source>
+        <translation>Темп подготовки: %1</translation>
+    </message>
+    <message>
+        <source>The estimate covers preparing the current file&apos;s data, including sparse areas. Verification, metadata and committing the result may take additional time.</source>
+        <translation>Оценка относится к подготовке данных текущего файла, включая разреженные участки. Проверка, сохранение метаданных и фиксация результата могут занять дополнительное время.</translation>
+    </message>
+    <message>
+        <source>Data estimate: %1 bytes · Available to you: %2 bytes</source>
+        <translation>Оценка данных: %1 байт · Доступно пользователю: %2 байт</translation>
+    </message>
+    <message>
+        <source>The first 200 results are shown. Totals include every processed item.</source>
+        <translation>Показаны первые 200 результатов. Общие счётчики включают все обработанные элементы.</translation>
+    </message>
+    <message>
+        <source>Report</source>
+        <translation>Отчёт</translation>
+    </message>
+    <message>
+        <source>Resume</source>
+        <translation>Возобновить</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>Пауза</translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation>Продолжить</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Копировать</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Отменить</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Закрыть</translation>
+    </message>
+</context>
+<context>
+    <name>CopyReportDialog</name>
+    <message>
+        <source>Outcome not confirmed</source>
+        <translation>Исход не подтверждён</translation>
+    </message>
+    <message>
+        <source>Copied</source>
+        <translation>Скопировано</translation>
+    </message>
+    <message>
+        <source>Warning</source>
+        <translation>Предупреждение</translation>
+    </message>
+    <message>
+        <source>Cancelled</source>
+        <translation>Отменено</translation>
+    </message>
+    <message>
+        <source>Not processed</source>
+        <translation>Не обработано</translation>
+    </message>
+    <message>
+        <source>Error</source>
+        <translation>Ошибка</translation>
+    </message>
+    <message>
+        <source>Source: %1</source>
+        <translation>Источник: %1</translation>
+    </message>
+    <message>
+        <source>Destination: %1</source>
+        <translation>Назначение: %1</translation>
+    </message>
+    <message>
+        <source>Operation: %1</source>
+        <translation>Операция: %1</translation>
+    </message>
+    <message>
+        <source>Data size: %1 bytes</source>
+        <translation>Объём данных: %1 байт</translation>
+    </message>
+    <message>
+        <source>Extended attributes were not preserved: the filesystem does not support them.</source>
+        <translation>Расширенные атрибуты не сохранены: файловая система их не поддерживает.</translation>
+    </message>
+    <message>
+        <source>Saving the SELinux context is denied by the current permissions.</source>
+        <translation>Сохранение контекста SELinux запрещено текущими правами.</translation>
+    </message>
+    <message>
+        <source>Saving file capabilities is denied by the current permissions.</source>
+        <translation>Сохранение capabilities файла запрещено текущими правами.</translation>
+    </message>
+    <message>
+        <source>Tree steps completed: %1</source>
+        <translation>Выполнено шагов дерева: %1</translation>
+    </message>
+    <message>
+        <source>The first 25 steps are shown. The full list is in the saved JSON report.</source>
+        <translation>Показаны первые 25 шагов. Полный список — в сохраняемом JSON-отчёте.</translation>
+    </message>
+    <message>
+        <source>Copy report</source>
+        <translation>Отчёт о копировании</translation>
+    </message>
+    <message>
+        <source>Job cancelled. Completed copies are kept.</source>
+        <translation>Задание отменено. Завершённые копии сохранены.</translation>
+    </message>
+    <message>
+        <source>Operations stopped. The reason is listed below.</source>
+        <translation>Операции остановлены. Причина указана ниже.</translation>
+    </message>
+    <message>
+        <source>Finished with errors.</source>
+        <translation>Завершено с ошибками.</translation>
+    </message>
+    <message>
+        <source>Copy finished.</source>
+        <translation>Копирование завершено.</translation>
+    </message>
+    <message>
+        <source>Copied: %1 · Errors: %2 · Warnings: %3 · Not processed: %4</source>
+        <translation>Скопировано: %1 · Ошибок: %2 · Предупреждений: %3 · Не обработано: %4</translation>
+    </message>
+    <message>
+        <source>The last available report. It stays available after the dialog closes until the next job finishes. A saved report can be loaded from the operation journal after a restart.</source>
+        <translation>Последний доступный отчёт. Он остаётся доступен после закрытия диалога, до завершения следующего задания. Сохранённый отчёт можно загрузить через журнал операций после перезапуска.</translation>
+    </message>
+    <message>
+        <source>The JSON report contains every result, full failure reasons and exact URIs, including names that do not fit the preview list. Saving replaces only the app&apos;s previously exported report.</source>
+        <translation>JSON-отчёт содержит все результаты, полные причины отказа и точные URI, включая имена, которые не помещаются в предварительный список. Сохранение заменяет только ранее экспортированный отчёт приложения.</translation>
+    </message>
+    <message>
+        <source>Problems</source>
+        <translation>Проблемы</translation>
+    </message>
+    <message>
+        <source>Errors, warnings, cancelled and unprocessed objects</source>
+        <translation>Ошибки, предупреждения, отменённые и необработанные объекты</translation>
+    </message>
+    <message>
+        <source>Name, reason or URI</source>
+        <translation>Имя, причина или URI</translation>
+    </message>
+    <message>
+        <source>Search the copy results</source>
+        <translation>Поиск в результатах копирования</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>Очистить</translation>
+    </message>
+    <message>
+        <source>No results</source>
+        <translation>Результатов нет</translation>
+    </message>
+    <message>
+        <source>Hide details</source>
+        <translation>Скрыть подробности</translation>
+    </message>
+    <message>
+        <source>Details</source>
+        <translation>Подробности</translation>
+    </message>
+    <message>
+        <source>Result details: %1</source>
+        <translation>Подробности результата: %1</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Назад</translation>
+    </message>
+    <message>
+        <source>Search…</source>
+        <translation>Поиск…</translation>
+    </message>
+    <message>
+        <source>Page %1 of %2 · Total: %3</source>
+        <translation>Страница %1 из %2 · Всего: %3</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation>Далее</translation>
+    </message>
+    <message>
+        <source>Saving…</source>
+        <translation>Сохранение…</translation>
+    </message>
+    <message>
+        <source>Save the full report</source>
+        <translation>Сохранить полный отчёт</translation>
+    </message>
+    <message>
+        <source>Summary</source>
+        <translation>Сводка</translation>
+    </message>
+    <message>
+        <source>Results</source>
+        <translation>Результаты</translation>
+    </message>
+    <message>
+        <source>Show in folder</source>
+        <translation>Показать в папке</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Закрыть</translation>
+    </message>
+</context>
+<context>
+    <name>FileDelegate</name>
+    <message>
+        <source>Folder</source>
+        <translation>Папка</translation>
+    </message>
+    <message>
+        <source>File</source>
+        <translation>Файл</translation>
+    </message>
+    <message>
+        <source>An unusual name is shown without control characters. Exact bytes are available in the URI and properties: %1</source>
+        <translation>Особое имя показано без управляющих символов. Точные байты доступны в URI и свойствах: %1</translation>
+    </message>
+    <message>
+        <source>Exact URI: %1</source>
+        <translation>Точный URI: %1</translation>
+    </message>
+</context>
+<context>
+    <name>FileView</name>
+    <message>
+        <source>New folder</source>
+        <translation>Новая папка</translation>
+    </message>
+    <message>
+        <source>Icon size: %1 px</source>
+        <translation>Размер значков: %1 px</translation>
+    </message>
+    <message>
+        <source>Input: &quot;%1%2&quot;</source>
+        <translation>Ввод: «%1%2»</translation>
+    </message>
+    <message>
+        <source>Prefix: &quot;%1&quot; → %2</source>
+        <translation>Набор: «%1» → %2</translation>
+    </message>
+    <message>
+        <source>Search…</source>
+        <translation>Поиск…</translation>
+    </message>
+    <message>
+        <source>No matches</source>
+        <translation>Совпадений нет</translation>
+    </message>
+    <message>
+        <source>Rename</source>
+        <translation>Переименование</translation>
+    </message>
+    <message>
+        <source>Create folder</source>
+        <translation>Создать папку</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Открыть</translation>
+    </message>
+    <message>
+        <source>Open with…</source>
+        <translation>Открыть с…</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Копировать</translation>
+    </message>
+    <message>
+        <source>Copy to…</source>
+        <translation>Копировать в…</translation>
+    </message>
+    <message>
+        <source>Move to…</source>
+        <translation>Переместить в…</translation>
+    </message>
+    <message>
+        <source>Copy path</source>
+        <translation>Скопировать путь</translation>
+    </message>
+    <message>
+        <source>Copy name</source>
+        <translation>Скопировать имя</translation>
+    </message>
+    <message>
+        <source>Move to trash</source>
+        <translation>Переместить в корзину</translation>
+    </message>
+    <message>
+        <source>Delete permanently…</source>
+        <translation>Удалить безвозвратно…</translation>
+    </message>
+    <message>
+        <source>Select all</source>
+        <translation>Выделить всё</translation>
+    </message>
+    <message>
+        <source>Invert selection</source>
+        <translation>Инвертировать выделение</translation>
+    </message>
+    <message>
+        <source>Deselect</source>
+        <translation>Снять выделение</translation>
+    </message>
+    <message>
+        <source>Properties</source>
+        <translation>Свойства</translation>
+    </message>
+</context>
+<context>
+    <name>HicsFileManager</name>
+    <message>
+        <source>Дед Пихто — Файлы</source>
+        <translation>Дед Пихто — Файлы</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Назад</translation>
+    </message>
+    <message>
+        <source>Forward</source>
+        <translation>Вперёд</translation>
+    </message>
+    <message>
+        <source>Home</source>
+        <translation>Домой</translation>
+    </message>
+    <message>
+        <source>Up</source>
+        <translation>Вверх</translation>
+    </message>
+    <message>
+        <source>Folder path</source>
+        <translation>Путь к папке</translation>
+    </message>
+    <message>
+        <source>Discard path input</source>
+        <translation>Отменить ввод пути</translation>
+    </message>
+    <message>
+        <source>Selection</source>
+        <translation>Выделение</translation>
+    </message>
+    <message>
+        <source>Select all</source>
+        <translation>Выделить всё</translation>
+    </message>
+    <message>
+        <source>Invert selection</source>
+        <translation>Инвертировать выделение</translation>
+    </message>
+    <message>
+        <source>Deselect</source>
+        <translation>Снять выделение</translation>
+    </message>
+    <message>
+        <source>View</source>
+        <translation>Вид</translation>
+    </message>
+    <message>
+        <source>Icons</source>
+        <translation>Значки</translation>
+    </message>
+    <message>
+        <source>List</source>
+        <translation>Список</translation>
+    </message>
+    <message>
+        <source>Increase icon size</source>
+        <translation>Увеличить размер значков</translation>
+    </message>
+    <message>
+        <source>Decrease icon size</source>
+        <translation>Уменьшить размер значков</translation>
+    </message>
+    <message>
+        <source>Default icon size</source>
+        <translation>Размер по умолчанию</translation>
+    </message>
+    <message>
+        <source>Show hidden files</source>
+        <translation>Показывать скрытые файлы</translation>
+    </message>
+    <message>
+        <source>Sort: %1, %2</source>
+        <translation>Сортировка: %1, %2</translation>
+    </message>
+    <message>
+        <source>size</source>
+        <translation>размер</translation>
+    </message>
+    <message>
+        <source>modified</source>
+        <translation>изменение</translation>
+    </message>
+    <message>
+        <source>name</source>
+        <translation>имя</translation>
+    </message>
+    <message>
+        <source>descending</source>
+        <translation>по убыванию</translation>
+    </message>
+    <message>
+        <source>ascending</source>
+        <translation>по возрастанию</translation>
+    </message>
+    <message>
+        <source>Ascending</source>
+        <translation>По возрастанию</translation>
+    </message>
+    <message>
+        <source>Descending</source>
+        <translation>По убыванию</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Имя</translation>
+    </message>
+    <message>
+        <source>Size</source>
+        <translation>Размер</translation>
+    </message>
+    <message>
+        <source>Modified</source>
+        <translation>Время изменения</translation>
+    </message>
+    <message>
+        <source>Folders first</source>
+        <translation>Папки сначала</translation>
+    </message>
+    <message>
+        <source>Clear sorting</source>
+        <translation>Отменить сортировку</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Открыть</translation>
+    </message>
+    <message>
+        <source>Open with…</source>
+        <translation>Открыть с…</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Копировать</translation>
+    </message>
+    <message>
+        <source>Copy to…</source>
+        <translation>Копировать в…</translation>
+    </message>
+    <message>
+        <source>Move to…</source>
+        <translation>Переместить в…</translation>
+    </message>
+    <message>
+        <source>Rename</source>
+        <translation>Переименование</translation>
+    </message>
+    <message>
+        <source>Create folder</source>
+        <translation>Создать папку</translation>
+    </message>
+    <message>
+        <source>Properties</source>
+        <translation>Свойства</translation>
+    </message>
+    <message>
+        <source>Trash</source>
+        <translation>Корзина</translation>
+    </message>
+    <message>
+        <source>Operation journal</source>
+        <translation>Журнал операций</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Обновить</translation>
+    </message>
+    <message>
+        <source>Opening file…</source>
+        <translation>Открытие файла…</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Отменить</translation>
+    </message>
+    <message>
+        <source>Reading folder…</source>
+        <translation>Чтение каталога…</translation>
+    </message>
+    <message>
+        <source>Preparing clipboard…</source>
+        <translation>Подготовка буфера обмена…</translation>
+    </message>
+    <message>
+        <source>Sorting…</source>
+        <translation>Сортировка…</translation>
+    </message>
+    <message>
+        <source>Refreshing folder…</source>
+        <translation>Обновление каталога…</translation>
+    </message>
+    <message>
+        <source>Selected: %1 of %2 · auto-refresh by polling</source>
+        <translation>Выделено: %1 из %2 · автообновление опросом</translation>
+    </message>
+    <message>
+        <source>Selected: %1 of %2</source>
+        <translation>Выделено: %1 из %2</translation>
+    </message>
+</context>
+<context>
+    <name>MoveDialog</name>
+    <message>
+        <source>Move to…</source>
+        <translation>Переместить в…</translation>
+    </message>
+    <message>
+        <source>Up</source>
+        <translation>Вверх</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Отменить</translation>
+    </message>
+    <message>
+        <source>Move here</source>
+        <translation>Переместить сюда</translation>
+    </message>
+</context>
+<context>
+    <name>NewFolderEditor</name>
+    <message>
+        <source>New name</source>
+        <translation>Новое имя</translation>
+    </message>
+    <message>
+        <source>New folder name</source>
+        <translation>Имя новой папки</translation>
+    </message>
+    <message>
+        <source>Object name</source>
+        <translation>Новое имя объекта</translation>
+    </message>
+    <message>
+        <source>Rename</source>
+        <translation>Переименование</translation>
+    </message>
+    <message>
+        <source>Create folder</source>
+        <translation>Создать папку</translation>
+    </message>
+    <message>
+        <source>Discard rename</source>
+        <translation>Отменить переименование</translation>
+    </message>
+    <message>
+        <source>Discard folder creation</source>
+        <translation>Отменить создание папки</translation>
+    </message>
+    <message>
+        <source>Byte name: <byte value="x0"/>HH — one byte, 
+ — newline, \ — backslash. Escape sequences keep the original bytes.</source>
+        <translation>Байтовое имя: &lt;byte value="x0"/&gt;HH — один байт, 
+ — перевод строки, \ — обратная косая черта. Escape-последовательности сохраняют исходные байты.</translation>
+    </message>
+    <message>
+        <source>Renaming…</source>
+        <translation>Переименование…</translation>
+    </message>
+    <message>
+        <source>Creating folder…</source>
+        <translation>Создание папки…</translation>
+    </message>
+</context>
+<context>
+    <name>PermanentDeleteDialog</name>
+    <message>
+        <source>%1 and %2 more</source>
+        <translation>%1 и ещё %2</translation>
+    </message>
+    <message>
+        <source>Delete permanently?</source>
+        <translation>Удалить безвозвратно?</translation>
+    </message>
+    <message>
+        <source>Files will be deleted, bypassing the trash. They cannot be restored.</source>
+        <translation>Файлы будут удалены, минуя корзину. Восстановить их будет нельзя.</translation>
+    </message>
+    <message>
+        <source>To be deleted: %1</source>
+        <translation>Будет удалено: %1</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Отменить</translation>
+    </message>
+    <message>
+        <source>Delete forever</source>
+        <translation>Удалить навсегда</translation>
+    </message>
+</context>
+<context>
+    <name>PropertiesDialog</name>
+    <message>
+        <source>Properties</source>
+        <translation>Свойства</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Имя</translation>
+    </message>
+    <message>
+        <source>Location</source>
+        <translation>Расположение</translation>
+    </message>
+    <message>
+        <source>Hide name bytes</source>
+        <translation>Скрыть байты имени</translation>
+    </message>
+    <message>
+        <source>Show name bytes</source>
+        <translation>Показать байты имени</translation>
+    </message>
+    <message>
+        <source>Name bytes (hex)</source>
+        <translation>Байты имени (hex)</translation>
+    </message>
+    <message>
+        <source>Reading properties…</source>
+        <translation>Чтение свойств…</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Тип</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>Неизвестно</translation>
+    </message>
+    <message>
+        <source>Folder</source>
+        <translation>Папка</translation>
+    </message>
+    <message>
+        <source>File</source>
+        <translation>Файл</translation>
+    </message>
+    <message>
+        <source>Symbolic link</source>
+        <translation>Символическая ссылка</translation>
+    </message>
+    <message>
+        <source>Special file</source>
+        <translation>Специальный файл</translation>
+    </message>
+    <message>
+        <source>Size</source>
+        <translation>Размер</translation>
+    </message>
+    <message>
+        <source>%1 bytes</source>
+        <translation>%1 байт</translation>
+    </message>
+    <message>
+        <source>Unavailable</source>
+        <translation>Недоступно</translation>
+    </message>
+    <message>
+        <source>Permissions</source>
+        <translation>Права доступа</translation>
+    </message>
+    <message>
+        <source>Owner</source>
+        <translation>Владелец</translation>
+    </message>
+    <message>
+        <source>Modified</source>
+        <translation>Время изменения</translation>
+    </message>
+    <message>
+        <source>These are the link&apos;s own properties, not its target&apos;s.</source>
+        <translation>Показаны свойства самой ссылки, а не её цели.</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Закрыть</translation>
+    </message>
+</context>
+<context>
+    <name>RecoveryDialog</name>
+    <message>
+        <source>Some extended attributes were not preserved: the filesystem does not support them.</source>
+        <translation>Часть расширенных атрибутов не сохранена: файловая система их не поддерживает.</translation>
+    </message>
+    <message>
+        <source>Could not save the SELinux context: insufficient permissions.</source>
+        <translation>Не удалось сохранить SELinux-контекст: недостаточно прав.</translation>
+    </message>
+    <message>
+        <source>Could not save file capabilities: insufficient permissions.</source>
+        <translation>Не удалось сохранить capabilities файла: недостаточно прав.</translation>
+    </message>
+    <message>
+        <source>Operation journal</source>
+        <translation>Журнал операций</translation>
+    </message>
+    <message>
+        <source>Report on the last copy</source>
+        <translation>Отчёт о последнем копировании</translation>
+    </message>
+    <message>
+        <source>Reading report…</source>
+        <translation>Чтение отчёта…</translation>
+    </message>
+    <message>
+        <source>Load saved report</source>
+        <translation>Загрузить сохранённый отчёт</translation>
+    </message>
+    <message>
+        <source>Unfinished operations and metadata warnings are shown here.</source>
+        <translation>Здесь отображаются незавершённые операции и предупреждения о сохранении метаданных.</translation>
+    </message>
+    <message>
+        <source>Warnings are kept in the history. Check the listed metadata; a completed operation cannot be confirmed again.</source>
+        <translation>Предупреждения сохранены в истории. Проверьте перечисленные метаданные; повторного подтверждения завершённой операции не требуется.</translation>
+    </message>
+    <message>
+        <source>Check the files yourself. Confirming releases the operation lock and keeps the history; it does not mean the operation succeeded. Files are not modified; no cancellation operation is created.</source>
+        <translation>Проверьте файлы самостоятельно. Подтверждение снимает блокировку операции, сохраняет историю и не означает успешное завершение. Файлы не изменяются; отмена операции не создаётся.</translation>
+    </message>
+    <message>
+        <source>Reading and writing the journal…</source>
+        <translation>Чтение и запись журнала…</translation>
+    </message>
+    <message>
+        <source>Folder creation</source>
+        <translation>Создание папки</translation>
+    </message>
+    <message>
+        <source>File copy</source>
+        <translation>Копирование файла</translation>
+    </message>
+    <message>
+        <source>Hard link</source>
+        <translation>Жёсткая ссылка</translation>
+    </message>
+    <message>
+        <source>Folder metadata</source>
+        <translation>Метаданные папки</translation>
+    </message>
+    <message>
+        <source>Symbolic link copy</source>
+        <translation>Копирование символической ссылки</translation>
+    </message>
+    <message>
+        <source>Rename</source>
+        <translation>Переименование</translation>
+    </message>
+    <message>
+        <source>Steps written: %1. Outcome not confirmed.</source>
+        <translation>Записано шагов: %1. Исход не подтверждён.</translation>
+    </message>
+    <message>
+        <source>Confirm review</source>
+        <translation>Подтвердить проверку</translation>
+    </message>
+    <message>
+        <source>I checked the result…</source>
+        <translation>Я проверил результат…</translation>
+    </message>
+    <message>
+        <source>Folder metadata saved with warnings</source>
+        <translation>Метаданные папки сохранены с предупреждениями</translation>
+    </message>
+    <message>
+        <source>Link copied with warnings</source>
+        <translation>Ссылка скопирована с предупреждениями</translation>
+    </message>
+    <message>
+        <source>Copied with warnings</source>
+        <translation>Скопировано с предупреждениями</translation>
+    </message>
+    <message>
+        <source>Operation finished; the listed metadata needs review.</source>
+        <translation>Операция завершена; перечисленные метаданные требуют проверки.</translation>
+    </message>
+    <message>
+        <source>Link text saved; the listed metadata needs review.</source>
+        <translation>Текст ссылки сохранён; перечисленные метаданные требуют проверки.</translation>
+    </message>
+    <message>
+        <source>Data copied; the listed metadata needs review.</source>
+        <translation>Данные скопированы; перечисленные метаданные требуют проверки.</translation>
+    </message>
+    <message>
+        <source>No unfinished operations or warnings</source>
+        <translation>Незавершённых операций и предупреждений нет</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Обновить</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Закрыть</translation>
+    </message>
+</context>
+<context>
+    <name>RiskDialog</name>
+    <message>
+        <source>Choose an application</source>
+        <translation>Выберите приложение</translation>
+    </message>
+    <message>
+        <source>The file &quot;%1&quot; may contain commands. Open it in an application you trust.</source>
+        <translation>Файл «%1» может содержать команды. Откройте его в приложении, которому доверяете.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Отменить</translation>
+    </message>
+    <message>
+        <source>Choose</source>
+        <translation>Выбрать</translation>
+    </message>
+</context>
+<context>
+    <name>TrashPanel</name>
+    <message>
+        <source>Trash</source>
+        <translation>Корзина</translation>
+    </message>
+    <message>
+        <source>Items: %1</source>
+        <translation>Объектов: %1</translation>
+    </message>
+    <message>
+        <source>%1 records could not be read: they are listed below without restore.</source>
+        <translation>Не удалось прочитать %1 записей: они показаны ниже без восстановления.</translation>
+    </message>
+    <message>
+        <source>The original path is taken — restoring will offer a new name</source>
+        <translation>Исходный путь занят — восстановление предложит новое имя</translation>
+    </message>
+    <message>
+        <source>Restore</source>
+        <translation>Восстановить</translation>
+    </message>
+    <message>
+        <source>Delete forever…</source>
+        <translation>Удалить навсегда…</translation>
+    </message>
+    <message>
+        <source>The trash is empty.</source>
+        <translation>Корзина пуста.</translation>
+    </message>
+    <message>
+        <source>Empty the trash permanently</source>
+        <translation>Очистить корзину безвозвратно</translation>
+    </message>
+    <message>
+        <source>Empty the trash…</source>
+        <translation>Очистить корзину…</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Закрыть</translation>
+    </message>
+    <message>
+        <source>Delete every object in the trash permanently? They cannot be restored.</source>
+        <translation>Удалить все объекты из корзины навсегда? Восстановить их будет нельзя.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Отменить</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>Очистить</translation>
+    </message>
+    <message>
+        <source>Delete &quot;%1&quot; permanently? It cannot be restored.</source>
+        <translation>Удалить «%1» навсегда? Восстановить его будет нельзя.</translation>
+    </message>
+    <message>
+        <source>Delete forever</source>
+        <translation>Удалить навсегда</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; already exists. Restore under a different name?</source>
+        <translation>«%1» уже существует. Восстановить под другим именем?</translation>
+    </message>
+    <message>
+        <source>Under a new name</source>
+        <translation>Под новым именем</translation>
+    </message>
+</context>
+</TS>

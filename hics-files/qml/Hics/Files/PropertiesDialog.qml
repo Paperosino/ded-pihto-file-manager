@@ -24,7 +24,7 @@ Dialog {
     PropertiesModel { id: metadata; objectName: "propertiesModel" }
     background: Rectangle { color: Theme.surfaceContainerHigh; radius: 28; border.color: Theme.outlineVariant; border.width: 1 }
     header: Label {
-        text: qsTr("Свойства")
+        text: qsTr("Properties")
         font.family: Theme.fontFamily
         font.pixelSize: 24
         color: Theme.mOnSurface
@@ -41,14 +41,14 @@ Dialog {
             id: fields
             width: scroll.availableWidth
             spacing: Theme.medium
-            PropertyField { Layout.fillWidth: true; label: qsTr("Имя"); value: metadata.displayName }
-            PropertyField { Layout.fillWidth: true; label: qsTr("Расположение"); value: metadata.requestedUri }
-            ToolbarButton { objectName: "showNameBytes"; text: dialog.showNameBytes ? qsTr("Скрыть байты имени") : qsTr("Показать байты имени"); checkable: true; checked: dialog.showNameBytes; enabled: metadata.nameBytes.length > 0; onClicked: dialog.showNameBytes = !dialog.showNameBytes }
-            PropertyField { objectName: "nameBytesField"; Layout.fillWidth: true; visible: dialog.showNameBytes; label: qsTr("Байты имени (hex)"); value: metadata.nameBytes }
+            PropertyField { Layout.fillWidth: true; label: qsTr("Name"); value: metadata.displayName }
+            PropertyField { Layout.fillWidth: true; label: qsTr("Location"); value: metadata.requestedUri }
+            ToolbarButton { objectName: "showNameBytes"; text: dialog.showNameBytes ? qsTr("Hide name bytes") : qsTr("Show name bytes"); checkable: true; checked: dialog.showNameBytes; enabled: metadata.nameBytes.length > 0; onClicked: dialog.showNameBytes = !dialog.showNameBytes }
+            PropertyField { objectName: "nameBytesField"; Layout.fillWidth: true; visible: dialog.showNameBytes; label: qsTr("Name bytes (hex)"); value: metadata.nameBytes }
 
             Label {
                 visible: metadata.busy
-                text: qsTr("Чтение свойств…")
+                text: qsTr("Reading properties…")
                 color: Theme.mOnSurfaceVariant
                 Accessible.role: Accessible.StaticText
             }
@@ -64,18 +64,18 @@ Dialog {
             PropertyField {
                 Layout.fillWidth: true
                 visible: !metadata.busy && !metadata.error.length
-                label: qsTr("Тип")
-                value: [qsTr("Неизвестно"), qsTr("Папка"), qsTr("Файл"), qsTr("Символическая ссылка"), qsTr("Специальный файл")][metadata.kind]
+                label: qsTr("Type")
+                value: [qsTr("Unknown"), qsTr("Folder"), qsTr("File"), qsTr("Symbolic link"), qsTr("Special file")][metadata.kind]
             }
-            PropertyField { Layout.fillWidth: true; visible: !metadata.busy && !metadata.error.length; label: qsTr("Размер"); value: metadata.size.length ? qsTr("%1 байт").arg(metadata.size) : qsTr("Недоступно") }
-            PropertyField { Layout.fillWidth: true; visible: !metadata.busy && !metadata.error.length; label: qsTr("Права доступа"); value: metadata.permissions || qsTr("Недоступно") }
-            PropertyField { Layout.fillWidth: true; visible: !metadata.busy && !metadata.error.length; label: qsTr("Владелец"); value: metadata.owner || qsTr("Недоступно") }
+            PropertyField { Layout.fillWidth: true; visible: !metadata.busy && !metadata.error.length; label: qsTr("Size"); value: metadata.size.length ? qsTr("%1 bytes").arg(metadata.size) : qsTr("Unavailable") }
+            PropertyField { Layout.fillWidth: true; visible: !metadata.busy && !metadata.error.length; label: qsTr("Permissions"); value: metadata.permissions || qsTr("Unavailable") }
+            PropertyField { Layout.fillWidth: true; visible: !metadata.busy && !metadata.error.length; label: qsTr("Owner"); value: metadata.owner || qsTr("Unavailable") }
             PropertyField {
                 Layout.fillWidth: true
                 visible: !metadata.busy && !metadata.error.length
-                label: qsTr("Изменён")
+                label: qsTr("Modified")
                 value: {
-                    if (!metadata.modified.length) return qsTr("Недоступно")
+                    if (!metadata.modified.length) return qsTr("Unavailable")
                     const date = new Date(Number(metadata.modified) * 1000)
                     return isNaN(date.getTime()) ? metadata.modified : date.toLocaleString(Qt.locale())
                 }
@@ -83,7 +83,7 @@ Dialog {
             Label {
                 Layout.fillWidth: true
                 visible: metadata.kind === 3
-                text: qsTr("Показаны свойства самой ссылки, а не её цели.")
+                text: qsTr("These are the link's own properties, not its target's.")
                 wrapMode: Text.Wrap
                 color: Theme.mOnSurfaceVariant
             }
@@ -93,7 +93,7 @@ Dialog {
         implicitHeight: 64
         ToolbarButton {
             id: closeButton
-            text: qsTr("Закрыть")
+            text: qsTr("Close")
             anchors.right: parent.right
             anchors.rightMargin: 24
             anchors.verticalCenter: parent.verticalCenter
