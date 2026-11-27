@@ -23,7 +23,11 @@ Dialog {
     readonly property var problems: {
         try { return JSON.parse(trashModel.problems) } catch (error) { return [] }
     }
-    property string pendingName: ""
+    // Identity of the row the user acted on: its position in the snapshot plus the
+    // percent-encoded raw name. Never the display name — two different byte sequences
+    // can render identically, and the spec stores names as raw bytes.
+    property int pendingIndex: -1
+    property string pendingKey: ""
     property string pendingOriginal: ""
     property bool confirmingEmpty: false
 
@@ -159,21 +163,29 @@ Dialog {
                             compact: true
                             enabled: !trashModel.busy
                             onClicked: {
+                                panel.pendingIndex = row.modelData.index
+                                panel.pendingKey = row.modelData.key
+                                panel.pendingOriginal = row.modelData.original
                                 if (row.modelData.conflict === true) {
-                                    panel.pendingName = row.modelData.name
-                                    panel.pendingOriginal = row.modelData.original
                                     conflictDialog.open()
                                 } else {
-                                    trashModel.restore(row.modelData.name, "")
+                                    trashModel.restore(panel.pendingIndex, panel.pendingKey, "")
                                 }
                             }
                         }
                         ToolbarButton {
                             objectName: "trashPurge-" + row.index
-                            text: qsTr("Удалить")
+                            // Permanent removal is never a single click (REQ-OPS-062):
+                            // it opens the confirmation with this object named.
+                            text: qsTr("Удалить навсегда…")
                             compact: true
                             enabled: !trashModel.busy
-                            onClicked: trashModel.purge(row.modelData.name)
+                            onClicked: {
+                                panel.pendingIndex = row.modelData.index
+                                panel.pendingKey = row.modelData.key
+                                panel.pendingOriginal = row.modelData.original
+                                purgeDialog.open()
+                            }
                         }
                     }
                 }
@@ -254,6 +266,46 @@ Dialog {
         exit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Motion.popupEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.popupEffectsCurve } }
     }
 
+    // Permanent removal of a single trashed object.
+    Dialog {
+        id: purgeDialog
+        objectName: "trashPurgeConfirm"
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        modal: true
+        width: Math.min(460, parent ? parent.width - 32 : 460)
+        padding: Theme.space2XL
+        standardButtons: Dialog.NoButton
+        background: Rectangle { color: Theme.surfaceContainerHighest; radius: Theme.blobLargeRadius }
+        contentItem: ColumnLayout {
+            spacing: Theme.spaceM
+            Label {
+                Layout.fillWidth: true
+                text: qsTr("Удалить «%1» навсегда? Восстановить его будет нельзя.").arg(panel.pendingOriginal)
+                color: Theme.mOnSurface
+                wrapMode: Text.WrapAnywhere
+                maximumLineCount: 6
+                elide: Text.ElideRight
+                font.family: Theme.fontFamily
+            }
+            RowLayout {
+                Layout.alignment: Qt.AlignRight
+                spacing: Theme.spaceS
+                ToolbarButton { objectName: "trashPurgeCancel"; text: qsTr("Отмена"); onClicked: purgeDialog.close() }
+                ToolbarButton {
+                    objectName: "trashPurgeConfirmButton"
+                    text: qsTr("Удалить навсегда")
+                    onClicked: {
+                        purgeDialog.close()
+                        trashModel.purge(panel.pendingIndex, panel.pendingKey)
+                    }
+                }
+            }
+        }
+        enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Motion.popupEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.popupEffectsCurve } }
+        exit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Motion.popupEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.popupEffectsCurve } }
+    }
+
     // Occupied original path: offer an alternative name, never rename silently.
     Dialog {
         id: conflictDialog
@@ -283,7 +335,7 @@ Dialog {
                     text: qsTr("Под новым именем")
                     onClicked: {
                         conflictDialog.close()
-                        trashModel.restoreWithAlternative(panel.pendingName)
+                        trashModel.restoreWithAlternative(panel.pendingIndex, panel.pendingKey)
                     }
                 }
             }

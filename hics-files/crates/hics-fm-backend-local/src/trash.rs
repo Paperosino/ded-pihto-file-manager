@@ -1,33 +1,47 @@
-//! freedesktop.org Trash specification 1.0 for the local backend.
+//! freedesktop.org Trash specification 1.0
+//! (<https://specifications.freedesktop.org/trash/1.0/>) for the local backend.
 //!
 //! Layout per spec:
 //! * home trash: `$XDG_DATA_HOME/Trash/{files,info}` (falls back to `~/.local/share`);
-//! * removable volumes: `<mount>/.Trash/$uid/{files,info}` when the volume is not the
-//!   home filesystem, or `<mount>/.Trash-$uid/{files,info}` when `.Trash` is not usable;
-//! * every trashed object is one `.trashinfo` file: `[Trash Info]`, `Path=` (the
-//!   absolute original path, percent-encoded) and `DeletionDate=` in local time.
+//! * removable volumes: `<mount>/.Trash/$uid/{files,info}` when `.Trash` exists there and
+//!   passes the spec's checks, or `<mount>/.Trash-$uid/{files,info}` otherwise;
+//! * every trashed object is one `.trashinfo` file: `[Trash Info]`, `Path=` (the absolute
+//!   original path, percent-encoded bytes) and `DeletionDate=` in local time.
 //!
 //! What this module deliberately does **not** do: it never guesses an original path,
 //! never moves a file back from an unparsable `.trashinfo`, and never deletes a
 //! `.trashinfo` it could not read. Restoration is a namespace rename performed by the
 //! caller with the path parsed here.
+//!
+//! Every name handled here is an [`OsString`]: `files/<name>` bytes are kept exactly as
+//! the kernel reports them, so an object whose name is not valid UTF-8 can be listed,
+//! restored and purged like any other. Callers must address an entry by its position in
+//! the listing or by its raw bytes ([`index_of`]), never by a display string.
 use hics_fm_core::Uri;
-use hics_fm_vfs::VfsError;
+use hics_fm_vfs::{EntryKind, StatSync, VfsError};
 use std::{
     collections::hash_map::DefaultHasher,
-    ffi::{OsStr, OsString},
+    ffi::{CStr, CString, OsStr, OsString},
     fs::{self, File, OpenOptions},
     hash::{Hash, Hasher},
-    io::{self, Write},
+    io::{self, Read, Write},
+    os::fd::AsRawFd,
     os::unix::ffi::{OsStrExt, OsStringExt},
     os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt},
-    path::{Path, PathBuf},
+    path::{Component, Path, PathBuf},
 };
+
+/// `[Trash Info]`, the mandatory first line of every `.trashinfo`
+/// (<https://specifications.freedesktop.org/trash/1.0/#contents-of-a-trash-directory>).
+const GROUP_HEADER: &str = "[Trash Info]";
+
+/// Longest `.trashinfo` body accepted from another application.
+const MAX_INFO_BYTES: u64 = 64 * 1024;
 
 /// One entry of `<trash>/info/<name>.trashinfo`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TrashEntry {
-    /// File name shared by `files/<name>` and `info/<name>.trashinfo`.
+    /// File name shared by `files/<name>` and `info/<name>.trashinfo`, exact bytes.
     pub name: OsString,
     /// Absolute original path, exact bytes as recorded in `Path=`.
     pub original: PathBuf,
@@ -37,6 +51,10 @@ pub struct TrashEntry {
     pub info_path: PathBuf,
     /// Absolute path of the object inside `files/`.
     pub object_path: PathBuf,
+    /// `(device, inode)` of the `.trashinfo` that was read. Removal goes through this
+    /// identity: unlinking by pathname after another instance re-created the entry would
+    /// delete that newer entry's description and orphan its object.
+    pub info_identity: (u64, u64),
 }
 
 /// A trash directory pair (`files/` and `info/`) plus where it was found.
@@ -72,6 +90,98 @@ fn io_error(error: io::Error, path: &Path) -> VfsError {
     }
 }
 
+/// Turn the decoded bytes of a `Path=` value into a path; refuse empty, relative and
+/// `..`-containing values.
+///
+/// Spec (<https://specifications.freedesktop.org/trash/1.0/#contents-of-a-trash-directory>):
+/// “The key “Path” contains the original location of the file/directory, as either an
+/// absolute pathname (starting with the slash character “/”) or a relative pathname
+/// (starting with any other character). A relative pathname is to be from the directory
+/// in which the trash directory resides (for example, from $XDG_DATA_HOME for the “home
+/// trash” directory); it MUST not include a “..” directory, and for files not “under”
+/// that directory, absolute pathnames must be used.”
+///
+/// This implementation writes only absolute paths and accepts only absolute paths, which
+/// the spec permits (“The system SHOULD support absolute pathnames only in the “home
+/// trash” directory, not in the directories under $topdir”): a relative path would have
+/// to be resolved against the directory holding the trash that recorded it, and this
+/// backend does not track a per-entry base directory, so accepting one would be guessing.
+fn recorded_path(bytes: Vec<u8>) -> Result<PathBuf, VfsError> {
+    if bytes.is_empty() {
+        return Err(invalid(".trashinfo Path is empty"));
+    }
+    if bytes[0] != b'/' {
+        return Err(invalid(".trashinfo Path must be absolute"));
+    }
+    let path = PathBuf::from(OsString::from_vec(bytes));
+    if path.components().any(|part| part == Component::ParentDir) {
+        return Err(invalid(".trashinfo Path must not contain '..'"));
+    }
+    Ok(path)
+}
+
+/// Move one name without ever replacing an existing destination.
+///
+/// Both FDs are owned live directories and both names are NUL-terminated single
+/// components, so the kernel decides the collision atomically: an existing destination is
+/// `EEXIST`, never overwritten. A pre-check cannot do this — the object that appears
+/// between the check and the rename would be destroyed by a plain `rename(2)`.
+fn rename_noreplace(from_dir: &File, from: &OsStr, to_dir: &File, to: &OsStr) -> io::Result<()> {
+    let from =
+        CString::new(from.as_bytes()).map_err(|_| io::Error::from_raw_os_error(libc::EINVAL))?;
+    let to = CString::new(to.as_bytes()).map_err(|_| io::Error::from_raw_os_error(libc::EINVAL))?;
+    // SAFETY: both FDs are owned live directories and both names are NUL-terminated single
+    // components. The kernel performs the existence test and the move as one step.
+    let status = unsafe {
+        libc::renameat2(
+            from_dir.as_raw_fd(),
+            from.as_ptr(),
+            to_dir.as_raw_fd(),
+            to.as_ptr(),
+            libc::RENAME_NOREPLACE,
+        )
+    };
+    if status == 0 {
+        return Ok(());
+    }
+    let error = io::Error::last_os_error();
+    match error.raw_os_error() {
+        // The destination really is occupied: the caller reports "occupied" and offers an
+        // alternative.
+        Some(libc::EEXIST) => Err(io::Error::from_raw_os_error(libc::EEXIST)),
+        // A kernel or filesystem without `RENAME_NOREPLACE`: a plain rename would be a
+        // silent overwrite, so this is reported as unsupported instead of downgraded.
+        Some(libc::ENOSYS | libc::EINVAL | libc::EOPNOTSUPP) => {
+            let details = format!("atomic rename without replacement is unsupported here: {error}");
+            Err(io::Error::new(io::ErrorKind::Unsupported, details))
+        },
+        _ => Err(error),
+    }
+}
+
+/// Open a directory that will be the base of a namespace operation.
+///
+/// The descriptor pins the directory itself, so renaming its pathname cannot redirect
+/// the operation.
+fn open_directory(path: &Path) -> Result<File, VfsError> {
+    OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_PATH | libc::O_DIRECTORY | libc::O_CLOEXEC)
+        .open(path)
+        .map_err(|error| io_error(error, path))
+}
+
+/// Sync a directory so the entries created in it survive a crash.
+fn sync_directory(dir: &Path) -> Result<(), VfsError> {
+    // An `O_PATH` descriptor cannot be synced, so this opens read-only instead.
+    let handle = OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_DIRECTORY | libc::O_CLOEXEC)
+        .open(dir)
+        .map_err(|error| io_error(error, dir))?;
+    handle.sync_all().map_err(|error| io_error(error, dir))
+}
+
 /// `$XDG_DATA_HOME` (or `~/.local/share`), as trash-spec 1.0 defines it.
 #[must_use]
 pub fn data_home() -> Option<PathBuf> {
@@ -89,96 +199,469 @@ pub fn home_trash() -> Option<PathBuf> {
     data_home().map(|data| data.join("Trash"))
 }
 
-/// Find the filesystem that contains `path` by matching its `st_dev` in `/proc/mounts`.
+/// The numeric user id used for `$topdir/.Trash/$uid` and `$topdir/.Trash-$uid`.
+#[must_use]
+pub fn current_uid() -> u32 {
+    // SAFETY: `getuid` has no preconditions and cannot fail.
+    unsafe { libc::getuid() }
+}
+
+/// Current `statfs(2)` flags of `path`, or `0` when they cannot be read.
 ///
-/// Returns the mount point with the longest matching prefix, because several mounts can
-/// share a device. The home filesystem always uses the home trash.
-fn mount_point_of(path: &Path) -> Option<PathBuf> {
-    // A not-yet-existing object has no metadata; its parent decides the filesystem.
-    let stat = match fs::metadata(path) {
-        Ok(stat) => stat,
-        Err(_) => fs::metadata(path.parent()?).ok()?,
+/// The flags are part of the filesystem identity used by [`MountFacts`], and the only
+/// mount property that decides whether a top directory can receive a trash at all.
+fn statfs_flags(path: &Path) -> u64 {
+    let Ok(name) = CString::new(path.as_os_str().as_bytes()) else { return 0 };
+    let mut buffer = std::mem::MaybeUninit::<libc::statfs>::uninit();
+    // SAFETY: `name` is NUL-terminated and points at a valid path; statfs initialises the
+    // whole struct on success, which is the only case the value is read.
+    let status = unsafe { libc::statfs(name.as_ptr(), buffer.as_mut_ptr()) };
+    if status != 0 {
+        return 0;
+    }
+    // SAFETY: the successful call above initialised the struct.
+    let filled = unsafe { buffer.assume_init() };
+    // `f_type` is a kernel fs-magic value: it is compared as bits, so the sign it carries
+    // on some libc bindings is not meaningful here.
+    #[allow(clippy::cast_sign_loss)]
+    let magic = filled.f_type as u64;
+    magic
+}
+
+/// `statx(2)` mount id of `path`, when the kernel reports one.
+///
+/// The mount id identifies a *mount*, so it separates two mounts that share `st_dev`
+/// (two btrfs subvolumes, or a bind mount of the same tree) and unites one mount reached
+/// through different paths.
+fn mount_id_of(path: &Path) -> Option<u64> {
+    let Ok(name) = CString::new(path.as_os_str().as_bytes()) else { return None };
+    let mut raw = std::mem::MaybeUninit::<libc::statx>::uninit();
+    // SAFETY: `name` is NUL-terminated; statx fills the struct on success, the only case
+    // it is read.
+    let status = unsafe {
+        libc::statx(
+            libc::AT_FDCWD,
+            name.as_ptr(),
+            libc::AT_SYMLINK_NOFOLLOW | libc::AT_NO_AUTOMOUNT | libc::AT_STATX_FORCE_SYNC,
+            libc::STATX_BASIC_STATS | libc::STATX_MNT_ID,
+            raw.as_mut_ptr(),
+        )
     };
-    let device = stat.dev();
-    let mounts = fs::read_to_string("/proc/mounts").ok()?;
+    if status != 0 {
+        return None;
+    }
+    // SAFETY: the successful call above initialised the struct.
+    let filled = unsafe { raw.assume_init() };
+    (filled.stx_mask & libc::STATX_MNT_ID != 0).then_some(filled.stx_mnt_id)
+}
+
+/// A filesystem as seen from one path.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MountFacts {
+    /// `st_dev` of the path (or of its nearest existing ancestor).
+    pub device: u64,
+    /// `statx` mount id when the kernel reports one: a unique mount instance, so two
+    /// btrfs subvolumes (which share `st_dev`) still differ.
+    pub mount_id: Option<u64>,
+    /// `statfs(2)` flags of the filesystem.
+    pub flags: u64,
+}
+
+impl MountFacts {
+    /// Whether two paths are on the same filesystem.
+    ///
+    /// “Same filesystem” is decided conservatively: a differing `st_dev`, a differing
+    /// mount id or a differing flag set all mean “different”, so an object is never
+    /// renamed across a filesystem boundary. `st_dev` alone is not sufficient, because a
+    /// btrfs filesystem gives every subvolume the same device number and a bind mount
+    /// reports the mounted filesystem's device; the mount id closes both gaps, and the
+    /// flag set closes the case of one device mounted read-only elsewhere.
+    #[must_use]
+    pub fn same_filesystem(&self, other: &Self) -> bool {
+        self.device == other.device
+            && match (self.mount_id, other.mount_id) {
+                (Some(left), Some(right)) => left == right,
+                _ => true,
+            }
+            && self.flags == other.flags
+    }
+}
+
+/// Mount facts of a path; a symlinked path is followed, because the operation touches
+/// its target. `None` when the path and all its ancestors are missing.
+#[must_use]
+pub fn mount_facts(path: &Path) -> Option<MountFacts> {
+    let mut probe = path;
+    let stat = loop {
+        match fs::metadata(probe) {
+            Ok(stat) => break stat,
+            Err(_) => probe = probe.parent()?,
+        }
+    };
+    Some(MountFacts {
+        device: stat.dev(),
+        mount_id: mount_id_of(probe),
+        flags: statfs_flags(probe),
+    })
+}
+
+/// Whether `path` is a directory that can receive new entries.
+fn is_writable_directory(path: &Path) -> bool {
+    path.is_dir() && statfs_flags(path) & libc::ST_RDONLY == 0
+}
+
+fn mode_of(path: &Path) -> Result<u32, VfsError> {
+    Ok(fs::symlink_metadata(path).map_err(|error| io_error(error, path))?.mode())
+}
+
+/// Tighten `path` to owner-only permissions when other users can reach it.
+fn make_private(path: &Path) -> Result<(), VfsError> {
+    if mode_of(path)? & 0o077 != 0 {
+        fs::set_permissions(path, fs::Permissions::from_mode(0o700))
+            .map_err(|error| io_error(error, path))?;
+    }
+    Ok(())
+}
+
+/// Create `files/` and `info/` for a trash root that already exists.
+///
+/// Spec: “A trash directory contains two subdirectories, named info and files”
+/// (<https://specifications.freedesktop.org/trash/1.0/#contents-of-a-trash-directory>).
+///
+/// Neither subdirectory may be a symlink: following one would chmod a foreign directory
+/// to `0700` and later rename objects into it.
+pub fn ensure_layout(root: &Path) -> Result<(), VfsError> {
+    for child in ["files", "info"] {
+        let dir = root.join(child);
+        match fs::symlink_metadata(&dir) {
+            Ok(meta) if meta.file_type().is_symlink() => {
+                return Err(invalid(format!(
+                    "refusing a symbolic link as a trash subdirectory: {}",
+                    dir.display()
+                )));
+            },
+            Ok(meta) if meta.is_dir() => {},
+            Ok(_) => {
+                return Err(invalid(format!(
+                    "trash subdirectory is not a directory: {}",
+                    dir.display()
+                )));
+            },
+            Err(_) => fs::create_dir_all(&dir).map_err(|error| io_error(error, &dir))?,
+        }
+        make_private(&dir)?;
+    }
+    Ok(())
+}
+
+/// Create a private trash root (`files/` + `info/` inside it) or tighten an existing one.
+///
+/// Spec: “When trashing a file, if this directory does not exist for the current user,
+/// the implementation MUST immediately create it, without any warnings or delays for the
+/// user” — for both `$topdir/.Trash/$uid` and `$topdir/.Trash-$uid`.
+pub fn create_private_directory(path: &Path) -> Result<(), VfsError> {
+    match fs::symlink_metadata(path) {
+        Ok(meta) if meta.file_type().is_symlink() => {
+            return Err(invalid(format!(
+                "refusing a symbolic link as a trash root: {}",
+                path.display()
+            )));
+        },
+        Ok(meta) if meta.is_dir() => {},
+        Ok(_) => return Err(invalid(format!("trash root is not a directory: {}", path.display()))),
+        Err(_) => fs::create_dir_all(path).map_err(|error| io_error(error, path))?,
+    }
+    make_private(path)?;
+    ensure_layout(path)
+}
+
+/// Ownership and type checks, factored out so they can be tested without root.
+pub fn verify_trash_root(path: &Path, expected_uid: u32) -> Result<(), VfsError> {
+    match fs::symlink_metadata(path) {
+        Ok(meta) if meta.file_type().is_symlink() => {
+            Err(invalid(format!("trash root is a symbolic link: {}", path.display())))
+        },
+        Ok(meta) if !meta.is_dir() => {
+            Err(invalid(format!("trash root is not a directory: {}", path.display())))
+        },
+        Ok(meta) if meta.uid() != expected_uid => Err(invalid(format!(
+            "trash root has a foreign owner (uid {} != {expected_uid}): {}",
+            meta.uid(),
+            path.display()
+        ))),
+        Ok(_) => Ok(()),
+        Err(error) => Err(io_error(error, path)),
+    }
+}
+
+/// Permission rule for an administrator-created `$topdir/.Trash`.
+///
+/// Spec (<https://specifications.freedesktop.org/trash/1.0/#trash-directories>, method 1):
+/// “An administrator can create an $topdir/.Trash directory. The permissions on this
+/// directories should permit all users who can trash files at all to write in it.; and
+/// the “sticky bit” in the permissions must be set”, and “If this directory is present,
+/// the implementation MUST, by default, check for the “sticky bit””.
+///
+/// The check is applied by default, so a `.Trash` that other users could rename or delete
+/// entries in (group- or world-writable without the sticky bit) fails and the
+/// implementation falls back to method (2). A private `.Trash` needs no sticky bit,
+/// because nobody but its owner can touch it.
+fn usable_shared_directory(mode: u32) -> bool {
+    (mode & 0o022) == 0 || mode & 0o1000 != 0
+}
+
+/// Whether `$topdir/.Trash` passes every check the spec lists for it.
+///
+/// Spec: “The implementation also MUST check that this directory is not a symbolic link.
+/// If any of these checks fail, the implementation MUST NOT use this directory for either
+/// trashing or undeleting files, even if an appropriate $uid directory (see below)
+/// already exists in it.”
+fn topdir_trash_passes(path: &Path, expected_uid: u32) -> bool {
+    if verify_trash_root(path, expected_uid).is_err() {
+        return false;
+    }
+    fs::symlink_metadata(path).is_ok_and(|meta| usable_shared_directory(meta.mode()))
+}
+
+/// `$topdir/.Trash/$uid`: the per-user trash inside an administrator's shared `.Trash`.
+fn shared_trash_root(topdir: &Path, uid: u32) -> PathBuf {
+    topdir.join(".Trash").join(uid.to_string())
+}
+
+/// `$topdir/.Trash-$uid`: the per-user trash used when `.Trash` is absent or unusable.
+fn private_trash_root(topdir: &Path, uid: u32) -> PathBuf {
+    topdir.join(format!(".Trash-{uid}"))
+}
+
+/// Whether a top directory can carry a per-mount trash at all.
+fn topdir_accepts_trash(topdir: &Path) -> bool {
+    !topdir.as_os_str().is_empty() && is_writable_directory(topdir)
+}
+
+/// Result of applying the spec's two top-directory methods on one top directory.
+#[derive(Debug)]
+enum MountTrashOutcome {
+    /// A per-mount trash root, already carrying `files/` and `info/`.
+    Ready(PathBuf),
+    /// Neither method (1) nor (2) worked; the spec then allows the home trash.
+    Unavailable,
+}
+
+/// Apply the spec's method (1) then method (2) on one top directory.
+///
+/// Spec (<https://specifications.freedesktop.org/trash/1.0/#trash-directories>):
+/// “If the directory exists and passes the checks, a subdirectory of the $topdir/.Trash
+/// directory is to be used as the user's trash directory for this partition/device. The
+/// name of this subdirectory is the numeric identifier of the current user
+/// ($topdir/.Trash/$uid).” and “If an $topdir/.Trash directory is absent, an
+/// $topdir/.Trash-$uid directory is to be used”.
+///
+/// When method (1) fails at any point (the `.Trash` fails the checks, its `$uid`
+/// subdirectory belongs to someone else, or the system refuses to create it), the spec
+/// requires the fallback: “When trashing a file, if the method (1) fails at any point …
+/// the implementation MUST, by default, fall back to method (2)”.
+fn mount_candidates(topdir: &Path, uid: u32) -> MountTrashOutcome {
+    let shared = topdir.join(".Trash");
+    if fs::symlink_metadata(&shared).is_ok() {
+        if topdir_trash_passes(&shared, uid) {
+            let root = shared_trash_root(topdir, uid);
+            // An existing `$topdir/.Trash/$uid` that is a symlink, foreign or a file is
+            // not ours to use; the creation below then fails and method (2) follows.
+            let ours_or_absent =
+                verify_trash_root(&root, uid).is_ok() || fs::symlink_metadata(&root).is_err();
+            if ours_or_absent && create_private_directory(&root).is_ok() {
+                return MountTrashOutcome::Ready(root);
+            }
+        }
+    } else {
+        let root = private_trash_root(topdir, uid);
+        if fs::symlink_metadata(&root).is_err() && create_private_directory(&root).is_ok() {
+            return MountTrashOutcome::Ready(root);
+        }
+    }
+    // Fallback to method (2). An existing `.Trash-$uid` must be verifiably ours before it
+    // is reused; otherwise it is left alone rather than adopted.
+    let root = private_trash_root(topdir, uid);
+    let ours = match fs::symlink_metadata(&root) {
+        Ok(_) => verify_trash_root(&root, uid).is_ok(),
+        Err(_) => true,
+    };
+    if ours && create_private_directory(&root).is_ok() {
+        return MountTrashOutcome::Ready(root);
+    }
+    MountTrashOutcome::Unavailable
+}
+
+/// The trash root to use for `original`, following the spec's selection rules.
+///
+/// Spec (<https://specifications.freedesktop.org/trash/1.0/#trash-directories>): the home
+/// trash “SHOULD function as the user's main trash directory. Files that the user trashes
+/// from the same file system (device/partition) SHOULD be stored here”; top-directory
+/// trashing selects `$topdir/.Trash/$uid` when `.Trash` passes the checks and
+/// `$topdir/.Trash-$uid` otherwise; and “If both (1) and (2) fail (that is, no
+/// $topdir/.Trash directory exists, and an attempt to create $topdir/.Trash-$uid fails),
+/// the implementation MUST either trash the file into the user's “home trash” or refuse
+/// to trash it.”
+///
+/// The home trash is used when the object is on the filesystem that owns it, and as the
+/// spec's fallback otherwise — but only if it is on the same filesystem as the object: a
+/// `rename(2)` across filesystems fails with `EXDEV` and copying is not implemented here,
+/// so using another filesystem's trash would lose the file. In that case the operation is
+/// refused, which the spec explicitly allows.
+fn choose_trash_root(original: &Path) -> Result<TrashLocation, VfsError> {
+    let uid = current_uid();
+    let home = home_trash().ok_or_else(home_unavailable_error)?;
+    let same_filesystem = mount_facts(&home)
+        .zip(mount_facts(original))
+        .is_some_and(|(home_facts, object_facts)| home_facts.same_filesystem(&object_facts));
+    let matching = mount_point_of(original).filter(|dir| topdir_accepts_trash(dir));
+    let Some(topdir) = matching else {
+        // No top directory is known for this path, so nothing can be mounted on another
+        // filesystem: the home trash is the only trash, exactly as the spec's main rule
+        // describes.
+        create_private_directory(&home)?;
+        return Ok(TrashLocation { root: home, mount_scoped: false });
+    };
+    if same_filesystem {
+        // The home trash is on the filesystem this object lives on: store it there.
+        create_private_directory(&home)?;
+        return Ok(TrashLocation { root: home, mount_scoped: false });
+    }
+    if let MountTrashOutcome::Ready(root) = mount_candidates(&topdir, uid) {
+        return Ok(TrashLocation { root, mount_scoped: true });
+    }
+    // Both methods failed and the home trash is on another filesystem: refusing is the
+    // spec's second allowed outcome, and the only one that cannot lose the object.
+    Err(invalid(format!(
+        "no usable trash directory on this filesystem for {}: `{}` has neither a usable \
+         .Trash/$uid nor a creatable .Trash-$uid, and the home trash lives on another \
+         filesystem, so the object cannot be moved there",
+        original.display(),
+        topdir.display()
+    )))
+}
+
+fn home_unavailable_error() -> VfsError {
+    invalid("no home trash: neither XDG_DATA_HOME nor HOME is set")
+}
+
+/// The trash root this implementation would use to trash `original`.
+///
+/// It creates `files/` and `info/` as needed, which is what the spec requires “without
+/// any warnings or delays for the user”; the location is returned for tests and
+/// diagnostics.
+pub fn trash_root_for(original: &Path) -> Result<TrashLocation, VfsError> {
+    choose_trash_root(original)
+}
+
+/// The per-mount trash root `mount_candidates` picks for `topdir`, or `None` when both
+/// spec methods fail there.
+///
+/// Exposed so the selection rules (sticky-bit check, symlink refusal, creation order) can
+/// be pinned on a synthetic top directory without mounting anything.
+#[doc(hidden)]
+#[must_use]
+pub fn mount_trash_for_tests(topdir: &Path, uid: u32) -> Option<PathBuf> {
+    match mount_candidates(topdir, uid) {
+        MountTrashOutcome::Ready(root) => Some(root),
+        MountTrashOutcome::Unavailable => None,
+    }
+}
+
+/// Top directory (`$topdir`) of `path` according to `/proc/mounts`.
+///
+/// Spec definition: “Top directory , $topdir — the directory where a file system is
+/// mounted.”
+///
+/// `/proc/mounts` supplies mount-point *paths* only; it is not treated as evidence about
+/// filesystem identity, because two mounts of one btrfs filesystem share `st_dev`, one
+/// mount can be covered by submounts, and a bind mount of a single file has no directory
+/// that could hold `.Trash-$uid`. [`MountFacts`] decides identity; a top directory here
+/// is a mount point that is a real directory and covers `path`.
+#[must_use]
+pub fn mount_point_of(path: &Path) -> Option<PathBuf> {
+    let mounts = fs::read("/proc/mounts").ok()?;
+    let path = absolute_lexical(path)?;
     let mut best: Option<PathBuf> = None;
-    for line in mounts.lines() {
-        let mut fields = line.split_whitespace();
+    for line in mounts.split(|byte| *byte == b'\n') {
+        let mut fields = line.split(|byte| *byte == b' ');
         if fields.next().is_none() {
             continue;
         }
         let Some(mount) = fields.next() else { continue };
-        // /proc/mounts escapes spaces as \040.
-        let mount = mount.replace("\\040", " ");
-        let mount_path = PathBuf::from(mount);
-        let Ok(mount_stat) = fs::metadata(&mount_path) else { continue };
-        if mount_stat.dev() != device {
+        let mount_path = PathBuf::from(OsString::from_vec(unescape_mount_path(mount)));
+        if mount_path.components().next() != Some(Component::RootDir) {
+            // A relative mount point cannot be a top directory of an absolute path.
             continue;
         }
-        if !path.starts_with(&mount_path) && mount_path != Path::new("/") {
+        if !path.starts_with(&mount_path) || !mount_path.is_dir() {
+            // Not covering `path`, or a bind-mounted file rather than a directory.
             continue;
         }
-        let better = best
+        let longer = best
             .as_ref()
             .is_none_or(|current| mount_path.as_os_str().len() > current.as_os_str().len());
-        if better {
+        if longer {
             best = Some(mount_path);
         }
     }
     best
 }
 
-/// Directories that may hold the trash for `path`, in probe order.
-fn candidate_trash_roots(path: &Path) -> Vec<TrashLocation> {
-    let mut roots = Vec::new();
-    if let Some(home) = home_trash() {
-        roots.push(TrashLocation { root: home, mount_scoped: false });
-    }
-    let uid = unsafe { libc::getuid() };
-    if let Some(mount) = mount_point_of(path) {
-        if mount != Path::new("/") || !path.starts_with("/home") {
-            roots.push(TrashLocation {
-                root: mount.join(".Trash").join(uid.to_string()),
-                mount_scoped: true,
-            });
-            roots.push(TrashLocation {
-                root: mount.join(format!(".Trash-{uid}")),
-                mount_scoped: true,
-            });
+/// Make a path absolute without touching the filesystem; `.` and `..` are resolved the
+/// way the kernel resolves them, so `/proc/mounts` prefixes compare byte-wise.
+fn absolute_lexical(path: &Path) -> Option<PathBuf> {
+    let joined;
+    let absolute = if path.is_absolute() {
+        path
+    } else {
+        joined = std::env::current_dir().ok()?.join(path);
+        &joined
+    };
+    let mut parts: Vec<&OsStr> = Vec::new();
+    for part in absolute.components() {
+        match part {
+            Component::RootDir => parts.clear(),
+            Component::CurDir => {},
+            Component::ParentDir => {
+                parts.pop();
+            },
+            Component::Normal(name) => parts.push(name),
+            Component::Prefix(_) => return None,
         }
     }
-    roots
+    let mut out = PathBuf::from("/");
+    for part in parts {
+        out.push(part);
+    }
+    Some(out)
 }
 
-/// Create `files/` and `info/` for a trash root the first time it is used.
-fn ensure_layout(root: &Path) -> Result<(), VfsError> {
-    for child in ["files", "info"] {
-        let dir = root.join(child);
-        match fs::create_dir_all(&dir) {
-            Ok(()) => {},
-            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {},
-            Err(error) => return Err(io_error(error, &dir)),
+/// Undo the octal escapes `/proc/mounts` uses for space, tab, newline and backslash
+/// (`\040`, `\011`, `\012`, `\134`).
+fn unescape_mount_path(field: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(field.len());
+    let mut index = 0;
+    while index < field.len() {
+        let escape = field
+            .get(index..index + 4)
+            .filter(|slice| slice.first() == Some(&b'\\'))
+            .and_then(|slice| slice.get(1..))
+            .and_then(|digits| std::str::from_utf8(digits).ok())
+            .and_then(|digits| u8::from_str_radix(digits, 8).ok());
+        match escape {
+            Some(byte) => {
+                out.push(byte);
+                index += 4;
+            },
+            None => {
+                // `get` keeps even this branch free of indexing panics.
+                out.extend(field.get(index..index + 1).unwrap_or_default());
+                index += 1;
+            },
         }
-        // Private by default; the spec requires the directories to be user-owned.
-        let _ = fs::set_permissions(&dir, fs::Permissions::from_mode(0o700));
     }
-    Ok(())
-}
-
-/// Whether the caller may write into an existing per-mount trash (spec §"Directory
-/// Verification"): the directory must be ours, a directory, not a symlink and not
-/// writable by others unless it has the sticky bit.
-fn usable_mount_trash(root: &Path) -> bool {
-    let Ok(meta) = fs::symlink_metadata(root) else { return false };
-    let uid = unsafe { libc::getuid() };
-    if !meta.is_dir() || meta.uid() != uid {
-        return false;
-    }
-    let mode = meta.mode();
-    let sticky = mode & 0o1000 != 0;
-    let group_writable = mode & 0o020 != 0;
-    let other_writable = mode & 0o002 != 0;
-    !(group_writable || other_writable) || sticky
+    out
 }
 
 fn percent_encode(path: &Path) -> String {
@@ -186,7 +669,7 @@ fn percent_encode(path: &Path) -> String {
     for &byte in path.as_os_str().as_bytes() {
         match byte {
             b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' | b'/' => {
-                out.push(byte as char);
+                out.push(char::from(byte));
             },
             _ => out.push_str(&format!("%{byte:02X}")),
         }
@@ -194,16 +677,22 @@ fn percent_encode(path: &Path) -> String {
     out
 }
 
-fn percent_decode(value: &str) -> Result<OsString, VfsError> {
+/// Percent-decode a `Path=` value into the exact bytes the filesystem produced.
+///
+/// Spec: “The value type for this key is “string”; it SHOULD store the file name as the
+/// sequence of bytes produced by the file system, with characters escaped as in URLs (as
+/// defined by RFC 2396, section 2).” Decoding therefore yields bytes, not a `String`: a
+/// name that is not valid UTF-8 survives the round trip.
+fn percent_decode(value: &str) -> Result<Vec<u8>, VfsError> {
     let bytes = value.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
     let mut index = 0;
     while index < bytes.len() {
         if bytes[index] == b'%' {
-            if index + 2 >= bytes.len() {
-                return Err(invalid("truncated percent escape in .trashinfo Path"));
-            }
-            let hex = std::str::from_utf8(&bytes[index + 1..index + 3])
+            let digits = bytes
+                .get(index + 1..index + 3)
+                .ok_or_else(|| invalid("truncated percent escape in .trashinfo Path"))?;
+            let hex = std::str::from_utf8(digits)
                 .map_err(|_| invalid("invalid percent escape in .trashinfo Path"))?;
             let byte = u8::from_str_radix(hex, 16)
                 .map_err(|_| invalid("invalid percent escape in .trashinfo Path"))?;
@@ -214,12 +703,16 @@ fn percent_decode(value: &str) -> Result<OsString, VfsError> {
             index += 1;
         }
     }
-    Ok(OsString::from_vec(out))
+    Ok(out)
 }
 
-/// Local time formatting required by the spec: `YYYY-MM-DDTHH:MM:SS`.
+/// Local time formatting required by the spec: `YYYY-MM-DDThh:mm:ss`.
+///
+/// Spec: “The key “DeletionDate” contains the date and time when the file/directory was
+/// trashed. The date and time are to be in the YYYY-MM-DDThh:mm:ss format (see RFC 3339).
+/// The time zone should be the user's (or filesystem's) local time.”
 fn deletion_date() -> String {
-    // SAFETY: `localtime_r` writes into the provided struct and takes a valid time_t.
+    // SAFETY: `time` and `localtime_r` write only into the variables provided here.
     unsafe {
         let mut now: libc::time_t = 0;
         libc::time(&mut now);
@@ -239,19 +732,26 @@ fn deletion_date() -> String {
     }
 }
 
-/// Parse a `.trashinfo` body. Unknown keys are ignored (the spec allows extensions);
-/// a missing `Path`, a relative `Path` and a `Path` containing `..` are rejected.
+/// Parse a `.trashinfo` body.
+///
+/// Spec: “Its first line must be [Trash Info].” … “The implementation MUST ignore any
+/// other lines in this file, except the first line (must be [Trash Info]) and these two
+/// key/value pairs. If a string that starts with “Path=” or “DeletionDate=” occurs
+/// several times, the first occurence is to be used.”
+///
+/// A missing `Path`, a relative `Path` and a `Path` containing `..` are rejected; unknown
+/// keys are ignored, as the spec allows.
 pub fn parse_info(body: &str) -> Result<(PathBuf, String), VfsError> {
+    let mut path: Option<Vec<u8>> = None;
+    let mut date: Option<String> = None;
     let mut in_group = false;
-    let mut path: Option<OsString> = None;
-    let mut date = String::new();
     for raw in body.lines() {
         let line = raw.trim();
         if line.is_empty() || line.starts_with('#') || line.starts_with(';') {
             continue;
         }
         if line.starts_with('[') {
-            in_group = line.eq_ignore_ascii_case("[Trash Info]");
+            in_group = line.eq_ignore_ascii_case(GROUP_HEADER);
             continue;
         }
         if !in_group {
@@ -259,37 +759,64 @@ pub fn parse_info(body: &str) -> Result<(PathBuf, String), VfsError> {
         }
         let Some((key, value)) = line.split_once('=') else { continue };
         match key.trim() {
-            "Path" => path = Some(percent_decode(value.trim())?),
-            "DeletionDate" => date = value.trim().to_owned(),
+            // Only the first occurrence counts; a later one cannot override it.
+            "Path" if path.is_none() => path = Some(percent_decode(value.trim())?),
+            "DeletionDate" if date.is_none() => date = Some(value.trim().to_owned()),
             _ => {},
         }
     }
     let path = path.ok_or_else(|| invalid(".trashinfo has no Path entry"))?;
-    let path = PathBuf::from(path);
-    if !path.is_absolute() || path.components().any(|part| part == std::path::Component::ParentDir)
-    {
-        return Err(invalid(".trashinfo Path must be absolute and free of '..'"));
-    }
+    Ok((recorded_path(path)?, date.unwrap_or_default()))
+}
+
+/// The whole parse, including the “first line must be [Trash Info]” rule.
+fn parse_info_checked(body: &str) -> Result<(PathBuf, String, bool), VfsError> {
+    let (path, date) = parse_info(body)?;
+    let first = body.lines().next().unwrap_or_default().trim();
+    Ok((path, date, first.eq_ignore_ascii_case(GROUP_HEADER)))
+}
+
+/// Read one `.trashinfo` file: no symlink leaf, a regular single-link file, bounded size.
+fn read_info(info_path: &Path) -> Result<(PathBuf, String), VfsError> {
+    let (path, date, _) = read_info_checked(info_path)?;
     Ok((path, date))
 }
 
-/// Read one `.trashinfo` file. Refuses to follow a symlink leaf.
-fn read_info(info_path: &Path) -> Result<(PathBuf, String), VfsError> {
+fn read_info_checked(info_path: &Path) -> Result<(PathBuf, String, bool), VfsError> {
     let file = OpenOptions::new()
         .read(true)
-        .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC | libc::O_NONBLOCK)
         .open(info_path)
         .map_err(|error| io_error(error, info_path))?;
     let meta = file.metadata().map_err(|error| io_error(error, info_path))?;
-    if !meta.is_file() || meta.len() > 64 * 1024 {
-        return Err(invalid("refusing an oversized or non-regular .trashinfo"));
+    if !meta.is_file() {
+        // Includes a FIFO, whose `open` above must not block waiting for a writer.
+        return Err(invalid("refusing a non-regular .trashinfo"));
     }
-    let body = fs::read_to_string(info_path).map_err(|error| io_error(error, info_path))?;
-    parse_info(&body)
+    if meta.nlink() > 1 {
+        // A hardlink would let purge() unlink a file outside the trash after the object.
+        return Err(invalid("refusing a multiply-linked .trashinfo"));
+    }
+    if meta.len() > MAX_INFO_BYTES {
+        return Err(invalid("refusing an oversized .trashinfo"));
+    }
+    let mut body = String::new();
+    let mut reader = &file;
+    reader.read_to_string(&mut body).map_err(|error| io_error(error, info_path))?;
+    parse_info_checked(&body)
 }
+
+/// The `.trashinfo` suffix as bytes, so names never pass through text.
+const INFO_SUFFIX: &[u8] = b".trashinfo";
 
 /// List a trash directory. Unreadable or malformed entries are reported, not skipped:
 /// a silent skip would hide files the user cannot restore.
+///
+/// Names are [`OsString`]s holding the exact bytes of `info/<name>.trashinfo` minus the
+/// suffix. A name that is not valid UTF-8 is listed like any other, because the spec
+/// stores “the sequence of bytes produced by the file system” and nothing here converts a
+/// name to text. The result order is stable (newest first, then by raw name), so a caller
+/// that re-lists gets the same positions for the same entries.
 pub fn list(location: &TrashLocation) -> Result<(Vec<TrashEntry>, Vec<String>), VfsError> {
     let info_dir = location.root.join("info");
     let files_dir = location.root.join("files");
@@ -298,33 +825,108 @@ pub fn list(location: &TrashLocation) -> Result<(Vec<TrashEntry>, Vec<String>), 
     let Ok(read) = fs::read_dir(&info_dir) else {
         return Ok((entries, problems));
     };
-    for item in read {
-        let Ok(item) = item else { continue };
+    for item in read.flatten() {
         let info_path = item.path();
-        let Some(name) = info_path.file_name().and_then(OsStr::to_str).map(str::to_owned) else {
-            problems.push(format!("{info_path:?}: non-UTF-8 trashinfo name"));
+        let Some(info_name) = info_path.file_name() else {
+            problems.push(format!("{info_path:?}: entry without a name"));
             continue;
         };
-        // The object keeps its full name: "restore-me.txt" + ".trashinfo", not a
-        // replaced extension ("restore-me" without ".txt" would lose the suffix).
-        let Some(object_name) = name.strip_suffix(".trashinfo") else { continue };
+        // Exact bytes, never `to_str`: an invalid UTF-8 name must still be restorable.
+        let Some(object_name) = info_name.as_bytes().strip_suffix(INFO_SUFFIX) else { continue };
         if object_name.is_empty() {
             problems.push(format!("{info_path:?}: empty object name"));
             continue;
         }
-        match read_info(&info_path) {
-            Ok((original, deletion_date)) => entries.push(TrashEntry {
-                name: OsString::from(object_name),
-                original,
-                deletion_date,
-                info_path: info_path.clone(),
-                object_path: files_dir.join(object_name),
-            }),
-            Err(error) => problems.push(format!("{info_path:?}: {error}")),
+        if object_name == b"." || object_name == b".." {
+            problems.push(format!("{info_path:?}: '.' and '..' are not object names"));
+            continue;
         }
+        if object_name.contains(&b'/') {
+            problems.push(format!("{info_path:?}: object name contains '/'"));
+            continue;
+        }
+        let (original, deletion_date, header_ok) = match read_info_checked(&info_path) {
+            Ok(parsed) => parsed,
+            Err(error) => {
+                problems.push(format!("{info_path:?}: {error}"));
+                continue;
+            },
+        };
+        if !header_ok {
+            problems.push(format!("{info_path:?}: first line must be {GROUP_HEADER}"));
+        }
+        let name = OsString::from_vec(object_name.to_vec());
+        let object_path = files_dir.join(&name);
+        let Ok(info_meta) = info_path.symlink_metadata() else { continue };
+        // Spec: “If an info file corresponding to a file/directory in $trash/files is not
+        // available, this is an emergency case, and MUST be clearly presented as such to
+        // the user or to the system administrator.” The mirror case — an info file whose
+        // object is gone — leaves nothing to restore; it is a crash window of [`trash`]
+        // and is reported as well. Neither case is repaired here: an object is never
+        // guessed and an info is never deleted.
+        match object_path.symlink_metadata() {
+            Ok(_) => {},
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                problems.push(format!(
+                    "{info_path:?}: incomplete trash entry, the object is missing from files/ \
+                     (a trash operation was interrupted; nothing can be restored from it)"
+                ));
+                continue;
+            },
+            Err(error) => {
+                problems.push(format!("{info_path:?}: the object cannot be inspected: {error}"));
+                continue;
+            },
+        }
+        entries.push(TrashEntry {
+            name,
+            original,
+            deletion_date,
+            info_path,
+            object_path,
+            info_identity: (info_meta.dev(), info_meta.ino()),
+        });
     }
-    entries.sort_by(|a, b| b.deletion_date.cmp(&a.deletion_date));
+    report_orphaned_objects(&files_dir, &info_dir, &mut problems);
+    entries.sort_by(|a, b| {
+        b.deletion_date.cmp(&a.deletion_date).then_with(|| a.name.as_bytes().cmp(b.name.as_bytes()))
+    });
     Ok((entries, problems))
+}
+
+/// Report every object in `files/` that no `.trashinfo` describes.
+///
+/// Such an object has no recorded original path, so it can be neither restored nor
+/// attributed. The spec calls it an emergency case that must be clearly presented; it is
+/// reported and left untouched here, because guessing a `Path=` could restore somebody's
+/// file over an unrelated one and deleting it would destroy the object itself.
+fn report_orphaned_objects(files_dir: &Path, info_dir: &Path, problems: &mut Vec<String>) {
+    let Ok(read) = fs::read_dir(files_dir) else { return };
+    for item in read.flatten() {
+        let object_path = item.path();
+        let Some(object_name) = object_path.file_name() else { continue };
+        let mut info_name = object_name.to_owned();
+        info_name.push(OsStr::from_bytes(INFO_SUFFIX));
+        if info_dir.join(&info_name).symlink_metadata().is_ok() {
+            // An info exists: the object is either listed or already reported.
+            continue;
+        }
+        problems.push(format!(
+            "{object_path:?}: emergency, an object in files/ has no .trashinfo in info/ \
+             (its original path is unknown; it is kept and can only be deleted deliberately)"
+        ));
+    }
+}
+
+/// Position of the entry whose raw name is exactly `name`.
+///
+/// Callers that hold a listing (the QML panel hands back the row position) resolve it
+/// with this, so a display string is never compared against: two names that render alike
+/// — a lossy UTF-8 conversion maps different byte sequences to the same replacement
+/// character — could otherwise select the wrong entry.
+#[must_use]
+pub fn index_of(entries: &[TrashEntry], name: &OsStr) -> Option<usize> {
+    entries.iter().position(|entry| entry.name == name)
 }
 
 /// Whether a `.trashinfo` name is already taken.
@@ -334,110 +936,220 @@ fn name_taken(files_dir: &Path, info_dir: &Path, name: &OsStr) -> bool {
     files_dir.join(name).symlink_metadata().is_ok() || info_dir.join(info_name).exists()
 }
 
-/// Pick a unique object name the way the spec describes: the original name, then the
-/// name with a numeric suffix, all within the filesystem name length limit.
-fn unique_name(files_dir: &Path, info_dir: &Path, original: &OsStr) -> OsString {
-    let base = original.to_string_lossy().into_owned();
-    if !name_taken(files_dir, info_dir, original) {
-        return original.to_owned();
-    }
-    let stem = {
-        let (stem, extension) = match base.rsplit_once('.') {
-            Some((stem, extension)) if !stem.is_empty() => (stem.to_owned(), Some(extension.to_owned())),
-            _ => (base.clone(), None),
-        };
-        (stem, extension)
+/// Pick a unique object name: the original name, then `stem.N.ext`, then a hashed tail.
+///
+/// Spec: “The names of files in this directory are to be determined by the
+/// implementation; the only limitation is that they must be unique within the directory.
+/// Even if a file with the same name and location gets trashed many times, each
+/// subsequent trashing must not overwrite a previous copy.”
+///
+/// The bytes of the original name are kept (`OsStr` is split on the last `.`), so a
+/// non-UTF-8 name is never rewritten through a lossy conversion.
+fn unique_names(files_dir: &Path, info_dir: &Path, original: &OsStr) -> Vec<OsString> {
+    let mut candidates = vec![original.to_owned()];
+    let bytes = original.as_bytes();
+    let split = bytes.iter().rposition(|byte| *byte == b'.').filter(|dot| *dot > 0);
+    let (stem, extension) = match split {
+        Some(dot) => (bytes.get(..dot).unwrap_or_default(), bytes.get(dot..)),
+        None => (bytes, None),
     };
-    for counter in 1..=10_000 {
-        let candidate = match &stem.1 {
-            Some(extension) => format!("{}.{counter}.{extension}", stem.0),
-            None => format!("{}.{counter}", stem.0),
-        };
-        let candidate = OsString::from(candidate);
-        if !name_taken(files_dir, info_dir, &candidate) {
-            return candidate;
+    for counter in 1..=10_000u32 {
+        let mut candidate = stem.to_vec();
+        candidate.extend_from_slice(format!(".{counter}").as_bytes());
+        if let Some(extension) = extension {
+            candidate.extend_from_slice(extension);
         }
+        candidates.push(OsString::from_vec(candidate));
     }
     let mut hasher = DefaultHasher::new();
     original.hash(&mut hasher);
-    OsString::from(format!("{base}.{:02x}", hasher.finish() & 0xff_ff_ff_ff))
+    let mut candidate = bytes.to_vec();
+    candidate.extend_from_slice(format!(".{:08x}", hasher.finish() & 0xffff_ffff).as_bytes());
+    candidates.push(OsString::from_vec(candidate));
+    // Taken names are skipped as a shortcut only: the move itself refuses to replace
+    // anything, so two processes racing for one name cannot destroy each other's object.
+    candidates.into_iter().filter(|name| !name_taken(files_dir, info_dir, name)).collect()
 }
 
-/// Next available trash root for an object at `original`.
-fn trash_root_for(original: &Path) -> Result<TrashLocation, VfsError> {
-    for location in candidate_trash_roots(original) {
-        // An existing per-mount trash must pass the spec's directory verification;
-        // an absent one is created below with private permissions.
-        if location.mount_scoped
-            && location.root.exists()
-            && !usable_mount_trash(&location.root)
-        {
+/// One object name claimed by an already created `info/<name>.trashinfo`.
+struct Claim {
+    name: OsString,
+    info_path: PathBuf,
+    info: File,
+}
+
+/// Claim a free name by creating its `.trashinfo` with `O_EXCL`.
+///
+/// Spec: “the implementation MUST create the corresponding file in $trash/info first.
+/// Moreover, it MUST try to do this in an atomic fashion, so that if two processes try to
+/// trash files with the same filename this will result in two different trash files. On
+/// Unix-line systems this is done by generating a filename, and then opening with
+/// `O_EXCL`.” The kernel decides, so a name another process just claimed is skipped.
+fn claim_name(
+    files_dir: &Path,
+    info_dir: &Path,
+    candidates: Vec<OsString>,
+    body: &str,
+) -> Result<Claim, VfsError> {
+    let mut last_error = None;
+    for name in candidates {
+        if name_taken(files_dir, info_dir, &name) {
             continue;
         }
-        ensure_layout(&location.root)?;
-        return Ok(location);
+        let mut info_name = name.clone();
+        info_name.push(OsStr::from_bytes(INFO_SUFFIX));
+        let info_path = info_dir.join(&info_name);
+        let mut info = match OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o600)
+            .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC)
+            .open(&info_path)
+        {
+            Ok(info) => info,
+            // Lost the claim to another process: try the next candidate name.
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
+                last_error = Some(error);
+                continue;
+            },
+            Err(error) => return Err(io_error(error, &info_path)),
+        };
+        if let Err(error) = info.write_all(body.as_bytes()).and_then(|()| info.sync_all()) {
+            // Roll back only the file just claimed; no other instance ever sees it.
+            drop(info);
+            let _ = fs::remove_file(&info_path);
+            return Err(io_error(error, &info_path));
+        }
+        return Ok(Claim { name, info_path, info });
     }
-    Err(invalid("no usable trash directory for this filesystem"))
+    Err(match last_error {
+        Some(error) => io_error(error, info_dir),
+        None => invalid("no free name for the trashed object: every candidate is taken"),
+    })
+}
+
+/// Whether `path` is already inside a trash directory (`<root>/files/<name>`).
+fn inside_a_trash(path: &Path) -> bool {
+    path.ancestors().any(|ancestor| {
+        ancestor.file_name().is_some_and(|name| name == "files")
+            && ancestor.parent().is_some_and(|parent| parent.join("info").is_dir())
+    })
 }
 
 /// Move one object into the trash and write its `.trashinfo`.
 ///
-/// The `.trashinfo` is created before the object moves, so a crash can leave an info
-/// file without an object but never an orphaned object; restoring such an entry fails
-/// with a clear error instead of guessing.
+/// Spec: “When trashing a file or directory, the implementation MUST create the
+/// corresponding file in $trash/info first. Moreover, it MUST try to do this in an atomic
+/// fashion, so that if two processes try to trash files with the same filename this will
+/// result in two different trash files. On Unix-line systems this is done by generating a
+/// filename, and then opening with O_EXCL.”
+///
+/// The `.trashinfo` is created with `O_EXCL` before the object moves, so a crash can
+/// leave an info file without an object but never an orphaned object; such an entry is
+/// reported by [`list`] instead of being guessed at.
 pub fn trash(original: &Path) -> Result<TrashedObject, VfsError> {
     if !original.is_absolute() {
         return Err(invalid("only absolute paths can be trashed"));
     }
+    // Resolve `..` and symlinked parents BEFORE inspecting the object: a path such as
+    // `/tmp/a/nested/../file.txt` does name a real file, but `lstat` on the raw text fails
+    // with ENOENT, which would report a healthy object as missing. `Path=` is written from
+    // the resolved path for the same reason (the spec forbids `..` there).
+    let original = actual_path(original)?;
+    // The leaf itself is never resolved: trashing a symlink moves the link, not its target.
     if original.symlink_metadata().is_err() {
-        return Err(io_error(io::Error::from(io::ErrorKind::NotFound), original));
+        return Err(io_error(io::Error::from(io::ErrorKind::NotFound), &original));
     }
-    if let Some(trash_dir_of_same_fs) = original
-        .ancestors()
-        .find(|ancestor| ancestor.file_name().is_some_and(|name| name == "files"))
-    {
+    if inside_a_trash(&original) {
         // Refuse to trash an object that already lives inside a trash directory.
-        if trash_dir_of_same_fs.parent().is_some_and(|parent| parent.join("info").is_dir()) {
-            return Err(invalid("the object is already inside the trash"));
-        }
+        return Err(invalid("the object is already inside the trash"));
     }
-    let location = trash_root_for(original)?;
+    let location = choose_trash_root(&original)?;
     let files_dir = location.root.join("files");
     let info_dir = location.root.join("info");
-    let original_name = original
-        .file_name()
-        .ok_or_else(|| invalid("cannot trash the filesystem root"))?
-        .to_owned();
-    let name = unique_name(&files_dir, &info_dir, &original_name);
-    let mut info_name = name.clone();
-    info_name.push(".trashinfo");
-    let info_path = info_dir.join(&info_name);
+    let original_name =
+        original.file_name().ok_or_else(|| invalid("cannot trash the filesystem root"))?.to_owned();
     let body = format!(
-        "[Trash Info]\nPath={}\nDeletionDate={}\n",
-        percent_encode(original),
+        "{GROUP_HEADER}\nPath={}\nDeletionDate={}\n",
+        percent_encode(&original),
         deletion_date()
     );
-    let mut info_file = OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .mode(0o600)
-        .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC)
-        .open(&info_path)
-        .map_err(|error| io_error(error, &info_path))?;
-    info_file.write_all(body.as_bytes()).map_err(|error| io_error(error, &info_path))?;
-    info_file.sync_all().map_err(|error| io_error(error, &info_path))?;
+    let claim = claim_name(
+        &files_dir,
+        &info_dir,
+        unique_names(&files_dir, &info_dir, &original_name),
+        &body,
+    )?;
+    let Claim { name, info_path, info: info_file } = claim;
+    // Crash ordering: the info, and its directory entry, are durable before the object
+    // moves. A crash after this point leaves an info without an object, which `list`
+    // reports; the reverse order would leave an object whose original path is unknown.
+    if let Err(error) = sync_directory(&info_dir) {
+        drop(info_file);
+        let _ = fs::remove_file(&info_path);
+        return Err(error);
+    }
     drop(info_file);
-
+    let source_parent = original.parent().unwrap_or_else(|| Path::new("/"));
+    let Some(source_name) = original.file_name() else {
+        let _ = fs::remove_file(&info_path);
+        return Err(invalid("cannot trash the filesystem root"));
+    };
     let target = files_dir.join(&name);
-    match fs::rename(original, &target) {
+    let moved = open_directory(source_parent).and_then(|source_dir| {
+        open_directory(&files_dir).and_then(|target_dir| {
+            rename_noreplace(&source_dir, source_name, &target_dir, &name)
+                .map_err(|error| io_error(error, &original))
+        })
+    });
+    match moved {
         Ok(()) => {},
         Err(error) => {
-            // The object did not move: roll back only the info file we just created.
-            let _ = fs::remove_file(&info_path);
-            return Err(io_error(error, original));
+            // The object did not move: roll back only the info claimed above. A concurrent
+            // instance that trashed the same name holds its own info file. The unlink goes
+            // through the `info/` descriptor by name, never through a pathname that a
+            // swapped `info/` symlink could redirect.
+            rollback_claim(&info_dir, &info_path);
+            return Err(error);
         },
     }
-    Ok(TrashedObject { original: original.to_path_buf(), trashed: target, info: info_path })
+    // The object has moved. A failed directory sync costs only the durability of this last
+    // step, and reporting failure here would claim the object is still in place.
+    let _ = sync_directory(&files_dir);
+    Ok(TrashedObject { original, trashed: target, info: info_path })
+}
+
+/// Remove a `.trashinfo` this process just claimed, through the `info/` descriptor.
+///
+/// Best effort by design: the caller is already reporting the original failure, and a
+/// leftover info without an object is the same crash state [`list`] reports. The unlink
+/// is `unlinkat` on the opened directory with the entry's own single-component name, so a
+/// pathname swap between claim and rollback cannot redirect it. The name carries the
+/// `.trashinfo` suffix, so it is validated for NUL and `/` only.
+fn rollback_claim(info_dir: &Path, info_path: &Path) {
+    let Some(info_name) = info_path.file_name() else { return };
+    let bytes = info_name.as_bytes();
+    if bytes.is_empty() || bytes.contains(&b'/') || bytes.contains(&0) {
+        return;
+    }
+    let Ok(name) = CString::new(bytes.to_vec()) else { return };
+    let Ok(dir) = open_directory(info_dir) else { return };
+    // SAFETY: live directory descriptor and a NUL-terminated single-component name.
+    unsafe {
+        libc::unlinkat(dir.as_raw_fd(), name.as_ptr(), 0);
+    }
+}
+
+/// The path an operation really touches once `..` and symlinked parents are resolved, so
+/// the trash chosen for an object lives on the same filesystem the object is on.
+fn actual_path(path: &Path) -> Result<PathBuf, VfsError> {
+    let parent = path.parent().unwrap_or_else(|| Path::new("/"));
+    let leaf = path.file_name();
+    let parent = fs::canonicalize(parent).map_err(|error| io_error(error, parent))?;
+    Ok(match leaf {
+        Some(leaf) => parent.join(leaf),
+        None => parent,
+    })
 }
 
 /// Read the original path recorded for a trashed object.
@@ -448,7 +1160,36 @@ pub fn original_path_of(entry: &TrashEntry) -> Result<PathBuf, VfsError> {
 
 /// Remove a `.trashinfo` after its object left the trash (restore or permanent delete).
 pub fn remove_info(entry: &TrashEntry) -> Result<(), VfsError> {
-    fs::remove_file(&entry.info_path).map_err(|error| io_error(error, &entry.info_path))
+    let (device, inode) = entry.info_identity;
+    let Some(info_dir) = entry.info_path.parent() else {
+        return Err(invalid("a trashinfo must live inside an info/ directory"));
+    };
+    let Some(info_name) = entry.info_path.file_name() else {
+        return Err(invalid("a trashinfo must have a name"));
+    };
+    let info_dir = open_directory(info_dir)?;
+    let error = |error: io::Error| io_error(error, &entry.info_path);
+    let file = OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC | libc::O_NONBLOCK)
+        .open(&entry.info_path)
+        .map_err(error)?;
+    let meta = file.metadata().map_err(error)?;
+    if (meta.dev(), meta.ino()) != (device, inode) {
+        // The name now describes a different entry (another instance re-trashed under it):
+        // removing it would orphan that entry's object, so it is kept and reported.
+        return Err(invalid(format!(
+            "the trashinfo {} was replaced since it was listed; it was left untouched",
+            entry.info_path.display()
+        )));
+    }
+    let name = CString::new(info_name.as_bytes()).map_err(|_| invalid("invalid trashinfo name"))?;
+    // SAFETY: live directory FD and a NUL-terminated single-component name.
+    let status = unsafe { libc::unlinkat(info_dir.as_raw_fd(), name.as_ptr(), 0) };
+    if status != 0 {
+        return Err(error(io::Error::last_os_error()));
+    }
+    Ok(())
 }
 
 /// Path used by restore: the recorded original, or `original_alt` when the caller has
@@ -458,30 +1199,65 @@ pub fn restore_target(entry: &TrashEntry, alternative: Option<&Path>) -> PathBuf
     alternative.map_or_else(|| entry.original.clone(), Path::to_path_buf)
 }
 
-/// Move a trashed object back. The caller decides the destination: the recorded
-/// original path, or an alternative the user picked because the original is occupied.
-/// The `.trashinfo` is removed only after the object has actually moved.
+/// Move a trashed object back. The caller decides the destination: the recorded original
+/// path, or an alternative the user picked because the original is occupied. The
+/// `.trashinfo` is removed only after the object has actually moved.
 pub fn restore(entry: &TrashEntry, destination: &Path) -> Result<(), VfsError> {
     if !destination.is_absolute() {
         return Err(invalid("restore destination must be absolute"));
     }
-    if destination.symlink_metadata().is_ok() {
-        // The spec forbids silently renaming on collision: the caller must offer a choice.
-        return Err(invalid(format!("restore destination is occupied: {}", destination.display())));
+    let Some(destination_parent) = destination.parent() else {
+        return Err(invalid("restore destination must name an object"));
+    };
+    let Some(destination_name) = destination.file_name() else {
+        return Err(invalid(format!(
+            "restore destination names no object: {}",
+            destination.display()
+        )));
+    };
+    // The entry's own name must be a single component too: `restore` renames it out of the
+    // pinned `files/` directory, so a constructed entry named `..` would move the whole
+    // trash root to the user's path.
+    // Validate the raw name (no `..`, `.`, `/` or NUL); the rename takes `&OsStr`.
+    check_object_name(&entry.name, entry.name.as_bytes())?;
+    let entry_name = entry.name.as_os_str();
+    // Hold the destination directory and the trash's `files/` open, so the move is decided
+    // on the directories themselves rather than on paths that can be re-pointed.
+    let destination_dir = match open_directory(destination_parent) {
+        Ok(dir) => dir,
+        Err(VfsError::NotFound { .. }) => {
+            return Err(invalid(format!(
+                "restore parent does not exist: {}",
+                destination_parent.display()
+            )));
+        },
+        Err(error) => return Err(error),
+    };
+    let files_dir = entry
+        .object_path
+        .parent()
+        .ok_or_else(|| invalid("a trashed object must live inside a files/ directory"))?;
+    let files_dir = open_directory(files_dir)?;
+    // The occupied case is the kernel's decision, not a pre-check: a newcomer that appears
+    // between a check and the move must never be replaced (REQ-OPS-065).
+    match rename_noreplace(&files_dir, entry_name, &destination_dir, destination_name) {
+        Ok(()) => {},
+        Err(error) if error.raw_os_error() == Some(libc::EEXIST) => {
+            return Err(invalid(format!(
+                "restore destination is occupied: {}",
+                destination.display()
+            )));
+        },
+        // A missing trashed object: nothing moved and nothing was lost.
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            return Err(io_error(error, &entry.object_path));
+        },
+        Err(error) => return Err(io_error(error, destination)),
     }
-    if entry.object_path.symlink_metadata().is_err() {
-        return Err(io_error(io::Error::from(io::ErrorKind::NotFound), &entry.object_path));
-    }
-    if let Some(parent) = destination.parent() {
-        if !parent.is_dir() {
-            return Err(invalid(format!("restore parent does not exist: {}", parent.display())));
-        }
-    }
-    fs::rename(&entry.object_path, destination).map_err(|error| io_error(error, destination))?;
-    // The namespace change succeeded; a stale trashinfo would make the entry reappear,
-    // so removal failure is reported as an uncertain operation instead of success.
-    fs::remove_file(&entry.info_path).map_err(|error| io_error(error, &entry.info_path))?;
-    Ok(())
+    // The namespace change succeeded. The info is removed by identity, so a concurrent
+    // re-trash under the same name keeps its own description; a stale info left behind
+    // instead would make the entry reappear, so a failure here is reported, not ignored.
+    remove_info(entry)
 }
 
 /// Permanently delete a trashed object and its `.trashinfo`.
@@ -489,17 +1265,64 @@ pub fn restore(entry: &TrashEntry, destination: &Path) -> Result<(), VfsError> {
 /// This is the explicit "empty trash" path (REQ-OPS-064): callers must confirm it and
 /// must never bind it to the plain Delete key.
 pub fn purge(entry: &TrashEntry) -> Result<(), VfsError> {
-    let meta = entry
+    // The object is addressed by the opened `files/` directory plus the entry's own name,
+    // never by `entry.object_path` alone: a constructed or stale entry whose name is `..`
+    // or contains `/` would otherwise resolve to the trash root and delete its neighbours
+    // (the object is the *only* thing this function may remove).
+    let name = valid_object_name(&entry.name)?;
+    let files_dir = entry
         .object_path
-        .symlink_metadata()
-        .map_err(|error| io_error(error, &entry.object_path))?;
-    let result = if meta.is_dir() {
-        fs::remove_dir_all(&entry.object_path)
+        .parent()
+        .ok_or_else(|| invalid("a trashed object must live inside a files/ directory"))?;
+    // Hold `files/` open for the whole operation: classification and removal then use the
+    // same directory, so re-pointing a parent path cannot redirect either step.
+    let files_dir = open_directory(files_dir)?;
+    // Classify through the pinned directory with `statx(AT_SYMLINK_NOFOLLOW)`: the same
+    // descriptor performs the removal, so a replaced name cannot change the decision.
+    let observed =
+        crate::sys::metadata_at(files_dir.as_raw_fd(), name.as_bytes(), StatSync::Refresh)
+            .map_err(|error| io_error(error, &entry.object_path))?;
+    if observed.kind == EntryKind::Directory {
+        // Only a real directory (never a symlink) is removed with its contents. The name is
+        // one validated component inside the pinned files/ directory, so the recursive
+        // removal stays inside the trash.
+        let path = entry.object_path.clone();
+        fs::remove_dir_all(&path).map_err(|error| io_error(error, &path))?;
     } else {
-        fs::remove_file(&entry.object_path)
-    };
-    result.map_err(|error| io_error(error, &entry.object_path))?;
-    fs::remove_file(&entry.info_path).map_err(|error| io_error(error, &entry.info_path))
+        unlink_at(&files_dir, &name, &entry.object_path)?;
+    }
+    remove_info(entry)
+}
+
+/// The entry's raw name as a single, non-special path component.
+///
+/// An empty name, `.` and `..` would make the trash root itself the operand; a `/` or NUL
+/// would address something outside `files/`. Such an entry is refused before any delete.
+fn valid_object_name(name: &OsStr) -> Result<CString, VfsError> {
+    let bytes = name.as_bytes();
+    check_object_name(name, bytes)?;
+    CString::new(bytes.to_vec()).map_err(|_| invalid("invalid object name"))
+}
+
+/// Shared name rules for every operation that addresses a trashed object.
+fn check_object_name(name: &OsStr, bytes: &[u8]) -> Result<(), VfsError> {
+    if bytes.is_empty() || bytes == b"." || bytes == b".." {
+        return Err(invalid(format!("refusing to use {name:?}: not an object name")));
+    }
+    if bytes.contains(&b'/') || bytes.contains(&0) {
+        return Err(invalid(format!("refusing to use {name:?}: not a single path component")));
+    }
+    Ok(())
+}
+
+/// `unlinkat(dirfd, name, 0)` — removes the entry itself, never a symlink target.
+fn unlink_at(dir: &File, name: &CStr, uri_hint: &Path) -> Result<(), VfsError> {
+    // SAFETY: live directory descriptor and a NUL-terminated single-component name.
+    let status = unsafe { libc::unlinkat(dir.as_raw_fd(), name.as_ptr(), 0) };
+    if status != 0 {
+        return Err(io_error(io::Error::last_os_error(), uri_hint));
+    }
+    Ok(())
 }
 
 /// Handle used to keep the trash directories alive while a restore runs.
@@ -509,4 +1332,70 @@ pub fn open_dir(path: &Path) -> Result<File, VfsError> {
         .custom_flags(libc::O_PATH | libc::O_DIRECTORY | libc::O_CLOEXEC)
         .open(path)
         .map_err(|error| io_error(error, path))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The spec fragment quoted for each rule the tests pin, so a failing assertion
+    /// points at the requirement rather than at an implementation detail.
+    #[test]
+    fn percent_encoding_round_trips_raw_bytes_and_rejects_bad_escapes() {
+        // “it SHOULD store the file name as the sequence of bytes produced by the file
+        // system, with characters escaped as in URLs”
+        let raw: &[u8] = b"/tmp/\xff\xfe name%20#1\n";
+        let path = PathBuf::from(OsString::from_vec(raw.to_vec()));
+        let encoded = percent_encode(&path);
+        assert!(!encoded.contains('\n') && !encoded.contains(' '), "{encoded}");
+        assert_eq!(percent_decode(&encoded).ok(), Some(raw.to_vec()));
+        assert!(percent_decode("bad%2").is_err(), "a truncated escape must be refused");
+        assert!(percent_decode("%zz").is_err(), "non-hexadecimal digits must be refused");
+        assert!(percent_decode("%4").is_err(), "a one-digit escape must be refused");
+    }
+
+    #[test]
+    fn recorded_paths_must_be_absolute_and_free_of_parent_components() {
+        // “it MUST not include a “..” directory, and for files not “under” that
+        // directory, absolute pathnames must be used.”
+        assert!(recorded_path(b"/home/u/x".to_vec()).is_ok());
+        assert!(recorded_path(b"relative/x".to_vec()).is_err());
+        assert!(recorded_path(b"/a/../etc/passwd".to_vec()).is_err());
+        assert!(recorded_path(Vec::new()).is_err());
+    }
+
+    #[test]
+    fn the_shared_trash_permission_rule_needs_the_sticky_bit() {
+        // “the implementation MUST, by default, check for the “sticky bit””.
+        assert!(usable_shared_directory(0o1777));
+        assert!(usable_shared_directory(0o755));
+        assert!(!usable_shared_directory(0o777));
+        assert!(!usable_shared_directory(0o775));
+    }
+
+    #[test]
+    fn unescaping_proc_mounts_fields_preserves_raw_bytes() {
+        assert_eq!(unescape_mount_path(b"/mnt/a\\040b"), b"/mnt/a b".to_vec());
+        assert_eq!(unescape_mount_path(b"/mnt/tab\\011x"), b"/mnt/tab\tx".to_vec());
+        assert_eq!(unescape_mount_path(b"/mnt/\\377raw"), b"/mnt/\xffraw".to_vec());
+        assert_eq!(unescape_mount_path(b"/mnt/plain"), b"/mnt/plain".to_vec());
+    }
+
+    #[test]
+    fn stale_trashinfo_entries_are_reported_not_listed() {
+        // “If an info file corresponding to a file/directory in $trash/files is not
+        // available, this is an emergency case, and MUST be clearly presented as such.”
+        let dir = tempfile::tempdir().unwrap_or_else(|_| unreachable!("tempdir"));
+        let root = dir.path();
+        let _ = fs::create_dir_all(root.join("files"));
+        let _ = fs::create_dir_all(root.join("info"));
+        let _ = fs::write(
+            root.join("info/ghost.trashinfo"),
+            b"[Trash Info]\nPath=/tmp/ghost\nDeletionDate=2026-01-01T00:00:00\n",
+        );
+        let location = TrashLocation { root: root.to_path_buf(), mount_scoped: false };
+        let Ok((entries, problems)) = list(&location) else { unreachable!("list") };
+        assert!(entries.is_empty());
+        assert_eq!(problems.len(), 1, "{problems:?}");
+    }
 }

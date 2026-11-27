@@ -10,6 +10,8 @@ FocusScope {
     property bool renamingEntry: false
     property bool externalModalOpen: false
     signal copyToRequested()
+    /// Move the selection to a destination chosen by the user (REQ-OPS-040/041).
+    signal moveToRequested()
     function beginRename() {
         if (directoryModel.busy || directoryModel.creatingDirectory || newFolderEditing || directoryModel.selectedCount !== 1) return
         directoryModel.clearCreationError()
@@ -192,6 +194,7 @@ FocusScope {
         MenuSeparator {}
         MenuItem { objectName: "copyFilesAction"; text: qsTr("Копировать"); enabled: root.directoryModel.selectedCount > 0 && !root.directoryModel.busy; onTriggered: root.directoryModel.copySelectionFiles() }
         MenuItem { objectName: "copyToAction"; text: qsTr("Копировать в…"); enabled: root.directoryModel.selectedCount > 0 && !root.directoryModel.busy; onTriggered: root.copyToRequested() }
+        MenuItem { objectName: "moveToAction"; text: qsTr("Переместить в…"); enabled: root.directoryModel.selectedCount > 0 && !root.directoryModel.busy && !root.directoryModel.trashing; onTriggered: root.moveToRequested() }
         MenuItem { text: qsTr("Скопировать путь"); enabled: root.directoryModel.selectedCount > 0 && !root.directoryModel.busy; onTriggered: root.directoryModel.copySelectionText(false) }
         MenuItem { text: qsTr("Скопировать имя"); enabled: root.directoryModel.selectedCount > 0 && !root.directoryModel.busy; onTriggered: root.directoryModel.copySelectionText(true) }
         MenuSeparator {}
@@ -448,6 +451,12 @@ FocusScope {
                 if (event.modifiers & Qt.ControlModifier) directoryModel.anchorRange(currentIndex)
                 directoryModel.selectRow(currentIndex, (event.modifiers & Qt.ControlModifier) ? 1 : 2)
             }
+            break
+        case Qt.Key_X:
+            if (!(event.modifiers & Qt.ControlModifier) || (event.modifiers & (Qt.ShiftModifier | Qt.AltModifier | Qt.MetaModifier))) return
+            if (event.isAutoRepeat) { event.accepted = true; return }
+            if (directoryModel.selectedCount === 0) return
+            root.moveToRequested()
             break
         case Qt.Key_Delete:
             // Delete means "move to the trash" (REQ-OPS-060). Shift+Delete is

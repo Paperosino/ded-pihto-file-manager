@@ -1159,6 +1159,53 @@ void SmokeProbe::check() {
         }
         return;
     }
+    // Move proof (REQ-OPS-040). The picker dialog needs a live popup lifecycle that the
+    // synchronous smoke run cannot reproduce reliably, so the probe drives the same
+    // FolderModel entry point the dialog calls and then checks the filesystem result.
+    if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_MOVE") == 1 && m_moveStage < 4) {
+        auto* folder = root->findChild<QObject*>("folderModel");
+        auto* view = root->findChild<QQuickItem*>("folderView");
+        if (!folder || !view) { QCoreApplication::exit(500); return; }
+        if (m_moveStage == 0) {
+            if (folder->property("busy").toBool() || folder->property("count").toInt() < 2) return;
+            int fileRow = 1;
+            auto* projection = qobject_cast<QAbstractItemModel*>(folder);
+            if (projection) {
+                const int dirRole = projection->roleNames().key("isDirectory");
+                for (int row = 0; row < projection->rowCount(); ++row) {
+                    if (!projection->data(projection->index(row, 0), dirRole).toBool()) { fileRow = row; break; }
+                }
+            }
+            QMetaObject::invokeMethod(folder, "selectRow", Q_ARG(int, fileRow), Q_ARG(int, 0));
+            view->forceActiveFocus();
+            const auto destination = qEnvironmentVariable("HICS_FM_TEST_MOVE_TARGET");
+            if (destination.isEmpty()) { QCoreApplication::exit(511); return; }
+            QMetaObject::invokeMethod(folder, "moveSelectionTo", Q_ARG(QString, destination));
+            m_moveStage = 1;
+            m_moveRetries = 0;
+            QTimer::singleShot(60, this, &SmokeProbe::check);
+            return;
+        }
+        if (m_moveStage == 1) {
+            if (folder->property("trashing").toBool()) {
+                if (m_moveRetries++ < 300) { QTimer::singleShot(50, this, &SmokeProbe::check); return; }
+                QCoreApplication::exit(512); return;
+            }
+            if (folder->property("busy").toBool() || folder->property("refreshing").toBool()) {
+                if (m_moveRetries++ < 300) { QTimer::singleShot(50, this, &SmokeProbe::check); return; }
+            }
+            const auto error = folder->property("trashError").toString();
+            if (!error.isEmpty()) { qWarning() << "move probe:" << error; QCoreApplication::exit(507); return; }
+            if (folder->property("count").toInt() != m_expected - 1) {
+                qWarning() << "move probe: count" << folder->property("count").toInt();
+                QCoreApplication::exit(508); return;
+            }
+            std::fprintf(stderr, "PASS: move removed the object from the current folder\n");
+            m_moveStage = 4;
+            return;
+        }
+        return;
+    }
     if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RECOVERY") == 1 && m_recoveryStage < 6) {
         auto* dialog = root->findChild<QObject*>("recoveryDialog");
         auto* recovery = root->findChild<QObject*>("recoveryModel");
@@ -2909,6 +2956,7 @@ void SmokeProbe::check() {
     // The trash probe legitimately removes rows, so it compares against its own count.
     const int expectedRows = qEnvironmentVariableIntValue("HICS_FM_SMOKE_TRASH") == 1
         ? m_expected - 2
+        : qEnvironmentVariableIntValue("HICS_FM_SMOKE_MOVE") == 1 ? m_expected - 1
         : m_expected;
     if (model->property("count").toInt()!=expectedRows) {
         qWarning() << "smoke: row count" << model->property("count").toInt() << "expected" << expectedRows;
@@ -3085,7 +3133,8 @@ int run_gui_test(QQmlApplicationEngine& engine, const QString& output, int expec
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreated, &probe, [&probe] { probe.check(); });
     QTimer::singleShot(0, &probe, &SmokeProbe::check);
     // Long multi-step flows (trash panel) need more headroom than a single capture.
-    const bool long_flow = qEnvironmentVariableIntValue("HICS_FM_SMOKE_TRASH") == 1;
+    const bool long_flow = qEnvironmentVariableIntValue("HICS_FM_SMOKE_TRASH") == 1
+        || qEnvironmentVariableIntValue("HICS_FM_SMOKE_MOVE") == 1;
     const int budget = long_flow ? 45000 : 10000;
     QTimer::singleShot(budget, &probe, &SmokeProbe::timed_out);
     return QCoreApplication::exec();

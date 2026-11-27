@@ -54,6 +54,9 @@ private:
     int m_blobStage = 0;
     int m_menuShotStage = 0;
     int m_trashStage = 0;
+    int m_moveStage = 0;
+    bool m_movePickerSeeded = false;
+    int m_moveRetries = 0;
     int m_panelStage = 0;
     QTimer* m_panelTimer = nullptr;
     int m_panelRetries = 0;

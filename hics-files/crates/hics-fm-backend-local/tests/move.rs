@@ -1,0 +1,222 @@
+//! Move semantics on real filesystems (REQ-OPS-040/041/043).
+use hics_fm_backend_local::{LocalBackend, MoveKind};
+use hics_fm_core::{DirGeneration, Uri};
+use hics_fm_vfs::OpContext;
+use std::{
+    error::Error,
+    fs,
+    os::unix::{ffi::OsStrExt, fs::MetadataExt},
+    path::Path,
+};
+
+type TestResult = Result<(), Box<dyn Error>>;
+
+/// A second filesystem mounted on `/dev/shm`; `None` when it is unavailable or when it
+/// happens to share the device of the temporary directory, so the test skips cleanly
+/// instead of pretending to exercise a cross-device move.
+struct SecondFilesystem {
+    root: tempfile::TempDir,
+}
+
+impl SecondFilesystem {
+    fn open(first: &Path, prefix: &str) -> Result<Option<Self>, Box<dyn Error>> {
+        let Ok(root) = tempfile::Builder::new().prefix(prefix).tempdir_in("/dev/shm") else {
+            return Ok(None);
+        };
+        if fs::metadata(first)?.dev() == fs::metadata(root.path())?.dev() {
+            return Ok(None);
+        }
+        Ok(Some(Self { root }))
+    }
+
+    fn path(&self) -> &Path {
+        self.root.path()
+    }
+}
+
+fn uri(path: &Path) -> Result<Uri, Box<dyn Error>> {
+    Ok(Uri::from_absolute_bytes(path.as_os_str().as_bytes())?)
+}
+
+fn context() -> OpContext {
+    OpContext::new(DirGeneration(1))
+}
+
+#[tokio::test]
+async fn move_inside_one_filesystem_is_one_rename() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let source = dir.path().join("report.txt");
+    fs::write(&source, b"payload")?;
+    let inode_before = fs::symlink_metadata(&source)?.ino();
+    let target = dir.path().join("renamed.txt");
+    let backend = LocalBackend;
+
+    let receipt = backend.move_entry(&uri(&source)?, &uri(&target)?, context()).await?;
+    assert_eq!(receipt.kind, MoveKind::Rename);
+    assert!(!source.exists(), "the source must be gone");
+    assert_eq!(fs::read(&target)?, b"payload");
+    assert_eq!(fs::symlink_metadata(&target)?.ino(), inode_before, "rename keeps the inode");
+    Ok(())
+}
+
+#[tokio::test]
+async fn move_refuses_an_existing_target_and_keeps_both() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let source = dir.path().join("a.txt");
+    let target = dir.path().join("b.txt");
+    fs::write(&source, b"source")?;
+    fs::write(&target, b"target")?;
+    let backend = LocalBackend;
+
+    let error = backend
+        .move_entry(&uri(&source)?, &uri(&target)?, context())
+        .await
+        .err()
+        .ok_or("move must refuse an existing target")?;
+    let message = error.to_string();
+    assert!(message.contains("exists") || message.contains("already"), "{message}");
+    assert_eq!(fs::read(&source)?, b"source");
+    assert_eq!(fs::read(&target)?, b"target");
+    Ok(())
+}
+
+#[tokio::test]
+async fn move_of_a_missing_source_reports_not_found() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let missing = dir.path().join("absent.txt");
+    let target = dir.path().join("x.txt");
+    let backend = LocalBackend;
+    let error = backend
+        .move_entry(&uri(&missing)?, &uri(&target)?, context())
+        .await
+        .err()
+        .ok_or("move must fail")?;
+    assert!(error.to_string().contains("not found"), "{error}");
+    assert!(!target.exists());
+    Ok(())
+}
+
+#[tokio::test]
+async fn move_preserves_mode_and_mtime() -> TestResult {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir()?;
+    let source = dir.path().join("script.sh");
+    fs::write(&source, b"#!/bin/sh\n")?;
+    fs::set_permissions(&source, fs::Permissions::from_mode(0o751))?;
+    let before = fs::symlink_metadata(&source)?;
+    let target = dir.path().join("moved.sh");
+    let backend = LocalBackend;
+
+    backend.move_entry(&uri(&source)?, &uri(&target)?, context()).await?;
+    let after = fs::symlink_metadata(&target)?;
+    assert_eq!(after.mode() & 0o777, 0o751);
+    assert_eq!(after.mtime(), before.mtime());
+    Ok(())
+}
+
+/// Cross-filesystem move needs a second real filesystem: `/tmp` and `/dev/shm` are
+/// separate tmpfs mounts on Linux. Skipped when they share a device.
+#[tokio::test]
+async fn move_across_filesystems_copies_verifies_then_removes() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let Some(second) = SecondFilesystem::open(dir.path(), "dpfm-xdev.")? else {
+        return Ok(());
+    };
+    let source = dir.path().join("payload.bin");
+    let body: Vec<u8> = (0..4096u32).map(|value| (value % 251) as u8).collect();
+    fs::write(&source, &body)?;
+    let target = second.path().join("payload.bin");
+    let backend = LocalBackend;
+
+    let receipt = backend.move_entry(&uri(&source)?, &uri(&target)?, context()).await?;
+    assert_eq!(receipt.kind, MoveKind::CopyAndDelete, "different device must copy then delete");
+    assert!(!source.exists(), "the source must be removed after the verified copy");
+    assert_eq!(fs::read(&target)?, body, "the copy must be byte-identical");
+    Ok(())
+}
+
+/// A directory with contents cannot be moved across filesystems by this primitive.
+#[tokio::test]
+async fn move_of_non_empty_directory_across_filesystems_is_refused() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let Some(second) = SecondFilesystem::open(dir.path(), "dpfm-xdev2.")? else {
+        return Ok(());
+    };
+    let source = dir.path().join("folder");
+    fs::create_dir(&source)?;
+    fs::write(source.join("inner.txt"), b"inner")?;
+    let target = second.path().join("folder");
+    let backend = LocalBackend;
+
+    let error = backend
+        .move_entry(&uri(&source)?, &uri(&target)?, context())
+        .await
+        .err()
+        .ok_or("must refuse a non-empty directory across filesystems")?;
+    assert!(error.to_string().contains("unsupported"), "{error}");
+    assert!(source.join("inner.txt").exists(), "the source tree must be untouched");
+    assert!(!target.exists(), "nothing may be created at the target");
+    Ok(())
+}
+
+/// An empty directory does move across filesystems, and the source goes away only then.
+#[tokio::test]
+async fn empty_directory_across_filesystems_is_created_then_removed() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let Some(second) = SecondFilesystem::open(dir.path(), "dpfm-xdev-empty.")? else {
+        return Ok(());
+    };
+    let source = dir.path().join("empty");
+    fs::create_dir(&source)?;
+    let target = second.path().join("empty");
+    let backend = LocalBackend;
+
+    let receipt = backend.move_entry(&uri(&source)?, &uri(&target)?, context()).await?;
+    assert_eq!(receipt.kind, MoveKind::CopyAndDelete);
+    assert!(target.is_dir(), "the empty directory must exist at the target");
+    assert!(!source.exists(), "the empty source directory must be gone");
+    Ok(())
+}
+
+/// A refusal must happen before the target directory is created, so it never leaves a
+/// stray copy of an unmoved directory behind.
+#[tokio::test]
+async fn refusal_of_a_directory_creates_nothing_at_the_target() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let Some(second) = SecondFilesystem::open(dir.path(), "dpfm-xdev-refuse.")? else {
+        return Ok(());
+    };
+    let source = dir.path().join("folder");
+    fs::create_dir(&source)?;
+    fs::write(source.join("inner.txt"), b"inner")?;
+    let target = second.path().join("folder");
+    let backend = LocalBackend;
+
+    assert!(
+        backend.move_entry(&uri(&source)?, &uri(&target)?, context()).await.is_err(),
+        "must refuse"
+    );
+    assert!(!target.exists(), "the refusal must happen before mkdir");
+    assert!(source.join("inner.txt").exists());
+    Ok(())
+}
+
+/// A target that exists when the backend runs must make the move fail, not overwrite it.
+/// Deterministic: the target is created before the backend call, which is the state a
+/// caller-side check-then-act would miss.
+#[tokio::test]
+async fn target_created_after_the_precheck_is_never_overwritten() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let source = dir.path().join("a.txt");
+    let target = dir.path().join("b.txt");
+    fs::write(&source, b"source")?;
+    fs::write(&target, b"winner")?;
+    let backend = LocalBackend;
+
+    let result = backend.move_entry(&uri(&source)?, &uri(&target)?, context()).await;
+
+    assert!(result.is_err(), "an existing target must make the move fail");
+    assert_eq!(fs::read(&target)?, b"winner", "the existing target must not be replaced");
+    assert_eq!(fs::read(&source)?, b"source", "the source must be kept");
+    Ok(())
+}

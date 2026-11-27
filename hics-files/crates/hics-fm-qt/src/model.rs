@@ -95,6 +95,12 @@ mod qobject {
         #[qinvokable]
         #[cxx_name = "deleteSelectionPermanently"]
         fn delete_selection_permanently(self: Pin<&mut FolderModel>);
+        /// Move the selection into `destination` (an absolute directory URI string).
+        /// Same-filesystem moves are one rename; cross-filesystem moves copy, verify, then
+        /// remove the source (REQ-OPS-040/041).
+        #[qinvokable]
+        #[cxx_name = "moveSelectionTo"]
+        fn move_selection_to(self: Pin<&mut FolderModel>, destination: &QString);
         #[qinvokable]
         #[cxx_name = "clearCreationError"]
         fn clear_creation_error(self: Pin<&mut FolderModel>);
@@ -729,9 +735,11 @@ impl qobject::FolderModel {
                 .await;
                 match outcome {
                     Ok(Ok(_)) => done += 1,
-                    Ok(Err(error)) => {
-                        failures.push(format!("{}: {}", path.display(), describe_trash_error(&error)))
-                    },
+                    Ok(Err(error)) => failures.push(format!(
+                        "{}: {}",
+                        path.display(),
+                        describe_trash_error(&error)
+                    )),
                     Err(error) => failures.push(format!("{}: {}", path.display(), error)),
                 }
                 let report = (done, failures.join("\n"));
@@ -790,8 +798,7 @@ impl qobject::FolderModel {
                 return;
             }
             let Ok(uri) = child_uri(&parent, &entry.name) else { continue };
-            let Some(path) = local_path_of(&uri) else { continue };
-            targets.push(path);
+            targets.push(uri);
         }
         if targets.is_empty() {
             return;
@@ -816,17 +823,18 @@ impl qobject::FolderModel {
         runtime.spawn(async move {
             let mut done = 0i32;
             let mut failures: Vec<String> = Vec::new();
-            for path in targets {
+            for uri in targets {
                 if cancellation.is_cancelled() {
                     failures.push(String::from("Операция отменена"));
                     break;
                 }
-                let attempt = path.clone();
-                let outcome = tokio::task::spawn_blocking(move || std::fs::remove_file(&attempt)).await;
+                let attempt = uri.clone();
+                let outcome =
+                    tokio::task::spawn_blocking(move || remove_entry_by_path(&attempt)).await;
                 match outcome {
                     Ok(Ok(())) => done += 1,
-                    Ok(Err(error)) => failures.push(format!("{}: {error}", path.display())),
-                    Err(error) => failures.push(format!("{}: {error}", path.display())),
+                    Ok(Err(error)) => failures.push(format!("{uri}: {error}")),
+                    Err(error) => failures.push(format!("{uri}: {error}")),
                 }
             }
             let summary = failures.join("\n");
@@ -843,6 +851,103 @@ impl qobject::FolderModel {
                     if model.rust().busy || model.rust().refreshing {
                         // A listing or refresh is still in flight; mark the directory for a
                         // re-read once it settles instead of dropping the update.
+                        model.as_mut().rust_mut().refresh_pending = true;
+                    } else {
+                        model.as_mut().refresh();
+                    }
+                }
+            });
+        });
+    }
+
+    /// Move every selected object into `destination`.
+    ///
+    /// The job runs on the blocking pool one object at a time and reports progress
+    /// through the same `trashing`/`trashTotal`/`trashDone`/`trashError` properties the
+    /// trash flow uses, because both are "objects leave this folder" operations.
+    pub fn move_selection_to(mut self: Pin<&mut Self>, destination: &QString) {
+        if self.rust().trashing || self.rust().busy {
+            return;
+        }
+        let destination_text = destination.to_string();
+        let parsed = if destination_text.starts_with("file://") {
+            Uri::parse(&destination_text)
+        } else {
+            Uri::from_absolute_bytes(destination_text.as_bytes())
+        };
+        let Ok(destination_uri) = parsed else {
+            self.as_mut().set_trash_error(QString::from("Некорректный каталог назначения."));
+            return;
+        };
+        let Some(parent) = self.rust().uri.clone() else {
+            return;
+        };
+        let mut targets = Vec::new();
+        let selected: Vec<EntryId> = self.rust().selection.ids().collect();
+        for id in selected {
+            let Some(row) = self.rust().row_by_id.get(&id).copied() else { continue };
+            let Some(entry) = self.entry_at_row(row) else { continue };
+            let Ok(source) = child_uri(&parent, &entry.name) else { continue };
+            let Ok(target) = child_uri(&destination_uri, &entry.name) else { continue };
+            targets.push((source, target));
+        }
+        if targets.is_empty() {
+            self.as_mut().set_trash_error(QString::from("Нечего перемещать."));
+            return;
+        }
+        let Some(runtime) = crate::RUNTIME.get() else {
+            self.as_mut().set_trash_error(QString::from("Runtime not initialized"));
+            return;
+        };
+        let Some(serial) = self.rust().trash_serial.checked_add(1) else {
+            self.as_mut().set_trash_error(QString::from("Move serial exhausted"));
+            return;
+        };
+        let cancellation = CancellationToken::new();
+        self.as_mut().rust_mut().trash_serial = serial;
+        self.as_mut().rust_mut().trash_cancellation = cancellation.clone();
+        self.as_mut().set_trashing(true);
+        self.as_mut().set_trash_total(i32::try_from(targets.len()).unwrap_or(i32::MAX));
+        self.as_mut().set_trash_done(0);
+        self.as_mut().set_trash_error(QString::default());
+        let generation = self.rust().generation;
+        let qt = self.qt_thread();
+        runtime.spawn(async move {
+            let backend = hics_fm_backend_local::LocalBackend;
+            let mut done = 0i32;
+            let mut failures: Vec<String> = Vec::new();
+            for (source, target) in targets {
+                if cancellation.is_cancelled() {
+                    failures.push(String::from("Перемещение отменено"));
+                    break;
+                }
+                // No-clobber pre-check; the backend still refuses atomically on a race.
+                let target_path = local_path_of(&target);
+                if target_path.as_ref().is_some_and(|path| path.symlink_metadata().is_ok()) {
+                    failures
+                        .push(format!("{}: объект с таким именем уже есть в назначении", source));
+                    continue;
+                }
+                let context = OpContext::new(DirGeneration(generation));
+                match backend.move_entry(&source, &target, context).await {
+                    Ok(_) => done += 1,
+                    Err(error) => {
+                        failures.push(format!("{source}: {}", describe_move_error(&error)))
+                    },
+                }
+            }
+            let summary = failures.join("\n");
+            let _ = qt.queue(move |mut model: Pin<&mut qobject::FolderModel>| {
+                if model.rust().trash_serial != serial {
+                    return;
+                }
+                model.as_mut().set_trash_done(done);
+                model.as_mut().set_trashing(false);
+                if !summary.is_empty() {
+                    model.as_mut().set_trash_error(QString::from(&summary));
+                }
+                if model.rust().generation == generation && done > 0 {
+                    if model.rust().busy || model.rust().refreshing {
                         model.as_mut().rust_mut().refresh_pending = true;
                     } else {
                         model.as_mut().refresh();
@@ -1571,6 +1676,97 @@ fn local_path_of(uri: &Uri) -> Option<std::path::PathBuf> {
         return None;
     }
     Some(std::path::PathBuf::from(std::ffi::OsString::from_vec(bytes.to_vec())))
+}
+
+/// Guarded permanent deletion of one entry from an already listed directory.
+///
+/// The parent directory is pinned first and the leaf is unlinked through that descriptor,
+/// never through the pathname from the old listing: a parent renamed, replaced or swapped
+/// for a symlink after the listing cannot redirect the deletion. The leaf itself is pinned
+/// with `O_PATH|O_NOFOLLOW` so a symlink is removed as a link and its referent is untouched,
+/// and the entry type is re-observed so a file name reused by a directory is refused
+/// instead of being unlinked.
+fn remove_entry_by_path(uri: &Uri) -> Result<(), VfsError> {
+    let bytes = uri.local_bytes();
+    let Some(at) = bytes.iter().rposition(|byte| *byte == b'/') else {
+        return Err(VfsError::InvalidInput("permanent delete requires an absolute path".into()));
+    };
+    let parent = if at == 0 {
+        std::path::Path::new("/")
+    } else {
+        std::path::Path::new(std::ffi::OsStr::from_bytes(&bytes[..at]))
+    };
+    let name = &bytes[at + 1..];
+    if name.is_empty() || name == b"." || name == b".." {
+        return Err(VfsError::InvalidInput("permanent delete requires a child name".into()));
+    }
+    let name = std::ffi::CString::new(name.to_vec())
+        .map_err(|error| VfsError::InvalidInput(error.to_string()))?;
+    delete_entry_in(parent, &name).map_err(|error| VfsError::from_io(error, uri))
+}
+
+/// Whether a statx mode describes a directory.
+fn is_directory(mode: u16) -> bool {
+    u32::from(mode) & libc::S_IFMT == libc::S_IFDIR
+}
+
+/// Open `parent` and delete its `name` child through descriptors.
+fn delete_entry_in(parent: &Path, name: &std::ffi::CStr) -> std::io::Result<()> {
+    use std::os::fd::{AsRawFd, FromRawFd};
+    // A directory descriptor has no protected_regular rules; opening it as read-only is
+    // enough because the child is opened relative to it.
+    let directory = std::fs::File::open(parent)?;
+    // SAFETY: live owned directory descriptor and a NUL-terminated single component. The
+    // returned descriptor is owned by `leaf` exactly once.
+    let leaf_fd = unsafe {
+        libc::openat(
+            directory.as_raw_fd(),
+            name.as_ptr(),
+            libc::O_PATH | libc::O_NOFOLLOW | libc::O_CLOEXEC,
+        )
+    };
+    if leaf_fd < 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    // SAFETY: openat returned a fresh owned descriptor.
+    let leaf = unsafe { std::fs::File::from_raw_fd(leaf_fd) };
+    let mut observed = std::mem::MaybeUninit::<libc::statx>::uninit();
+    // SAFETY: live leaf descriptor and an uninitialized output written on success only.
+    let status = unsafe {
+        libc::statx(
+            leaf.as_raw_fd(),
+            c"".as_ptr(),
+            libc::AT_EMPTY_PATH | libc::AT_SYMLINK_NOFOLLOW,
+            libc::STATX_TYPE,
+            observed.as_mut_ptr(),
+        )
+    };
+    if status != 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    // SAFETY: successful statx initialized the structure.
+    let observed = unsafe { observed.assume_init() };
+    if is_directory(observed.stx_mode) {
+        // Files and links only here: a directory must never be removed by this path.
+        return Err(std::io::Error::from_raw_os_error(libc::EISDIR));
+    }
+    drop(leaf);
+    // SAFETY: live owned directory descriptor and a NUL-terminated component; without
+    // AT_REMOVEDIR the call removes the entry itself and never follows it.
+    let status = unsafe { libc::unlinkat(directory.as_raw_fd(), name.as_ptr(), 0) };
+    if status == 0 { Ok(()) } else { Err(std::io::Error::last_os_error()) }
+}
+
+/// Human-readable reason for a failed move (REQ-OPS-041/043).
+fn describe_move_error(error: &VfsError) -> String {
+    match error {
+        VfsError::Unsupported { op, .. } if *op == "move directory across filesystems" => {
+            "Папки пока перемещаются только в пределах одной файловой системы.".to_owned()
+        },
+        VfsError::Published { source, .. } => source.to_string(),
+        VfsError::InvalidInput(message) => message.clone(),
+        other => describe_trash_error(other),
+    }
 }
 
 /// Human-readable reason for a failed trash attempt (REQ-OPS-063).

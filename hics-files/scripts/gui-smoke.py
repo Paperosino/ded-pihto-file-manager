@@ -42,6 +42,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
     (home / "file10.txt").write_text("#!/bin/sh\n")
     blob_probe = os.environ.get("HICS_FM_SMOKE_BLOB") == "1"
     trash_probe = os.environ.get("HICS_FM_SMOKE_TRASH") == "1"
+    move_probe = os.environ.get("HICS_FM_SMOKE_MOVE") == "1"
     report_probe = os.environ.get("HICS_FM_SMOKE_COPY_REPORT") == "1"
     if report_probe and os.environ.get("HICS_FM_SMOKE_COPY_JOB") != "1":
         raise SystemExit("copy report probe requires a real COPY_JOB fixture")
@@ -118,6 +119,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         DBUS_SESSION_BUS_ADDRESS="unix:path=/nonexistent-hics-fm-test-bus",
         HICS_FM_SMOKE_OUTPUT=str(output),
         HICS_FM_EXPECTED_ROWS="103" if report_pages_probe else "123" if refresh_probe else "5" if raw_clipboard else "3",
+        HICS_FM_TEST_MOVE_TARGET="file://" + str(home / folder_name),
         HICS_FM_TEST_DESTINATION_URI=(home / folder_name).as_uri() if raw_destination else "",
     )
     if report_probe:
@@ -247,7 +249,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
     result = subprocess.run(
         [str(args.binary.resolve()), "--smoke-test"], env=environment,
         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-        timeout=60 if trash_probe else 20,
+        timeout=60 if (trash_probe or move_probe) else 20,
     )
     if os.environ.get("HICS_FM_SMOKE_VERBOSE") == "1":
         # Debug aid for the long trash/panel flows: show the app log first.
@@ -445,7 +447,11 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         print("PASS: stable refresh/cursor/selection/scroll, failure snapshot/recovery and own-copy automatic refresh without reset")
         if watch_probe:
             print("PASS: external namespace/replacement and moved-directory detection via " + ("real polling fallback" if poll_probe else "real inotify") + ", without F5; automatic recovery after return")
-    removed = 2 if trash_probe else 0
+    removed = 2 if trash_probe else 1 if move_probe else 0
+    if move_probe:
+        moved = sorted(p.name for p in (home / folder_name).iterdir())
+        assert moved, f"the moved object must exist in the destination, found {moved}"
+        assert not (home / "file10.txt").exists() or not (home / "file2.txt").exists(), "one file must have left"
     # The trash probe must leave the freedesktop trash exactly as the flow describes:
     # one file inside Trash/files with a matching .trashinfo, and nothing else removed.
     if trash_probe:

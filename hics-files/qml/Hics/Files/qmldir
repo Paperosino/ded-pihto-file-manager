@@ -17,4 +17,5 @@ BlobPopup 1.0 BlobPopup.qml
 HicsMenu 1.0 HicsMenu.qml
 PermanentDeleteDialog 1.0 PermanentDeleteDialog.qml
 TrashPanel 1.0 TrashPanel.qml
+MoveDialog 1.0 MoveDialog.qml
 BlobMembraneFixture 1.0 BlobMembraneFixture.qml

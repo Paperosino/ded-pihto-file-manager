@@ -41,6 +41,11 @@ ApplicationWindow {
     }
     PropertiesDialog { id: properties; returnFocusItem: view }
     TrashModel { id: trashModel; objectName: "trashModel" }
+    MoveDialog {
+        id: moveDialog
+        returnFocusItem: view
+        onMoveRequested: directory => folder.moveSelectionTo(directory)
+    }
     TrashPanel {
         id: trashPanel
         returnFocusItem: view
@@ -71,6 +76,19 @@ ApplicationWindow {
         const names = JSON.parse(folder.selectedNamesJson())
         permanentDelete.names = names
         permanentDelete.open()
+    }
+    function showMoveDialog() {
+        if (!folder.busy && !folder.trashing && folder.selectedCount > 0) {
+            // Point the picker at the current folder before the dialog opens so its first
+            // listing shows the folders the user expects.
+            // `folder.location` is an absolute path; the picker and the move job both
+            // work with URIs, so build one from the path.
+            const directoryUri = "file://" + folder.location.replace(/^\/+/, "/")
+            moveDialog.startDirectory = directoryUri
+            const opened = moveDialog.destination.openDirectory(directoryUri)
+            if (!opened) moveDialog.destination.goHome()
+            moveDialog.open()
+        }
     }
     function showCopyDialog() {
         if (!folder.busy && folder.selectedCount > 0) copyDialog.showFor(folder.selectedSourcesJson(), folder.location)
@@ -310,6 +328,7 @@ ApplicationWindow {
                 }
                 ToolbarButton { objectName: "copyFilesButton"; text: qsTr("Копировать"); symbol: "content_copy"; compact: true; enabled: folder.selectedCount > 0 && !folder.busy; onClicked: folder.copySelectionFiles() }
                 ToolbarButton { objectName: "copyToButton"; text: qsTr("Копировать в…"); symbol: "file_copy"; compact: true; enabled: folder.selectedCount > 0 && !folder.busy; onClicked: window.showCopyDialog() }
+                ToolbarButton { objectName: "moveToButton"; text: qsTr("Переместить в…"); symbol: "drive_file_move"; compact: true; enabled: folder.selectedCount > 0 && !folder.busy && !folder.trashing; onClicked: window.showMoveDialog() }
                 ToolbarButton { objectName: "renameButton"; text: qsTr("Переименовать"); symbol: "edit"; compact: true; enabled: !folder.busy && !folder.creatingDirectory && folder.selectedCount === 1; onClicked: view.beginRename() }
                 ToolbarButton { objectName: "newFolderButton"; text: qsTr("Создать папку"); symbol: "create_new_folder"; compact: true; enabled: !folder.busy && !folder.creatingDirectory; onClicked: view.beginNewFolder() }
                 ToolbarButton { objectName: "propertiesButton"; text: qsTr("Свойства"); symbol: "info"; compact: true; enabled: view.currentIndex >= 0 && view.currentIndex < folder.count && !folder.busy; onClicked: window.showProperties() }
@@ -338,8 +357,9 @@ ApplicationWindow {
             Layout.fillWidth: true
             Layout.fillHeight: true
             directoryModel: folder
-            externalModalOpen: properties.visible || riskDialog.visible || recoveryDialog.visible || copyDialog.visible || copyReport.visible || permanentDelete.visible || trashPanel.visible
+            externalModalOpen: properties.visible || riskDialog.visible || recoveryDialog.visible || copyDialog.visible || copyReport.visible || permanentDelete.visible || trashPanel.visible || moveDialog.visible
             onCopyToRequested: window.showCopyDialog()
+            onMoveToRequested: window.showMoveDialog()
             onPermanentDeleteRequested: window.showPermanentDelete()
             onActivationRequested: row => window.activateRow(row, false)
             onContextOpenRequested: (row, ask) => window.activateRow(row, ask)

@@ -102,7 +102,8 @@ fn alternative_path(original: &Path) -> PathBuf {
     let stem = original.file_stem().unwrap_or_default().to_string_lossy().into_owned();
     let extension = original.extension().map(|value| value.to_string_lossy().into_owned());
     for counter in 1..=100 {
-        let suffix = if counter == 1 { " (restored)".to_owned() } else { format!(" (restored {counter})") };
+        let suffix =
+            if counter == 1 { " (restored)".to_owned() } else { format!(" (restored {counter})") };
         let candidate = match &extension {
             Some(extension) => parent.join(format!("{stem}{suffix}.{extension}")),
             None => parent.join(format!("{stem}{suffix}")),
@@ -138,29 +139,32 @@ impl qobject::TrashModel {
                 .await
                 .map_err(|error| error.to_string())
                 .and_then(|result| result);
-            let _ = qt.queue(move |mut model: Pin<&mut qobject::TrashModel>| {
-                match (outcome, snapshot) {
-                    (Ok(()), Ok((entries, problems))) => {
-                        model.as_mut().set_entries(QString::from(&entries.to_string()));
-                        model.as_mut().set_problems(QString::from(&problems.to_string()));
-                        model.as_mut().set_count(entries.as_array().map_or(0, |rows| {
-                            i32::try_from(rows.len()).unwrap_or(i32::MAX)
-                        }));
-                    },
-                    (Err(message), snapshot) => {
-                        model.as_mut().set_error(QString::from(&message));
-                        if let Ok((entries, problems)) = snapshot {
+            let _ =
+                qt.queue(move |mut model: Pin<&mut qobject::TrashModel>| {
+                    match (outcome, snapshot) {
+                        (Ok(()), Ok((entries, problems))) => {
                             model.as_mut().set_entries(QString::from(&entries.to_string()));
                             model.as_mut().set_problems(QString::from(&problems.to_string()));
-                            model.as_mut().set_count(entries.as_array().map_or(0, |rows| {
-                                i32::try_from(rows.len()).unwrap_or(i32::MAX)
-                            }));
-                        }
-                    },
-                    (Ok(()), Err(message)) => model.as_mut().set_error(QString::from(&message)),
-                }
-                model.as_mut().set_busy(false);
-            });
+                            model.as_mut().set_count(
+                                entries.as_array().map_or(0, |rows| {
+                                    i32::try_from(rows.len()).unwrap_or(i32::MAX)
+                                }),
+                            );
+                        },
+                        (Err(message), snapshot) => {
+                            model.as_mut().set_error(QString::from(&message));
+                            if let Ok((entries, problems)) = snapshot {
+                                model.as_mut().set_entries(QString::from(&entries.to_string()));
+                                model.as_mut().set_problems(QString::from(&problems.to_string()));
+                                model.as_mut().set_count(entries.as_array().map_or(0, |rows| {
+                                    i32::try_from(rows.len()).unwrap_or(i32::MAX)
+                                }));
+                            }
+                        },
+                        (Ok(()), Err(message)) => model.as_mut().set_error(QString::from(&message)),
+                    }
+                    model.as_mut().set_busy(false);
+                });
         });
     }
 
@@ -175,8 +179,11 @@ impl qobject::TrashModel {
         let alternative = alternative.to_string();
         self.run_job(move || {
             let entry = find_entry(&name)?;
-            let destination =
-                if alternative.is_empty() { entry.original.clone() } else { PathBuf::from(&alternative) };
+            let destination = if alternative.is_empty() {
+                entry.original.clone()
+            } else {
+                PathBuf::from(&alternative)
+            };
             if !destination.is_absolute() {
                 return Err("Путь восстановления должен быть абсолютным.".to_owned());
             }
@@ -191,14 +198,16 @@ impl qobject::TrashModel {
     pub fn purge(self: Pin<&mut Self>, name: &QString) {
         let name = name.to_string();
         self.run_job(move || {
-            find_entry(&name).and_then(|entry| trash::purge(&entry).map_err(|error| error.to_string()))
+            find_entry(&name)
+                .and_then(|entry| trash::purge(&entry).map_err(|error| error.to_string()))
         });
     }
 
     /// Permanently delete everything in the home trash.
     pub fn empty_all(self: Pin<&mut Self>) {
         self.run_job(|| {
-            let root = trash::home_trash().ok_or_else(|| "Домашняя корзина недоступна".to_owned())?;
+            let root =
+                trash::home_trash().ok_or_else(|| "Домашняя корзина недоступна".to_owned())?;
             let location = trash::TrashLocation { root, mount_scoped: false };
             let (entries, _) = trash::list(&location).map_err(|error| error.to_string())?;
             let mut failures = Vec::new();
