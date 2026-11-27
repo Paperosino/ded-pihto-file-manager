@@ -40,6 +40,12 @@ ApplicationWindow {
         onClosed: if (window.pendingReportDirectory.length) { const uri = window.pendingReportDirectory; window.pendingReportDirectory = ""; Qt.callLater(() => folder.openDirectory(uri)) }
     }
     PropertiesDialog { id: properties; returnFocusItem: view }
+    TrashModel { id: trashModel; objectName: "trashModel" }
+    TrashPanel {
+        id: trashPanel
+        returnFocusItem: view
+        onOpenOriginal: original => folder.openDirectory(original)
+    }
     PermanentDeleteDialog {
         id: permanentDelete
         returnFocusItem: view
@@ -307,6 +313,7 @@ ApplicationWindow {
                 ToolbarButton { objectName: "renameButton"; text: qsTr("Переименовать"); symbol: "edit"; compact: true; enabled: !folder.busy && !folder.creatingDirectory && folder.selectedCount === 1; onClicked: view.beginRename() }
                 ToolbarButton { objectName: "newFolderButton"; text: qsTr("Создать папку"); symbol: "create_new_folder"; compact: true; enabled: !folder.busy && !folder.creatingDirectory; onClicked: view.beginNewFolder() }
                 ToolbarButton { objectName: "propertiesButton"; text: qsTr("Свойства"); symbol: "info"; compact: true; enabled: view.currentIndex >= 0 && view.currentIndex < folder.count && !folder.busy; onClicked: window.showProperties() }
+                ToolbarButton { objectName: "trashButton"; text: qsTr("Корзина"); symbol: "delete"; compact: true; onClicked: trashPanel.open() }
                 ToolbarButton { objectName: "recoveryButton"; text: qsTr("Журнал операций"); symbol: "history"; compact: true; onClicked: recoveryDialog.open() }
                 ToolbarButton { text: qsTr("Обновить"); symbol: "refresh"; compact: true; onClicked: folder.refresh() }
             }
@@ -331,7 +338,7 @@ ApplicationWindow {
             Layout.fillWidth: true
             Layout.fillHeight: true
             directoryModel: folder
-            externalModalOpen: properties.visible || riskDialog.visible || recoveryDialog.visible || copyDialog.visible || copyReport.visible || permanentDelete.visible
+            externalModalOpen: properties.visible || riskDialog.visible || recoveryDialog.visible || copyDialog.visible || copyReport.visible || permanentDelete.visible || trashPanel.visible
             onCopyToRequested: window.showCopyDialog()
             onPermanentDeleteRequested: window.showPermanentDelete()
             onActivationRequested: row => window.activateRow(row, false)

@@ -3150,7 +3150,8 @@
    "status": "partial",
    "implementation_evidence": [
     "trash::purge is a separate API from restore/trash; it is not reachable from the default Delete action. UI separation is pending.",
-    "purge() exists as a separate API and the permanent-delete dialog is a distinct, error-coloured surface; an 'empty trash' action and panel are not wired yet."
+    "purge() exists as a separate API and the permanent-delete dialog is a distinct, error-coloured surface; an 'empty trash' action and panel are not wired yet.",
+    "TrashPanel separates 'Очистить корзину…' (arms the action) from a second confirmation dialog; purge/empty_all are distinct APIs from restore."
    ],
    "verification_evidence": []
   },
@@ -3161,7 +3162,8 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "trash::restore refuses an occupied original path (no silent rename) and returns the exact error; an alternative destination must be supplied explicitly by the caller."
+    "trash::restore refuses an occupied original path (no silent rename) and returns the exact error; an alternative destination must be supplied explicitly by the caller.",
+    "TrashModel.restore refuses an occupied original path and TrashPanel offers an explicit new-name dialog (restore_with_alternative); tests cover listing, restore, refusal and alternative in crates/hics-fm-backend-local/tests/trash_panel.rs."
    ],
    "verification_evidence": []
   },

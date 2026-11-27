@@ -20,6 +20,7 @@
 <file alias="BlobPopup.qml">../../qml/Hics/Files/BlobPopup.qml</file>
 <file alias="HicsMenu.qml">../../qml/Hics/Files/HicsMenu.qml</file>
 <file alias="PermanentDeleteDialog.qml">../../qml/Hics/Files/PermanentDeleteDialog.qml</file>
+<file alias="TrashPanel.qml">../../qml/Hics/Files/TrashPanel.qml</file>
 <file alias="BlobMembraneFixture.qml">../../qml/Hics/Files/BlobMembraneFixture.qml</file>
 <file alias="blob/dpfm_blob.vert.qsb">dpfm_blob.vert.qsb</file>
 <file alias="blob/dpfm_blob.frag.qsb">dpfm_blob.frag.qsb</file>

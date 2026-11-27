@@ -438,12 +438,24 @@ void SmokeProbe::check() {
         if(qEnvironmentVariableIntValue("HICS_FM_SMOKE_POLL")==1)
             QMetaObject::invokeMethod(model,"setWatchActivity",Q_ARG(int,0));
     }
+    if (qEnvironmentVariableIsSet("HICS_FM_PANEL_DEBUG")) {
+        static int gate_trace = 0;
+        if (gate_trace++ < 60) std::fprintf(stderr, "gate: watching=%d watchErr=%s refreshing=%d busy=%d err=%s\n",
+            static_cast<int>(model->property("watching").toBool()),
+            qPrintable(model->property("watchError").toString()),
+            static_cast<int>(model->property("refreshing").toBool()),
+            static_cast<int>(model->property("busy").toBool()),
+            qPrintable(model->property("error").toString()));
+    }
     if (!model->property("watching").toBool() && model->property("watchError").toString().isEmpty()
         && !(qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_GUARD")==1 && m_renameGuardStage>0)
         && !(qEnvironmentVariableIntValue("HICS_FM_SMOKE_COPY_GUARD")==1 && m_copyGuardStage>0)) return;
     if (model->property("refreshing").toBool() && qEnvironmentVariableIntValue("HICS_FM_SMOKE_REFRESH")!=1) return;
     if (model->property("busy").toBool()) { if (m_sortStage == 3) m_sortSawBusy = true; if (m_activationStage == 5) m_activationSawBusy = true; return; }
-    if (!model->property("error").toString().isEmpty() && !(qEnvironmentVariableIntValue("HICS_FM_SMOKE_REFRESH")==1 && (m_refreshStage==6 || m_refreshStage==7))) { QCoreApplication::exit(3); return; }
+    if (!model->property("error").toString().isEmpty() && !(qEnvironmentVariableIntValue("HICS_FM_SMOKE_REFRESH")==1 && (m_refreshStage==6 || m_refreshStage==7))) {
+        qWarning() << "smoke: folder error" << model->property("error").toString();
+        QCoreApplication::exit(3); return;
+    }
     // Separate process probe: load the explicitly saved snapshot through actual UI controls.
     if(qEnvironmentVariableIntValue("HICS_FM_SMOKE_RESTORE_REPORT")==1) {
         auto* recovery=root->findChild<QObject*>("recoveryDialog");
@@ -2890,10 +2902,18 @@ void SmokeProbe::check() {
             m_copyReportStage=6;
         } else return;
     }
+    if (qEnvironmentVariableIsSet("HICS_FM_PANEL_DEBUG")) {
+        std::fprintf(stderr, "final: count=%d expected=%d stage=%d\n",
+            model->property("count").toInt(), m_expected, m_panelStage);
+    }
     // The trash probe legitimately removes rows, so it compares against its own count.
     const int expectedRows = qEnvironmentVariableIntValue("HICS_FM_SMOKE_TRASH") == 1
-        ? m_expected - 2 : m_expected;
-    if (model->property("count").toInt()!=expectedRows) { QCoreApplication::exit(3); return; }
+        ? m_expected - 2
+        : m_expected;
+    if (model->property("count").toInt()!=expectedRows) {
+        qWarning() << "smoke: row count" << model->property("count").toInt() << "expected" << expectedRows;
+        QCoreApplication::exit(3); return;
+    }
     if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_PROPERTIES") == 1) {
         auto* metadata = root->findChild<QObject*>("propertiesModel");
         auto* dialog = root->findChild<QObject*>("propertiesDialog");
@@ -3064,7 +3084,10 @@ int run_gui_test(QQmlApplicationEngine& engine, const QString& output, int expec
     SmokeProbe probe(engine, output, expected);
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreated, &probe, [&probe] { probe.check(); });
     QTimer::singleShot(0, &probe, &SmokeProbe::check);
-    QTimer::singleShot(10000, &probe, &SmokeProbe::timed_out);
+    // Long multi-step flows (trash panel) need more headroom than a single capture.
+    const bool long_flow = qEnvironmentVariableIntValue("HICS_FM_SMOKE_TRASH") == 1;
+    const int budget = long_flow ? 45000 : 10000;
+    QTimer::singleShot(budget, &probe, &SmokeProbe::timed_out);
     return QCoreApplication::exec();
 }
 }

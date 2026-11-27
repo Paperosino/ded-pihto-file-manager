@@ -734,8 +734,7 @@ impl qobject::FolderModel {
                     },
                     Err(error) => failures.push(format!("{}: {}", path.display(), error)),
                 }
-                let report = (done, failures.join("
-"));
+                let report = (done, failures.join("\n"));
                 let _ = qt.queue(move |mut model: Pin<&mut qobject::FolderModel>| {
                     if model.rust().trash_serial != serial {
                         return;
@@ -746,8 +745,7 @@ impl qobject::FolderModel {
                     }
                 });
             }
-            let summary = failures.join("
-");
+            let summary = failures.join("\n");
             let _ = qt.queue(move |mut model: Pin<&mut qobject::FolderModel>| {
                 if model.rust().trash_serial != serial {
                     return;
@@ -758,7 +756,13 @@ impl qobject::FolderModel {
                 }
                 // Re-read the directory only if the user is still looking at it.
                 if model.rust().generation == generation && done > 0 {
-                    model.as_mut().refresh();
+                    if model.rust().busy || model.rust().refreshing {
+                        // A listing or refresh is still in flight; mark the directory for a
+                        // re-read once it settles instead of dropping the update.
+                        model.as_mut().rust_mut().refresh_pending = true;
+                    } else {
+                        model.as_mut().refresh();
+                    }
                 }
             });
         });
@@ -836,7 +840,13 @@ impl qobject::FolderModel {
                     model.as_mut().set_trash_error(QString::from(&summary));
                 }
                 if model.rust().generation == generation && done > 0 {
-                    model.as_mut().refresh();
+                    if model.rust().busy || model.rust().refreshing {
+                        // A listing or refresh is still in flight; mark the directory for a
+                        // re-read once it settles instead of dropping the update.
+                        model.as_mut().rust_mut().refresh_pending = true;
+                    } else {
+                        model.as_mut().refresh();
+                    }
                 }
             });
         });

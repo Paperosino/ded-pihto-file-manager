@@ -1,0 +1,297 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+
+// Trash panel: lists the freedesktop trash, restores single entries and empties it.
+//
+// Safety rules from the spec:
+//  * restoring to an occupied original path offers an alternative name instead of
+//    renaming silently (REQ-OPS-065);
+//  * "empty the trash" is a separate, visually distinct destructive action that always
+//    asks for confirmation (REQ-OPS-064) and never shares a row with safe actions.
+Dialog {
+    id: panel
+    objectName: "trashPanel"
+    property Item returnFocusItem
+    /// Signal payload: the entry name to restore.
+    signal openOriginal(string original)
+
+    readonly property var entries: {
+        try { return JSON.parse(trashModel.entries) } catch (error) { return [] }
+    }
+    readonly property var problems: {
+        try { return JSON.parse(trashModel.problems) } catch (error) { return [] }
+    }
+    property string pendingName: ""
+    property string pendingOriginal: ""
+    property bool confirmingEmpty: false
+
+    parent: Overlay.overlay
+    anchors.centerIn: parent
+    width: Math.min(640, parent ? parent.width - 32 : 640)
+    height: Math.min(560, parent ? parent.height - 32 : 560)
+    padding: 0
+    modal: true
+    closePolicy: Popup.CloseOnEscape
+    onOpened: { confirmingEmpty = false; trashModel.refresh(); closeButton.forceActiveFocus() }
+    onClosed: if (returnFocusItem) returnFocusItem.forceActiveFocus()
+
+    font.family: Theme.fontFamily
+    background: Rectangle {
+        color: Theme.surfaceContainerHigh
+        radius: Theme.blobLargeRadius
+        border.width: 1
+        border.color: Theme.outlineVariant
+    }
+
+    header: Item {
+        implicitHeight: headerRow.implicitHeight + Theme.space2XL
+        RowLayout {
+            id: headerRow
+            anchors.fill: parent
+            anchors.leftMargin: Theme.space2XL
+            anchors.rightMargin: Theme.spaceXL
+            anchors.topMargin: Theme.space2XL
+            spacing: Theme.spaceM
+            MaterialIcon { symbol: "delete"; color: Theme.primary; font.pixelSize: 24 }
+            Label {
+                text: qsTr("Корзина")
+                font.pixelSize: Theme.fontLarge
+                color: Theme.mOnSurface
+                Layout.fillWidth: true
+            }
+            Label {
+                objectName: "trashPanelCount"
+                text: qsTr("Объектов: %1").arg(trashModel.count)
+                color: Theme.mOnSurfaceVariant
+            }
+        }
+    }
+
+    contentItem: ColumnLayout {
+        spacing: Theme.spaceM
+        anchors.leftMargin: Theme.space2XL
+        anchors.rightMargin: Theme.space2XL
+
+        Label {
+            Layout.fillWidth: true
+            visible: trashModel.error.length > 0
+            text: trashModel.error
+            color: Theme.error
+            wrapMode: Text.WrapAnywhere
+            maximumLineCount: 3
+            elide: Text.ElideRight
+        }
+        Label {
+            Layout.fillWidth: true
+            visible: panel.problems.length > 0
+            text: qsTr("Не удалось прочитать %1 записей: они показаны ниже без восстановления.").arg(panel.problems.length)
+            color: Theme.mOnSurfaceVariant
+            wrapMode: Text.Wrap
+        }
+
+        BusyIndicator {
+            Layout.alignment: Qt.AlignHCenter
+            running: trashModel.busy
+            visible: trashModel.busy
+        }
+
+        ScrollView {
+            id: listScroll
+            objectName: "trashPanelScroll"
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            clip: true
+            ScrollBar.vertical.policy: ScrollBar.AsNeeded
+
+            ListView {
+                id: entryList
+                objectName: "trashPanelList"
+                model: panel.entries
+                spacing: Theme.spaceXS
+                boundsBehavior: Flickable.StopAtBounds
+
+                delegate: Rectangle {
+                    id: row
+                    required property var modelData
+                    width: entryList.width
+                    height: 64
+                    radius: Theme.radiusMedium
+                    color: rowHover.hovered ? Theme.surfaceContainer : "transparent"
+
+                    HoverHandler { id: rowHover }
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: Theme.spaceL
+                        anchors.rightMargin: Theme.spaceS
+                        spacing: Theme.spaceM
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 2
+                            Label {
+                                text: row.modelData.name
+                                color: Theme.mOnSurface
+                                elide: Text.ElideMiddle
+                                Layout.fillWidth: true
+                                font.family: Theme.fontFamily
+                            }
+                            Label {
+                                text: row.modelData.original
+                                color: Theme.mOnSurfaceVariant
+                                elide: Text.ElideMiddle
+                                Layout.fillWidth: true
+                                font.pixelSize: Theme.fontSmall
+                            }
+                            Label {
+                                visible: row.modelData.conflict === true
+                                text: qsTr("Исходный путь занят — восстановление предложит новое имя")
+                                color: Theme.tertiary
+                                wrapMode: Text.Wrap
+                                Layout.fillWidth: true
+                                font.pixelSize: Theme.fontSmall
+                            }
+                        }
+                        ToolbarButton {
+                            objectName: "trashRestore-" + row.index
+                            text: qsTr("Восстановить")
+                            compact: true
+                            enabled: !trashModel.busy
+                            onClicked: {
+                                if (row.modelData.conflict === true) {
+                                    panel.pendingName = row.modelData.name
+                                    panel.pendingOriginal = row.modelData.original
+                                    conflictDialog.open()
+                                } else {
+                                    trashModel.restore(row.modelData.name, "")
+                                }
+                            }
+                        }
+                        ToolbarButton {
+                            objectName: "trashPurge-" + row.index
+                            text: qsTr("Удалить")
+                            compact: true
+                            enabled: !trashModel.busy
+                            onClicked: trashModel.purge(row.modelData.name)
+                        }
+                    }
+                }
+            }
+        }
+
+        Label {
+            Layout.fillWidth: true
+            visible: panel.entries.length === 0 && !trashModel.busy
+            text: qsTr("Корзина пуста.")
+            color: Theme.mOnSurfaceVariant
+            horizontalAlignment: Text.AlignHCenter
+        }
+    }
+
+    // Destructive action separated from the safe ones and confirmed explicitly.
+    footer: Item {
+        implicitHeight: 88
+        RowLayout {
+            anchors.fill: parent
+            anchors.margins: Theme.space2XL
+            anchors.topMargin: Theme.spaceM
+            spacing: Theme.spaceM
+            Label {
+                Layout.fillWidth: true
+                text: trashModel.location()
+                color: Theme.mOnSurfaceVariant
+                elide: Text.ElideMiddle
+                font.pixelSize: Theme.fontSmall
+            }
+            ToolbarButton {
+                objectName: "trashEmptyButton"
+                text: panel.confirmingEmpty ? qsTr("Очистить корзину безвозвратно") : qsTr("Очистить корзину…")
+                enabled: trashModel.count > 0 && !trashModel.busy
+                onClicked: panel.confirmingEmpty = !panel.confirmingEmpty
+            }
+            ToolbarButton {
+                id: closeButton
+                objectName: "trashPanelClose"
+                text: qsTr("Закрыть")
+                onClicked: panel.close()
+            }
+        }
+    }
+
+    // Second step of emptying: the button above only arms the action.
+    Dialog {
+        id: confirmEmpty
+        objectName: "trashEmptyConfirm"
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        modal: true
+        width: Math.min(420, parent ? parent.width - 32 : 420)
+        padding: Theme.space2XL
+        standardButtons: Dialog.NoButton
+        background: Rectangle { color: Theme.surfaceContainerHighest; radius: Theme.blobLargeRadius }
+        contentItem: ColumnLayout {
+            spacing: Theme.spaceM
+            Label {
+                Layout.fillWidth: true
+                text: qsTr("Удалить все объекты из корзины навсегда? Восстановить их будет нельзя.")
+                color: Theme.mOnSurface
+                wrapMode: Text.Wrap
+                font.family: Theme.fontFamily
+            }
+            RowLayout {
+                Layout.alignment: Qt.AlignRight
+                spacing: Theme.spaceS
+                ToolbarButton { text: qsTr("Отмена"); onClicked: confirmEmpty.close() }
+                ToolbarButton {
+                    objectName: "trashEmptyConfirmButton"
+                    text: qsTr("Очистить")
+                    onClicked: { confirmEmpty.close(); panel.confirmingEmpty = false; trashModel.emptyAll() }
+                }
+            }
+        }
+        enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Motion.popupEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.popupEffectsCurve } }
+        exit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Motion.popupEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.popupEffectsCurve } }
+    }
+
+    // Occupied original path: offer an alternative name, never rename silently.
+    Dialog {
+        id: conflictDialog
+        objectName: "trashRestoreConflict"
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        modal: true
+        width: Math.min(480, parent ? parent.width - 32 : 480)
+        padding: Theme.space2XL
+        standardButtons: Dialog.NoButton
+        background: Rectangle { color: Theme.surfaceContainerHighest; radius: Theme.blobLargeRadius }
+        contentItem: ColumnLayout {
+            spacing: Theme.spaceM
+            Label {
+                Layout.fillWidth: true
+                text: qsTr("«%1» уже существует. Восстановить под другим именем?").arg(panel.pendingOriginal)
+                color: Theme.mOnSurface
+                wrapMode: Text.WrapAnywhere
+                font.family: Theme.fontFamily
+            }
+            RowLayout {
+                Layout.alignment: Qt.AlignRight
+                spacing: Theme.spaceS
+                ToolbarButton { text: qsTr("Отмена"); onClicked: conflictDialog.close() }
+                ToolbarButton {
+                    objectName: "trashRestoreAlternative"
+                    text: qsTr("Под новым именем")
+                    onClicked: {
+                        conflictDialog.close()
+                        trashModel.restoreWithAlternative(panel.pendingName)
+                    }
+                }
+            }
+        }
+        enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Motion.popupEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.popupEffectsCurve } }
+        exit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Motion.popupEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.popupEffectsCurve } }
+    }
+
+    enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Motion.popupEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.popupEffectsCurve } }
+    exit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Motion.popupEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.popupEffectsCurve } }
+}

@@ -1,0 +1,260 @@
+//! Trash panel controller: lists the freedesktop trash, restores and empties it.
+//!
+//! All filesystem work happens on the Rust runtime's blocking pool; the Qt thread only
+//! receives finished JSON snapshots. Restoring never silently renames: when the recorded
+//! original path is occupied the entry is reported with `conflict` set and the user has
+//! to pick an alternative name (REQ-OPS-065).
+use cxx_qt::Threading;
+use cxx_qt_lib::QString;
+use hics_fm_backend_local::trash;
+use std::path::{Path, PathBuf};
+use std::pin::Pin;
+
+#[cxx_qt::bridge(namespace = "hics")]
+mod qobject {
+    #[namespace = ""]
+    unsafe extern "C++" {
+        include!("cxx-qt-lib/qstring.h");
+        type QString = cxx_qt_lib::QString;
+    }
+    extern "RustQt" {
+        /// Controller for the trash panel.
+        #[qobject]
+        #[qml_element]
+        /// JSON array of `{name, original, date, conflict}` entries.
+        #[qproperty(QString, entries)]
+        /// JSON array of human-readable problems found while reading the trash.
+        #[qproperty(QString, problems)]
+        #[qproperty(QString, error)]
+        #[qproperty(bool, busy)]
+        /// True while at least one entry exists; the empty-trash action stays visible but
+        /// must be confirmed by the caller.
+        #[qproperty(i32, count)]
+        type TrashModel = super::TrashModelRust;
+        /// Re-read the trash.
+        #[qinvokable]
+        fn refresh(self: Pin<&mut TrashModel>);
+        /// Restore one entry to its recorded path, or to `alternative` when that is occupied.
+        #[qinvokable]
+        fn restore(self: Pin<&mut TrashModel>, name: &QString, alternative: &QString);
+        /// Permanently remove one entry (explicit confirmation lives in the UI).
+        #[qinvokable]
+        fn purge(self: Pin<&mut TrashModel>, name: &QString);
+        /// Permanently remove every entry.
+        #[qinvokable]
+        fn empty_all(self: Pin<&mut TrashModel>);
+        /// Restore one entry under a fresh alternative name (occupied original).
+        #[qinvokable]
+        fn restore_with_alternative(self: Pin<&mut TrashModel>, name: &QString);
+        /// Absolute path of the home trash directory.
+        #[qinvokable]
+        fn location(self: &TrashModel) -> QString;
+    }
+    impl cxx_qt::Threading for TrashModel {}
+}
+
+/// Rust state behind the QML object.
+#[derive(Default)]
+pub struct TrashModelRust {
+    entries: QString,
+    problems: QString,
+    error: QString,
+    busy: bool,
+    count: i32,
+}
+
+/// One trash entry serialised for QML.
+fn entry_json(entry: &trash::TrashEntry) -> serde_json::Value {
+    let display = entry.original.to_string_lossy().into_owned();
+    serde_json::json!({
+        "name": entry.name.to_string_lossy(),
+        "original": display,
+        // `conflict` tells the UI the recorded path is taken, so restore must ask.
+        "conflict": entry.original.exists(),
+        "date": entry.deletion_date,
+    })
+}
+
+fn read_trash() -> Result<(serde_json::Value, serde_json::Value), String> {
+    let Some(root) = trash::home_trash() else {
+        return Err("Не удалось определить домашнюю корзину (нет XDG_DATA_HOME и HOME).".to_owned());
+    };
+    let location = trash::TrashLocation { root, mount_scoped: false };
+    let (entries, problems) = trash::list(&location).map_err(|error| error.to_string())?;
+    let rows: Vec<_> = entries.iter().map(entry_json).collect();
+    Ok((serde_json::Value::Array(rows), serde_json::json!(problems)))
+}
+
+/// Find one entry by its object name in the home trash.
+fn find_entry(name: &str) -> Result<trash::TrashEntry, String> {
+    let root = trash::home_trash().ok_or_else(|| "Домашняя корзина недоступна".to_owned())?;
+    let location = trash::TrashLocation { root, mount_scoped: false };
+    let (entries, _) = trash::list(&location).map_err(|error| error.to_string())?;
+    entries
+        .into_iter()
+        .find(|entry| entry.name.to_string_lossy() == name)
+        .ok_or_else(|| format!("Запись «{name}» больше не находится в корзине."))
+}
+
+/// Alternative path next to the original: `name (restored).ext`, then numbered.
+fn alternative_path(original: &Path) -> PathBuf {
+    let parent = original.parent().unwrap_or(Path::new("/"));
+    let stem = original.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+    let extension = original.extension().map(|value| value.to_string_lossy().into_owned());
+    for counter in 1..=100 {
+        let suffix = if counter == 1 { " (restored)".to_owned() } else { format!(" (restored {counter})") };
+        let candidate = match &extension {
+            Some(extension) => parent.join(format!("{stem}{suffix}.{extension}")),
+            None => parent.join(format!("{stem}{suffix}")),
+        };
+        if candidate.symlink_metadata().is_err() {
+            return candidate;
+        }
+    }
+    original.to_path_buf()
+}
+
+impl qobject::TrashModel {
+    /// Run one job on the blocking pool, then reload the snapshot.
+    fn run_job<F>(mut self: Pin<&mut Self>, job: F)
+    where
+        F: FnOnce() -> Result<(), String> + Send + 'static,
+    {
+        if *self.busy() {
+            return;
+        }
+        let Some(runtime) = crate::RUNTIME.get() else {
+            return;
+        };
+        self.as_mut().set_error(QString::default());
+        self.as_mut().set_busy(true);
+        let qt = self.qt_thread();
+        runtime.spawn(async move {
+            let outcome = tokio::task::spawn_blocking(job)
+                .await
+                .map_err(|error| error.to_string())
+                .and_then(|result| result);
+            let snapshot = tokio::task::spawn_blocking(read_trash)
+                .await
+                .map_err(|error| error.to_string())
+                .and_then(|result| result);
+            let _ = qt.queue(move |mut model: Pin<&mut qobject::TrashModel>| {
+                match (outcome, snapshot) {
+                    (Ok(()), Ok((entries, problems))) => {
+                        model.as_mut().set_entries(QString::from(&entries.to_string()));
+                        model.as_mut().set_problems(QString::from(&problems.to_string()));
+                        model.as_mut().set_count(entries.as_array().map_or(0, |rows| {
+                            i32::try_from(rows.len()).unwrap_or(i32::MAX)
+                        }));
+                    },
+                    (Err(message), snapshot) => {
+                        model.as_mut().set_error(QString::from(&message));
+                        if let Ok((entries, problems)) = snapshot {
+                            model.as_mut().set_entries(QString::from(&entries.to_string()));
+                            model.as_mut().set_problems(QString::from(&problems.to_string()));
+                            model.as_mut().set_count(entries.as_array().map_or(0, |rows| {
+                                i32::try_from(rows.len()).unwrap_or(i32::MAX)
+                            }));
+                        }
+                    },
+                    (Ok(()), Err(message)) => model.as_mut().set_error(QString::from(&message)),
+                }
+                model.as_mut().set_busy(false);
+            });
+        });
+    }
+
+    /// Re-read the trash without changing it.
+    pub fn refresh(self: Pin<&mut Self>) {
+        self.run_job(|| Ok(()));
+    }
+
+    /// Restore one entry. An empty `alternative` means "use the recorded path".
+    pub fn restore(self: Pin<&mut Self>, name: &QString, alternative: &QString) {
+        let name = name.to_string();
+        let alternative = alternative.to_string();
+        self.run_job(move || {
+            let entry = find_entry(&name)?;
+            let destination =
+                if alternative.is_empty() { entry.original.clone() } else { PathBuf::from(&alternative) };
+            if !destination.is_absolute() {
+                return Err("Путь восстановления должен быть абсолютным.".to_owned());
+            }
+            if destination.symlink_metadata().is_ok() {
+                return Err(format!("Путь «{}» уже занят.", destination.display()));
+            }
+            trash::restore(&entry, &destination).map_err(|error| error.to_string())
+        });
+    }
+
+    /// Permanently delete one entry.
+    pub fn purge(self: Pin<&mut Self>, name: &QString) {
+        let name = name.to_string();
+        self.run_job(move || {
+            find_entry(&name).and_then(|entry| trash::purge(&entry).map_err(|error| error.to_string()))
+        });
+    }
+
+    /// Permanently delete everything in the home trash.
+    pub fn empty_all(self: Pin<&mut Self>) {
+        self.run_job(|| {
+            let root = trash::home_trash().ok_or_else(|| "Домашняя корзина недоступна".to_owned())?;
+            let location = trash::TrashLocation { root, mount_scoped: false };
+            let (entries, _) = trash::list(&location).map_err(|error| error.to_string())?;
+            let mut failures = Vec::new();
+            for entry in &entries {
+                if let Err(error) = trash::purge(entry) {
+                    failures.push(format!("{}: {error}", entry.original.display()));
+                }
+            }
+            if failures.is_empty() { Ok(()) } else { Err(failures.join("\n")) }
+        });
+    }
+
+    /// Absolute path of the home trash directory (for "open trash folder").
+    pub fn location(&self) -> QString {
+        trash::home_trash()
+            .map(|path| QString::from(&path.to_string_lossy().into_owned()))
+            .unwrap_or_default()
+    }
+
+    /// Restore one entry under a name that does not collide.
+    pub fn restore_with_alternative(self: Pin<&mut Self>, name: &QString) {
+        let name = name.to_string();
+        self.run_job(move || {
+            let entry = find_entry(&name)?;
+            let destination = alternative_path(&entry.original);
+            trash::restore(&entry, &destination).map_err(|error| error.to_string())
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::alternative_path;
+    use std::path::Path;
+
+    #[test]
+    fn alternative_keeps_extension_and_avoids_taken_names() {
+        let dir = std::env::temp_dir().join(format!("dpfm-alt-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let original = dir.join("report.txt");
+        let first = alternative_path(&original);
+        assert_eq!(first, dir.join("report (restored).txt"));
+        if std::fs::write(&first, b"x").is_err() {
+            return;
+        }
+        let second = alternative_path(&original);
+        assert_eq!(second, dir.join("report (restored 2).txt"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn alternative_for_name_without_extension() {
+        let dir = std::env::temp_dir().join(format!("dpfm-alt2-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let original: &Path = &dir.join("README");
+        assert_eq!(alternative_path(original), dir.join("README (restored)"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

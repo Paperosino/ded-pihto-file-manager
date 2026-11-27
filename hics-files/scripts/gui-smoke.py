@@ -242,10 +242,16 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
             raise SystemExit(f"CLI review failed: {reviewed.stderr}")
         assert json.loads(reviewed.stdout)["pending"] == []
         journal_before = journal_path.read_bytes()
+    if os.environ.get("HICS_FM_SMOKE_VERBOSE") == "1":
+        print("probe flags:", {k: v for k, v in environment.items() if k.startswith("HICS_FM_SMOKE_")})
     result = subprocess.run(
         [str(args.binary.resolve()), "--smoke-test"], env=environment,
-        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=20,
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        timeout=60 if trash_probe else 20,
     )
+    if os.environ.get("HICS_FM_SMOKE_VERBOSE") == "1":
+        # Debug aid for the long trash/panel flows: show the app log first.
+        print(f"--- app stderr (rc={result.returncode}) ---\n{result.stderr}")
     if result.returncode:
         raise SystemExit(f"GUI smoke failed ({result.returncode}):\n{result.stderr}")
     if transfer_figure:

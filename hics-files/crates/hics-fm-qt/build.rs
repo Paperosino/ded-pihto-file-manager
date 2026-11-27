@@ -92,6 +92,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 "src/properties.rs",
                 "src/activation.rs",
                 "src/recovery.rs",
+                "src/trash_model.rs",
                 "src/copy_job.rs",
             ],
             qml_files: &[] as &[&str],

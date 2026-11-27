@@ -7,6 +7,7 @@ mod model;
 mod operations;
 mod properties;
 mod recovery;
+mod trash_model;
 mod report_pages;
 mod report_store;
 pub mod search_text;
