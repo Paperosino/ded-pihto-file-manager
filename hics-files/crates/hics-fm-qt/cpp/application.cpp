@@ -993,6 +993,69 @@ void SmokeProbe::check() {
         }
         return;
     }
+    // Menu membrane review: open the real context menu, let the M03 transition settle
+    // and capture the plate. Reports whether the blob membrane painted its shapes.
+    if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_MENU_SHOT") == 1 && m_menuShotStage < 3) {
+        auto* view = root->findChild<QQuickItem*>("folderView");
+        auto* folder = root->findChild<QObject*>("folderModel");
+        auto* menu = root->findChild<QObject*>("fileContextMenu");
+        auto* window = qobject_cast<QQuickWindow*>(root);
+        if (!view || !folder || !menu || !window) { QCoreApplication::exit(450); return; }
+        if (m_menuShotStage == 0) {
+            // The real probe drives the menu through the FileView popup hook; the smoke
+            // context menu is the same HicsMenu instance.
+            if (folder->property("busy").toBool()) return;
+            QMetaObject::invokeMethod(folder, "selectRow", Q_ARG(int, 0), Q_ARG(int, 0));
+            const auto rowHeight = view->property("rowHeight").toInt();
+            const auto position = view->mapToScene(QPointF(120, rowHeight / 2.0));
+            QMouseEvent press(QEvent::MouseButtonPress, position, position, Qt::RightButton, Qt::RightButton, Qt::NoModifier);
+            QMouseEvent release(QEvent::MouseButtonRelease, position, position, Qt::RightButton, Qt::NoButton, Qt::NoModifier);
+            QCoreApplication::sendEvent(window, &press);
+            QCoreApplication::sendEvent(window, &release);
+            if (!menu->property("visible").toBool()) {
+                QKeyEvent menuKey(QEvent::KeyPress, Qt::Key_Menu, Qt::NoModifier);
+                QCoreApplication::sendEvent(window, &menuKey);
+            }
+            m_menuShotStage = 1;
+            m_menuRetries = 0;
+            QTimer::singleShot(400, this, &SmokeProbe::check);
+            return;
+        }
+        if (m_menuShotStage == 1) {
+            if (!root->property("fontsReady").toBool()) return;
+            if (!menu->property("visible").toBool()) {
+                // Retry a few frames: the window may still be polishing its first frame.
+                if (m_menuRetries++ < 40) { QTimer::singleShot(50, this, &SmokeProbe::check); return; }
+                qWarning() << "menu shot: menu did not open";
+                QCoreApplication::exit(451); return;
+            }
+            // The popup lives in the window overlay; capture the whole window so the
+            // resulting frame shows the menu in its real place.
+            m_menuGrab = window->contentItem()->grabToImage();
+            if (!m_menuGrab) { QCoreApplication::exit(453); return; }
+            connect(m_menuGrab.data(), &QQuickItemGrabResult::ready, this, [this, window] {
+                const QImage image = m_menuGrab->image().convertToFormat(QImage::Format_ARGB32);
+                m_menuGrab.clear();
+                if (image.isNull() || !image.save(m_output)) { QCoreApplication::exit(454); return; }
+                // The plate fills the menu: sample the middle and the rounded corner.
+                const int cx = image.width() / 2;
+                const int cy = image.height() / 2;
+                int sum = 0;
+                for (int x = cx - 8; x <= cx + 8; ++x) {
+                    const QRgb pixel = image.pixel(x, cy);
+                    sum += qMax(qRed(pixel), qMax(qGreen(pixel), qBlue(pixel)));
+                }
+                std::fprintf(stderr, "menu plate %dx%d centre=%d\n", image.width(), image.height(), sum / 17);
+                m_menuShotStage = 2;
+                m_grab = window->contentItem()->grabToImage();
+                if (!m_grab) { QCoreApplication::exit(455); return; }
+                connect(m_grab.data(), &QQuickItemGrabResult::ready, this, &SmokeProbe::check);
+                return;
+            });
+            return;
+        }
+        return;
+    }
     if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RECOVERY") == 1 && m_recoveryStage < 6) {
         auto* dialog = root->findChild<QObject*>("recoveryDialog");
         auto* recovery = root->findChild<QObject*>("recoveryModel");

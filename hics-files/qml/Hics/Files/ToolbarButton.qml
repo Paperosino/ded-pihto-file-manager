@@ -40,11 +40,13 @@ Button {
             color: Theme.mOnSurface
             opacity: !control.enabled ? 0 : control.down ? 0.1 : control.hovered ? 0.08 : 0
             Behavior on opacity {
-                NumberAnimation { duration: Theme.fastEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.fastEffectsCurve }
+                enabled: Motion.effectsEnabled
+                NumberAnimation { duration: Motion.hoverDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.hoverCurve }
             }
         }
         Behavior on radius {
-            NumberAnimation { duration: Theme.effectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.effectsCurve }
+            enabled: Motion.effectsEnabled
+            NumberAnimation { duration: Motion.pressDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.pressCurve }
         }
     }
 }

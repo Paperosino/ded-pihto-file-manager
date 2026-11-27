@@ -16,7 +16,9 @@
 <file alias="CopyDialog.qml">../../qml/Hics/Files/CopyDialog.qml</file>
 <file alias="CopyReportDialog.qml">../../qml/Hics/Files/CopyReportDialog.qml</file>
 <file alias="HicsBlob.qml">../../qml/Hics/Files/HicsBlob.qml</file>
+<file alias="Motion.qml">../../qml/Hics/Files/Motion.qml</file>
 <file alias="BlobPopup.qml">../../qml/Hics/Files/BlobPopup.qml</file>
+<file alias="HicsMenu.qml">../../qml/Hics/Files/HicsMenu.qml</file>
 <file alias="BlobMembraneFixture.qml">../../qml/Hics/Files/BlobMembraneFixture.qml</file>
 <file alias="blob/dpfm_blob.vert.qsb">dpfm_blob.vert.qsb</file>
 <file alias="blob/dpfm_blob.frag.qsb">dpfm_blob.frag.qsb</file>

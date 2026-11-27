@@ -188,7 +188,7 @@ ApplicationWindow {
                     symbol: "select_all"
                     compact: true
                     onClicked: selectionMenu.popup()
-                    Menu {
+                    HicsMenu {
                         id: selectionMenu
                         objectName: "selectionMenu"
                         palette.window: Theme.surfaceContainerHigh
@@ -197,8 +197,7 @@ ApplicationWindow {
                         palette.buttonText: Theme.mOnSurface
                         palette.highlight: Theme.primaryContainer
                         palette.highlightedText: Theme.mOnSurface
-                        font.family: Theme.fontFamily
-                        background: Rectangle { color: Theme.surfaceContainerHigh; radius: Theme.radiusMedium; border.color: Theme.outlineVariant; border.width: 1 }
+                        // Chrome and M03 transitions come from HicsMenu (blob membrane).
                         MenuItem { text: qsTr("Выделить всё"); onTriggered: folder.selectAll() }
                         MenuItem { objectName: "invertSelectionAction"; text: qsTr("Инвертировать выделение"); enabled: folder.count > 0 && !folder.busy; onTriggered: folder.invertSelection() }
                         MenuItem { text: qsTr("Снять выделение"); onTriggered: folder.clearSelection() }
@@ -209,7 +208,7 @@ ApplicationWindow {
                     symbol: view.icons ? "grid_view" : "view_list"
                     compact: true
                     onClicked: viewMenu.popup()
-                    Menu {
+                    HicsMenu {
                         id: viewMenu
                         palette.window: Theme.surfaceContainerHigh
                         palette.windowText: Theme.mOnSurface
@@ -217,7 +216,7 @@ ApplicationWindow {
                         palette.highlight: Theme.primaryContainer
                         palette.highlightedText: Theme.mOnSurface
                         font.family: Theme.fontFamily
-                        background: Rectangle { color: Theme.surfaceContainerHigh; radius: Theme.radiusMedium; border.color: Theme.outlineVariant; border.width: 1 }
+                        // Chrome and M03 transitions come from HicsMenu (blob membrane).
                         MenuItem { text: qsTr("Значки"); checkable: true; checked: view.icons; onTriggered: view.setIcons(true) }
                         MenuItem { text: qsTr("Список"); checkable: true; checked: !view.icons; onTriggered: view.setIcons(false) }
                         MenuSeparator {}
@@ -240,7 +239,7 @@ ApplicationWindow {
                     compact: true
                     enabled: !folder.busy
                     onClicked: sortMenu.popup()
-                    Menu {
+                    HicsMenu {
                         id: sortMenu
                         enabled: !folder.refreshing
                         palette.window: Theme.surfaceContainerHigh
@@ -249,7 +248,7 @@ ApplicationWindow {
                         palette.highlight: Theme.primaryContainer
                         palette.highlightedText: Theme.mOnSurface
                         font.family: Theme.fontFamily
-                        background: Rectangle { color: Theme.surfaceContainerHigh; radius: Theme.radiusMedium; border.color: Theme.outlineVariant; border.width: 1 }
+                        // Chrome and M03 transitions come from HicsMenu (blob membrane).
                         MenuItem {
                             text: folder.sortDescending ? qsTr("По возрастанию") : qsTr("По убыванию")
                             onTriggered: { view.forceActiveFocus(); folder.toggleSort() }
@@ -286,7 +285,7 @@ ApplicationWindow {
                         palette.highlight: Theme.primaryContainer
                         palette.highlightedText: Theme.mOnSurface
                         font.family: Theme.fontFamily
-                        background: Rectangle { color: Theme.surfaceContainerHigh; radius: Theme.radiusMedium; border.color: Theme.outlineVariant; border.width: 1 }
+                        // Chrome and M03 transitions come from HicsMenu (blob membrane).
                         MenuItem { text: qsTr("Открыть"); onTriggered: window.activateRow(view.currentIndex, false) }
                         MenuItem { text: qsTr("Открыть с…"); onTriggered: window.activateRow(view.currentIndex, true) }
                     }

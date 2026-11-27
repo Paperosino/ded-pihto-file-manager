@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
+import Hics.Files 1.0
 FocusScope {
     id: root
     required property var directoryModel
@@ -164,7 +165,7 @@ FocusScope {
         contextMenu.targetIdentity = directoryModel.rowIdentity(row)
         contextMenu.popup(x, y)
     }
-    Menu {
+    HicsMenu {
         id: contextMenu
         objectName: "fileContextMenu"
         property string targetIdentity: ""
@@ -180,9 +181,7 @@ FocusScope {
         palette.highlight: Theme.primaryContainer
         palette.highlightedText: Theme.mOnSurface
         font.family: Theme.fontFamily
-        enter: null
-        exit: null
-        background: Rectangle { color: Theme.surfaceContainerHigh; radius: Theme.radiusMedium; border.color: Theme.outlineVariant; border.width: 1 }
+        // Chrome (membrane plate, fillet, M03 transitions) comes from HicsMenu.
         onClosed: if (!root.newFolderEditing && !root.externalModalOpen) root.forceActiveFocus()
         MenuItem { text: qsTr("Переименовать"); enabled: contextMenu.singleTarget && !root.directoryModel.creatingDirectory; onTriggered: root.beginRename() }
         MenuItem { text: qsTr("Создать папку"); enabled: !root.directoryModel.busy && !root.directoryModel.creatingDirectory; onTriggered: root.beginNewFolder() }

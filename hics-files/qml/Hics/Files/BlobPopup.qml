@@ -54,17 +54,17 @@ Popup {
                 property: "scale"
                 from: Theme.reducedMotion ? 1.0 : 0.92
                 to: 1.0
-                duration: Theme.fastSpatialDuration
+                duration: Motion.popupSpatialDuration
                 easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.fastSpatialCurve
+                easing.bezierCurve: Motion.popupSpatialCurve
             }
             NumberAnimation {
                 property: "opacity"
                 from: Theme.reducedMotion ? 1.0 : 0.0
                 to: 1.0
-                duration: Theme.fastEffectsDuration
+                duration: Motion.popupEffectsDuration
                 easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.fastEffectsCurve
+                easing.bezierCurve: Motion.popupEffectsCurve
             }
         }
     }
@@ -73,9 +73,9 @@ Popup {
             property: "opacity"
             from: 1.0
             to: 0.0
-            duration: Theme.fastEffectsDuration
+            duration: Motion.popupEffectsDuration
             easing.type: Easing.BezierSpline
-            easing.bezierCurve: Theme.fastEffectsCurve
+            easing.bezierCurve: Motion.popupEffectsCurve
         }
     }
 

@@ -61,8 +61,8 @@ Rectangle {
         text: qsTr("Особое имя показано без управляющих символов. Точные байты доступны в URI и свойствах: %1").arg(row.entryUri)
         contentItem: Label { text: nameTip.text; textFormat: Text.PlainText; wrapMode: Text.WrapAnywhere; maximumLineCount: 8; elide: Text.ElideRight; color: Theme.mOnSurface; font.family: Theme.fontFamily }
         background: Rectangle { color: Theme.surfaceContainerHighest; radius: Theme.radiusSmall; border.color: Theme.outlineVariant; border.width: 1 }
-        enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.fastEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.fastEffectsCurve } }
-        exit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Theme.fastEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.fastEffectsCurve } }
+        enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Motion.popupEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.popupEffectsCurve } }
+        exit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Motion.popupEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.popupEffectsCurve } }
     }
     Accessible.description: qsTr("Точный URI: %1").arg(entryUri)
     HoverHandler { id: pointer }

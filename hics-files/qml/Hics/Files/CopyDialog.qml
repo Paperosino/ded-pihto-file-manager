@@ -245,8 +245,8 @@ Dialog {
                     text: qsTr("Оценка относится к подготовке данных текущего файла, включая разреженные участки. Проверка, сохранение метаданных и фиксация результата могут занять дополнительное время.")
                     contentItem: Label { text: estimateTip.text; textFormat: Text.PlainText; wrapMode: Text.Wrap; color: Theme.mOnSurface; font.family: Theme.fontFamily }
                     background: Rectangle { color: Theme.surfaceContainerHighest; radius: Theme.radiusSmall; border.color: Theme.outlineVariant; border.width: 1 }
-                    enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.fastEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.fastEffectsCurve } }
-                    exit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Theme.fastEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.fastEffectsCurve } }
+                    enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Motion.popupEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.popupEffectsCurve } }
+                    exit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Motion.popupEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.popupEffectsCurve } }
                 }
             }
             Label { Layout.fillWidth: true; visible: job.busy && dialog.report.current.length > 0; text: dialog.report.current; textFormat: Text.PlainText; elide: Text.ElideMiddle; color: Theme.mOnSurfaceVariant }
@@ -289,6 +289,6 @@ Dialog {
             ToolbarButton { objectName: "copyCancel"; Layout.fillWidth: true; text: job.busy ? qsTr("Отменить") : qsTr("Закрыть"); enabled: !job.busy || !dialog.cancelling; onClicked: { if (job.busy) { dialog.cancelling = true; job.cancel() } else dialog.close() } }
         }
     }
-    enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.fastEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.fastEffectsCurve } }
-    exit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Theme.fastEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.fastEffectsCurve } }
+    enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Motion.popupEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.popupEffectsCurve } }
+    exit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Motion.popupEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.popupEffectsCurve } }
 }

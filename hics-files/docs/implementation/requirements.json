@@ -6599,7 +6599,8 @@
     "qml/Hics/Files/HicsFileManager.qml: ID cursor capture/restore and sorting UI",
     "2026-11-27: EntrySort adds Size/Modified ordering with optional keys and nanosecond Timestamp; model sortBy loads missing metadata asynchronously before existing ID permutation",
     "2026-11-27: hics-fm-vfs stat_batch provides completion-driven bounded fallback scheduling; model metadata enrichment chunks at 1024 and eight concurrent requests",
-    "2026-11-27: optional directories-first policy shared by initial listing, hidden projection and worker sort; selection/cursor preserved when changing grouping"
+    "2026-11-27: optional directories-first policy shared by initial listing, hidden projection and worker sort; selection/cursor preserved when changing grouping",
+    "Motion singleton (qml/Hics/Files/Motion.qml) implements HICS passports M01-M12; scripts/check-motion.py rejects animations that bypass them; HicsMenu applies the blob membrane to the file context menu and toolbar menus."
    ],
    "verification_evidence": [
     "HICS_FM_SMOKE_SORT=1 combined GUI: ascending/descending cursor+ID+selection, Qt persistent index, modelReset=0, hidden sorting, mouse cancel and cancel/navigation PASS 2026-11-27",
@@ -6622,7 +6623,8 @@
     "qml/Hics/Files/HicsFileManager.qml: ID cursor capture/restore and sorting UI",
     "2026-11-27: EntrySort adds Size/Modified ordering with optional keys and nanosecond Timestamp; model sortBy loads missing metadata asynchronously before existing ID permutation",
     "2026-11-27: hics-fm-vfs stat_batch provides completion-driven bounded fallback scheduling; model metadata enrichment chunks at 1024 and eight concurrent requests",
-    "2026-11-27: optional directories-first policy shared by initial listing, hidden projection and worker sort; selection/cursor preserved when changing grouping"
+    "2026-11-27: optional directories-first policy shared by initial listing, hidden projection and worker sort; selection/cursor preserved when changing grouping",
+    "Motion singleton (qml/Hics/Files/Motion.qml) implements HICS passports M01-M12; scripts/check-motion.py rejects animations that bypass them; HicsMenu applies the blob membrane to the file context menu and toolbar menus."
    ],
    "verification_evidence": [
     "HICS_FM_SMOKE_SORT=1 combined GUI: ascending/descending cursor+ID+selection, Qt persistent index, modelReset=0, hidden sorting, mouse cancel and cancel/navigation PASS 2026-11-27",
@@ -6642,7 +6644,8 @@
     "2026-11-27: Same-directory refresh reconciles raw names and available physical identity into monotonic EntryIds; selection retains surviving IDs, known replacements lose selection. See docs/implementation/REFRESH.md.",
     "2026-11-27: committed mkdir/rename use incremental refresh; result selection waits for a read generation started after commit. Older read cannot consume pending result. Known unrelated EntryIds persist.",
     "Polling/native-loss fallback use existing reconciliation; real poll list/grid probes retain surviving selection and invalidate known replaced source.",
-    "2026-11-27: unique complete physical rename observations retain ID; cache payload updates after Rust projection commit preserve row identity/selected state. Immutable rename target is invalidated when the observed raw source name changes; context menu resolves the new row after refresh."
+    "2026-11-27: unique complete physical rename observations retain ID; cache payload updates after Rust projection commit preserve row identity/selected state. Immutable rename target is invalidated when the observed raw source name changes; context menu resolves the new row after refresh.",
+    "Motion singleton (qml/Hics/Files/Motion.qml) implements HICS passports M01-M12; scripts/check-motion.py rejects animations that bypass them; HicsMenu applies the blob membrane to the file context menu and toolbar menus."
    ],
    "verification_evidence": [
     "127 workspace tests; refresh GUI list/grid × normal/narrow PASS, persistent index/selection/pixel anchor/draft preservation, controlled replacement, read failure/recovery and owned-copy refresh; software/offscreen acceptance.",

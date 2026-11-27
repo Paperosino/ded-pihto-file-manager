@@ -1,4 +1,5 @@
 singleton Theme 1.0 Theme.qml
+singleton Motion 1.0 Motion.qml
 ToolbarButton 1.0 ToolbarButton.qml
 MaterialIcon 1.0 MaterialIcon.qml
 PropertyField 1.0 PropertyField.qml
@@ -13,4 +14,5 @@ CopyDialog 1.0 CopyDialog.qml
 CopyReportDialog 1.0 CopyReportDialog.qml
 HicsBlob 1.0 HicsBlob.qml
 BlobPopup 1.0 BlobPopup.qml
+HicsMenu 1.0 HicsMenu.qml
 BlobMembraneFixture 1.0 BlobMembraneFixture.qml
