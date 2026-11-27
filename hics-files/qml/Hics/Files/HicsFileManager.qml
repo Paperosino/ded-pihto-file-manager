@@ -406,7 +406,12 @@ ApplicationWindow {
             Label { text: qsTr("Opening file…"); color: Theme.mOnSurfaceVariant; Layout.fillWidth: true }
             ToolbarButton { text: qsTr("Cancel"); onClicked: { activation.cancel(); view.forceActiveFocus() } }
         }
-        Label { objectName: "statusLabel"; Layout.fillWidth: true; textFormat: Text.PlainText; elide: Text.ElideRight; text: view.typeAheadStatus || (folder.busy ? qsTr("Reading folder…") : folder.clipboardBusy ? qsTr("Preparing clipboard…") : folder.sorting ? qsTr("Sorting…") : folder.refreshing ? qsTr("Refreshing folder…") : (folder.watchMechanism === "polling"
+        Label {
+            objectName: "statusLabel"
+            //: The status line may be elided; the pseudolocale probe asserts `truncated`
+            // is false at the default width (REQ-I18N-042).
+            readonly property bool truncated: contentWidth > width + 1
+            Layout.fillWidth: true; textFormat: Text.PlainText; elide: Text.ElideRight; text: view.typeAheadStatus || (folder.busy ? qsTr("Reading folder…") : folder.clipboardBusy ? qsTr("Preparing clipboard…") : folder.sorting ? qsTr("Sorting…") : folder.refreshing ? qsTr("Refreshing folder…") : (folder.watchMechanism === "polling"
             ? qsTr("Selected: %1 of %2 · auto-refresh by polling").arg(folder.selectedCount).arg(folder.count)
             : qsTr("Selected: %1 of %2").arg(folder.selectedCount).arg(folder.count))); color: Theme.mOnSurfaceVariant }
     }

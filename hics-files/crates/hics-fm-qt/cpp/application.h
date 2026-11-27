@@ -57,6 +57,7 @@ private:
     int m_moveStage = 0;
     bool m_movePickerSeeded = false;
     bool m_languageChecked = false;
+    int m_languageRetries = 0;
     int m_moveRetries = 0;
     int m_panelStage = 0;
     QTimer* m_panelTimer = nullptr;

@@ -101,6 +101,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         environment["HICS_FM_SMOKE_WATCH"] = "1"
     if poll_probe:
         environment["HICS_FM_WATCH_MODE"] = "poll"
+    language_probe = bool(os.environ.get("HICS_FM_SMOKE_LANGUAGE", "").strip())
     ui_language = os.environ.get("HICS_FM_UI_LANGUAGE", "").strip()
     if ui_language:
         # LANGUAGE wins over LANG for QLocale, so the probe can pin the catalog.
@@ -254,7 +255,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
     result = subprocess.run(
         [str(args.binary.resolve()), "--smoke-test"], env=environment,
         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-        timeout=60 if (trash_probe or move_probe) else 20,
+        timeout=60 if (trash_probe or move_probe or language_probe) else 20,
     )
     if os.environ.get("HICS_FM_SMOKE_VERBOSE") == "1":
         # Debug aid for the long trash/panel flows: show the app log first.

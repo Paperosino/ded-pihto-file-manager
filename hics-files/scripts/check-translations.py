@@ -121,7 +121,9 @@ def main(argv: list[str]) -> int:
     if not directory.is_dir():
         print(f"check-translations: {directory} is not a directory", file=sys.stderr)
         return 2
-    catalogs = sorted(directory.glob("*.ts"))
+    # The pseudolocale is generated, not translated: it is deliberately unequal in length
+    # and has one plural form, so the glossary and placeholder rules do not apply.
+    catalogs = sorted(path for path in directory.glob("*.ts") if "qps-ploc" not in path.name)
     if not catalogs:
         print(f"check-translations: no .ts catalogs under {directory}", file=sys.stderr)
         return 2

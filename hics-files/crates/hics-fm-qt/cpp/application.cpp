@@ -119,6 +119,17 @@ namespace {
 /// rather than a half-translated UI.
 void install_translations(QQmlApplicationEngine& engine) {
     static QTranslator translator;
+    // Pseudolocale (REQ-I18N-042/043): only an explicit probe opt-in loads it, and it is
+    // never embedded in the binary — the file is read from disk, so a release build has
+    // no way to select it.
+    const auto probeCatalog = qEnvironmentVariable("HICS_FM_PSEUDOLOCALE");
+    if (!probeCatalog.isEmpty()) {
+        if (translator.load(probeCatalog)) {
+            QCoreApplication::installTranslator(&translator);
+            return;
+        }
+        qWarning() << "pseudolocale catalog could not be loaded:" << probeCatalog;
+    }
     const auto locale = QLocale::system();
     const auto candidates = { QStringLiteral("ru"), QStringLiteral("en") };
     for (const auto& language : candidates) {
@@ -1198,10 +1209,20 @@ void SmokeProbe::check() {
         auto* status = root->findChild<QObject*>("statusLabel");
         if (!status) { QCoreApplication::exit(520); return; }
         const auto text = status->property("text").toString();
+        // Before the first listing the status line is an empty placeholder; retry rather
+        // than asserting against it.
+        if (text.isEmpty() && m_languageRetries++ < 200) {
+            QTimer::singleShot(50, this, &SmokeProbe::check);
+            return;
+        }
         // "Selected: %1 of %2" / "Выделено: %1 из %2" — a stable, always-visible string.
         const bool russian = text.contains(QStringLiteral("Выделено"));
         const bool english = text.contains(QStringLiteral("Selected"));
-        const bool wanted = expected == QLatin1String("ru") ? russian : english;
+        // The pseudolocale is asserted below on its own marker, not on Russian/English.
+        const bool wanted = expected == QLatin1String("qps-ploc")
+            ? text.contains(QStringLiteral("Ĥíĉš"))
+            : expected == QLatin1String("ru") ? russian
+                                              : english;
         if (!wanted || text.isEmpty()) {
             qWarning() << "language probe: status" << text << "for" << expected;
             QCoreApplication::exit(521);
@@ -1237,6 +1258,8 @@ void SmokeProbe::check() {
             QCoreApplication::exit(523);
             return;
         }
+        // Only Russian has three distinct forms here; the pseudolocale deliberately
+        // renders one widened form for every count.
         if (expected == QLatin1String("ru")) {
             if (one == many || one == few) {
                 qWarning() << "language probe: Russian plural forms not distinguished" << one
@@ -1275,6 +1298,23 @@ void SmokeProbe::check() {
             qWarning() << "language probe: relative time buckets not distinct";
             QCoreApplication::exit(527);
             return;
+        }
+        if (expected == QLatin1String("qps-ploc")) {
+            // Pseudolocale: the visible status must actually carry the widened text, and
+            // the label must not need to elide it at the default window size.
+            if (!text.contains(QStringLiteral("Ĥíĉš"))) {
+                qWarning() << "pseudolocale probe: catalog not active" << text;
+                QCoreApplication::exit(529);
+                return;
+            }
+            auto* statusLabel = root->findChild<QQuickItem*>("statusLabel");
+            if (statusLabel && statusLabel->property("truncated").toBool()) {
+                qWarning() << "pseudolocale probe: status line is truncated" << text;
+                QCoreApplication::exit(530);
+                return;
+            }
+            std::fprintf(stderr, "PASS: pseudolocale rendered: %s\n", qPrintable(text));
+            // Do not skip the rest of the assertions for this locale; fall through.
         }
         if (expected == QLatin1String("ru")
             && (!relJustNow.contains(QStringLiteral("олько что"))
