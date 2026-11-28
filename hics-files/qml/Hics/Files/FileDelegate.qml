@@ -18,6 +18,8 @@ Rectangle {
     /// MIME type by file name from the shared database (REQ-META-025); empty when the
     /// database does not know this name.
     required property string mime
+    /// Material Symbol for this file, chosen by MIME (REQ-META-027).
+    required property string iconSymbol
     /// Logical size in bytes; -1 when the backend reported none (directories).
     required property var size
     /// Modification time in seconds since the epoch; 0 when unknown.
@@ -43,11 +45,9 @@ Rectangle {
         // The icon teaches the same distinction the label states; a broken link must not
         // look like a document.
         MaterialIcon {
-            symbol: row.kindId === "directory" ? "folder"
-                : row.kindId === "symlink" ? "link"
-                : row.kindId === "special" ? "settings_input_component"
-                : row.kindId === "unknown" ? "help"
-                : "draft"
+            // REQ-META-027: the icon follows the MIME type, from the same table the
+            // type column uses.
+            symbol: row.iconSymbol
             color: Theme.primary
             font.pixelSize: Math.min(24, row.controller.rowHeight - 6)
         }
@@ -135,11 +135,9 @@ Rectangle {
         anchors.margins: Theme.small
         spacing: 4
         MaterialIcon {
-            symbol: row.kindId === "directory" ? "folder"
-                : row.kindId === "symlink" ? "link"
-                : row.kindId === "special" ? "settings_input_component"
-                : row.kindId === "unknown" ? "help"
-                : "draft"
+            // REQ-META-027: the icon follows the MIME type, from the same table the
+            // type column uses.
+            symbol: row.iconSymbol
             color: Theme.primary
             font.pixelSize: row.controller.iconSize
             Layout.alignment: Qt.AlignHCenter

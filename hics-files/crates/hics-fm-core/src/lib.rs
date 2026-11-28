@@ -9,6 +9,7 @@ mod keymap;
 mod md5;
 mod meta;
 mod mime;
+mod mime_icon;
 mod query;
 mod size_format;
 mod thumbnails;
@@ -32,6 +33,7 @@ pub use meta::{
 pub use mime::{
     MimeCache, matches_glob as matches_mime_glob, mime_by_name, search_paths as mime_search_paths,
 };
+pub use mime_icon::{symbol_for, symbol_for_mime};
 pub use query::{
     DEFAULT_LIMIT, Field, ParseError, ParseErrorCode, Query, TextTerm, parse as parse_query,
 };

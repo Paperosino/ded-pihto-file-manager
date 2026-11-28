@@ -27,6 +27,8 @@ mod qobject {
         /// MIME type by file name from `mime.cache` (REQ-META-025), empty when the
         /// database knows nothing about it or is unavailable.
         mime: String,
+        /// Material Symbol for the file, chosen by MIME (REQ-META-027).
+        icon: String,
         /// Bytes actually allocated on disk; -1 when the backend did not report it.
         ///
         /// Distinct from `size` for a sparse file, which can hold terabytes logically and
@@ -2361,6 +2363,7 @@ fn make_row(uri: &Uri, entry: &DirEntry) -> Result<qobject::UiRow, hics_fm_core:
     // against a right-to-left layout. The `uri` stays raw: it is the identity used for
     // every operation, and isolation characters must never reach it (REQ-I18N-028).
     let display = entry.name.display_one_line();
+    let mime = hics_fm_core::mime_by_name(&display).unwrap_or_default();
     Ok(qobject::UiRow {
         name: hics_fm_core::isolate_name(&display),
         uri: child_uri(uri, &entry.name)?.to_string(),
@@ -2377,7 +2380,15 @@ fn make_row(uri: &Uri, entry: &DirEntry) -> Result<qobject::UiRow, hics_fm_core:
             .map(|malformed| malformed.hex)
             .unwrap_or_default(),
         // REQ-META-025: the type comes from the shared database by name, with no syscall.
-        mime: hics_fm_core::mime_by_name(&display).unwrap_or_default(),
+        mime: mime.clone(),
+        // REQ-META-027: the icon follows the type, so an image never shows a document glyph.
+        icon: match entry.kind {
+            EntryKind::Directory => "folder",
+            EntryKind::Symlink => "link",
+            EntryKind::Special => "settings_input_component",
+            _ => hics_fm_core::symbol_for(&mime, false),
+        }
+        .to_owned(),
         // REQ-META-002: the type column names symlinks and special files as what they
         // are, rather than folding them into "File".
         kind_id: match entry.kind {

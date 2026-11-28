@@ -3820,9 +3820,13 @@
    "source": "docs/spec/08-metadata.md",
    "line": 140,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[cfb894b] mime_icon::symbol_for maps MIME to a Material Symbol, with the families taken from the shared database (documents, packages, spreadsheets, presentations, images, audio, video, executables, fonts, inode kinds); the row carries `icon` and the delegate draws it."
+   ],
+   "verification_evidence": [
+    "[cfb894b] Five unit tests including the specification's own eight-type table; scripts/check-symbols.py now also validates the Rust-side names against the shipped font (44 names); the frame shows a music note for song.mp3 and a folder for folder."
+   ]
   },
   {
    "id": "REQ-META-028",
