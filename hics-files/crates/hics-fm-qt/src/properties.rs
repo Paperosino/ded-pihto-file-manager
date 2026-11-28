@@ -18,6 +18,11 @@ mod qobject {
         #[qproperty(QString, permissions)]
         #[qproperty(QString, owner)]
         #[qproperty(QString, modified)]
+        /// Creation time, empty when the filesystem does not record one
+        /// (REQ-META-011: the row is hidden, never shown as a dash).
+        #[qproperty(QString, created)]
+        /// Inode change time (REQ-META-010): "changed", distinct from "modified".
+        #[qproperty(QString, changed)]
         #[qproperty(i32, kind)]
         type PropertiesModel = super::PropertiesModelRust;
         #[qinvokable]
@@ -49,6 +54,8 @@ pub struct PropertiesModelRust {
     permissions: QString,
     owner: QString,
     modified: QString,
+    created: QString,
+    changed: QString,
     kind: i32,
     generation: u64,
     cancellation: CancellationToken,
@@ -74,6 +81,8 @@ impl qobject::PropertiesModel {
         self.as_mut().set_permissions(QString::default());
         self.as_mut().set_owner(QString::default());
         self.as_mut().set_modified(QString::default());
+        self.as_mut().set_created(QString::default());
+        self.as_mut().set_changed(QString::default());
         self.as_mut().set_kind(0);
         let parsed = match Uri::parse(&uri.to_string()) {
             Ok(uri) => uri,
@@ -140,6 +149,16 @@ impl qobject::PropertiesModel {
                         model.as_mut().set_owner(QString::from(&owner));
                         model.as_mut().set_modified(QString::from(
                             &meta.mtime.map(|time| time.sec.to_string()).unwrap_or_default(),
+                        ));
+                        // An absent creation time stays absent so the row can be hidden:
+                        // a dash would suggest we looked and found nothing, when the
+                        // filesystem simply cannot answer (REQ-META-011).
+                        model.as_mut().set_created(QString::from(
+                            &hics_fm_core::optional_time(meta.btime.map(|time| time.sec))
+                                .unwrap_or_default(),
+                        ));
+                        model.as_mut().set_changed(QString::from(
+                            &meta.ctime.map(|time| time.sec.to_string()).unwrap_or_default(),
                         ));
                         model.as_mut().set_kind(match meta.kind {
                             EntryKind::Directory => 1,

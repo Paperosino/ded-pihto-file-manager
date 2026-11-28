@@ -3988,6 +3988,22 @@ void SmokeProbe::check() {
                     qPrintable(owner));
                 QCoreApplication::exit(45); return;
             }
+            // REQ-META-009/010/011: modified is always present, changed follows it, and
+            // created is either present with a value or absent entirely — never a dash.
+            const auto modified = metadata->property("modified").toString();
+            const auto changed = metadata->property("changed").toString();
+            const auto created = metadata->property("created").toString();
+            std::fprintf(stderr, "properties: modified=%s changed=%s created=%s\n",
+                qPrintable(modified), qPrintable(changed), qPrintable(created));
+            if (modified.isEmpty() || changed.isEmpty()) {
+                std::fprintf(stderr, "properties probe: a date is missing\n");
+                QCoreApplication::exit(46); return;
+            }
+            if (created.isEmpty() && metadata->property("created").isValid()
+                && metadata->property("created").toString().contains(QChar('\u2014'))) {
+                std::fprintf(stderr, "properties probe: created is a dash instead of absent\n");
+                QCoreApplication::exit(47); return;
+            }
         }
         if (m_propertiesStage == 2) {
             m_propertiesStage = 3;

@@ -89,6 +89,28 @@ Dialog {
                     return isNaN(date.getTime()) ? metadata.modified : date.toLocaleString(Qt.locale())
                 }
             }
+            // REQ-META-011: an absent creation time hides the row instead of showing a
+            // dash, because the filesystem cannot answer at all.
+            PropertyField {
+                Layout.fillWidth: true
+                visible: !metadata.busy && !metadata.error.length && metadata.created.length > 0
+                label: qsTr("Created")
+                value: {
+                    const date = new Date(Number(metadata.created) * 1000)
+                    return isNaN(date.getTime()) ? metadata.created : date.toLocaleString(Qt.locale())
+                }
+            }
+            // REQ-META-010: "changed" is the inode change time, which moves when
+            // permissions or ownership change even though the contents do not.
+            PropertyField {
+                Layout.fillWidth: true
+                visible: !metadata.busy && !metadata.error.length && metadata.changed.length > 0
+                label: qsTr("Changed")
+                value: {
+                    const date = new Date(Number(metadata.changed) * 1000)
+                    return isNaN(date.getTime()) ? metadata.changed : date.toLocaleString(Qt.locale())
+                }
+            }
             Label {
                 Layout.fillWidth: true
                 visible: metadata.kind === 3

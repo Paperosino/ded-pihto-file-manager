@@ -401,6 +401,10 @@
             <translation>File</translation>
         </message>
         <message>
+            <source>Not valid UTF-8. Bytes: %1</source>
+            <translation>Not valid UTF-8. Bytes: %1</translation>
+        </message>
+        <message>
             <source>An unusual name is shown without control characters. Exact bytes are available in the URI and properties: %1</source>
             <translation>An unusual name is shown without control characters. Exact bytes are available in the URI and properties: %1</translation>
         </message>
@@ -924,6 +928,14 @@
         <message>
             <source>Modified</source>
             <translation>Modified</translation>
+        </message>
+        <message>
+            <source>Created</source>
+            <translation>Created</translation>
+        </message>
+        <message>
+            <source>Changed</source>
+            <translation>Changed</translation>
         </message>
         <message>
             <source>These are the link's own properties, not its target's.</source>

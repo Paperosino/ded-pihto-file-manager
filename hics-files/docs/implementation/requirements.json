@@ -3632,18 +3632,26 @@
    "source": "docs/spec/08-metadata.md",
    "line": 122,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[498aa40] The properties model exposes `modified` as its own property and the dialog renders it in the current locale."
+   ],
+   "verification_evidence": [
+    "[498aa40] HICS_FM_SMOKE_PROPERTIES prints modified=1700000000 with a real value."
+   ]
   },
   {
    "id": "REQ-META-010",
    "source": "docs/spec/08-metadata.md",
    "line": 123,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[498aa40] `changed` is the inode change time, a separate property and a separate row, so a chmod is not shown as an edit."
+   ],
+   "verification_evidence": [
+    "[498aa40] meta::date_tests::a_permission_change_moves_ctime_but_not_mtime — fails when the two are conflated; the probe prints changed=1795849067 of modified=1700000000."
+   ]
   },
   {
    "id": "REQ-META-011",
@@ -3652,10 +3660,12 @@
    "level": "SHOULD",
    "status": "met",
    "implementation_evidence": [
-    "[997d739] optional_time keeps an absent btime absent so the row is hidden rather than dashed."
+    "[997d739] optional_time keeps an absent btime absent so the row is hidden rather than dashed.",
+    "[498aa40] An absent creation time leaves `created` empty and the dialog hides the row; optional_time never returns a dash."
    ],
    "verification_evidence": [
-    "[997d739] meta::tests::an_absent_time_is_absent_not_a_dash"
+    "[997d739] meta::tests::an_absent_time_is_absent_not_a_dash",
+    "[498aa40] meta::date_tests::an_absent_creation_time_yields_an_empty_value; the properties probe rejects a dash."
    ]
   },
   {

@@ -401,6 +401,10 @@
             <translation>Файл</translation>
         </message>
         <message>
+            <source>Not valid UTF-8. Bytes: %1</source>
+            <translation>Не является UTF-8. Байты: %1</translation>
+        </message>
+        <message>
             <source>An unusual name is shown without control characters. Exact bytes are available in the URI and properties: %1</source>
             <translation>Особое имя показано без управляющих символов. Точные байты доступны в URI и свойствах: %1</translation>
         </message>
@@ -927,6 +931,14 @@
         </message>
         <message>
             <source>Modified</source>
+            <translation>Изменён</translation>
+        </message>
+        <message>
+            <source>Created</source>
+            <translation>Создан</translation>
+        </message>
+        <message>
+            <source>Changed</source>
             <translation>Изменён</translation>
         </message>
         <message>

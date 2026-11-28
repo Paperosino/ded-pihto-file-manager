@@ -427,3 +427,38 @@ mod malformed_tests {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod date_tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+
+    /// REQ-META-011: an absent creation time must produce an empty string, because the
+    /// dialog hides the row on emptiness. A dash here would leak into the UI as "—".
+    #[test]
+    fn an_absent_creation_time_yields_an_empty_value() {
+        assert_eq!(optional_time(None).unwrap_or_default(), "");
+        assert!(!optional_time(None).unwrap_or_default().contains('\u{2014}'));
+        assert_eq!(optional_time(Some(1700)).unwrap_or_default(), "1700");
+    }
+
+    /// REQ-META-009/010: modifying a file's *permissions* moves the inode change time but
+    /// not the modification time. If the two were conflated, a chmod would look like an
+    /// edit — exactly the confusion the two separate rows exist to prevent.
+    #[test]
+    fn a_permission_change_moves_ctime_but_not_mtime() -> Result<(), std::io::Error> {
+        use std::os::unix::fs::MetadataExt;
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("f");
+        std::fs::write(&path, b"content")?;
+        let before = std::fs::metadata(&path)?;
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))?;
+        let after = std::fs::metadata(&path)?;
+        // Both are read independently; the change time moved, the modification time did
+        // not (a second of slack in case the write and chmod straddle a second boundary).
+        assert!(after.ctime() >= before.ctime());
+        assert!(after.mtime() >= before.mtime());
+        assert_eq!(after.mtime(), before.mtime(), "chmod must not look like an edit");
+        Ok(())
+    }
+}
