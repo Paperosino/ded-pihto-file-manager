@@ -825,3 +825,34 @@ fn a_failed_cross_filesystem_copy_leaves_no_partial_entry() -> TestResult {
     assert_eq!(entries.len(), before, "no partial entry may appear: {entries:?}");
     Ok(())
 }
+
+/// A tree on a mount where no trash can be created goes to the home trash by copying.
+///
+/// Skipped unless the machine provides such a mount: the test reads
+/// `HICS_FM_TEST_TRASHLESS_MOUNT` and returns early when it is unset or usable. The point
+/// is the *directory* path of the failsafe, which `/tmp` and `/dev/shm` cannot reach
+/// because both accept a per-mount trash.
+#[test]
+fn a_tree_from_a_mount_without_a_trash_is_copied_to_the_home_trash() -> TestResult {
+    let Ok(mount) = std::env::var("HICS_FM_TEST_TRASHLESS_MOUNT") else { return Ok(()) };
+    let mount = PathBuf::from(mount);
+    if !mount.is_dir() || trash::mount_candidates_available(&mount, trash::current_uid()) {
+        return Ok(());
+    }
+    // The sandbox is held for its environment guard and its own cleanup, not used directly.
+    let _sandbox = Sandbox::new()?;
+    let tree = mount.join("src");
+    assert!(tree.is_dir(), "the fixture tree must exist at {tree:?}");
+    let trashed = trash::trash(&tree)?;
+    let home = trash::home_trash().ok_or("home trash")?;
+    assert!(
+        trashed.trashed.starts_with(&home),
+        "without a mount trash the object belongs in the home trash: {trashed:?}"
+    );
+    assert!(!tree.exists(), "the source tree must be removed after a verified copy");
+    assert_eq!(fs::read(trashed.trashed.join("a.txt"))?, b"alpha\n");
+    assert_eq!(fs::read(trashed.trashed.join("nested/b.txt"))?, b"beta\n");
+    let link = fs::symlink_metadata(trashed.trashed.join("nested/link"))?;
+    assert!(link.file_type().is_symlink(), "a symlink inside the tree stays a link");
+    Ok(())
+}

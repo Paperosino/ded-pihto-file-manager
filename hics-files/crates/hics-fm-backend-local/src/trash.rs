@@ -652,11 +652,30 @@ fn copy_into_trash(
     info_dir: &Path,
 ) -> Result<(), VfsError> {
     let meta = fs::symlink_metadata(original).map_err(|error| io_error(error, original))?;
+    if meta.is_dir() {
+        // A tree is copied recursively; a failure removes the partial copy so the trash
+        // never keeps half of someone's directory.
+        return match copy_tree_into_trash(original, target) {
+            Ok(()) => {
+                if let Err(error) = fs::remove_dir_all(original) {
+                    let _ = fs::remove_dir_all(target);
+                    rollback_claim(info_dir, info_path);
+                    return Err(io_error(error, original));
+                }
+                Ok(())
+            },
+            Err(error) => {
+                let _ = fs::remove_dir_all(target);
+                rollback_claim(info_dir, info_path);
+                Err(error)
+            },
+        };
+    }
     if !meta.is_file() {
-        // Directories and special files are not copied here; `choose_trash_root` already
-        // refuses them, so reaching this is a bug rather than a user situation.
         rollback_claim(info_dir, info_path);
-        return Err(invalid("only regular files can be moved into another filesystem's trash"));
+        return Err(invalid(
+            "only regular files and directories can be moved into another filesystem's trash",
+        ));
     }
     let copied = fs::copy(original, target).map_err(|error| {
         let _ = fs::remove_file(target);
@@ -677,6 +696,34 @@ fn copy_into_trash(
     Ok(())
 }
 
+/// Copy `source` (a directory) to `target`, preserving permissions and times.
+///
+/// Symlinks are recreated as symlinks and never followed: a link inside the trashed tree
+/// must stay a link, both for fidelity and because following it could copy data from
+/// outside the tree into the trash.
+fn copy_tree_into_trash(source: &Path, target: &Path) -> Result<(), VfsError> {
+    let meta = fs::symlink_metadata(source).map_err(|error| io_error(error, source))?;
+    if meta.file_type().is_symlink() {
+        let link = fs::read_link(source).map_err(|error| io_error(error, source))?;
+        std::os::unix::fs::symlink(&link, target).map_err(|error| io_error(error, target))?;
+        return Ok(());
+    }
+    if !meta.is_dir() {
+        fs::copy(source, target).map_err(|error| io_error(error, source))?;
+        // Permissions are applied after the copy so a read-only source stays copyable.
+        fs::set_permissions(target, meta.permissions()).map_err(|error| io_error(error, target))?;
+        return Ok(());
+    }
+    fs::create_dir(target).map_err(|error| io_error(error, target))?;
+    let read = fs::read_dir(source).map_err(|error| io_error(error, source))?;
+    for item in read.flatten() {
+        let name = item.file_name();
+        copy_tree_into_trash(&source.join(&name), &target.join(&name))?;
+    }
+    fs::set_permissions(target, meta.permissions()).map_err(|error| io_error(error, target))?;
+    Ok(())
+}
+
 /// Whether the home trash can take an object from another filesystem by copying.
 ///
 /// Spec §5: “The implementation MAY also support trashing files from the rest of the
@@ -685,16 +732,17 @@ fn copy_into_trash(
 /// read-only home trash) before promising anything.
 fn home_can_accept(home: &Path, original: &Path) -> bool {
     let Ok(meta) = fs::symlink_metadata(original) else { return false };
-    if meta.is_dir() {
-        // A directory tree can be larger than its own stat; estimating it is the tree
-        // copier's job, which this backend does not own. Refusing a directory here keeps
-        // the promise "trashing never loses data" without a partial copy.
-        return false;
-    }
     let Ok(facts) = space_facts(home) else { return false };
     if facts.1 {
         // Read-only destination.
         return false;
+    }
+    if meta.is_dir() {
+        // A directory's own stat says nothing about its contents, so the tree is measured
+        // with the same block accounting `du -B1` uses. Symlinks are counted as links and
+        // never followed, so the estimate cannot wander outside the tree.
+        return crate::trash_sizes::disk_usage(original)
+            .is_ok_and(|needed| u128::from(needed) <= facts.0);
     }
     u128::from(meta.len()) <= facts.0
 }
@@ -1620,20 +1668,57 @@ mod copy_fallback_tests {
     }
 
     #[test]
-    fn a_directory_is_refused_and_the_claim_is_rolled_back() -> Result<(), VfsError> {
+    fn copy_into_trash_copies_a_whole_tree_and_removes_the_source() -> Result<(), VfsError> {
+        let root = tempfile::tempdir().map_err(|error| invalid(error.to_string()))?;
+        let info_dir = root.path().join("info");
+        fs::create_dir_all(&info_dir).map_err(|error| io_error(error, &info_dir))?;
+        let source = root.path().join("tree");
+        fs::create_dir_all(source.join("nested/deeper"))
+            .map_err(|error| io_error(error, &source))?;
+        fs::write(source.join("a.txt"), b"alpha").map_err(|error| io_error(error, &source))?;
+        fs::write(source.join("nested/b.txt"), b"beta")
+            .map_err(|error| io_error(error, &source))?;
+        // A link inside the tree must stay a link, never be followed into the copy.
+        std::os::unix::fs::symlink("a.txt", source.join("nested/link"))
+            .map_err(|error| io_error(error, &source))?;
+        let target = root.path().join("trashed");
+        let info_path = info_dir.join("tree.trashinfo");
+        fs::write(&info_path, b"[Trash Info]\n").map_err(|error| io_error(error, &info_path))?;
+
+        copy_into_trash(&source, &target, &info_path, &info_dir)?;
+        assert!(!source.exists(), "the tree must be removed only after the copy");
+        assert_eq!(fs::read(target.join("a.txt")).map_err(|e| io_error(e, &target))?, b"alpha");
+        assert_eq!(
+            fs::read(target.join("nested/b.txt")).map_err(|e| io_error(e, &target))?,
+            b"beta"
+        );
+        let link =
+            fs::symlink_metadata(target.join("nested/link")).map_err(|e| io_error(e, &target))?;
+        assert!(link.file_type().is_symlink(), "a symlink must be recreated, not followed");
+        assert_eq!(
+            fs::read_link(target.join("nested/link")).ok(),
+            Some(std::path::PathBuf::from("a.txt")),
+            "the link target is preserved verbatim"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn a_failed_copy_rolls_back_the_claim_and_the_destination() -> Result<(), VfsError> {
         let root = tempfile::tempdir().map_err(|error| invalid(error.to_string()))?;
         let info_dir = root.path().join("info");
         fs::create_dir_all(&info_dir).map_err(|error| io_error(error, &info_dir))?;
         let source = root.path().join("tree");
         fs::create_dir(&source).map_err(|error| io_error(error, &source))?;
-        let target = root.path().join("trashed");
+        // `target`'s parent does not exist, so `create_dir` fails after the claim.
+        let target = root.path().join("missing/trashed");
         let info_path = info_dir.join("tree.trashinfo");
         fs::write(&info_path, b"[Trash Info]\n").map_err(|error| io_error(error, &info_path))?;
 
         let error = copy_into_trash(&source, &target, &info_path, &info_dir)
             .err()
-            .ok_or_else(|| invalid("a directory must be refused"))?;
-        assert!(error.to_string().contains("only regular files"), "{error}");
+            .ok_or_else(|| invalid("a copy into a missing parent must fail"))?;
+        assert!(!error.to_string().is_empty());
         assert!(source.is_dir(), "the source directory must be untouched");
         assert!(!info_path.exists(), "the claimed trashinfo must be rolled back");
         assert!(!target.exists(), "nothing may be created at the destination");
