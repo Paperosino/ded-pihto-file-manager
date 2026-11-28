@@ -48,6 +48,10 @@ pub struct FilterEntry<'a> {
     pub id: EntryId,
     /// Display name; matched case-insensitively when requested.
     pub name: &'a str,
+    /// Logical size in bytes, when known; `size:` bounds need it.
+    pub size: Option<u64>,
+    /// Modification time in seconds since the epoch, when known; `mtime:` needs it.
+    pub modified: Option<i64>,
 }
 
 /// Compiled filter state.
@@ -130,6 +134,16 @@ impl DirFilter {
     /// Returns the positions into `entries` that pass, in the order the caller supplied
     /// them — never resorted (REQ-SEARCH-009).
     pub fn apply(&mut self, entries: &[FilterEntry<'_>]) -> Result<&[u32], FilterError> {
+        self.apply_at(entries, now_seconds())
+    }
+
+    /// [`DirFilter::apply`] with an explicit "now", so a relative `last7d` bound is
+    /// testable without waiting for the clock.
+    pub fn apply_at(
+        &mut self,
+        entries: &[FilterEntry<'_>],
+        now: i64,
+    ) -> Result<&[u32], FilterError> {
         let matcher = Matcher::compile(self.mode, &self.needle, self.case_sensitive)?;
         // Field and negation syntax is read from the same needle; a plain needle parses to
         // one term, so the two paths agree.
@@ -142,15 +156,13 @@ impl DirFilter {
                 // Glob and fuzzy modes match the needle as a pattern; query syntax only
                 // changes the meaning of the plain mode, where a field prefix or `-` is
                 // otherwise literal text.
-                Some(query)
-                    if self.mode == MatchMode::Plain
-                        && (!query.terms.is_empty() || !query.negated.is_empty()) =>
-                {
+                Some(query) if self.mode == MatchMode::Plain && !query.is_empty() => {
                     term_matches(query, entry.name, self.case_sensitive)
                 },
                 _ => matcher.matches(entry.name),
             };
-            if matches {
+            let bounds_ok = query.as_ref().is_none_or(|query| bounds_match(query, entry, now));
+            if matches && bounds_ok {
                 self.visible.push(u32::try_from(position).unwrap_or(u32::MAX));
             }
         }
@@ -172,6 +184,8 @@ impl DirFilter {
             Err(error) => return Some(Err(error)),
         };
         let previous = std::mem::take(&mut self.visible);
+        // `refine` narrows the previous result only: the bounds and terms were already
+        // satisfied by every visible entry, so re-testing the needle is enough.
         self.visible = previous
             .iter()
             .copied()
@@ -188,6 +202,74 @@ impl DirFilter {
         self.needle.clear();
         self.visible.clear();
         self.dirty = true;
+    }
+}
+
+/// Current time in seconds since the epoch.
+fn now_seconds() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|elapsed| i64::try_from(elapsed.as_secs()).unwrap_or(i64::MAX))
+        .unwrap_or(0)
+}
+
+/// Whether `entry` satisfies the query's size and time bounds.
+///
+/// A bound on a field the entry does not carry cannot be satisfied: hiding everything
+/// would silently change `size:>1M` into "no results" on a listing that has no sizes, so
+/// the entry is treated as **not matching** and the caller sees an empty result rather
+/// than a wrong one. An entry without a bound on that field is unaffected.
+fn bounds_match(query: &crate::Query, entry: &FilterEntry<'_>, now: i64) -> bool {
+    let size_ok = range_matches(&query.size, entry.size);
+    let time_ok = query.mtime.iter().all(|bound| {
+        match entry
+            .modified
+            .and_then(|modified| u64::try_from(modified).ok().map(|instant| (instant, modified)))
+        {
+            Some((instant, modified)) => {
+                // `last7d` parses to a duration; a bound with `>` compares the age, a bound
+                // with `<` or `=` compares the absolute instant. The parser cannot tell them
+                // apart, so a duration is recognised as "smaller than ten years in seconds".
+                let is_duration = bound.value < 10 * 365 * 86_400;
+                if is_duration {
+                    let age = u64::try_from(now.saturating_sub(modified)).unwrap_or(0);
+                    compare(age, bound.comparison, bound.value)
+                } else {
+                    compare(instant, bound.comparison, bound.value)
+                }
+            },
+            None => false,
+        }
+    });
+    size_ok && time_ok
+}
+
+/// Evaluate a list of bounds as a conjunction.
+///
+/// A `min..max` range arrives as two bounds. If both carry the default `Equal`
+/// comparison, the range means `min <= value <= max`; a range never means "equal to both
+/// ends", which nothing could satisfy.
+fn range_matches(bounds: &[crate::query::Bound], value: Option<u64>) -> bool {
+    use crate::query::Comparison;
+    let Some(value) = value else { return bounds.is_empty() };
+    let both_equal =
+        bounds.len() == 2 && bounds.iter().all(|bound| bound.comparison == Comparison::Equal);
+    if both_equal {
+        let (Some(low), Some(high)) = (bounds.first(), bounds.get(1)) else { return false };
+        return value >= low.value && value <= high.value;
+    }
+    bounds.iter().all(|bound| compare(value, bound.comparison, bound.value))
+}
+
+/// Apply one comparison to a value and a bound.
+fn compare(value: u64, comparison: crate::query::Comparison, bound: u64) -> bool {
+    use crate::query::Comparison;
+    match comparison {
+        Comparison::Greater => value > bound,
+        Comparison::GreaterOrEqual => value >= bound,
+        Comparison::Less => value < bound,
+        Comparison::LessOrEqual => value <= bound,
+        Comparison::Equal => value == bound,
     }
 }
 
@@ -339,7 +421,12 @@ mod tests {
         names
             .iter()
             .enumerate()
-            .map(|(index, name)| FilterEntry { id: EntryId(index as u64), name })
+            .map(|(index, name)| FilterEntry {
+                id: EntryId(index as u64),
+                name,
+                size: None,
+                modified: None,
+            })
             .collect()
     }
 
@@ -438,7 +525,8 @@ mod tests {
         let mut filter = DirFilter::new();
         filter.set_mode(MatchMode::Glob);
         let name = "a".repeat(4096);
-        let list = vec![FilterEntry { id: EntryId(1), name: name.as_str() }];
+        let list =
+            vec![FilterEntry { id: EntryId(1), name: name.as_str(), size: None, modified: None }];
         let pattern = format!("{}b", "*".repeat(200));
         filter.set_needle(&pattern);
         let visible = filter.apply(&list).map(<[u32]>::to_vec).unwrap_or_default();
@@ -497,7 +585,12 @@ mod query_integration_tests {
         names
             .iter()
             .enumerate()
-            .map(|(index, name)| FilterEntry { id: EntryId(index as u64), name })
+            .map(|(index, name)| FilterEntry {
+                id: EntryId(index as u64),
+                name,
+                size: None,
+                modified: None,
+            })
             .collect()
     }
 
@@ -545,5 +638,82 @@ mod query_integration_tests {
         filter.set_needle("\"квартальный отчёт\"");
         let visible = filter.apply(&list).map(<[u32]>::to_vec).unwrap_or_default();
         assert_eq!(names(&list, &visible), vec!["квартальный отчёт.docx"]);
+    }
+}
+
+#[cfg(test)]
+mod range_tests {
+    use super::*;
+
+    /// 2026-01-15T00:00:00Z: a fixed "now" so relative bounds are deterministic.
+    const NOW: i64 = 1_768_435_200;
+    const DAY: i64 = 86_400;
+
+    fn sized(name: &'static str, size: u64, age_days: i64) -> FilterEntry<'static> {
+        FilterEntry {
+            id: EntryId(size),
+            name,
+            size: Some(size),
+            modified: Some(NOW - age_days * DAY),
+        }
+    }
+
+    fn names<'a>(list: &[FilterEntry<'a>], positions: &[u32]) -> Vec<&'a str> {
+        positions
+            .iter()
+            .filter_map(|index| list.get(*index as usize).map(|entry| entry.name))
+            .collect()
+    }
+
+    fn run(list: &[FilterEntry<'static>], needle: &str) -> Vec<&'static str> {
+        let mut filter = DirFilter::new();
+        filter.set_needle(needle);
+        let visible = filter.apply_at(list, NOW).map(<[u32]>::to_vec).unwrap_or_default();
+        names(list, &visible)
+    }
+
+    #[test]
+    fn a_size_bound_selects_by_size() {
+        let list = [sized("small.bin", 1024, 0), sized("big.bin", 20 * 1024 * 1024, 0)];
+        assert_eq!(run(&list, "size:>10M"), vec!["big.bin"]);
+        assert_eq!(run(&list, "size:<10M"), vec!["small.bin"]);
+    }
+
+    #[test]
+    fn a_size_range_selects_inside_it() {
+        let list = [
+            sized("tiny.bin", 1024, 0),
+            sized("mid.bin", 5 * 1024 * 1024, 0),
+            sized("huge.bin", 100 * 1024 * 1024, 0),
+        ];
+        assert_eq!(run(&list, "size:1M..10M"), vec!["mid.bin"]);
+    }
+
+    #[test]
+    fn a_relative_time_bound_selects_by_age() {
+        let list = [sized("fresh.txt", 10, 1), sized("old.txt", 10, 30)];
+        assert_eq!(run(&list, "mtime:<last7d"), vec!["fresh.txt"]);
+        assert_eq!(run(&list, "mtime:>last7d"), vec!["old.txt"]);
+    }
+
+    #[test]
+    fn size_and_name_terms_apply_together() {
+        let list = [
+            sized("report-2026.pdf", 20 * 1024 * 1024, 0),
+            sized("report-2025.pdf", 1024, 0),
+            sized("notes.txt", 20 * 1024 * 1024, 0),
+        ];
+        assert_eq!(run(&list, "report size:>10M"), vec!["report-2026.pdf"]);
+    }
+
+    #[test]
+    fn a_bound_on_unknown_data_matches_nothing_rather_than_everything() {
+        // An entry with no size cannot satisfy `size:>1M`; showing it would silently
+        // present an unfiltered list.
+        let list =
+            [FilterEntry { id: EntryId(1), name: "unknown.bin", size: None, modified: None }];
+        assert!(run(&list, "size:>1M").is_empty());
+        // Without a bound the same entry still matches by name.
+        assert_eq!(run(&list, "unknown"), vec!["unknown.bin"]);
     }
 }

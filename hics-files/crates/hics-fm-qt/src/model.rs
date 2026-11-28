@@ -1449,7 +1449,12 @@ impl qobject::FolderModel {
                 continue;
             }
             sources.push(index);
-            list.push(hics_fm_core::FilterEntry { id: entry.id, name: name.as_str() });
+            list.push(hics_fm_core::FilterEntry {
+                id: entry.id,
+                name: name.as_str(),
+                size: entry.size,
+                modified: entry.modified.map(|time| time.sec),
+            });
         }
         let previous = std::mem::take(&mut self.as_mut().rust_mut().visible);
         match self.as_mut().rust_mut().filter.apply(&list) {

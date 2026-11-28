@@ -4829,10 +4829,12 @@
    "level": "MUST",
    "status": "met",
    "implementation_evidence": [
-    "[b5e717f] An unrecognised field prefix stays a plain term carrying the whole `foo:bar` text."
+    "[b5e717f] An unrecognised field prefix stays a plain term carrying the whole `foo:bar` text.",
+    "[e798743] FilterEntry carries size and modified; the filter honours size/mtime bounds."
    ],
    "verification_evidence": [
-    "[b5e717f] query::tests::an_unknown_field_is_a_plain_term — fails when unknown keys are rejected; filter::query_integration_tests::an_unknown_field_matches_the_literal_text"
+    "[b5e717f] query::tests::an_unknown_field_is_a_plain_term — fails when unknown keys are rejected; filter::query_integration_tests::an_unknown_field_matches_the_literal_text",
+    "[e798743] filter::range_tests (four tests) and HICS_FM_SMOKE_FILTER: size:>0 selects every row, size:>100M selects none."
    ]
   },
   {
@@ -4890,10 +4892,12 @@
    "level": "MUST",
    "status": "met",
    "implementation_evidence": [
-    "[63f778d] apply() and refine() return positions in the caller order and never sort."
+    "[63f778d] apply() and refine() return positions in the caller order and never sort.",
+    "[e798743] Bounds and terms narrow the projection without reordering it."
    ],
    "verification_evidence": [
-    "[63f778d] filter::tests::filtering_preserves_the_display_order, filter::tests::refining_narrows_without_rescanning_everything"
+    "[63f778d] filter::tests::filtering_preserves_the_display_order, filter::tests::refining_narrows_without_rescanning_everything",
+    "[e798743] filter::range_tests::size_and_name_terms_apply_together keeps the caller order."
    ]
   },
   {

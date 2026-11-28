@@ -1259,6 +1259,23 @@ void SmokeProbe::check() {
                 std::fprintf(stderr, "filter probe: a cleared filter kept its error\n");
                 QCoreApplication::exit(545); return;
             }
+            // Range syntax (spec §3.2): a size bound must select by size, not by name.
+            QMetaObject::invokeMethod(folder, "setFilter",
+                Q_ARG(QString, QStringLiteral("size:>0")), Q_ARG(int, 0), Q_ARG(bool, false));
+            const int sized = folder->property("count").toInt();
+            QMetaObject::invokeMethod(folder, "setFilter",
+                Q_ARG(QString, QStringLiteral("size:>100M")), Q_ARG(int, 0), Q_ARG(bool, false));
+            const int huge = folder->property("count").toInt();
+            std::fprintf(stderr, "filter: size>0=%d size>100M=%d\n", sized, huge);
+            if (sized == 0 || huge != 0) {
+                std::fprintf(stderr, "filter probe: a size bound did not filter by size\n");
+                QCoreApplication::exit(547); return;
+            }
+            QMetaObject::invokeMethod(folder, "clearFilter");
+            if (folder->property("count").toInt() != m_filterBaseline) {
+                std::fprintf(stderr, "filter probe: clearing after a size bound failed\n");
+                QCoreApplication::exit(548); return;
+            }
             std::fprintf(stderr, "PASS: directory filter narrows, refuses wildcards and restores\n");
             m_filterStage = 4;
             // Fall through so the run still captures a frame and reports its PASS lines.
