@@ -3370,6 +3370,68 @@ void SmokeProbe::check() {
     // must report both numbers, and they must differ.
     // Escape proof (REQ-KBD-013/014): each press removes exactly one layer, and Escape
     // never closes the window.
+    // Modal focus proof (REQ-KBD-016/018): Tab must stay inside a modal dialog, there is
+    // exactly one focus item at a time, and Escape still closes it.
+    if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_MODALFOCUS") && !m_modalFocusDone) {
+        auto* folder = root->findChild<QObject*>("folderModel");
+        auto* dialog = root->findChild<QObject*>("propertiesDialog");
+        auto* view = root->findChild<QQuickItem*>("folderView");
+        if (!folder || !dialog || !view) { QCoreApplication::exit(700); return; }
+        if (folder->property("busy").toBool() || folder->property("count").toInt() < 2) return;
+        auto sendTab = [&](bool back) {
+            const Qt::KeyboardModifiers modifiers = back ? Qt::ShiftModifier : Qt::NoModifier;
+            QKeyEvent press(QEvent::KeyPress, Qt::Key_Tab, modifiers);
+            QCoreApplication::sendEvent(window, &press);
+            QKeyEvent release(QEvent::KeyRelease, Qt::Key_Tab, modifiers);
+            QCoreApplication::sendEvent(window, &release);
+        };
+        switch (m_modalFocusStage) {
+        case 0:
+            view->forceActiveFocus();
+            QMetaObject::invokeMethod(folder, "selectRow", Q_ARG(int, 1), Q_ARG(int, 0));
+            QMetaObject::invokeMethod(dialog, "open");
+            m_modalFocusStage = 1;
+            QTimer::singleShot(200, this, &SmokeProbe::check);
+            return;
+        case 1: {
+            if (!dialog->property("opened").toBool()) { QTimer::singleShot(100, this, &SmokeProbe::check); return; }
+            auto* page = qobject_cast<QQuickItem*>(dialog->property("contentItem").value<QObject*>());
+            if (!page) { QCoreApplication::exit(701); return; }
+            // A popup's own focus scope is the object that owns its content item.
+            auto* scope = page->parentItem();
+            for (int i = 0; i < 24; ++i) {
+                sendTab(i >= 12);
+                auto* now = qobject_cast<QQuickItem*>(window->activeFocusItem());
+                if (!now) {
+                    std::fprintf(stderr, "modalfocus: no focus item after Tab %d\n", i);
+                    QCoreApplication::exit(702); return;
+                }
+                auto* walk = now;
+                bool within = false;
+                while (walk) { if (walk == page || walk == scope) { within = true; break; } walk = walk->parentItem(); }
+                if (!within) {
+                    std::fprintf(stderr, "modalfocus: focus left the dialog after Tab %d (class=%s)\n",
+                        i, now->metaObject()->className());
+                    QCoreApplication::exit(703); return;
+                }
+            }
+            m_modalFocusStage = 2;
+            QKeyEvent escape(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
+            QCoreApplication::sendEvent(window, &escape);
+            QTimer::singleShot(200, this, &SmokeProbe::check);
+            return;
+        }
+        default:
+            if (dialog->property("opened").toBool()) {
+                std::fprintf(stderr, "modalfocus: Escape did not close the dialog\n");
+                QCoreApplication::exit(704); return;
+            }
+            std::fprintf(stderr, "PASS: a modal keeps the focus inside itself and Escape closes it\n");
+            m_modalFocusDone = true;
+            break;
+        }
+    }
+
     if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_ESCAPE") && !m_escapeChecked) {
         auto* folder = root->findChild<QObject*>("folderModel");
         auto* view = root->findChild<QQuickItem*>("folderView");
@@ -4348,7 +4410,8 @@ int run_gui_test(QQmlApplicationEngine& engine, const QString& output, int expec
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_SPLIT")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_SPARSE")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_MALFORMED")
-        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_ESCAPE");
+        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_ESCAPE")
+        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_MODALFOCUS");
     const int budget = long_flow ? 45000 : 10000;
     QTimer::singleShot(budget, &probe, &SmokeProbe::timed_out);
     return QCoreApplication::exec();

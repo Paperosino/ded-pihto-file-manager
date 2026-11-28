@@ -9886,9 +9886,13 @@
    "source": "docs/spec/14-keyboard.md",
    "line": 158,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[73efa95] ['A modal Dialog keeps Tab inside itself through Qts popup focus scope, and Escape always closes it (the closed() handler restores focus to the view).']"
+   ],
+   "verification_evidence": [
+    "[73efa95] ['HICS_FM_SMOKE_MODALFOCUS presses Tab forward twelve times and back twelve times on the properties dialog, asserting after each that the focus item is still inside it, then presses Escape and asserts the dialog closed.']"
+   ]
   },
   {
    "id": "REQ-KBD-017",
@@ -9904,9 +9908,13 @@
    "source": "docs/spec/14-keyboard.md",
    "line": 180,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[73efa95] ['Exactly one item holds the focus at a time: the probe asserts window->activeFocusItem() is non-null after every Tab press.']"
+   ],
+   "verification_evidence": [
+    "[73efa95] ['HICS_FM_SMOKE_MODALFOCUS, same loop.']"
+   ]
   },
   {
    "id": "REQ-KBD-019",
