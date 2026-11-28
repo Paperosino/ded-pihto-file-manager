@@ -1,7 +1,9 @@
 //! Atomic no-clobber regular-file copy. Unpublished O_TMPFILE is reclaimed by FD lifetime.
 use crate::namespace::opened;
 use hics_fm_core::Uri;
-use hics_fm_vfs::{CopyFileOptions, CopyMethod, CopyReceipt, OpContext, StatSync, VfsError};
+use hics_fm_vfs::{
+    CopyFileOptions, CopyMethod, CopyReceipt, Follow, OpContext, StatSync, VfsError,
+};
 use std::{
     ffi::CString,
     fs::{File, Metadata, OpenOptions, Permissions},
@@ -144,7 +146,7 @@ fn unchanged_strictly(
     from: &Uri,
     before: &Metadata,
 ) -> Result<bool, VfsError> {
-    match crate::sys::metadata_at(fd, b"", StatSync::Refresh) {
+    match crate::sys::stat_at(fd, b"", Follow::NoFollow, StatSync::Refresh) {
         Ok(synced) => {
             let identity_matches = synced.local_identity.is_none_or(|actual| {
                 actual.device_major == libc::major(before.dev())
@@ -238,7 +240,7 @@ fn copy_inner(
     // attributes, which may predate a change made by another process on another node (NFS
     // is the classic case). The forced stat is what makes "the object did not change"
     // a claim about the file rather than about our cache.
-    let synced = crate::sys::metadata_at(pinned.as_raw_fd(), b"", StatSync::Refresh)
+    let synced = crate::sys::stat_at(pinned.as_raw_fd(), b"", Follow::NoFollow, StatSync::Refresh)
         .map_err(|error| VfsError::from_io(error, from))?;
     // The forced observation must still describe the object we pinned. Identity alone is
     // not enough — the file can be truncated in place — so the timestamps and size are

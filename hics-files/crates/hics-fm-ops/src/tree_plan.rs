@@ -195,8 +195,28 @@ pub async fn plan_tree_ref(
             if batch.generation != context.generation {
                 return Err(invalid("stale directory preparation batch"));
             }
-            for entry in batch.entries {
+            for mut entry in batch.entries {
                 context.copy_step().await?;
+                // REQ-META-036: a listing batch carries the listing fields only, so its
+                // identity has no birth time or mount id — the fields execution later
+                // compares. Re-read each identity on the lazy path, exactly as deleting a
+                // file re-reads it before an operation, so the plan holds a strong
+                // observation rather than one that can only be strengthened later.
+                if let Some(listed) = entry.local_identity {
+                    let strong = backend
+                        .stat(
+                            &append_source(&source, &entry.name)?,
+                            Follow::NoFollow,
+                            StatSync::Refresh,
+                            context.child(),
+                        )
+                        .await?
+                        .local_identity;
+                    entry.local_identity = match strong {
+                        Some(strong) if listed.matches_observation(strong) => Some(strong),
+                        _ => return Err(invalid("source entry identity is unavailable")),
+                    };
+                }
                 if !names.insert(entry.name.as_bytes().to_vec()) {
                     return Err(invalid("duplicate name during directory enumeration"));
                 }

@@ -11,6 +11,11 @@ fn observed(file: &File, uri: &Uri) -> Result<StatxLike, VfsError> {
         .map_err(|e| VfsError::from_io(e, uri))
 }
 fn check_source(meta: &StatxLike, options: SymlinkCopyOptions, uri: &Uri) -> Result<(), VfsError> {
+    // The comparison is delegated to `matches_observation` so that an expectation captured
+    // from a listing row (no birth time, no mount id under REQ-META-036) still authorizes
+    // the pinned inode once a lazy observation strengthens those fields. Comparing the
+    // full identity for equality instead rejected every fresh observation of the right
+    // link, and the caller reported the correct copy as `SourceChanged`.
     if meta.kind != EntryKind::Symlink
         || !meta.local_identity.is_some_and(|id| options.expected_source.matches_observation(id))
         || options.source_ctime.is_some_and(|t| meta.ctime != Some(t))
@@ -227,6 +232,97 @@ mod tests {
             read_link_limited(&file, &uri, &scope, b"../raw-\xff\n".len())?,
             b"../raw-\xff\n"
         );
+        Ok(())
+    }
+
+    /// A link's precondition must survive a listing observation (REQ-META-036).
+    ///
+    /// A listing row is read with `STATX_BASIC_STATS` only, so the identity captured from
+    /// it has no birth time or mount id. `matches_observation` treats those as unknown and
+    /// may strengthen them, but the old `check_source` demanded the observation have every
+    /// field the *expectation* had — with a strong expectation a stale listing matched
+    /// while every fresh lazy observation was rejected as `SourceChanged`, and the copy
+    /// failed as partial. Both directions must accept the same object.
+    #[tokio::test]
+    async fn listing_shaped_and_lazy_observations_both_authorize_the_pinned_source()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let from = root.path().join("source");
+        let to = root.path().join("copy");
+        symlink("referent", &from)?;
+        let from_uri = Uri::from_absolute_bytes(from.as_os_str().as_bytes())?;
+        let to_uri = Uri::from_absolute_bytes(to.as_os_str().as_bytes())?;
+        let parent_uri = Uri::from_absolute_bytes(root.path().as_os_str().as_bytes())?;
+        let context = OpContext::new(hics_fm_core::DirGeneration(1));
+        let lazy = std::fs::symlink_metadata(&from)?;
+        use std::os::unix::fs::MetadataExt;
+        let full = hics_fm_vfs::LocalIdentity {
+            device_major: libc::major(lazy.dev()),
+            device_minor: libc::minor(lazy.dev()),
+            inode: lazy.ino(),
+            mount_id: Some(1),
+            birth: Some((2, 3)),
+        };
+        let listing = hics_fm_vfs::LocalIdentity { mount_id: None, birth: None, ..full };
+        let kind = |identity: hics_fm_vfs::LocalIdentity| StatxLike {
+            mask: 0,
+            kind: EntryKind::Symlink,
+            mode: None,
+            nlink: None,
+            uid: None,
+            gid: None,
+            ino: None,
+            size: None,
+            blocks: None,
+            blksize: 0,
+            atime: None,
+            mtime: None,
+            ctime: None,
+            btime: None,
+            dev: (0, 0),
+            rdev: (0, 0),
+            mnt_id: None,
+            attributes: 0,
+            attributes_mask: 0,
+            local_identity: Some(identity),
+        };
+
+        // `SymlinkCopyOptions` is non-exhaustive, so tests build it through the public
+        // constructor and then weaken only the identity, exactly as a listing would.
+        let options = |expected_source| -> Result<SymlinkCopyOptions, Box<dyn std::error::Error>> {
+            let source = kind(expected_source);
+            let mut options =
+                SymlinkCopyOptions::from_source(&source, listing, CopyFileOptions::private_data())?;
+            options.expected_source = expected_source;
+            options.expected_parent = listing;
+            Ok(options)
+        };
+        // The stale listing identity still names the pinned inode: the fresh lazy
+        // observation strengthens the unknown fields rather than contradicting them.
+        for fresh in [listing, full] {
+            check_source(&kind(fresh), options(listing)?, &from_uri)?;
+        }
+        // And the reverse: a strong expectation is satisfied by a full observation.
+        check_source(&kind(full), options(full)?, &from_uri)?;
+        // A different inode is refused whichever mask observed it.
+        let other = hics_fm_vfs::LocalIdentity { inode: full.inode.wrapping_add(7), ..full };
+        for fresh in [listing, full] {
+            assert!(check_source(&kind(fresh), options(other)?, &from_uri).is_err());
+        }
+        // The end-to-end path succeeds when the caller holds a listing-shaped identity:
+        // that is the batch case which failed as a partial copy.
+        let parent = crate::LocalBackend
+            .stat(&parent_uri, Follow::NoFollow, StatSync::Refresh, context.child())
+            .await?;
+        let listing_parent = parent
+            .local_identity
+            .map(|id| hics_fm_vfs::LocalIdentity { mount_id: None, birth: None, ..id })
+            .ok_or("parent identity")?;
+        let mut listing_options =
+            options(hics_fm_vfs::LocalIdentity { mount_id: None, birth: None, ..full })?;
+        listing_options.expected_parent = listing_parent;
+        copy_inner(from_uri.clone(), to_uri.clone(), listing_options, &context, || Ok(()))?;
+        assert_eq!(std::fs::read_link(&to)?.to_string_lossy(), "referent");
         Ok(())
     }
 }

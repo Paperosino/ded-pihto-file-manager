@@ -291,7 +291,9 @@ fn list_directory(
                 .ok_or_else(|| VfsError::InvalidInput("entry identity exhausted".into()))?;
             let mut entry = DirEntry::new(EntryId(next_id), name, sys::kind(raw_type));
             if options.stat_all || entry.kind == EntryKind::Unknown {
-                match sys::metadata_at(fd, entry.name.as_bytes(), options.stat_sync) {
+                // REQ-META-036: a row needs the basic statistics and nothing else; birth
+                // time and mount id are asked for only on the lazy path that compares them.
+                match sys::stat_listing_at(fd, entry.name.as_bytes(), options.stat_sync) {
                     Ok(meta) => {
                         if meta.kind != EntryKind::Unknown {
                             entry.kind = meta.kind;

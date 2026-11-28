@@ -7388,14 +7388,17 @@
    "source": "docs/spec/08-metadata.md",
    "line": 139,
    "level": "SHOULD",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-core/src/mime.rs::resolve_path uses File::open/read",
-    "crates/hics-fm-qt/src/row.rs::make_row fallback mime_for_path",
-    "crates/hics-fm-qt/src/model.rs::apply_filter/project visibility calls make_row on UI"
+    "crates/hics-fm-core/src/mime.rs::MimeCache::by_magic + resolve() (7 ordered steps, subclass negotiation, text heuristic); resolve_path reads at most SNIFF_LIMIT=8 KiB and only when the name gives no answer",
+    "crates/hics-fm-qt/src/row.rs::sniff_entry runs inside collect_mimes on a bounded worker (static MIME_WORKERS semaphore, 8), opens O_NONBLOCK|O_NOFOLLOW|O_CLOEXEC, verifies local_identity/size/mtime before and after the read and symlink_metadata(dev,ino) after it, 50 ms per-entry deadline; make_row never opens a path",
+    "crates/hics-fm-qt/src/model.rs::collect -> spawn_blocking -> row::collect_mimes; row.rs::sniff_entry fills CachedMime.mime/type_description consumed by FileDelegate.qml type cell (objectName fileType) and icon",
+    "crates/hics-fm-qt/cpp/smoke_mime.inc + scripts/gui-smoke.py HICS_FM_SMOKE_MIME: real root probe"
    ],
    "verification_evidence": [
-    "mime resolve/path tests cover PNG/gzip/name precedence and read bound; не проверяют GUI thread nor file→FIFO race"
+    "[2026-11-29 origin-agent-c] Real QML root (offscreen software, private HOME/XDG, hics-fm-app --smoke-test via scripts/gui-smoke.py): private fixture home with an extensionless 98-byte PNG named 'hdr', a named.png control, notes.txt and file2.txt/file10.txt. Projection roles: hdr -> image/png, named.png -> image/png, notes.txt/file2.txt/file10.txt -> text/plain, folder -> empty. The delegate's own Type-cell label (objectName fileType) of the selected hdr row read 'Изображение PNG' (localized description of image/png, not 'File'), the label was visible/laid out, and the saved frame /tmp frame showed row 'hdr' with the image icon and 'Изображение PNG' while 'Text document' rows stayed text — no path was assigned by the probe. Independent Python oracle: fixture name contains no '.', bytes start with the PNG signature.",
+    "mime::resolve_tests::content_identifies_a_file_with_no_extension and mime::path_tests::{a_named_file_needs_no_read,an_unnamed_file_is_read,a_missing_file_is_not_text} PASS; row::mime_worker_tests::cached_file_replaced_by_fifo_cannot_block_projection_or_sniff PASS (stale regular snapshot cannot authorize a FIFO read).",
+    "cargo test -p hics-fm-core --lib: 273 passed / 0 failed; cargo test -p hics-fm-qt --lib: 101 passed / 0 failed."
    ],
    "previous_evidence": {
     "status": "met",
@@ -7407,15 +7410,16 @@
     ]
    },
    "review": {
-    "date": "2026-11-28",
-    "report": "docs/implementation/audits/met-shard-1.json",
-    "reason": "Content magic engine и 8KiB bound существуют, но вызываются eager из make_row, в том числе синхронно при UI filter projection; safe lazy request с cancellation отсутствует.",
+    "date": "2026-11-29",
+    "report": "origin-agent-c",
+    "reason": "Проверен реальный пользовательский путь: строка без расширения в листинге получает MIME по содержимому и показывает локализованный тип в колонке Тип и иконку изображения. Ранее entry был partial из-за отсутствия GUI-пробы; теперь проба есть (HICS_FM_SMOKE_MIME).",
     "missing_assertions": [
-     "Загруженный extensionless regular file заменить FIFO, скрыть/вернуть фильтром: UI должен оставаться отзывчив",
-     "Content sniff по pinned regular fd, bounded cancellable worker; явное «Определить тип»",
-     "Проверка роли после позднего ответа/смены поколения"
+     "MIME в Properties-диалоге",
+     "Явное действие «Определить тип» (не реализовано; lazy-путь покрывает файлы без расширения)",
+     "Сетевая/виртуальная ФС и native GPU-композитор"
     ]
-   }
+   },
+   "remaining": "Проверено на локальной ФС в offscreen software-режиме. Не проверено: «Определить тип» как явное действие пользователя (в UI такого действия нет — spec допускает lazy как альтернативу), MIME в Properties-диалоге, сетевые/виртуальные ФС, native HICS/GPU-композитор, конкурентная подмена файла между listing и sniff на реальном диске (покрыто unit-тестом через seam)."
   },
   {
    "id": "REQ-META-027",
@@ -7706,16 +7710,27 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "crates/hics-fm-vfs/src/metadata.rs",
-    "crates/hics-fm-vfs/src/lib.rs",
-    "crates/hics-fm-backend-local/src/metadata.rs",
-    "crates/hics-fm-backend-local/src/sys/native.rs"
+    "crates/hics-fm-backend-local/src/sys/native.rs::LISTING_MASK = STATX_BASIC_STATS and ::LAZY_MASK = BASIC_STATS|BTIME|MNT_ID; stat_listing_at() is the only path used for directory entries, stat_at() is the exhaustive lazy observation",
+    "crates/hics-fm-backend-local/src/lib.rs::list_DT_UNKNOWN uses stat_listing_at (listing rows no longer request BTIME/MNT_ID); copy/hardlink/rename/mkdir/metadata/ancestry/symlink/directory_metadata paths use stat_at (lazy)",
+    "crates/hics-fm-ops/src/tree_plan.rs: execution compares birth time and mount id, so the tree plan re-reads each listed entry's identity with the lazy stat (listed.matches_observation(strong)) instead of carrying a listing-only identity",
+    "crates/hics-fm-backend-local/src/symlink_copy.rs::check_source uses LocalIdentity::matches_observation (unknown birth/mount may strengthen, known may not vanish) instead of demanding that a fresh lazy observation have every field of the captured expectation"
    ],
    "verification_evidence": [
-    "backend unit/integration mask, follow policy, cancellation and queue tests: PASS 2026-11-27",
-    "scripts/test-cli-metadata.py: local CLI JSON/flags/raw bytes PASS 2026-11-27"
+    "[2026-11-29 origin-agent-c] native::mask_tests::a_listing_row_requests_only_the_basic_statistics asserts LISTING_MASK == STATX_BASIC_STATS, that no BTIME/MNT_ID bit is in it, that every column field (TYPE/MODE/NLINK/UID/GID/INO/SIZE/BLOCKS/MTIME) is, and that LAZY_MASK == LISTING_MASK|BTIME|MNT_ID. PASS.",
+    "Behavioural proof that the masks are both necessary and sufficient: after the split, cargo test -p hics-fm-qt --lib copy_job::tests::recursive_batch_links_keep_both_and_saved_report failed (tree copy partial: 'Источник изменился' at step 1 of 7) because plans/expectations built from listing rows lacked birth/mount; it PASSES on pristine HEAD (worktree /tmp/dpfm-c-head at aeaf08d, separate CARGO_TARGET_DIR: 1 passed) and PASSES after the tree_plan lazy re-observation. Full suites on the final tree: hics-fm-core 273, hics-fm-backend-local 75, hics-fm-ops 21, hics-fm-qt 101 — 0 failed.",
+    "GUI regression after the mask change: HICS_FM_SMOKE_MIME real-root probe (selection/refresh/list/properties flows in gui-smoke.py) and cargo build -p hics-fm-app --locked PASS; clippy --workspace --all-targets -D warnings PASS."
    ],
-   "remaining": "No full statx_batch/io_uring, remote backend, all-filesystem acceptance, strace or mask performance benchmark. META-036 vs VFS-028 mask conflict documented in IMPLEMENTATION_STATUS.md. GUI properties and selection restoration not wired."
+   "remaining": "Маска разделена по пути (listing vs lazy) и проверена тестами+поведением. НЕ сделано: бенчмарк «10k листинг с BTIME и без», который spec называет второй половиной проверки; strace-подтверждение фактического mask в живой сборке; все ФС (проверено на локальной btrfs/tmpfs); remote backend.",
+   "review": {
+    "date": "2026-11-29",
+    "report": "origin-agent-c",
+    "reason": "Маска больше не одна общая: листинг запрашивает только BASIC_STATS, lazy-путь — BASIC_STATS+BTIME+MNT_ID. Изменение задевало идентичность в tree-копии и symlink-копии; оба пути исправлены и покрыты тестами. Статус остаётся partial, потому что обязательный в spec бенч листинга 10k не выполнен — это измерение, а не наличие кода.",
+    "missing_assertions": [
+     "Бенч: листинг 10k с BTIME/MNT_ID и без, разница зафиксирована в отчёте",
+     "strace/falcotrace подтверждение mask в живом процессе списка",
+     "Все ФС и удалённый backend"
+    ]
+   }
   },
   {
    "id": "REQ-META-037",
@@ -19167,7 +19182,7 @@
     "backend unit/integration mask, follow policy, cancellation and queue tests: PASS 2026-11-27",
     "scripts/test-cli-metadata.py: local CLI JSON/flags/raw bytes PASS 2026-11-27"
    ],
-   "remaining": "No full statx_batch/io_uring, remote backend, all-filesystem acceptance, strace or mask performance benchmark. META-036 vs VFS-028 mask conflict documented in IMPLEMENTATION_STATUS.md. GUI properties and selection restoration not wired."
+   "remaining": "No full statx_batch/io_uring, remote backend, all-filesystem acceptance, strace or mask performance benchmark. META-036 vs VFS-028 mask conflict now resolved by path: directory listing rows use STATX_BASIC_STATS (REQ-META-036), every lazy/single-entry observation (stat, copy, rename, hardlink, ancestry, tree-plan identity, pre-publish validation) uses BASIC_STATS|BTIME|MNT_ID as VFS-028 requires; see REQ-META-036 evidence. GUI properties and selection restoration not wired."
   },
   {
    "id": "REQ-VFS-029",

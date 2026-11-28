@@ -111,6 +111,14 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
     tree_copy_probe = os.environ.get("HICS_FM_SMOKE_TREE_COPY") == "1"
     if sum((gallery_probe, columns_stress, tree_copy_probe)) > 1:
         raise SystemExit("Gallery, column stress and tree-copy fixtures run separately")
+    mime_probe = os.environ.get("HICS_FM_SMOKE_MIME") == "1"
+    if mime_probe:
+        # REQ-META-026: a PNG whose name has no extension at all. The name lookup gives no
+        # answer, so the shown type can only come from the content. A plain text file is
+        # present too, so a probe that always reports one type fails.
+        write_png(home / "hdr")
+        write_png(home / "named.png")
+        (home / "notes.txt").write_text("plain text contents\n")
     if gallery_probe:
         write_bmp(home / "image-a.bmp", (255, 0, 0))
         write_bmp(home / "image-b.bmp", (0, 0, 255))
@@ -202,7 +210,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         "HICS_FM_SMOKE_RETAINED_HISTORY", "HICS_FM_SMOKE_FILE_TYPES", "HICS_FM_SMOKE_RECOVERY_NAV", "HICS_FM_SMOKE_HEADER", "HICS_FM_SMOKE_COLUMNW", "HICS_FM_SMOKE_GLOBALVIEW",
         "HICS_FM_SMOKE_CAPTION", "HICS_FM_SMOKE_VIEWSTATE", "HICS_FM_SMOKE_QUICKVIEW",
         "HICS_FM_SMOKE_SPLIT", "HICS_FM_SMOKE_TREE", "HICS_FM_SMOKE_ESCAPE",
-        "HICS_FM_SMOKE_ROW_FOCUS", "HICS_FM_SMOKE_MODALFOCUS", "HICS_FM_SMOKE_VIEWKEEP", "HICS_FM_SMOKE_TREEREAL", "HICS_FM_SMOKE_COLUMNS", "HICS_FM_SMOKE_FORMAT", "HICS_FM_SMOKE_GALLERY", "HICS_FM_SMOKE_COLUMNS_STRESS", "HICS_FM_SMOKE_TREE_COPY",
+        "HICS_FM_SMOKE_ROW_FOCUS", "HICS_FM_SMOKE_MODALFOCUS", "HICS_FM_SMOKE_VIEWKEEP", "HICS_FM_SMOKE_TREEREAL", "HICS_FM_SMOKE_COLUMNS", "HICS_FM_SMOKE_FORMAT", "HICS_FM_SMOKE_GALLERY", "HICS_FM_SMOKE_MIME", "HICS_FM_SMOKE_COLUMNS_STRESS", "HICS_FM_SMOKE_TREE_COPY",
     ))
     ui_language = os.environ.get("HICS_FM_UI_LANGUAGE", "").strip()
     if ui_language:
@@ -229,7 +237,8 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         DBUS_SESSION_BUS_ADDRESS="unix:path=/nonexistent-hics-fm-test-bus",
         HICS_FM_SMOKE_OUTPUT=str(output),
         HICS_FM_EXPECTED_ROWS=(
-            "103" if live_times else "5" if gallery_probe else "4" if tree_copy_probe else "103" if report_pages_probe else "123" if refresh_probe
+            "6" if mime_probe
+            else "103" if live_times else "5" if gallery_probe else "4" if tree_copy_probe else "103" if report_pages_probe else "123" if refresh_probe
             # The hardlink fixture adds `destination` to the usual three entries.
             else "4" if os.environ.get("HICS_FM_SMOKE_SPARSE") == "1"
             or os.environ.get("HICS_FM_SMOKE_MALFORMED") == "1"
@@ -242,6 +251,9 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         ),
         HICS_FM_TEST_DESTINATION_URI=(home / folder_name).as_uri() if raw_destination else "",
     )
+    if mime_probe:
+        environment["HICS_FM_TEST_MIME_NAME"] = "hdr"
+        environment["HICS_FM_TEST_MIME_EXPECT"] = "image/png"
     if hardlink_move:
         environment["HICS_FM_TEST_MOVE_DIRECTORY"] = "1"
         environment["HICS_FM_TEST_MOVE_SOURCE"] = folder_name
@@ -756,6 +768,15 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         assert not journal.exists() or not journal.read_bytes(), "navigation/selection/cancel created mutation records"
         assert Path(str(output) + ".columns.png").read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
         print("PASS: real Miller column navigation, active-source copy dialog/cancel, cached return and selection-preserving view switch")
+    if mime_probe:
+        # Independent oracle: the fixture really is an extensionless PNG on disk, so the
+        # row type the application printed cannot have come from a name suffix.
+        fixture = home / "hdr"
+        assert fixture.name.find(".") < 0, "MIME fixture name must have no extension"
+        assert fixture.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n", "MIME fixture is not a PNG"
+        frame = Path(str(output) + ".mime.png")
+        assert frame.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n", "MIME probe did not save its frame"
+        print(f"PASS: extensionless PNG shows content MIME image/png in the Type column; frame {frame}")
     print(f"PASS: actual QML root, {int(environment['HICS_FM_EXPECTED_ROWS']) + int(refresh_probe) - removed} directory rows, frame saved to {output}")
     if copy_guard_probe:
         assert (home / "file2.txt").read_bytes() == b"second file"

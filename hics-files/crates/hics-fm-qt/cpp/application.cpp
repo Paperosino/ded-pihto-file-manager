@@ -549,6 +549,7 @@ void SmokeProbe::check() {
 #include "smoke_foreign_paste.inc"
 #include "smoke_paste.inc"
 #include "smoke_gallery.inc"
+#include "smoke_mime.inc"
 #include "smoke_columns_stress.inc"
     // Separate process probe: load the explicitly saved snapshot through actual UI controls.
     if(qEnvironmentVariableIntValue("HICS_FM_SMOKE_RESTORE_REPORT")==1) {
@@ -4958,6 +4959,7 @@ int run_gui_test(QQmlApplicationEngine& engine, const QString& output, int expec
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_COLUMNS")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_FORMAT")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_GALLERY")
+        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_MIME")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_COLUMNS_STRESS")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_TREE_COPY")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_RETAINED_HISTORY")
