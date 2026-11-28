@@ -206,7 +206,13 @@ FocusScope {
         palette.highlightedText: Theme.mOnSurface
         font.family: Theme.fontFamily
         // Chrome (membrane plate, fillet, M03 transitions) comes from HicsMenu.
-        onClosed: if (!root.newFolderEditing && !root.externalModalOpen) root.forceActiveFocus()
+        // When the exit transition finishes, Qt itself returns the focus to whatever held it
+        // before the popup opened — the row list. If an editor has taken the keyboard since,
+        // give it back to the editor rather than keeping the hand-back (REQ-KBD-021).
+        onClosed: {
+            if (root.newFolderEditing) { Qt.callLater(() => { if (root.newFolderEditing) creationEditor.focusName() }) }
+            else if (!root.externalModalOpen) root.forceActiveFocus()
+        }
         MenuItem { text: qsTr("Rename"); enabled: contextMenu.singleTarget && !root.directoryModel.creatingDirectory; onTriggered: root.beginRename() }
         MenuItem { text: qsTr("Create folder"); enabled: !root.directoryModel.busy && !root.directoryModel.creatingDirectory; onTriggered: root.beginNewFolder() }
         MenuItem { text: qsTr("Open"); enabled: contextMenu.singleTarget; onTriggered: root.contextOpenRequested(contextMenu.targetRow, false) }
@@ -258,11 +264,12 @@ FocusScope {
             if (loader.item) loader.item.positionViewAtIndex(row, ListView.Contain)
         }
         function onCountChanged() {
-            // A background refresh changes the row count, and closing a menu starts an exit
-            // transition whose completion hands the focus back to the row list — even if an
-            // editor took the keyboard meanwhile (REQ-KBD-021). Only a menu that is open
-            // needs closing.
-            if (contextMenu.opened) contextMenu.close()
+            // A background refresh changes the row count. Closing the menu here starts an
+            // exit transition, and when that transition finishes Qt hands the focus back to
+            // the row list — even though an editor has taken the keyboard meanwhile
+            // (REQ-KBD-021). While a name is being typed the menu is inert, so leave it
+            // alone and let the editor keep the focus.
+            if (contextMenu.opened && !root.newFolderEditing) contextMenu.close()
             if (!root.directoryModel.refreshing) { ++root.zoomGeneration; root.clearTypeAhead() }
         }
         function onBusyChanged() { if (!root.directoryModel.busy) root.directoryModel.flushRefresh() }
