@@ -230,10 +230,14 @@ ApplicationWindow {
     }
     header: Rectangle {
         enabled: !view.newFolderEditing
-        height: window.width < 900 ? 120 : 72
+        height: window.width < 1400 ? 120 : 72
         color: Theme.surfaceContainer
         GridLayout {
-            columns: window.width < 900 ? 1 : 2
+            // REQ-UI layout: the action row needs about 780 px for twelve buttons, so two
+            // columns only fit once the window leaves room for navigation plus actions.
+            // Below that the rows stack; at 1100 px a two-column grid pushed the actions
+            // toolbar sixty pixels past the window edge.
+            columns: window.width < 1400 ? 1 : 2
             rowSpacing: Theme.small
             columnSpacing: Theme.small
             anchors.fill: parent

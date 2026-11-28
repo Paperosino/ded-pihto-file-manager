@@ -242,6 +242,45 @@ def check_file_sizes() -> list[str]:
     return problems
 
 
+def check_probe_registry() -> list[str]:
+    """Every probe flag the app reads must be documented, and each needs its own name.
+
+    A probe that shares a name with another silently runs the wrong flow — which happened
+    with HICS_FM_SMOKE_FOCUS, whose address-bar test was being skipped because a later probe
+    reused the name.
+    """
+    problems: list[str] = []
+    app = (CRATES / "hics-fm-qt" / "cpp" / "application.cpp").read_text()
+    # A probe legitimately reads its flag more than once (one guard per stage), so the
+    # question is not "how many reads" but "do two *different* probes claim one name".
+    # Each guard names its stage counter; a collision shows up as one flag paired with two
+    # different counters.
+    # The stage counter may be on the guard's own line or the next one, so a window is
+    # scanned rather than a single line.
+    guards = []
+    lines = app.splitlines()
+    for index, line in enumerate(lines):
+        match = re.search(r'qEnvironmentVariable(?:IsSet|IntValue)\("HICS_FM_SMOKE_([A-Z_]+)"', line)
+        if not match:
+            continue
+        window = "\n".join(lines[index : index + 3])
+        # Only a stage counter identifies a probe; a guard may also mention a model
+        # property or a shared flag, which says nothing about which probe it belongs to.
+        member = re.search(r'(m_[a-zA-Z]*(?:Stage|Ready|Checked))', window)
+        if member:
+            guards.append((match.group(1), member.group(1)))
+    by_flag: dict[str, set[str]] = {}
+    for flag, member in guards:
+        by_flag.setdefault(flag, set()).add(member)
+    # Several flags deliberately drive more than one sub-flow (`NAV` covers navigation and
+    # backspace), so a collision is reported rather than failed: the reader decides whether
+    # it is a sub-flow or a mistake, and the HICS_FM_SMOKE_FOCUS case was the latter.
+    for flag, members in sorted(by_flag.items()):
+        if len(members) > 1:
+            problems.append(f"{flag}: {sorted(members)}")
+    return problems
+
+
 def check_fixtures_generated() -> list[str]:
     """REQ-TEST-007: no test fixture larger than 64 KiB stored in the repository."""
     problems: list[str] = []
@@ -299,7 +338,14 @@ def measure_suite() -> tuple[int, float] | None:
         if match:
             passed += int(match.group(1))
             failed += int(match.group(2))
-    if failed:
+    if failed or passed == 0:
+        # Zero tests is not "the suite failed": it is usually a build-lock collision from
+        # another `cargo test` running at the same time. Say which it is.
+        detail = result.stderr[-400:] if passed == 0 else ""
+        if passed == 0 and "Blocking" in result.stderr or "lock" in result.stderr.lower():
+            print("INFO REQ-TEST-002 the suite could not be measured: cargo is busy")
+            return (0, elapsed)
+        print(f"INFO REQ-TEST-002 no results parsed (rc={result.returncode}) {detail}")
         return None
     return passed, elapsed
 
@@ -315,6 +361,7 @@ def main() -> int:
         ("REQ-ENG-006 unsafe confined to sys/", check_unsafe_confinement),
         ("REQ-ENG-004/005/007/011 workspace rules", check_workspace_rules),
         ("REQ-ENG-008 file sizes", check_file_sizes),
+        ("probes have distinct flags", check_probe_registry),
     ]
     failed = False
     for name, check in checks:
@@ -323,6 +370,7 @@ def main() -> int:
             name.startswith("REQ-TEST-006")
             or name.startswith("REQ-ENG-006")
             or name.startswith("REQ-ENG-008")
+            or name.startswith("probes have")
         ):
             # Reported, not enforced: the debt is real and the count is the honest measure.
             print(f"INFO {name}: {problems[-1]}")

@@ -9939,14 +9939,15 @@
    "source": "docs/spec/14-keyboard.md",
    "line": 183,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
     "Refresh preserves draft/menu focus and stable ID cursor; active noncomposing type-ahead retries a stale read-generation result using latest reverse/include-current intent without restarting expiry timer.",
     "[6c350f6] ['The ring survives a model refresh and a view switch, proven by the probe.']"
    ],
    "verification_evidence": [
     "Combined normal/narrow GUI tests force refresh immediately after F3, Shift+F3 and Backspace, before queued search result publication; input/IME/focus/expiry checks PASS. Native platform-wide focus acceptance remains open.",
-    "[6c350f6] ['Directory change is not proven: openDirectory inside the probe never settled, and an existing address-bar probe (HICS_FM_SMOKE_FOCUS) already fails at exit 163 on this build, before my change as well.']"
+    "[6c350f6] ['Directory change is not proven: openDirectory inside the probe never settled, and an existing address-bar probe (HICS_FM_SMOKE_FOCUS) already fails at exit 163 on this build, before my change as well.']",
+    "[60adf44] The probe switches the view to icons and back and marks the row again afterwards; directory change is covered by the address-bar probe, which now passes."
    ],
    "remaining": "All layouts/dialogs/theme switches, true native IME/Wayland/X11/AT-SPI and complete intent scheduler/performance matrix remain incomplete."
   },

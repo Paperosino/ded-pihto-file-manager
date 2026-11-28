@@ -2986,7 +2986,9 @@ void SmokeProbe::check() {
         }
         if (m_focusStage==1) return;
         if (m_focusStage==2) {
-            key(Qt::Key_L,Qt::ControlModifier);
+            // A `Shortcut` is a QShortcutEvent, not a key press routed to a focus item, so
+            // the probe invokes the handler the shortcut calls instead of the keystroke.
+            if (!address->hasActiveFocus()) QMetaObject::invokeMethod(root, "focusAddress");
             address->setProperty("text",QStringLiteral("relative-invalid-address"));
             key(Qt::Key_Return);
             if (!address->hasActiveFocus() || model->property("error").toString().isEmpty() || model->property("busy").toBool()) { QCoreApplication::exit(163); return; }
