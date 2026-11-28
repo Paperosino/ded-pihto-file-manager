@@ -16,6 +16,25 @@ import Hics.Blobs
 Menu {
     id: control
 
+    // Replacing a style background removes its implicit size. Measure menu items
+    // explicitly so the membrane cannot collapse to a two-pixel, invisible menu.
+    implicitWidth: {
+        let widest = Theme.space2XL * 8
+        for (let index = 0; index < count; ++index) {
+            const item = itemAt(index)
+            if (item) widest = Math.max(widest, item.implicitWidth + leftPadding + rightPadding)
+        }
+        const overlay = Overlay.overlay
+        return Math.min(widest, overlay ? Math.max(0, overlay.width - Theme.spaceL) : widest)
+    }
+    padding: Theme.spaceM
+    font.family: Theme.fontFamily
+    palette.window: Theme.surfaceContainerHigh
+    palette.windowText: Theme.mOnSurface
+    palette.text: Theme.mOnSurface
+    palette.highlight: Theme.primaryContainer
+    palette.highlightedText: Theme.mOnPrimaryContainer
+
     // Popup chrome: the plate grows from the pointer/target corner.
     transformOrigin: Item.TopLeft
 
@@ -63,9 +82,18 @@ Menu {
             membraneOpacity: control.opacity
         }
         BlobShape {
+            visible: plate.shaderAvailable
             group: plate.group
             anchors.fill: parent
             radius: Theme.blobLargeRadius
+        }
+        Rectangle {
+            objectName: "menuRoundedFallback"
+            anchors.fill: parent
+            visible: !plate.shaderAvailable
+            radius: Theme.blobLargeRadius
+            color: Theme.surfaceContainerHigh
+            antialiasing: true
         }
         Rectangle {
             anchors.fill: parent

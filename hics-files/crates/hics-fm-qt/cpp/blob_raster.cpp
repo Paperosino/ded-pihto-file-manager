@@ -38,7 +38,7 @@ BlobShaderProbe::BlobShaderProbe(QObject* parent)
 
 bool BlobShaderProbe::available() const {
     if (!m_checked)
-        return true; // optimistic until the renderer exists
+        return false; // use the rounded QML fallback until the renderer is known
     return m_available;
 }
 
