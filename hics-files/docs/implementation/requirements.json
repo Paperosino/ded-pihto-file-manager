@@ -16701,10 +16701,12 @@
    "level": "SHOULD",
    "status": "partial",
    "implementation_evidence": [
-    "[4a6733b] ['model.rs is 2750 lines and copy_job.rs 2387, both over the 1500-line review threshold.']"
+    "[4a6733b] ['model.rs is 2750 lines and copy_job.rs 2387, both over the 1500-line review threshold.']",
+    "[f2ed290] model.rs was split: the cross-filesystem tree move moved to move_tree.rs and row construction with sorting to row.rs, each with a doc comment naming its responsibility. model.rs went from 2750 to 2430 lines."
    ],
    "verification_evidence": [
-    "[4a6733b] ['Measured and reported by the audit; not yet split.']"
+    "[4a6733b] ['Measured and reported by the audit; not yet split.']",
+    "[f2ed290] The size audit still reports model.rs at 2430 and copy_job.rs at 2387, both above the 1500-line threshold, so the requirement stays partial. 536 tests and every probe pass after the split."
    ]
   },
   {

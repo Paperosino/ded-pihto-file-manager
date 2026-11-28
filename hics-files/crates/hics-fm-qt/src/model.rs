@@ -4,7 +4,7 @@ mod refresh;
 #[path = "watch_model.rs"]
 mod watch_model;
 #[cxx_qt::bridge(namespace = "hics")]
-mod qobject {
+pub(crate) mod qobject {
     struct SelectionChange {
         row: i32,
         selected: bool,
@@ -344,12 +344,9 @@ use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 use hics_fm_backend_local::LocalBackend;
 use hics_fm_core::{
-    DirGeneration, EntryId, EntryName, EntrySort, NavigationHistory, Selection, SortEntry,
-    SortField, Uri,
+    DirGeneration, EntryId, EntryName, EntrySort, NavigationHistory, Selection, Uri,
 };
-use hics_fm_vfs::{
-    DirEntry, EntryKind, Follow, ListOptions, OpContext, StatSync, VfsBackend, VfsError, stat_batch,
-};
+use hics_fm_vfs::{DirEntry, EntryKind, ListOptions, OpContext, StatSync, VfsBackend, VfsError};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use std::{os::unix::ffi::OsStrExt, path::Path, pin::Pin};
@@ -1040,7 +1037,7 @@ impl qobject::FolderModel {
                     Err(VfsError::Unsupported {
                         op: "move directory across filesystems", ..
                     }) => {
-                        match move_directory_across_filesystems(
+                        match crate::move_tree::move_directory_across_filesystems(
                             &source,
                             &target,
                             DirGeneration(generation),
@@ -2112,6 +2109,10 @@ impl qobject::FolderModel {
     }
 }
 
+pub(crate) use crate::row::{
+    compare_entries, decode_sort_field, enrich_sort_metadata, make_row, sort_indices,
+};
+
 async fn collect(
     uri: &Uri,
     context: OpContext,
@@ -2360,157 +2361,7 @@ fn uri_child_is_directory(parent: &Uri, name: &str, state: &FolderModelRust) -> 
         .is_some_and(|entry| entry.kind == EntryKind::Directory)
 }
 
-fn make_row(uri: &Uri, entry: &DirEntry) -> Result<qobject::UiRow, hics_fm_core::UriError> {
-    // REQ-I18N-025: a displayed name is isolated (FSI…PDI) so its digits cannot jump
-    // against a right-to-left layout. The `uri` stays raw: it is the identity used for
-    // every operation, and isolation characters must never reach it (REQ-I18N-028).
-    let display = entry.name.display_one_line();
-    // REQ-META-026: the name answers for the common case; only a file without a name-based
-    // type is opened and read, and only its first eight kilobytes.
-    let mime = hics_fm_core::mime_by_name(&display).unwrap_or_else(|| {
-        if entry.kind != EntryKind::File {
-            return String::new();
-        }
-        let mut bytes = uri.local_bytes().to_vec();
-        if !bytes.ends_with(b"/") {
-            bytes.push(b'/');
-        }
-        bytes.extend_from_slice(entry.name.as_bytes());
-        use std::os::unix::ffi::OsStringExt;
-        let path = std::path::PathBuf::from(std::ffi::OsString::from_vec(bytes));
-        hics_fm_core::mime_for_path(&path)
-    });
-    Ok(qobject::UiRow {
-        name: hics_fm_core::isolate_name(&display),
-        uri: child_uri(uri, &entry.name)?.to_string(),
-        directory: entry.kind == EntryKind::Directory,
-        id: entry.id.0,
-        // A directory has no meaningful size of its own; -1 lets the view show a dash
-        // instead of a misleading zero.
-        size: match (entry.size, entry.kind) {
-            (Some(size), EntryKind::File) => i64::try_from(size).unwrap_or(-1),
-            _ => -1,
-        },
-        modified: entry.modified.map_or(0, |time| time.sec),
-        name_hex: hics_fm_core::malformed_name(entry.name.as_bytes())
-            .map(|malformed| malformed.hex)
-            .unwrap_or_default(),
-        // REQ-META-025: the type comes from the shared database by name, with no syscall.
-        mime: mime.clone(),
-        // REQ-META-027: the icon follows the type, so an image never shows a document glyph.
-        icon: match entry.kind {
-            EntryKind::Directory => "folder",
-            EntryKind::Symlink => "link",
-            EntryKind::Special => "settings_input_component",
-            _ => hics_fm_core::symbol_for(&mime, false),
-        }
-        .to_owned(),
-        // REQ-META-002: the type column names symlinks and special files as what they
-        // are, rather than folding them into "File".
-        kind_id: match entry.kind {
-            EntryKind::Directory => hics_fm_core::EntryType::Directory,
-            EntryKind::File => hics_fm_core::EntryType::File,
-            EntryKind::Symlink => hics_fm_core::EntryType::Symlink,
-            EntryKind::Special => hics_fm_core::EntryType::Special,
-            _ => hics_fm_core::EntryType::Unknown,
-        }
-        .id()
-        .to_owned(),
-        // REQ-META-013: a file with another name somewhere is flagged, because deleting
-        // this one does not delete the data.
-        link_badge: hics_fm_core::link_badge(entry.nlink, entry.kind == EntryKind::Directory)
-            .unwrap_or_default(),
-        // REQ-META-004: how much the file really occupies, which differs from its logical
-        // size for a sparse file. -1 means the backend did not report it.
-        allocated: match (entry.allocated, entry.kind) {
-            (Some(bytes), EntryKind::File) => i64::try_from(bytes).unwrap_or(-1),
-            _ => -1,
-        },
-    })
-}
-
-fn decode_sort_field(field: i32) -> Option<SortField> {
-    match field {
-        0 => Some(SortField::Name),
-        1 => Some(SortField::Size),
-        2 => Some(SortField::Modified),
-        _ => None,
-    }
-}
-fn compare_entries(sort: EntrySort, left: &DirEntry, right: &DirEntry) -> std::cmp::Ordering {
-    fn key(entry: &DirEntry) -> SortEntry<'_> {
-        SortEntry {
-            name: entry.name.as_bytes(),
-            directory: entry.kind == EntryKind::Directory,
-            size: entry.size,
-            modified: entry.modified.map(|time| (time.sec, time.nsec)),
-            id: entry.id,
-        }
-    }
-    sort.compare(key(left), key(right))
-}
-fn sort_indices(entries: &[DirEntry], visible: &mut [usize], sort: EntrySort) {
-    visible.sort_by(|a, b| compare_entries(sort, &entries[*a], &entries[*b]));
-}
-async fn enrich_sort_metadata(
-    entries: Arc<Vec<DirEntry>>,
-    uri: Option<Uri>,
-    field: SortField,
-    context: OpContext,
-) -> Result<Arc<Vec<DirEntry>>, VfsError> {
-    if field == SortField::Name {
-        return Ok(entries);
-    }
-    let uri = uri.ok_or_else(|| VfsError::InvalidInput("No directory to sort".into()))?;
-    let mut entries = tokio::task::spawn_blocking(move || entries.as_ref().clone())
-        .await
-        .map_err(|error| VfsError::InvalidInput(error.to_string()))?;
-    let mut start = 0;
-    while start < entries.len() {
-        context.check()?;
-        let end = (start + 1024).min(entries.len());
-        let mut indices = Vec::new();
-        let mut targets = Vec::new();
-        for (index, entry) in entries.iter().enumerate().take(end).skip(start) {
-            if (field == SortField::Size && entry.size.is_some())
-                || (field == SortField::Modified && entry.modified.is_some())
-            {
-                continue;
-            }
-            let mut bytes = uri.local_bytes().to_vec();
-            if !bytes.ends_with(b"/") {
-                bytes.push(b'/');
-            }
-            bytes.extend(entry.name.as_bytes());
-            targets.push(
-                Uri::from_absolute_bytes(&bytes)
-                    .map_err(|error| VfsError::InvalidInput(error.to_string()))?,
-            );
-            indices.push(index);
-        }
-        let metadata = stat_batch(
-            Arc::new(LocalBackend),
-            targets,
-            Follow::NoFollow,
-            StatSync::Cached,
-            context.child(),
-            std::num::NonZeroUsize::new(8)
-                .ok_or_else(|| VfsError::InvalidInput("invalid metadata concurrency".into()))?,
-        )
-        .await?;
-        for (index, metadata) in indices.into_iter().zip(metadata) {
-            entries[index].size = metadata.size;
-            entries[index].modified = metadata.mtime;
-        }
-        start = end;
-    }
-    context.check()?;
-    Ok(Arc::new(entries))
-}
-
-// A reusable address must never substitute bytes or put control characters into a
-// single-line editor. Human-readable UTF-8 paths stay paths; other paths use URI escapes.
-fn location_text(uri: &Uri) -> &str {
+pub(crate) fn location_text(uri: &Uri) -> &str {
     std::str::from_utf8(uri.local_bytes())
         .ok()
         .filter(|path| !hics_fm_core::needs_text_escaping(path))
@@ -2576,175 +2427,4 @@ pub(crate) fn message(code: &str, arguments: &[&str]) -> QString {
 /// Localized text for an internal diagnostic, shown after a generic sentence.
 pub(crate) fn internal_state(key: &str) -> QString {
     message(codes::INTERNAL_STATE, &[key])
-}
-
-/// Move a directory tree to another filesystem by copying it wholesale, then removing the
-/// source (REQ-OPS-041).
-///
-/// The tree executor in `hics-fm-ops` already enumerates the source, copies every entry
-/// with durable receipts, preserves directory metadata post-order and stops on a changed
-/// source. Reusing it means a directory move inherits the copy path's safety instead of
-/// growing a second, weaker traversal.
-///
-/// The source is removed **only** after the executor reports every step kept. A failed or
-/// cancelled tree copy leaves the destination partial and the source complete, which is
-/// reported as an explicit failure, never as "nothing happened".
-async fn move_directory_across_filesystems(
-    source: &Uri,
-    target: &Uri,
-    generation: DirGeneration,
-) -> Result<(), String> {
-    use hics_fm_vfs::{Follow, StatSync};
-    let backend = hics_fm_backend_local::LocalBackend;
-    let context = OpContext::new(generation);
-    let observed = backend
-        .stat(source, Follow::NoFollow, StatSync::Refresh, context.child())
-        .await
-        .map_err(|error| error.to_string())?;
-    let identity =
-        observed.local_identity.ok_or_else(|| "no identity for the source".to_owned())?;
-    let plan = hics_fm_ops::plan_tree_ref(
-        &backend,
-        source.clone(),
-        identity,
-        hics_fm_ops::TreeLimits::default(),
-        context.child(),
-    )
-    .await
-    .map_err(|error| error.to_string())?;
-
-    // The destination's parent directory, derived from its bytes (no `Uri::parent`).
-    let target_bytes = target.local_bytes();
-    let split = target_bytes
-        .iter()
-        .rposition(|byte| *byte == b'/')
-        .filter(|at| *at > 0)
-        .ok_or_else(|| "the destination names no parent".to_owned())?;
-    let target_parent =
-        Uri::from_absolute_bytes(&target_bytes[..split]).map_err(|error| error.to_string())?;
-    let parent_identity = backend
-        .stat(&target_parent, Follow::NoFollow, StatSync::Refresh, context.child())
-        .await
-        .map_err(|error| error.to_string())?
-        .local_identity
-        .ok_or_else(|| "no identity for the destination parent".to_owned())?;
-
-    // REQ-OPS-027: check free space *before* copying anything, so a move that cannot fit
-    // fails with numbers instead of dying halfway through. An unknown space reading is an
-    // error the caller reports, never a silent "assume it fits".
-    let space = backend
-        .filesystem_space(&target_parent, context.child())
-        .await
-        .map_err(|error| format!("cannot read free space at the destination: {error}"))?;
-    if space.read_only {
-        return Err("the destination filesystem is read-only".to_owned());
-    }
-    let required = required_bytes(&plan, space.allocation_unit)
-        .ok_or_else(|| "cannot estimate the size of the source tree".to_owned())?;
-    if required > space.available_bytes {
-        return Err(format!(
-            "not enough space at the destination: {required} bytes needed, {} available",
-            space.available_bytes
-        ));
-    }
-
-    let engine = crate::operations::engine().await.map_err(|error| error.to_string())?;
-    let receipts = engine
-        .copy_tree(
-            &plan,
-            target.clone(),
-            parent_identity,
-            hics_fm_vfs::CopyFileOptions::private_data(),
-            context.child(),
-        )
-        .await
-        .map_err(|error| error.to_string())?;
-    // Every planned step must have a kept receipt; anything less is a partial copy and the
-    // source stays untouched.
-    if receipts.len() != plan.steps.len() {
-        return Err("the directory copy did not complete; the source was left in place".to_owned());
-    }
-    // Only now is the source removed, and it must go bottom-up: the executor copied the
-    // tree but deleted nothing. `remove_dir_all` walks the tree itself and refuses to
-    // follow a symlink, so a link inside the source is unlinked rather than followed.
-    let source_path =
-        local_path_of(source).ok_or_else(|| "the source is not a local path".to_owned())?;
-    // Re-check the source is still the directory that was planned: a swap after the copy
-    // must not delete whatever replaced it.
-    let still_directory = std::fs::symlink_metadata(&source_path)
-        .is_ok_and(|meta| meta.is_dir() && !meta.file_type().is_symlink());
-    if !still_directory {
-        return Err("the source changed during the copy; it was left in place".to_owned());
-    }
-    std::fs::remove_dir_all(&source_path)
-        .map_err(|error| format!("the copy completed but the source could not be removed: {error}"))
-}
-
-/// Bytes the planned tree will occupy at the destination, rounded up to whole allocation
-/// units (REQ-OPS-027).
-///
-/// Directories and symlinks take a unit each in the worst case; a regular file takes its
-/// size rounded to the unit. `None` means the estimate is unknown — a file whose size the
-/// planner could not read — and the caller must refuse rather than guess.
-fn required_bytes(plan: &hics_fm_ops::TreePlan, allocation_unit: u64) -> Option<u128> {
-    let units =
-        plan.entries.iter().map(|node| (node.entry.kind, node.entry.size)).collect::<Vec<_>>();
-    required_units(&units, allocation_unit)
-}
-
-/// The estimator's arithmetic, separated so it can be tested without building a plan.
-///
-/// `entries` pairs each planned item's kind with its logical size.
-fn required_units(
-    entries: &[(hics_fm_vfs::EntryKind, Option<u64>)],
-    allocation_unit: u64,
-) -> Option<u128> {
-    if allocation_unit == 0 {
-        return None;
-    }
-    let unit = u128::from(allocation_unit);
-    entries.iter().try_fold(0_u128, |sum, (kind, size)| {
-        let bytes = match kind {
-            hics_fm_vfs::EntryKind::File => {
-                let size = u128::from((*size)?);
-                size.div_ceil(unit) * unit
-            },
-            // A directory or a symlink needs at least one unit for its own entry.
-            _ => unit,
-        };
-        sum.checked_add(bytes)
-    })
-}
-
-#[cfg(test)]
-mod space_tests {
-    use super::*;
-
-    #[test]
-    fn the_estimate_rounds_each_file_up_to_a_whole_allocation_unit() {
-        use hics_fm_vfs::EntryKind::{Directory, File, Symlink};
-        // 4096-byte units: 1 byte -> one unit, 4097 bytes -> two units, and a directory
-        // and a symlink take one unit each for their own entry: 1+2+1+1 = 5 units.
-        let entries = [(File, Some(1)), (File, Some(4097)), (Directory, None), (Symlink, None)];
-        assert_eq!(required_units(&entries, 4096), Some(5 * 4096));
-    }
-
-    #[test]
-    fn an_unknown_file_size_refuses_to_guess() {
-        use hics_fm_vfs::EntryKind::File;
-        // A file whose size could not be read must not be counted as zero: the caller
-        // refuses the move instead of starting one that may not fit (REQ-OPS-027).
-        assert_eq!(required_units(&[(File, None)], 4096), None);
-    }
-
-    #[test]
-    fn a_zero_allocation_unit_makes_the_estimate_unknown() {
-        use hics_fm_vfs::EntryKind::Directory;
-        assert_eq!(required_units(&[(Directory, None)], 0), None);
-    }
-
-    #[test]
-    fn an_empty_plan_needs_nothing() {
-        assert_eq!(required_units(&[], 4096), Some(0));
-    }
 }

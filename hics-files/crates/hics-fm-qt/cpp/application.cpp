@@ -4005,8 +4005,9 @@ void SmokeProbe::check() {
             std::fprintf(stderr, "properties: device=%s ioBlockSize=%s\n",
                 qPrintable(metadata->property("device").toString()),
                 qPrintable(metadata->property("ioBlockSize").toString()));
-            if (created.isEmpty() && metadata->property("created").isValid()
-                && metadata->property("created").toString().contains(QChar('\u2014'))) {
+            // A dash would mean the row claims to have looked and found nothing. `QChar`
+            // needs UTF-16, not an escape the C++ lexer reads as a multi-character constant.
+            if (created.contains(QStringLiteral("\u2014"))) {
                 std::fprintf(stderr, "properties probe: created is a dash instead of absent\n");
                 QCoreApplication::exit(47); return;
             }
