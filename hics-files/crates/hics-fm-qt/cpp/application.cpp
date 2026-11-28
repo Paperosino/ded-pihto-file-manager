@@ -1271,6 +1271,18 @@ void SmokeProbe::check() {
                 std::fprintf(stderr, "filter probe: a size bound did not filter by size\n");
                 QCoreApplication::exit(547); return;
             }
+            // `type:` selects by class, not by name.
+            QMetaObject::invokeMethod(folder, "setFilter",
+                Q_ARG(QString, QStringLiteral("type:dir")), Q_ARG(int, 0), Q_ARG(bool, false));
+            const int dirs = folder->property("count").toInt();
+            QMetaObject::invokeMethod(folder, "setFilter",
+                Q_ARG(QString, QStringLiteral("type:file")), Q_ARG(int, 0), Q_ARG(bool, false));
+            const int files = folder->property("count").toInt();
+            std::fprintf(stderr, "filter: type:dir=%d type:file=%d\n", dirs, files);
+            if (dirs + files != m_filterBaseline || dirs == 0 || files == 0) {
+                std::fprintf(stderr, "filter probe: type: did not split directories and files\n");
+                QCoreApplication::exit(549); return;
+            }
             QMetaObject::invokeMethod(folder, "clearFilter");
             if (folder->property("count").toInt() != m_filterBaseline) {
                 std::fprintf(stderr, "filter probe: clearing after a size bound failed\n");

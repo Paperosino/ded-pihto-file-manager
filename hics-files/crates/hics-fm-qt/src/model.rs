@@ -1444,6 +1444,17 @@ impl qobject::FolderModel {
         // only sees the entries the user can actually see.
         let mut sources = Vec::with_capacity(self.rust().entries.len());
         let mut list = Vec::with_capacity(self.rust().entries.len());
+        // `path:` and `in:` need the full path, which the model can build from its own URI.
+        let parent_path = self.rust().uri.as_ref().map(|uri| uri.local_bytes().to_vec());
+        let mut paths: Vec<String> = Vec::with_capacity(self.rust().entries.len());
+        for entry in self.rust().entries.iter() {
+            let mut bytes = parent_path.clone().unwrap_or_default();
+            if !bytes.ends_with(b"/") {
+                bytes.push(b'/');
+            }
+            bytes.extend_from_slice(entry.name.as_bytes());
+            paths.push(String::from_utf8_lossy(&bytes).into_owned());
+        }
         for (index, (entry, name)) in self.rust().entries.iter().zip(names.iter()).enumerate() {
             if !show_hidden && entry.name.is_hidden() {
                 continue;
@@ -1454,6 +1465,15 @@ impl qobject::FolderModel {
                 name: name.as_str(),
                 size: entry.size,
                 modified: entry.modified.map(|time| time.sec),
+                kind: match entry.kind {
+                    EntryKind::Directory => hics_fm_core::EntryClass::Directory,
+                    EntryKind::Symlink => hics_fm_core::EntryClass::Symlink,
+                    EntryKind::File => hics_fm_core::EntryClass::File,
+                    _ => hics_fm_core::EntryClass::Special,
+                },
+                // The path is the parent plus the name; it is built here rather than kept
+                // per row so a filtered listing does not carry a second string per entry.
+                path: paths.get(index).map(String::as_str),
             });
         }
         let previous = std::mem::take(&mut self.as_mut().rust_mut().visible);

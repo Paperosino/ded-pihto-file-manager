@@ -52,6 +52,44 @@ pub struct FilterEntry<'a> {
     pub size: Option<u64>,
     /// Modification time in seconds since the epoch, when known; `mtime:` needs it.
     pub modified: Option<i64>,
+    /// What the entry is; `type:` needs it.
+    pub kind: EntryClass,
+    /// Full path of the entry, when the caller can supply it; `path:` and `in:` need it.
+    pub path: Option<&'a str>,
+}
+
+/// The part of an entry's type the filter can express.
+///
+/// Mirrors the three values the spec lists for `type:` (`file`, `dir`, `link`) without
+/// pulling the VFS crate into the core, which the dependency direction forbids.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Default)]
+pub enum EntryClass {
+    /// A regular file.
+    #[default]
+    File,
+    /// A directory.
+    Directory,
+    /// A symbolic link.
+    Symlink,
+    /// Anything else: a socket, FIFO or device.
+    Special,
+}
+
+impl EntryClass {
+    /// Whether `text` names this class, as `type:` accepts it.
+    #[must_use]
+    pub fn matches_name(self, text: &str) -> bool {
+        match self {
+            Self::File => text.eq_ignore_ascii_case("file"),
+            Self::Directory => {
+                text.eq_ignore_ascii_case("dir") || text.eq_ignore_ascii_case("folder")
+            },
+            Self::Symlink => {
+                text.eq_ignore_ascii_case("link") || text.eq_ignore_ascii_case("symlink")
+            },
+            Self::Special => text.eq_ignore_ascii_case("special"),
+        }
+    }
 }
 
 /// Compiled filter state.
@@ -157,7 +195,7 @@ impl DirFilter {
                 // changes the meaning of the plain mode, where a field prefix or `-` is
                 // otherwise literal text.
                 Some(query) if self.mode == MatchMode::Plain && !query.is_empty() => {
-                    term_matches(query, entry.name, self.case_sensitive)
+                    term_matches(query, entry, self.case_sensitive)
                 },
                 _ => matcher.matches(entry.name),
             };
@@ -274,7 +312,8 @@ fn compare(value: u64, comparison: crate::query::Comparison, bound: u64) -> bool
 }
 
 /// Whether an entry satisfies every positive term and none of the negated ones.
-fn term_matches(query: &crate::Query, name: &str, case_sensitive: bool) -> bool {
+fn term_matches(query: &crate::Query, entry: &FilterEntry<'_>, case_sensitive: bool) -> bool {
+    let name = entry.name;
     let fold = |text: &str| {
         if case_sensitive { text.to_owned() } else { text.to_uppercase().to_lowercase() }
     };
@@ -285,6 +324,15 @@ fn term_matches(query: &crate::Query, name: &str, case_sensitive: bool) -> bool 
         match term.field {
             // `ext:` matches the part after the last dot, exactly, without the dot.
             Some(crate::Field::Ext) => extension == needle,
+            // `type:` compares the class, not the name.
+            Some(crate::Field::Type) => entry.kind.matches_name(&term.text),
+            // `path:` and `in:` compare the full path as a case-folded substring/prefix.
+            // Without a path the term cannot match, which is honest: the caller chose not
+            // to supply one.
+            Some(crate::Field::Path) => entry.path.is_some_and(|path| fold(path).contains(&needle)),
+            Some(crate::Field::In) => {
+                entry.path.is_some_and(|path| fold(path).starts_with(&needle))
+            },
             // Every other field and an unqualified term match as a substring; a path or
             // MIME check needs data a directory entry does not carry.
             _ => folded.contains(&needle),
@@ -426,6 +474,8 @@ mod tests {
                 name,
                 size: None,
                 modified: None,
+                kind: EntryClass::File,
+                path: None,
             })
             .collect()
     }
@@ -525,8 +575,14 @@ mod tests {
         let mut filter = DirFilter::new();
         filter.set_mode(MatchMode::Glob);
         let name = "a".repeat(4096);
-        let list =
-            vec![FilterEntry { id: EntryId(1), name: name.as_str(), size: None, modified: None }];
+        let list = vec![FilterEntry {
+            id: EntryId(1),
+            name: name.as_str(),
+            size: None,
+            modified: None,
+            kind: EntryClass::File,
+            path: None,
+        }];
         let pattern = format!("{}b", "*".repeat(200));
         filter.set_needle(&pattern);
         let visible = filter.apply(&list).map(<[u32]>::to_vec).unwrap_or_default();
@@ -590,6 +646,8 @@ mod query_integration_tests {
                 name,
                 size: None,
                 modified: None,
+                kind: EntryClass::File,
+                path: None,
             })
             .collect()
     }
@@ -655,6 +713,8 @@ mod range_tests {
             name,
             size: Some(size),
             modified: Some(NOW - age_days * DAY),
+            kind: EntryClass::File,
+            path: None,
         }
     }
 
@@ -710,10 +770,83 @@ mod range_tests {
     fn a_bound_on_unknown_data_matches_nothing_rather_than_everything() {
         // An entry with no size cannot satisfy `size:>1M`; showing it would silently
         // present an unfiltered list.
-        let list =
-            [FilterEntry { id: EntryId(1), name: "unknown.bin", size: None, modified: None }];
+        let list = [FilterEntry {
+            id: EntryId(1),
+            name: "unknown.bin",
+            size: None,
+            modified: None,
+            kind: EntryClass::File,
+            path: None,
+        }];
         assert!(run(&list, "size:>1M").is_empty());
         // Without a bound the same entry still matches by name.
         assert_eq!(run(&list, "unknown"), vec!["unknown.bin"]);
+    }
+}
+
+#[cfg(test)]
+mod field_tests {
+    use super::*;
+
+    fn entry<'a>(name: &'a str, kind: EntryClass, path: Option<&'a str>) -> FilterEntry<'a> {
+        FilterEntry { id: EntryId(1), name, size: None, modified: None, kind, path }
+    }
+
+    fn visible(entries: &[FilterEntry<'_>], needle: &str) -> Vec<String> {
+        let mut filter = DirFilter::new();
+        filter.set_needle(needle);
+        filter
+            .apply_at(entries, 0)
+            .map(|positions| {
+                positions
+                    .iter()
+                    .filter_map(|index| {
+                        entries.get(*index as usize).map(|entry| entry.name.to_owned())
+                    })
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    #[test]
+    fn the_type_field_selects_by_class() {
+        let list = [
+            entry("docs", EntryClass::Directory, None),
+            entry("photo.jpg", EntryClass::File, None),
+            entry("shortcut", EntryClass::Symlink, None),
+        ];
+        assert_eq!(visible(&list, "type:dir"), vec!["docs"]);
+        assert_eq!(visible(&list, "type:file"), vec!["photo.jpg"]);
+        assert_eq!(visible(&list, "type:link"), vec!["shortcut"]);
+        // An unknown type name selects nothing rather than everything.
+        assert!(visible(&list, "type:banana").is_empty());
+    }
+
+    #[test]
+    fn the_path_field_matches_any_segment() {
+        let list = [
+            entry("a.txt", EntryClass::File, Some("/home/anna/work/a.txt")),
+            entry("b.txt", EntryClass::File, Some("/home/bob/work/b.txt")),
+        ];
+        assert_eq!(visible(&list, "path:anna"), vec!["a.txt"]);
+        assert_eq!(visible(&list, "path:/home").len(), 2);
+    }
+
+    #[test]
+    fn the_in_field_matches_only_a_prefix() {
+        let list = [
+            entry("a.txt", EntryClass::File, Some("/home/anna/a.txt")),
+            entry("b.txt", EntryClass::File, Some("/srv/anna/b.txt")),
+        ];
+        assert_eq!(visible(&list, "in:/home/anna"), vec!["a.txt"]);
+    }
+
+    #[test]
+    fn a_path_term_without_a_path_matches_nothing() {
+        // The caller chose not to supply a path; claiming a match would be a lie.
+        let list = [entry("a.txt", EntryClass::File, None)];
+        assert!(visible(&list, "path:anna").is_empty());
+        // The same entry still matches by name.
+        assert_eq!(visible(&list, "a.txt"), vec!["a.txt"]);
     }
 }

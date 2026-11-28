@@ -13,7 +13,7 @@ pub use clipboard::{
     ClipboardEffect, EncodedFileClipboard, FILE_CLIPBOARD_BYTES, FILE_CLIPBOARD_ITEMS,
     FileClipboard, FileClipboardError, FileClipboardOffer, parse_file_clipboard,
 };
-pub use filter::{DirFilter, FilterEntry, FilterError, MatchMode};
+pub use filter::{DirFilter, EntryClass, FilterEntry, FilterError, MatchMode};
 pub use query::{
     DEFAULT_LIMIT, Field, ParseError, ParseErrorCode, Query, TextTerm, parse as parse_query,
 };
