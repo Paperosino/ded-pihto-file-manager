@@ -27,8 +27,8 @@ pub use keymap::{
 };
 pub use md5::{md5, md5_hex, thumbnail_name};
 pub use meta::{
-    EntryType, MalformedName, Owner, block_size_text, device_number, malformed_name, octal_mode,
-    optional_time, symbolic_mode,
+    EntryCount, EntryType, MalformedName, Owner, block_size_text, device_number, malformed_name,
+    octal_mode, optional_time, symbolic_mode,
 };
 pub use mime::{
     MimeCache, matches_glob as matches_mime_glob, mime_by_name, search_paths as mime_search_paths,

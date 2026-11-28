@@ -934,6 +934,10 @@
             <translation>Изменён</translation>
         </message>
         <message>
+            <source>Items</source>
+            <translation>Элементов</translation>
+        </message>
+        <message>
             <source>Device</source>
             <translation>Устройство</translation>
         </message>

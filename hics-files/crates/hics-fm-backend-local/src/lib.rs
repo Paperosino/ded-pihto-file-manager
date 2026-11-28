@@ -307,6 +307,34 @@ fn list_directory(
 }
 
 impl LocalBackend {
+    /// Count the entries of a directory (REQ-META-028).
+    ///
+    /// Counting reads the directory, so it runs on the blocking pool with the caller's
+    /// cancellation and deadline: a directory of a hundred thousand entries must stay
+    /// interruptible rather than freezing the interface it is meant to describe.
+    pub fn count_entries(
+        &self,
+        uri: &Uri,
+        context: OpContext,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<u64, VfsError>> + Send + '_>>
+    {
+        let uri = uri.clone();
+        Box::pin(async move {
+            let mut options = ListOptions::default();
+            options.include_hidden = true;
+            options.stat_all = false;
+            let mut stream = self.list(&uri, options, context.clone())?;
+            let mut total = 0u64;
+            while let Some(batch) = stream.next().await {
+                let batch = batch?;
+                context.check()?;
+                total = total.saturating_add(batch.entries.len() as u64);
+            }
+            stream.close().await.map_err(|error| VfsError::InvalidInput(error.to_string()))?;
+            Ok(total)
+        })
+    }
+
     /// Prepare a stable local file descriptor or identify a directory on the bounded I/O pool.
     /// This follows symlinks but never executes their target.
     pub fn prepare_open(

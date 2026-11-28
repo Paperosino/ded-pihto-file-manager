@@ -547,3 +547,144 @@ mod real_device_tests {
         Ok(())
     }
 }
+
+/// How many entries a directory holds, and how sure the number is (REQ-META-028).
+///
+/// Two sources answer this, and they answer differently:
+///
+/// * reading the directory gives the exact count but costs a pass over it;
+/// * `st_nlink - 2` is free, because every subdirectory carries a `..` link back into its
+///   parent, so the count is the number of *subdirectories only* — files in the directory
+///   do not add a link.
+///
+/// The second number is therefore a lower bound, which is why the interface shows `12+`
+/// rather than `12`: a directory holding three folders and nine files has `nlink` 5 and
+/// would otherwise claim to hold three things.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum EntryCount {
+    /// A counted total.
+    Exact(u64),
+    /// At least this many, from the link count.
+    AtLeast(u64),
+}
+
+impl EntryCount {
+    /// The lower bound of the count.
+    #[must_use]
+    pub fn lower(self) -> u64 {
+        match self {
+            Self::Exact(count) | Self::AtLeast(count) => count,
+        }
+    }
+
+    /// Whether the count is a lower bound rather than a total.
+    #[must_use]
+    pub fn is_lower_bound(self) -> bool {
+        matches!(self, Self::AtLeast(_))
+    }
+
+    /// The count from a directory's link count.
+    ///
+    /// A directory has at least two links (its own name and `.`); anything less is not a
+    /// directory and yields no answer rather than a wrapped-around number.
+    #[must_use]
+    pub fn from_nlink(nlink: u32) -> Option<Self> {
+        (nlink >= 2).then(|| Self::AtLeast(u64::from(nlink - 2)))
+    }
+
+    /// Combine a free lower bound with a counted total.
+    ///
+    /// The total wins when it is available, because it is the number the user asked for;
+    /// the bound stays available when counting was refused or is still running.
+    #[must_use]
+    pub fn best(counted: Option<u64>, nlink: Option<u32>) -> Option<Self> {
+        counted.map(Self::Exact).or_else(|| nlink.and_then(Self::from_nlink))
+    }
+}
+
+#[cfg(test)]
+mod count_tests {
+    use super::*;
+
+    /// The link count of a directory is its subdirectory count plus two.
+    #[test]
+    fn the_link_count_is_a_lower_bound() {
+        // An empty directory: `.` and its own entry in the parent.
+        assert_eq!(EntryCount::from_nlink(2), Some(EntryCount::AtLeast(0)));
+        // Two subdirectories.
+        assert_eq!(EntryCount::from_nlink(4), Some(EntryCount::AtLeast(2)));
+    }
+
+    /// Files do not add links, which is exactly why the number must not be presented as a
+    /// total: a folder with two subdirectories and ten files still reports 2.
+    #[test]
+    fn files_do_not_change_the_link_count() -> Result<(), std::io::Error> {
+        use std::os::unix::fs::MetadataExt;
+        let root = tempfile::tempdir()?;
+        let empty = std::fs::metadata(root.path())?.nlink();
+        for name in ["a", "b", "c"] {
+            std::fs::write(root.path().join(name), b"x")?;
+        }
+        assert_eq!(
+            std::fs::metadata(root.path())?.nlink(),
+            empty,
+            "adding files must not change a directory's link count"
+        );
+        // Adding a subdirectory does.
+        std::fs::create_dir(root.path().join("sub"))?;
+        assert_eq!(std::fs::metadata(root.path())?.nlink(), empty + 1);
+        Ok(())
+    }
+
+    /// A count that is really a total is not shown with a plus.
+    #[test]
+    fn an_exact_count_is_not_a_bound() {
+        let count = EntryCount::Exact(12);
+        assert!(!count.is_lower_bound());
+        assert_eq!(count.lower(), 12);
+        assert!(EntryCount::AtLeast(12).is_lower_bound());
+    }
+
+    /// A count beats a bound; the bound is used only when counting did not happen.
+    #[test]
+    fn a_counted_total_wins_over_the_bound() {
+        assert_eq!(EntryCount::best(Some(12), Some(20)), Some(EntryCount::Exact(12)));
+        assert_eq!(EntryCount::best(None, Some(20)), Some(EntryCount::AtLeast(18)));
+        assert_eq!(EntryCount::best(None, None), None);
+    }
+
+    /// A link count that cannot describe a directory gives no answer rather than a huge
+    /// number through subtraction overflow.
+    #[test]
+    fn an_impossible_link_count_yields_nothing() {
+        assert_eq!(EntryCount::from_nlink(0), None);
+        assert_eq!(EntryCount::from_nlink(1), None);
+    }
+}
+
+impl EntryCount {
+    /// The number as shown: `12` for a total, `12+` for a lower bound (REQ-META-028).
+    ///
+    /// The plus is the whole point. A bare `12` over a directory holding forty entries is
+    /// a wrong statement, and the user has no way to tell it from a right one.
+    #[must_use]
+    pub fn display(self) -> String {
+        match self {
+            Self::Exact(count) => count.to_string(),
+            Self::AtLeast(count) => format!("{count}+"),
+        }
+    }
+}
+
+#[cfg(test)]
+mod count_display_tests {
+    use super::*;
+
+    #[test]
+    fn a_bound_is_shown_with_a_plus() {
+        assert_eq!(EntryCount::Exact(12).display(), "12");
+        assert_eq!(EntryCount::AtLeast(12).display(), "12+");
+        // A bound of zero is still a bound: an empty-looking folder may hold files.
+        assert_eq!(EntryCount::AtLeast(0).display(), "0+");
+    }
+}

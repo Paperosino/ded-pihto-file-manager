@@ -195,3 +195,30 @@ fn uri_child(parent: &Uri, name: &str) -> Result<Uri, Box<dyn std::error::Error>
     bytes.extend_from_slice(name.as_bytes());
     Ok(Uri::from_absolute_bytes(&bytes)?)
 }
+
+/// REQ-META-028: the counted total is exact, unlike the link-count heuristic, and the
+/// heuristic is indeed a lower bound for the same directory.
+#[tokio::test]
+async fn counting_entries_is_exact_and_the_heuristic_is_a_bound()
+-> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    // Three files and two subdirectories: nine entries would be wrong, five is right.
+    for name in ["a.txt", "b.txt", "c.txt"] {
+        fs::write(dir.path().join(name), b"x")?;
+    }
+    fs::create_dir(dir.path().join("one"))?;
+    fs::create_dir(dir.path().join("two"))?;
+    let uri = Uri::from_absolute_bytes(dir.path().as_os_str().as_bytes())?;
+    let context = OpContext::new(DirGeneration(1));
+    let counted = LocalBackend.count_entries(&uri, context.clone()).await?;
+    assert_eq!(counted, 5, "the count covers files and subdirectories alike");
+
+    // The free heuristic counts only subdirectories: nlink - 2 == 2 here.
+    let meta = LocalBackend.stat(&uri, Follow::NoFollow, StatSync::Cached, context).await?;
+    let bound = hics_fm_core::EntryCount::from_nlink(meta.nlink.unwrap_or(0))
+        .ok_or("a directory must report a link count")?;
+    assert!(bound.lower() <= counted, "the heuristic is a lower bound, never an overstatement");
+    assert_eq!(bound.lower(), 2, "only subdirectories add a link");
+    assert!(bound.is_lower_bound(), "so it must be shown with a plus");
+    Ok(())
+}

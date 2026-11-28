@@ -930,6 +930,10 @@
             <translation>Modified</translation>
         </message>
         <message>
+            <source>Items</source>
+            <translation>Items</translation>
+        </message>
+        <message>
             <source>Device</source>
             <translation>Device</translation>
         </message>

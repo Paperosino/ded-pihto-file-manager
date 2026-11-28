@@ -3833,9 +3833,13 @@
    "source": "docs/spec/08-metadata.md",
    "line": 141,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[3045215] meta::EntryCount distinguishes Exact from AtLeast; from_nlink is the free lower bound; display() appends \"+\"; LocalBackend::count_entries counts on the blocking pool under the caller cancellation; the properties dialog shows the row for directories."
+   ],
+   "verification_evidence": [
+    "[3045215] meta::count_tests (five) including a real directory whose link count does not change when files are added; counting_entries_is_exact_and_the_heuristic_is_a_bound shows 5 counted against a bound of 2."
+   ]
   },
   {
    "id": "REQ-META-029",

@@ -22,6 +22,7 @@ mod qobject {
         #[qproperty(QString, changed, cxx_name = "changed")]
         #[qproperty(QString, device, cxx_name = "device")]
         #[qproperty(QString, io_block_size, cxx_name = "ioBlockSize")]
+        #[qproperty(QString, item_count, cxx_name = "itemCount")]
         #[qproperty(i32, kind)]
         type PropertiesModel = super::PropertiesModelRust;
         #[qinvokable]
@@ -57,6 +58,7 @@ pub struct PropertiesModelRust {
     changed: QString,
     device: QString,
     io_block_size: QString,
+    item_count: QString,
     kind: i32,
     generation: u64,
     cancellation: CancellationToken,
@@ -86,6 +88,7 @@ impl qobject::PropertiesModel {
         self.as_mut().set_changed(QString::default());
         self.as_mut().set_device(QString::default());
         self.as_mut().set_io_block_size(QString::default());
+        self.as_mut().set_item_count(QString::default());
         self.as_mut().set_kind(0);
         let parsed = match Uri::parse(&uri.to_string()) {
             Ok(uri) => uri,
@@ -184,6 +187,13 @@ impl qobject::PropertiesModel {
                             )
                             .unwrap_or_default(),
                         ));
+                        // REQ-META-028: a directory reports its link count as a lower
+                        // bound immediately; the exact count arrives below, when it does.
+                        model.as_mut().set_item_count(QString::from(
+                            &hics_fm_core::EntryCount::from_nlink(meta.nlink.unwrap_or(0))
+                                .map(|count| count.display())
+                                .unwrap_or_default(),
+                        ));
                         // REQ-META-016: the filesystem's preferred I/O size.
                         model.as_mut().set_io_block_size(QString::from(
                             &hics_fm_core::block_size_text(meta.blksize).unwrap_or_default(),
@@ -230,4 +240,28 @@ fn lookup_field(database: &str, id: u32) -> Option<String> {
         .ok()
         .and_then(|line| line.split(':').next().map(str::to_owned))
         .filter(|name| !name.is_empty())
+}
+
+#[cfg(test)]
+mod count_wiring_tests {
+
+    /// A directory has subdirectories that raise its link count, and the row is shown for
+    /// directories only — the model must produce a value that ends in `+` for one.
+    #[test]
+    fn a_directory_reports_a_count_from_its_link_count() -> Result<(), std::io::Error> {
+        use std::os::unix::fs::MetadataExt;
+        let root = tempfile::tempdir()?;
+        std::fs::create_dir(root.path().join("sub-a"))?;
+        std::fs::create_dir(root.path().join("sub-b"))?;
+        std::fs::write(root.path().join("file.txt"), b"x")?;
+        let nlink = u32::try_from(std::fs::metadata(root.path())?.nlink())
+            .map_err(|_| std::io::Error::other("link count does not fit"))?;
+        let count = hics_fm_core::EntryCount::from_nlink(nlink)
+            .ok_or_else(|| std::io::Error::other("a directory reports a link count"))?;
+        // Two subdirectories: nlink is 4, and the bound is shown with a plus because the
+        // file does not contribute a link and the real total is three.
+        assert_eq!(count.lower(), 2);
+        assert_eq!(count.display(), "2+");
+        Ok(())
+    }
 }

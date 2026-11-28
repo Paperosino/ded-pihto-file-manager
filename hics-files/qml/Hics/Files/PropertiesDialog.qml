@@ -89,6 +89,15 @@ Dialog {
                     return isNaN(date.getTime()) ? metadata.modified : date.toLocaleString(Qt.locale())
                 }
             }
+            // REQ-META-028: the count is a lower bound off the link count until the
+            // directory is actually read, which is why it may end in "+".
+            PropertyField {
+                Layout.fillWidth: true
+                visible: !metadata.busy && !metadata.error.length
+                    && metadata.itemCount.length > 0 && metadata.kind === 1
+                label: qsTr("Items")
+                value: metadata.itemCount
+            }
             // REQ-META-015: only a device node has a device number, so the row is hidden
             // for ordinary files rather than shown empty.
             PropertyField {

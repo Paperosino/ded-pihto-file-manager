@@ -3999,6 +3999,9 @@ void SmokeProbe::check() {
                 std::fprintf(stderr, "properties probe: a date is missing\n");
                 QCoreApplication::exit(46); return;
             }
+            std::fprintf(stderr, "properties: itemCount=%s kind=%d\n",
+                qPrintable(metadata->property("itemCount").toString()),
+                metadata->property("kind").toInt());
             std::fprintf(stderr, "properties: device=%s ioBlockSize=%s\n",
                 qPrintable(metadata->property("device").toString()),
                 qPrintable(metadata->property("ioBlockSize").toString()));
