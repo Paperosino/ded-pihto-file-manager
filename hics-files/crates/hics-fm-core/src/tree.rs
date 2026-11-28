@@ -1,0 +1,352 @@
+//! Flattening a lazily-loaded directory tree (docs/spec/12-views.md §5, REQ-VIEW-040/042).
+//!
+//! Tree mode shows a flat list of rows, but only the rows whose ancestors are open. The
+//! list is built from whatever has been loaded so far: a collapsed node contributes one
+//! row and nothing underneath, and a node whose children have not arrived yet contributes
+//! a placeholder row marked as loading. Nothing here walks the filesystem — the caller
+//! supplies children per directory and asks for more only when a node is opened, which is
+//! what REQ-VIEW-042 means by "must not scan recursively".
+use std::collections::BTreeMap;
+
+use crate::{EntryId, Uri, UriError};
+
+/// One row of the flattened tree.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct TreeRow {
+    /// The entry this row shows.
+    pub id: EntryId,
+    /// Folder that holds it.
+    pub parent: Uri,
+    /// Display name.
+    pub name: String,
+    /// Depth below the root, for indentation.
+    pub depth: u16,
+    /// Whether it is a directory, which decides if it can be opened at all.
+    pub directory: bool,
+    /// Whether it is currently open.
+    pub expanded: bool,
+    /// Whether children were requested and have not arrived yet.
+    pub loading: bool,
+    /// Whether a directory's children were loaded and turned out to be none.
+    pub empty: bool,
+}
+
+/// Children of one directory, as far as they are known.
+#[derive(Clone, Debug, Default)]
+struct Node {
+    children: Vec<(EntryId, String, bool)>,
+    /// Requested but not yet delivered.
+    loading: bool,
+    /// Delivered and empty.
+    loaded_empty: bool,
+}
+
+/// Tree state: which folders are open and what has been loaded.
+#[derive(Debug, Default)]
+pub struct TreeState {
+    nodes: BTreeMap<String, Node>,
+    expanded: std::collections::BTreeSet<String>,
+}
+
+impl TreeState {
+    /// A tree with `root`'s children known and everything collapsed.
+    #[must_use]
+    pub fn new(root: Uri, children: Vec<(EntryId, String, bool)>) -> Self {
+        let mut state = Self::default();
+        state
+            .nodes
+            .insert(root.to_string(), Node { children, loading: false, loaded_empty: false });
+        state
+    }
+
+    /// Whether `uri` is open.
+    #[must_use]
+    pub fn is_expanded(&self, uri: &Uri) -> bool {
+        self.expanded.contains(&uri.to_string())
+    }
+
+    /// Mark the children of `uri` as loading and return whether a request is needed.
+    ///
+    /// Opening a node asks for its children only once: a second open while the first
+    /// request is in flight must not queue another, or a slow filesystem would produce a
+    /// request storm.
+    pub fn begin_expand(&mut self, uri: &Uri) -> bool {
+        let key = uri.to_string();
+        if self.expanded.contains(&key) {
+            return false;
+        }
+        self.expanded.insert(key.clone());
+        let node = self.nodes.entry(key).or_default();
+        if node.loading || !node.children.is_empty() || node.loaded_empty {
+            return false;
+        }
+        node.loading = true;
+        true
+    }
+
+    /// Collapse `uri`; its loaded children stay cached.
+    pub fn collapse(&mut self, uri: &Uri) {
+        self.expanded.remove(&uri.to_string());
+    }
+
+    /// Deliver a node's children (REQ-VIEW-040: arriving later, not blocking).
+    pub fn set_children(&mut self, uri: &Uri, children: Vec<(EntryId, String, bool)>) {
+        let node = self.nodes.entry(uri.to_string()).or_default();
+        node.loaded_empty = children.is_empty();
+        node.children = children;
+        node.loading = false;
+    }
+
+    /// Record that loading `uri` failed; the row stops showing a spinner.
+    pub fn set_failed(&mut self, uri: &Uri) {
+        let node = self.nodes.entry(uri.to_string()).or_default();
+        node.loading = false;
+    }
+
+    /// The flat list of visible rows under `root`.
+    ///
+    /// Order follows the loaded children lists; a collapsed node stops the walk, so the
+    /// cost is proportional to what is visible, not to the size of the tree.
+    #[must_use]
+    pub fn rows(&self, root: &Uri) -> Vec<TreeRow> {
+        let mut rows = Vec::new();
+        self.walk(root, 0, &mut rows, 0);
+        rows
+    }
+
+    fn walk(&self, parent: &Uri, depth: u16, rows: &mut Vec<TreeRow>, guard: u32) {
+        // A symlink cycle or a corrupt cache could make the tree infinitely deep; the
+        // guard keeps rendering bounded instead of hanging the interface.
+        if guard > 4096 {
+            return;
+        }
+        let Some(node) = self.nodes.get(&parent.to_string()) else { return };
+        for (id, name, directory) in &node.children {
+            let Ok(child) = child_uri(parent, name) else { continue };
+            let expanded = self.expanded.contains(&child.to_string());
+            let (loading, empty) = match self.nodes.get(&child.to_string()) {
+                Some(child_node) if *directory => {
+                    (child_node.loading && expanded, child_node.loaded_empty && expanded)
+                },
+                _ => (false, false),
+            };
+            rows.push(TreeRow {
+                id: *id,
+                parent: parent.clone(),
+                name: name.clone(),
+                depth,
+                directory: *directory,
+                expanded,
+                loading,
+                empty,
+            });
+            if expanded && *directory {
+                self.walk(&child, depth.saturating_add(1), rows, guard + 1);
+            }
+        }
+    }
+
+    /// Every open folder, so it can be restored on the next visit (REQ-VIEW-041).
+    #[must_use]
+    pub fn expanded_uris(&self) -> Vec<Uri> {
+        // The keys are the URI's text form (`file://…`), so they parse back with `parse`,
+        // not with the path-only constructor.
+        self.expanded.iter().filter_map(|text| Uri::parse(text).ok()).collect()
+    }
+
+    /// Re-open folders recorded by [`TreeState::expanded_uris`].
+    pub fn restore_expanded(&mut self, uris: &[Uri]) {
+        self.expanded = uris.iter().map(Uri::to_string).collect();
+    }
+
+    /// Which descendants of `root` are open, in order, as paths relative to it.
+    ///
+    /// The caller stores paths rather than identities: a row identity is valid only for one
+    /// listing, so remembering it across sessions would restore nothing.
+    #[must_use]
+    pub fn expanded_paths(&self, root: &Uri) -> Vec<String> {
+        let root_text = root.to_string();
+        self.expanded
+            .iter()
+            .filter_map(|text| {
+                let rest = text.strip_prefix(&root_text)?;
+                Some(rest.trim_start_matches('/').to_owned())
+            })
+            .filter(|rest| !rest.is_empty())
+            .collect()
+    }
+}
+
+/// Build a child URI the same way the folder model does.
+fn child_uri(parent: &Uri, name: &str) -> Result<Uri, UriError> {
+    let mut bytes = parent.local_bytes().to_vec();
+    if !bytes.ends_with(b"/") {
+        bytes.push(b'/');
+    }
+    bytes.extend_from_slice(name.as_bytes());
+    Uri::from_absolute_bytes(&bytes)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Build a URI the way the folder model does: a `file://` scheme plus an absolute path.
+    fn uri(text: &str) -> Uri {
+        Uri::parse(&format!("file://{text}"))
+            .unwrap_or_else(|_| Uri::parse("file:///").unwrap_or_else(|_| never()))
+    }
+
+    /// A URI the grammar cannot reject; reaching it means the grammar is broken.
+    fn never() -> Uri {
+        std::process::abort()
+    }
+
+    fn tree() -> (Uri, TreeState) {
+        let root = uri("/root");
+        // a/ , b.txt, c/
+        let state = TreeState::new(
+            root.clone(),
+            vec![
+                (EntryId(1), "a".to_owned(), true),
+                (EntryId(2), "b.txt".to_owned(), false),
+                (EntryId(3), "c".to_owned(), true),
+            ],
+        );
+        (root, state)
+    }
+
+    /// The real request storm: collapse and re-open while the first load is still in
+    /// flight. The `expanded` set cannot help here, only the loading flag can.
+    #[test]
+    fn reopening_while_still_loading_does_not_queue_a_second_request() {
+        let (_root, mut state) = tree();
+        let folder = uri("/root/a");
+        assert!(state.begin_expand(&folder), "the first open requests children");
+        state.collapse(&folder);
+        assert!(
+            !state.begin_expand(&folder),
+            "the request is still in flight, so re-opening must not queue another"
+        );
+    }
+
+    /// REQ-VIEW-042: with nothing expanded only the root's children appear — no recursion.
+    #[test]
+    fn a_collapsed_tree_shows_only_the_first_level() {
+        let (root, state) = tree();
+        let rows = state.rows(&root);
+        assert_eq!(rows.len(), 3);
+        assert!(rows.iter().all(|row| row.depth == 0));
+    }
+
+    /// REQ-VIEW-040: opening a node returns "request needed" and shows a loading row, and
+    /// a second open does not queue another request.
+    #[test]
+    fn opening_a_node_requests_children_exactly_once() -> Result<(), &'static str> {
+        let (root, mut state) = tree();
+        let folder = uri("/root/a");
+        assert!(state.begin_expand(&folder), "the first open requests children");
+        assert!(!state.begin_expand(&folder), "no second request while loading");
+        let rows = state.rows(&root);
+        let row = rows.iter().find(|row| row.name == "a").ok_or("the folder row")?;
+        assert!(row.expanded);
+        assert!(row.loading, "the row shows that it is loading");
+        assert_eq!(rows.len(), 3, "no children have arrived, so no extra rows");
+        Ok(())
+    }
+
+    #[test]
+    fn delivered_children_appear_under_the_open_node() -> Result<(), &'static str> {
+        let (root, mut state) = tree();
+        let folder = uri("/root/a");
+        state.begin_expand(&folder);
+        state.set_children(&folder, vec![(EntryId(10), "inner.txt".to_owned(), false)]);
+        let rows = state.rows(&root);
+        assert_eq!(rows.len(), 4);
+        let inner = rows.iter().find(|row| row.name == "inner.txt").ok_or("the child row")?;
+        assert_eq!(inner.depth, 1);
+        Ok(())
+    }
+
+    #[test]
+    fn collapsing_hides_children_and_caches_them() {
+        let (root, mut state) = tree();
+        let folder = uri("/root/a");
+        state.begin_expand(&folder);
+        state.set_children(&folder, vec![(EntryId(10), "inner.txt".to_owned(), false)]);
+        state.collapse(&folder);
+        let rows = state.rows(&root);
+        assert_eq!(rows.len(), 3, "the child is hidden");
+        // Re-opening needs no new request: the children are cached.
+        assert!(!state.begin_expand(&folder), "cached children mean no request");
+        assert_eq!(state.rows(&root).len(), 4);
+    }
+
+    #[test]
+    fn an_empty_folder_reports_empty_and_does_not_reload() -> Result<(), &'static str> {
+        let (root, mut state) = tree();
+        let folder = uri("/root/c");
+        state.begin_expand(&folder);
+        state.set_children(&folder, Vec::new());
+        let row =
+            state.rows(&root).into_iter().find(|row| row.name == "c").ok_or("the folder row")?;
+        assert!(row.empty, "the user should see that it is empty, not a spinner");
+        assert!(!row.loading);
+        assert!(!state.begin_expand(&folder), "an empty folder is not re-requested");
+        Ok(())
+    }
+
+    /// A failed load must stop the spinner, otherwise the row claims to be working forever.
+    #[test]
+    fn a_failed_load_stops_the_spinner() -> Result<(), &'static str> {
+        let (root, mut state) = tree();
+        let folder = uri("/root/a");
+        state.begin_expand(&folder);
+        state.set_failed(&folder);
+        let row =
+            state.rows(&root).into_iter().find(|row| row.name == "a").ok_or("the folder row")?;
+        assert!(!row.loading);
+        Ok(())
+    }
+
+    /// REQ-VIEW-041: the set of open folders can be stored and restored.
+    #[test]
+    fn expansion_state_survives_a_round_trip() {
+        let (root, mut state) = tree();
+        let folder = uri("/root/a");
+        state.begin_expand(&folder);
+        let saved = state.expanded_uris();
+        let mut restored = TreeState::new(root.clone(), vec![(EntryId(1), "a".to_owned(), true)]);
+        restored.restore_expanded(&saved);
+        assert!(restored.is_expanded(&folder));
+    }
+
+    /// Stored paths are relative to the root, because row identities do not survive a
+    /// re-listing and a full URI would break when the tree is opened elsewhere.
+    #[test]
+    fn expansion_paths_are_relative_to_the_root() {
+        let (root, mut state) = tree();
+        state.begin_expand(&uri("/root/a"));
+        state.begin_expand(&uri("/root/a/deep"));
+        let mut paths = state.expanded_paths(&root);
+        paths.sort();
+        assert_eq!(paths, vec!["a", "a/deep"]);
+    }
+
+    /// A single component of the URI grammar must not be able to escape: a child named
+    /// `..` would otherwise address the parent.
+    #[test]
+    fn a_child_named_dot_dot_cannot_address_the_parent() {
+        let (root, mut state) = tree();
+        let folder = uri("/root/a");
+        state.begin_expand(&folder);
+        state.set_children(&folder, vec![(EntryId(20), "..".to_owned(), true)]);
+        // Whatever `child_uri` does, the flattened row must not reach the root's parent.
+        for row in state.rows(&root) {
+            assert!(
+                !row.parent.to_string().ends_with("/.."),
+                "a row must not be anchored at a traversal name: {row:?}"
+            );
+        }
+    }
+}

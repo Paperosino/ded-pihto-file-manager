@@ -7,6 +7,7 @@ mod clipboard;
 mod filter;
 mod keymap;
 mod query;
+mod tree;
 pub use bidi::{
     contains_bidi_controls, forbidden_bidi_characters, isolate_name, isolate_path, strip_isolates,
 };
@@ -21,6 +22,7 @@ pub use keymap::{
 pub use query::{
     DEFAULT_LIMIT, Field, ParseError, ParseErrorCode, Query, TextTerm, parse as parse_query,
 };
+pub use tree::{TreeRow, TreeState};
 pub use truncate::{
     cluster_boundaries, elide_middle, elide_name, split_extension, truncate_to_width,
 };

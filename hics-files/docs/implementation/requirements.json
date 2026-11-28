@@ -7237,27 +7237,39 @@
    "source": "docs/spec/12-views.md",
    "line": 168,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[0bf3ac5] TreeState marks a node loading and returns \"a listing is needed\"; children arrive later through treeSetChildren, and a spinner shows meanwhile."
+   ],
+   "verification_evidence": [
+    "[0bf3ac5] tree::tests::opening_a_node_requests_children_exactly_once; HICS_FM_SMOKE_TREE expands, delivers children on a later turn and asserts the row appears"
+   ]
   },
   {
    "id": "REQ-VIEW-041",
    "source": "docs/spec/12-views.md",
    "line": 169,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[0bf3ac5] The open set is reported as paths relative to the root and restored with restore_expanded."
+   ],
+   "verification_evidence": [
+    "[0bf3ac5] tree::tests::expansion_state_survives_a_round_trip, tree::tests::expansion_paths_are_relative_to_the_root"
+   ]
   },
   {
    "id": "REQ-VIEW-042",
    "source": "docs/spec/12-views.md",
    "line": 170,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[0bf3ac5] Only the root listing is read; a collapsed node contributes one row and nothing is walked."
+   ],
+   "verification_evidence": [
+    "[0bf3ac5] tree::tests::a_collapsed_tree_shows_only_the_first_level; the probe asserts no rows appear before children are delivered"
+   ]
   },
   {
    "id": "REQ-VIEW-050",

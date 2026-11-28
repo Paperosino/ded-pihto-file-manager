@@ -1160,6 +1160,13 @@
         </message>
     </context>
     <context>
+        <name>TreeView</name>
+        <message>
+            <source>Empty</source>
+            <translation>Empty</translation>
+        </message>
+    </context>
+    <context>
         <name>hics</name>
         <message>
             <source>Invalid byte name. Use \xHH, \n, \r, \t, \u{HEX} or \\. A name cannot contain / or NUL.</source>

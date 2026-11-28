@@ -46,6 +46,9 @@
 Q_IMPORT_PLUGIN(Hics_Files_plugin);
 #include <QCoreApplication>
 #include <QQuickWindow>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QQuickItem>
 #include <QTimer>
 #include <QQmlError>
@@ -1541,6 +1544,105 @@ void SmokeProbe::check() {
         }
         std::fprintf(stderr, "PASS: captions keep their extension\n");
         m_captionChecked = true;
+    }
+
+    // Tree proof (REQ-VIEW-040/041/042): expanding a folder does not block, the flattened
+    // rows grow only after children arrive, and the open set is reported.
+    if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_TREE") && !m_treeChecked) {
+        auto* folder = root->findChild<QObject*>("folderModel");
+        if (!folder) { QCoreApplication::exit(620); return; }
+        // `check` normally runs on model signals; a probe that changes nothing the model
+        // notifies would stall, so it drives its own ticks.
+        QTimer::singleShot(50, this, &SmokeProbe::check);
+        if (folder->property("busy").toBool() || folder->property("count").toInt() < 3) return;
+        auto rowsJson = [&] {
+            QString text;
+            QMetaObject::invokeMethod(folder, "treeRowsJson", Q_RETURN_ARG(QString, text));
+            return text;
+        };
+        auto rowsCount = [&](const QString& text) {
+            auto doc = QJsonDocument::fromJson(text.toUtf8());
+            return doc.isArray() ? doc.array().size() : -1;
+        };
+        // Row 0 of the fixture is a folder.
+        QString rootUri;
+        QMetaObject::invokeMethod(folder, "rowUri", Q_RETURN_ARG(QString, rootUri), Q_ARG(int, 0));
+        const auto folderUri = rootUri;
+        switch (m_treeStage) {
+        case 0: {
+            QMetaObject::invokeMethod(folder, "treeReset");
+            // The collapsed tree shows exactly the folder's own rows.
+            const int expected = folder->property("count").toInt();
+            const int before = rowsCount(rowsJson());
+            if (before != expected) {
+                std::fprintf(stderr, "tree probe: the collapsed tree has %d rows, expected %d\n",
+                    before, expected);
+                QCoreApplication::exit(621); return;
+            }
+            m_treeBaseline = expected;
+            bool needed = false;
+            QMetaObject::invokeMethod(folder, "treeExpand", Q_RETURN_ARG(bool, needed),
+                Q_ARG(QString, folderUri));
+            if (!needed) {
+                std::fprintf(stderr, "tree probe: expanding did not request a listing\n");
+                QCoreApplication::exit(622); return;
+            }
+            // Expanding must not add rows by itself: the children are not here yet.
+            if (rowsCount(rowsJson()) != m_treeBaseline) {
+                std::fprintf(stderr, "tree probe: rows appeared before the children arrived\n");
+                QCoreApplication::exit(623); return;
+            }
+            // Deliver the children the way the view does, on the next turn.
+            QTimer::singleShot(0, this, [this, folder, folderUri] {
+                QMetaObject::invokeMethod(folder, "treeSetChildren",
+                    Q_ARG(QString, folderUri),
+                    Q_ARG(QString, QStringLiteral("[\"inner.txt\"]")),
+                    Q_ARG(bool, false));
+                QTimer::singleShot(50, this, &SmokeProbe::check);
+            });
+            m_treeStage = 1;
+            return;
+        }
+        default: {
+            const auto text = rowsJson();
+            const int after = rowsCount(text);
+            std::fprintf(stderr, "tree: rows after expansion=%d\n", after);
+            if (after != m_treeBaseline + 1) {
+                std::fprintf(stderr, "tree probe: the delivered child did not appear (%d)\n", after);
+                QCoreApplication::exit(624); return;
+            }
+            const auto doc = QJsonDocument::fromJson(text.toUtf8());
+            // The child sits directly under the expanded folder, whatever its row index.
+            auto child = QJsonObject();
+            for (const auto& entry : doc.array()) {
+                if (entry.toObject().value("name").toString() == QStringLiteral("inner.txt"))
+                    child = entry.toObject();
+            }
+            if ((child.value("name").toString() != QStringLiteral("inner.txt"))
+                || (child.value("depth").toInt() != 1)
+                || (child.value("uri").toString() != folderUri + QStringLiteral("/inner.txt"))) {
+                std::fprintf(stderr, "tree probe: the child row is wrong: %s\n", qPrintable(text));
+                QCoreApplication::exit(625); return;
+            }
+            // REQ-VIEW-041: the open folder is reported as a path relative to the root.
+            QString paths;
+            QMetaObject::invokeMethod(folder, "treeExpandedPathsJson", Q_RETURN_ARG(QString, paths));
+            if (!paths.contains(QStringLiteral("folder"))) {
+                std::fprintf(stderr, "tree probe: the open folder was not recorded (%s)\n",
+                    qPrintable(paths));
+                QCoreApplication::exit(627); return;
+            }
+            QMetaObject::invokeMethod(folder, "treeCollapse", Q_ARG(QString, folderUri));
+            if (rowsCount(rowsJson()) != m_treeBaseline) {
+                std::fprintf(stderr, "tree probe: collapsing did not hide the child\n");
+                QCoreApplication::exit(626); return;
+            }
+            std::fprintf(stderr, "PASS: the tree expands lazily, nests and collapses\n");
+            m_treeChecked = true;
+            QTimer::singleShot(0, this, &SmokeProbe::check);
+            return;
+        }
+        }
     }
 
     // View-state proof (REQ-VIEW-001/002): a folder's sort is remembered, and a subfolder
@@ -3838,7 +3940,13 @@ int run_gui_test(QQmlApplicationEngine& engine, const QString& output, int expec
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_RTL")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_FILTER")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_QUICKVIEW")
-        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_VIEWSTATE");
+        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_VIEWSTATE")
+        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_TREE")
+        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_COLUMNW")
+        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_HEADER")
+        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_GLOBALVIEW")
+        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_KEYS")
+        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_CAPTION");
     const int budget = long_flow ? 45000 : 10000;
     QTimer::singleShot(budget, &probe, &SmokeProbe::timed_out);
     return QCoreApplication::exec();

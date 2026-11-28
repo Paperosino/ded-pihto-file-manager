@@ -25,6 +25,7 @@
 <file alias="FilterBar.qml">../../qml/Hics/Files/FilterBar.qml</file>
 <file alias="QuickView.qml">../../qml/Hics/Files/QuickView.qml</file>
 <file alias="ListHeader.qml">../../qml/Hics/Files/ListHeader.qml</file>
+<file alias="TreeView.qml">../../qml/Hics/Files/TreeView.qml</file>
 <file alias="HeaderCell.qml">../../qml/Hics/Files/HeaderCell.qml</file>
 <file alias="BlobMembraneFixture.qml">../../qml/Hics/Files/BlobMembraneFixture.qml</file>
 <file alias="blob/dpfm_blob.vert.qsb">dpfm_blob.vert.qsb</file>

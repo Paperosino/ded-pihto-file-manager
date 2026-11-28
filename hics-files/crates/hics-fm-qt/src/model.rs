@@ -173,6 +173,37 @@ mod qobject {
         #[cxx_name = "selectedUrisJson"]
         fn selected_uris_json(self: &FolderModel) -> QString;
         /// Whether the row is a directory, for the quick view (REQ-SEL-015).
+        /// Rebuild the tree root from the current listing (called when the tree view opens
+        /// or the folder changes).
+        #[qinvokable]
+        #[cxx_name = "treeReset"]
+        fn tree_reset(self: &FolderModel);
+        /// Expand a directory row in tree mode, returning whether its listing is needed
+        /// (REQ-VIEW-040/042). The caller lists `path` and calls `treeSetChildren`.
+        #[qinvokable]
+        #[cxx_name = "treeExpand"]
+        fn tree_expand(self: &FolderModel, path: &QString) -> bool;
+        /// Collapse a directory row in tree mode.
+        #[qinvokable]
+        #[cxx_name = "treeCollapse"]
+        fn tree_collapse(self: &FolderModel, path: &QString);
+        /// Deliver a directory's children (or an empty list, or a failure) to the tree.
+        #[qinvokable]
+        #[cxx_name = "treeSetChildren"]
+        fn tree_set_children(
+            self: &FolderModel,
+            path: &QString,
+            names_json: &QString,
+            failed: bool,
+        );
+        /// The flattened tree as JSON, one object per row.
+        #[qinvokable]
+        #[cxx_name = "treeRowsJson"]
+        fn tree_rows_json(self: &FolderModel) -> QString;
+        /// Which folders are open, as paths relative to the current root (REQ-VIEW-041).
+        #[qinvokable]
+        #[cxx_name = "treeExpandedPathsJson"]
+        fn tree_expanded_paths_json(self: &FolderModel) -> QString;
         /// The folder's remembered column widths, JSON, for the header (REQ-VIEW-031).
         #[qinvokable]
         #[cxx_name = "columnWidthsJson"]
@@ -323,6 +354,8 @@ struct TypeAheadRequest {
 }
 #[derive(Default)]
 pub struct FolderModelRust {
+    /// Expansion state for tree mode; built on first use so browsing never pays for it.
+    tree: std::sync::OnceLock<std::sync::Mutex<hics_fm_core::TreeState>>,
     location: QString,
     error: QString,
     busy: bool,
@@ -1712,6 +1745,93 @@ impl qobject::FolderModel {
     /// Record the current view state for the folder being shown (REQ-VIEW-001/006).
     ///
     /// The write is debounced by the caller; this only updates the in-memory store.
+    /// Rebuild the tree root from the current listing, keeping the open set.
+    pub fn tree_reset(&self) {
+        let state = self.rust();
+        let Some(root) = state.uri.clone() else { return };
+        // The tree follows the visible projection, so hidden entries and filtered-out rows
+        // do not appear in it either.
+        let children = state
+            .visible
+            .iter()
+            .filter_map(|source| state.entries.get(*source))
+            .map(|entry| {
+                (
+                    entry.id,
+                    entry.name.display_one_line().into_owned(),
+                    entry.kind == EntryKind::Directory,
+                )
+            })
+            .collect();
+        let mut fresh = hics_fm_core::TreeState::new(root.clone(), children);
+        let expanded = tree_state(state).expanded_uris();
+        fresh.restore_expanded(&expanded);
+        let _ = state.tree.set(std::sync::Mutex::new(fresh));
+    }
+
+    /// Open a directory row in the tree; `true` means its listing has to be fetched.
+    pub fn tree_expand(&self, path: &QString) -> bool {
+        let Ok(uri) = Uri::parse(&path.to_string()) else { return false };
+        tree_state(self.rust()).begin_expand(&uri)
+    }
+
+    /// Close a directory row in the tree.
+    pub fn tree_collapse(&self, path: &QString) {
+        if let Ok(uri) = Uri::parse(&path.to_string()) {
+            tree_state(self.rust()).collapse(&uri);
+        }
+    }
+
+    /// Deliver a directory's children; `failed` stops the loading indicator.
+    pub fn tree_set_children(&self, path: &QString, names_json: &QString, failed: bool) {
+        let Ok(uri) = Uri::parse(&path.to_string()) else { return };
+        let mut state = tree_state(self.rust());
+        if failed {
+            state.set_failed(&uri);
+            return;
+        }
+        let names: Vec<String> = serde_json::from_str(&names_json.to_string()).unwrap_or_default();
+        let children = names
+            .into_iter()
+            .enumerate()
+            .map(|(index, name)| {
+                let directory = uri_child_is_directory(&uri, &name, self.rust());
+                (hics_fm_core::EntryId(u64::try_from(index).unwrap_or(0)), name, directory)
+            })
+            .collect();
+        state.set_children(&uri, children);
+    }
+
+    /// The flattened tree as a JSON array of rows.
+    pub fn tree_rows_json(&self) -> QString {
+        let Some(root) = self.rust().uri.clone() else { return QString::from("[]") };
+        let state = tree_state(self.rust());
+        let rows: Vec<serde_json::Value> = state
+            .rows(&root)
+            .into_iter()
+            .map(|row| {
+                serde_json::json!({
+                    "name": row.name,
+                    "depth": row.depth,
+                    "directory": row.directory,
+                    "expanded": row.expanded,
+                    "loading": row.loading,
+                    "empty": row.empty,
+                    "uri": child_uri_str(&row.parent, &row.name),
+                })
+            })
+            .collect();
+        QString::from(&serde_json::Value::Array(rows).to_string())
+    }
+
+    /// The open folders as paths relative to the tree root.
+    pub fn tree_expanded_paths_json(&self) -> QString {
+        let Some(root) = self.rust().uri.clone() else { return QString::from("[]") };
+        let state = tree_state(self.rust());
+        let paths = serde_json::to_value(state.expanded_paths(&root)).unwrap_or_default();
+        QString::from(&paths.to_string())
+    }
+
     /// The current folder's remembered column widths as a JSON array.
     pub fn column_widths_json(&self) -> QString {
         let Some(uri) = self.rust().uri.as_ref() else { return QString::default() };
@@ -2164,6 +2284,62 @@ fn child_uri(uri: &Uri, name: &EntryName) -> Result<Uri, hics_fm_core::UriError>
     }
     path.extend_from_slice(name.as_bytes());
     Uri::from_absolute_bytes(&path)
+}
+
+/// Access the tree state kept alongside the model's Rust state.
+///
+/// The state is per model instance so two panels opening different trees do not share
+/// expansion.
+fn tree_state(state: &FolderModelRust) -> std::sync::MutexGuard<'_, hics_fm_core::TreeState> {
+    let cell = state.tree.get_or_init(|| {
+        let root = state.uri.clone();
+        let children = root
+            .as_ref()
+            .map(|_uri| {
+                state
+                    .visible
+                    .iter()
+                    .filter_map(|source| state.entries.get(*source))
+                    .map(|entry| {
+                        (
+                            entry.id,
+                            entry.name.display_one_line().into_owned(),
+                            entry.kind == EntryKind::Directory,
+                        )
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        std::sync::Mutex::new(match root {
+            Some(uri) => hics_fm_core::TreeState::new(uri, children),
+            None => hics_fm_core::TreeState::default(),
+        })
+    });
+    cell.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// A child's URI as text, for the tree's JSON.
+fn child_uri_str(parent: &Uri, name: &str) -> String {
+    let mut path = parent.local_bytes().to_vec();
+    if !path.ends_with(b"/") {
+        path.push(b'/');
+    }
+    path.extend_from_slice(name.as_bytes());
+    Uri::from_absolute_bytes(&path).map(|uri| uri.as_str().to_owned()).unwrap_or_default()
+}
+
+/// Whether a child name is a directory, judged from the listing that produced it.
+fn uri_child_is_directory(parent: &Uri, name: &str, state: &FolderModelRust) -> bool {
+    if state.uri.as_ref() != Some(parent) {
+        // A deeper level: the name came from a listing the model does not hold, so the
+        // caller's own listing is authoritative and this says "not known to be a folder".
+        return false;
+    }
+    state
+        .entries
+        .iter()
+        .find(|entry| entry.name.display_one_line() == name)
+        .is_some_and(|entry| entry.kind == EntryKind::Directory)
 }
 
 fn make_row(uri: &Uri, entry: &DirEntry) -> Result<qobject::UiRow, hics_fm_core::UriError> {
