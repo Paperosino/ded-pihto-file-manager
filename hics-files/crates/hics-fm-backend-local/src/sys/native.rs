@@ -56,12 +56,19 @@ pub(crate) fn kind(value: u8) -> EntryKind {
     }
 }
 
-pub(crate) fn metadata_at(fd: RawFd, bytes: &[u8], sync: StatSync) -> io::Result<StatxLike> {
-    // Cached controls freshness, not which persistent identity fields we ask for.
-    // Dropping btime/mount here made a newly listed unchanged inode fail a stronger
-    // snapshot captured by refresh, destroying selection/scroll after cache eviction.
-    stat_at(fd, bytes, Follow::NoFollow, sync)
-}
+/// The fields a listing row needs: exactly `STATX_BASIC_STATS` (REQ-META-036).
+///
+/// A row shows type, mode, owner, size, blocks and modification time, and uses the inode
+/// to tell entries apart; nothing it displays comes from `btime`, `mnt_id` or
+/// `stx_attributes`. Asking for those on every entry of a large folder is a request for
+/// work the row cannot use.
+pub(crate) const LISTING_MASK: u32 = libc::STATX_BASIC_STATS;
+
+/// The lazy path's mask: the listing fields plus birth time and mount id (REQ-META-036).
+///
+/// Properties, headers and identity re-validation compare birth time and mount id; they
+/// run for one entry, not for a folder, so the extra fields are affordable there.
+pub(crate) const LAZY_MASK: u32 = libc::STATX_BASIC_STATS | libc::STATX_BTIME | libc::STATX_MNT_ID;
 
 /// A timestamp only when `mask` says it was returned (REQ-META-038).
 ///
@@ -71,19 +78,19 @@ const fn optional_stamp(mask: u32, flag: u32, sec: i64, nsec: u32) -> Option<Tim
     if mask & flag != 0 { Some(Timestamp { sec, nsec }) } else { None }
 }
 
+/// A deliberately exhaustive observation of one named entry (REQ-META-036 lazy path).
 pub(crate) fn stat_at(
     fd: RawFd,
     bytes: &[u8],
     follow: Follow,
     sync: StatSync,
 ) -> io::Result<StatxLike> {
-    stat_with_mask(
-        fd,
-        bytes,
-        follow,
-        sync,
-        libc::STATX_BASIC_STATS | libc::STATX_BTIME | libc::STATX_MNT_ID,
-    )
+    stat_with_mask(fd, bytes, follow, sync, LAZY_MASK)
+}
+
+/// An observation restricted to the listing fields (REQ-META-036 listing path).
+pub(crate) fn stat_listing_at(fd: RawFd, bytes: &[u8], sync: StatSync) -> io::Result<StatxLike> {
+    stat_with_mask(fd, bytes, Follow::NoFollow, sync, LISTING_MASK)
 }
 
 fn stat_with_mask(
@@ -287,5 +294,32 @@ mod mask_tests {
         );
         // A different bit being set says nothing about this one.
         assert_eq!(optional_stamp(libc::STATX_MTIME, libc::STATX_BTIME, 1700, 0), None);
+    }
+
+    /// REQ-META-036: the listing asks for the basic statistics and nothing more.
+    ///
+    /// The requirement is a property of the request, so it is asserted on the constants
+    /// the two paths pass to `statx`: a later "just add MNT_ID here too" edit fails this
+    /// test instead of silently making every listed row cost a mount-id lookup.
+    #[test]
+    fn a_listing_row_requests_only_the_basic_statistics() {
+        assert_eq!(LISTING_MASK, libc::STATX_BASIC_STATS);
+        assert_eq!(LISTING_MASK & (libc::STATX_BTIME | libc::STATX_MNT_ID), 0);
+        // Everything a row displays is inside the listing mask.
+        for shown in [
+            libc::STATX_TYPE,
+            libc::STATX_MODE,
+            libc::STATX_NLINK,
+            libc::STATX_UID,
+            libc::STATX_GID,
+            libc::STATX_INO,
+            libc::STATX_SIZE,
+            libc::STATX_BLOCKS,
+            libc::STATX_MTIME,
+        ] {
+            assert_ne!(LISTING_MASK & shown, 0, "{shown:#x} missing from the listing mask");
+        }
+        // The lazy path adds exactly birth time and mount id to the listing fields.
+        assert_eq!(LAZY_MASK, LISTING_MASK | libc::STATX_BTIME | libc::STATX_MNT_ID);
     }
 }

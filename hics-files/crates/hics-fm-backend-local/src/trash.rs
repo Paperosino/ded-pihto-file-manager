@@ -1571,7 +1571,7 @@ pub fn purge(entry: &TrashEntry) -> Result<(), VfsError> {
     // Classify through the pinned directory with `statx(AT_SYMLINK_NOFOLLOW)`: the same
     // descriptor performs the removal, so a replaced name cannot change the decision.
     let observed =
-        crate::sys::metadata_at(files_dir.as_raw_fd(), name.as_bytes(), StatSync::Refresh)
+        crate::sys::stat_listing_at(files_dir.as_raw_fd(), name.as_bytes(), StatSync::Refresh)
             .map_err(|error| io_error(error, &entry.object_path))?;
     if observed.kind == EntryKind::Directory {
         // Only a real directory (never a symlink) is removed with its contents. The name is
