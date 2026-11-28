@@ -47,6 +47,19 @@ def scan(path: Path) -> list[str]:
     return problems
 
 
+def token_references(path: Path, declarations: dict[str, set[str]]) -> list[str]:
+    """Static singleton references must resolve; undefined spacing can make geometry NaN."""
+    problems: list[str] = []
+    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        if line.lstrip().startswith(("//", "*")):
+            continue
+        for singleton, declared in declarations.items():
+            for member in re.findall(r"\b" + singleton + r"\.(\w+)", line):
+                if member not in declared:
+                    problems.append(f"{path}:{number}: undefined {singleton}.{member}")
+    return problems
+
+
 def main(argv: list[str]) -> int:
     root = Path(argv[1]) if len(argv) > 1 else Path("qml/Hics/Files")
     if not root.is_dir():
@@ -57,14 +70,23 @@ def main(argv: list[str]) -> int:
     if not files:
         print(f"check-motion: no QML files under {root}", file=sys.stderr)
         return 2
+    declarations: dict[str, set[str]] = {}
+    for singleton in ("Theme", "Motion"):
+        source = root / (singleton + ".qml")
+        if not source.is_file():
+            print(f"check-motion: missing {source}", file=sys.stderr)
+            return 2
+        text = source.read_text(encoding="utf-8")
+        declarations[singleton] = set(re.findall(r"property\s+\S+\s+(\w+)\s*:", text)) | set(re.findall(r"function\s+(\w+)\s*\(", text))
     for path in files:
+        problems.extend(token_references(path, declarations))
         if path.name == "Motion.qml":
             continue  # the passport table itself defines the durations
         problems.extend(scan(path))
     if problems:
         print("check-motion: violations\n" + "\n".join(problems))
         return 1
-    print(f"check-motion: PASS ({len(files)} QML files, every animation uses a Motion passport)")
+    print(f"check-motion: PASS ({len(files)} QML files, animations use Motion passports; static Theme/Motion references resolve)")
     return 0
 
 

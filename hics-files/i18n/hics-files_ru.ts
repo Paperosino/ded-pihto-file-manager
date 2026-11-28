@@ -737,6 +737,10 @@
             <source>Selected: %1 of %2</source>
             <translation>Выделено: %1 из %2</translation>
         </message>
+        <message>
+            <source>Columns</source>
+            <translation>Колонки</translation>
+        </message>
     </context>
     <context>
         <name>ListHeader</name>
@@ -983,6 +987,70 @@
         <message>
             <source>Close</source>
             <translation>Закрыть</translation>
+        </message>
+        <message>
+            <source>File text preview</source>
+            <translation>Просмотр текста файла</translation>
+        </message>
+        <message>
+            <source>Image preview</source>
+            <translation>Просмотр изображения</translation>
+        </message>
+        <message>
+            <source>Only the first 256 KiB or 5,000 lines are shown.</source>
+            <translation>Показаны только первые 256 КиБ или 5000 строк.</translation>
+        </message>
+        <message>
+            <source>Preparing preview</source>
+            <translation>Подготовка просмотра</translation>
+        </message>
+        <message>
+            <source>Preparing preview…</source>
+            <translation>Подготовка просмотра…</translation>
+        </message>
+        <message>
+            <source>Preparing the preview took too long. Try again.</source>
+            <translation>Превышено время подготовки просмотра. Повторите попытку.</translation>
+        </message>
+        <message>
+            <source>Preview isolation: %1</source>
+            <translation>Изоляция просмотра: %1</translation>
+        </message>
+        <message>
+            <source>Quick preview supports regular files. Symbolic links and special files are not followed.</source>
+            <translation>Быстрый просмотр поддерживает обычные файлы. Символические ссылки и специальные файлы не открываются.</translation>
+        </message>
+        <message>
+            <source>Retry</source>
+            <translation>Повторить</translation>
+        </message>
+        <message>
+            <source>The file changed while the preview was being prepared. Try again.</source>
+            <translation>Файл изменился во время подготовки просмотра. Повторите попытку.</translation>
+        </message>
+        <message>
+            <source>The file could not be read for preview.</source>
+            <translation>Не удалось прочитать файл для просмотра.</translation>
+        </message>
+        <message>
+            <source>The image could not be decoded.</source>
+            <translation>Не удалось декодировать изображение.</translation>
+        </message>
+        <message>
+            <source>The image is too large for quick preview.</source>
+            <translation>Изображение слишком велико для быстрого просмотра.</translation>
+        </message>
+        <message>
+            <source>The preview could not be prepared.</source>
+            <translation>Не удалось подготовить просмотр.</translation>
+        </message>
+        <message>
+            <source>The preview helper is not installed or could not be started.</source>
+            <translation>Помощник просмотра не установлен или не запускается.</translation>
+        </message>
+        <message>
+            <source>This text encoding is not supported by quick preview.</source>
+            <translation>Эта кодировка текста не поддерживается быстрым просмотром.</translation>
         </message>
     </context>
     <context>
@@ -1386,6 +1454,76 @@
             <source>An unexpected problem occurred (%1). Please report it.</source>
             <extracomment>%1 is the untranslated message code, kept for bug reports.</extracomment>
             <translation>Произошла непредвиденная ошибка (%1). Сообщите о ней.</translation>
+        </message>
+    </context>
+    <context>
+        <name>ColumnsView</name>
+    <message>
+      <source>The folder's selection cannot be cached. Clear or reduce it before opening another folder.</source>
+      <translation>Не удалось сохранить выделение папки в кэше. Снимите или уменьшите выделение перед открытием другой папки.</translation>
+    </message>
+        <message>
+            <source>All cached folders are in use. Finish an operation or narrow the window before opening another folder.</source>
+            <translation>Все папки в кэше используются. Завершите операцию или сузьте окно перед открытием следующей папки.</translation>
+        </message>
+        <message>
+            <source>Choose an absolute local folder.</source>
+            <translation>Выберите абсолютный путь к локальной папке.</translation>
+        </message>
+        <message>
+            <source>Could not create a directory column.</source>
+            <translation>Не удалось создать колонку каталога.</translation>
+        </message>
+        <message>
+            <source>Empty folder</source>
+            <translation>Пустая папка</translation>
+        </message>
+        <message>
+            <source>Loading…</source>
+            <translation>Загрузка…</translation>
+        </message>
+        <message>
+            <source>Narrower column</source>
+            <translation>Сузить колонку</translation>
+        </message>
+        <message>
+            <source>Retry</source>
+            <translation>Повторить</translation>
+        </message>
+        <message>
+            <source>The maximum depth is 64 columns. Open this folder as a new starting point to continue.</source>
+            <translation>Достигнут предел в 64 колонки. Откройте эту папку как начальную, чтобы продолжить.</translation>
+        </message>
+        <message>
+            <source>This column was released from the cache.</source>
+            <translation>Эта колонка выгружена из кэша.</translation>
+        </message>
+        <message>
+            <source>Wider column</source>
+            <translation>Расширить колонку</translation>
+        </message>
+    </context>
+    <context>
+        <name>FolderTree</name>
+        <message>
+            <source>Collapse folder</source>
+            <translation>Свернуть папку</translation>
+        </message>
+        <message>
+            <source>Empty</source>
+            <translation>Пусто</translation>
+        </message>
+        <message>
+            <source>Expand folder</source>
+            <translation>Раскрыть папку</translation>
+        </message>
+        <message>
+            <source>Operations on a nested selection are not available yet.</source>
+            <translation>Операции над вложенным выделением пока недоступны.</translation>
+        </message>
+        <message>
+            <source>Unable to read this folder. Use the arrow to retry.</source>
+            <translation>Не удалось прочитать папку. Нажмите стрелку, чтобы повторить.</translation>
         </message>
     </context>
 </TS>

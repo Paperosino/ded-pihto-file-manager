@@ -4,39 +4,60 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import Hics.Files 1.0
 
-/// Quick view (REQ-SEL-015): Space previews the selected entry without launching an
-/// application.
-///
-/// The preview is deliberately conservative: it shows what the application can display
-/// without executing anything, and says so when it cannot preview the type. Opening the
-/// file in an application stays a separate, explicit action.
+/// Same-window preview. The helper receives a pinned file descriptor, never this URI.
 Dialog {
     id: quickView
     objectName: "quickView"
     property string entryName: ""
     property string entryUri: ""
     property bool directory: false
-    /// The preview sentence, exposed so a probe can assert it without reading the UI tree.
+    property bool imageFailed: false
+    property Item returnFocusItem
     readonly property string bodyText: directory
         ? qsTr("A folder. Open it to see what is inside.")
-        : qsTr("No preview is available for this type. Open the file to view it.")
-    property Item returnFocusItem
-
-    parent: Overlay.overlay
-    anchors.centerIn: parent
-    width: Math.min(640, parent ? parent.width - 32 : 640)
-    height: Math.min(480, parent ? parent.height - 32 : 480)
-    padding: Theme.space2XL
-    modal: true
-    closePolicy: Popup.CloseOnEscape
+        : (preview.busy || (preview.kind === "image" && image.status === Image.Loading)) ? qsTr("Preparing preview…")
+        : preview.kind === "text" ? preview.text
+        : preview.kind === "image" ? (imageFailed ? qsTr("The image could not be decoded.") : qsTr("Image preview"))
+        : errorText(preview.errorCode)
+    function errorText(code) {
+        switch (code) {
+        case "": return qsTr("No preview is available for this type. Open the file to view it.")
+        case "unsupported": return qsTr("No preview is available for this type. Open the file to view it.")
+        case "encoding_unsupported": return qsTr("This text encoding is not supported by quick preview.")
+        case "image_too_large": return qsTr("The image is too large for quick preview.")
+        case "source_changed": return qsTr("The file changed while the preview was being prepared. Try again.")
+        case "not_regular": return qsTr("Quick preview supports regular files. Symbolic links and special files are not followed.")
+        case "timeout": return qsTr("Preparing the preview took too long. Try again.")
+        case "helper_unavailable": return qsTr("The preview helper is not installed or could not be started.")
+        case "read_failed": return qsTr("The file could not be read for preview.")
+        case "decode_failed": return qsTr("The image could not be decoded.")
+        default: return qsTr("The preview could not be prepared.")
+        }
+    }
     function showFor(name, uri, isDirectory) {
+        // Stop rendering the old source before either of the new identifying fields changes.
+        preview.cancel()
+        imageFailed = false
+        image.source = ""
         entryName = name
         entryUri = uri
         directory = isDirectory
+        if (!directory) preview.inspect(uri)
         open()
     }
-    onClosed: if (returnFocusItem) returnFocusItem.forceActiveFocus()
-
+    PreviewModel { id: preview; objectName: "previewModel" }
+    parent: Overlay.overlay
+    anchors.centerIn: parent
+    width: Math.min(800, parent ? parent.width - 32 : 800)
+    height: Math.min(600, parent ? parent.height - 32 : 600)
+    padding: Theme.space2XL
+    modal: true
+    closePolicy: Popup.CloseOnPressOutside | Popup.CloseOnEscape
+    onClosed: {
+        preview.cancel()
+        image.source = ""
+        if (returnFocusItem) returnFocusItem.forceActiveFocus()
+    }
     background: Rectangle {
         color: Theme.surfaceContainerHigh
         radius: Theme.blobLargeRadius
@@ -55,17 +76,76 @@ Dialog {
     }
     contentItem: ColumnLayout {
         spacing: Theme.spaceM
-        Label {
-            objectName: "quickViewBody"
+        BusyIndicator {
+            Layout.alignment: Qt.AlignHCenter
+            running: (preview.busy || image.status === Image.Loading) && !Motion.reduced
+            visible: preview.busy || image.status === Image.Loading
+            Accessible.name: qsTr("Preparing preview")
+        }
+        Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            //: %1 is the entry's name; the preview cannot render this type.
-            text: quickView.bodyText
+            Image {
+                id: image
+                objectName: "quickViewImage"
+                anchors.fill: parent
+                visible: !quickView.directory && !preview.busy && preview.kind === "image" && !quickView.imageFailed
+                asynchronous: true
+                cache: false
+                onStatusChanged: {
+                    if (status === Image.Error) {
+                        quickView.imageFailed = true
+                        source = ""
+                    }
+                }
+                fillMode: Image.PreserveAspectFit
+                sourceSize.width: 1600
+                sourceSize.height: 1200
+                Accessible.role: Accessible.Graphic
+                Accessible.name: quickView.entryName
+                Connections {
+                    target: preview
+                    function onImageSourceChanged() { quickView.imageFailed = false; image.source = preview.imageSource }
+                }
+            }
+            ScrollView {
+                anchors.fill: parent
+                visible: !quickView.directory && !preview.busy && preview.kind === "text"
+                clip: true
+                TextArea {
+                    objectName: "quickViewText"
+                    text: preview.text
+                    readOnly: true
+                    selectByMouse: true
+                    persistentSelection: true
+                    wrapMode: TextEdit.Wrap
+                    textFormat: TextEdit.PlainText
+                    color: Theme.mOnSurface
+                    selectionColor: Theme.primaryContainer
+                    selectedTextColor: Theme.mOnPrimaryContainer
+                    font.family: Theme.fontFamily
+                    Accessible.name: qsTr("File text preview")
+                    background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusSmall }
+                }
+            }
+            Label {
+                objectName: "quickViewBody"
+                anchors.fill: parent
+                visible: quickView.directory || preview.busy || image.status === Image.Loading || quickView.imageFailed || (preview.kind !== "image" && preview.kind !== "text")
+                text: quickView.bodyText
+                color: Theme.mOnSurfaceVariant
+                wrapMode: Text.Wrap
+                verticalAlignment: Text.AlignTop
+                font.family: Theme.fontFamily
+                textFormat: Text.PlainText
+            }
+        }
+        Label {
+            Layout.fillWidth: true
+            visible: !quickView.directory && preview.kind === "text" && preview.truncated
+            text: qsTr("Only the first 256 KiB or 5,000 lines are shown.")
             color: Theme.mOnSurfaceVariant
             wrapMode: Text.Wrap
-            verticalAlignment: Text.AlignTop
-            font.family: Theme.fontFamily
-            textFormat: Text.PlainText
         }
         Label {
             Layout.fillWidth: true
@@ -83,6 +163,12 @@ Dialog {
             anchors.margins: Theme.space2XL
             anchors.topMargin: Theme.spaceM
             Item { Layout.fillWidth: true }
+            ToolbarButton {
+                objectName: "quickViewRetry"
+                text: qsTr("Retry")
+                visible: !quickView.directory && !preview.busy && (preview.kind === "error" || quickView.imageFailed)
+                onClicked: { quickView.imageFailed = false; preview.inspect(quickView.entryUri) }
+            }
             ToolbarButton { objectName: "quickViewClose"; text: qsTr("Close"); onClicked: quickView.close() }
         }
     }

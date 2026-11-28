@@ -8,6 +8,7 @@ ApplicationWindow {
     id: window
     /// Whether a second panel is open (REQ-VIEW-060).
     property bool splitOpen: false
+    readonly property var folder: view.activeDirectoryModel || primaryFolder
     /// Whether the second panel owns the keyboard.
     property bool secondaryActive: false
     /// The folder the second panel opens on.
@@ -97,11 +98,16 @@ ApplicationWindow {
     function syncWatchActivity() {
         const state = !window.visible || window.visibility === Window.Minimized ? 2 : window.active ? 0 : 1
         if (folder) folder.setWatchActivity(state)
+        if (view) view.setWatchActivity(state)
         if (copyDialog) copyDialog.setWatchActivity(state)
     }
     onActiveChanged: syncWatchActivity()
     onVisibilityChanged: syncWatchActivity()
     Component.onCompleted: syncWatchActivity()
+    Connections {
+        target: window.folder
+        function onTrashErrorChanged() { if (window.folder.trashError.length) trashErrorBanner.show(window.folder.trashError) }
+    }
     function showPermanentDelete() {
         if (folder.busy || folder.trashing || folder.selectedCount === 0) return
         const names = JSON.parse(folder.selectedNamesJson())
@@ -187,10 +193,21 @@ ApplicationWindow {
         view.currentIndex = folder.toggleHidden(view.currentIndex)
         view.forceActiveFocus()
     }
+    property var activationDirectoryModel: null
+    function activateUri(model, uri, name, ask) {
+        if (!model || model.busy || !uri.length) return
+        activationDirectoryModel = model
+        activation.open(uri, name, ask)
+    }
     FileActivation {
         id: activation
         objectName: "fileActivation"
-        onDirectoryResolved: uri => folder.openDirectory(uri)
+        onDirectoryResolved: uri => {
+            if (window.activationDirectoryModel) {
+                if (view.columnsActive && window.activationDirectoryModel === folder) view.navigateTo(uri)
+                else window.activationDirectoryModel.openDirectory(uri)
+            }
+        }
     }
     Connections {
         target: activation
@@ -208,7 +225,7 @@ ApplicationWindow {
     }
     function activateRow(row, ask) {
         const uri = folder.rowUri(row)
-        if (!folder.busy && uri.length) activation.open(uri, folder.rowName(row), ask)
+        window.activateUri(folder, uri, folder.rowName(row), ask)
     }
     // Scene-graph smoke surface for the SDF membrane (HICS_FM_SMOKE_BLOB).
     Loader {
@@ -222,10 +239,10 @@ ApplicationWindow {
         }
     }
     FolderModel {
-        id: folder
+        id: primaryFolder
         objectName: "folderModel"
         Component.onCompleted: goHome()
-        onTrashErrorChanged: { if (trashError.length) trashErrorBanner.show(trashError) }
+
         onLocationChanged: { activation.cancel(); fileClipboardReader.cancel() }
     }
     header: Rectangle {
@@ -246,10 +263,10 @@ ApplicationWindow {
                 objectName: "navigationToolbar"
                 Layout.fillWidth: true
                 spacing: Theme.small
-                ToolbarButton { objectName: "backButton"; text: qsTr("Back"); symbol: "arrow_back"; compact: true; enabled: folder.canBack; onClicked: folder.goBack() }
-                ToolbarButton { objectName: "forwardButton"; text: qsTr("Forward"); symbol: "arrow_forward"; compact: true; enabled: folder.canForward; onClicked: folder.goForward() }
+                ToolbarButton { objectName: "backButton"; text: qsTr("Back"); symbol: "arrow_back"; compact: true; enabled: view.canNavigateBack; onClicked: view.navigateBack() }
+                ToolbarButton { objectName: "forwardButton"; text: qsTr("Forward"); symbol: "arrow_forward"; compact: true; enabled: view.canNavigateForward; onClicked: view.navigateForward() }
                 ToolbarButton { objectName: "homeButton"; text: qsTr("Home"); symbol: "home"; compact: true; onClicked: folder.goHome() }
-                ToolbarButton { objectName: "upButton"; text: qsTr("Up"); symbol: "arrow_upward"; compact: true; onClicked: folder.goUp() }
+                ToolbarButton { objectName: "upButton"; text: qsTr("Up"); symbol: "arrow_upward"; compact: true; onClicked: view.navigateUp() }
                 TextField {
                     id: address
                     objectName: "addressField"
@@ -267,7 +284,7 @@ ApplicationWindow {
                     selectionColor: Theme.primaryContainer
                     selectedTextColor: Theme.mOnPrimaryContainer
                     selectByMouse: true
-                    onAccepted: { if (folder.openDirectory(text)) view.forceActiveFocus(Qt.ShortcutFocusReason) }
+                    onAccepted: { if (view.navigateTo(text)) view.forceActiveFocus(Qt.ShortcutFocusReason) }
                     Keys.onEscapePressed: event => {
                         window.cancelAddressEdit()
                         event.accepted = true
@@ -326,6 +343,7 @@ ApplicationWindow {
                         // Chrome and M03 transitions come from HicsMenu (blob membrane).
                         MenuItem { text: qsTr("Icons"); checkable: true; checked: view.iconsActive; onTriggered: view.setMode("icons") }
                         MenuItem { text: qsTr("List"); checkable: true; checked: view.mode === "list"; onTriggered: view.setMode("list") }
+                        MenuItem { text: qsTr("Columns"); checkable: true; checked: view.columnsActive; onTriggered: view.setMode("columns") }
                         MenuItem { text: qsTr("Tree"); checkable: true; checked: view.treeActive; onTriggered: view.setMode("tree") }
                         MenuSeparator {}
                         MenuItem { objectName: "zoomInAction"; text: qsTr("Increase icon size"); enabled: view.zoomLevel < Theme.iconSizes.length - 1; onTriggered: view.changeZoom(1) }
@@ -439,8 +457,10 @@ ApplicationWindow {
             objectName: "folderView"
             Layout.fillWidth: true
             Layout.fillHeight: true
-            directoryModel: folder
+            directoryModel: primaryFolder
             externalModalOpen: properties.visible || riskDialog.visible || recoveryDialog.visible || copyDialog.visible || copyReport.visible || permanentDelete.visible || trashPanel.visible || moveDialog.visible || quickView.visible
+            onTreeActivationRequested: (uri, name) => window.activateUri(folder, uri, name, false)
+            onTreeQuickViewRequested: (uri, name, directory) => quickView.showFor(name, uri, directory)
             onCopyToRequested: window.showCopyDialog()
             onMoveToRequested: window.showMoveDialog()
             onFilterRequested: window.openFilterFor(true)
@@ -465,6 +485,8 @@ ApplicationWindow {
             Layout.fillWidth: true
             Layout.fillHeight: true
             active: window.splitOpen
+            // An inactive Loader still participates in RowLayout unless hidden.
+            visible: window.splitOpen
             sourceComponent: Item {
                 FileView {
                     id: secondaryView
@@ -473,6 +495,10 @@ ApplicationWindow {
                     directoryModel: secondaryFolder
                     externalModalOpen: window.anyModalOpen
                     onActivated: window.secondaryActive = true
+                    onTreeActivationRequested: (uri, name) => window.activateUri(secondaryFolder, uri, name, false)
+                    onTreeQuickViewRequested: (uri, name, directory) => quickView.showFor(name, uri, directory)
+                    onActivationRequested: row => window.activateUri(secondaryFolder, secondaryFolder.rowUri(row), secondaryFolder.rowName(row), false)
+                    onContextOpenRequested: (row, ask) => window.activateUri(secondaryFolder, secondaryFolder.rowUri(row), secondaryFolder.rowName(row), ask)
                     onCopyToRequested: window.showCopyDialog()
                     onMoveToRequested: window.showMoveDialog()
                     onFilterRequested: window.openFilterFor(false)
@@ -538,8 +564,8 @@ ApplicationWindow {
             ? qsTr("Selected: %1 of %2 · auto-refresh by polling").arg(folder.selectedCount).arg(folder.count)
             : qsTr("Selected: %1 of %2").arg(folder.selectedCount).arg(folder.count))); color: Theme.mOnSurfaceVariant }
     }
-    TapHandler { enabled: !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible; acceptedButtons: Qt.BackButton; onTapped: folder.goBack() }
-    TapHandler { enabled: !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible; acceptedButtons: Qt.ForwardButton; onTapped: folder.goForward() }
+    TapHandler { enabled: !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible; acceptedButtons: Qt.BackButton; onTapped: view.navigateBack() }
+    TapHandler { enabled: !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible; acceptedButtons: Qt.ForwardButton; onTapped: view.navigateForward() }
     Shortcut { sequences: ["Ctrl+=", "Ctrl++"]; enabled: !view.newFolderEditing && !view.activeFocus && !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible; onActivated: view.changeZoom(1) }
     Shortcut { sequence: "Ctrl+-"; enabled: !view.newFolderEditing && !view.activeFocus && !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible; onActivated: view.changeZoom(-1) }
     Shortcut { sequence: "Ctrl+0"; enabled: !view.newFolderEditing && !view.activeFocus && !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible; onActivated: view.resetZoom() }
@@ -548,12 +574,13 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+H"; enabled: !view.newFolderEditing && !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible && !folder.sorting && !folder.refreshing; onActivated: window.toggleHidden() }
     Shortcut { sequence: "Ctrl+Shift+L"; enabled: !view.newFolderEditing && view.activeFocus && !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible && !folder.busy && !folder.sorting && !folder.refreshing; onActivated: sortMenu.popup() }
     Shortcut { sequence: "Ctrl+1"; enabled: !view.newFolderEditing && view.activeFocus && !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible; onActivated: view.setIcons(true) }
+    Shortcut { sequence: "Ctrl+3"; enabled: !view.newFolderEditing && view.activeFocus && !window.anyModalOpen; onActivated: view.setMode("columns") }
     Shortcut { sequence: "Ctrl+4"; enabled: !view.newFolderEditing && view.activeFocus && !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible; onActivated: view.setMode("tree") }
     Shortcut { sequence: "Ctrl+2"; enabled: !view.newFolderEditing && view.activeFocus && !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible; onActivated: view.setIcons(false) }
     Shortcut { sequence: "Alt+Return"; enabled: !view.newFolderEditing && view.activeFocus && !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible; onActivated: window.showProperties() }
-    Shortcut { sequence: "Alt+Left"; enabled: !view.newFolderEditing && !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible; onActivated: folder.goBack() }
-    Shortcut { sequence: "Alt+Right"; enabled: !view.newFolderEditing && !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible; onActivated: folder.goForward() }
-    Shortcut { sequence: "Alt+Up"; enabled: !view.newFolderEditing && !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible; onActivated: folder.goUp() }
+    Shortcut { sequence: "Alt+Left"; enabled: !view.newFolderEditing && !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible; onActivated: view.navigateBack() }
+    Shortcut { sequence: "Alt+Right"; enabled: !view.newFolderEditing && !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible; onActivated: view.navigateForward() }
+    Shortcut { sequence: "Alt+Up"; enabled: !view.newFolderEditing && !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible; onActivated: view.navigateUp() }
     Shortcut { sequence: "Ctrl+L"; enabled: !view.newFolderEditing && !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible; onActivated: window.focusAddress() }
     Shortcut { sequence: "F6"; enabled: !view.newFolderEditing && window.focusNavigationAllowed; onActivated: window.cycleFocus(false) }
     Shortcut { sequence: "Shift+F6"; enabled: !view.newFolderEditing && window.focusNavigationAllowed; onActivated: window.cycleFocus(true) }

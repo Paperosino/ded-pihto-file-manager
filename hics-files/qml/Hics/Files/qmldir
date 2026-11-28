@@ -24,3 +24,5 @@ ListHeader 1.0 ListHeader.qml
 FolderTree 1.0 FolderTree.qml
 HeaderCell 1.0 HeaderCell.qml
 BlobMembraneFixture 1.0 BlobMembraneFixture.qml
+
+ColumnsView 1.0 ColumnsView.qml

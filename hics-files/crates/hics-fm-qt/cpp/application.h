@@ -1,5 +1,6 @@
 #pragma once
 #include <QObject>
+#include <QElapsedTimer>
 #include <QPointer>
 #include <QPersistentModelIndex>
 #include <QQmlApplicationEngine>
@@ -61,6 +62,8 @@ private:
     bool m_truncateChecked = false;
     int m_filterStage = 0;
     bool m_quickViewChecked = false;
+    int m_quickViewStage = 0;
+    QSharedPointer<QQuickItemGrabResult> m_quickViewGrab;
     bool m_viewStateChecked = false;
     bool m_captionChecked = false;
     bool m_keysChecked = false;
@@ -74,7 +77,12 @@ private:
     bool m_escapeChecked = false;
     bool m_modalFocusDone = false;
     bool m_viewKeepDone = false;
+    bool m_columnsDone = false;
+    int m_columnsStage = 0;
+    QPointer<QObject> m_columnsCachedModel;
+    QSharedPointer<QQuickItemGrabResult> m_columnsGrab;
     bool m_treeRealDone = false;
+    QSharedPointer<QQuickItemGrabResult> m_treeRealGrab;
     int m_treeRealStage = 0;
     int m_treeRealBefore = 0;
     int m_treeRealRetries = 0;
@@ -154,6 +162,8 @@ private:
     bool m_propertiesMetaChecked = false;
     bool m_propertiesWheelDone = false;
     bool m_inputReady = false;
+    int m_inputContextStage = 0;
+    QElapsedTimer m_inputContextDeadline;
     int m_clipboardStage = 0;
     int m_fileClipboardStage = 0;
     int m_nativeClipboardStage = 0;

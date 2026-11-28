@@ -8,7 +8,7 @@
 //! what REQ-VIEW-042 means by "must not scan recursively".
 use std::collections::BTreeMap;
 
-use crate::{EntryId, Uri, UriError};
+use crate::{EntryId, EntryName, Uri, UriError};
 
 /// One row of the flattened tree.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -17,6 +17,8 @@ pub struct TreeRow {
     pub id: EntryId,
     /// Folder that holds it.
     pub parent: Uri,
+    /// Exact child URI, independent of its display name.
+    pub uri: Uri,
     /// Display name.
     pub name: String,
     /// Depth below the root, for indentation.
@@ -29,16 +31,20 @@ pub struct TreeRow {
     pub loading: bool,
     /// Whether a directory's children were loaded and turned out to be none.
     pub empty: bool,
+    /// Loading failed; distinct from a successfully loaded empty directory.
+    pub failed: bool,
 }
 
 /// Children of one directory, as far as they are known.
 #[derive(Clone, Debug, Default)]
 struct Node {
-    children: Vec<(EntryId, String, bool)>,
+    children: Vec<(EntryId, EntryName, bool)>,
     /// Requested but not yet delivered.
     loading: bool,
     /// Delivered and empty.
     loaded_empty: bool,
+    /// A failed request remains visible until an explicit retry.
+    failed: bool,
 }
 
 /// Tree state: which folders are open and what has been loaded.
@@ -52,10 +58,25 @@ impl TreeState {
     /// A tree with `root`'s children known and everything collapsed.
     #[must_use]
     pub fn new(root: Uri, children: Vec<(EntryId, String, bool)>) -> Self {
+        Self::new_raw(
+            root,
+            children
+                .into_iter()
+                .filter_map(|(id, name, directory)| {
+                    EntryName::new(name.into_bytes()).ok().map(|name| (id, name, directory))
+                })
+                .collect(),
+        )
+    }
+
+    /// Create a tree from exact directory-entry bytes, never display text.
+    #[must_use]
+    pub fn new_raw(root: Uri, children: Vec<(EntryId, EntryName, bool)>) -> Self {
         let mut state = Self::default();
-        state
-            .nodes
-            .insert(root.to_string(), Node { children, loading: false, loaded_empty: false });
+        state.nodes.insert(
+            root.to_string(),
+            Node { children, loading: false, loaded_empty: false, failed: false },
+        );
         state
     }
 
@@ -72,14 +93,12 @@ impl TreeState {
     /// request storm.
     pub fn begin_expand(&mut self, uri: &Uri) -> bool {
         let key = uri.to_string();
-        if self.expanded.contains(&key) {
-            return false;
-        }
         self.expanded.insert(key.clone());
         let node = self.nodes.entry(key).or_default();
         if node.loading || !node.children.is_empty() || node.loaded_empty {
             return false;
         }
+        node.failed = false;
         node.loading = true;
         true
     }
@@ -91,16 +110,32 @@ impl TreeState {
 
     /// Deliver a node's children (REQ-VIEW-040: arriving later, not blocking).
     pub fn set_children(&mut self, uri: &Uri, children: Vec<(EntryId, String, bool)>) {
+        self.set_children_raw(
+            uri,
+            children
+                .into_iter()
+                .filter_map(|(id, name, directory)| {
+                    EntryName::new(name.into_bytes()).ok().map(|name| (id, name, directory))
+                })
+                .collect(),
+        );
+    }
+
+    /// Deliver real listing identities, raw names and type flags at any depth.
+    pub fn set_children_raw(&mut self, uri: &Uri, children: Vec<(EntryId, EntryName, bool)>) {
         let node = self.nodes.entry(uri.to_string()).or_default();
         node.loaded_empty = children.is_empty();
         node.children = children;
         node.loading = false;
+        node.failed = false;
     }
 
     /// Record that loading `uri` failed; the row stops showing a spinner.
     pub fn set_failed(&mut self, uri: &Uri) {
+        self.expanded.remove(&uri.to_string());
         let node = self.nodes.entry(uri.to_string()).or_default();
         node.loading = false;
+        node.failed = true;
     }
 
     /// The flat list of visible rows under `root`.
@@ -122,7 +157,7 @@ impl TreeState {
         }
         let Some(node) = self.nodes.get(&parent.to_string()) else { return };
         for (id, name, directory) in &node.children {
-            let Ok(child) = child_uri(parent, name) else { continue };
+            let Ok(child) = child_uri(parent, name.as_bytes()) else { continue };
             let expanded = self.expanded.contains(&child.to_string());
             let (loading, empty) = match self.nodes.get(&child.to_string()) {
                 Some(child_node) if *directory => {
@@ -130,15 +165,18 @@ impl TreeState {
                 },
                 _ => (false, false),
             };
+            let failed = self.nodes.get(&child.to_string()).is_some_and(|node| node.failed);
             rows.push(TreeRow {
                 id: *id,
                 parent: parent.clone(),
-                name: name.clone(),
+                uri: child.clone(),
+                name: name.display_one_line().into_owned(),
                 depth,
                 directory: *directory,
                 expanded,
                 loading,
                 empty,
+                failed,
             });
             if expanded && *directory {
                 self.walk(&child, depth.saturating_add(1), rows, guard + 1);
@@ -178,12 +216,12 @@ impl TreeState {
 }
 
 /// Build a child URI the same way the folder model does.
-fn child_uri(parent: &Uri, name: &str) -> Result<Uri, UriError> {
+fn child_uri(parent: &Uri, name: &[u8]) -> Result<Uri, UriError> {
     let mut bytes = parent.local_bytes().to_vec();
     if !bytes.ends_with(b"/") {
         bytes.push(b'/');
     }
-    bytes.extend_from_slice(name.as_bytes());
+    bytes.extend_from_slice(name);
     Uri::from_absolute_bytes(&bytes)
 }
 
@@ -348,5 +386,61 @@ mod tests {
                 "a row must not be anchored at a traversal name: {row:?}"
             );
         }
+    }
+    #[test]
+    fn raw_nested_directories_keep_exact_uri_and_can_be_expanded()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let root = Uri::from_absolute_bytes(b"/root")?;
+        let raw = EntryName::new(b"raw-\xff\n".to_vec())?;
+        let mut state = TreeState::new_raw(root.clone(), vec![(EntryId(7), raw, true)]);
+        let row = state.rows(&root).into_iter().next().ok_or("root row")?;
+        assert_eq!(row.uri.local_bytes(), b"/root/raw-\xff\n");
+        assert!(!row.name.contains('\n'));
+        assert!(state.begin_expand(&row.uri));
+        state.set_children_raw(
+            &row.uri,
+            vec![(EntryId(8), EntryName::new(b"nested".to_vec())?, true)],
+        );
+        let nested = state.rows(&root).into_iter().find(|r| r.depth == 1).ok_or("nested row")?;
+        assert!(nested.directory);
+        assert!(state.begin_expand(&nested.uri));
+        state.set_children_raw(
+            &nested.uri,
+            vec![(EntryId(9), EntryName::new(b"file".to_vec())?, false)],
+        );
+        let leaf = state.rows(&root).into_iter().find(|r| r.depth == 2).ok_or("leaf row")?;
+        assert_eq!(leaf.uri.local_bytes(), b"/root/raw-\xff\n/nested/file");
+        state.collapse(&row.uri);
+        assert_eq!(state.rows(&root).len(), 1);
+        assert!(!state.begin_expand(&row.uri));
+        assert_eq!(state.rows(&root).len(), 3);
+        Ok(())
+    }
+
+    #[test]
+    fn restored_expansion_requests_missing_children_and_failed_load_can_retry() {
+        let (root, mut state) = tree();
+        let folder = uri("/root/a");
+        state.restore_expanded(std::slice::from_ref(&folder));
+        assert!(state.begin_expand(&folder));
+        assert!(!state.begin_expand(&folder));
+        state.set_failed(&folder);
+        assert!(!state.is_expanded(&folder));
+        assert!(
+            state
+                .rows(&root)
+                .into_iter()
+                .find(|row| row.uri == folder)
+                .is_some_and(|row| row.failed && !row.empty && !row.loading)
+        );
+        assert!(state.begin_expand(&folder));
+        assert!(
+            state
+                .rows(&root)
+                .into_iter()
+                .find(|row| row.uri == folder)
+                .is_some_and(|row| !row.failed)
+        );
+        assert!(state.rows(&root).iter().any(|row| row.loading));
     }
 }

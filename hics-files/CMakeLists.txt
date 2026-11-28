@@ -3,6 +3,8 @@ project(hics_files VERSION 0.1.0 LANGUAGES CXX)
 include(GNUInstallDirs)
 find_package(Qt6 6.9 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 Concurrent DBus)
 find_package(ICU 70 REQUIRED COMPONENTS uc)
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(SECCOMP REQUIRED libseccomp)
 find_program(CARGO_EXECUTABLE cargo HINTS "$ENV{HOME}/.cargo/bin" REQUIRED)
 if(CMAKE_BUILD_TYPE STREQUAL "Release")
     set(CARGO_PROFILE_ARGUMENT --release)
@@ -21,6 +23,7 @@ add_custom_target(hics-fm ALL
 install(PROGRAMS
     "${CARGO_OUTPUT_DIRECTORY}/${CARGO_PROFILE_DIRECTORY}/hics-fm-app"
     "${CARGO_OUTPUT_DIRECTORY}/${CARGO_PROFILE_DIRECTORY}/hics-fm-cli"
+    "${CARGO_OUTPUT_DIRECTORY}/${CARGO_PROFILE_DIRECTORY}/hics-fm-preview"
     DESTINATION "${CMAKE_INSTALL_BINDIR}")
 enable_testing()
 add_test(NAME rust-contracts COMMAND "${CARGO_EXECUTABLE}" test --locked --workspace

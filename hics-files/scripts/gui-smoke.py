@@ -76,6 +76,13 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
     # listing zero children is correct behaviour and would prove the opposite of the intent.
     if os.environ.get("HICS_FM_SMOKE_TREEREAL") == "1":
         (home / folder_name / "inner.txt").write_text("inner")
+        nested = home / folder_name / os.fsdecode(b"nested-\xff\n")
+        nested.mkdir()
+        (nested / "deep.txt").write_text("deep child")
+    if os.environ.get("HICS_FM_SMOKE_COLUMNS") == "1":
+        (home / folder_name / "nested").mkdir()
+        (home / folder_name / "note.txt").write_text("column note")
+        (home / folder_name / "nested/leaf.txt").write_text("column leaf")
     hardlink_move = os.environ.get("HICS_FM_MOVE_HARDLINKS") == "1"
     if hardlink_move:
         # A tree with a hardlink pair: the move must land it as one object, not two copies.
@@ -116,6 +123,10 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         with open(os.fsencode(home) + b"/raw-\xff.txt", "wb") as source:
             source.write(b"raw rename contents")
     environment = dict(os.environ)
+    # Pointer/keyboard input assertions extend the selection scenario. Running only
+    # INPUT used to skip setup and wait forever at the clipboard stage.
+    if environment.get("HICS_FM_SMOKE_INPUT") == "1":
+        environment["HICS_FM_SMOKE_SELECTION"] = "1"
     if watch_probe:
         environment["HICS_FM_SMOKE_REFRESH"] = "1"
         environment["HICS_FM_SMOKE_WATCH"] = "1"
@@ -129,7 +140,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         "HICS_FM_SMOKE_HEADER", "HICS_FM_SMOKE_COLUMNW", "HICS_FM_SMOKE_GLOBALVIEW",
         "HICS_FM_SMOKE_CAPTION", "HICS_FM_SMOKE_VIEWSTATE", "HICS_FM_SMOKE_QUICKVIEW",
         "HICS_FM_SMOKE_SPLIT", "HICS_FM_SMOKE_TREE", "HICS_FM_SMOKE_ESCAPE",
-        "HICS_FM_SMOKE_ROW_FOCUS", "HICS_FM_SMOKE_MODALFOCUS", "HICS_FM_SMOKE_VIEWKEEP", "HICS_FM_SMOKE_TREEREAL",
+        "HICS_FM_SMOKE_ROW_FOCUS", "HICS_FM_SMOKE_MODALFOCUS", "HICS_FM_SMOKE_VIEWKEEP", "HICS_FM_SMOKE_TREEREAL", "HICS_FM_SMOKE_COLUMNS",
     ))
     ui_language = os.environ.get("HICS_FM_UI_LANGUAGE", "").strip()
     if ui_language:
@@ -187,6 +198,15 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
             m = path.lstat()
             return {"uri": path.as_uri(), "identity": {"deviceMajor": os.major(m.st_dev), "deviceMinor": os.minor(m.st_dev), "inode": str(m.st_ino), "mount": None, "birth": None}}
         environment["HICS_FM_TEST_TREE_SOURCES"] = json.dumps([captured(tree_source), captured(tree_link)])
+    if environment.get("HICS_FM_SMOKE_QUICKVIEW") == "1":
+        # A tiny real RGB PNG outside the visible listing; no dependency on an image library.
+        import struct, zlib
+        def png_chunk(kind, data):
+            return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xffffffff)
+        preview_image = private / "preview-image.png"
+        pixels = (b"\x00" + b"\xff\x00\x00" * 2) * 2
+        preview_image.write_bytes(b"\x89PNG\r\n\x1a\n" + png_chunk(b"IHDR", struct.pack(">IIBBBBB", 2, 2, 8, 2, 0, 0, 0)) + png_chunk(b"IDAT", zlib.compress(pixels)) + png_chunk(b"IEND", b""))
+        environment["HICS_FM_TEST_PREVIEW_IMAGE_URI"] = preview_image.as_uri()
     journal_before = None
     directory_metadata_probe = environment.get("HICS_FM_SMOKE_DIRECTORY_METADATA") == "1"
     symlink_probe = environment.get("HICS_FM_SMOKE_SYMLINK_COPY") == "1"
@@ -533,6 +553,12 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         assert not (home / "file2.txt").exists(), "trashed file must no longer be in the fixture home"
         assert not (home / "file10.txt").exists(), "permanently deleted file must be gone"
         assert (home / folder_name).is_dir(), "the folder must be untouched"
+    if environment.get("HICS_FM_SMOKE_COLUMNS") == "1":
+        assert (home / folder_name / "nested/leaf.txt").read_text() == "column leaf"
+        journal = private / "state/hics-fm/undo.jsonl"
+        assert not journal.exists() or not journal.read_bytes(), "navigation/selection/cancel created mutation records"
+        assert Path(str(output) + ".columns.png").read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
+        print("PASS: real Miller column navigation, active-source copy dialog/cancel, cached return and selection-preserving view switch")
     print(f"PASS: actual QML root, {int(environment['HICS_FM_EXPECTED_ROWS']) + int(refresh_probe) - removed} directory rows, frame saved to {output}")
     if copy_guard_probe:
         assert (home / "file2.txt").read_bytes() == b"second file"

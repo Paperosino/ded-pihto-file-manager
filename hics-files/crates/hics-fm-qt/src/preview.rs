@@ -1,0 +1,719 @@
+//! Bounded quick-preview preparation; untrusted decoding runs in a separate helper.
+#[cxx_qt::bridge(namespace = "hics")]
+mod qobject {
+    #[namespace = ""]
+    unsafe extern "C++" {
+        include!("cxx-qt-lib/qstring.h");
+        type QString = cxx_qt_lib::QString;
+    }
+    extern "RustQt" {
+        #[qobject]
+        #[qml_element]
+        #[qproperty(bool, busy)]
+        #[qproperty(QString, kind)]
+        #[qproperty(QString, text)]
+        #[qproperty(QString, image_source, cxx_name = "imageSource")]
+        #[qproperty(QString, error_code, cxx_name = "errorCode")]
+        #[qproperty(bool, truncated)]
+        #[qproperty(QString, requested_uri, cxx_name = "requestedUri")]
+        #[qproperty(QString, isolation)]
+        type PreviewModel = super::PreviewModelRust;
+        #[qinvokable]
+        fn inspect(self: Pin<&mut PreviewModel>, uri: &QString);
+        #[qinvokable]
+        fn cancel(self: Pin<&mut PreviewModel>);
+    }
+    impl cxx_qt::Threading for PreviewModel {}
+}
+use cxx_qt::{CxxQtType, Threading};
+use cxx_qt_lib::QString;
+use hics_fm_core::Uri;
+use std::{
+    fs::{File, OpenOptions},
+    io::{self, Read},
+    os::{
+        fd::AsRawFd,
+        unix::{
+            ffi::OsStrExt,
+            fs::{MetadataExt, OpenOptionsExt},
+            process::CommandExt,
+        },
+    },
+    path::{Path, PathBuf},
+    pin::Pin,
+    process::{Child, Command, Stdio},
+    sync::{Arc, LazyLock},
+    time::{Duration, Instant},
+};
+use tokio_util::sync::CancellationToken;
+const MAX_TEXT: usize = 256 * 1024;
+const MAX_OUTPUT: usize = 32 * 1024 * 1024;
+const PNG: &[u8] = b"\x89PNG\r\n\x1a\n";
+static SLOTS: LazyLock<Arc<tokio::sync::Semaphore>> =
+    LazyLock::new(|| Arc::new(tokio::sync::Semaphore::new(2)));
+
+#[derive(Default)]
+pub struct PreviewModelRust {
+    busy: bool,
+    kind: QString,
+    text: QString,
+    image_source: QString,
+    error_code: QString,
+    truncated: bool,
+    requested_uri: QString,
+    isolation: QString,
+    generation: u64,
+    cancellation: CancellationToken,
+}
+impl Drop for PreviewModelRust {
+    fn drop(&mut self) {
+        self.cancellation.cancel();
+    }
+}
+impl qobject::PreviewModel {
+    pub fn cancel(mut self: Pin<&mut Self>) {
+        self.rust().cancellation.cancel();
+        self.as_mut().set_busy(false);
+        self.as_mut().set_text(QString::default());
+        self.as_mut().set_image_source(QString::default());
+        self.as_mut().set_kind(QString::default());
+        self.as_mut().set_error_code(QString::default());
+        self.as_mut().set_isolation(QString::default());
+        self.as_mut().set_truncated(false);
+    }
+    pub fn inspect(mut self: Pin<&mut Self>, uri: &QString) {
+        self.as_mut().cancel();
+        // Clear the old payload before publishing the new name/URI. A queued old reply
+        // can never relabel an old image as the newly selected object.
+        self.as_mut().set_text(QString::default());
+        self.as_mut().set_image_source(QString::default());
+        self.as_mut().set_error_code(QString::default());
+        self.as_mut().set_kind(QString::default());
+        self.as_mut().set_truncated(false);
+        self.as_mut().set_requested_uri(uri.clone());
+        let parsed = match Uri::parse(&uri.to_string()) {
+            Ok(uri) => uri,
+            Err(_) => {
+                self.set_error_code(QString::from("invalid_uri"));
+                return;
+            },
+        };
+        let Some(generation) = self.rust().generation.checked_add(1) else {
+            self.set_error_code(QString::from("generation_exhausted"));
+            return;
+        };
+        let Some(runtime) = crate::RUNTIME.get() else {
+            self.set_error_code(QString::from("runtime_unavailable"));
+            return;
+        };
+        let cancellation = CancellationToken::new();
+        self.as_mut().rust_mut().generation = generation;
+        self.as_mut().rust_mut().cancellation = cancellation.clone();
+        self.as_mut().set_busy(true);
+        let qt = self.qt_thread();
+        let deadline = Instant::now() + Duration::from_secs(2);
+        runtime.spawn(async move {
+            let result = async {
+                let permit = tokio::select! {
+                    biased;
+                    _ = cancellation.cancelled() => return Err("cancelled"),
+                    _ = tokio::time::sleep_until(deadline.into()) => return Err("timeout"),
+                    permit = SLOTS.clone().acquire_owned() => permit.map_err(|_| "worker_failed")?,
+                };
+                let worker_cancel = cancellation.clone();
+                tokio::task::spawn_blocking(move || {
+                    let _permit = permit;
+                    prepare(&parsed, &worker_cancel, deadline)
+                })
+                .await
+                .unwrap_or(Err("worker_failed"))
+            }
+            .await;
+            let _ = qt.queue(move |mut model| {
+                if !accept_reply(generation, model.rust().generation, &cancellation) {
+                    return;
+                }
+                model.as_mut().set_busy(false);
+                let result = result.and_then(|reply| {
+                    model.as_mut().set_isolation(QString::from(&reply.isolation));
+                    reply.prepared
+                });
+                match result {
+                    Ok(Prepared::Image(data)) => {
+                        model.as_mut().set_image_source(QString::from(&data));
+                        model.as_mut().set_kind(QString::from("image"));
+                    },
+                    Ok(Prepared::Text { text, truncated }) => {
+                        model.as_mut().set_text(QString::from(&text));
+                        model.as_mut().set_truncated(truncated);
+                        model.as_mut().set_kind(QString::from("text"));
+                    },
+                    Err(code) => {
+                        model.as_mut().set_kind(QString::from(
+                            if code == "unsupported" || code == "encoding_unsupported" {
+                                "unsupported"
+                            } else {
+                                "error"
+                            },
+                        ));
+                        model.as_mut().set_error_code(QString::from(code));
+                    },
+                }
+            });
+        });
+    }
+}
+fn accept_reply(reply: u64, current: u64, cancellation: &CancellationToken) -> bool {
+    reply == current && !cancellation.is_cancelled()
+}
+#[derive(Debug, PartialEq, Eq)]
+enum Prepared {
+    Image(String),
+    Text { text: String, truncated: bool },
+}
+type Fingerprint = (u64, u64, u64, i64, i64, i64, i64);
+fn fingerprint(metadata: &std::fs::Metadata) -> Fingerprint {
+    (
+        metadata.dev(),
+        metadata.ino(),
+        metadata.len(),
+        metadata.mtime(),
+        metadata.mtime_nsec(),
+        metadata.ctime(),
+        metadata.ctime_nsec(),
+    )
+}
+fn helper_path() -> Result<PathBuf, &'static str> {
+    let executable = std::env::current_exe().map_err(|_| "helper_unavailable")?;
+    if let Some(directory) = executable.parent() {
+        let sibling = directory.join("hics-fm-preview");
+        if sibling.is_file() {
+            return Ok(sibling);
+        }
+    }
+    if let Some(path) = std::env::var_os("HICS_FM_PREVIEW_HELPER") {
+        let path = PathBuf::from(path);
+        if path.is_absolute() && path.is_file() {
+            return Ok(path);
+        }
+        return Err("helper_unavailable");
+    }
+    if cfg!(debug_assertions) {
+        if let Some(path) = option_env!("HICS_FM_PREVIEW_HELPER_DEV") {
+            let path = PathBuf::from(path);
+            if path.is_absolute() && path.is_file() {
+                return Ok(path);
+            }
+        }
+    }
+    Err("helper_unavailable")
+}
+struct PreparedReply {
+    prepared: Result<Prepared, &'static str>,
+    isolation: String,
+}
+fn prepare(
+    uri: &Uri,
+    cancellation: &CancellationToken,
+    deadline: Instant,
+) -> Result<PreparedReply, &'static str> {
+    if cancellation.is_cancelled() {
+        return Err("cancelled");
+    }
+    let file = OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_CLOEXEC)
+        .open(std::ffi::OsStr::from_bytes(uri.local_bytes()))
+        .map_err(|_| "read_failed")?;
+    let before = file.metadata().map_err(|_| "read_failed")?;
+    if !before.is_file() {
+        return Err("not_regular");
+    }
+    let helper = helper_path()?;
+    let sandbox = bwrap_available(cancellation, deadline)?;
+    let bytes = run_helper_observed(&file, &helper, cancellation, deadline, sandbox, &[], |_| {})?;
+    let after = file.metadata().map_err(|_| "read_failed")?;
+    if fingerprint(&before) != fingerprint(&after) {
+        return Err("source_changed");
+    }
+    let (level, payload) = isolation_header(&bytes)?;
+    Ok(PreparedReply { prepared: parse_reply(payload.to_vec()), isolation: level.to_owned() })
+}
+fn isolation_header(bytes: &[u8]) -> Result<(&str, &[u8]), &'static str> {
+    let end = bytes.iter().position(|b| *b == b'\n').ok_or("invalid_reply")?;
+    if end > 64 || !bytes.starts_with(b"S:") {
+        return Err("invalid_reply");
+    }
+    let level = std::str::from_utf8(&bytes[2..end]).map_err(|_| "invalid_reply")?;
+    if !matches!(
+        level,
+        "none"
+            | "bwrap"
+            | "seccomp"
+            | "landlock"
+            | "bwrap+seccomp"
+            | "bwrap+landlock"
+            | "seccomp+landlock"
+            | "bwrap+seccomp+landlock"
+    ) {
+        return Err("invalid_reply");
+    }
+    Ok((level, &bytes[end + 1..]))
+}
+fn bwrap_available(
+    cancellation: &CancellationToken,
+    deadline: Instant,
+) -> Result<bool, &'static str> {
+    if !Path::new("/usr/bin/bwrap").is_file() {
+        return Ok(false);
+    }
+    // A trusted, data-free setup probe is the only fallback point. Once a decoder runs,
+    // its failure NEVER causes an unsandboxed retry.
+    let child = Command::new("/usr/bin/bwrap")
+        .args([
+            "--unshare-all",
+            "--die-with-parent",
+            "--new-session",
+            "--ro-bind",
+            "/usr",
+            "/usr",
+            "--ro-bind-try",
+            "/lib",
+            "/lib",
+            "--ro-bind-try",
+            "/lib64",
+            "/lib64",
+            "--proc",
+            "/proc",
+            "--dev",
+            "/dev",
+            "--",
+            "/usr/bin/true",
+        ])
+        .env_clear()
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .process_group(0)
+        .spawn()
+        .map_err(|_| "helper_unavailable")?;
+    let mut guard = ChildGuard { child, reaped: false };
+    loop {
+        if cancellation.is_cancelled() {
+            return Err("cancelled");
+        }
+        if Instant::now() >= deadline {
+            return Err("timeout");
+        }
+        if let Some(status) = guard.child.try_wait().map_err(|_| "helper_failed")? {
+            guard.reaped = true;
+            if status.success() {
+                return Ok(true);
+            }
+            let mut error = String::new();
+            if let Some(stderr) = guard.child.stderr.take() {
+                stderr.take(4096).read_to_string(&mut error).map_err(|_| "helper_failed")?;
+            }
+            let namespace_denied = error.contains("No permissions to create")
+                || error.contains("Creating new namespace failed")
+                || error.contains("setting up uid map")
+                || error.contains("setting up gid map")
+                || error.contains("unshare user namespace");
+            return if namespace_denied { Ok(false) } else { Err("sandbox_failed") };
+        }
+        // SAFETY: no descriptor array; a bounded worker-thread wait, never the UI thread.
+        unsafe {
+            libc::poll(std::ptr::null_mut(), 0, 10);
+        }
+    }
+}
+struct ChildGuard {
+    child: Child,
+    reaped: bool,
+}
+impl Drop for ChildGuard {
+    fn drop(&mut self) {
+        if !self.reaped {
+            if let Ok(pid) = i32::try_from(self.child.id()) {
+                // SAFETY: negative ID addresses the child's own process group, established
+                // by CommandExt::process_group(0); the parent never joins that group.
+                unsafe {
+                    libc::kill(-pid, libc::SIGKILL);
+                }
+            }
+            let _ = self.child.kill();
+            let _ = self.child.wait();
+        }
+    }
+}
+#[cfg(test)]
+fn run_helper(
+    file: &File,
+    helper: &Path,
+    cancellation: &CancellationToken,
+    deadline: Instant,
+) -> Result<Vec<u8>, &'static str> {
+    run_helper_observed(file, helper, cancellation, deadline, false, &[], |_| {})
+}
+fn run_helper_observed(
+    file: &File,
+    helper: &Path,
+    cancellation: &CancellationToken,
+    deadline: Instant,
+    sandbox: bool,
+    arguments: &[&str],
+    spawned: impl FnOnce(u32),
+) -> Result<Vec<u8>, &'static str> {
+    if cancellation.is_cancelled() {
+        return Err("cancelled");
+    }
+    let input = file.try_clone().map_err(|_| "read_failed")?;
+    let mut command = if sandbox {
+        let mut command = Command::new("/usr/bin/bwrap");
+        command.args([
+            "--unshare-all",
+            "--die-with-parent",
+            "--new-session",
+            "--ro-bind",
+            "/usr",
+            "/usr",
+            "--ro-bind-try",
+            "/lib",
+            "/lib",
+            "--ro-bind-try",
+            "/lib64",
+            "/lib64",
+            "--ro-bind-try",
+            "/etc/ld.so.cache",
+            "/etc/ld.so.cache",
+            "--proc",
+            "/proc",
+            "--dev",
+            "/dev",
+            "--tmpfs",
+            "/tmp",
+            "--dir",
+            "/app",
+            "--ro-bind",
+        ]);
+        command.arg(helper).arg("/app/hics-fm-preview");
+        command.args([
+            "--chdir",
+            "/tmp",
+            "--clearenv",
+            "--setenv",
+            "HICS_FM_PREVIEW_BWRAP",
+            "1",
+            "--",
+            "/app/hics-fm-preview",
+        ]);
+        command
+    } else {
+        Command::new(helper)
+    };
+    let child = command
+        .args(arguments)
+        .env_clear()
+        .stdin(Stdio::from(input))
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .process_group(0)
+        .spawn()
+        .map_err(|_| "helper_unavailable")?;
+    let mut guard = ChildGuard { child, reaped: false };
+    spawned(guard.child.id());
+    let mut stdout = guard.child.stdout.take().ok_or("helper_failed")?;
+    let fd = stdout.as_raw_fd();
+    // SAFETY: stdout owns a live descriptor; get/set flags preserve existing settings.
+    let flags = unsafe { libc::fcntl(fd, libc::F_GETFL) };
+    if flags < 0 || unsafe { libc::fcntl(fd, libc::F_SETFL, flags | libc::O_NONBLOCK) } < 0 {
+        return Err("helper_failed");
+    }
+    let mut output = Vec::new();
+    let mut buffer = [0_u8; 16 * 1024];
+    let mut eof = false;
+    loop {
+        if cancellation.is_cancelled() {
+            return Err("cancelled");
+        }
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            return Err("timeout");
+        }
+        loop {
+            match stdout.read(&mut buffer) {
+                Ok(0) => {
+                    eof = true;
+                    break;
+                },
+                Ok(count) => {
+                    if output.len() + count > MAX_OUTPUT {
+                        return Err("output_too_large");
+                    }
+                    output.extend_from_slice(&buffer[..count]);
+                },
+                Err(error) if error.kind() == io::ErrorKind::WouldBlock => break,
+                Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+                Err(_) => return Err("helper_failed"),
+            }
+            if cancellation.is_cancelled() {
+                return Err("cancelled");
+            }
+            if Instant::now() >= deadline {
+                return Err("timeout");
+            }
+        }
+        if eof {
+            if let Some(status) = guard.child.try_wait().map_err(|_| "helper_failed")? {
+                guard.reaped = true;
+                let declared_error = output.starts_with(b"E:")
+                    || isolation_header(&output)
+                        .is_ok_and(|(_, payload)| payload.starts_with(b"E:"));
+                if status.success() || declared_error {
+                    return Ok(output);
+                }
+                return Err("helper_failed");
+            }
+        }
+        // Keep the child unreaped until its stdout reaches EOF; its PID cannot be reused
+        // while the group still needs timeout/cancellation cleanup.
+        let mut poll = libc::pollfd {
+            fd: if eof { -1 } else { fd },
+            events: libc::POLLIN | libc::POLLHUP,
+            revents: 0,
+        };
+        let timeout = i32::try_from(remaining.as_millis().min(50)).unwrap_or(50).max(1);
+        // SAFETY: one valid pollfd with no borrowed pointers; the wait lives exclusively
+        // on the blocking worker and is bounded by the deadline/cancellation polling cap.
+        let result = unsafe { libc::poll(&mut poll, 1, timeout) };
+        if result < 0 && io::Error::last_os_error().kind() != io::ErrorKind::Interrupted {
+            return Err("helper_failed");
+        }
+    }
+}
+fn parse_reply(bytes: Vec<u8>) -> Result<Prepared, &'static str> {
+    if bytes.starts_with(b"P\n") {
+        let png = &bytes[2..];
+        if !valid_png_header(png) || png.len() > MAX_OUTPUT - 2 {
+            return Err("invalid_reply");
+        }
+        return Ok(Prepared::Image(format!("data:image/png;base64,{}", base64(png))));
+    }
+    if bytes.starts_with(b"T0\n") || bytes.starts_with(b"T1\n") {
+        if bytes.len() - 3 > MAX_TEXT {
+            return Err("invalid_reply");
+        }
+        let truncated = bytes[1] == b'1';
+        let text = String::from_utf8(bytes[3..].to_vec()).map_err(|_| "invalid_reply")?;
+        return Ok(Prepared::Text { text, truncated });
+    }
+    if let Some(code) = bytes.strip_prefix(b"E:") {
+        return Err(match code.strip_suffix(b"\n").unwrap_or(code) {
+            b"unsupported" => "unsupported",
+            b"encoding_unsupported" => "encoding_unsupported",
+            b"image_too_large" | b"image_input_too_large" => "image_too_large",
+            b"not_regular" => "not_regular",
+            b"read_failed" => "read_failed",
+            b"output_too_large" => "output_too_large",
+            b"decode_failed" => "decode_failed",
+            _ => "helper_failed",
+        });
+    }
+    Err("invalid_reply")
+}
+fn valid_png_header(png: &[u8]) -> bool {
+    if png.len() < 33
+        || !png.starts_with(PNG)
+        || png[8..12] != [0, 0, 0, 13]
+        || &png[12..16] != b"IHDR"
+    {
+        return false;
+    }
+    let width = u32::from_be_bytes([png[16], png[17], png[18], png[19]]);
+    let height = u32::from_be_bytes([png[20], png[21], png[22], png[23]]);
+    width > 0
+        && width <= 1600
+        && height > 0
+        && height <= 1200
+        && png[24] == 8
+        && matches!(png[25], 2 | 6)
+}
+fn base64(bytes: &[u8]) -> String {
+    const DIGITS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let a = chunk[0];
+        let b = chunk.get(1).copied().unwrap_or(0);
+        let c = chunk.get(2).copied().unwrap_or(0);
+        out.push(char::from(DIGITS[usize::from(a >> 2)]));
+        out.push(char::from(DIGITS[usize::from(((a & 3) << 4) | (b >> 4))]));
+        out.push(if chunk.len() > 1 {
+            char::from(DIGITS[usize::from(((b & 15) << 2) | (c >> 6))])
+        } else {
+            '='
+        });
+        out.push(if chunk.len() > 2 { char::from(DIGITS[usize::from(c & 63)]) } else { '=' });
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+    #[test]
+    fn protocol_checks_content_limits_and_never_loads_a_path()
+    -> Result<(), Box<dyn std::error::Error>> {
+        assert_eq!(
+            parse_reply(b"T0\nsecond file".to_vec()),
+            Ok(Prepared::Text { text: "second file".into(), truncated: false })
+        );
+        assert_eq!(
+            parse_reply(b"T1\nline one\n".to_vec()),
+            Ok(Prepared::Text { text: "line one\n".into(), truncated: true })
+        );
+        assert!(parse_reply(b"T0\n\xff".to_vec()).is_err());
+        assert!(parse_reply(b"file:///etc/passwd".to_vec()).is_err());
+        assert!(parse_reply([b"T0\n".as_slice(), &vec![b'x'; MAX_TEXT + 1]].concat()).is_err());
+        assert!(parse_reply([b"P\n".as_slice(), PNG].concat()).is_err());
+        assert_eq!(parse_reply(b"E:image_too_large\n".to_vec()), Err("image_too_large"));
+        assert_eq!(base64(b""), "");
+        assert_eq!(base64(b"f"), "Zg==");
+        assert_eq!(base64(b"fo"), "Zm8=");
+        assert_eq!(base64(b"foo"), "Zm9v");
+        assert_eq!(base64(b"foobar"), "Zm9vYmFy");
+        Ok(())
+    }
+    #[test]
+    fn stale_or_cancelled_reply_cannot_publish() {
+        let token = CancellationToken::new();
+        assert!(accept_reply(2, 2, &token));
+        assert!(!accept_reply(1, 2, &token));
+        token.cancel();
+        assert!(!accept_reply(2, 2, &token));
+    }
+    fn script(root: &Path, body: &str) -> io::Result<PathBuf> {
+        let path = root.join("helper");
+        std::fs::write(&path, format!("#!/bin/sh\n{body}\n"))?;
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o700))?;
+        Ok(path)
+    }
+    #[test]
+    fn helper_failure_missing_executable_and_initial_cancel_are_explicit()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("input");
+        std::fs::write(&path, b"text")?;
+        let input = File::open(path)?;
+        let token = CancellationToken::new();
+        assert_eq!(
+            run_helper(
+                &input,
+                &root.path().join("missing"),
+                &token,
+                Instant::now() + Duration::from_secs(1)
+            ),
+            Err("helper_unavailable")
+        );
+        let failing = script(root.path(), "exit 7")?;
+        assert_eq!(
+            run_helper(&input, &failing, &token, Instant::now() + Duration::from_secs(1)),
+            Err("helper_failed")
+        );
+        token.cancel();
+        assert_eq!(
+            run_helper(&input, &failing, &token, Instant::now() + Duration::from_secs(1)),
+            Err("cancelled")
+        );
+        Ok(())
+    }
+    #[test]
+    fn blocked_helper_is_killed_and_reaped_at_deadline() -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("input");
+        std::fs::write(&path, b"text")?;
+        let input = File::open(path)?;
+        let fifo = root.path().join("blocked");
+        let name = std::ffi::CString::new(fifo.as_os_str().as_bytes())?;
+        // SAFETY: private temporary path, validated terminated bytes, owner-only FIFO.
+        if unsafe { libc::mkfifo(name.as_ptr(), 0o600) } != 0 {
+            return Err(io::Error::last_os_error().into());
+        }
+        let quote = |path: &Path| format!("'{}'", path.to_string_lossy().replace('\'', "'\\''"));
+        let helper = script(root.path(), &format!("exec /bin/cat {}", quote(&fifo)))?;
+        let mut pid = None;
+        assert_eq!(
+            run_helper_observed(
+                &input,
+                &helper,
+                &CancellationToken::new(),
+                Instant::now() + Duration::from_millis(100),
+                false,
+                &[],
+                |spawned| pid = Some(spawned)
+            ),
+            Err("timeout")
+        );
+        let pid = i32::try_from(pid.ok_or("helper was not spawned")?)?;
+        // SAFETY: signal 0 only queries the synthetic child PID after the guard reaped it.
+        assert_eq!(unsafe { libc::kill(pid, 0) }, -1);
+        assert_eq!(io::Error::last_os_error().raw_os_error(), Some(libc::ESRCH));
+        Ok(())
+    }
+    #[test]
+    fn png_dimensions_are_checked_before_qml_receives_the_data() {
+        let mut header = [0_u8; 33];
+        header[..8].copy_from_slice(PNG);
+        header[8..12].copy_from_slice(&13_u32.to_be_bytes());
+        header[12..16].copy_from_slice(b"IHDR");
+        header[16..20].copy_from_slice(&1600_u32.to_be_bytes());
+        header[20..24].copy_from_slice(&1200_u32.to_be_bytes());
+        header[24] = 8;
+        header[25] = 6;
+        assert!(valid_png_header(&header));
+        header[16..20].copy_from_slice(&u32::MAX.to_be_bytes());
+        assert!(!valid_png_header(&header));
+        header[16..20].copy_from_slice(&0_u32.to_be_bytes());
+        assert!(!valid_png_header(&header));
+    }
+    #[test]
+    fn real_helper_denies_file_network_and_process_creation()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("input");
+        std::fs::write(&path, b"self-test")?;
+        let input = File::open(path)?;
+        let helper = helper_path().map_err(std::io::Error::other)?;
+        let bytes = run_helper_observed(
+            &input,
+            &helper,
+            &CancellationToken::new(),
+            Instant::now() + Duration::from_secs(2),
+            false,
+            &["--self-test-isolation"],
+            |_| {},
+        )
+        .map_err(std::io::Error::other)?;
+        let (isolation, payload) = isolation_header(&bytes).map_err(std::io::Error::other)?;
+        assert!(isolation.contains("seccomp"), "seccomp was not installed: {isolation}");
+        let payload = payload.strip_prefix(b"D").ok_or("missing isolation self-test")?;
+        let report: serde_json::Value = serde_json::from_slice(payload)?;
+        assert_eq!(report["fileDenied"], true);
+        assert_eq!(report["networkDenied"], true);
+        assert_eq!(report["forkDenied"], true);
+        if report["landlock"] == true {
+            assert_eq!(report["landlockFileDenied"], true);
+        }
+        Ok(())
+    }
+    #[test]
+    fn isolation_header_is_bounded_and_rejects_invented_levels() {
+        assert_eq!(
+            isolation_header(b"S:seccomp+landlock\nT0\ntext"),
+            Ok(("seccomp+landlock", b"T0\ntext".as_slice()))
+        );
+        assert!(isolation_header(b"S:super-safe\nT0\ntext").is_err());
+        assert!(isolation_header(b"T0\ntext").is_err());
+        assert!(isolation_header(&[b'S'; 100]).is_err());
+    }
+}

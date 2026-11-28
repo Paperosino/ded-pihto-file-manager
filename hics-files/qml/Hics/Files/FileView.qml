@@ -5,6 +5,82 @@ import Hics.Files 1.0
 FocusScope {
     id: root
     required property var directoryModel
+    readonly property bool columnsActive: mode === "columns"
+    readonly property var activeDirectoryModel: columnsActive && loader.item
+        ? (loader.item.activeDirectoryModel || directoryModel) : directoryModel
+    readonly property string activeLocation: columnsActive && loader.item && typeof loader.item.activeLocation === "string" ? loader.item.activeLocation : directoryModel.location
+    // Cached Columns models each represent one immutable location. Their private
+    // FolderModel history must never repurpose a model under a different cache key.
+    property var columnsHistory: []
+    property int columnsHistoryIndex: -1
+    readonly property bool canNavigateBack: columnsActive ? columnsHistoryIndex > 0 : directoryModel.canBack
+    readonly property bool canNavigateForward: columnsActive
+        ? columnsHistoryIndex >= 0 && columnsHistoryIndex + 1 < columnsHistory.length : directoryModel.canForward
+    function recordColumnsLocation() {
+        if (!columnsActive || !activeLocation || columnsHistory[columnsHistoryIndex] === activeLocation) return
+        let visits = columnsHistory.slice(0, columnsHistoryIndex + 1)
+        visits.push(activeLocation)
+        if (visits.length > 256) visits.shift()
+        columnsHistory = visits
+        columnsHistoryIndex = visits.length - 1
+    }
+    onActiveLocationChanged: recordColumnsLocation()
+    function navigateHistory(delta) {
+        if (!columnsActive) {
+            if (delta < 0) directoryModel.goBack()
+            else directoryModel.goForward()
+            return true
+        }
+        const target = columnsHistoryIndex + delta
+        if (target < 0 || target >= columnsHistory.length || !loader.item) return false
+        const previous = columnsHistoryIndex
+        columnsHistoryIndex = target
+        if (!loader.item.navigate(columnsHistory[target])) {
+            columnsHistoryIndex = previous
+            return false
+        }
+        focusContent()
+        return true
+    }
+    function navigateBack() { return navigateHistory(-1) }
+    function navigateForward() { return navigateHistory(1) }
+    property string pendingSelectionRestore: ""
+    property int watchActivity: 0
+    function focusContent() {
+        if ((root.treeActive || root.columnsActive) && loader.item) loader.item.forceActiveFocus()
+        else typeInput.forceActiveFocus()
+    }
+    function navigateTo(location) {
+        return columnsActive && loader.item ? loader.item.navigate(location) : directoryModel.openDirectory(location)
+    }
+    function navigateUp() {
+        if (columnsActive && loader.item) return loader.item.goUp()
+        directoryModel.goUp()
+        return true
+    }
+    function setWatchActivity(state) {
+        watchActivity = state
+        activeDirectoryModel.setWatchActivity(state)
+    }
+    function restorePendingSelection() {
+        if (!pendingSelectionRestore.length || columnsActive || directoryModel.busy) return
+        const snapshot = pendingSelectionRestore
+        if (directoryModel.error.length) { pendingSelectionRestore = ""; return }
+        if (directoryModel.restoreSelectionSources(snapshot) < 0) return
+        pendingSelectionRestore = ""
+        const selected = JSON.parse(directoryModel.selectedSourcesJson())
+        if (selected.length) {
+            for (let i=0; i<directoryModel.count; ++i) if (directoryModel.rowUri(i) === selected[0].uri) { currentIndex=i; break }
+        }
+    }
+    Connections {
+        target: root.directoryModel
+        function onBusyChanged() { root.restorePendingSelection() }
+        function onRefreshApplied() { Qt.callLater(root.restorePendingSelection) }
+        function onSortApplied() { Qt.callLater(root.restorePendingSelection) }
+        function onCountChanged() { Qt.callLater(root.restorePendingSelection) }
+    }
+
     /// Whether a context menu is logically open. `visible` stays true while the close
     // transition plays, so a caller deciding whether to take focus must ask `opened`.
     readonly property bool contextMenuVisible: contextMenu.opened
@@ -15,9 +91,9 @@ FocusScope {
     /// Move the selection to a destination chosen by the user (REQ-OPS-040/041).
     signal moveToRequested()
     function beginRename() {
-        if (directoryModel.busy || directoryModel.creatingDirectory || newFolderEditing || directoryModel.selectedCount !== 1) return
-        directoryModel.clearCreationError()
-        if (!directoryModel.prepareRename()) return
+        if (activeDirectoryModel.busy || activeDirectoryModel.creatingDirectory || newFolderEditing || activeDirectoryModel.selectedCount !== 1) return
+        activeDirectoryModel.clearCreationError()
+        if (!activeDirectoryModel.prepareRename()) return
         clearTypeAhead()
         // The menu that offered "Rename" is a focus-taking popup. It must close before the
         // editor asks for focus, or a refresh arriving while both are open re-grabs the
@@ -25,31 +101,31 @@ FocusScope {
         contextMenu.close()
         renamingEntry = true
         newFolderEditing = true
-        creationEditor.text = directoryModel.renameName
+        creationEditor.text = activeDirectoryModel.renameName
         Qt.callLater(() => { if (newFolderEditing) creationEditor.focusName() })
     }
     function beginNewFolder() {
-        if (directoryModel.busy || directoryModel.creatingDirectory || newFolderEditing) return
+        if (activeDirectoryModel.busy || activeDirectoryModel.creatingDirectory || newFolderEditing) return
         clearTypeAhead()
-        directoryModel.clearCreationError()
+        activeDirectoryModel.clearCreationError()
         renamingEntry = false
         newFolderEditing = true
         creationEditor.text = qsTr("New folder")
         Qt.callLater(() => { if (newFolderEditing) creationEditor.focusName() })
     }
     function cancelNewFolder() {
-        if (directoryModel.creatingDirectory) return
+        if (activeDirectoryModel.creatingDirectory) return
         newFolderEditing = false
         renamingEntry = false
-        directoryModel.clearCreationError()
-        typeInput.forceActiveFocus()
+        activeDirectoryModel.clearCreationError()
+        root.focusContent()
     }
     NewFolderEditor {
         id: creationEditor
         objectName: "newFolderEditor"
         anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
         visible: root.newFolderEditing
-        directoryModel: root.directoryModel
+        directoryModel: root.activeDirectoryModel
         renameMode: root.renamingEntry
         onCancelRequested: root.cancelNewFolder()
     }
@@ -62,8 +138,17 @@ FocusScope {
     /// Whether the tree is the active component.
     readonly property bool treeActive: mode === "tree"
     function setMode(value) {
-        if (mode === value) return
+        if (mode === value || !["list", "icons", "tree", "columns"].includes(value)) return
+        const previousLocation = columnsActive && loader.item ? loader.item.activeLocation : ""
+        const previousSelection = columnsActive && loader.item && loader.item.activeDirectoryModel ? loader.item.activeDirectoryModel.selectedSourcesJson() : ""
+        clearTypeAhead()
         mode = value
+        if (previousLocation.length) {
+            pendingSelectionRestore = previousSelection
+            if (!directoryModel.openDirectory(previousLocation)) pendingSelectionRestore = ""
+            restorePendingSelection()
+        }
+        Qt.callLater(root.focusContent)
     }
     /// Kept for the existing call sites and probes.
     function setIcons(value) {
@@ -82,13 +167,13 @@ FocusScope {
         const next = Math.max(0, Math.min(Theme.iconSizes.length - 1, level))
         if (zoomLevel === next) return
         const generation = ++zoomGeneration
-        const identity = directoryModel.rowIdentity(currentIndex)
+        const identity = activeDirectoryModel.rowIdentity(currentIndex)
         zoomLevel = next
         if (loader.item) loader.item.forceLayout()
         zoomNotice.restart()
         Qt.callLater(() => {
             if (generation !== zoomGeneration) return
-            const row = directoryModel.rowForIdentity(identity)
+            const row = activeDirectoryModel.rowForIdentity(identity)
             if (loader.item && row >= 0) {
                 loader.item.forceLayout()
                 loader.item.positionViewAtIndex(row, ListView.Contain)
@@ -117,10 +202,10 @@ FocusScope {
     }
     readonly property string typeAheadText: typeInput.text
     readonly property bool typeAheadComposing: typeInput.inputMethodComposing
-    readonly property bool typeAheadActivationReady: !typeInput.text.length || (!directoryModel.typeAheadSearching && directoryModel.typeAheadMatch.length > 0 && !directoryModel.typeAheadError.length)
+    readonly property bool typeAheadActivationReady: !typeInput.text.length || (!activeDirectoryModel.typeAheadSearching && activeDirectoryModel.typeAheadMatch.length > 0 && !activeDirectoryModel.typeAheadError.length)
     readonly property string typeAheadStatus: typeInput.inputMethodComposing
         ? qsTr("Input: \"%1%2\"").arg(typeInput.text).arg(typeInput.preeditText)
-        : typeInput.text.length ? qsTr("Prefix: \"%1\" → %2").arg(typeInput.text).arg(directoryModel.typeAheadError || directoryModel.typeAheadMatch || (directoryModel.typeAheadSearching ? qsTr("Search…") : qsTr("No matches"))) : ""
+        : typeInput.text.length ? qsTr("Prefix: \"%1\" → %2").arg(typeInput.text).arg(activeDirectoryModel.typeAheadError || activeDirectoryModel.typeAheadMatch || (activeDirectoryModel.typeAheadSearching ? qsTr("Search…") : qsTr("No matches"))) : ""
     property int previousPrefixLength: 0
     property bool typeAheadReverse: false
     property bool typeAheadIncludeCurrent: false
@@ -128,15 +213,15 @@ FocusScope {
         prefixTimer.stop()
         typeInput.text = ""
         previousPrefixLength = 0
-        directoryModel.clearTypeAhead()
+        activeDirectoryModel.clearTypeAhead()
     }
     function searchPrefix(includeCurrent, restartExpiry = true, reverse = false) {
-        if (!activeFocus || newFolderEditing || typeInput.inputMethodComposing || directoryModel.busy || directoryModel.sorting) return
+        if (!activeFocus || newFolderEditing || typeInput.inputMethodComposing || activeDirectoryModel.busy || activeDirectoryModel.sorting) return
         if (!typeInput.text.length) { clearTypeAhead(); return }
         if (restartExpiry) prefixTimer.restart()
         typeAheadReverse = reverse
         typeAheadIncludeCurrent = includeCurrent
-        directoryModel.findTypeAhead(typeInput.text, currentIndex, reverse, includeCurrent)
+        activeDirectoryModel.findTypeAhead(typeInput.text, currentIndex, reverse, includeCurrent)
     }
     Timer { id: prefixTimer; interval: 1000; onTriggered: root.clearTypeAhead() }
     TextInput {
@@ -146,7 +231,7 @@ FocusScope {
         opacity: 0
         focus: true
         activeFocusOnTab: true // Disabled while editing; Qt already excludes disabled items from Tab.
-        enabled: !root.newFolderEditing
+        enabled: !root.newFolderEditing && !root.treeActive && !root.columnsActive
         maximumLength: 1024
         containmentMask: Item { }
         inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
@@ -158,13 +243,13 @@ FocusScope {
             if (!inputMethodComposing && (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) event.accepted = true
         }
         onTextEdited: {
-            if (root.directoryModel.busy || root.directoryModel.sorting) { root.clearTypeAhead(); return }
+            if (root.activeDirectoryModel.busy || root.activeDirectoryModel.sorting) { root.clearTypeAhead(); return }
             const editing = text.length < root.previousPrefixLength
             root.previousPrefixLength = text.length
             root.searchPrefix(editing)
         }
         onInputMethodComposingChanged: {
-            if (inputMethodComposing) { prefixTimer.stop(); root.directoryModel.clearTypeAhead() }
+            if (inputMethodComposing) { prefixTimer.stop(); root.activeDirectoryModel.clearTypeAhead() }
             else root.searchPrefix(false)
         }
     }
@@ -174,8 +259,8 @@ FocusScope {
     /// rows, even with nothing selected, so a key pressed before any navigation still has
     /// a target.
     readonly property int cursorRow: currentIndex >= 0 ? currentIndex
-        : (directoryModel.count > 0 ? 0 : -1)
-    readonly property Item currentItem: loader.item ? loader.item.currentItem : null
+        : (activeDirectoryModel.count > 0 ? 0 : -1)
+    readonly property Item currentItem: loader.item ? (loader.item.currentItem || null) : null
     readonly property int columns: icons ? Math.max(1, Math.floor(width / (iconSize + 80))) : 1
     readonly property real cellWidth: Math.floor(width / columns)
     readonly property real cellHeight: iconSize + 72
@@ -184,6 +269,12 @@ FocusScope {
     property int viewGeneration: 0
     signal modeReady()
     signal activationRequested(int row)
+    signal treeActivationRequested(string uri, string name)
+    signal treeQuickViewRequested(string uri, string name, bool directory)
+    readonly property int treeSelectionCount: treeActive && loader.item ? loader.item.selectedCount : 0
+    readonly property string treeCurrentUri: treeActive && loader.item ? loader.item.currentUri : ""
+    function treeSelectedSourcesJson() { return treeActive && loader.item ? loader.item.selectedSourcesJson() : "[]" }
+
     /// Shift+Delete: permanent removal, always confirmed by the window.
     signal permanentDeleteRequested()
     /// Space: preview the entry without launching anything (REQ-SEL-015).
@@ -196,12 +287,12 @@ FocusScope {
     signal propertiesRequested(int row)
     function activate(row) { activationRequested(row) }
     function showContext(row, selected, x, y) {
-        if (directoryModel.busy || switching || row < 0 || row >= directoryModel.count) return
+        if (activeDirectoryModel.busy || switching || row < 0 || row >= activeDirectoryModel.count) return
         clearTypeAhead()
         forceActiveFocus()
         currentIndex = row
-        if (!selected) directoryModel.selectRow(row, 0)
-        contextMenu.targetIdentity = directoryModel.rowIdentity(row)
+        if (!selected) activeDirectoryModel.selectRow(row, 0)
+        contextMenu.targetIdentity = activeDirectoryModel.rowIdentity(row)
         contextMenu.popup(x, y)
     }
     HicsMenu {
@@ -211,9 +302,9 @@ FocusScope {
         property int refreshRevision: 0
         readonly property int targetRow: {
             const revision = refreshRevision
-            return root.directoryModel.rowForIdentity(targetIdentity)
+            return root.activeDirectoryModel.rowForIdentity(targetIdentity)
         }
-        readonly property bool singleTarget: targetRow >= 0 && root.directoryModel.selectedCount <= 1 && !root.directoryModel.busy
+        readonly property bool singleTarget: targetRow >= 0 && root.activeDirectoryModel.selectedCount <= 1 && !root.activeDirectoryModel.busy
         palette.window: Theme.surfaceContainerHigh
         palette.windowText: Theme.mOnSurface
         palette.text: Theme.mOnSurface
@@ -228,47 +319,47 @@ FocusScope {
             if (root.newFolderEditing) { Qt.callLater(() => { if (root.newFolderEditing) creationEditor.focusName() }) }
             else if (!root.externalModalOpen) root.forceActiveFocus()
         }
-        MenuItem { text: qsTr("Rename"); enabled: contextMenu.singleTarget && !root.directoryModel.creatingDirectory; onTriggered: root.beginRename() }
-        MenuItem { text: qsTr("Create folder"); enabled: !root.directoryModel.busy && !root.directoryModel.creatingDirectory; onTriggered: root.beginNewFolder() }
+        MenuItem { text: qsTr("Rename"); enabled: contextMenu.singleTarget && !root.activeDirectoryModel.creatingDirectory; onTriggered: root.beginRename() }
+        MenuItem { text: qsTr("Create folder"); enabled: !root.activeDirectoryModel.busy && !root.activeDirectoryModel.creatingDirectory; onTriggered: root.beginNewFolder() }
         MenuItem { text: qsTr("Open"); enabled: contextMenu.singleTarget; onTriggered: root.contextOpenRequested(contextMenu.targetRow, false) }
         MenuItem { text: qsTr("Open with…"); enabled: contextMenu.singleTarget; onTriggered: root.contextOpenRequested(contextMenu.targetRow, true) }
         MenuSeparator {}
-        MenuItem { objectName: "copyFilesAction"; text: qsTr("Copy"); enabled: root.directoryModel.selectedCount > 0 && !root.directoryModel.busy; onTriggered: root.directoryModel.copySelectionFiles() }
-        MenuItem { objectName: "copyToAction"; text: qsTr("Copy to…"); enabled: root.directoryModel.selectedCount > 0 && !root.directoryModel.busy; onTriggered: root.copyToRequested() }
-        MenuItem { objectName: "moveToAction"; text: qsTr("Move to…"); enabled: root.directoryModel.selectedCount > 0 && !root.directoryModel.busy && !root.directoryModel.trashing; onTriggered: root.moveToRequested() }
-        MenuItem { text: qsTr("Copy path"); enabled: root.directoryModel.selectedCount > 0 && !root.directoryModel.busy; onTriggered: root.directoryModel.copySelectionText(false) }
-        MenuItem { text: qsTr("Copy name"); enabled: root.directoryModel.selectedCount > 0 && !root.directoryModel.busy; onTriggered: root.directoryModel.copySelectionText(true) }
+        MenuItem { objectName: "copyFilesAction"; text: qsTr("Copy"); enabled: root.activeDirectoryModel.selectedCount > 0 && !root.activeDirectoryModel.busy; onTriggered: root.activeDirectoryModel.copySelectionFiles() }
+        MenuItem { objectName: "copyToAction"; text: qsTr("Copy to…"); enabled: root.activeDirectoryModel.selectedCount > 0 && !root.activeDirectoryModel.busy; onTriggered: root.copyToRequested() }
+        MenuItem { objectName: "moveToAction"; text: qsTr("Move to…"); enabled: root.activeDirectoryModel.selectedCount > 0 && !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing; onTriggered: root.moveToRequested() }
+        MenuItem { text: qsTr("Copy path"); enabled: root.activeDirectoryModel.selectedCount > 0 && !root.activeDirectoryModel.busy; onTriggered: root.activeDirectoryModel.copySelectionText(false) }
+        MenuItem { text: qsTr("Copy name"); enabled: root.activeDirectoryModel.selectedCount > 0 && !root.activeDirectoryModel.busy; onTriggered: root.activeDirectoryModel.copySelectionText(true) }
         MenuSeparator {}
         MenuItem {
             objectName: "trashAction"
             text: qsTr("Move to trash")
-            enabled: root.directoryModel.selectedCount > 0 && !root.directoryModel.busy && !root.directoryModel.trashing
-            onTriggered: root.directoryModel.trashSelection()
+            enabled: root.activeDirectoryModel.selectedCount > 0 && !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing
+            onTriggered: root.activeDirectoryModel.trashSelection()
         }
         MenuItem {
             objectName: "deletePermanentlyAction"
             // Permanent removal is never the default action (REQ-OPS-062): it asks
             // for explicit confirmation and lists the objects.
             text: qsTr("Delete permanently…")
-            enabled: root.directoryModel.selectedCount > 0 && !root.directoryModel.busy && !root.directoryModel.trashing
+            enabled: root.activeDirectoryModel.selectedCount > 0 && !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing
             onTriggered: root.permanentDeleteRequested()
         }
         MenuSeparator {}
-        MenuItem { text: qsTr("Select all"); onTriggered: root.directoryModel.selectAll() }
-        MenuItem { text: qsTr("Invert selection"); enabled: root.directoryModel.count > 0 && !root.directoryModel.busy; onTriggered: root.directoryModel.invertSelection() }
-        MenuItem { text: qsTr("Deselect"); enabled: root.directoryModel.selectedCount > 0; onTriggered: root.directoryModel.clearSelection() }
+        MenuItem { text: qsTr("Select all"); onTriggered: root.activeDirectoryModel.selectAll() }
+        MenuItem { text: qsTr("Invert selection"); enabled: root.activeDirectoryModel.count > 0 && !root.activeDirectoryModel.busy; onTriggered: root.activeDirectoryModel.invertSelection() }
+        MenuItem { text: qsTr("Deselect"); enabled: root.activeDirectoryModel.selectedCount > 0; onTriggered: root.activeDirectoryModel.clearSelection() }
         MenuSeparator {}
         MenuItem { text: qsTr("Properties"); enabled: contextMenu.singleTarget; onTriggered: root.propertiesRequested(contextMenu.targetRow) }
     }
     Connections {
-        target: root.directoryModel
-        function onLocationChanged() { contextMenu.close(); ++root.zoomGeneration; root.clearTypeAhead(); if (!root.directoryModel.creatingDirectory) root.newFolderEditing = false }
+        target: root.activeDirectoryModel
+        function onLocationChanged() { contextMenu.close(); ++root.zoomGeneration; root.clearTypeAhead(); if (!root.activeDirectoryModel.creatingDirectory) root.newFolderEditing = false }
         function onCreatingDirectoryChanged() {
-            if (!root.directoryModel.creatingDirectory) Qt.callLater(() => root.directoryModel.flushRefresh())
-            if (!root.directoryModel.creatingDirectory && !root.directoryModel.creationError.length) {
+            if (!root.activeDirectoryModel.creatingDirectory) Qt.callLater(() => root.activeDirectoryModel.flushRefresh())
+            if (!root.activeDirectoryModel.creatingDirectory && !root.activeDirectoryModel.creationError.length) {
                 root.newFolderEditing = false
-                typeInput.forceActiveFocus()
-            } else if (!root.directoryModel.creatingDirectory && root.newFolderEditing) {
+                root.focusContent()
+            } else if (!root.activeDirectoryModel.creatingDirectory && root.newFolderEditing) {
                 Qt.callLater(() => { if (root.newFolderEditing) creationEditor.focusName() })
             }
         }
@@ -285,10 +376,10 @@ FocusScope {
             // (REQ-KBD-021). While a name is being typed the menu is inert, so leave it
             // alone and let the editor keep the focus.
             if (contextMenu.opened && !root.newFolderEditing) contextMenu.close()
-            if (!root.directoryModel.refreshing) { ++root.zoomGeneration; root.clearTypeAhead() }
+            if (!root.activeDirectoryModel.refreshing) { ++root.zoomGeneration; root.clearTypeAhead() }
         }
-        function onBusyChanged() { if (!root.directoryModel.busy) root.directoryModel.flushRefresh() }
-        function onRefreshingChanged() { if (!root.directoryModel.refreshing) root.directoryModel.flushRefresh() }
+        function onBusyChanged() { if (!root.activeDirectoryModel.busy) root.activeDirectoryModel.flushRefresh() }
+        function onRefreshingChanged() { if (!root.activeDirectoryModel.refreshing) root.activeDirectoryModel.flushRefresh() }
         function onRefreshAboutToApply() { root.captureRefreshAnchor() }
         function onRefreshApplied() {
             contextMenu.refreshRevision = (contextMenu.refreshRevision + 1) % 1048576
@@ -296,10 +387,10 @@ FocusScope {
             root.restoreRefreshAnchor()
             // A read epoch can cancel an in-flight query. Retry the current live input,
             // without extending its expiry on every background filesystem event.
-            if (typeInput.text.length && (root.directoryModel.typeAheadSearching || !root.directoryModel.typeAheadMatch.length || root.directoryModel.typeAheadError.length))
+            if (typeInput.text.length && (root.activeDirectoryModel.typeAheadSearching || !root.activeDirectoryModel.typeAheadMatch.length || root.activeDirectoryModel.typeAheadError.length))
                 root.searchPrefix(root.typeAheadIncludeCurrent, false, root.typeAheadReverse)
         }
-        function onSortingChanged() { if (root.directoryModel.sorting) root.clearTypeAhead(); else root.directoryModel.flushRefresh() }
+        function onSortingChanged() { if (root.activeDirectoryModel.sorting) root.clearTypeAhead(); else root.activeDirectoryModel.flushRefresh() }
         function onTypeAheadFound(row) {
             if (!root.activeFocus || typeInput.inputMethodComposing || !typeInput.text.length) return
             ++root.zoomGeneration
@@ -309,29 +400,31 @@ FocusScope {
     }
     property var refreshAnchor: null
     function captureRefreshAnchor() {
+        // Tree and Columns own their identity-based cursor/scroll restoration.
+        if (treeActive || columnsActive) { refreshAnchor = null; return }
         const viewport = loader.item
         if (!viewport) return
         let first = -1
         for (let delta = 1; delta <= 10 && first < 0; ++delta)
             first = viewport.indexAt(1, viewport.contentY + delta)
         const item = first >= 0 ? viewport.itemAtIndex(first) : null
-        refreshAnchor = {cursor: directoryModel.rowIdentity(currentIndex), oldCursor: currentIndex,
-                         first: directoryModel.rowIdentity(first), offset: item ? item.y - viewport.contentY : 0,
+        refreshAnchor = {cursor: activeDirectoryModel.rowIdentity(currentIndex), oldCursor: currentIndex,
+                         first: activeDirectoryModel.rowIdentity(first), offset: item ? item.y - viewport.contentY : 0,
                          y: viewport.contentY, mode: viewGeneration}
     }
     function restoreRefreshAnchor() {
         const anchor = refreshAnchor
         refreshAnchor = null
-        if (!anchor) return
+        if (!anchor || treeActive || columnsActive) return
         const generation = ++zoomGeneration
-        const row = directoryModel.rowForIdentity(anchor.cursor)
-        currentIndex = row >= 0 ? row : Math.min(anchor.oldCursor, directoryModel.count - 1)
+        const row = activeDirectoryModel.rowForIdentity(anchor.cursor)
+        currentIndex = row >= 0 ? row : Math.min(anchor.oldCursor, activeDirectoryModel.count - 1)
         Qt.callLater(() => {
-            if (generation !== zoomGeneration || anchor.mode !== viewGeneration || !loader.item) return
+            if (generation !== zoomGeneration || anchor.mode !== viewGeneration || treeActive || columnsActive || !loader.item) return
             const viewport = loader.item
             viewport.currentIndex = currentIndex
             viewport.forceLayout()
-            const first = directoryModel.rowForIdentity(anchor.first)
+            const first = activeDirectoryModel.rowForIdentity(anchor.first)
             if (first >= 0) { viewport.positionViewAtIndex(first, ListView.Beginning); viewport.forceLayout() }
             const item = first >= 0 ? viewport.itemAtIndex(first) : null
             const y = item ? item.y - anchor.offset : anchor.y
@@ -346,13 +439,13 @@ FocusScope {
         Qt.callLater(() => {
             if (generation !== viewGeneration) return
             const index = currentIndex
-            if (loader.item) {
+            if (loader.item && !treeActive && !columnsActive) {
                 loader.item.forceLayout()
                 loader.item.currentIndex = index
                 if (index >= 0) loader.item.positionViewAtIndex(index, ListView.Contain)
             }
             switching = false
-            forceActiveFocus()
+            focusContent()
             modeReady()
         })
     }
@@ -360,15 +453,15 @@ FocusScope {
         return ((modifiers & Qt.ControlModifier) ? 1 : 0) | ((modifiers & Qt.ShiftModifier) ? 2 : 0)
     }
     function moveCursor(target, modifiers) {
-        if (!directoryModel.count || directoryModel.busy || switching) return
+        if (!activeDirectoryModel.count || activeDirectoryModel.busy || switching) return
         clearTypeAhead()
-        if ((modifiers & Qt.ShiftModifier) && currentIndex >= 0) directoryModel.anchorRange(currentIndex)
-        currentIndex = currentIndex < 0 ? 0 : Math.max(0, Math.min(directoryModel.count - 1, target))
+        if ((modifiers & Qt.ShiftModifier) && currentIndex >= 0) activeDirectoryModel.anchorRange(currentIndex)
+        currentIndex = currentIndex < 0 ? 0 : Math.max(0, Math.min(activeDirectoryModel.count - 1, target))
         if (loader.item) loader.item.positionViewAtIndex(currentIndex, ListView.Contain)
         if (!(modifiers & Qt.ControlModifier) || (modifiers & Qt.ShiftModifier))
-            directoryModel.selectRow(currentIndex, selectionModifiers(modifiers))
+            activeDirectoryModel.selectRow(currentIndex, selectionModifiers(modifiers))
     }
-    onCurrentIndexChanged: if (loader.item && loader.item.currentIndex !== currentIndex) loader.item.currentIndex = currentIndex
+    onCurrentIndexChanged: if (!root.columnsActive && !root.treeActive && loader.item && loader.item.currentIndex !== currentIndex) loader.item.currentIndex = currentIndex
     // The list view carries a column header (REQ-VIEW-032); the icon grid has none.
     ListHeader {
         id: listHeader
@@ -376,17 +469,17 @@ FocusScope {
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
-        visible: !root.iconsActive
+        visible: root.mode === "list"
         directoryModel: root.directoryModel
         // A width change is the folder's own choice; the model stores it with the rest of
         // the view state (REQ-VIEW-031).
         // Start from the folder's remembered widths and refresh them on navigation.
         widths: {
-            const raw = root.directoryModel.columnWidthsJson()
+            const raw = root.activeDirectoryModel.columnWidthsJson()
             try { return JSON.parse(raw) } catch (error) { return [0, 0, 0, 0] }
         }
-        onColumnWidthsChanged: widths => root.directoryModel.setColumnWidths(JSON.stringify(widths))
-        onAutoFitRequested: index => root.directoryModel.autoFitColumn(index)
+        onColumnWidthsChanged: widths => root.activeDirectoryModel.setColumnWidths(JSON.stringify(widths))
+        onAutoFitRequested: index => root.activeDirectoryModel.autoFitColumn(index)
     }
     Loader {
         id: loader
@@ -394,21 +487,47 @@ FocusScope {
         anchors.topMargin: (root.newFolderEditing ? creationEditor.height + Theme.small : 0)
             + (listHeader.visible ? listHeader.height : 0)
         enabled: !root.newFolderEditing
-        sourceComponent: root.treeActive ? tree : (root.iconsActive ? grid : list)
-        onLoaded: item.currentIndex = root.currentIndex
+        sourceComponent: root.columnsActive ? columnsViewComponent : (root.treeActive ? tree : (root.iconsActive ? grid : list))
+        onLoaded: {
+            if (root.columnsActive || root.treeActive) item.forceActiveFocus()
+            else item.currentIndex = root.currentIndex
+        }
+    }
+    Component {
+        id: columnsViewComponent
+        ColumnsView {
+            id: columnsComponent
+            initialLocation: root.directoryModel.location
+            pathResolver: root.directoryModel
+            watchActivity: root.watchActivity
+            interactionEnabled: !root.externalModalOpen && !root.newFolderEditing
+            onCurrentIndexChanged: root.currentIndex = currentIndex
+            onActivationRequested: row => root.activationRequested(row)
+            onContextOpenRequested: (row, ask) => root.contextOpenRequested(row, ask)
+            onQuickViewRequested: row => root.quickViewRequested(row)
+            onPropertiesRequested: row => root.propertiesRequested(row)
+            onContextMenuRequested: (row, sceneX, sceneY) => {
+                const point = root.mapFromItem(null, sceneX, sceneY)
+                root.showContext(row, true, point.x, point.y)
+            }
+            onCopyToRequested: root.copyToRequested()
+            onMoveToRequested: root.moveToRequested()
+        }
     }
     Component {
         id: tree
         FolderTree {
             id: treeComponent
             directoryModel: root.directoryModel
+            onActivationRequested: (uri, name) => root.treeActivationRequested(uri, name)
+            onPreviewRequested: (uri, name, directory) => root.treeQuickViewRequested(uri, name, directory)
+            onInteracted: root.activated()
             // REQ-VIEW-042: the tree renders only rows whose ancestors are open, so opening
             // a folder asks for its children instead of the tree walking the filesystem.
             Connections {
                 target: treeComponent
                 function onListingNeeded(uri) { root.listTreeChildren(uri) }
             }
-            Component.onCompleted: { directoryModel.treeReset(); refresh() }
             Connections {
                 target: root.directoryModel
                 // Every rebuild of the projection rebuilds the tree root too: the tree shows
@@ -420,13 +539,13 @@ FocusScope {
     }
     /// Rebuild the tree root from the current listing.
     function resetTree() {
-        directoryModel.treeReset()
+        activeDirectoryModel.treeReset()
         if (loader.item && loader.item.refresh) loader.item.refresh()
     }
     /// List one folder for the tree. The model lists it and delivers the children itself;
     /// the tree re-reads its rows on the model's change signals.
     function listTreeChildren(uri) {
-        directoryModel.treeList(uri)
+        activeDirectoryModel.treeList(uri)
     }
     Component {
         id: list
@@ -468,21 +587,25 @@ FocusScope {
         }
     }
     TapHandler {
-        enabled: !root.newFolderEditing
+        enabled: !root.newFolderEditing && !root.columnsActive && !root.treeActive
         onTapped: {
             const item = loader.item
             if (!item || item.indexAt(point.position.x + item.contentX, point.position.y + item.contentY) >= 0) return
             if (point.modifiers & (Qt.AltModifier | Qt.MetaModifier)) return
             root.clearTypeAhead()
             if (point.modifiers & Qt.ShiftModifier)
-                root.directoryModel.selectRow(root.directoryModel.count - 1, root.selectionModifiers(point.modifiers))
+                root.activeDirectoryModel.selectRow(root.activeDirectoryModel.count - 1, root.selectionModifiers(point.modifiers))
             else if (!(point.modifiers & Qt.ControlModifier))
-                root.directoryModel.clearSelection()
+                root.activeDirectoryModel.clearSelection()
         }
     }
     Keys.onPressed: event => {
         if (newFolderEditing) { event.accepted = false; return }
         if (typeInput.inputMethodComposing && event.key !== Qt.Key_Escape) { event.accepted = false; return }
+        if (root.treeActive && loader.item && loader.item.handleKey(event)) { event.accepted = true; return }
+        // Modal returnFocusItem can put focus on this scope rather than the
+        // Columns child. A key already consumed by that child must not run twice.
+        if (root.columnsActive && loader.item && !event.accepted && loader.item.handleKey(event)) { event.accepted = true; return }
         if ((event.modifiers & Qt.ControlModifier) && !(event.modifiers & (Qt.AltModifier | Qt.MetaModifier))) {
             if (event.key === Qt.Key_Equal || event.key === Qt.Key_Plus || event.key === Qt.Key_Minus || event.key === Qt.Key_0) {
                 if (event.key === Qt.Key_0) resetZoom()
@@ -492,12 +615,12 @@ FocusScope {
             }
         }
         if (event.matches(StandardKey.Copy)) {
-            if (!event.isAutoRepeat && !directoryModel.busy && directoryModel.selectedCount > 0) directoryModel.copySelectionFiles()
+            if (!event.isAutoRepeat && !activeDirectoryModel.busy && activeDirectoryModel.selectedCount > 0) activeDirectoryModel.copySelectionFiles()
             event.accepted = true
             return
         }
         if (event.key === Qt.Key_C && (event.modifiers === (Qt.ControlModifier | Qt.ShiftModifier) || event.modifiers === (Qt.ControlModifier | Qt.AltModifier))) {
-            if (!event.isAutoRepeat) directoryModel.copySelectionText(event.modifiers === (Qt.ControlModifier | Qt.AltModifier))
+            if (!event.isAutoRepeat) activeDirectoryModel.copySelectionText(event.modifiers === (Qt.ControlModifier | Qt.AltModifier))
             event.accepted = true
             return
         }
@@ -506,14 +629,14 @@ FocusScope {
             if (!event.isAutoRepeat) {
                 const item = currentItem
                 const position = item ? item.mapToItem(root, 0, item.height) : Qt.point(0, 0)
-                showContext(currentIndex, directoryModel.selectedCount > 0, position.x, position.y)
+                showContext(currentIndex, activeDirectoryModel.selectedCount > 0, position.x, position.y)
             }
             event.accepted = true
             return
         }
         switch (event.key) {
         case Qt.Key_Down:
-            if (icons && currentIndex >= 0 && Math.floor(currentIndex / columns) === Math.floor((directoryModel.count - 1) / columns)) break
+            if (icons && currentIndex >= 0 && Math.floor(currentIndex / columns) === Math.floor((activeDirectoryModel.count - 1) / columns)) break
             moveCursor(currentIndex + columns, event.modifiers); break
         case Qt.Key_Up:
             if (icons && currentIndex >= 0 && currentIndex < columns) break
@@ -532,16 +655,16 @@ FocusScope {
             moveCursor(currentIndex - pageStep, event.modifiers); break
         case Qt.Key_Backspace:
             if (typeInput.text.length || event.modifiers !== Qt.NoModifier) return
-            if (!event.isAutoRepeat && !directoryModel.busy && !switching) directoryModel.goUp()
+            if (!event.isAutoRepeat && !activeDirectoryModel.busy && !switching) root.navigateUp()
             break
         case Qt.Key_Home: moveCursor(0, event.modifiers); break
-        case Qt.Key_End: moveCursor(directoryModel.count - 1, event.modifiers); break
+        case Qt.Key_End: moveCursor(activeDirectoryModel.count - 1, event.modifiers); break
         case Qt.Key_A:
             if (!(event.modifiers & Qt.ControlModifier)) return
             if (event.isAutoRepeat) { event.accepted = true; return }
             clearTypeAhead()
-            if (event.modifiers & Qt.ShiftModifier) directoryModel.invertSelection()
-            else directoryModel.selectAll()
+            if (event.modifiers & Qt.ShiftModifier) activeDirectoryModel.invertSelection()
+            else activeDirectoryModel.selectAll()
             break
         case Qt.Key_K:
             // Ctrl+K opens the filter even from a text field (REQ-KBD-011).
@@ -556,7 +679,7 @@ FocusScope {
             if (event.isAutoRepeat) { event.accepted = true; return }
             clearTypeAhead()
             // The model returns the cursor to keep; dropping it loses the selection.
-            root.currentIndex = root.directoryModel.toggleHidden(root.currentIndex)
+            root.currentIndex = root.activeDirectoryModel.toggleHidden(root.currentIndex)
             break
         case Qt.Key_Space:
             if (!(event.modifiers & (Qt.ControlModifier | Qt.ShiftModifier))) {
@@ -569,16 +692,16 @@ FocusScope {
             }
             if (event.isAutoRepeat) { event.accepted = true; return }
             clearTypeAhead()
-            if ((event.modifiers & Qt.ControlModifier) && (event.modifiers & Qt.ShiftModifier)) directoryModel.clearSelection()
+            if ((event.modifiers & Qt.ControlModifier) && (event.modifiers & Qt.ShiftModifier)) activeDirectoryModel.clearSelection()
             else {
-                if (event.modifiers & Qt.ControlModifier) directoryModel.anchorRange(currentIndex)
-                directoryModel.selectRow(currentIndex, (event.modifiers & Qt.ControlModifier) ? 1 : 2)
+                if (event.modifiers & Qt.ControlModifier) activeDirectoryModel.anchorRange(currentIndex)
+                activeDirectoryModel.selectRow(currentIndex, (event.modifiers & Qt.ControlModifier) ? 1 : 2)
             }
             break
         case Qt.Key_X:
             if (!(event.modifiers & Qt.ControlModifier) || (event.modifiers & (Qt.ShiftModifier | Qt.AltModifier | Qt.MetaModifier))) return
             if (event.isAutoRepeat) { event.accepted = true; return }
-            if (directoryModel.selectedCount === 0) return
+            if (activeDirectoryModel.selectedCount === 0) return
             root.moveToRequested()
             break
         case Qt.Key_Delete:
@@ -586,10 +709,10 @@ FocusScope {
             // permanent and therefore goes through an explicit confirmation dialog
             // opened by the window; the view only reports the intent.
             if (event.isAutoRepeat) { event.accepted = true; return }
-            if (typeInput.text.length || directoryModel.selectedCount === 0) return
+            if (typeInput.text.length || activeDirectoryModel.selectedCount === 0) return
             clearTypeAhead()
             if (event.modifiers & Qt.ShiftModifier) root.permanentDeleteRequested()
-            else directoryModel.trashSelection()
+            else activeDirectoryModel.trashSelection()
             break
         case Qt.Key_Escape: {
             // REQ-KBD-013: exactly one layer per press, in the documented order. The order
@@ -602,12 +725,12 @@ FocusScope {
             if (root.renamingEntry) flags |= 16
             if (root.newFolderEditing) flags |= 32
             if (typeInput.text.length > 0) flags |= 64
-            const layer = directoryModel.escapeLayer(flags)
+            const layer = activeDirectoryModel.escapeLayer(flags)
             if (layer === 7) { clearTypeAhead(); Qt.inputMethod.reset() }
             // Both the rename and the new-folder field are the same editor; dismissing it
             // is one action either way.
             else if (layer === 5 || layer === 6) { cancelNewFolder() }
-            else if (layer === 8) { directoryModel.clearSelection() }
+            else if (layer === 8) { activeDirectoryModel.clearSelection() }
             else return
             break
         }
@@ -624,6 +747,7 @@ FocusScope {
         if (typeInput.inputMethodComposing) { event.accepted = false; return }
         if (event.isAutoRepeat) { event.accepted = true; return }
         if (event.modifiers & (Qt.ControlModifier | Qt.ShiftModifier | Qt.AltModifier | Qt.MetaModifier)) { event.accepted = false; return }
+        if (root.treeActive && loader.item) { loader.item.activateCurrent(); event.accepted = true; return }
         if (!typeAheadActivationReady) { event.accepted = true; return }
         activate(currentIndex)
     }
@@ -632,6 +756,7 @@ FocusScope {
         if (typeInput.inputMethodComposing) { event.accepted = false; return }
         if (event.isAutoRepeat) { event.accepted = true; return }
         if (event.modifiers & (Qt.ControlModifier | Qt.ShiftModifier | Qt.AltModifier | Qt.MetaModifier)) { event.accepted = false; return }
+        if (root.treeActive && loader.item) { loader.item.activateCurrent(); event.accepted = true; return }
         if (!typeAheadActivationReady) { event.accepted = true; return }
         activate(currentIndex)
     }

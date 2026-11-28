@@ -4,73 +4,261 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import Hics.Files 1.0
 
-/// Tree-mode rows (REQ-VIEW-040/041/042).
-///
-/// The list is a flattened snapshot of the tree: the model renders only the rows whose
-/// ancestors are open, and a collapsed folder contributes a single row. Opening a folder
-/// marks it loading and returns "a listing is needed"; the caller lists it and hands the
-/// children back. Nothing here walks the filesystem.
+// URI-keyed tree cursor/selection: a nested EntryId belongs to its own listing and
+// must never be sent to the root FolderModel's destructive operations.
 ListView {
     id: treeView
     objectName: "treeViewport"
-    property var directoryModel
+    required property var directoryModel
+    property var rows: []
+    property string currentUri: ""
+    property string anchorUri: ""
+    property var selectedUris: []
+    property var sourceIdentities: ({})
+    readonly property int selectedCount: selectedUris.length
+    property bool restoring: false
+    property string notice: ""
+    signal listingNeeded(string uri)
+    signal activationRequested(string uri, string name)
+    signal previewRequested(string uri, string name, bool directory)
+    signal interacted()
     clip: true
     reuseItems: true
     cacheBuffer: Math.max(0, height)
     boundsBehavior: Flickable.StopAtBounds
-    ScrollBar.vertical: ScrollBar {}
-    /// The flattened rows, refreshed whenever the model reports a change.
-    property var rows: []
-    /// Requested listing for a folder; the window answers with `provideChildren`.
-    signal listingNeeded(string uri)
+    keyNavigationEnabled: false
     model: rows
-    function refresh() {
-        try { rows = JSON.parse(directoryModel.treeRowsJson()) } catch (error) { rows = [] }
+    ScrollBar.vertical: ScrollBar {}
+
+    function indexOfUri(uri) {
+        for (let i = 0; i < rows.length; ++i) if (rows[i].uri === uri) return i
+        return -1
     }
-    /// Open or close a row, asking for its listing when it was never loaded.
+    function selectedSourcesJson() {
+        // The lightweight listing has no captured stat identity. Null is intentional:
+        // existing copy/move admission must refuse instead of operating on a stale name.
+        return JSON.stringify(selectedUris.map(uri => ({uri: uri, identity: sourceIdentities[uri] || null})))
+    }
+    function refresh() {
+        const retained = currentUri
+        restoring = true
+        try { rows = JSON.parse(directoryModel.treeRowsJson()) } catch (error) { rows = [] }
+        let requested = false
+        for (const row of rows) {
+            if (row.directory && row.expanded && !row.loading && !row.empty && !row.failed && directoryModel.treeExpand(row.uri)) {
+                requested = true
+                listingNeeded(row.uri)
+            }
+        }
+        if (requested) rows = JSON.parse(directoryModel.treeRowsJson())
+        if (!retained.length && rows.length) currentUri = rows[0].uri
+        currentIndex = indexOfUri(currentUri)
+        restoring = false
+    }
+    Connections {
+        target: treeView.directoryModel
+        function onTreeRowsChanged() { treeView.refresh() }
+    }
+    onCurrentIndexChanged: {
+        if (!restoring && rows[currentIndex]) currentUri = rows[currentIndex].uri
+    }
+    function clearSelection() {
+        selectedUris = []
+        anchorUri = ""
+        directoryModel.clearSelection()
+    }
+    function choose(index, modifiers, keyboard) {
+        const row = rows[index]
+        if (!row) return
+        notice = ""
+        const previous = currentUri
+        const control = !!(modifiers & Qt.ControlModifier)
+        const shift = !!(modifiers & Qt.ShiftModifier)
+        currentUri = row.uri
+        currentIndex = index
+        if (shift) {
+            if (!anchorUri.length) anchorUri = keyboard && previous.length ? previous : row.uri
+            const anchor = indexOfUri(anchorUri)
+            if (anchor < 0) {
+                selectedUris = [row.uri]
+                anchorUri = row.uri
+            } else {
+                const range = rows.slice(Math.min(anchor, index), Math.max(anchor, index) + 1).map(item => item.uri)
+                selectedUris = control ? Array.from(new Set(selectedUris.concat(range))) : range
+            }
+        } else if (control) {
+            if (!keyboard) {
+                selectedUris = selectedUris.indexOf(row.uri) >= 0 ? selectedUris.filter(uri => uri !== row.uri) : selectedUris.concat([row.uri])
+                if (!anchorUri.length) anchorUri = row.uri
+            }
+        } else {
+            selectedUris = [row.uri]
+            anchorUri = row.uri
+        }
+        // Root IDs and nested IDs must not be confused by toolbar commands.
+        directoryModel.clearSelection()
+        positionViewAtIndex(index, ListView.Contain)
+        interacted()
+    }
     function toggle(index) {
         const row = rows[index]
         if (!row || !row.directory) return
+        notice = ""
         if (row.expanded) {
+            const prefix = row.uri + "/"
+            const removedSelection = selectedUris.some(uri => uri.startsWith(prefix))
+            if (currentUri.startsWith(prefix)) currentUri = row.uri
+            selectedUris = selectedUris.filter(uri => !uri.startsWith(prefix))
+            if (removedSelection && selectedUris.indexOf(row.uri) < 0) selectedUris = selectedUris.concat([row.uri])
+            if (anchorUri.startsWith(prefix)) anchorUri = row.uri
             directoryModel.treeCollapse(row.uri)
         } else if (directoryModel.treeExpand(row.uri)) {
             listingNeeded(row.uri)
         }
+        directoryModel.clearSelection()
         refresh()
+        interacted()
     }
-    /// Deliver a folder's children; `names` is the JSON array from the listing.
-    function provideChildren(uri, names, failed) {
-        directoryModel.treeSetChildren(uri, names, failed === true)
-        refresh()
+    function activateCurrent() {
+        const row = rows[indexOfUri(currentUri)]
+        if (!row) return
+        activationRequested(row.uri, row.name)
+    }
+    function previewCurrent() {
+        const row = rows[indexOfUri(currentUri)]
+        if (row) previewRequested(row.uri, row.name, row.directory)
+    }
+    function handleKey(event) {
+        if (event.modifiers & (Qt.AltModifier | Qt.MetaModifier)) return false
+        let index = indexOfUri(currentUri)
+        if (index < 0 && rows.length) index = 0
+        switch (event.key) {
+        case Qt.Key_Down: choose(Math.min(rows.length - 1, index + 1), event.modifiers, true); return true
+        case Qt.Key_Up: choose(Math.max(0, index - 1), event.modifiers, true); return true
+        case Qt.Key_Home: choose(0, event.modifiers, true); return true
+        case Qt.Key_End: choose(rows.length - 1, event.modifiers, true); return true
+        case Qt.Key_PageDown: choose(Math.min(rows.length - 1, index + Math.max(1, Math.floor(height / 32))), event.modifiers, true); return true
+        case Qt.Key_PageUp: choose(Math.max(0, index - Math.max(1, Math.floor(height / 32))), event.modifiers, true); return true
+        case Qt.Key_Right: {
+            const row = rows[index]
+            if (row && row.directory) {
+                if (!row.expanded) toggle(index)
+                else if (rows[index + 1] && rows[index + 1].depth > row.depth) choose(index + 1, event.modifiers, true)
+            }
+            return true
+        }
+        case Qt.Key_Left: {
+            const row = rows[index]
+            if (row && row.directory && row.expanded) toggle(index)
+            else if (row) {
+                for (let parent = index - 1; parent >= 0; --parent) {
+                    if (rows[parent].depth < row.depth) { choose(parent, event.modifiers, true); break }
+                }
+            }
+            return true
+        }
+        case Qt.Key_Return:
+        case Qt.Key_Enter:
+            if (event.modifiers === Qt.NoModifier && !event.isAutoRepeat) activateCurrent()
+            return true
+        case Qt.Key_Space:
+            if (event.isAutoRepeat) return true
+            if (event.modifiers === Qt.NoModifier) previewCurrent()
+            else if ((event.modifiers & Qt.ControlModifier) && (event.modifiers & Qt.ShiftModifier)) clearSelection()
+            else if (index >= 0) choose(index, event.modifiers, false)
+            return true
+        case Qt.Key_A:
+            if (!(event.modifiers & Qt.ControlModifier)) return false
+            if (event.modifiers & Qt.ShiftModifier) selectedUris = rows.map(row => row.uri).filter(uri => selectedUris.indexOf(uri) < 0)
+            else selectedUris = rows.map(row => row.uri)
+            directoryModel.clearSelection()
+            return true
+        case Qt.Key_Escape:
+            if (selectedUris.length) { clearSelection(); return true }
+            return false
+        case Qt.Key_Delete:
+        case Qt.Key_F2:
+        case Qt.Key_Menu:
+            notice = qsTr("Operations on a nested selection are not available yet.")
+            return true
+        case Qt.Key_C:
+        case Qt.Key_X:
+            if (!(event.modifiers & Qt.ControlModifier)) return false
+            notice = qsTr("Operations on a nested selection are not available yet.")
+            return true
+        default: return false
+        }
+    }
+    Keys.onPressed: event => { if (handleKey(event)) event.accepted = true }
+    header: Label {
+        width: treeView.width
+        visible: treeView.notice.length > 0
+        height: visible ? implicitHeight : 0
+        text: treeView.notice
+        color: Theme.error
+        font.family: Theme.fontFamily
+        wrapMode: Text.Wrap
+        padding: Theme.spaceS
     }
     delegate: Item {
         id: treeRow
         required property var modelData
         required property int index
+        readonly property bool selected: treeView.selectedUris.indexOf(modelData.uri) >= 0
+        readonly property bool current: treeView.currentUri === modelData.uri
+        readonly property real indent: Math.min(Math.max(0, treeView.width * 0.35), (modelData.depth || 0) * Theme.spaceL)
         width: ListView.view ? ListView.view.width : 0
-        height: 32
+        height: modelData.failed ? 56 : 32
+        Accessible.role: Accessible.ListItem
+        Accessible.name: modelData.name
+        Accessible.selected: selected
+        Accessible.focused: current && treeView.activeFocus
+        Rectangle {
+            anchors.fill: parent
+            color: treeRow.selected ? Theme.primaryContainer : Theme.mOnSurface
+            opacity: treeRow.selected ? 1 : rowHover.hovered ? 0.06 : 0
+            radius: Theme.radiusSmall
+        }
+        Rectangle {
+            anchors.fill: parent
+            anchors.margins: 1
+            visible: treeRow.current && treeView.activeFocus
+            radius: Theme.radiusSmall
+            color: "transparent"
+            border.width: 2
+            border.color: Theme.primary
+        }
+        Repeater {
+            model: Math.min(8, treeRow.modelData.depth || 0)
+            Rectangle {
+                required property int index
+                x: Theme.spaceM + Math.min(treeRow.indent, index * Theme.spaceL) + 15
+                width: 1
+                height: treeRow.height
+                color: Theme.outlineVariant
+            }
+        }
         RowLayout {
             anchors.fill: parent
-            anchors.leftMargin: Theme.medium + (treeRow.modelData.depth || 0) * Theme.large
-            spacing: Theme.small
-            LayoutMirroring.enabled: false
-            LayoutMirroring.childrenInherit: false
-            // The twisty only exists for folders; a file keeps its space so names line up.
+            anchors.leftMargin: Theme.spaceM + treeRow.indent
+            spacing: Theme.spaceS
             Item {
-                Layout.preferredWidth: 20
-                implicitHeight: treeRow.height
+                objectName: "treeTwisty-" + treeRow.index
+                Layout.preferredWidth: 32
+                Layout.minimumWidth: 32
+                Layout.maximumWidth: 32
+                Layout.fillHeight: true
+                Accessible.role: Accessible.Button
+                Accessible.name: treeRow.modelData.expanded ? qsTr("Collapse folder") : qsTr("Expand folder")
+                Accessible.ignored: !treeRow.modelData.directory
+                Accessible.onPressAction: treeView.toggle(treeRow.index)
                 MaterialIcon {
                     anchors.centerIn: parent
                     visible: treeRow.modelData.directory
-                    // A spinner while children are in flight, so a slow folder never looks
-                    // like an empty one (REQ-VIEW-040).
-                    symbol: treeRow.modelData.loading ? "progress_activity"
-                        : (treeRow.modelData.expanded ? "expand_more" : "chevron_right")
-                    color: Theme.mOnSurfaceVariant
+                    symbol: treeRow.modelData.loading ? "progress_activity" : treeRow.modelData.expanded ? "expand_more" : "chevron_right"
+                    color: treeRow.modelData.failed ? Theme.error : Theme.mOnSurfaceVariant
                     font.pixelSize: 18
                     RotationAnimator on rotation {
-                        // A spinner is not a transition, so it has no motion passport: it
-                        // runs while a listing is in flight and stops under reduced motion.
                         running: treeRow.modelData.loading && !Motion.reduced
                         from: 0
                         to: 360
@@ -78,43 +266,64 @@ ListView {
                         loops: Animation.Infinite
                     }
                 }
+                TapHandler {
+                    acceptedButtons: Qt.LeftButton
+                    enabled: treeRow.modelData.directory
+                    onTapped: { treeView.forceActiveFocus(); treeView.toggle(treeRow.index) }
+                }
             }
-            MaterialIcon {
-                symbol: treeRow.modelData.directory ? "folder" : "draft"
-                color: Theme.primary
-                font.pixelSize: 18
-            }
-            Label {
+            Item {
                 Layout.fillWidth: true
-                text: treeRow.modelData.name
-                textFormat: Text.PlainText
-                elide: Text.ElideMiddle
-                color: Theme.mOnSurface
-                font.family: Theme.fontFamily
-                // An empty folder says so instead of pretending it is still loading.
-                font.italic: treeRow.modelData.empty
-            }
-            Label {
-                visible: treeRow.modelData.empty
-                text: qsTr("Empty")
-                color: Theme.mOnSurfaceVariant
-                font.pixelSize: Theme.fontSmall
+                Layout.fillHeight: true
+                RowLayout {
+                    anchors.fill: parent
+                    spacing: Theme.spaceS
+                    MaterialIcon { symbol: treeRow.modelData.directory ? "folder" : "draft"; color: Theme.primary; font.pixelSize: 18 }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 0
+                        Label {
+                            Layout.fillWidth: true
+                            text: treeRow.modelData.name
+                            textFormat: Text.PlainText
+                            elide: Text.ElideMiddle
+                            color: treeRow.selected ? Theme.mOnPrimaryContainer : Theme.mOnSurface
+                            font.family: Theme.fontFamily
+                            font.italic: treeRow.modelData.empty
+                        }
+                        Label {
+                            Layout.fillWidth: true
+                            visible: treeRow.modelData.failed
+                            text: qsTr("Unable to read this folder. Use the arrow to retry.")
+                            textFormat: Text.PlainText
+                            color: Theme.error
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSmall
+                            elide: Text.ElideRight
+                        }
+                    }
+                    Label { visible: treeRow.modelData.empty; text: qsTr("Empty"); color: Theme.mOnSurfaceVariant; font.pixelSize: Theme.fontSmall }
+                }
+                TapHandler {
+                    acceptedButtons: Qt.LeftButton
+                    onTapped: { treeView.forceActiveFocus(); treeView.choose(treeRow.index, point.modifiers, false) }
+                    onDoubleTapped: { if (!(point.modifiers & (Qt.ControlModifier | Qt.ShiftModifier | Qt.AltModifier | Qt.MetaModifier))) { treeView.forceActiveFocus(); treeView.activateCurrent() } }
+                }
             }
         }
         HoverHandler { id: rowHover }
-        Rectangle {
-            anchors.fill: parent
-            color: Theme.primary
-            opacity: rowHover.hovered ? 0.06 : 0
-            z: -1
-        }
-        TapHandler {
-            acceptedButtons: Qt.LeftButton
-            onTapped: treeView.toggle(treeRow.index)
-        }
     }
     Component.onCompleted: {
-        refresh()
+        try {
+            const captured = JSON.parse(directoryModel.selectedSourcesJson())
+            const identities = ({})
+            for (const source of captured) identities[source.uri] = source.identity
+            sourceIdentities = identities
+            selectedUris = captured.map(source => source.uri)
+            if (selectedUris.length) currentUri = selectedUris[0]
+        } catch (error) { selectedUris = [] }
+        directoryModel.clearSelection()
         directoryModel.treeReset()
+        refresh()
     }
 }

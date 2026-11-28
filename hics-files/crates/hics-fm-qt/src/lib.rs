@@ -6,6 +6,7 @@ mod copy_sources;
 mod model;
 mod move_tree;
 mod operations;
+mod preview;
 mod properties;
 mod recovery;
 mod relative_time;

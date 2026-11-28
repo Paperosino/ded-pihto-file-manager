@@ -737,6 +737,10 @@
             <source>Selected: %1 of %2</source>
             <translation>Selected: %1 of %2</translation>
         </message>
+        <message>
+            <source>Columns</source>
+            <translation>Columns</translation>
+        </message>
     </context>
     <context>
         <name>ListHeader</name>
@@ -979,6 +983,70 @@
         <message>
             <source>Close</source>
             <translation>Close</translation>
+        </message>
+        <message>
+            <source>File text preview</source>
+            <translation>File text preview</translation>
+        </message>
+        <message>
+            <source>Image preview</source>
+            <translation>Image preview</translation>
+        </message>
+        <message>
+            <source>Only the first 256 KiB or 5,000 lines are shown.</source>
+            <translation>Only the first 256 KiB or 5,000 lines are shown.</translation>
+        </message>
+        <message>
+            <source>Preparing preview</source>
+            <translation>Preparing preview</translation>
+        </message>
+        <message>
+            <source>Preparing preview…</source>
+            <translation>Preparing preview…</translation>
+        </message>
+        <message>
+            <source>Preparing the preview took too long. Try again.</source>
+            <translation>Preparing the preview took too long. Try again.</translation>
+        </message>
+        <message>
+            <source>Preview isolation: %1</source>
+            <translation>Preview isolation: %1</translation>
+        </message>
+        <message>
+            <source>Quick preview supports regular files. Symbolic links and special files are not followed.</source>
+            <translation>Quick preview supports regular files. Symbolic links and special files are not followed.</translation>
+        </message>
+        <message>
+            <source>Retry</source>
+            <translation>Retry</translation>
+        </message>
+        <message>
+            <source>The file changed while the preview was being prepared. Try again.</source>
+            <translation>The file changed while the preview was being prepared. Try again.</translation>
+        </message>
+        <message>
+            <source>The file could not be read for preview.</source>
+            <translation>The file could not be read for preview.</translation>
+        </message>
+        <message>
+            <source>The image could not be decoded.</source>
+            <translation>The image could not be decoded.</translation>
+        </message>
+        <message>
+            <source>The image is too large for quick preview.</source>
+            <translation>The image is too large for quick preview.</translation>
+        </message>
+        <message>
+            <source>The preview could not be prepared.</source>
+            <translation>The preview could not be prepared.</translation>
+        </message>
+        <message>
+            <source>The preview helper is not installed or could not be started.</source>
+            <translation>The preview helper is not installed or could not be started.</translation>
+        </message>
+        <message>
+            <source>This text encoding is not supported by quick preview.</source>
+            <translation>This text encoding is not supported by quick preview.</translation>
         </message>
     </context>
     <context>
@@ -1372,6 +1440,76 @@
             <source>An unexpected problem occurred (%1). Please report it.</source>
             <extracomment>%1 is the untranslated message code, kept for bug reports.</extracomment>
             <translation>An unexpected problem occurred (%1). Please report it.</translation>
+        </message>
+    </context>
+    <context>
+        <name>ColumnsView</name>
+    <message>
+      <source>The folder's selection cannot be cached. Clear or reduce it before opening another folder.</source>
+      <translation>The folder's selection cannot be cached. Clear or reduce it before opening another folder.</translation>
+    </message>
+        <message>
+            <source>All cached folders are in use. Finish an operation or narrow the window before opening another folder.</source>
+            <translation>All cached folders are in use. Finish an operation or narrow the window before opening another folder.</translation>
+        </message>
+        <message>
+            <source>Choose an absolute local folder.</source>
+            <translation>Choose an absolute local folder.</translation>
+        </message>
+        <message>
+            <source>Could not create a directory column.</source>
+            <translation>Could not create a directory column.</translation>
+        </message>
+        <message>
+            <source>Empty folder</source>
+            <translation>Empty folder</translation>
+        </message>
+        <message>
+            <source>Loading…</source>
+            <translation>Loading…</translation>
+        </message>
+        <message>
+            <source>Narrower column</source>
+            <translation>Narrower column</translation>
+        </message>
+        <message>
+            <source>Retry</source>
+            <translation>Retry</translation>
+        </message>
+        <message>
+            <source>The maximum depth is 64 columns. Open this folder as a new starting point to continue.</source>
+            <translation>The maximum depth is 64 columns. Open this folder as a new starting point to continue.</translation>
+        </message>
+        <message>
+            <source>This column was released from the cache.</source>
+            <translation>This column was released from the cache.</translation>
+        </message>
+        <message>
+            <source>Wider column</source>
+            <translation>Wider column</translation>
+        </message>
+    </context>
+    <context>
+        <name>FolderTree</name>
+        <message>
+            <source>Collapse folder</source>
+            <translation>Collapse folder</translation>
+        </message>
+        <message>
+            <source>Empty</source>
+            <translation>Empty</translation>
+        </message>
+        <message>
+            <source>Expand folder</source>
+            <translation>Expand folder</translation>
+        </message>
+        <message>
+            <source>Operations on a nested selection are not available yet.</source>
+            <translation>Operations on a nested selection are not available yet.</translation>
+        </message>
+        <message>
+            <source>Unable to read this folder. Use the arrow to retry.</source>
+            <translation>Unable to read this folder. Use the arrow to retry.</translation>
         </message>
     </context>
 </TS>

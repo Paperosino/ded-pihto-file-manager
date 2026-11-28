@@ -8,6 +8,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonArray>
+#include <QJSValue>
 #include <QGuiApplication>
 #include <QDateTime>
 #include <QLocale>
@@ -1823,35 +1824,60 @@ void SmokeProbe::check() {
 
     // Quick view proof (REQ-SEL-015): Space previews the entry and must not launch it.
     if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_QUICKVIEW") && !m_quickViewChecked) {
-        auto* folder = root->findChild<QObject*>("folderModel");
-        auto* view = root->findChild<QQuickItem*>("folderView");
-        auto* quick = root->findChild<QObject*>("quickView");
-        auto* window = qobject_cast<QQuickWindow*>(root);
-        if (!folder || !view || !quick || !window) { QCoreApplication::exit(550); return; }
-        if (folder->property("busy").toBool() || folder->property("count").toInt() < 1) return;
-        QMetaObject::invokeMethod(folder, "selectRow", Q_ARG(int, 1), Q_ARG(int, 0));
-        view->forceActiveFocus();
-        std::fprintf(stderr, "quick view: viewFocus=%d currentIndex=%d\n",
-            static_cast<int>(view->hasActiveFocus()), folder->property("currentIndex").toInt());
-        // Keys go to the window, which forwards them to the focused item.
-        QKeyEvent press(QEvent::KeyPress, Qt::Key_Space, Qt::NoModifier);
-        QCoreApplication::sendEvent(window, &press);
-        QKeyEvent release(QEvent::KeyRelease, Qt::Key_Space, Qt::NoModifier);
-        QCoreApplication::sendEvent(window, &release);
-        if (!quick->property("visible").toBool()) {
-            std::fprintf(stderr, "quick view probe: Space did not open the preview\n");
-            QCoreApplication::exit(551); return;
+        auto* folder=root->findChild<QObject*>("folderModel");
+        auto* view=root->findChild<QQuickItem*>("folderView");
+        auto* quick=root->findChild<QObject*>("quickView");
+        auto* preview=root->findChild<QObject*>("previewModel");
+        auto* window=qobject_cast<QQuickWindow*>(root);
+        if(!folder || !view || !quick || !preview || !window){QCoreApplication::exit(550);return;}
+        if(folder->property("busy").toBool())return;
+        auto tick=[&]{QTimer::singleShot(25,this,&SmokeProbe::check);};
+        if(m_quickViewStage==0){
+            int selected=-1;
+            for(int row=0;row<folder->property("count").toInt();++row){QString uri;QMetaObject::invokeMethod(folder,"rowUri",Q_RETURN_ARG(QString,uri),Q_ARG(int,row));if(uri.endsWith("/file2.txt"))selected=row;}
+            if(selected<0){QCoreApplication::exit(553);return;}
+            QMetaObject::invokeMethod(folder,"selectRow",Q_ARG(int,selected),Q_ARG(int,0));
+            view->setProperty("currentIndex",selected);view->forceActiveFocus();
+            QKeyEvent key(QEvent::KeyPress,Qt::Key_Space,Qt::NoModifier);QCoreApplication::sendEvent(window,&key);
+            if(!quick->property("visible").toBool()){QCoreApplication::exit(551);return;}
+            m_quickViewStage=1;tick();return;
         }
-        const auto body = quick->property("bodyText").toString();
-        std::fprintf(stderr, "quick view: opened, body=%s\n", qPrintable(body));
-        // The preview must never launch the file: no activation request is pending.
-        if (root->property("lastActivationUri").toString().length() > 0) {
-            std::fprintf(stderr, "quick view probe: Space launched the file\n");
-            QCoreApplication::exit(552); return;
+        if(preview->property("busy").toBool()){tick();return;}
+        if(m_quickViewStage==1){
+            if(!quick->property("opened").toBool()){tick();return;}
+            auto* text=root->findChild<QQuickItem*>("quickViewText");
+            if(preview->property("kind").toString()!="text" || preview->property("text").toString()!="second file" || !text || text->property("text").toString()!="second file"){
+                qWarning()<<"preview text failure"<<preview->property("kind")<<preview->property("errorCode");QCoreApplication::exit(554);return;
+            }
+            m_quickViewStage=2;m_quickViewGrab=window->contentItem()->grabToImage();connect(m_quickViewGrab.data(),&QQuickItemGrabResult::ready,this,&SmokeProbe::check);return;
         }
-        QMetaObject::invokeMethod(quick, "close");
-        std::fprintf(stderr, "PASS: Space opens the quick view without launching\n");
-        m_quickViewChecked = true;
+        if(m_quickViewStage==2){
+            if(!m_quickViewGrab || m_quickViewGrab->image().isNull())return;
+            if(!m_quickViewGrab->saveToFile(m_output+".preview-text.png")){QCoreApplication::exit(555);return;}m_quickViewGrab.clear();
+            const auto uri=qEnvironmentVariable("HICS_FM_TEST_PREVIEW_IMAGE_URI");
+            if(uri.isEmpty() || !QMetaObject::invokeMethod(quick,"showFor",Q_ARG(QVariant,QVariant("preview-image.png")),Q_ARG(QVariant,QVariant(uri)),Q_ARG(QVariant,QVariant(false)))){QCoreApplication::exit(556);return;}
+            // Old text/pixels must be cleared synchronously when the identifying URI changes.
+            if(!preview->property("text").toString().isEmpty()){QCoreApplication::exit(557);return;}
+            m_quickViewStage=3;tick();return;
+        }
+        if(m_quickViewStage==3){
+            auto* image=root->findChild<QQuickItem*>("quickViewImage");
+            if(preview->property("kind").toString()!="image"){qWarning()<<"preview image failure"<<preview->property("errorCode");QCoreApplication::exit(558);return;}
+            if(!image || image->property("status").toInt()!=1){tick();return;}
+            if(preview->property("requestedUri").toString()!=qEnvironmentVariable("HICS_FM_TEST_PREVIEW_IMAGE_URI")){QCoreApplication::exit(559);return;}
+            m_quickViewStage=4;m_quickViewGrab=window->contentItem()->grabToImage();connect(m_quickViewGrab.data(),&QQuickItemGrabResult::ready,this,&SmokeProbe::check);return;
+        }
+        if(m_quickViewStage==4){
+            if(!m_quickViewGrab || m_quickViewGrab->image().isNull())return;
+            if(!m_quickViewGrab->saveToFile(m_output+".preview-image.png")){QCoreApplication::exit(560);return;}m_quickViewGrab.clear();
+            if(!root->property("lastActivationUri").toString().isEmpty()){QCoreApplication::exit(552);return;}
+            QKeyEvent escape(QEvent::KeyPress,Qt::Key_Escape,Qt::NoModifier);QCoreApplication::sendEvent(window,&escape);
+            m_quickViewStage=5;tick();return;
+        }
+        if(quick->property("visible").toBool()){tick();return;}
+        if(!view->hasActiveFocus()){QCoreApplication::exit(561);return;}
+        std::fprintf(stderr,"PASS: Space previews actual text, switches to a decoded image without stale payload, Escape restores focus; no activation\n");
+        m_quickViewChecked=true;
     }
 
     // RTL proof (REQ-I18N-024/026/027): the layout mirrors, and the path field keeps its
@@ -2557,7 +2583,10 @@ void SmokeProbe::check() {
             if (!view) { QCoreApplication::exit(32); return; }
             ulong stamp = 1000;
             auto click = [&](int row, Qt::KeyboardModifiers modifiers) {
-                const auto position = view->mapToScene(QPointF(150, view->property("rowHeight").toInt()/2 + (view->property("rowHeight").toInt() + 2) * row));
+                auto* viewport=root->findChild<QQuickItem*>("listViewport");
+                QQuickItem* item=nullptr;
+                if(!viewport || !QMetaObject::invokeMethod(viewport,"itemAtIndex",Q_RETURN_ARG(QQuickItem*,item),Q_ARG(int,row)) || !item){QCoreApplication::exit(32);return;}
+                const auto position = item->mapToScene(QPointF(std::min(150.0,item->width()/2),item->height()/2));
                 QMouseEvent press(QEvent::MouseButtonPress, position, position,
                     Qt::LeftButton, Qt::LeftButton, modifiers);
                 press.setTimestamp(stamp); stamp += 10;
@@ -2615,35 +2644,70 @@ void SmokeProbe::check() {
             selectionKey(Qt::Key_Space,Qt::ControlModifier);
             selectionKey(Qt::Key_Space,Qt::ControlModifier);
             if (!checkSelection(0,false,false,false)) { QCoreApplication::exit(133); return; }
-            auto* menu = root->findChild<QObject*>("fileContextMenu");
-            if (!menu || !select(0, 0) || !select(1, 1)) { QCoreApplication::exit(84); return; }
-            auto rightClick = [&](int row) {
-                const auto position = view->mapToScene(QPointF(150, view->property("rowHeight").toInt()/2 + (view->property("rowHeight").toInt() + 2) * row));
-                QMouseEvent press(QEvent::MouseButtonPress, position, position, Qt::RightButton, Qt::RightButton, Qt::NoModifier);
-                QCoreApplication::sendEvent(window, &press);
-                QMouseEvent release(QEvent::MouseButtonRelease, position, position, Qt::RightButton, Qt::NoButton, Qt::NoModifier);
-                QCoreApplication::sendEvent(window, &release);
-            };
-            auto dismiss = [&] {
-                QKeyEvent escape(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
-                QCoreApplication::sendEvent(window, &escape);
-                return !menu->property("visible").toBool();
-            };
-            rightClick(1);
-            if (!menu->property("visible").toBool() || !checkSelection(2, true, true, false) || !dismiss()) {
-                QCoreApplication::exit(85); return;
+            m_inputContextStage = 1;
+            m_inputContextDeadline.start();
+            QTimer::singleShot(25, this, &SmokeProbe::check);
+            return;
+
+
+        }
+    }
+    if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_INPUT") == 1 && m_inputContextStage > 0 && m_inputContextStage < 10) {
+        auto* view = root->findChild<QQuickItem*>("folderView");
+        auto* menu = root->findChild<QObject*>("fileContextMenu");
+        auto* projection = qobject_cast<QAbstractItemModel*>(model);
+        if (!view || !menu || !projection) { QCoreApplication::exit(84); return; }
+        if (m_inputContextDeadline.elapsed() > 5000) { QCoreApplication::exit(85); return; }
+        const int role = projection->roleNames().key("isSelected", -1);
+        auto checkSelection = [&](int count, bool a, bool b, bool c) {
+            return role >= 0 && model->property("selectedCount").toInt() == count
+                && projection->data(projection->index(0, 0), role).toBool() == a
+                && projection->data(projection->index(1, 0), role).toBool() == b
+                && projection->data(projection->index(2, 0), role).toBool() == c;
+        };
+        auto selectionKey = [&](int code, Qt::KeyboardModifiers modifiers) {
+            QKeyEvent event(QEvent::KeyPress, code, modifiers);
+            QCoreApplication::sendEvent(window, &event);
+        };
+        auto tick = [&] { QTimer::singleShot(25, this, &SmokeProbe::check); };
+        auto rightClick = [&](int row) {
+            auto* viewport = root->findChild<QQuickItem*>("listViewport");
+            QQuickItem* item = nullptr;
+            if (!viewport || !QMetaObject::invokeMethod(viewport, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, item), Q_ARG(int, row)) || !item) return false;
+            const auto position = item->mapToScene(QPointF(std::min(150.0, item->width()/2), item->height()/2));
+            QMouseEvent press(QEvent::MouseButtonPress, position, position, Qt::RightButton, Qt::RightButton, Qt::NoModifier);
+            QCoreApplication::sendEvent(window, &press);
+            QMouseEvent release(QEvent::MouseButtonRelease, position, position, Qt::RightButton, Qt::NoButton, Qt::NoModifier);
+            QCoreApplication::sendEvent(window, &release);
+            return true;
+        };
+        if (m_inputContextStage == 1) {
+            if (!QMetaObject::invokeMethod(model, "selectRow", Q_ARG(int, 0), Q_ARG(int, 0))
+                || !QMetaObject::invokeMethod(model, "selectRow", Q_ARG(int, 1), Q_ARG(int, 1))
+                || !rightClick(1)) { QCoreApplication::exit(84); return; }
+            m_inputContextStage = 2; tick(); return;
+        }
+        if (m_inputContextStage % 2 == 0) {
+            // opened becomes true after the enter transition. Escape must exercise
+            // the actual open popup, not race its animation.
+            if (!menu->property("opened").toBool()) { tick(); return; }
+            const bool first = m_inputContextStage == 2;
+            if (!checkSelection(first ? 2 : 1, first, first, !first)) {
+                QCoreApplication::exit(first ? 85 : m_inputContextStage == 4 ? 86 : 87); return;
             }
-            rightClick(2);
-            if (!menu->property("visible").toBool() || !checkSelection(1, false, false, true) || !dismiss()) {
-                QCoreApplication::exit(86); return;
-            }
-            for (const auto key : {Qt::Key_Menu, Qt::Key_F10}) {
-                QKeyEvent context(QEvent::KeyPress, key, key == Qt::Key_F10 ? Qt::ShiftModifier : Qt::NoModifier);
-                QCoreApplication::sendEvent(window, &context);
-                if (!menu->property("visible").toBool() || !checkSelection(1, false, false, true) || !dismiss()) {
-                    QCoreApplication::exit(87); return;
-                }
-            }
+            selectionKey(Qt::Key_Escape, Qt::NoModifier);
+            ++m_inputContextStage; tick(); return;
+        }
+        // visible remains true during the exit transition. Wait for real closure
+        // before opening the next menu or testing keys intended for the view.
+        if (menu->property("visible").toBool()) { tick(); return; }
+        if (m_inputContextStage == 3) {
+            if (!rightClick(2)) { QCoreApplication::exit(86); return; }
+        } else if (m_inputContextStage == 5) {
+            selectionKey(Qt::Key_Menu, Qt::NoModifier);
+        } else if (m_inputContextStage == 7) {
+            selectionKey(Qt::Key_F10, Qt::ShiftModifier);
+        } else {
             if (!QMetaObject::invokeMethod(model, "clearSelection")) { QCoreApplication::exit(88); return; }
             const auto pageHeight = view->height();
             view->setHeight(64);
@@ -2656,9 +2720,9 @@ void SmokeProbe::check() {
             if (view->property("currentIndex").toInt()!=0 || !checkSelection(2,true,true,false)) { QCoreApplication::exit(139); return; }
             view->setHeight(pageHeight);
             selectionKey(Qt::Key_Space,Qt::ControlModifier|Qt::ShiftModifier);
-
-
+            m_inputContextStage = 10;
         }
+        if (m_inputContextStage < 10) { ++m_inputContextStage; tick(); return; }
     }
     if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_INPUT") == 1 && m_clipboardStage < 3) {
         if (model->property("clipboardBusy").toBool()) return;
@@ -3375,6 +3439,145 @@ void SmokeProbe::check() {
     // View-switch proof (VIS-090): selection, cursor and filter survive every view change.
     // Tree reachability proof (VIS-084): Ctrl+4 opens a tree that lists real children, and
     // collapsing the folder removes exactly those rows.
+    if(qEnvironmentVariableIsSet("HICS_FM_SMOKE_COLUMNS") && !m_columnsDone) {
+        auto* view=root->findChild<QQuickItem*>("folderView");
+        auto* columns=root->findChild<QQuickItem*>("columnsView");
+        auto* window=qobject_cast<QQuickWindow*>(root);
+        if(!view||!window){QCoreApplication::exit(740);return;}
+        auto tick=[&]{QTimer::singleShot(25,this,&SmokeProbe::check);};
+        auto key=[&](int value,Qt::KeyboardModifiers modifiers=Qt::NoModifier){QKeyEvent e(QEvent::KeyPress,value,modifiers);QCoreApplication::sendEvent(window,&e);};
+        auto objectProperty=[](QObject* owner,const char* name)->QObject* {
+            if(!owner)return nullptr;
+            const auto value=owner->property(name);
+            if(auto* object=value.value<QObject*>())return object;
+            if(value.canConvert<QJSValue>())return value.value<QJSValue>().toQObject();
+            return nullptr;
+        };
+        std::function<QQuickItem*(QQuickItem*,const QString&)> find=[&](QQuickItem* item,const QString& name)->QQuickItem* {
+            if(item->objectName()==name)return item;
+            for(auto* child:item->childItems())if(auto* found=find(child,name))return found;
+            return nullptr;
+        };
+        auto rowFrameReady=[&](){
+            static int readyStage=-1;
+            if(readyStage==m_columnsStage)return true;
+            if(!m_columnsGrab){
+                m_columnsGrab=window->contentItem()->grabToImage();
+                connect(m_columnsGrab.data(),&QQuickItemGrabResult::ready,this,&SmokeProbe::check);
+                return false;
+            }
+            if(m_columnsGrab->image().isNull())return false;
+            m_columnsGrab->saveToFile(m_output+".columns-stage-"+QString::number(m_columnsStage)+".png");
+            m_columnsGrab.clear();readyStage=m_columnsStage;return true;
+        };
+        auto click=[&](QQuickItem* item){
+            if(!item || !item->isVisible() || !item->isEnabled() || item->width()<=0 || item->height()<=0)return false;
+            const auto p=item->mapToScene(QPointF(item->width()/2,item->height()/2));
+            for(auto* ancestor=item->parentItem();ancestor;ancestor=ancestor->parentItem())
+                if(ancestor->clip() && !ancestor->contains(ancestor->mapFromScene(p)))return false;
+            QMouseEvent press(QEvent::MouseButtonPress,p,p,Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);
+            QMouseEvent release(QEvent::MouseButtonRelease,p,p,Qt::LeftButton,Qt::NoButton,Qt::NoModifier);
+            QCoreApplication::sendEvent(window,&press);QCoreApplication::sendEvent(window,&release);return true;
+        };
+        auto* active=objectProperty(columns,"activeDirectoryModel");
+        static int loggedColumnsStage=-1;
+        if(qEnvironmentVariableIsSet("HICS_FM_SMOKE_VERBOSE") && loggedColumnsStage!=m_columnsStage){
+            qWarning()<<"columns stage"<<m_columnsStage<<"component"<<columns<<"model"<<active;
+            loggedColumnsStage=m_columnsStage;
+        }
+        if(m_columnsStage==0){view->forceActiveFocus();key(Qt::Key_3,Qt::ControlModifier);m_columnsStage=1;tick();return;}
+        if(!columns && m_columnsStage<9){tick();return;}
+        if(active && active->property("busy").toBool()){tick();return;}
+        switch(m_columnsStage){
+        case 1: {
+            if(view->property("mode").toString()!="columns" || !active || !active->property("count").toInt()){tick();return;}
+            auto* card=find(columns,"columnsCard-0");
+            auto* target=objectProperty(card,"folderModel");
+            if(!target || target->property("busy").toBool() || target->property("refreshing").toBool()){tick();return;}
+            auto* row=find(columns,"columnsRow-0-0");if(!row){tick();return;}
+            if(!rowFrameReady())return;
+            if(!click(row)){QCoreApplication::exit(741);return;}m_columnsStage=2;tick();return;
+        }
+        case 2: {
+            if(columns->property("columnCount").toInt()!=2){tick();return;}
+            auto* card=find(columns,"columnsCard-1");
+            auto* target=objectProperty(card,"folderModel");
+            if(!target || target->property("busy").toBool() || target->property("refreshing").toBool()){tick();return;}
+            auto* row=find(columns,"columnsRow-1-0");if(!row){tick();return;}
+            if(!rowFrameReady())return;
+            if(!row->property("isDirectory").toBool()){QCoreApplication::exit(742);return;}
+            if(!click(row)){QCoreApplication::exit(743);return;}m_columnsStage=3;tick();return;
+        }
+        case 3: {
+            if(columns->property("columnCount").toInt()!=3){tick();return;}
+            auto* card=find(columns,"columnsCard-2");
+            auto* target=objectProperty(card,"folderModel");
+            if(!target || target->property("busy").toBool() || target->property("refreshing").toBool()){tick();return;}
+            auto* row=find(columns,"columnsRow-2-0");if(!row){tick();return;}
+            if(!rowFrameReady())return;
+            if(!row->property("entryUri").toString().endsWith("/folder/nested/leaf.txt")){QCoreApplication::exit(744);return;}
+            if(!click(row)){QCoreApplication::exit(745);return;}m_columnsStage=4;tick();return;
+        }
+        case 4: {
+            if(columns->property("activeColumn").toInt()!=2 || !active || active->property("selectedCount").toInt()!=1){
+                static bool reported=false;if(!reported){qWarning()<<"columns leaf state"<<columns->property("activeColumn")<<(active?active->property("selectedCount"):QVariant())<<columns->property("currentIndex");reported=true;}tick();return;}
+            if(objectProperty(root,"folder")!=active){QCoreApplication::exit(746);return;}
+            m_columnsCachedModel=active;
+            if(!click(root->findChild<QQuickItem*>("copyToButton"))){QCoreApplication::exit(747);return;}
+            auto* dialog=root->findChild<QObject*>("copyDialog");
+            if(!dialog || !dialog->property("visible").toBool() || !dialog->property("sourcesJson").toString().contains("/folder/nested/leaf.txt")){QCoreApplication::exit(748);return;}
+            key(Qt::Key_Escape);m_columnsStage=5;tick();return;
+        }
+        case 5: {
+            auto* dialog=root->findChild<QObject*>("copyDialog");if(dialog && dialog->property("visible").toBool()){tick();return;}
+            key(Qt::Key_Left);m_columnsStage=6;tick();return;
+        }
+        case 6: {
+            if(columns->property("activeColumn").toInt()!=1){tick();return;}
+            key(Qt::Key_Right);m_columnsStage=7;tick();return;
+        }
+        case 7: {
+            if(columns->property("activeColumn").toInt()!=2){tick();return;}
+            if(active!=m_columnsCachedModel || columns->property("cachedModelCount").toInt()>32){QCoreApplication::exit(749);return;}
+            m_columnsStage=8;m_columnsGrab=window->contentItem()->grabToImage();connect(m_columnsGrab.data(),&QQuickItemGrabResult::ready,this,&SmokeProbe::check);return;
+        }
+        case 8: {
+            if(!m_columnsGrab || m_columnsGrab->image().isNull())return;
+            if(!m_columnsGrab->saveToFile(m_output+".columns.png")){QCoreApplication::exit(750);return;}m_columnsGrab.clear();
+            key(Qt::Key_Left,Qt::AltModifier);m_columnsStage=11;tick();return;
+        }
+        case 11: {
+            if(!columns->property("activeLocation").toString().endsWith("/folder")){tick();return;}
+            if(!active || active->property("count").toInt()!=2){QCoreApplication::exit(752);return;}
+            key(Qt::Key_Right,Qt::AltModifier);m_columnsStage=12;tick();return;
+        }
+        case 12: {
+            if(!columns->property("activeLocation").toString().endsWith("/folder/nested")){tick();return;}
+            if(!active || active->property("count").toInt()!=1){QCoreApplication::exit(753);return;}
+            key(Qt::Key_Backspace);m_columnsStage=13;tick();return;
+        }
+        case 13: {
+            if(!columns->property("activeLocation").toString().endsWith("/folder")){tick();return;}
+            if(!click(root->findChild<QQuickItem*>("backButton"))){QCoreApplication::exit(754);return;}
+            m_columnsStage=14;tick();return;
+        }
+        case 14: {
+            if(!columns->property("activeLocation").toString().endsWith("/folder/nested")){tick();return;}
+            key(Qt::Key_2,Qt::ControlModifier);m_columnsStage=9;tick();return;
+        }
+        case 9: {
+            auto* base=root->findChild<QObject*>("folderModel");
+            if(!base || base->property("busy").toBool()){tick();return;}
+            if(view->property("mode").toString()!="list" || base->property("selectedCount").toInt()!=1 || base->property("count").toInt()!=1){QCoreApplication::exit(751);return;}
+            QMetaObject::invokeMethod(base,"goHome");m_columnsStage=10;tick();return;
+        }
+        default: {
+            auto* base=root->findChild<QObject*>("folderModel");if(!base || base->property("busy").toBool() || base->property("count").toInt()!=m_expected){tick();return;}
+            std::fprintf(stderr,"PASS: real Columns navigation, active-model operations, cache reuse and identity-safe selection restore\n");m_columnsDone=true;break;
+        }
+        }
+    }
+
     if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_TREEREAL") && !m_treeRealDone) {
         auto* folder = root->findChild<QObject*>("folderModel");
         auto* view = root->findChild<QQuickItem*>("folderView");
@@ -3390,6 +3593,21 @@ void SmokeProbe::check() {
             }
             return QJsonDocument::fromJson(json.toUtf8()).array();
         };
+        auto clickTwisty = [&](int index) {
+            auto* tree=root->findChild<QQuickItem*>("treeViewport");
+            std::function<QQuickItem*(QQuickItem*)> find = [&](QQuickItem* item)->QQuickItem* {
+                if(item->objectName()==QString("treeTwisty-%1").arg(index))return item;
+                for(auto* child:item->childItems())if(auto* found=find(child))return found;
+                return nullptr;
+            };
+            auto* item=tree ? find(tree) : nullptr;
+            if(!item)return false;
+            const auto point=item->mapToScene(QPointF(item->width()/2,item->height()/2));
+            std::fprintf(stderr,"tree click index=%d scene=%.1f,%.1f size=%.1fx%.1f\n",index,point.x(),point.y(),item->width(),item->height());
+            QMouseEvent press(QEvent::MouseButtonPress,point,point,Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);
+            QMouseEvent release(QEvent::MouseButtonRelease,point,point,Qt::LeftButton,Qt::NoButton,Qt::NoModifier);
+            QCoreApplication::sendEvent(window,&press);QCoreApplication::sendEvent(window,&release);return true;
+        };
         switch (m_treeRealStage) {
         case 0: {
             view->forceActiveFocus();
@@ -3404,6 +3622,13 @@ void SmokeProbe::check() {
             // The view resets the tree root when it switches mode; give it the turn it needs.
             QMetaObject::invokeMethod(folder, "treeReset");
             if (m_treeRealRetries++ == 0 && rows().isEmpty()) { QTimer::singleShot(150, this, &SmokeProbe::check); return; }
+            if(!m_treeRealGrab) {
+                m_treeRealGrab=window->contentItem()->grabToImage();
+                connect(m_treeRealGrab.data(),&QQuickItemGrabResult::ready,this,&SmokeProbe::check);return;
+            }
+            if(m_treeRealGrab->image().isNull())return;
+            m_treeRealGrab->saveToFile(m_output+".tree-before.png");
+            m_treeRealGrab.clear();
             const auto before = rows();
             m_treeRealBefore = before.size();
             // The fixture's `folder` is the first row; open it with a real key press on the
@@ -3420,7 +3645,7 @@ void SmokeProbe::check() {
                 QCoreApplication::exit(722);
                 return;
             }
-            if (!QMetaObject::invokeMethod(tree, "toggle", Q_ARG(QVariant, QVariant(0)))) {
+            if (!clickTwisty(0)) {
                 std::fprintf(stderr, "treereal: toggle(0) could not be invoked\n");
                 QCoreApplication::exit(725);
                 return;
@@ -3436,21 +3661,44 @@ void SmokeProbe::check() {
                 QMetaObject::invokeMethod(folder, "treeExpandedPathsJson", Q_RETURN_ARG(QString, expanded));
             }
             const auto after = rows();
-            // The fixture folder contains one file, so the row count must grow by exactly it.
-            if (after.size() != m_treeRealBefore + 1) {
-                std::fprintf(stderr, "treereal: %d rows before, %d after opening the folder (expected +1)\n",
-                    m_treeRealBefore, after.size());
+            // The folder contains a file plus a raw-named directory.
+            auto* displayed=root->findChild<QQuickItem*>("treeViewport");
+            if (!displayed || displayed->property("count").toInt()!=after.size()) { QCoreApplication::exit(730);return; }
+            if (after.size() != m_treeRealBefore + 2) {
+                std::fprintf(stderr, "treereal: %d rows before, %d after opening the folder (expected +2)\n",
+                    m_treeRealBefore, int(after.size()));
                 QCoreApplication::exit(723); return;
             }
-            auto* tree = root->findChild<QQuickItem*>("treeViewport");
-            if (!QMetaObject::invokeMethod(tree, "toggle", Q_ARG(QVariant, QVariant(0)))) {
-                std::fprintf(stderr, "treereal: toggle(0) could not be invoked\n");
-                QCoreApplication::exit(725);
-                return;
+            int nested = -1;
+            for (int i=0;i<after.size();++i) {
+                const auto row=after[i].toObject();
+                if(row["depth"].toInt()==1 && row["directory"].toBool()) {
+                    if(!row["uri"].toString().contains("%FF%0A")){QCoreApplication::exit(726);return;}
+                    nested=i;
+                }
             }
-            m_treeRealStage = 3;
-            QTimer::singleShot(250, this, &SmokeProbe::check);
+            if(nested<0 || !clickTwisty(nested)) {QCoreApplication::exit(727);return;}
+            m_treeRealStage=4; QTimer::singleShot(400,this,&SmokeProbe::check);return;
+        }
+        case 4: {
+            const auto after=rows();
+            auto* displayed=root->findChild<QQuickItem*>("treeViewport");
+            if(!displayed || displayed->property("count").toInt()!=after.size()){QCoreApplication::exit(731);return;}
+            if(after.size()!=m_treeRealBefore+3){QCoreApplication::exit(728);return;}
+            bool found=false;
+            for(const auto& value:after){ const auto row=value.toObject(); if(row["depth"].toInt()==2 && row["name"].toString()=="deep.txt" && row["uri"].toString().contains("%FF%0A/deep.txt"))found=true; }
+            if(!found){QCoreApplication::exit(729);return;}
+            m_treeRealStage=5;
+            m_treeRealGrab=window->contentItem()->grabToImage();
+            connect(m_treeRealGrab.data(),&QQuickItemGrabResult::ready,this,&SmokeProbe::check);
             return;
+        }
+        case 5: {
+            if(!m_treeRealGrab || m_treeRealGrab->image().isNull())return;
+            if(!m_treeRealGrab->saveToFile(m_output+".tree-depth.png")){QCoreApplication::exit(732);return;}
+            m_treeRealGrab.clear();
+            if(!clickTwisty(0)){QCoreApplication::exit(725);return;}
+            m_treeRealStage=3;QTimer::singleShot(250,this,&SmokeProbe::check);return;
         }
         default: {
             if (m_treeRealRetries++ < 10 && rows().size() != m_treeRealBefore) {
@@ -3461,7 +3709,7 @@ void SmokeProbe::check() {
                 std::fprintf(stderr, "treereal: collapsing did not remove the children\n");
                 QCoreApplication::exit(724); return;
             }
-            std::fprintf(stderr, "PASS: Ctrl+4 opens a tree that lists real children and collapses them\n");
+            std::fprintf(stderr, "PASS: Ctrl+4 tree expands two real levels through a raw-name directory and collapses them\n");
             m_treeRealDone = true;
             break;
         }
@@ -4535,6 +4783,7 @@ void SmokeProbe::timed_out() {
             <<"pageEmpty"<<(job ? job->property("reportPage").toString().isEmpty() : true)
             <<"status"<<(job ? job->property("reportStatus") : QVariant());
     }
+    if(m_columnsStage) qWarning()<<"columns timeout stage"<<m_columnsStage;
     if(m_copyGuardStage) qWarning()<<"copy guard timeout"<<m_copyGuardStage;
     if(m_renameGuardStage) qWarning()<<"rename guard timeout"<<m_renameGuardStage;
     if(m_typeAheadStage) qWarning()<<"type-ahead timeout"<<m_typeAheadStage<<(model ? model->property("typeAheadMatch") : QVariant())<<(model ? model->property("typeAheadError") : QVariant())<<(model ? model->property("typeAheadSearching") : QVariant());
@@ -4569,7 +4818,8 @@ int run_gui_test(QQmlApplicationEngine& engine, const QString& output, int expec
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_ESCAPE")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_MODALFOCUS")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_VIEWKEEP")
-        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_TREEREAL");
+        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_TREEREAL")
+        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_COLUMNS");
     const int budget = long_flow ? 45000 : 10000;
     QTimer::singleShot(budget, &probe, &SmokeProbe::timed_out);
     return QCoreApplication::exec();

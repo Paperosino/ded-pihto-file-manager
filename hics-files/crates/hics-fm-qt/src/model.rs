@@ -175,6 +175,14 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "clearFilter"]
         fn clear_filter(self: Pin<&mut FolderModel>);
+        /// Normalize a local path/file URI without filesystem access.
+        #[qinvokable]
+        #[cxx_name = "canonicalLocation"]
+        fn canonical_location(self: &FolderModel, path: &QString) -> QString;
+        /// Restore only visible entries whose captured physical identity still matches.
+        #[qinvokable]
+        #[cxx_name = "restoreSelectionSources"]
+        fn restore_selection_sources(self: Pin<&mut FolderModel>, sources_json: &QString) -> i32;
         #[qinvokable]
         #[cxx_name = "openDirectory"]
         fn open_directory(self: Pin<&mut FolderModel>, path: &QString) -> bool;
@@ -209,7 +217,7 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "treeSetChildren"]
         fn tree_set_children(
-            self: &FolderModel,
+            self: Pin<&mut FolderModel>,
             path: &QString,
             names_json: &QString,
             failed: bool,
@@ -316,6 +324,9 @@ pub(crate) mod qobject {
     // SAFETY: inherited methods are called only on the Qt thread, with owned batch data.
     unsafe extern "RustQt" {
         #[qsignal]
+        #[cxx_name = "treeRowsChanged"]
+        fn tree_rows_changed(self: Pin<&mut FolderModel>);
+        #[qsignal]
         #[cxx_name = "refreshAboutToApply"]
         fn refresh_about_to_apply(self: Pin<&mut FolderModel>);
         #[qsignal]
@@ -387,6 +398,7 @@ struct TypeAheadRequest {
 pub struct FolderModelRust {
     /// Expansion state for tree mode; built on first use so browsing never pays for it.
     tree: std::sync::OnceLock<std::sync::Mutex<hics_fm_core::TreeState>>,
+    tree_epoch: std::sync::atomic::AtomicU64,
     location: QString,
     error: QString,
     busy: bool,
@@ -672,6 +684,41 @@ impl qobject::FolderModel {
         });
     }
 
+    pub fn canonical_location(&self, path: &QString) -> QString {
+        canonical_location_uri(&path.to_string())
+            .map(|uri| QString::from(uri.as_str()))
+            .unwrap_or_default()
+    }
+    pub fn restore_selection_sources(mut self: Pin<&mut Self>, sources_json: &QString) -> i32 {
+        if self.rust().busy
+            || self.rust().refreshing
+            || self.rust().sorting
+            || self.rust().projecting
+        {
+            return -1;
+        }
+        // Invalid/empty snapshots restore nothing and clear an unrelated old selection.
+        // In particular, a missing identity never degrades into URI-only restoration.
+        let sources = crate::copy_sources::decode(&sources_json.to_string()).unwrap_or_default();
+        let ids = self
+            .rust()
+            .uri
+            .as_ref()
+            .map(|parent| {
+                matching_visible_source_ids(
+                    parent,
+                    &self.rust().entries,
+                    &self.rust().visible,
+                    &sources,
+                )
+            })
+            .unwrap_or_default();
+        let before = self.rust().selection.ids().collect();
+        self.as_mut().rust_mut().selection.select_all(&ids);
+        let restored = i32::try_from(ids.len()).unwrap_or(i32::MAX);
+        self.publish_selection(before);
+        restored
+    }
     pub fn open_directory(mut self: Pin<&mut Self>, path: &QString) -> bool {
         let text = path.to_string();
         let parsed = if text.starts_with("file://") {
@@ -1133,13 +1180,18 @@ impl qobject::FolderModel {
             return;
         };
         let generation = self.rust().generation;
+        let show_hidden = self.rust().show_hidden;
+        let tree_epoch = self.rust().tree_epoch.load(std::sync::atomic::Ordering::Relaxed);
         let qt = self.qt_thread();
         runtime.spawn(async move {
             let context = OpContext::new(DirGeneration(generation));
-            let listed = crate::model::list_tree_children(&uri, context).await;
+            let listed = crate::model::list_tree_children(&uri, context, show_hidden).await;
             // The Qt thread delivers the result; the model is not touched from here.
             let _ = qt.queue(move |mut model| {
-                if model.rust().generation != generation {
+                if model.rust().generation != generation
+                    || model.rust().tree_epoch.load(std::sync::atomic::Ordering::Relaxed)
+                        != tree_epoch
+                {
                     return;
                 }
                 match listed {
@@ -1843,22 +1895,17 @@ impl qobject::FolderModel {
     /// Rebuild the tree root from the current listing, keeping the open set.
     pub fn tree_reset(&self) {
         let state = self.rust();
+        state.tree_epoch.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let Some(root) = state.uri.clone() else { return };
         // The tree follows the visible projection, so hidden entries and filtered-out rows
         // do not appear in it either.
-        let children: Vec<(hics_fm_core::EntryId, String, bool)> = state
+        let children: Vec<(hics_fm_core::EntryId, hics_fm_core::EntryName, bool)> = state
             .visible
             .iter()
             .filter_map(|source| state.entries.get(*source))
-            .map(|entry| {
-                (
-                    entry.id,
-                    entry.name.display_one_line().into_owned(),
-                    entry.kind == EntryKind::Directory,
-                )
-            })
+            .map(|entry| (entry.id, entry.name.clone(), entry.kind == EntryKind::Directory))
             .collect();
-        let mut fresh = hics_fm_core::TreeState::new(root.clone(), children);
+        let mut fresh = hics_fm_core::TreeState::new_raw(root.clone(), children);
         let expanded = tree_state(state).expanded_uris();
         fresh.restore_expanded(&expanded);
         // `state.tree` is a OnceLock, so writing a fresh state with `set` succeeds only the
@@ -1891,23 +1938,60 @@ impl qobject::FolderModel {
     }
 
     /// Deliver a directory's children; `failed` stops the loading indicator.
-    pub fn tree_set_children(&self, path: &QString, names_json: &QString, failed: bool) {
+    pub fn tree_set_children(
+        mut self: Pin<&mut Self>,
+        path: &QString,
+        names_json: &QString,
+        failed: bool,
+    ) {
+        self.update_tree_children(path, names_json, failed);
+        self.as_mut().tree_rows_changed();
+    }
+    fn update_tree_children(&self, path: &QString, names_json: &QString, failed: bool) {
         let Ok(uri) = Uri::parse(&path.to_string()) else { return };
         let mut state = tree_state(self.rust());
         if failed {
             state.set_failed(&uri);
             return;
         }
-        let names: Vec<String> = serde_json::from_str(&names_json.to_string()).unwrap_or_default();
-        let children = names
+        let Ok(values) = serde_json::from_str::<Vec<serde_json::Value>>(&names_json.to_string())
+        else {
+            state.set_failed(&uri);
+            return;
+        };
+        let parsed = values
             .into_iter()
             .enumerate()
-            .map(|(index, name)| {
-                let directory = uri_child_is_directory(&uri, &name, self.rust());
-                (hics_fm_core::EntryId(u64::try_from(index).unwrap_or(0)), name, directory)
+            .map(|(index, value)| {
+                // Legacy string fixtures are only accepted for the existing low-level probes.
+                if let Some(name) = value.as_str() {
+                    return hics_fm_core::EntryName::new(name.as_bytes().to_vec()).ok().map(
+                        |raw| {
+                            let directory = uri_child_is_directory(&uri, name, self.rust());
+                            (
+                                hics_fm_core::EntryId(u64::try_from(index).unwrap_or(0)),
+                                raw,
+                                directory,
+                            )
+                        },
+                    );
+                }
+                let child = Uri::parse(value["uri"].as_str()?).ok()?;
+                let raw = child.local_bytes();
+                let split = raw.iter().rposition(|b| *b == b'/')?;
+                let parent = if split == 0 { b"/".as_slice() } else { &raw[..split] };
+                if parent != uri.local_bytes() {
+                    return None;
+                }
+                let name = hics_fm_core::EntryName::new(raw[split + 1..].to_vec()).ok()?;
+                let id = value["id"].as_str()?.parse::<u64>().ok()?;
+                Some((hics_fm_core::EntryId(id), name, value["directory"].as_bool()?))
             })
-            .collect();
-        state.set_children(&uri, children);
+            .collect::<Option<Vec<_>>>();
+        match parsed {
+            Some(children) => state.set_children_raw(&uri, children),
+            None => state.set_failed(&uri),
+        }
     }
 
     /// The flattened tree as a JSON array of rows.
@@ -1925,7 +2009,8 @@ impl qobject::FolderModel {
                     "expanded": row.expanded,
                     "loading": row.loading,
                     "empty": row.empty,
-                    "uri": child_uri_str(&row.parent, &row.name),
+                    "failed": row.failed,
+                    "uri": row.uri.as_str(),
                 })
             })
             .collect();
@@ -2225,46 +2310,46 @@ pub(crate) use crate::row::{
     compare_entries, decode_sort_field, enrich_sort_metadata, make_row, sort_indices,
 };
 
-/// The names in one directory, as a JSON array, for the tree (REQ-VIEW-042).
-///
-/// Deliberately cheap: names only, no per-entry stat, because the tree shows a twisty and a
-/// name and nothing else. A tree that stat-ed every child of every opened folder would turn
-/// one click into thousands of syscalls.
-async fn list_tree_children(uri: &Uri, context: OpContext) -> Result<String, VfsError> {
+/// Bounded one-level listing with exact URIs and getdents type information.
+async fn list_tree_children(
+    uri: &Uri,
+    context: OpContext,
+    show_hidden: bool,
+) -> Result<String, VfsError> {
     let mut options = ListOptions::default();
-    options.include_hidden = true;
-    let mut stream = LocalBackend.list(uri, options, context)?;
-    let mut names = Vec::new();
-    while let Some(batch) = stream.next().await {
-        let batch = batch?;
-        for entry in batch.entries {
-            names.push(entry.name);
+    options.include_hidden = show_hidden;
+    let mut stream = LocalBackend.list(uri, options, context.child())?;
+    let result = async {
+        let mut rows = Vec::new();
+        let mut bytes_used = 0_usize;
+        let mut complete = false;
+        while let Some(batch) = stream.next().await {
+            context.copy_step().await?;
+            let batch = batch?;
+            for entry in batch.entries {
+                let child = child_uri(uri, &entry.name).map_err(|e| VfsError::InvalidInput(e.to_string()))?;
+                bytes_used += child.as_str().len();
+                if rows.len() >= 100_000 || bytes_used > 16*1024*1024 {
+                    return Err(VfsError::InvalidInput("tree listing budget exceeded".into()));
+                }
+                let kind = if entry.kind == EntryKind::Unknown {
+                    LocalBackend.stat(&child, hics_fm_vfs::Follow::NoFollow, StatSync::Refresh, context.child()).await?.kind
+                } else { entry.kind };
+                rows.push(serde_json::json!({"id":entry.id.0.to_string(),"uri":child.as_str(),"directory":kind == EntryKind::Directory}));
+            }
+            if batch.complete { complete = true; break; }
         }
+        if !complete { return Err(VfsError::InvalidInput("tree listing ended before EOF".into())); }
+        serde_json::to_string(&rows).map_err(|e| VfsError::InvalidInput(e.to_string()))
+    }.await;
+    let closed = stream.close().await.map_err(|e| VfsError::Worker(e.to_string()));
+    match result {
+        Ok(rows) => {
+            closed?;
+            Ok(rows)
+        },
+        Err(error) => Err(error),
     }
-    let quoted: Vec<String> = names
-        .iter()
-        .map(|name| serde_json_like_string(&String::from_utf8_lossy(name.as_bytes())))
-        .collect();
-    Ok(format!("[{}]", quoted.join(",")))
-}
-
-/// A JSON string literal for `value`.
-fn serde_json_like_string(value: &str) -> String {
-    let mut out = String::with_capacity(value.len() + 2);
-    out.push('"');
-    for character in value.chars() {
-        match character {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
-            c => out.push(c),
-        }
-    }
-    out.push('"');
-    out
 }
 
 async fn collect(
@@ -2473,32 +2558,16 @@ fn tree_state(state: &FolderModelRust) -> std::sync::MutexGuard<'_, hics_fm_core
                     .visible
                     .iter()
                     .filter_map(|source| state.entries.get(*source))
-                    .map(|entry| {
-                        (
-                            entry.id,
-                            entry.name.display_one_line().into_owned(),
-                            entry.kind == EntryKind::Directory,
-                        )
-                    })
+                    .map(|entry| (entry.id, entry.name.clone(), entry.kind == EntryKind::Directory))
                     .collect()
             })
             .unwrap_or_default();
         std::sync::Mutex::new(match root {
-            Some(uri) => hics_fm_core::TreeState::new(uri, children),
+            Some(uri) => hics_fm_core::TreeState::new_raw(uri, children),
             None => hics_fm_core::TreeState::default(),
         })
     });
     cell.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
-}
-
-/// A child's URI as text, for the tree's JSON.
-fn child_uri_str(parent: &Uri, name: &str) -> String {
-    let mut path = parent.local_bytes().to_vec();
-    if !path.ends_with(b"/") {
-        path.push(b'/');
-    }
-    path.extend_from_slice(name.as_bytes());
-    Uri::from_absolute_bytes(&path).map(|uri| uri.as_str().to_owned()).unwrap_or_default()
 }
 
 /// Whether a child name is a directory, judged from the listing that produced it.
@@ -2515,11 +2584,81 @@ fn uri_child_is_directory(parent: &Uri, name: &str, state: &FolderModelRust) -> 
         .is_some_and(|entry| entry.kind == EntryKind::Directory)
 }
 
+/// A cache/navigation key, not a filesystem canonicalization or symlink resolution.
+fn canonical_location_uri(text: &str) -> Result<Uri, hics_fm_core::UriError> {
+    let parsed = if text.starts_with("file://") {
+        Uri::parse(text)?
+    } else {
+        Uri::from_absolute_bytes(text.as_bytes())?
+    };
+    let mut bytes = parsed.local_bytes();
+    if bytes.split(|b| *b == b'/').any(|part| part == b"." || part == b"..") {
+        return Err(hics_fm_core::UriError::Invalid);
+    }
+    while bytes.len() > 1 && bytes.ends_with(b"/") {
+        bytes = &bytes[..bytes.len() - 1];
+    }
+    Uri::from_absolute_bytes(bytes)
+}
+
+fn matching_visible_source_ids(
+    parent: &Uri,
+    entries: &[DirEntry],
+    visible: &[usize],
+    sources: &[crate::copy_sources::Source],
+) -> Vec<EntryId> {
+    let expected: BTreeMap<_, _> = sources
+        .iter()
+        .filter_map(|source| source.expected.map(|identity| (source.uri.as_str(), identity)))
+        .collect();
+    visible
+        .iter()
+        .filter_map(|index| {
+            let entry = entries.get(*index)?;
+            let actual = entry.local_identity?;
+            let uri = child_uri(parent, &entry.name).ok()?;
+            expected.get(uri.as_str()).filter(|id| id.matches_observation(actual)).map(|_| entry.id)
+        })
+        .collect()
+}
+
 pub(crate) fn location_text(uri: &Uri) -> &str {
     std::str::from_utf8(uri.local_bytes())
         .ok()
         .filter(|path| !hics_fm_core::needs_text_escaping(path))
         .unwrap_or(uri.as_str())
+}
+
+#[cfg(test)]
+mod tree_listing_tests {
+    use super::*;
+    #[tokio::test]
+    async fn listing_transports_types_and_raw_names_without_following_symlinks()
+    -> Result<(), Box<dyn std::error::Error>> {
+        use std::os::unix::{ffi::OsStrExt, fs::symlink};
+        let root = tempfile::tempdir()?;
+        let raw = root.path().join(std::ffi::OsStr::from_bytes(b"nested-\xff\n"));
+        std::fs::create_dir(&raw)?;
+        std::fs::write(root.path().join(".hidden"), b"private")?;
+        symlink(&raw, root.path().join("link"))?;
+        let uri = Uri::from_absolute_bytes(root.path().as_os_str().as_bytes())?;
+        let rows: Vec<serde_json::Value> = serde_json::from_str(
+            &list_tree_children(&uri, OpContext::new(DirGeneration(42)), false).await?,
+        )?;
+        assert_eq!(rows.len(), 2);
+        let nested = rows.iter().find(|r| r["directory"] == true).ok_or("directory type lost")?;
+        let child = Uri::parse(nested["uri"].as_str().ok_or("URI")?)?;
+        assert_eq!(child.local_bytes(), raw.as_os_str().as_bytes());
+        assert!(
+            rows.iter().any(|r| r["directory"] == false
+                && r["uri"].as_str().is_some_and(|u| u.ends_with("/link")))
+        );
+        let shown: Vec<serde_json::Value> = serde_json::from_str(
+            &list_tree_children(&uri, OpContext::new(DirGeneration(43)), true).await?,
+        )?;
+        assert_eq!(shown.len(), 3);
+        Ok(())
+    }
 }
 
 #[cfg(test)]
@@ -2536,6 +2675,76 @@ mod location_tests {
         }
         let normal = Uri::from_absolute_bytes("/Новая папка/100%".as_bytes())?;
         assert_eq!(location_text(&normal), "/Новая папка/100%");
+        Ok(())
+    }
+    #[test]
+    fn canonical_locations_preserve_raw_bytes_spaces_and_reject_traversal()
+    -> Result<(), Box<dyn std::error::Error>> {
+        assert_eq!(canonical_location_uri("/tmp/name ///")?.as_str(), "file:///tmp/name%20");
+        assert_eq!(canonical_location_uri("file:///raw-%ff%0a///")?.as_str(), "file:///raw-%FF%0A");
+        assert_eq!(canonical_location_uri("////")?.as_str(), "file:///");
+        assert_eq!(canonical_location_uri("file:///a%20/")?.local_bytes(), b"/a ");
+        for invalid in [
+            "",
+            "relative",
+            " /tmp",
+            "/a/./b",
+            "/a/../b",
+            "file:///a/%2e%2e/b",
+            "file:///a/%2E",
+            "https://example.org/a",
+            "file://host/a",
+        ] {
+            assert!(canonical_location_uri(invalid).is_err(), "accepted unsafe path: {invalid}");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn restoring_sources_requires_uri_identity_and_visibility()
+    -> Result<(), Box<dyn std::error::Error>> {
+        use hics_fm_vfs::LocalIdentity;
+        let parent = Uri::from_absolute_bytes(b"/root")?;
+        let identity = LocalIdentity {
+            device_major: 8,
+            device_minor: 1,
+            inode: 55,
+            mount_id: Some(9),
+            birth: Some((100, 7)),
+        };
+        let mut original =
+            DirEntry::new(EntryId(1), EntryName::new(b"raw-\xff\n".to_vec())?, EntryKind::File);
+        original.local_identity = Some(identity);
+        let mut replaced =
+            DirEntry::new(EntryId(2), EntryName::new(b"replaced".to_vec())?, EntryKind::File);
+        replaced.local_identity = Some(LocalIdentity { inode: 99, ..identity });
+        let mut hidden =
+            DirEntry::new(EntryId(3), EntryName::new(b"filtered-out".to_vec())?, EntryKind::File);
+        hidden.local_identity = Some(identity);
+        let mut unknown =
+            DirEntry::new(EntryId(4), EntryName::new(b"no-stat".to_vec())?, EntryKind::File);
+        unknown.local_identity = None;
+        let entries = vec![original, replaced, hidden, unknown];
+        let mut sources = entries
+            .iter()
+            .map(|entry| {
+                Ok(crate::copy_sources::Source {
+                    uri: child_uri(&parent, &entry.name)?,
+                    expected: Some(identity),
+                })
+            })
+            .collect::<Result<Vec<_>, hics_fm_core::UriError>>()?;
+        assert_eq!(
+            matching_visible_source_ids(&parent, &entries, &[0, 1, 3], &sources),
+            vec![EntryId(1)]
+        );
+        sources[0].expected = None;
+        assert!(matching_visible_source_ids(&parent, &entries, &[0, 1, 3], &sources).is_empty());
+        sources[0].expected = Some(LocalIdentity { birth: Some((101, 7)), ..identity });
+        assert!(matching_visible_source_ids(&parent, &entries, &[0], &sources).is_empty());
+        sources[0].expected = Some(identity);
+        let another = Uri::from_absolute_bytes(b"/another-parent")?;
+        assert!(matching_visible_source_ids(&another, &entries, &[0], &sources).is_empty());
         Ok(())
     }
 }

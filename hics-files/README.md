@@ -53,7 +53,9 @@ cargo run -p hics-fm-cli -- list /абсолютный/путь --json
 cargo run -p hics-fm-app
 ```
 
-Cargo требует закреплённый Rust 1.85.0, ICU ≥70 (`icu-uc` development headers), libacl ≥2.3 (`libacl` pkg-config development package), wayland-client ≥1.20 development headers, `pkg-config` и Qt ≥6.9 development tools (`qmake6`, `moc`, `rcc`, Qt Quick/QML). Если Cargo установлен rustup и отсутствует в PATH, используйте `$HOME/.cargo/bin/cargo`.
+Cargo требует закреплённый Rust 1.85.0, ICU ≥70 (`icu-uc` development headers), libacl ≥2.3 (`libacl` pkg-config development package), wayland-client ≥1.20 development headers, libseccomp ≥2.5 development headers, `pkg-config` и Qt ≥6.9 development tools (`qmake6`, `moc`, `rcc`, Qt Quick/QML). Если Cargo установлен rustup и отсутствует в PATH, используйте `$HOME/.cargo/bin/cargo`.
+
+Для предпросмотра сборка создаёт отдельный `hics-fm-preview` рядом с приложением. `bubblewrap` используется при доступности; фактическая изоляция и ограничения описаны в [описании среза](docs/implementation/VIEWS_AND_PREVIEW.md).
 
 Альтернативный драйвер: `cmake -S . -B build -G Ninja`, затем `cmake --build build`.
 

@@ -79,12 +79,48 @@ fn track_blob_sources() {
     }
 }
 
+/// Compile the preview decoder with the same native C++ toolchain, outside the UI process.
+fn compile_preview_helper(mut compiler: Command) -> Result<(), Box<dyn std::error::Error>> {
+    println!("cargo:rerun-if-changed=cpp/preview_decode.cpp");
+    let qt =
+        pkg_config::Config::new().cargo_metadata(false).atleast_version("6.9").probe("Qt6Gui")?;
+    let security = pkg_config::Config::new()
+        .cargo_metadata(false)
+        .atleast_version("2.5")
+        .probe("libseccomp")?;
+    let out = std::path::PathBuf::from(std::env::var_os("OUT_DIR").ok_or("missing OUT_DIR")?);
+    let helper = out.join("hics-fm-preview");
+    compiler.arg("cpp/preview_decode.cpp").arg("-o").arg(&helper);
+    for path in qt.include_paths.into_iter().chain(security.include_paths) {
+        compiler.arg("-I").arg(path);
+    }
+    for path in qt.link_paths.into_iter().chain(security.link_paths) {
+        compiler.arg("-L").arg(path);
+    }
+    for lib in qt.libs.into_iter().chain(security.libs) {
+        compiler.arg(format!("-l{lib}"));
+    }
+    let status = compiler.status()?;
+    if !status.success() {
+        return Err("preview helper compilation failed".into());
+    }
+    println!("cargo:rustc-env=HICS_FM_PREVIEW_HELPER_DEV={}", helper.display());
+    // Cargo/CMake put all installed executables beside the application. Publish atomically
+    // so rebuilding does not truncate an executable a currently running preview holds.
+    let profile = out.ancestors().nth(3).ok_or("unexpected Cargo output layout")?;
+    let temporary = profile.join(format!(".hics-fm-preview-{}", std::process::id()));
+    std::fs::copy(&helper, &temporary)?;
+    std::fs::rename(&temporary, profile.join("hics-fm-preview"))?;
+    Ok(())
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     track_blob_sources();
     let icu = pkg_config::Config::new().atleast_version("70").probe("icu-uc")?;
     let wayland = pkg_config::Config::new().atleast_version("1.20").probe("wayland-client")?;
     compile_blob_shaders()?;
-    cxx_qt_build::CxxQtBuilder::library(cxx_qt_build::Interface::default())
+    let mut preview_build = Ok(());
+    let builder = cxx_qt_build::CxxQtBuilder::library(cxx_qt_build::Interface::default())
         .qt_module("Quick")
         .qt_module("Concurrent")
         .qt_module("DBus")
@@ -95,6 +131,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             rust_files: &[
                 "src/model.rs",
                 "src/properties.rs",
+                "src/preview.rs",
                 "src/activation.rs",
                 "src/recovery.rs",
                 "src/trash_model.rs",
@@ -124,7 +161,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             for path in &wayland.include_paths {
                 cc.include(path);
             }
-            cc.std("c++23")
+            cc.cpp(true)
+                .std("c++23")
                 .include("cpp")
                 .file("cpp/folder_model_shim.cpp")
                 .file("cpp/application.cpp")
@@ -141,7 +179,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .file("cpp/blobs/blobmaterial.cpp")
                 .file("cpp/blobs/blobinvertedrect.cpp")
                 .file("cpp/blob_raster.cpp");
-        })
-        .build();
+            preview_build = compile_preview_helper(cc.get_compiler().to_command());
+        });
+    preview_build?;
+    builder.build();
     Ok(())
 }
