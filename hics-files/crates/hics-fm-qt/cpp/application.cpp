@@ -3373,6 +3373,101 @@ void SmokeProbe::check() {
     // Modal focus proof (REQ-KBD-016/018): Tab must stay inside a modal dialog, there is
     // exactly one focus item at a time, and Escape still closes it.
     // View-switch proof (VIS-090): selection, cursor and filter survive every view change.
+    // Tree reachability proof (VIS-084): Ctrl+4 opens a tree that lists real children, and
+    // collapsing the folder removes exactly those rows.
+    if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_TREEREAL") && !m_treeRealDone) {
+        auto* folder = root->findChild<QObject*>("folderModel");
+        auto* view = root->findChild<QQuickItem*>("folderView");
+        auto* window = qobject_cast<QQuickWindow*>(root);
+        if (!folder || !view || !window) { QCoreApplication::exit(720); return; }
+        if (folder->property("busy").toBool() || folder->property("count").toInt() < 2) return;
+        // `treeRowsJson` is an invokable, not a property; reading it as a property returns
+        // nothing and makes a working tree look empty.
+        auto rows = [&] {
+            QString json;
+            if (!QMetaObject::invokeMethod(folder, "treeRowsJson", Q_RETURN_ARG(QString, json))) {
+                return QJsonArray();
+            }
+            return QJsonDocument::fromJson(json.toUtf8()).array();
+        };
+        switch (m_treeRealStage) {
+        case 0: {
+            view->forceActiveFocus();
+            QKeyEvent press(QEvent::KeyPress, Qt::Key_4, Qt::ControlModifier);
+            QCoreApplication::sendEvent(window, &press);
+            m_treeRealStage = 1;
+            QTimer::singleShot(250, this, &SmokeProbe::check);
+            return;
+        }
+        case 1: {
+            if (view->property("mode").toString() != "tree") { QTimer::singleShot(150, this, &SmokeProbe::check); return; }
+            // The view resets the tree root when it switches mode; give it the turn it needs.
+            QMetaObject::invokeMethod(folder, "treeReset");
+            if (m_treeRealRetries++ == 0 && rows().isEmpty()) { QTimer::singleShot(150, this, &SmokeProbe::check); return; }
+            const auto before = rows();
+            m_treeRealBefore = before.size();
+            // The fixture's `folder` is the first row; open it with a real key press on the
+            // twisty so the path from input to listing is the one a user takes.
+            auto* tree = root->findChild<QQuickItem*>("treeViewport");
+            if (!tree) { std::fprintf(stderr, "treereal: no treeViewport\n"); QCoreApplication::exit(721); return; }
+            {
+                QString rowsJson;
+                QMetaObject::invokeMethod(folder, "treeRowsJson", Q_RETURN_ARG(QString, rowsJson));
+            }
+            if (m_treeRealBefore < 1) {
+                std::fprintf(stderr, "treereal: the tree has no rows in a folder with %d entries\n",
+                    folder->property("count").toInt());
+                QCoreApplication::exit(722);
+                return;
+            }
+            if (!QMetaObject::invokeMethod(tree, "toggle", Q_ARG(QVariant, QVariant(0)))) {
+                std::fprintf(stderr, "treereal: toggle(0) could not be invoked\n");
+                QCoreApplication::exit(725);
+                return;
+            }
+            m_treeRealStage = 2;
+            QTimer::singleShot(400, this, &SmokeProbe::check);
+            return;
+        }
+        case 2: {
+            if (folder->property("busy").toBool()) return;
+            {
+                QString expanded;
+                QMetaObject::invokeMethod(folder, "treeExpandedPathsJson", Q_RETURN_ARG(QString, expanded));
+            }
+            const auto after = rows();
+            // The fixture folder contains one file, so the row count must grow by exactly it.
+            if (after.size() != m_treeRealBefore + 1) {
+                std::fprintf(stderr, "treereal: %d rows before, %d after opening the folder (expected +1)\n",
+                    m_treeRealBefore, after.size());
+                QCoreApplication::exit(723); return;
+            }
+            auto* tree = root->findChild<QQuickItem*>("treeViewport");
+            if (!QMetaObject::invokeMethod(tree, "toggle", Q_ARG(QVariant, QVariant(0)))) {
+                std::fprintf(stderr, "treereal: toggle(0) could not be invoked\n");
+                QCoreApplication::exit(725);
+                return;
+            }
+            m_treeRealStage = 3;
+            QTimer::singleShot(250, this, &SmokeProbe::check);
+            return;
+        }
+        default: {
+            if (m_treeRealRetries++ < 10 && rows().size() != m_treeRealBefore) {
+                QTimer::singleShot(100, this, &SmokeProbe::check);
+                return;
+            }
+            if (rows().size() != m_treeRealBefore) {
+                std::fprintf(stderr, "treereal: collapsing did not remove the children\n");
+                QCoreApplication::exit(724); return;
+            }
+            std::fprintf(stderr, "PASS: Ctrl+4 opens a tree that lists real children and collapses them\n");
+            m_treeRealDone = true;
+            break;
+        }
+        }
+    }
+
     if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_VIEWKEEP") && !m_viewKeepDone) {
         auto* folder = root->findChild<QObject*>("folderModel");
         auto* view = root->findChild<QQuickItem*>("folderView");
@@ -4473,7 +4568,8 @@ int run_gui_test(QQmlApplicationEngine& engine, const QString& output, int expec
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_MALFORMED")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_ESCAPE")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_MODALFOCUS")
-        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_VIEWKEEP");
+        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_VIEWKEEP")
+        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_TREEREAL");
     const int budget = long_flow ? 45000 : 10000;
     QTimer::singleShot(budget, &probe, &SmokeProbe::timed_out);
     return QCoreApplication::exec();

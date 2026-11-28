@@ -74,6 +74,10 @@ private:
     bool m_escapeChecked = false;
     bool m_modalFocusDone = false;
     bool m_viewKeepDone = false;
+    bool m_treeRealDone = false;
+    int m_treeRealStage = 0;
+    int m_treeRealBefore = 0;
+    int m_treeRealRetries = 0;
     int m_viewKeepStage = 0;
     int m_viewKeepSelected = 0;
     int m_viewKeepCursor = 0;

@@ -72,6 +72,10 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         raise SystemExit("raw destination uses an existing directory; mkdir editing has its own fixture")
     folder_name = os.fsdecode(b"folder-\xff\n") if raw_destination else "folder"
     (home / folder_name).mkdir()
+    # The tree probe opens this folder and expects a real child from disk: an empty folder
+    # listing zero children is correct behaviour and would prove the opposite of the intent.
+    if os.environ.get("HICS_FM_SMOKE_TREEREAL") == "1":
+        (home / folder_name / "inner.txt").write_text("inner")
     hardlink_move = os.environ.get("HICS_FM_MOVE_HARDLINKS") == "1"
     if hardlink_move:
         # A tree with a hardlink pair: the move must land it as one object, not two copies.
@@ -125,7 +129,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         "HICS_FM_SMOKE_HEADER", "HICS_FM_SMOKE_COLUMNW", "HICS_FM_SMOKE_GLOBALVIEW",
         "HICS_FM_SMOKE_CAPTION", "HICS_FM_SMOKE_VIEWSTATE", "HICS_FM_SMOKE_QUICKVIEW",
         "HICS_FM_SMOKE_SPLIT", "HICS_FM_SMOKE_TREE", "HICS_FM_SMOKE_ESCAPE",
-        "HICS_FM_SMOKE_ROW_FOCUS", "HICS_FM_SMOKE_MODALFOCUS", "HICS_FM_SMOKE_VIEWKEEP",
+        "HICS_FM_SMOKE_ROW_FOCUS", "HICS_FM_SMOKE_MODALFOCUS", "HICS_FM_SMOKE_VIEWKEEP", "HICS_FM_SMOKE_TREEREAL",
     ))
     ui_language = os.environ.get("HICS_FM_UI_LANGUAGE", "").strip()
     if ui_language:

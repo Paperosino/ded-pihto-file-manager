@@ -166,6 +166,31 @@ def check_contrast() -> list[str]:
     return [line.strip() for line in result.stdout.splitlines() if "FAIL" in line]
 
 
+def check_discarded_writes() -> list[str]:
+    """A `let _ =` on a fallible write hides the case where it did not happen.
+
+    `state.tree` is a OnceLock; `let _ = state.tree.set(...)` failed silently on every
+    reset after the first and the tree kept a stale snapshot. A discarded `set`/`try_*`
+    result is worth a second look every time.
+    """
+    problems: list[str] = []
+    for path in rust_files():
+        for number, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            if line.strip().startswith("//"):
+                continue
+            # A `set` that cannot fail is called out on the line above it; tests may
+            # discard freely.
+            if "tests" in path.parts:
+                continue
+            if "let _ =" in line and (".set(" in line or ".try_" in line):
+                context = path.read_text(encoding="utf-8", errors="replace").splitlines()
+                previous = context[number - 2].strip() if number >= 2 else ""
+                if previous.startswith("//") and "cannot fail" in previous:
+                    continue
+                problems.append(f"{path.relative_to(ROOT)}:{number}: a discarded write result")
+    return problems
+
+
 def check_meta_types() -> list[str]:
     """REQ-META-031: the metadata types must not own a handle, a path or a `Metadata`.
 
@@ -405,6 +430,7 @@ def main() -> int:
         ("REQ-TEST-009 skips are counted", check_skip_reporting),
         ("REQ-TEST-006 assertion messages", check_assertion_messages),
         ("QA-03 contrast (VIS-025/026)", check_contrast),
+        ("no silently discarded writes", check_discarded_writes),
         ("REQ-META-031 no owned handles in metadata", check_meta_types),
         ("REQ-ENG-006 unsafe confined to sys/", check_unsafe_confinement),
         ("REQ-ENG-004/005/007/011 workspace rules", check_workspace_rules),

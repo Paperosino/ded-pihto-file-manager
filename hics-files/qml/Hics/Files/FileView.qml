@@ -53,9 +53,24 @@ FocusScope {
         renameMode: root.renamingEntry
         onCancelRequested: root.cancelNewFolder()
     }
-    property bool icons: false
+    /// The active view mode (REQ-VIEW-040, spec §14: Ctrl+1 icons, Ctrl+2 details,
+    /// Ctrl+4 tree). A single mode value rather than a flag per view: with a flag per view
+    /// two of them can be true at once and the loader has to pick arbitrarily.
+    property string mode: "list"
     /// Whether the icon grid is the active component; the loader follows this.
-    readonly property bool iconsActive: icons
+    readonly property bool iconsActive: mode === "icons"
+    /// Whether the tree is the active component.
+    readonly property bool treeActive: mode === "tree"
+    function setMode(value) {
+        if (mode === value) return
+        mode = value
+    }
+    /// Kept for the existing call sites and probes.
+    function setIcons(value) {
+        setMode(value ? "icons" : "list")
+    }
+    /// Whether the icon grid is showing; kept for the existing call sites.
+    readonly property bool icons: mode === "icons"
     property int zoomLevel: Theme.defaultZoom
     readonly property int iconSize: Theme.iconSizes[zoomLevel]
     readonly property int rowHeight: Theme.rowHeights[zoomLevel]
@@ -323,12 +338,11 @@ FocusScope {
             viewport.contentY = Math.max(viewport.originY, Math.min(viewport.originY + Math.max(0, viewport.contentHeight - viewport.height), y))
         })
     }
-    function setIcons(value: bool): void {
-        if (icons === value) return
+    /// One place that performs the switch, whatever the target mode.
+    onModeChanged: {
         clearTypeAhead()
         const generation = ++viewGeneration
         switching = true
-        icons = value
         Qt.callLater(() => {
             if (generation !== viewGeneration) return
             const index = currentIndex
@@ -380,8 +394,39 @@ FocusScope {
         anchors.topMargin: (root.newFolderEditing ? creationEditor.height + Theme.small : 0)
             + (listHeader.visible ? listHeader.height : 0)
         enabled: !root.newFolderEditing
-        sourceComponent: root.iconsActive ? grid : list
+        sourceComponent: root.treeActive ? tree : (root.iconsActive ? grid : list)
         onLoaded: item.currentIndex = root.currentIndex
+    }
+    Component {
+        id: tree
+        FolderTree {
+            id: treeComponent
+            directoryModel: root.directoryModel
+            // REQ-VIEW-042: the tree renders only rows whose ancestors are open, so opening
+            // a folder asks for its children instead of the tree walking the filesystem.
+            Connections {
+                target: treeComponent
+                function onListingNeeded(uri) { root.listTreeChildren(uri) }
+            }
+            Component.onCompleted: { directoryModel.treeReset(); refresh() }
+            Connections {
+                target: root.directoryModel
+                // Every rebuild of the projection rebuilds the tree root too: the tree shows
+                // the same entries, so it must not keep a snapshot from an earlier folder.
+                function onRefreshApplied() { root.resetTree() }
+                function onCountChanged() { root.resetTree() }
+            }
+        }
+    }
+    /// Rebuild the tree root from the current listing.
+    function resetTree() {
+        directoryModel.treeReset()
+        if (loader.item && loader.item.refresh) loader.item.refresh()
+    }
+    /// List one folder for the tree. The model lists it and delivers the children itself;
+    /// the tree re-reads its rows on the model's change signals.
+    function listTreeChildren(uri) {
+        directoryModel.treeList(uri)
     }
     Component {
         id: list

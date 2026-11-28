@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Layouts
 import Hics.Files 1.0
 
 /// Tree-mode rows (REQ-VIEW-040/041/042).
@@ -12,7 +13,7 @@ import Hics.Files 1.0
 ListView {
     id: treeView
     objectName: "treeViewport"
-    required property var directoryModel
+    property var directoryModel
     clip: true
     reuseItems: true
     cacheBuffer: Math.max(0, height)
@@ -68,10 +69,12 @@ ListView {
                     color: Theme.mOnSurfaceVariant
                     font.pixelSize: 18
                     RotationAnimator on rotation {
-                        running: treeRow.modelData.loading && !Motion.reducedMotion
+                        // A spinner is not a transition, so it has no motion passport: it
+                        // runs while a listing is in flight and stops under reduced motion.
+                        running: treeRow.modelData.loading && !Motion.reduced
                         from: 0
                         to: 360
-                        duration: Motion.spinnerDuration
+                        duration: Theme.extraLargeDuration
                         loops: Animation.Infinite
                     }
                 }

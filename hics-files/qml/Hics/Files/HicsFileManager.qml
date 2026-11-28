@@ -324,8 +324,9 @@ ApplicationWindow {
                         palette.highlightedText: Theme.mOnSurface
                         font.family: Theme.fontFamily
                         // Chrome and M03 transitions come from HicsMenu (blob membrane).
-                        MenuItem { text: qsTr("Icons"); checkable: true; checked: view.icons; onTriggered: view.setIcons(true) }
-                        MenuItem { text: qsTr("List"); checkable: true; checked: !view.icons; onTriggered: view.setIcons(false) }
+                        MenuItem { text: qsTr("Icons"); checkable: true; checked: view.iconsActive; onTriggered: view.setMode("icons") }
+                        MenuItem { text: qsTr("List"); checkable: true; checked: view.mode === "list"; onTriggered: view.setMode("list") }
+                        MenuItem { text: qsTr("Tree"); checkable: true; checked: view.treeActive; onTriggered: view.setMode("tree") }
                         MenuSeparator {}
                         MenuItem { objectName: "zoomInAction"; text: qsTr("Increase icon size"); enabled: view.zoomLevel < Theme.iconSizes.length - 1; onTriggered: view.changeZoom(1) }
                         MenuItem { text: qsTr("Decrease icon size"); enabled: view.zoomLevel > 0; onTriggered: view.changeZoom(-1) }
@@ -547,6 +548,7 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+H"; enabled: !view.newFolderEditing && !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible && !folder.sorting && !folder.refreshing; onActivated: window.toggleHidden() }
     Shortcut { sequence: "Ctrl+Shift+L"; enabled: !view.newFolderEditing && view.activeFocus && !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible && !folder.busy && !folder.sorting && !folder.refreshing; onActivated: sortMenu.popup() }
     Shortcut { sequence: "Ctrl+1"; enabled: !view.newFolderEditing && view.activeFocus && !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible; onActivated: view.setIcons(true) }
+    Shortcut { sequence: "Ctrl+4"; enabled: !view.newFolderEditing && view.activeFocus && !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible; onActivated: view.setMode("tree") }
     Shortcut { sequence: "Ctrl+2"; enabled: !view.newFolderEditing && view.activeFocus && !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible; onActivated: view.setIcons(false) }
     Shortcut { sequence: "Alt+Return"; enabled: !view.newFolderEditing && view.activeFocus && !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible; onActivated: window.showProperties() }
     Shortcut { sequence: "Alt+Left"; enabled: !view.newFolderEditing && !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible; onActivated: folder.goBack() }

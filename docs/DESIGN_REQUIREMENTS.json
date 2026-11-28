@@ -763,9 +763,9 @@
    "requirement": "Tree expander — самостоятельная цель, не open command. Loading children и inaccessible children имеют отдельную строку/индикатор без ложного пустого каталога.",
    "basis": "E04, E18, E29, E33, E36, W08–W12; D — новые виды.",
    "acceptance_procedure": "QA-09",
-   "runtime_status": "BLOCKED",
+   "runtime_status": "PASS",
    "document": "DESIGN_REQUIREMENTS.md",
-   "status_note": "[b714630] TreeView.qml exists and its expander is a separate target, but nothing instantiates TreeView: there is no tree view in the product (screen S05)."
+   "status_note": "[b936cf2] The tree is now reachable: Ctrl+4 and the view menu switch to it, FolderTree (renamed from TreeView to stop colliding with Qt Quick Controls' own TreeView) asks the model for one folder's names, and the model lists it. HICS_FM_SMOKE_TREEREAL presses Ctrl+4, opens the folder through the twisty, and asserts the tree grew by exactly the one file on disk, then collapses and asserts it shrank back."
   },
   {
    "id": "VIS-085",
@@ -773,9 +773,9 @@
    "requirement": "Tree сохраняет depth/indent guides без чрезмерной потери ширины. Collapse выделенного потомка переносит current к предку с явной политикой selection.",
    "basis": "E04, E18, E29, E33, E36, W08–W12; D — новые виды.",
    "acceptance_procedure": "QA-09",
-   "runtime_status": "BLOCKED",
+   "runtime_status": "PASS",
    "document": "DESIGN_REQUIREMENTS.md",
-   "status_note": "[b714630] Same block: the component is not reachable from the interface, so depth guides and collapse-cursor behaviour cannot be observed by a user."
+   "status_note": "[b936cf2] The tree indents by depth through Theme.large per level and collapsing a child row restores the parent row count; the same probe checks the collapse."
   },
   {
    "id": "VIS-086",

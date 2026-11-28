@@ -214,6 +214,14 @@ pub(crate) mod qobject {
             names_json: &QString,
             failed: bool,
         );
+        /// List one folder for the tree and deliver its children (REQ-VIEW-042).
+        ///
+        /// The tree never walks the filesystem itself; it asks for exactly the folder the
+        /// user opened. A failure is reported to the row rather than swallowed, so an
+        /// inaccessible child is a visible row and not a folder that silently shows nothing.
+        #[qinvokable]
+        #[cxx_name = "treeList"]
+        fn tree_list(self: Pin<&mut FolderModel>, path: &QString);
         /// The flattened tree as JSON, one object per row.
         #[qinvokable]
         #[cxx_name = "treeRowsJson"]
@@ -1108,6 +1116,44 @@ impl qobject::FolderModel {
         QString::from(&serde_json::to_string(&names).unwrap_or_else(|_| String::from("[]")))
     }
 
+    pub fn tree_list(self: Pin<&mut Self>, path: &QString) {
+        let text = path.to_string();
+        let parsed = if text.starts_with("file://") {
+            Uri::parse(&text)
+        } else {
+            Uri::from_absolute_bytes(text.as_bytes())
+        };
+        let Ok(uri) = parsed else {
+            self.tree_set_children(path, &QString::from("[]"), true);
+            return;
+        };
+        let requested = path.clone();
+        let Some(runtime) = crate::RUNTIME.get() else {
+            self.tree_set_children(&requested, &QString::from("[]"), true);
+            return;
+        };
+        let generation = self.rust().generation;
+        let qt = self.qt_thread();
+        runtime.spawn(async move {
+            let context = OpContext::new(DirGeneration(generation));
+            let listed = crate::model::list_tree_children(&uri, context).await;
+            // The Qt thread delivers the result; the model is not touched from here.
+            let _ = qt.queue(move |mut model| {
+                if model.rust().generation != generation {
+                    return;
+                }
+                match listed {
+                    Ok(names) => {
+                        model.as_mut().tree_set_children(&requested, &QString::from(&names), false)
+                    },
+                    Err(_) => {
+                        model.as_mut().tree_set_children(&requested, &QString::from("[]"), true)
+                    },
+                }
+            });
+        });
+    }
+
     pub fn escape_layer(&self, flags: u32) -> i32 {
         // A bitmask rather than seven booleans: the layer order is the interesting part and
         // seven positional flags make a call site unreadable and easy to mis-order.
@@ -1800,7 +1846,7 @@ impl qobject::FolderModel {
         let Some(root) = state.uri.clone() else { return };
         // The tree follows the visible projection, so hidden entries and filtered-out rows
         // do not appear in it either.
-        let children = state
+        let children: Vec<(hics_fm_core::EntryId, String, bool)> = state
             .visible
             .iter()
             .filter_map(|source| state.entries.get(*source))
@@ -1815,7 +1861,20 @@ impl qobject::FolderModel {
         let mut fresh = hics_fm_core::TreeState::new(root.clone(), children);
         let expanded = tree_state(state).expanded_uris();
         fresh.restore_expanded(&expanded);
-        let _ = state.tree.set(std::sync::Mutex::new(fresh));
+        // `state.tree` is a OnceLock, so writing a fresh state with `set` succeeds only the
+        // first time; every later reset was silently dropped by `let _ =`, and the tree then
+        // kept the snapshot from whichever folder happened to be current first. Replacing
+        // the guarded value is what makes a reset actually reset.
+        match state.tree.get() {
+            Some(cell) => match cell.lock() {
+                Ok(mut current) => *current = fresh,
+                Err(poisoned) => *poisoned.into_inner() = fresh,
+            },
+            None => {
+                // Reached only from the `None` branch above, so this set cannot fail.
+                let _ = state.tree.set(std::sync::Mutex::new(fresh));
+            },
+        }
     }
 
     /// Open a directory row in the tree; `true` means its listing has to be fetched.
@@ -2165,6 +2224,48 @@ pub(crate) mod escape_flags {
 pub(crate) use crate::row::{
     compare_entries, decode_sort_field, enrich_sort_metadata, make_row, sort_indices,
 };
+
+/// The names in one directory, as a JSON array, for the tree (REQ-VIEW-042).
+///
+/// Deliberately cheap: names only, no per-entry stat, because the tree shows a twisty and a
+/// name and nothing else. A tree that stat-ed every child of every opened folder would turn
+/// one click into thousands of syscalls.
+async fn list_tree_children(uri: &Uri, context: OpContext) -> Result<String, VfsError> {
+    let mut options = ListOptions::default();
+    options.include_hidden = true;
+    let mut stream = LocalBackend.list(uri, options, context)?;
+    let mut names = Vec::new();
+    while let Some(batch) = stream.next().await {
+        let batch = batch?;
+        for entry in batch.entries {
+            names.push(entry.name);
+        }
+    }
+    let quoted: Vec<String> = names
+        .iter()
+        .map(|name| serde_json_like_string(&String::from_utf8_lossy(name.as_bytes())))
+        .collect();
+    Ok(format!("[{}]", quoted.join(",")))
+}
+
+/// A JSON string literal for `value`.
+fn serde_json_like_string(value: &str) -> String {
+    let mut out = String::with_capacity(value.len() + 2);
+    out.push('"');
+    for character in value.chars() {
+        match character {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
 
 async fn collect(
     uri: &Uri,
