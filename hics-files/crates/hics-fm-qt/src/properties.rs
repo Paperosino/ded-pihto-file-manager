@@ -130,6 +130,17 @@ impl qobject::PropertiesModel {
         runtime.spawn(async move {
             let result =
                 LocalBackend.stat(&parsed, Follow::NoFollow, StatSync::Refresh, context).await;
+            // REQ-META-028: the link count bounds only the number of *subdirectories*, so a
+            // directory shown as "2+" was never reporting its items. The exact count is
+            // read here, in the async part, and replaces the bound below.
+            let exact_entries = match &result {
+                Ok(meta) if meta.kind == hics_fm_vfs::EntryKind::Directory => {
+                    let mut count_context = OpContext::new(DirGeneration(generation));
+                    count_context.deadline = Some(Instant::now() + Duration::from_secs(10));
+                    LocalBackend.count_entries(&parsed, count_context).await.ok()
+                },
+                _ => None,
+            };
             let _ = qt.queue(move |mut model| {
                 if cancellation.is_cancelled() || model.rust().generation != generation {
                     return;
@@ -201,11 +212,12 @@ impl qobject::PropertiesModel {
                         ));
                         // REQ-META-028: a directory reports its link count as a lower
                         // bound immediately; the exact count arrives below, when it does.
-                        model.as_mut().set_item_count(QString::from(
-                            &hics_fm_core::EntryCount::from_nlink(meta.nlink.unwrap_or(0))
+                        model.as_mut().set_item_count(QString::from(&match exact_entries {
+                            Some(count) => count.to_string(),
+                            None => hics_fm_core::EntryCount::from_nlink(meta.nlink.unwrap_or(0))
                                 .map(|count| count.display())
                                 .unwrap_or_default(),
-                        ));
+                        }));
                         // REQ-META-016: the filesystem's preferred I/O size.
                         model.as_mut().set_io_block_size(QString::from(
                             &hics_fm_core::block_size_text(meta.blksize).unwrap_or_default(),

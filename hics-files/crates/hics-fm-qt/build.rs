@@ -116,6 +116,11 @@ fn compile_preview_helper(mut compiler: Command) -> Result<(), Box<dyn std::erro
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     track_blob_sources();
+    // Track the whole C++ directory rather than a hand-kept list. The list used to name
+    // individual smoke_*.inc files and missed `application.cpp` itself, so editing the main
+    // C++ source did not trigger a rebuild: cargo reported "Finished" and the previous
+    // binary ran against the new source. A directory watch cannot fall out of date.
+    println!("cargo:rerun-if-changed=cpp");
     println!("cargo:rerun-if-changed=cpp/smoke_paste.inc");
     println!("cargo:rerun-if-changed=cpp/smoke_foreign_paste.inc");
     println!("cargo:rerun-if-changed=cpp/smoke_cut_contract.inc");

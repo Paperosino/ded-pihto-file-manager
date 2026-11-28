@@ -98,7 +98,16 @@ Rectangle {
             objectName: "fileSize"
             text: Format.dataSizeText(row.sizeBytes) || "—"
             horizontalAlignment: Text.AlignRight
-            Layout.preferredWidth: 90
+            // The header fixes its cell width and lets the label fill it; the row must do
+            // the same, or `preferredWidth` only sets a desire and the label shrinks to its
+            // text while the header stays wide (REQ-VIEW-031).
+            Layout.preferredWidth: row.controller.columnWidths[1] > 0 ? row.controller.columnWidths[1] : 90
+            Layout.fillWidth: false
+            Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+            // A Label reports only a *preferred* width; the layout may give it more. Pinning
+            // the minimum to the same number makes the cell occupy what the header occupies
+            // (REQ-VIEW-031), which is what keeps the two columns aligned.
+            Layout.minimumWidth: Layout.preferredWidth
             color: Theme.mOnSurfaceVariant
             LayoutMirroring.enabled: false
             textFormat: Text.PlainText
@@ -132,7 +141,8 @@ Rectangle {
             ToolTip.text: row.modifiedAvailable ? Format.exactTimeText(row.modifiedText, row.modifiedNsec) : ""
             Accessible.description: row.modifiedAvailable ? Format.exactTimeText(row.modifiedText, row.modifiedNsec) : ""
             horizontalAlignment: Text.AlignRight
-            Layout.preferredWidth: 140
+            Layout.preferredWidth: row.controller.columnWidths[2] > 0 ? row.controller.columnWidths[2] : 140
+            Layout.fillWidth: false
             elide: Text.ElideRight
             color: Theme.mOnSurfaceVariant
             LayoutMirroring.enabled: false
@@ -156,7 +166,7 @@ Rectangle {
                 : qsTr("File")
             textFormat: Text.PlainText
             color: Theme.mOnSurfaceVariant
-            Layout.preferredWidth: row.controller.icons ? 0 : 150
+            Layout.preferredWidth: row.controller.icons ? 0 : (row.controller.columnWidths[3] > 0 ? row.controller.columnWidths[3] : 150)
             horizontalAlignment: Text.AlignRight
             LayoutMirroring.enabled: false
             elide: Text.ElideRight

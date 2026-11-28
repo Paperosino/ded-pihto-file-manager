@@ -92,8 +92,9 @@ Dialog {
                     return Format.exactTimeText(metadata.modified, metadata.modifiedNsec) || qsTr("Unavailable")
                 }
             }
-            // REQ-META-028: the count is a lower bound off the link count until the
-            // directory is actually read, which is why it may end in "+".
+            // REQ-META-028: the exact number of entries, read when the panel opens. The
+            // text may still end in "+" if the directory could not be read at all, in
+            // which case the link count is the only bound available.
             PropertyField {
                 Layout.fillWidth: true
                 visible: !metadata.busy && !metadata.error.length

@@ -720,6 +720,23 @@ fn copy_into_trash_with(
         rollback_claim(info_dir, info_path);
         return Err(invalid("the copy into the trash is not the same size as the source"));
     }
+    // Durability before deletion (REQ-OPS-002): the copy must be on disk before the source
+    // is unlinked. Without the flush a power loss can leave neither the link-free source nor
+    // the copied bytes, which is the one outcome a trash operation must never produce.
+    if let Err(error) = std::fs::File::open(target).and_then(|file| file.sync_all()) {
+        let _ = fs::remove_file(target);
+        rollback_claim(info_dir, info_path);
+        return Err(io_error(error, target));
+    }
+    // The directory entry matters as much as the bytes: a synced file inside an
+    // unsynced directory can still vanish on a crash.
+    if let Some(parent) = target.parent() {
+        if let Err(error) = sync_directory(parent) {
+            let _ = fs::remove_file(target);
+            rollback_claim(info_dir, info_path);
+            return Err(error);
+        }
+    }
     if let Err(error) = fs::remove_file(original) {
         // The copy exists and the source remains: report it, never claim the object left.
         rollback_claim(info_dir, info_path);
@@ -749,7 +766,10 @@ fn copy_tree_into_trash(source: &Path, target: &Path) -> Result<(), VfsError> {
     }
     fs::create_dir(target).map_err(|error| io_error(error, target))?;
     let read = fs::read_dir(source).map_err(|error| io_error(error, source))?;
-    for item in read.flatten() {
+    for item in read {
+        // An unreadable entry must stop the copy.  used to skip it, and the
+        // caller then removed the whole source: the entry was in neither place afterwards.
+        let item = item.map_err(|error| io_error(error, source))?;
         let name = item.file_name();
         copy_tree_into_trash(&source.join(&name), &target.join(&name))?;
     }

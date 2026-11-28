@@ -36,7 +36,7 @@ mod qobject {
         /// Total disk space used by everything in the visible trash, in bytes; 0 when the
         /// trash is empty or its size could not be determined (`hics-fm-backend-local`'s
         /// `directorysizes` cache keeps this cheap).
-        #[qproperty(QString, total_size)]
+        #[qproperty(QString, total_size, cxx_name = "totalSize")]
         type TrashModel = super::TrashModelRust;
         /// Re-read the trash.
         #[qinvokable]

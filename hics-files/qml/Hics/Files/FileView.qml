@@ -152,6 +152,28 @@ FocusScope {
         renameMode: root.renamingEntry
         onCancelRequested: root.cancelNewFolder()
     }
+    /// Remembered column widths for this folder (REQ-VIEW-031): [name, size, modified,
+    /// type]. A zero means "use the default". The header writes it and the rows read it,
+    /// so both always lay out on the same numbers.
+    property var columnWidths: [0, 0, 0, 0]
+    /// Bumped by the model when the folder's stored widths should be re-read.
+    property int reloadTick: 0
+    onReloadTickChanged: reloadColumnWidths()
+    /// Re-read the folder's widths; called on navigation and after the model restores them.
+    function reloadColumnWidths() {
+        let parsed = [0, 0, 0, 0]
+        try {
+            const raw = activeDirectoryModel ? activeDirectoryModel.columnWidthsJson() : ""
+            const value = JSON.parse(raw)
+            // A stored value is only useful if it is an array of four numbers; anything
+            // else (empty string, older format) falls back to the defaults.
+            if (Array.isArray(value) && value.length >= 4)
+                parsed = [Number(value[0]) || 0, Number(value[1]) || 0, Number(value[2]) || 0, Number(value[3]) || 0]
+        } catch (error) {
+            parsed = [0, 0, 0, 0]
+        }
+        columnWidths = parsed
+    }
     /// The active view mode (REQ-VIEW-040, spec §14: Ctrl+1 icons, Ctrl+2 details,
     /// Ctrl+4 tree). A single mode value rather than a flag per view: with a flag per view
     /// two of them can be true at once and the loader has to pick arbitrarily.
@@ -471,7 +493,7 @@ FocusScope {
     }
     Connections {
         target: root.activeDirectoryModel
-        function onLocationChanged() { backgroundContext.close(); contextMenu.close(); ++root.zoomGeneration; root.clearTypeAhead(); if (!root.activeDirectoryModel.creatingDirectory) root.newFolderEditing = false }
+        function onLocationChanged() { backgroundContext.close(); contextMenu.close(); ++root.zoomGeneration; root.clearTypeAhead(); root.reloadColumnWidths(); if (!root.activeDirectoryModel.creatingDirectory) root.newFolderEditing = false }
         function onCreatingDirectoryChanged() {
             if (!root.activeDirectoryModel.creatingDirectory) Qt.callLater(() => root.activeDirectoryModel.flushRefresh())
             if (!root.activeDirectoryModel.creatingDirectory && !root.activeDirectoryModel.creationError.length) {
@@ -580,6 +602,7 @@ FocusScope {
             activeDirectoryModel.selectRow(currentIndex, selectionModifiers(modifiers))
     }
     onCurrentIndexChanged: if (!root.columnsActive && !root.treeActive && loader.item && loader.item.currentIndex !== currentIndex) loader.item.currentIndex = currentIndex
+    Component.onCompleted: reloadColumnWidths()
     // The list view carries a column header (REQ-VIEW-032); the icon grid has none.
     ListHeader {
         id: listHeader
@@ -589,14 +612,16 @@ FocusScope {
         anchors.right: parent.right
         visible: root.mode === "list"
         directoryModel: root.directoryModel
-        // A width change is the folder's own choice; the model stores it with the rest of
-        // the view state (REQ-VIEW-031).
-        // Start from the folder's remembered widths and refresh them on navigation.
-        widths: {
-            const raw = root.activeDirectoryModel.columnWidthsJson()
-            try { return JSON.parse(raw) } catch (error) { return [0, 0, 0, 0] }
+        // One source of truth for column widths: the header and the rows both read
+        // `root.columnWidths`, so a resize moves them together instead of leaving the
+        // header on the new width and the cells on their old built-in defaults.
+        widths: root.columnWidths
+        onColumnWidthsChanged: widths => {
+            // The rows read this same value, so a resize moves the cells with the header
+            // (REQ-VIEW-031) instead of leaving them on their built-in defaults.
+            root.columnWidths = widths
+            root.activeDirectoryModel.setColumnWidths(JSON.stringify(widths))
         }
-        onColumnWidthsChanged: widths => root.activeDirectoryModel.setColumnWidths(JSON.stringify(widths))
         onAutoFitRequested: index => root.activeDirectoryModel.autoFitColumn(index)
     }
     Loader {

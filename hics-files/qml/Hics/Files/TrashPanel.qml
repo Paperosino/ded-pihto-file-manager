@@ -26,8 +26,9 @@ Dialog {
     // Identity of the row the user acted on: its position in the snapshot plus the
     // percent-encoded raw name. Never the display name — two different byte sequences
     // can render identically, and the spec stores names as raw bytes.
-    property int pendingIndex: -1
-    property string pendingKey: ""
+    /// The trash file name of the entry the user asked to act on. The backend addresses
+    /// trash entries by this name, so it is what every restore/purge call takes.
+    property string pendingName: ""
     property string pendingOriginal: ""
     property bool confirmingEmpty: false
 
@@ -143,6 +144,9 @@ Dialog {
                             spacing: 2
                             Label {
                                 text: row.modelData.name
+                                // The name comes from the filesystem and may contain markup
+                                // characters; it is data, not formatted text (VIS-032).
+                                textFormat: Text.PlainText
                                 color: Theme.mOnSurface
                                 elide: Text.ElideMiddle
                                 Layout.fillWidth: true
@@ -174,13 +178,16 @@ Dialog {
                             compact: true
                             enabled: !trashModel.busy
                             onClicked: {
-                                panel.pendingIndex = row.modelData.index
-                                panel.pendingKey = row.modelData.key
+                                // The backend identifies a trash entry by its file name in
+                                // the trash directory; the model's JSON carries `name`, not
+                                // `index`/`key`, and `restore` takes two arguments
+                                // (name, alternative). Passing anything else is a TypeError.
+                                panel.pendingName = row.modelData.name
                                 panel.pendingOriginal = row.modelData.original
                                 if (row.modelData.conflict === true) {
                                     conflictDialog.open()
                                 } else {
-                                    trashModel.restore(panel.pendingIndex, panel.pendingKey, "")
+                                    trashModel.restore(panel.pendingName, "")
                                 }
                             }
                         }
@@ -192,8 +199,7 @@ Dialog {
                             compact: true
                             enabled: !trashModel.busy
                             onClicked: {
-                                panel.pendingIndex = row.modelData.index
-                                panel.pendingKey = row.modelData.key
+                                panel.pendingName = row.modelData.name
                                 panel.pendingOriginal = row.modelData.original
                                 purgeDialog.open()
                             }
@@ -231,7 +237,9 @@ Dialog {
                 objectName: "trashEmptyButton"
                 text: panel.confirmingEmpty ? qsTr("Empty the trash permanently") : qsTr("Empty the trash…")
                 enabled: trashModel.count > 0 && !trashModel.busy
-                onClicked: panel.confirmingEmpty = !panel.confirmingEmpty
+                // Emptying the trash is destructive and needs the confirmation dialog;
+                // toggling a label alone left the action with no effect at all.
+                onClicked: confirmEmpty.open()
             }
             ToolbarButton {
                 id: closeButton
@@ -308,7 +316,7 @@ Dialog {
                     text: qsTr("Delete forever")
                     onClicked: {
                         purgeDialog.close()
-                        trashModel.purge(panel.pendingIndex, panel.pendingKey)
+                        trashModel.purge(panel.pendingName)
                     }
                 }
             }
@@ -346,7 +354,7 @@ Dialog {
                     text: qsTr("Under a new name")
                     onClicked: {
                         conflictDialog.close()
-                        trashModel.restoreWithAlternative(panel.pendingIndex, panel.pendingKey)
+                        trashModel.restoreWithAlternative(panel.pendingName)
                     }
                 }
             }

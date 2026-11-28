@@ -34,7 +34,7 @@ Item {
         if (returnFocusItem) returnFocusItem.forceActiveFocus()
     }
     function applyNow() {
-        directoryModel.setFilter(needle.text, modeBox.currentIndex, caseBox.checked)
+        directoryModel.setFilter(needle.text, modeBox.currentIndex, caseSensitive)
     }
     RowLayout {
         id: row
