@@ -5,7 +5,9 @@ import Hics.Files 1.0
 FocusScope {
     id: root
     required property var directoryModel
-    readonly property bool contextMenuVisible: contextMenu.visible
+    /// Whether a context menu is logically open. `visible` stays true while the close
+    // transition plays, so a caller deciding whether to take focus must ask `opened`.
+    readonly property bool contextMenuVisible: contextMenu.opened
     property bool newFolderEditing: false
     property bool renamingEntry: false
     property bool externalModalOpen: false
@@ -17,6 +19,10 @@ FocusScope {
         directoryModel.clearCreationError()
         if (!directoryModel.prepareRename()) return
         clearTypeAhead()
+        // The menu that offered "Rename" is a focus-taking popup. It must close before the
+        // editor asks for focus, or a refresh arriving while both are open re-grabs the
+        // focus for the view and the next keystroke leaves the field (REQ-KBD-021).
+        contextMenu.close()
         renamingEntry = true
         newFolderEditing = true
         creationEditor.text = directoryModel.renameName
@@ -257,7 +263,7 @@ FocusScope {
         function onRefreshAboutToApply() { root.captureRefreshAnchor() }
         function onRefreshApplied() {
             contextMenu.refreshRevision = (contextMenu.refreshRevision + 1) % 1048576
-            if (contextMenu.visible && contextMenu.targetRow < 0) contextMenu.close()
+            if (contextMenu.opened && contextMenu.targetRow < 0) contextMenu.close()
             root.restoreRefreshAnchor()
             // A read epoch can cancel an in-flight query. Retry the current live input,
             // without extending its expiry on every background filesystem event.
