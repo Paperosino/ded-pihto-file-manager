@@ -1,0 +1,734 @@
+[
+  {
+    "id": "REQ-SEARCH-014",
+    "source": "docs/spec/09-search-and-index.md",
+    "source_line": 447,
+    "normative_requirement": "| REQ-SEARCH-014 | Type-ahead MUST NOT фильтровать список; он перемещает курсор и подсвечивает совпадение. | MUST | UI-тест: после `отч` в списке остаются все файлы |",
+    "recommended_status": "partial",
+    "reason": "Type-ahead не вызывает filter и перемещает курсор; совпадение обозначается cursor/status. Однако полный UI-тест неизменности состава списка и подсветки для всех реализованных видов не установлен; ввод отключён в tree/columns/gallery.",
+    "implementation_evidence": [
+      "qml/Hics/Files/FileView.qml: typeInput/searchPrefix/typeAhead result Connections; FileDelegate.qml: имя без prefix highlight"
+    ],
+    "verification_evidence": [
+      "application.cpp: HICS_FM_SMOKE_TYPEAHEAD проверяет cursor/match/count; не проверяет visual highlight"
+    ],
+    "missing_assertions": [
+      "UI assertion unchanged count/composition + visible matched entry; определить поддержку остальных видов"
+    ]
+  },
+  {
+    "id": "REQ-THM-002",
+    "source": "docs/spec/10-thumbnails-and-preview.md",
+    "source_line": 271,
+    "normative_requirement": "| REQ-THM-002 | Имя файла MUST быть `lowercase_hex(md5(utf8(uri))) \\|\\| \".png\"`. | MUST | Юнит-тест с эталонными парами URI→имя, включая не-ASCII и percent-encoded. |",
+    "recommended_status": "partial",
+    "reason": "MD5 имя корректно, но freedesktop disk cache не подключён к runtime generator.",
+    "implementation_evidence": [
+      "core/md5.rs:thumbnail_name"
+    ],
+    "verification_evidence": [
+      "/tmp/hics-next-confirm-tests.log: md5::tests::the_rfc_test_vectors_match; a_thumbnail_name_is_lowercase_hex_plus_png"
+    ],
+    "missing_assertions": [
+      "Реальный generator cache filename URI→MD5, nonASCII и percent-encoded пары"
+    ]
+  },
+  {
+    "id": "REQ-THM-004",
+    "source": "docs/spec/10-thumbnails-and-preview.md",
+    "source_line": 273,
+    "normative_requirement": "| REQ-THM-004 | Чтение миниатюры MUST отвергать файл при несовпадении `Thumb::URI`, `Thumb::MTime` или `Thumb::Size`, не удаляя его. | MUST | Тест с подменой mtime; проверка, что файл на диске остался. |",
+    "recommended_status": "partial",
+    "reason": "Cache helper сравнивает URI/mtime/size и не удаляет stale; GUI этот cache не читает.",
+    "implementation_evidence": [
+      "core/thumbnails.rs:ThumbnailMeta::matches/ThumbnailCache::read"
+    ],
+    "verification_evidence": [
+      "/tmp/hics-next-confirm-tests.log: thumbnails::tests::a_stale_thumbnail_is_a_miss_and_stays_on_disk"
+    ],
+    "missing_assertions": [
+      "Подключить чтение к UI; отдельные URI/mtime/size stale assertions без удаления"
+    ]
+  },
+  {
+    "id": "REQ-THM-005",
+    "source": "docs/spec/10-thumbnails-and-preview.md",
+    "source_line": 274,
+    "normative_requirement": "| REQ-THM-005 | Миниатюра MUST NOT быть больше исходника (апскейл запрещён). | MUST | Тест на файле 64×64 при запросе класса `large`. |",
+    "recommended_status": "partial",
+    "reason": "Helper may_write ограничивает класс, preview helper не апскейлит; disk cache write сам не проверяет dimensions PNG.",
+    "implementation_evidence": [
+      "core/thumbnails.rs:may_write/write; preview_decode.cpp:setScaledSize"
+    ],
+    "verification_evidence": [
+      "/tmp/hics-next-confirm-tests.log: thumbnails::tests::a_source_smaller_than_the_class_is_not_upscaled"
+    ],
+    "missing_assertions": [
+      "Реальная картинка64x64 запросlarge: output pixels<=64; cache write нельзя обойти"
+    ]
+  },
+  {
+    "id": "REQ-THM-006",
+    "source": "docs/spec/10-thumbnails-and-preview.md",
+    "source_line": 275,
+    "normative_requirement": "| REQ-THM-006 | Каталоги кэша MUST создаваться с режимом `0700`, файлы — `0600`, независимо от umask. | MUST | Тест с `umask 000`; проверка `stat`. |",
+    "recommended_status": "partial",
+    "reason": "Final class dir chmod700/file create mode600 есть; parents create_dir_all могут остаться755 и existing temp может иметь иные права.",
+    "implementation_evidence": [
+      "core/thumbnails.rs:create_private_directory/write .mode(0600)"
+    ],
+    "verification_evidence": [
+      "/tmp/hics-next-confirm-tests.log: thumbnails::tests::the_class_directory_is_private; a_written_thumbnail_is_private_and_records_its_source"
+    ],
+    "missing_assertions": [
+      "umask000 все уровни cache/fail directories; preexisting temp permissions; runtime cache integration"
+    ]
+  },
+  {
+    "id": "REQ-THM-007",
+    "source": "docs/spec/10-thumbnails-and-preview.md",
+    "source_line": 276,
+    "normative_requirement": "| REQ-THM-007 | Запись MUST быть атомарной: временный файл в том же каталоге + `renameat2(RENAME_NOREPLACE)`. | MUST | Тест с инъекцией сбоя между записью и rename; в каталоге не должно оставаться `<md5>.png` неполного размера. |",
+    "recommended_status": "partial",
+    "reason": "Прямое несоответствие: fs::rename заменяет существующий файл, вместо renameat2(RENAME_NOREPLACE); temp .PID collision.",
+    "implementation_evidence": [
+      "core/thumbnails.rs:write fs::rename/tempfile create+truncate"
+    ],
+    "verification_evidence": [
+      "/tmp/hics-next-confirm-tests.log: thumbnails::tests::a_fresh_thumbnail_is_returned не проверяет exclusive commit/crash"
+    ],
+    "missing_assertions": [
+      "RENAME_NOREPLACE и adversarial existing destination; crash/injection between write and rename"
+    ]
+  },
+  {
+    "id": "REQ-THM-008",
+    "source": "docs/spec/10-thumbnails-and-preview.md",
+    "source_line": 277,
+    "normative_requirement": "| REQ-THM-008 | Процесс MUST NOT следовать симлинкам при открытии файлов в каталогах кэша. | MUST | Тест: симлинк `<md5>.png` → `/tmp/x`; чтение и запись должны отказать с `ELOOP`, файл по ссылке не изменён. |",
+    "recommended_status": "partial",
+    "reason": "TOCTOU: symlink_metadata затем fs::read; temp create/truncate безO_NOFOLLOW; промежуточные cache ancestors не защищены fd-relative open.",
+    "implementation_evidence": [
+      "core/thumbnails.rs:read/write/refuse_symlink/create_private_directory"
+    ],
+    "verification_evidence": [
+      "/tmp/hics-next-confirm-tests.log: thumbnails::tests::a_symlink_in_the_cache_is_refused проверяет заранее лежащую конечную ссылку"
+    ],
+    "missing_assertions": [
+      "Race/symlink tempfile .md5.tmp.PID или ancestor →victim; expectELOOP, victimunchanged"
+    ]
+  },
+  {
+    "id": "REQ-THM-009",
+    "source": "docs/spec/10-thumbnails-and-preview.md",
+    "source_line": 278,
+    "normative_requirement": "| REQ-THM-009 | Собственные файлы MUST NOT удаляться эвикцией, если `Software` не начинается с `HICS Files` или нет записи в индексе. | MUST | Тест: подложить чужой PNG, запустить очистку, проверить наличие. |",
+    "recommended_status": "partial",
+    "reason": "Только software_is_ours predicate; эвиктор с индексом и проверкой ownership отсутствует.",
+    "implementation_evidence": [
+      "core/thumbnails.rs:ThumbnailMeta::software_is_ours; runtime callers отсутствуют"
+    ],
+    "verification_evidence": [
+      "/tmp/hics-next-confirm-tests.log: thumbnails::software_tests::only_our_software_counts_as_ours"
+    ],
+    "missing_assertions": [
+      "Реальная эвикция: foreignSoftware OR noindex файл остаётся; индекс + ours удаляется"
+    ]
+  },
+  {
+    "id": "REQ-THM-010",
+    "source": "docs/spec/10-thumbnails-and-preview.md",
+    "source_line": 279,
+    "normative_requirement": "| REQ-THM-010 | При наличии валидного fail-файла любого приложения с совпадающим `Thumb::MTime` генерация MUST NOT запускаться. | MUST | Тест: fail-файл + счётчик вызовов генератора = 0. |",
+    "recommended_status": "partial",
+    "reason": "failed_before читает чужие fail dirs, но ни Gallery nor PreviewModel не вызывает перед генерацией.",
+    "implementation_evidence": [
+      "core/thumbnails.rs:failed_before; preview.rs:prepare directly run_helper"
+    ],
+    "verification_evidence": [
+      "/tmp/hics-next-confirm-tests.log: thumbnails::fail_tests::a_foreign_fail_file_blocks_generation проверяет helperreturn, не generatorcount"
+    ],
+    "missing_assertions": [
+      "Реальный GUI request с foreign validfail: helper invocation count=0"
+    ]
+  },
+  {
+    "id": "REQ-THM-011",
+    "source": "docs/spec/10-thumbnails-and-preview.md",
+    "source_line": 280,
+    "normative_requirement": "| REQ-THM-011 | Свой fail-файл MUST удаляться при успешной генерации и по истечении `thumbs.fail_ttl_days` (30 по умолчанию). | MUST | Тест с подменой часов. |",
+    "recommended_status": "partial",
+    "reason": "TTL/clear helper есть, но success path реального decoder не вызывает clear_failure и user config TTL не подключён.",
+    "implementation_evidence": [
+      "core/thumbnails.rs:record_failure/failed_before/clear_failure/FailPolicy"
+    ],
+    "verification_evidence": [
+      "/tmp/hics-next-confirm-tests.log: thumbnails::fail_tests::our_fail_file_expires_after_the_ttl; success_clears_only_our_own_fail_file"
+    ],
+    "missing_assertions": [
+      "GUI decode success очищает толькоours; часыTTL+config30days вruntime"
+    ]
+  },
+  {
+    "id": "REQ-THM-012",
+    "source": "docs/spec/10-thumbnails-and-preview.md",
+    "source_line": 281,
+    "normative_requirement": "| REQ-THM-012 | Класс `normal` MUST NOT записываться, если исходник ≥ 256 px по обеим сторонам и `thumbs.write_all_classes = false`. | SHOULD | Тест: после генерации в `normal/` нет файла. |",
+    "recommended_status": "partial",
+    "reason": "should_write принимает один source_edge, хотя норматив проверяет ОБЕ стороны>=256; настройки/runtime class writer не подключены.",
+    "implementation_evidence": [
+      "core/thumbnails.rs:should_write(FailPolicy,class,source_edge)"
+    ],
+    "verification_evidence": [
+      "/tmp/hics-next-confirm-tests.log: thumbnails::fail_tests::the_normal_class_is_skipped_for_large_sources_when_configured"
+    ],
+    "missing_assertions": [
+      "256x128 vs256x256, write_all_classes false/true, фактические файлы normal послеgeneration"
+    ]
+  },
+  {
+    "id": "REQ-THM-014",
+    "source": "docs/spec/10-thumbnails-and-preview.md",
+    "source_line": 283,
+    "normative_requirement": "| REQ-THM-014 | При `ENOSPC` запись миниатюры MUST NOT приводить к ошибке UI: показывается иконка типа, инцидент логируется один раз на каталог. | MUST | Тест с ФС, заполненной до отказа. |",
+    "recommended_status": "partial",
+    "reason": "NoSpace/IncidentLog helper есть, не runtime; GUI не пишет диск cache, потому UI fallback contract не проверен.",
+    "implementation_evidence": [
+      "core/thumbnails.rs:store/IncidentLog; preview.rs direct ephemeral helper output"
+    ],
+    "verification_evidence": [
+      "/tmp/hics-next-confirm-tests.log: thumbnails::space_tests::* PASS log; real_full_disk test может self-skip без HICS_FM_TEST_FULL_FS"
+    ],
+    "missing_assertions": [
+      "ENOSPC реального cache path: типicon/noUIerror и ровно1logperdir; подтвердить test не skip"
+    ]
+  },
+  {
+    "id": "REQ-VIEW-001",
+    "source": "docs/spec/12-views.md",
+    "source_line": 63,
+    "normative_requirement": "| REQ-VIEW-001 | `ViewState` MUST храниться per-URI в `$XDG_CONFIG_HOME/hics-fm/views.json`. | MUST |",
+    "recommended_status": "met",
+    "reason": "Ключ состояния — canonical URI; store реально вызывается моделью и сохраняет views.json.",
+    "implementation_evidence": [
+      "model.rs: folder_state_key/remember_view; view_store.rs: path/save/store"
+    ],
+    "verification_evidence": [
+      "/tmp/hics-next-confirm-tests.log: view_store roundtrip и view_state URI ancestor tests PASS"
+    ],
+    "missing_assertions": []
+  },
+  {
+    "id": "REQ-VIEW-002",
+    "source": "docs/spec/12-views.md",
+    "source_line": 64,
+    "normative_requirement": "| REQ-VIEW-002 | При первом открытии каталога MUST наследоваться состояние ближайшего предка, для которого оно есть. | MUST |",
+    "recommended_status": "met",
+    "reason": "resolve действительно выбирает ближайшего предка; модель применяет результат при открытии.",
+    "implementation_evidence": [
+      "core/view_state.rs: resolve; qt/model.rs: apply_remembered_view"
+    ],
+    "verification_evidence": [
+      "/tmp/hics-next-confirm-tests.log: a_new_folder_inherits_its_nearest_ancestor, a_descendant_inherits_the_ancestors_overrides PASS"
+    ],
+    "missing_assertions": []
+  },
+  {
+    "id": "REQ-VIEW-003",
+    "source": "docs/spec/12-views.md",
+    "source_line": 65,
+    "normative_requirement": "| REQ-VIEW-003 | Глобальные view properties MUST поддерживаться (один режим на всё), с per-folder override (как в Dolphin). | MUST |",
+    "recommended_status": "partial",
+    "reason": "Global + Overrides реализованы в core/backend, но пользовательского управления global properties не найдено.",
+    "implementation_evidence": [
+      "view_state.rs: set_global/Overrides/resolve; model.rs:setGlobalView; QML вызовов setGlobalView нет"
+    ],
+    "verification_evidence": [
+      "/tmp/hics-next-confirm-tests.log: override_tests PASS; application.cpp globalview probe вызывает backend напрямую"
+    ],
+    "missing_assertions": [
+      "Достижимая мышью/клавиатурой настройка global properties и UI override acceptance"
+    ]
+  },
+  {
+    "id": "REQ-VIEW-004",
+    "source": "docs/spec/12-views.md",
+    "source_line": 66,
+    "normative_requirement": "| REQ-VIEW-004 | Лимит записей — 5 000, эвикция LRU; при превышении MUST NOT теряться записи для «важных» мест (Home, XDG-каталоги). | MUST |",
+    "recommended_status": "partial",
+    "reason": "LRU/5000 есть, но folder_state_key помечает ВСЕ потомки HOME важными; evict прекращается, когда все записи important, лимит можно превысить.",
+    "implementation_evidence": [
+      "view_state.rs: DEFAULT_LIMIT/evict; model.rs:folder_state_key"
+    ],
+    "verification_evidence": [
+      "/tmp/hics-next-confirm-tests.log: the_store_evicts_the_least_recently_used_folder PASS; не 5001 HOME descendants"
+    ],
+    "missing_assertions": [
+      "5001 пользовательских подпапок; Home/XDG вне HOME; доказать limit и точный набор important"
+    ]
+  },
+  {
+    "id": "REQ-VIEW-005",
+    "source": "docs/spec/12-views.md",
+    "source_line": 67,
+    "normative_requirement": "| REQ-VIEW-005 | Скролл MUST храниться как `(EntryId, offset)`, а не пиксели — иначе после сортировки позиция бессмысленна. | MUST |",
+    "recommended_status": "partial",
+    "reason": "Формат EntryId+offset есть; list/grid refresh anchored, но listing-local EntryId не является долговечным cursor identity при перезапуске и отдельные новые виды не сохраняют этот view state.",
+    "implementation_evidence": [
+      "view_store.rs: state_body scroll; FileView.qml:captureRefreshAnchor/restoreRefreshAnchor; ColumnsView snapshots"
+    ],
+    "verification_evidence": [
+      "/tmp/hics-next-confirm-tests.log: scroll_survives_a_round_trip_as_identity_and_offset PASS; Gallery GUI проверяет URI cursor, не persisted scroll"
+    ],
+    "missing_assertions": [
+      "Сортировка/фильтр/рестарт и все виды: восстановить тот же entry+offset, не raw numeric/pixels"
+    ]
+  },
+  {
+    "id": "REQ-VIEW-006",
+    "source": "docs/spec/12-views.md",
+    "source_line": 68,
+    "normative_requirement": "| REQ-VIEW-006 | Запись `views.json` MUST быть атомарной и дебаунситься 2 с. | MUST |",
+    "recommended_status": "partial",
+    "reason": "Temp+sync_all+rename и 2s generation debounce есть; подтверждения конкурентного debounce/сбоя/выхода в последние 2s нет.",
+    "implementation_evidence": [
+      "qt/view_store.rs:save/request_save"
+    ],
+    "verification_evidence": [
+      "/tmp/hics-next-confirm-tests.log: encode/parse roundtrip PASS; не проверяет временной контракт"
+    ],
+    "missing_assertions": [
+      "Часы/конкурентные запросы: последний save только через2s, crash-before-rename и shutdown pending save"
+    ]
+  },
+  {
+    "id": "REQ-VIEW-020",
+    "source": "docs/spec/12-views.md",
+    "source_line": 113,
+    "normative_requirement": "| REQ-VIEW-020 | Icons MUST использовать `GridView` с `reuseItems` и `cacheBuffer` ≥ 1 экран. | MUST |",
+    "recommended_status": "met",
+    "reason": "Реальный Icons GridView явно reuseItems:true и cacheBuffer:height.",
+    "implementation_evidence": [
+      "qml/Hics/Files/FileView.qml:grid component, loader icons branch"
+    ],
+    "verification_evidence": [
+      "application.cpp:HICS_FM_SMOKE_VIEWS проверяет Ctrl1/2; source verifies обе требуемые properties"
+    ],
+    "missing_assertions": []
+  },
+  {
+    "id": "REQ-VIEW-021",
+    "source": "docs/spec/12-views.md",
+    "source_line": 114,
+    "normative_requirement": "| REQ-VIEW-021 | Подпись MUST усекаться по графемным кластерам с сохранением расширения. | MUST |",
+    "recommended_status": "partial",
+    "reason": "Grapheme-aware Format.elideName подключён в Icons, но пока TextMetrics не готов fallback Qt.ElideMiddle может разрезать/потерять расширение; Gallery ribbon использует только Qt elide.",
+    "implementation_evidence": [
+      "FileDelegate.qml:caption widths/elideName/fallback; GalleryView.qml:card Label; core/truncate.rs"
+    ],
+    "verification_evidence": [
+      "/tmp/hics-next-confirm-tests.log: truncate/name tests PASS; HICS_FM_SMOKE_CAPTION существует для Icons"
+    ],
+    "missing_assertions": [
+      "Unicode+extension visual assertions во всех captions, включая начальный кадр и ribbon"
+    ]
+  },
+  {
+    "id": "REQ-VIEW-030",
+    "source": "docs/spec/12-views.md",
+    "source_line": 149,
+    "normative_requirement": "| REQ-VIEW-030 | Details MUST использовать `TableView` (Qt 6.5+) или `ListView` с колонками; выбор фиксируется в ADR. | MUST |",
+    "recommended_status": "met",
+    "reason": "Details достигается Ctrl2, использует ListView с owner-drawn columns; решение записано в принятом ADR.",
+    "implementation_evidence": [
+      "FileView.qml:list; FileDelegate.qml:RowLayout; docs/adr/001-listview-columns.md"
+    ],
+    "verification_evidence": [
+      "application.cpp:HICS_FM_SMOKE_VIEWS; source/ADR напрямую покрывают структурное требование"
+    ],
+    "missing_assertions": []
+  },
+  {
+    "id": "REQ-VIEW-031",
+    "source": "docs/spec/12-views.md",
+    "source_line": 150,
+    "normative_requirement": "| REQ-VIEW-031 | Ширины колонок MUST сохраняться per-folder и MUST поддерживать авто-подгонку (двойной клик по разделителю). | MUST |",
+    "recommended_status": "partial",
+    "reason": "Widths per-folder сохраняются, но drag/double-click handle есть только для size (и расположен после Modified); остальных разделителей нет.",
+    "implementation_evidence": [
+      "ListHeader.qml:sizeResizeHandle,setColumnWidth,autoFit; model.rs columnWidths; view_store widths"
+    ],
+    "verification_evidence": [
+      "/tmp/hics-next-confirm-tests.log: view_state::width_tests PASS; HICS_FM_SMOKE_COLUMNW меняет invokable, не все pointer dividers"
+    ],
+    "missing_assertions": [
+      "Реальные double-click/drag каждого поддержанного разделителя + per-folder restart persistence"
+    ]
+  },
+  {
+    "id": "REQ-VIEW-032",
+    "source": "docs/spec/12-views.md",
+    "source_line": 151,
+    "normative_requirement": "| REQ-VIEW-032 | Клик по заголовку MUST сортировать; Shift+клик MUST добавлять вторичный ключ. | MUST |",
+    "recommended_status": "partial",
+    "reason": "Обычная сортировка кликом есть; Shift+клик secondary key отсутствует.",
+    "implementation_evidence": [
+      "HeaderCell.qml:signal activated() без modifiers; ListHeader.qml:sortBy(field,descending); core sort single field"
+    ],
+    "verification_evidence": [
+      "application.cpp:HICS_FM_SMOKE_HEADER обычный Size click/direction; secondary sort assertion нет"
+    ],
+    "missing_assertions": [
+      "Shift+header: добавить secondary key и проверить tie ordering"
+    ]
+  },
+  {
+    "id": "REQ-VIEW-033",
+    "source": "docs/spec/12-views.md",
+    "source_line": 152,
+    "normative_requirement": "| REQ-VIEW-033 | Сортировка MUST показывать индикатор направления. | MUST |",
+    "recommended_status": "met",
+    "reason": "HeaderCell показывает только active column arrow_upward/arrow_downward согласно descending.",
+    "implementation_evidence": [
+      "HeaderCell.qml:MaterialIcon visible/symbol; ListHeader.qml active bindings"
+    ],
+    "verification_evidence": [
+      "application.cpp:HICS_FM_SMOKE_HEADER проверяет indicator, sort direction; исходник покрывает оба направления"
+    ],
+    "missing_assertions": []
+  },
+  {
+    "id": "REQ-VIEW-035",
+    "source": "docs/spec/12-views.md",
+    "source_line": 154,
+    "normative_requirement": "| REQ-VIEW-035 | Числовые колонки MUST выравниваться вправо. | SHOULD |",
+    "recommended_status": "met",
+    "reason": "Единственная отображаемая числовая колонка size выровнена вправо.",
+    "implementation_evidence": [
+      "FileDelegate.qml:fileSize horizontalAlignment:Text.AlignRight"
+    ],
+    "verification_evidence": [
+      "Существующая properties/views frame проверка и прямое свойство QML; остальные колонки не числовые"
+    ],
+    "missing_assertions": []
+  },
+  {
+    "id": "REQ-VIEW-040",
+    "source": "docs/spec/12-views.md",
+    "source_line": 168,
+    "normative_requirement": "| REQ-VIEW-040 | Раскрытие узла MUST NOT блокировать UI; подгрузка — асинхронная с индикатором. | MUST |",
+    "recommended_status": "partial",
+    "reason": "Реальное дерево подключено Ctrl4, listing асинхронен, loading indicator есть; GUI PASS не измеряет отзывчивость на медленной FS/большом каталоге.",
+    "implementation_evidence": [
+      "FolderTree.qml:toggle/reload; model.rs:tree_list async; core/tree.rs:loading"
+    ],
+    "verification_evidence": [
+      "/tmp/hics-accept-menu.log + menu-gpu/narrow: реальные expand/tree copy PASS; next-confirm-tests tree tests PASS"
+    ],
+    "missing_assertions": [
+      "Slow-directory async responsiveness + visible loading indicator, cancellation/error path assertion"
+    ]
+  },
+  {
+    "id": "REQ-VIEW-041",
+    "source": "docs/spec/12-views.md",
+    "source_line": 169,
+    "normative_requirement": "| REQ-VIEW-041 | Состояние раскрытия MUST сохраняться и восстанавливаться по URI. | MUST |",
+    "recommended_status": "partial",
+    "reason": "Expansion сохраняется в текущем TreeState по URI при refresh, но per-URI/session persistence отсутствует.",
+    "implementation_evidence": [
+      "model.rs:tree_reset expanded_uris/restore_expanded; tree_expanded_paths_json; view_store не содержит expanded"
+    ],
+    "verification_evidence": [
+      "next-confirm-tests tree roundtrip/path tests PASS; это core serialization, не reopen/session"
+    ],
+    "missing_assertions": [
+      "Навигация A→B→A и перезапуск: восстановить expansion A по URI"
+    ]
+  },
+  {
+    "id": "REQ-VIEW-060",
+    "source": "docs/spec/12-views.md",
+    "source_line": 216,
+    "normative_requirement": "| REQ-VIEW-060 | Split MUST сохраняться в сессии и восстанавливаться. | MUST |",
+    "recommended_status": "partial",
+    "reason": "Split доступен, но splitOpen — неперсистентный false при создании окна.",
+    "implementation_evidence": [
+      "HicsFileManager.qml:property splitOpen:false,toggleSplit,secondaryLoader"
+    ],
+    "verification_evidence": [
+      "application.cpp:HICS_FM_SMOKE_SPLIT проверяет открытие, не session restore"
+    ],
+    "missing_assertions": [
+      "Сохранить ориентацию/состояние split и проверить закрытие/повторный запуск"
+    ]
+  },
+  {
+    "id": "REQ-VIEW-061",
+    "source": "docs/spec/12-views.md",
+    "source_line": 217,
+    "normative_requirement": "| REQ-VIEW-061 | Каждая панель MUST иметь свой независимый стек навигации. | MUST |",
+    "recommended_status": "partial",
+    "reason": "Два отдельных FolderModel дают независимую обычную history, но две разные последовательности Back/Forward не проверены; Columns имеет отдельную FileView history.",
+    "implementation_evidence": [
+      "HicsFileManager.qml:secondaryLoader FolderModel/FileView; core/history.rs; FileView.qml columnsHistory"
+    ],
+    "verification_evidence": [
+      "HICS_FM_SMOKE_SPLIT проверяет второй model/selection и пустую history, не обе нетривиальные histories"
+    ],
+    "missing_assertions": [
+      "A/B панели проходят разные каталоги; Back/Forward в каждой не меняет другую (обычный и columns)"
+    ]
+  },
+  {
+    "id": "REQ-VIEW-062",
+    "source": "docs/spec/12-views.md",
+    "source_line": 218,
+    "normative_requirement": "| REQ-VIEW-062 | «Копировать в другую панель» MUST быть доступно мышью и клавиатурой. | MUST |",
+    "recommended_status": "partial",
+    "reason": "Подменён требуемый copy на move: sendToOtherPanel вызывает moveSelectionTo, только CtrlShiftM; mouse copy action не найден.",
+    "implementation_evidence": [
+      "HicsFileManager.qml:sendToOtherPanel/Shortcut CtrlShiftM"
+    ],
+    "verification_evidence": [
+      "HICS_FM_SMOKE_SPLIT выполняет MOVE, это не доказательство COPY"
+    ],
+    "missing_assertions": [
+      "Достижимые mouse+keyboard Copy to other pane; source remains + destination bytes match"
+    ]
+  },
+  {
+    "id": "REQ-SEL-005",
+    "source": "docs/spec/13-interaction.md",
+    "source_line": 130,
+    "normative_requirement": "| REQ-SEL-005 | Клик с модификатором MUST NOT менять курсор (позицию фокуса) иначе, чем указано в §3.3. | MUST |",
+    "recommended_status": "partial",
+    "reason": "Shared core корректно управляет lead/anchor, но cursor UI задаётся отдельно и all-modifier/all-view проверки отсутствуют; Gallery mouse игнорирует Alt/Meta guards.",
+    "implementation_evidence": [
+      "selection.rs:replace/toggle/select_range; FileDelegate.qml modifiers guards; GalleryView.qml choose/TapHandler"
+    ],
+    "verification_evidence": [
+      "/tmp/hics-next-confirm-tests.log:the_lead_follows_the_clicked_row_and_nothing_else PASS; Gallery probe keyboard Ctrl-only"
+    ],
+    "missing_assertions": [
+      "Mouse §3.3 matrix во всех видах, включая CtrlShift, Alt/Meta и separate focus cursor"
+    ]
+  },
+  {
+    "id": "REQ-SEL-008",
+    "source": "docs/spec/13-interaction.md",
+    "source_line": 147,
+    "normative_requirement": "| REQ-SEL-008 | `Shift+клик` без установленного anchor MUST вести себя как `Replace` и устанавливать anchor. | MUST |",
+    "recommended_status": "partial",
+    "reason": "Core no-anchor fallback правильный, GUI вызывает shared selectRow; новый tree имеет отдельное projected state.",
+    "implementation_evidence": [
+      "selection.rs:select_range; model.rs:select_row; FileDelegate/Gallery/Columns pointer handlers"
+    ],
+    "verification_evidence": [
+      "/tmp/hics-next-confirm-tests.log:a_shift_click_without_an_anchor_replaces_and_sets_the_anchor PASS"
+    ],
+    "missing_assertions": [
+      "Реальный no-anchor Shift-click во всех reachable views, затем следующий range для проверки anchor"
+    ]
+  },
+  {
+    "id": "REQ-SEL-009",
+    "source": "docs/spec/13-interaction.md",
+    "source_line": 148,
+    "normative_requirement": "| REQ-SEL-009 | `Ctrl+клик` по единственному выделенному элементу MUST оставлять его выделенным (запрет «пустого» выделения по ошибке) либо снимать — но поведение MUST быть одинаковым во всех видах. | MUST |",
+    "recommended_status": "partial",
+    "reason": "Shared toggle снимает последний selection; list/grid input evidence есть, но all-view consistency требования не доказана.",
+    "implementation_evidence": [
+      "selection.rs:toggle; FileDelegate/Gallery/Columns selectRow; FolderTree own selection"
+    ],
+    "verification_evidence": [
+      "/tmp/hics-next-confirm-tests.log:toggling_the_only_selected_row_is_determinate PASS; старый combined list/grid native probe"
+    ],
+    "missing_assertions": [
+      "Ctrl-click lone selected item во всех пяти видах и обеих панелях, selectionCount=0/cursor retained"
+    ]
+  },
+  {
+    "id": "REQ-SEL-010",
+    "source": "docs/spec/13-interaction.md",
+    "source_line": 149,
+    "normative_requirement": "| REQ-SEL-010 | `Shift+клик` MUST выделять диапазон в **порядке отображения**, а не в порядке байтов имени. | MUST |",
+    "recommended_status": "partial",
+    "reason": "Core range использует переданный display order; дерево имеет собственную projection; полная input матрица отсутствует.",
+    "implementation_evidence": [
+      "selection.rs:select_range; model.rs:select_row/visible; FolderTree.qml select"
+    ],
+    "verification_evidence": [
+      "/tmp/hics-next-confirm-tests.log:a_range_follows_display_order_not_identity_order PASS"
+    ],
+    "missing_assertions": [
+      "Mouse Shift range после reverse sort/filter/tree expansion во всех views"
+    ]
+  },
+  {
+    "id": "REQ-SEL-011",
+    "source": "docs/spec/13-interaction.md",
+    "source_line": 150,
+    "normative_requirement": "| REQ-SEL-011 | `Ctrl+Shift+клик` MUST NOT сбрасывать ранее выделенное. | MUST |",
+    "recommended_status": "partial",
+    "reason": "add_range union реализован и вызывается при bits3, но GUI CtrlShift-click all-view union не проверен.",
+    "implementation_evidence": [
+      "selection.rs:add_range; model.rs:select_row modifiers3; QML delegates modifier bits"
+    ],
+    "verification_evidence": [
+      "/tmp/hics-next-confirm-tests.log:an_added_range_keeps_the_existing_selection PASS"
+    ],
+    "missing_assertions": [
+      "Реальный CtrlShift-click с disjoint prior selection, включая tree/gallery/columns"
+    ]
+  },
+  {
+    "id": "REQ-SEL-019",
+    "source": "docs/spec/13-interaction.md",
+    "source_line": 344,
+    "normative_requirement": "| REQ-SEL-019 | `Ctrl+клик` MUST NOT изменять anchor. | MUST |",
+    "recommended_status": "partial",
+    "reason": "Core toggle anchor не меняет; GUI Ctrl+click во всех видах не проверен, tree собственный selection path.",
+    "implementation_evidence": [
+      "selection.rs:toggle; model.rs:select_row; FileDelegate/Columns/Gallery modifier routing"
+    ],
+    "verification_evidence": [
+      "/tmp/hics-next-confirm-tests.log:toggling_never_moves_the_anchor PASS; Gallery acceptance проверяет Ctrl+ARROW, не Ctrl+CLICK"
+    ],
+    "missing_assertions": [
+      "Ctrl-click затем Shift-click доказывает прежний anchor во всех видах"
+    ]
+  },
+  {
+    "id": "REQ-SEL-022",
+    "source": "docs/spec/13-interaction.md",
+    "source_line": 347,
+    "normative_requirement": "| REQ-SEL-022 | Курсор (фокус) MUST существовать всегда, даже при пустом выделении; `Shift+↓` при пустом выделении MUST начать диапазон от курсора. | MUST |",
+    "recommended_status": "partial",
+    "reason": "List/Grid cursorRow bootstrap есть; Gallery currentIndex=-1 после locationChanged/исчезновения cursor, без обязательного fallback при непустом каталоге.",
+    "implementation_evidence": [
+      "FileView.qml:cursorRow/moveCursor; GalleryView.qml:currentIndex/locationChanged/finishPublication; FolderTree cursor"
+    ],
+    "verification_evidence": [
+      "/tmp/hics-accept-gallery.log Shift keyboard range PASS; не initial empty-selection Gallery cursor"
+    ],
+    "missing_assertions": [
+      "Непустой каталог, пустое выделение: видимый initial cursor и ShiftDown от него для каждого view"
+    ]
+  },
+  {
+    "id": "REQ-SEL-023",
+    "source": "docs/spec/13-interaction.md",
+    "source_line": 348,
+    "normative_requirement": "| REQ-SEL-023 | Диапазон MUST вычисляться по `ViewIndex` (порядок отображения), а не по `storage`. | MUST |",
+    "recommended_status": "partial",
+    "reason": "Shared core применяет ViewIndex display order, но all-view tree projection input acceptance после sort/filter отсутствует.",
+    "implementation_evidence": [
+      "selection.rs:select_range(order); model.rs:visible/row_by_id; FolderTree.qml own projected order"
+    ],
+    "verification_evidence": [
+      "/tmp/hics-next-confirm-tests.log:a_range_uses_the_display_index_not_the_stored_order PASS; Gallery ShiftRight PASS"
+    ],
+    "missing_assertions": [
+      "Tree/filter/reverse-sort mouse+keyboard range assertions; storage order должен отличаться"
+    ]
+  },
+  {
+    "id": "REQ-SEL-024",
+    "source": "docs/spec/13-interaction.md",
+    "source_line": 366,
+    "normative_requirement": "| REQ-SEL-024 | «Выделить всё» MUST выделять только видимые элементы и MUST показывать «N из M». | MUST |",
+    "recommended_status": "partial",
+    "reason": "Backend selectAll/invert используют visible; status N of M есть, но tree собственное count/selection и filtered all-view acceptance не доказаны.",
+    "implementation_evidence": [
+      "model.rs:select_all/invert_selection; HicsFileManager.qml status; FolderTree.qml:selectAll"
+    ],
+    "verification_evidence": [
+      "/tmp/hics-next-confirm-tests.log:select_all_covers_only_the_visible_set PASS; старый combined list/grid keyboard probe"
+    ],
+    "missing_assertions": [
+      "Фильтр с hidden items: CtrlA и mouse SelectAll по всем views, status точный N/M"
+    ]
+  },
+  {
+    "id": "REQ-KBD-002",
+    "source": "docs/spec/14-keyboard.md",
+    "source_line": 78,
+    "normative_requirement": "| REQ-KBD-002 | Привязки навигации и операций MUST использоваться по логической клавише (`Qt::Key`), а не по символу. | MUST |",
+    "recommended_status": "partial",
+    "reason": "Действующие QML handlers используют Qt.Key, но default keymap — отдельная таблица, не единый runtime registry; native multi-layout operation acceptance отсутствует.",
+    "implementation_evidence": [
+      "FileView/FolderTree/Columns/Gallery Keys switch Qt.Key; core/keymap.rs defaults"
+    ],
+    "verification_evidence": [
+      "/tmp/hics-next-confirm-tests.log:every_binding_names_a_key PASS; GUI probes logical QKeyEvent (одна схема)"
+    ],
+    "missing_assertions": [
+      "Native layout-independent navigation/operations, включая non-Latin/IME; аудит всех Shortcut NativeText/defaults"
+    ]
+  },
+  {
+    "id": "REQ-KBD-004",
+    "source": "docs/spec/14-keyboard.md",
+    "source_line": 80,
+    "normative_requirement": "| REQ-KBD-004 | Конфиг MUST хранить сочетания в `QKeySequence::PortableText`. | MUST |",
+    "recommended_status": "partial",
+    "reason": "Core таблица/валидатор PortableText есть, пользовательский keybinding config persistence/runtime load не найден.",
+    "implementation_evidence": [
+      "core/keymap.rs:Binding.chord/is_portable; QML Shortcut literals independent table"
+    ],
+    "verification_evidence": [
+      "/tmp/hics-next-confirm-tests.log:every_chord_is_in_portable_text PASS; не roundtrip пользовательского config"
+    ],
+    "missing_assertions": [
+      "Настоящий config save/load с QKeySequence PortableText, локализация не меняет файл"
+    ]
+  },
+  {
+    "id": "REQ-KBD-006",
+    "source": "docs/spec/14-keyboard.md",
+    "source_line": 96,
+    "normative_requirement": "| REQ-KBD-006 | Ни одно сочетание по умолчанию MUST NOT использовать `Meta`/`Super`. | MUST NOT |",
+    "recommended_status": "met",
+    "reason": "Default core chords и действующие QML Shortcut sequences не используют Meta/Super; Meta встречается только в guards.",
+    "implementation_evidence": [
+      "core/keymap.rs:defaults/validate; qml/Hics/Files/*.qml Shortcut declarations"
+    ],
+    "verification_evidence": [
+      "/tmp/hics-next-confirm-tests.log:the_default_table_has_no_forbidden_modifiers PASS; source search default QML sequences"
+    ],
+    "missing_assertions": []
+  },
+  {
+    "id": "REQ-KBD-013",
+    "source": "docs/spec/14-keyboard.md",
+    "source_line": 143,
+    "normative_requirement": "| REQ-KBD-013 | `Escape` MUST снимать ровно один уровень состояния за нажатие. | MUST |",
+    "recommended_status": "partial",
+    "reason": "Модель EscapeState упрощена до8 флагов; normative11levels включает cut/DnD/rubber/search, которых нет в полном runtime chain.",
+    "implementation_evidence": [
+      "core/keymap.rs:EscapeState; FileView.qml:Key_Escape; Qt Popup closePolicy"
+    ],
+    "verification_evidence": [
+      "next-confirm-tests escape_tests PASS; Gallery properties Escape PASS; одноуровневые проверки не доказывают все вложения"
+    ],
+    "missing_assertions": [
+      "Все одновременно вложенные supported layers, ровно один dismiss; cut/DnD/rubber/search + dialogs/menu focus"
+    ]
+  },
+  {
+    "id": "REQ-KBD-014",
+    "source": "docs/spec/14-keyboard.md",
+    "source_line": 144,
+    "normative_requirement": "| REQ-KBD-014 | `Escape` MUST NOT закрывать окно приложения. | MUST NOT |",
+    "recommended_status": "met",
+    "reason": "Escape chain не содержит close window; QML popup/dialog Escape закрывает только overlay, глобального Escape→window.close нет.",
+    "implementation_evidence": [
+      "core/keymap.rs:EscapeState; FileView.qml:Key_Escape; QuickView/Properties closePolicy"
+    ],
+    "verification_evidence": [
+      "/tmp/hics-next-confirm-tests.log:escape_never_reaches_a_window_layer PASS; application.cpp HICS_FM_SMOKE_ESCAPE проверяет window visible после2Esc; Gallery properties Escape PASS"
+    ],
+    "missing_assertions": []
+  }
+]

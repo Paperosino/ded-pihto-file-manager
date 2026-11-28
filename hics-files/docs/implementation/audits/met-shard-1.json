@@ -1,0 +1,866 @@
+[
+  {
+    "id": "REQ-OPS-027",
+    "recommended_status": "partial",
+    "reason": "Preflight подключён к копированию/перемещению, но оценка каталога и все пути операций не доказаны единым контрактом; реальные ошибки ENOSPC после preflight остаются возможны.",
+    "normative_evidence": [
+      "docs/spec/07-file-operations.md:171: | REQ-OPS-027 | Свободное место MUST проверяться до начала; при недостатке — предупреждение с числами, а не падение в середине. | MUST |"
+    ],
+    "implementation_evidence": [
+      "crates/hics-fm-backend-local/src/space.rs: filesystem_space/fstatvfs",
+      "crates/hics-fm-qt/src/copy_job.rs + qml/Hics/Files/CopyDialog.qml: пользовательское предупреждение до запуска",
+      "crates/hics-fm-qt/src/move_tree.rs: required_units/preflight"
+    ],
+    "verification_evidence": [
+      "crates/hics-fm-backend-local/tests/move.rs::move_to_a_full_filesystem_is_refused_before_copying",
+      "Existing application.cpp HICS_FM_SMOKE_SPACE_WARNING asserts numbers and pre-mutation wait; this audit did not rerun it"
+    ],
+    "missing_assertions": [
+      "Квоты/исчерпание inode/ошибка места при рекурсивном переносе и неполном metadata budget",
+      "Единый proof до первой мутации для каждого видимого entrypoint, включая cut/paste и деревья"
+    ]
+  },
+  {
+    "id": "REQ-OPS-040",
+    "recommended_status": "met",
+    "reason": "Текущий локальный move сначала выполняет атомарный no-clobber rename; EXDEV переключает алгоритм.",
+    "normative_evidence": [
+      "docs/spec/07-file-operations.md:177: | REQ-OPS-040 | Перемещение в пределах одной ФС MUST выполняться как `rename(2)`, если цель не существует. | MUST |"
+    ],
+    "implementation_evidence": [
+      "crates/hics-fm-backend-local/src/move_entry.rs::move_entry",
+      "crates/hics-fm-backend-local/src/rename.rs: renameat2(RENAME_NOREPLACE)",
+      "qml/Hics/Files/HicsFileManager.qml showMoveDialog → model move selection"
+    ],
+    "verification_evidence": [
+      "crates/hics-fm-backend-local/tests/move.rs::move_inside_one_filesystem_is_one_rename; move_refuses_an_existing_target_and_keeps_both",
+      "/tmp/hics-next-confirm-tests.log existing move tests PASS"
+    ],
+    "missing_assertions": []
+  },
+  {
+    "id": "REQ-OPS-041",
+    "recommended_status": "partial",
+    "reason": "Регулярный файл проверяется до удаления, но GUI fallback для непустого дерева удаляет источник по пути после проверки только is_dir; полная безопасная последовательность не соблюдена.",
+    "normative_evidence": [
+      "docs/spec/07-file-operations.md:178: | REQ-OPS-041 | Перемещение между ФС MUST выполняться как «копирование → проверка → удаление источника», с удалением источника только после успешной проверки. | MUST |"
+    ],
+    "implementation_evidence": [
+      "crates/hics-fm-backend-local/src/move_entry.rs::move_across_filesystems",
+      "crates/hics-fm-qt/src/model.rs: fallback move_tree при EXDEV/unsupported directory",
+      "crates/hics-fm-qt/src/move_tree.rs: receipts.len check, затем symlink_metadata(is_dir) и remove_dir_all"
+    ],
+    "verification_evidence": [
+      "crates/hics-fm-backend-local/tests/move.rs::move_across_filesystems_copies_verifies_then_removes",
+      "move_entry unit tests reject source replacement for regular files; they do not cover GUI directory fallback"
+    ],
+    "missing_assertions": [
+      "После копирования заменить исходный каталог другим настоящим каталогом: новый объект должен остаться нетронутым",
+      "Изменить/добавить файл в источнике во время tree copy: нельзя удалить непроверенные данные",
+      "Персистентные receipts и identity-checked bottom-up removal для каждого объекта"
+    ]
+  },
+  {
+    "id": "REQ-OPS-042",
+    "recommended_status": "partial",
+    "reason": "В executor есть политика hardlink-групп; сохранение и предупреждение о невозможности для всех пользовательских move-путей не доказаны.",
+    "normative_evidence": [
+      "docs/spec/07-file-operations.md:179: | REQ-OPS-042 | Перемещение MUST сохранять hardlink-группы, если это возможно; при невозможности — предупреждать. | SHOULD |"
+    ],
+    "implementation_evidence": [
+      "crates/hics-fm-ops/src/hardlink_policy.rs",
+      "crates/hics-fm-backend-local/src/hardlink.rs",
+      "crates/hics-fm-qt/src/move_tree.rs: engine.copy_tree"
+    ],
+    "verification_evidence": [
+      "crates/hics-fm-ops/tests/hardlink.rs",
+      "crates/hics-fm-backend-local/tests/hardlink.rs: shared inode/no-clobber/cancellation",
+      "Реестр ссылается на HICS_FM_MOVE_HARDLINKS, но свежий GUI результат этой пробы не предоставлен в проверенных логах"
+    ],
+    "missing_assertions": [
+      "GUI cross-FS move группы с подтверждением одного inode и st_nlink",
+      "Неподдерживающая hardlinks цель: явно видимое предупреждение/выбор, без ложного success"
+    ]
+  },
+  {
+    "id": "REQ-OPS-043",
+    "recommended_status": "partial",
+    "reason": "Backend regular-file removal сохраняет источник при busy, однако GUI tree fallback имеет другой удаляющий путь и не возвращает общий структурированный partial.",
+    "normative_evidence": [
+      "docs/spec/07-file-operations.md:180: | REQ-OPS-043 | Перемещение открытого/занятого файла MUST NOT удалять источник при `ETXTBSY`/`EBUSY`; операция помечается частичной. | MUST |"
+    ],
+    "implementation_evidence": [
+      "crates/hics-fm-backend-local/src/move_entry.rs::is_busy/removal_failed",
+      "crates/hics-fm-qt/src/move_tree.rs: remove_dir_all → String error"
+    ],
+    "verification_evidence": [
+      "move_entry::tests::busy_removal_reports_a_partial_result_and_keeps_the_source injects ETXTBSY/EBUSY",
+      "/tmp/hics-next-confirm-tests.log: этот тест PASS"
+    ],
+    "missing_assertions": [
+      "Реальный busy mount/объект в непустом дереве, источник и уже перенесённые записи",
+      "UI partial outcome с перечислением сохранённых/удалённых объектов; injected errno не равен natural busy reproduction"
+    ]
+  },
+  {
+    "id": "REQ-OPS-062",
+    "recommended_status": "partial",
+    "reason": "List/columns ведут Shift+Delete к подтверждению с именами, Delete — в корзину; Tree имеет собственную selection, а окно подтверждения читает FolderModel, поэтому общий охват не доказан.",
+    "normative_evidence": [
+      "docs/spec/07-file-operations.md:188: | REQ-OPS-062 | Безвозвратное удаление MUST требовать явного подтверждения с перечислением объектов и MUST NOT быть доступно по умолчанию на клавише `Delete`. | MUST |"
+    ],
+    "implementation_evidence": [
+      "qml/Hics/Files/FileView.qml Key_Delete and permanentDeleteRequested",
+      "qml/Hics/Files/HicsFileManager.qml::showPermanentDelete reads folder.selectedNamesJson",
+      "qml/Hics/Files/PermanentDeleteDialog.qml"
+    ],
+    "verification_evidence": [
+      "application.cpp existing permanent-delete probes and model guarded-removal tests",
+      "/tmp/hics-accept-menu-*.log proves menu visibility/copy path, not Tree destructive operations"
+    ],
+    "missing_assertions": [
+      "Tree nested selection: имена в confirmation должны точно совпасть с операцией",
+      "Все режимы: Delete без Shift не вызывает permanent deletion, cancel действительно не мутирует",
+      "Identity snapshot между открытием confirmation и подтверждением"
+    ]
+  },
+  {
+    "id": "REQ-OPS-064",
+    "recommended_status": "met",
+    "reason": "Очистка — отдельное footer-действие за пределами безопасных row restore, с отдельным подтверждением.",
+    "normative_evidence": [
+      "docs/spec/07-file-operations.md:190: | REQ-OPS-064 | «Очистить корзину» MUST быть отдельным действием, визуально отделённым от безопасных. | MUST |"
+    ],
+    "implementation_evidence": [
+      "qml/Hics/Files/TrashPanel.qml: trashEmptyButton footer, trashEmptyConfirm, trashModel.emptyAll",
+      "crates/hics-fm-qt/src/trash_model.rs: emptyAll"
+    ],
+    "verification_evidence": [
+      "crates/hics-fm-backend-local/tests/trash_panel.rs::panel_purge_and_empty_remove_everything",
+      "application.cpp HICS_FM_SMOKE_TRASH checks explicit empty step; audit inspected assertions, did not rerun GUI"
+    ],
+    "missing_assertions": []
+  },
+  {
+    "id": "REQ-OPS-065",
+    "recommended_status": "met",
+    "reason": "Restore возвращает исходный путь через no-clobber; занятый путь открывает отдельный alternative dialog и требует действия пользователя.",
+    "normative_evidence": [
+      "docs/spec/07-file-operations.md:191: | REQ-OPS-065 | Восстановление из корзины MUST восстанавливать исходный путь, а при занятости — предлагать альтернативу, а не молча переименовывать. | MUST |"
+    ],
+    "implementation_evidence": [
+      "qml/Hics/Files/TrashPanel.qml: conflictDialog → restoreWithAlternative, ordinary restore original path",
+      "crates/hics-fm-qt/src/trash_model.rs pendingKey validation",
+      "crates/hics-fm-backend-local/src/trash.rs restore"
+    ],
+    "verification_evidence": [
+      "crates/hics-fm-backend-local/tests/trash_panel.rs::panel_refuses_silent_rename_on_occupied_original",
+      "crates/hics-fm-backend-local/tests/trash_no_clobber.rs"
+    ],
+    "missing_assertions": []
+  },
+  {
+    "id": "REQ-META-001",
+    "recommended_status": "partial",
+    "reason": "Точные URI/байты разделены с replacement display; hex есть в FileDelegate/Properties, но полная доступность подсказки во всех новых режимах не доказана.",
+    "normative_evidence": [
+      "docs/spec/08-metadata.md:114: | Имя | `getdents64` → `d_name` (байты) | `T0` | eager | как есть; невалидный UTF-8 — через replacement-символы, байты сохраняются | REQ-META-001 | MUST |",
+      "docs/spec/08-metadata.md:1734: | 18 | Имя не в UTF-8 | байты | показ с replacement, hex в подсказке | REQ-META-001 |"
+    ],
+    "implementation_evidence": [
+      "crates/hics-fm-core/src/name.rs EntryName keeps raw bytes separate from display; name_text.rs replacement/hex helpers",
+      "crates/hics-fm-qt/src/row.rs::make_row name_hex + raw child_uri",
+      "qml/Hics/Files/FileDelegate.qml ToolTip; PropertiesDialog Show name bytes"
+    ],
+    "verification_evidence": [
+      "crates/hics-fm-backend-local/tests/metadata.rs::metadata_preserves_names_and_link_policy",
+      "application.cpp HICS_FM_SMOKE_MALFORMED checks replacement and hex role; not all mode tooltips"
+    ],
+    "missing_assertions": [
+      "Фактическая мышиная hex-подсказка в Gallery/Columns/Tree",
+      "Невалидный UTF-8 при фильтрации, rename, preview и clipboard без lossy URI roundtrip"
+    ]
+  },
+  {
+    "id": "REQ-META-002",
+    "recommended_status": "partial",
+    "reason": "Типы представлены и локализованы, но DT_UNKNOWN fallback и пользовательское отображение всех special типов не покрыты совместно.",
+    "normative_evidence": [
+      "docs/spec/08-metadata.md:115: | Тип (файл/каталог/симлинк/…)* | `d_type`; при `DT_UNKNOWN` → `statx` `STATX_TYPE` | `T0`, редко `T1` | eager | локализованное имя типа + иконка | REQ-META-002 | MUST |"
+    ],
+    "implementation_evidence": [
+      "crates/hics-fm-backend-local/src/sys/native.rs decode_metadata",
+      "crates/hics-fm-qt/src/row.rs kind_id/icon",
+      "qml/Hics/Files/FileDelegate.qml localized type; PropertiesDialog kind"
+    ],
+    "verification_evidence": [
+      "crates/hics-fm-backend-local/tests/metadata.rs::metadata_preserves_names_and_link_policy",
+      "sys::native::tests::metadata_respects_returned_masks_not_requested_fields"
+    ],
+    "missing_assertions": [
+      "DT_UNKNOWN directory listing fixture: statx fallback и корректные тип+иконка",
+      "GUI FIFO/socket/device/link в каждом виде"
+    ]
+  },
+  {
+    "id": "REQ-META-004",
+    "recommended_status": "partial",
+    "reason": "st_blocks*512 попадает в allocated и sparse tooltip, но нет отдельной включаемой колонки «Занято», и чтение не связано с включением колонки.",
+    "normative_evidence": [
+      "docs/spec/08-metadata.md:117: | Размер на диске | `statx` `STATX_BLOCKS` × 512 | `T1` | eager (только если колонка включена) | «Занято»; для sparse показывает расхождение с размером | REQ-META-004 | SHOULD |"
+    ],
+    "implementation_evidence": [
+      "crates/hics-fm-backend-local/src/lib.rs stat-all enrichment allocated=blocks*512",
+      "crates/hics-fm-qt/src/row.rs allocated",
+      "qml/Hics/Files/FileDelegate.qml size tooltip"
+    ],
+    "verification_evidence": [
+      "application.cpp HICS_FM_SMOKE_SPARSE asserts allocated/logical divergence",
+      "metadata real-file tests"
+    ],
+    "missing_assertions": [
+      "Колонка «Занято» и её видимость/сортировка/ленивость",
+      "Sparse tooltip с фактическим пользовательским hover, значения >2^53"
+    ]
+  },
+  {
+    "id": "REQ-META-005",
+    "recommended_status": "partial",
+    "reason": "Символьные и octal права доступны в Properties, но octal выводится inline, не требуемой подсказкой; отсутствующая STATX_MODE может стать ложными нулевыми правами.",
+    "normative_evidence": [
+      "docs/spec/08-metadata.md:118: | Права | `statx` `STATX_MODE` → `mode & 0o7777` | `T1` | eager | `rwxr-xr-x` + восьмеричное в подсказке (§13.3) | REQ-META-005 | MUST |"
+    ],
+    "implementation_evidence": [
+      "crates/hics-fm-core/src/meta.rs symbolic_mode/octal_mode",
+      "crates/hics-fm-qt/src/properties.rs permissions",
+      "qml/Hics/Files/PropertiesDialog.qml Permissions",
+      "sys/native.rs mode Some when STATX_TYPE only"
+    ],
+    "verification_evidence": [
+      "core meta::tests::special_bits_are_visible, a_special_bit_without_execute_is_upper_case, real_file_tests",
+      "application.cpp HICS_FM_SMOKE_PROPERTIES inspects symbolic+octal"
+    ],
+    "missing_assertions": [
+      "TYPE present/MODE absent → unavailable permissions, не --------- (0000)",
+      "Octal tooltip и доступность через мышь/клавиатуру"
+    ]
+  },
+  {
+    "id": "REQ-META-006",
+    "recommended_status": "partial",
+    "reason": "Имя uid/владельца и numeric fallback подключены к Properties; требуемый eager-id/lazy-name pipeline и NSS API не реализованы полностью: используется getent subprocess без timeout.",
+    "normative_evidence": [
+      "docs/spec/08-metadata.md:119: | Владелец (uid → имя) | `statx` `STATX_UID` + NSS `getpwuid_r` | `T1` + `T2` (NSS) | uid eager, имя lazy | имя; при провале NSS — числовой uid | REQ-META-006 | MUST |"
+    ],
+    "implementation_evidence": [
+      "crates/hics-fm-qt/src/properties.rs::lookup_field executes getent; Owner::resolve fallback",
+      "qml/Hics/Files/PropertiesDialog.qml Owner row"
+    ],
+    "verification_evidence": [
+      "core meta::tests::an_unresolvable_owner_falls_back_to_the_number",
+      "application.cpp HICS_FM_SMOKE_PROPERTIES owner assertion"
+    ],
+    "missing_assertions": [
+      "Отдельные uid/gid поля/eager ids",
+      "getpwuid_r/getgrgid_r или эквивалентный bounded NSS worker, hang/cancel/late-result test",
+      "Неизвестный реальный uid/gid в UI"
+    ]
+  },
+  {
+    "id": "REQ-META-007",
+    "recommended_status": "partial",
+    "reason": "Имя gid/группы и numeric fallback подключены к Properties; требуемый eager-id/lazy-name pipeline и NSS API не реализованы полностью: используется getent subprocess без timeout.",
+    "normative_evidence": [
+      "docs/spec/08-metadata.md:120: | Группа (gid → имя) | `statx` `STATX_GID` + NSS `getgrgid_r` | `T1` + `T2` | uid eager, имя lazy | имя; при провале — числовой gid | REQ-META-007 | MUST |"
+    ],
+    "implementation_evidence": [
+      "crates/hics-fm-qt/src/properties.rs::lookup_field executes getent; Owner::resolve fallback",
+      "qml/Hics/Files/PropertiesDialog.qml Owner row"
+    ],
+    "verification_evidence": [
+      "core meta::tests::an_unresolvable_owner_falls_back_to_the_number",
+      "application.cpp HICS_FM_SMOKE_PROPERTIES owner assertion"
+    ],
+    "missing_assertions": [
+      "Отдельные uid/gid поля/eager ids",
+      "getpwuid_r/getgrgid_r или эквивалентный bounded NSS worker, hang/cancel/late-result test",
+      "Неизвестный реальный uid/gid в UI"
+    ]
+  },
+  {
+    "id": "REQ-META-009",
+    "recommended_status": "partial",
+    "reason": "mtime читается и отображается, сортировка Modified доступна; нормативный формат §13.2 и default sort semantics не доказаны (по умолчанию используется имя).",
+    "normative_evidence": [
+      "docs/spec/08-metadata.md:122: | mtime | `statx` `STATX_MTIME` | `T1` | eager | дата по §13.2; ключ сортировки по умолчанию | REQ-META-009 | MUST |"
+    ],
+    "implementation_evidence": [
+      "crates/hics-fm-qt/src/row.rs modified seconds",
+      "qml/Hics/Files/FileDelegate.qml date; PropertiesDialog Modified",
+      "core sort.rs and Qt sortBy"
+    ],
+    "verification_evidence": [
+      "sort metadata_sort_tests preserve total order",
+      "application.cpp HICS_FM_SMOKE_PROPERTIES modified assertion"
+    ],
+    "missing_assertions": [
+      "Времена epoch0/до1970/наносекунды и локальный timezone",
+      "Полный §13.2 date layout; согласовать «ключ сортировки по умолчанию» с текущим Name"
+    ]
+  },
+  {
+    "id": "REQ-META-010",
+    "recommended_status": "met",
+    "reason": "ctime загружается по запросу Properties, подписан Changed и не смешивается с mtime.",
+    "normative_evidence": [
+      "docs/spec/08-metadata.md:123: | ctime | `statx` `STATX_CTIME` | `T1` | lazy | свойства, «изменён» | REQ-META-010 | SHOULD |"
+    ],
+    "implementation_evidence": [
+      "crates/hics-fm-qt/src/properties.rs inspect stat NoFollow",
+      "qml/Hics/Files/PropertiesDialog.qml Changed"
+    ],
+    "verification_evidence": [
+      "core meta date tests",
+      "application.cpp HICS_FM_SMOKE_PROPERTIES has separate modified/changed assertions"
+    ],
+    "missing_assertions": []
+  },
+  {
+    "id": "REQ-META-011",
+    "recommended_status": "met",
+    "reason": "btime берётся только при STATX_BTIME; отсутствующее значение скрывает Created row.",
+    "normative_evidence": [
+      "docs/spec/08-metadata.md:124: | btime | `statx` `STATX_BTIME` (если бит в `stx_mask`) | `T1` | lazy | «Создан»; если бита нет — строка скрыта, не «—» | REQ-META-011 | SHOULD |"
+    ],
+    "implementation_evidence": [
+      "crates/hics-fm-backend-local/src/sys/native.rs optional_stamp",
+      "crates/hics-fm-qt/src/properties.rs created string",
+      "qml/Hics/Files/PropertiesDialog.qml Created.visible requires created.length"
+    ],
+    "verification_evidence": [
+      "metadata.rs::an_absent_btime_is_absent_not_zero",
+      "core meta tests distinguish None and epoch",
+      "application.cpp HICS_FM_SMOKE_PROPERTIES separate created assertions"
+    ],
+    "missing_assertions": []
+  },
+  {
+    "id": "REQ-META-013",
+    "recommended_status": "partial",
+    "reason": "nlink и бейдж подключены к list-row, но Properties не содержит числа ссылок, требуемого этим же пунктом.",
+    "normative_evidence": [
+      "docs/spec/08-metadata.md:126: | nlink | `statx` `STATX_NLINK` | `T1` | eager | в свойствах; бейдж «ссылка» при `nlink > 1` | REQ-META-013 | SHOULD |"
+    ],
+    "implementation_evidence": [
+      "crates/hics-fm-backend-local/src/lib.rs entry.nlink",
+      "crates/hics-fm-qt/src/row.rs link_badge",
+      "qml/Hics/Files/FileDelegate.qml links text; PropertiesDialog lacks nlink field"
+    ],
+    "verification_evidence": [
+      "core link_badge tests and backend hardlink shared-inode tests"
+    ],
+    "missing_assertions": [
+      "Properties nlink row",
+      "Реальный hardlink GUI badge и число ссылок после refresh"
+    ]
+  },
+  {
+    "id": "REQ-META-014",
+    "recommended_status": "partial",
+    "reason": "Device identity хранится в backend/операционных keys, однако группировка отображения по устройствам не подключена.",
+    "normative_evidence": [
+      "docs/spec/08-metadata.md:127: | dev (major:minor) | `statx` `stx_dev_major`/`stx_dev_minor` | `T1` | eager | не показываем; ключ группировки по устройствам | REQ-META-014 | MUST |"
+    ],
+    "implementation_evidence": [
+      "crates/hics-fm-vfs/src/metadata.rs LocalIdentity fields",
+      "core SizeTally dedup device+inode",
+      "backend sys/native.rs device major/minor"
+    ],
+    "verification_evidence": [
+      "metadata a_tree_size_counts_each_inode_once",
+      "native decode tests"
+    ],
+    "missing_assertions": [
+      "Пользовательский device grouping либо явно доказанный общий grouping consumer; наличие dev в DTO недостаточно"
+    ]
+  },
+  {
+    "id": "REQ-META-015",
+    "recommended_status": "met",
+    "reason": "Для device node вычисляется major:minor и Properties показывает отдельную строку Device; обычные файлы её скрывают.",
+    "normative_evidence": [
+      "docs/spec/08-metadata.md:128: | rdev | `statx` `stx_rdev_major`/`stx_rdev_minor` | `T1` | lazy | для устройств: «блочное 8:1» | REQ-META-015 | MAY |"
+    ],
+    "implementation_evidence": [
+      "crates/hics-fm-core/src/meta.rs device_number",
+      "crates/hics-fm-qt/src/properties.rs device",
+      "qml/Hics/Files/PropertiesDialog.qml Device.visible"
+    ],
+    "verification_evidence": [
+      "core meta::device_tests::only_devices_report_a_device_number; a_real_device_node_has_a_pair",
+      "PropertiesDialog directly consumes result"
+    ],
+    "missing_assertions": []
+  },
+  {
+    "id": "REQ-META-016",
+    "recommended_status": "met",
+    "reason": "Properties показывает полученный stx_blksize как Block size, скрывая отсутствующее значение.",
+    "normative_evidence": [
+      "docs/spec/08-metadata.md:129: | Блочность (`stx_blksize`) | `statx` `stx_blksize` | `T1` | lazy | свойства, «оптимальный I/O» | REQ-META-016 | MAY |"
+    ],
+    "implementation_evidence": [
+      "crates/hics-fm-backend-local/src/sys/native.rs blksize",
+      "crates/hics-fm-qt/src/properties.rs io_block_size",
+      "qml/Hics/Files/PropertiesDialog.qml Block size"
+    ],
+    "verification_evidence": [
+      "core meta.rs::a_zero_block_size_is_absent and block_size_text assertions",
+      "backend metadata tests obtain native metadata; Properties user entrypoint Alt+Enter is wired"
+    ],
+    "missing_assertions": []
+  },
+  {
+    "id": "REQ-META-025",
+    "recommended_status": "partial",
+    "reason": "Name MIME-cache и list type wired; Properties показывает только общий kind, не уточнённый MIME.",
+    "normative_evidence": [
+      "docs/spec/08-metadata.md:138: | MIME-тип (по имени) | `mime.cache`: glob/reverse-suffix | µs, без syscall (ниже `T1`) | eager | иконка + тип в свойствах | REQ-META-025 | MUST |"
+    ],
+    "implementation_evidence": [
+      "crates/hics-fm-core/src/mime.rs MimeCache::lookup/mime_by_name",
+      "crates/hics-fm-qt/src/row.rs MIME role",
+      "FileDelegate type; PropertiesDialog Type = folder/file/link/special"
+    ],
+    "verification_evidence": [
+      "mime::tests::the_system_cache_identifies_common_suffixes",
+      "Qt shim exposes mime role"
+    ],
+    "missing_assertions": [
+      "MIME field в Properties",
+      "Weighted globs/search-order conformance + no-per-row syscall acceptance"
+    ]
+  },
+  {
+    "id": "REQ-META-026",
+    "recommended_status": "partial",
+    "reason": "Content magic engine и 8KiB bound существуют, но вызываются eager из make_row, в том числе синхронно при UI filter projection; safe lazy request с cancellation отсутствует.",
+    "normative_evidence": [
+      "docs/spec/08-metadata.md:139: | MIME-тип (по содержимому) | `mime.cache` magic: `open`+`read` 8 КиБ | `T2` | lazy (только для файлов без расширения или по «Определить тип») | уточнённый тип | REQ-META-026 | SHOULD |"
+    ],
+    "implementation_evidence": [
+      "crates/hics-fm-core/src/mime.rs::resolve_path uses File::open/read",
+      "crates/hics-fm-qt/src/row.rs::make_row fallback mime_for_path",
+      "crates/hics-fm-qt/src/model.rs::apply_filter/project visibility calls make_row on UI"
+    ],
+    "verification_evidence": [
+      "mime resolve/path tests cover PNG/gzip/name precedence and read bound; не проверяют GUI thread nor file→FIFO race"
+    ],
+    "missing_assertions": [
+      "Загруженный extensionless regular file заменить FIFO, скрыть/вернуть фильтром: UI должен оставаться отзывчив",
+      "Content sniff по pinned regular fd, bounded cancellable worker; явное «Определить тип»",
+      "Проверка роли после позднего ответа/смены поколения"
+    ]
+  },
+  {
+    "id": "REQ-META-027",
+    "recommended_status": "partial",
+    "reason": "MIME→Material Symbol работает, но freedesktop icon-naming/theme lookup по нормативу заменён фиксированной таблицей.",
+    "normative_evidence": [
+      "docs/spec/08-metadata.md:140: | Иконка | MIME → `icon-naming` → тема | `T0` из кэша | eager | иконка в делегате | REQ-META-027 | MUST |"
+    ],
+    "implementation_evidence": [
+      "crates/hics-fm-core/src/mime_icon.rs::symbol_for",
+      "crates/hics-fm-qt/src/row.rs icon",
+      "FileDelegate MaterialIcon"
+    ],
+    "verification_evidence": [
+      "mime_icon unit table tests",
+      "scripts/check-symbols.py validates shipped glyph names"
+    ],
+    "missing_assertions": [
+      "Согласовать норматив с утверждённым HICS Material Symbols или реализовать icon-theme resolution",
+      "Пользовательское изменение темы/unknown MIME fallback GUI acceptance"
+    ]
+  },
+  {
+    "id": "REQ-META-028",
+    "recommended_status": "met",
+    "reason": "По запросу Properties показывается nlink-2 lower bound с +; точный async counter backend тоже есть, но UI его не обещает.",
+    "normative_evidence": [
+      "docs/spec/08-metadata.md:141: | Число элементов папки | подсчёт из `d_type`/`nlink - 2` | `T1`…`T3` | lazy/async | «12 элементов»; при неточности — `12+` | REQ-META-028 | SHOULD |"
+    ],
+    "implementation_evidence": [
+      "crates/hics-fm-qt/src/properties.rs EntryCount::from_nlink",
+      "qml/Hics/Files/PropertiesDialog.qml Items",
+      "backend LocalBackend::count_entries"
+    ],
+    "verification_evidence": [
+      "properties::count_wiring_tests::a_directory_reports_a_count_from_its_link_count",
+      "metadata::counting_entries_is_exact_and_the_heuristic_is_a_bound"
+    ],
+    "missing_assertions": []
+  },
+  {
+    "id": "REQ-META-029",
+    "recommended_status": "partial",
+    "reason": "Обход и дедупликация реализованы в backend, но нет пользовательской кнопки/запроса размера каталога и состояния «считается»/cancel в Properties.",
+    "normative_evidence": [
+      "docs/spec/08-metadata.md:142: | Размер папки | рекурсивный обход `st_blocks` с дедупом по `(dev,ino)` | `T3` | только по запросу, отменяемо | «12,4 МиБ» + индикатор «считается» | REQ-META-029 | SHOULD |"
+    ],
+    "implementation_evidence": [
+      "crates/hics-fm-backend-local/src/lib.rs::directory_size cancellation and SizeTally",
+      "core meta.rs SizeTally",
+      "PropertiesModel has no directory_size call; size is own inode size"
+    ],
+    "verification_evidence": [
+      "metadata::a_tree_size_counts_each_inode_once",
+      "meta::tally_tests::allocated_and_logical_are_tracked_separately"
+    ],
+    "missing_assertions": [
+      "Доступный мышью/клавиатурой Compute folder size",
+      "Progress+cancel+late-result+budget and per-inode dedup on real trees",
+      "Уникальное allocated total отдельно от logical total в UI"
+    ]
+  },
+  {
+    "id": "REQ-META-030",
+    "recommended_status": "partial",
+    "reason": "Обход и дедупликация реализованы в backend, но нет пользовательской кнопки/запроса размера каталога и состояния «считается»/cancel в Properties.",
+    "normative_evidence": [
+      "docs/spec/08-metadata.md:143: | Занятое место с учётом hardlink | агрегация `(dev,ino)` → `st_blocks` один раз | `T3` | по запросу | «занято 3,1 ГиБ (уникально)» | REQ-META-030 | SHOULD |"
+    ],
+    "implementation_evidence": [
+      "crates/hics-fm-backend-local/src/lib.rs::directory_size cancellation and SizeTally",
+      "core meta.rs SizeTally",
+      "PropertiesModel has no directory_size call; size is own inode size"
+    ],
+    "verification_evidence": [
+      "metadata::a_tree_size_counts_each_inode_once",
+      "meta::tally_tests::allocated_and_logical_are_tracked_separately"
+    ],
+    "missing_assertions": [
+      "Доступный мышью/клавиатурой Compute folder size",
+      "Progress+cancel+late-result+budget and per-inode dedup on real trees",
+      "Уникальное allocated total отдельно от logical total в UI"
+    ]
+  },
+  {
+    "id": "REQ-META-031",
+    "recommended_status": "met",
+    "reason": "EntryMeta — Copy value DTO, без PathBuf/std::fs::Metadata/fd; требование именно к структуре выполняется.",
+    "normative_evidence": [
+      "docs/spec/08-metadata.md:220: | REQ-META-031 | `EntryMeta` MUST NOT содержать `std::fs::Metadata`, `PathBuf` или файловых дескрипторов. | MUST | `grep` по `hics-fm-core/src/meta.rs`; CI-линт на запрещённые типы |"
+    ],
+    "implementation_evidence": [
+      "crates/hics-fm-core/src/entry_meta.rs::EntryMeta fields only scalars/options/timestamps"
+    ],
+    "verification_evidence": [
+      "entry_meta::meta_tests::the_type_owns_nothing",
+      "/tmp/hics-next-confirm-tests.log: existing test PASS"
+    ],
+    "missing_assertions": []
+  },
+  {
+    "id": "REQ-META-032",
+    "recommended_status": "met",
+    "reason": "MetaHave.BTIME и BTIME_PRESENT отделяют unfetched от known absent; прочие optional timestamps имеют fetched bits.",
+    "normative_evidence": [
+      "docs/spec/08-metadata.md:221: | REQ-META-032 | Любое поле с `MetaTier::T2`/`T3` MUST иметь признак «не загружено» отдельно от «значение отсутствует» (`Option`/`MetaHave`). | MUST | unit-тест: `btime=None` при отсутствии `STATX_BTIME` и `mtime=0` — различимы |"
+    ],
+    "implementation_evidence": [
+      "crates/hics-fm-core/src/entry_meta.rs MetaHave getters/builders"
+    ],
+    "verification_evidence": [
+      "entry_meta::meta_tests::an_absent_birth_time_differs_from_an_unfetched_one",
+      "/tmp/hics-next-confirm-tests.log"
+    ],
+    "missing_assertions": []
+  },
+  {
+    "id": "REQ-META-033",
+    "recommended_status": "met",
+    "reason": "EntryMeta.merge добавляет лишь поля, которые присутствуют у later, сохраняя ранее загруженные остальные.",
+    "normative_evidence": [
+      "docs/spec/08-metadata.md:222: | REQ-META-033 | Заполнение `EntryMeta` MUST быть идемпотентным: повторный `statx` не сбрасывает уже загруженные `T2`-поля. | MUST | property-тест на merge |"
+    ],
+    "implementation_evidence": [
+      "crates/hics-fm-core/src/entry_meta.rs::merge"
+    ],
+    "verification_evidence": [
+      "entry_meta::meta_tests::merging_does_not_reset_already_loaded_fields; an_empty_merge_changes_nothing",
+      "/tmp/hics-next-confirm-tests.log"
+    ],
+    "missing_assertions": []
+  },
+  {
+    "id": "REQ-META-034",
+    "recommended_status": "met",
+    "reason": "Поля private, builders/merge поддерживают flags, consistent проверяет инвариант; внешнее создание рассинхрона закрыто.",
+    "normative_evidence": [
+      "docs/spec/08-metadata.md:223: | REQ-META-034 | `MetaHave` MUST быть согласован с `Option`-полями; рассинхрон — дефект. | MUST | `debug_assert!` в конструкторе + тест |"
+    ],
+    "implementation_evidence": [
+      "crates/hics-fm-core/src/entry_meta.rs::consistent + builders + merge"
+    ],
+    "verification_evidence": [
+      "entry_meta::meta_tests::the_flags_stay_consistent_with_the_values",
+      "/tmp/hics-next-confirm-tests.log"
+    ],
+    "missing_assertions": []
+  },
+  {
+    "id": "REQ-META-035",
+    "recommended_status": "met",
+    "reason": "Размер EntryMeta ограничен тестом 192 bytes, без внешних allocation внутри структуры.",
+    "normative_evidence": [
+      "docs/spec/08-metadata.md:224: | REQ-META-035 | Размер структуры `EntryMeta` SHOULD быть ≤ 192 байт. | SHOULD | `std::mem::size_of` в тесте, порог в CI |"
+    ],
+    "implementation_evidence": [
+      "crates/hics-fm-core/src/entry_meta.rs struct layout"
+    ],
+    "verification_evidence": [
+      "entry_meta::meta_tests::the_structure_fits_the_size_budget",
+      "/tmp/hics-next-confirm-tests.log"
+    ],
+    "missing_assertions": []
+  },
+  {
+    "id": "REQ-META-037",
+    "recommended_status": "met",
+    "reason": "Directory metadata/stat-all используют NoFollow; link metadata описывает сам симлинк, не цель.",
+    "normative_evidence": [
+      "docs/spec/08-metadata.md:341: | REQ-META-037 | `AT_SYMLINK_NOFOLLOW` MUST использоваться для всех записей каталога. | MUST | тест на симлинке: размер = длина цели, тип = `LNK` |"
+    ],
+    "implementation_evidence": [
+      "crates/hics-fm-backend-local/src/sys/native.rs stat/listing metadata_at",
+      "crates/hics-fm-backend-local/src/metadata.rs Follow",
+      "Properties inspect NoFollow"
+    ],
+    "verification_evidence": [
+      "metadata::metadata_preserves_names_and_link_policy checks symlink kind/own length",
+      "raw-name metadata integration tests"
+    ],
+    "missing_assertions": []
+  },
+  {
+    "id": "REQ-META-038",
+    "recommended_status": "partial",
+    "reason": "Большинство полей корректно завязаны на stx_mask, но mode Some при одном STATX_TYPE позволяет Properties выдать выдуманные permissions0000 при отсутствующем STATX_MODE.",
+    "normative_evidence": [
+      "docs/spec/08-metadata.md:342: | REQ-META-038 | Результат `statx` MUST проверяться по `stx_mask`, а не по «нулевому значению» поля. | MUST | тест на tmpfs: `btime` отсутствует, `stx_btime.tv_sec == 0` |"
+    ],
+    "implementation_evidence": [
+      "crates/hics-fm-backend-local/src/sys/native.rs::decode_metadata mode expression checks TYPE|MODE",
+      "PropertiesModel formats all Some(mode) as permissions"
+    ],
+    "verification_evidence": [
+      "sys::native::tests::metadata_respects_returned_masks_not_requested_fields currently asserts Some(S_IFREG) for TYPE-only; это не проверяет downstream permissions",
+      "mask_tests::the_mask_decides_never_the_value covers timestamps"
+    ],
+    "missing_assertions": [
+      "TYPE-only fixture → kind File, но permissions unavailable, не ---------",
+      "Отделить availability type и permissions на интерфейсе metadata"
+    ]
+  },
+  {
+    "id": "REQ-META-042",
+    "recommended_status": "partial",
+    "reason": "Fresh FORCE_SYNC identity guards есть в части regular rename/delete/copy путей; универсальный контракт нарушает legacy move_tree с is_dir-only перед remove_dir_all.",
+    "normative_evidence": [
+      "docs/spec/08-metadata.md:416: | REQ-META-042 | Перед деструктивной операцией над существующим файлом MUST выполняться `statx` с `FORCE_SYNC` для проверки «не изменился ли объект». | MUST | тест: изменить файл в обход приложения, попытаться перезаписать — конфликт обнаружен |"
+    ],
+    "implementation_evidence": [
+      "crates/hics-fm-backend-local/src/sys/native.rs StatSync::Refresh→AT_STATX_FORCE_SYNC",
+      "rename.rs NoReplaceChecked",
+      "crates/hics-fm-qt/src/model.rs guarded_remove_source",
+      "crates/hics-fm-qt/src/move_tree.rs std::fs removal path"
+    ],
+    "verification_evidence": [
+      "backend rename guarded-source tests",
+      "move_entry removal replacement tests",
+      "Нет теста directory replacement GUI fallback"
+    ],
+    "missing_assertions": [
+      "Для КАЖДОЙ destructive операции fresh identity proof непосредственно перед мутацией",
+      "Directory swap/new-child race и родительский symlink swap в tree move",
+      "GUI confirmation stale selection/identity cases"
+    ]
+  },
+  {
+    "id": "REQ-META-110",
+    "recommended_status": "partial",
+    "reason": "List-size tooltip и Properties показывают bytes; Columns/Gallery/Tree не имеют равнозначного size-tooltip во всех режимах.",
+    "normative_evidence": [
+      "docs/spec/08-metadata.md:1581: | REQ-META-110 | Точные байты MUST быть доступны в подсказке при любом режиме единиц. | SHOULD | UI-тест |"
+    ],
+    "implementation_evidence": [
+      "qml/Hics/Files/FileDelegate.qml size ToolTip",
+      "qml/Hics/Files/PropertiesDialog.qml Size exactBytes",
+      "Gallery metadata Format.dataSize only"
+    ],
+    "verification_evidence": [
+      "application.cpp HICS_FM_SMOKE_SPARSE checks values, not all hover surfaces",
+      "format.cpp exactBytes is used in Properties"
+    ],
+    "missing_assertions": [
+      "Все режимы единиц + scale/locale: mouse hover exact bytes",
+      "Значения >2^53 не округляются через QML Number до exactBytes"
+    ]
+  },
+  {
+    "id": "REQ-SEARCH-001",
+    "recommended_status": "met",
+    "reason": "Режим явен и приходит из видимого FilterBar modeBox; звёздочка в Plain не autodetect glob.",
+    "normative_evidence": [
+      "docs/spec/09-search-and-index.md:265: | REQ-SEARCH-001 | `MatchMode` MUST быть явным полем, MUST NOT определяться автоматически по наличию `*`, `?`, `[` во вводе. | MUST | unit-тест: запрос `*.txt` в режиме `Plain` ищет файл с буквальным именем `*.txt` |"
+    ],
+    "implementation_evidence": [
+      "crates/hics-fm-core/src/filter.rs MatchMode/DirFilter",
+      "qml/Hics/Files/FilterBar.qml::apply calls setFilter(text, modeIndex, case)",
+      "model.rs set_filter"
+    ],
+    "verification_evidence": [
+      "filter::tests::a_star_is_literal_in_plain_mode",
+      "application.cpp HICS_FM_SMOKE_FILTER uses visible UI mode"
+    ],
+    "missing_assertions": []
+  },
+  {
+    "id": "REQ-SEARCH-002",
+    "recommended_status": "met",
+    "reason": "Парсер возвращает byte Span ошибки; неверная единица имеет точный диапазон входа.",
+    "normative_evidence": [
+      "docs/spec/09-search-and-index.md:266: | REQ-SEARCH-002 | Парсер MUST возвращать ошибку с байтовым диапазоном, пригодным для подсветки. | MUST | тест: `span` указывает на `>` в `size:>10QQ` |"
+    ],
+    "implementation_evidence": [
+      "crates/hics-fm-core/src/query.rs ParseError/Span",
+      "FilterError/query error feeds Qt filterError"
+    ],
+    "verification_evidence": [
+      "query::tests::a_bad_size_reports_the_span_of_the_value; unclosed quote/parenthesis tests",
+      "/tmp/hics-next-confirm-tests.log"
+    ],
+    "missing_assertions": []
+  },
+  {
+    "id": "REQ-SEARCH-004",
+    "recommended_status": "met",
+    "reason": "Unknown field сохраняется буквальным термом и реально сопоставляется фильтром.",
+    "normative_evidence": [
+      "docs/spec/09-search-and-index.md:268: | REQ-SEARCH-004 | Неизвестное поле MUST трактоваться как обычный терм, а не как ошибка. | MUST | unit-тест `foo:bar` |"
+    ],
+    "implementation_evidence": [
+      "crates/hics-fm-core/src/query.rs parse_atom_inner",
+      "core filter query matching",
+      "model.rs set_filter ← FilterBar"
+    ],
+    "verification_evidence": [
+      "query::tests::an_unknown_field_is_a_plain_term",
+      "filter::query_integration_tests::an_unknown_field_matches_the_literal_text",
+      "/tmp/hics-next-confirm-tests.log"
+    ],
+    "missing_assertions": []
+  },
+  {
+    "id": "REQ-SEARCH-005",
+    "recommended_status": "met",
+    "reason": "Отрицание хранится для одного терма и применяется в query matcher, не как глобальный inverse.",
+    "normative_evidence": [
+      "docs/spec/09-search-and-index.md:269: | REQ-SEARCH-005 | Отрицание (`-`) MUST применяться к терму, а не ко всему запросу, если нет скобок. | MUST | тест: `отчёт -черновик` |"
+    ],
+    "implementation_evidence": [
+      "crates/hics-fm-core/src/query.rs push_term/negation",
+      "core filter.rs query integration",
+      "FilterBar → model.filter"
+    ],
+    "verification_evidence": [
+      "query::tests::negation_applies_to_one_term",
+      "filter::query_integration_tests::a_negated_term_excludes_only_its_own_matches",
+      "/tmp/hics-next-confirm-tests.log"
+    ],
+    "missing_assertions": []
+  },
+  {
+    "id": "REQ-SEARCH-006",
+    "recommended_status": "partial",
+    "reason": "DEFAULT_LIMIT=10000 есть в AST, но filter pipeline не применяет Query.limit и не имеет явного пользовательского расширения результатов.",
+    "normative_evidence": [
+      "docs/spec/09-search-and-index.md:270: | REQ-SEARCH-006 | `limit` по умолчанию MUST быть 10 000; превышение — только явным действием пользователя. | SHOULD | unit-тест |"
+    ],
+    "implementation_evidence": [
+      "crates/hics-fm-core/src/query.rs DEFAULT_LIMIT/Query.limit",
+      "crates/hics-fm-core/src/filter.rs apply/refine do not enforce limit",
+      "FilterBar has no increase-limit action"
+    ],
+    "verification_evidence": [
+      "query::tests::an_empty_query_is_valid_and_empty checks only AST default, not result count"
+    ],
+    "missing_assertions": [
+      "10001+ реальных результатов ограничиваются10000",
+      "Явное Show more user action с новым bounded budget",
+      "Отличать directory-filter semantics от recursive-search limit в нормативе"
+    ]
+  },
+  {
+    "id": "REQ-SEARCH-008",
+    "recommended_status": "partial",
+    "reason": "Pure DirFilter без I/O, но реальный Qt projection вызывает make_row, который читает content MIME для extensionless файлов на UI thread.",
+    "normative_evidence": [
+      "docs/spec/09-search-and-index.md:369: | REQ-SEARCH-008 | Фильтр MUST работать только по загруженным записям и MUST NOT выполнять I/O. | MUST | `strace`: фильтрация не делает `openat`/`statx` |"
+    ],
+    "implementation_evidence": [
+      "crates/hics-fm-qt/src/model.rs::apply_filter + visibility insertions make_row",
+      "crates/hics-fm-qt/src/row.rs::make_row→mime_for_path",
+      "core/mime.rs::resolve_path File::open/read"
+    ],
+    "verification_evidence": [
+      "filter pure slice tests не покрывают Qt caller",
+      "application.cpp HICS_FM_SMOKE_FILTER не проверяет syscalls/thread blocking"
+    ],
+    "missing_assertions": [
+      "strace/filter reinsertion extensionless file: никаких openat/statx",
+      "Замена cached regular extensionless на FIFO перед filter reinsertion не блокирует event loop",
+      "Перенести enrichment из row rendering в bounded immutable metadata cache"
+    ]
+  },
+  {
+    "id": "REQ-SEARCH-009",
+    "recommended_status": "met",
+    "reason": "Pure matcher возвращает позиции в исходном display order; Qt строит projection по этому порядку, не вызывает повторный sort для сужения.",
+    "normative_evidence": [
+      "docs/spec/09-search-and-index.md:370: | REQ-SEARCH-009 | При сужении запроса порядок отображения MUST сохраняться (без повторной сортировки). | MUST | тест: сортировка по размеру + префиксный набор — порядок стабилен |"
+    ],
+    "implementation_evidence": [
+      "crates/hics-fm-core/src/filter.rs::apply/refine",
+      "crates/hics-fm-qt/src/model.rs::apply_filter maps kept positions to rows"
+    ],
+    "verification_evidence": [
+      "filter::tests::filtering_preserves_the_display_order; refining_narrows_without_rescanning_everything",
+      "filter::range_tests::size_and_name_terms_apply_together"
+    ],
+    "missing_assertions": []
+  },
+  {
+    "id": "REQ-SEARCH-012",
+    "recommended_status": "partial",
+    "reason": "Type-ahead использует ICU casefold, но основной DirFilter всё ещё upper→lower: это не полный Unicode casefold и даёт ложное равенство dotlessı/I.",
+    "normative_evidence": [
+      "docs/spec/09-search-and-index.md:373: | REQ-SEARCH-012 | Регистронезависимость MUST использовать Unicode case-folding, а не ASCII-понижение. | MUST | тест: `ЁЖ` находится по `ёж` |"
+    ],
+    "implementation_evidence": [
+      "crates/hics-fm-qt/cpp/search_text.cpp ICU u_strFoldCase",
+      "crates/hics-fm-qt/src/type_ahead.rs uses adapter",
+      "core/filter.rs Pattern::matches uses to_uppercase().to_lowercase()"
+    ],
+    "verification_evidence": [
+      "search_text adapter tests cover dotted-I/sigma/ligatures/Cyrillic",
+      "filter::tests::plain_matching_folds_unicode_case tests Cyrillic/ß only; не доказывает full casefold"
+    ],
+    "missing_assertions": [
+      "Одинаковый Unicode normalization/casefold для filter/type-ahead/index",
+      "Dotlessı vs I, dottedİ vs i+combiningdot, Greek sigma, Unicode CaseFolding conformance",
+      "Полная GUI filter acceptance для Unicode"
+    ]
+  }
+]
