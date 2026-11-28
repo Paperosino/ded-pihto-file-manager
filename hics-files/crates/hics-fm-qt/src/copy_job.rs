@@ -504,7 +504,6 @@ fn parse_request(sources: &str, target: &str) -> Result<(Vec<Source>, Uri), Stri
     }
     Ok((uris, target))
 }
-#[derive(Default)]
 struct Report {
     phase: u8,
     total: usize,
@@ -524,8 +523,44 @@ struct Report {
     rows: Vec<Value>,
     required_bytes: Option<u128>,
     available_bytes: Option<u128>,
-    space_warning: String,
+    /// Which warning the interface shows: "short", "unknown", "unreadable" or empty
+    /// (REQ-OPS-948). A kind rather than text, so the message is translated in one place.
+    space_warning_kind: String,
+    /// The mode this copy will run in: "safe" or "direct" (REQ-OPS-955).
+    ///
+    /// It starts at "safe" because staging is what the product does unless the measurement
+    /// says otherwise: an empty value would read as "unknown" for every copy that never
+    /// reached the space check.
+    copy_safety: String,
 }
+impl Default for Report {
+    fn default() -> Self {
+        Self {
+            phase: 0,
+            total: 0,
+            processed: 0,
+            checked_sources: 0,
+            copied: 0,
+            failed: 0,
+            warnings: 0,
+            bytes: 0,
+            current: String::new(),
+            current_is_tree: false,
+            changed: false,
+            transfer: CopyProgressSnapshot::default(),
+            estimate: Estimate::default(),
+            pause: PauseStatus::Running,
+            error: String::new(),
+            rows: Vec::new(),
+            required_bytes: None,
+            available_bytes: None,
+            space_warning_kind: String::new(),
+            // Staging is what the product does unless the measurement says otherwise.
+            copy_safety: "safe".to_string(),
+        }
+    }
+}
+
 impl Report {
     fn failure(error: String) -> Self {
         Self { phase: 5, error, ..Self::default() }
@@ -534,7 +569,7 @@ impl Report {
         self.snapshot_value(rows).to_string()
     }
     fn snapshot_value(&self, rows: bool) -> Value {
-        json!({"currentIsTree":self.current_is_tree,"checkedSources":self.checked_sources,"pauseStatus":match self.pause { PauseStatus::Running=>"running",PauseStatus::Requested=>"requested",PauseStatus::Paused=>"paused" },"currentSpeedBps":self.estimate.speed_bps,"currentEtaSeconds":self.estimate.eta_seconds,"currentStalled":self.estimate.stalled,"currentBytes":self.transfer.logical_bytes.to_string(),"currentTotalBytes":self.transfer.total_bytes.map(|n|n.to_string()),"currentStage":match self.transfer.stage { CopyStage::Preparing=>"preparing",CopyStage::Data=>"data",CopyStage::Finalizing=>"finalizing" },"requiredBytes":self.required_bytes.map(|n|n.to_string()),"availableBytes":self.available_bytes.map(|n|n.to_string()),"spaceWarning":self.space_warning,"phase":self.phase,"total":self.total,"processed":self.processed,"copied":self.copied,"failed":self.failed,"warnings":self.warnings,"bytes":self.bytes.to_string(),"current":self.current,"error":self.error,"rows":if rows { self.rows.iter().take(200).map(|row| json!({"name":row["name"],"status":row["status"],"detail":row["detail"].as_str().unwrap_or_default().chars().take(512).collect::<String>()})).collect::<Vec<_>>() } else { Vec::new() },"truncated":self.processed>200})
+        json!({"currentIsTree":self.current_is_tree,"checkedSources":self.checked_sources,"pauseStatus":match self.pause { PauseStatus::Running=>"running",PauseStatus::Requested=>"requested",PauseStatus::Paused=>"paused" },"currentSpeedBps":self.estimate.speed_bps,"currentEtaSeconds":self.estimate.eta_seconds,"currentStalled":self.estimate.stalled,"currentBytes":self.transfer.logical_bytes.to_string(),"currentTotalBytes":self.transfer.total_bytes.map(|n|n.to_string()),"currentStage":match self.transfer.stage { CopyStage::Preparing=>"preparing",CopyStage::Data=>"data",CopyStage::Finalizing=>"finalizing" },"requiredBytes":self.required_bytes.map(|n|n.to_string()),"availableBytes":self.available_bytes.map(|n|n.to_string()),"spaceWarningKind":self.space_warning_kind,"copySafety":self.copy_safety,"phase":self.phase,"total":self.total,"processed":self.processed,"copied":self.copied,"failed":self.failed,"warnings":self.warnings,"bytes":self.bytes.to_string(),"current":self.current,"error":self.error,"rows":if rows { self.rows.iter().take(200).map(|row| json!({"name":row["name"],"status":row["status"],"detail":row["detail"].as_str().unwrap_or_default().chars().take(512).collect::<String>()})).collect::<Vec<_>>() } else { Vec::new() },"truncated":self.processed>200})
     }
     fn committed(
         &mut self,
@@ -841,10 +876,21 @@ async fn run_batch(
                     ),
                 space.allocation_unit,
             );
+            // REQ-OPS-948: the warning states the mode, the reason and the consequence
+            // before anything is copied. The text is built in QML from these numbers, because
+            // a message assembled here can only ever be in one language.
+            let mode = hics_fm_core::choose_mode(
+                report.required_bytes.unwrap_or(0),
+                Some(space.available_bytes),
+                space.total_bytes,
+            );
+            report.copy_safety = mode.report_name().to_string();
             match report.required_bytes {
-                Some(required) if required > space.available_bytes => report.space_warning = format!(
-                    "Места может не хватить. Оценка данных при полном копировании: {required} байт. Доступно пользователю: {} байт. Разреженные файлы и reflink могут занять меньше; квоты и метаданные могут повлиять на результат. Продолжить?", space.available_bytes),
-                None => report.space_warning = "Не удалось определить размеры всех файлов. Доступное место не гарантирует завершение копирования. Продолжить?".into(),
+                Some(required) if required > space.available_bytes => {
+                    report.space_warning_kind = "short".into();
+                    let _ = required;
+                },
+                None => report.space_warning_kind = "unknown".into(),
                 _ => {},
             }
         },
@@ -857,9 +903,10 @@ async fn run_batch(
             return report;
         },
         Err(error) => {
-            report.space_warning = format!(
-                "Не удалось проверить свободное место: {error}. Продолжить без этой проверки?"
-            )
+            // REQ-OPS-953: an unmeasured filesystem is reported, not assumed to be roomy.
+            report.space_warning_kind = "unreadable".into();
+            report.copy_safety = "direct".into();
+            let _ = &error;
         },
     }
     if preflight_step(&context, || async { Ok(()) }, &mut report, &mut last, progress)
@@ -869,7 +916,7 @@ async fn run_batch(
         report.phase = 4;
         return report;
     }
-    if !report.space_warning.is_empty() && !batch.allow_low_space {
+    if !report.space_warning_kind.is_empty() && !batch.allow_low_space {
         report.phase = 6;
         report.current.clear();
         return report;

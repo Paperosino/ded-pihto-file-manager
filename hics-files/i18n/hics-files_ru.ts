@@ -1,6 +1,124 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!DOCTYPE TS>
+<?xml version='1.0' encoding='utf-8'?>
 <TS version="2.1" language="ru_RU" sourcelanguage="en_US">
+    <context>
+        <name>ColumnsView</name>
+        <message>
+            <source>No preview is available for this type. Open the file to view it.</source>
+            <translation>Предпросмотр для этого типа недоступен. Откройте файл, чтобы посмотреть его.</translation>
+        </message>
+        <message>
+            <source>This text encoding is not supported by quick preview.</source>
+            <translation>Эта кодировка текста не поддерживается быстрым просмотром.</translation>
+        </message>
+        <message>
+            <source>The image is too large for quick preview.</source>
+            <translation>Изображение слишком велико для быстрого просмотра.</translation>
+        </message>
+        <message>
+            <source>The file changed while the preview was being prepared. Try again.</source>
+            <translation>Файл изменился во время подготовки просмотра. Повторите попытку.</translation>
+        </message>
+        <message>
+            <source>Quick preview supports regular files. Symbolic links and special files are not followed.</source>
+            <translation>Быстрый просмотр поддерживает обычные файлы. Символические ссылки и специальные файлы не открываются.</translation>
+        </message>
+        <message>
+            <source>Preparing the preview took too long. Try again.</source>
+            <translation>Превышено время подготовки просмотра. Повторите попытку.</translation>
+        </message>
+        <message>
+            <source>The preview helper is not installed or could not be started.</source>
+            <translation>Помощник просмотра не установлен или не запускается.</translation>
+        </message>
+        <message>
+            <source>The file could not be read for preview.</source>
+            <translation>Не удалось прочитать файл для просмотра.</translation>
+        </message>
+        <message>
+            <source>The image could not be decoded.</source>
+            <translation>Не удалось декодировать изображение.</translation>
+        </message>
+        <message>
+            <source>The preview could not be prepared.</source>
+            <translation>Не удалось подготовить просмотр.</translation>
+        </message>
+        <message>
+            <source>The folder's selection cannot be cached. Clear or reduce it before opening another folder.</source>
+            <translation>Не удалось сохранить выделение папки в кэше. Снимите или уменьшите выделение перед открытием другой папки.</translation>
+        </message>
+        <message>
+            <source>All cached folders are in use. Finish an operation or narrow the window before opening another folder.</source>
+            <translation>Все папки в кэше используются. Завершите операцию или сузьте окно перед открытием следующей папки.</translation>
+        </message>
+        <message>
+            <source>Could not create a directory column.</source>
+            <translation>Не удалось создать колонку каталога.</translation>
+        </message>
+        <message>
+            <source>Choose an absolute local folder.</source>
+            <translation>Выберите абсолютный путь к локальной папке.</translation>
+        </message>
+        <message>
+            <source>The maximum depth is 64 columns. Open this folder as a new starting point to continue.</source>
+            <translation>Достигнут предел в 64 колонки. Откройте эту папку как начальную, чтобы продолжить.</translation>
+        </message>
+        <message>
+            <source>Hide preview</source>
+            <translation>Скрыть предпросмотр</translation>
+        </message>
+        <message>
+            <source>Show preview</source>
+            <translation>Показать предпросмотр</translation>
+        </message>
+        <message>
+            <source>Preparing preview</source>
+            <translation>Подготовка просмотра</translation>
+        </message>
+        <message>
+            <source>File text preview</source>
+            <translation>Текстовый предпросмотр файла</translation>
+        </message>
+        <message>
+            <source>Preparing preview…</source>
+            <translation>Подготовка просмотра…</translation>
+        </message>
+        <message>
+            <source>Only the first 256 KiB or 5,000 lines are shown.</source>
+            <translation>Показаны только первые 256 КиБ или 5000 строк.</translation>
+        </message>
+        <message>
+            <source>Retry</source>
+            <translation>Повторить</translation>
+        </message>
+        <message>
+            <source>Open</source>
+            <translation>Открыть</translation>
+        </message>
+        <message>
+            <source>Narrower column</source>
+            <translation>Сузить колонку</translation>
+        </message>
+        <message>
+            <source>Wider column</source>
+            <translation>Расширить колонку</translation>
+        </message>
+        <message>
+            <source>Cut</source>
+            <translation>Вырезано</translation>
+        </message>
+        <message>
+            <source>This column was released from the cache.</source>
+            <translation>Эта колонка выгружена из кэша.</translation>
+        </message>
+        <message>
+            <source>Loading…</source>
+            <translation>Загрузка…</translation>
+        </message>
+        <message>
+            <source>Empty folder</source>
+            <translation>Пустая папка</translation>
+        </message>
+    </context>
     <context>
         <name>CopyDialog</name>
         <message>
@@ -10,18 +128,6 @@
         <message>
             <source>unknown</source>
             <translation>неизвестно</translation>
-        </message>
-        <message>
-            <source>%1 MiB/s</source>
-            <translation>%1 МиБ/с</translation>
-        </message>
-        <message>
-            <source>%1 KiB/s</source>
-            <translation>%1 КиБ/с</translation>
-        </message>
-        <message>
-            <source>%1 B/s</source>
-            <translation>%1 Б/с</translation>
         </message>
         <message>
             <source>Selected: %1</source>
@@ -37,7 +143,7 @@
         </message>
         <message>
             <source>Destination folder</source>
-            <translation>Каталог назначения</translation>
+            <translation>Папка назначения</translation>
         </message>
         <message>
             <source>Go</source>
@@ -132,8 +238,8 @@
             <translation>Проверено источников: %1 из %2</translation>
         </message>
         <message>
-            <source>Processed %1 of %2 · Copied %3 · Errors %4 · Warnings %5 · %6 bytes</source>
-            <translation>Обработано %1 из %2 · Скопировано %3 · Ошибок %4 · Предупреждений %5 · %6 байт</translation>
+            <source>Processed %1 of %2 · Copied %3 · Errors %4 · Warnings %5 · %6</source>
+            <translation>Обработано %1 из %2 · Скопировано %3 · Ошибок %4 · Предупреждений %5 · %6</translation>
         </message>
         <message>
             <source>Copying folder contents and preserving metadata… Detailed tree progress is not available yet.</source>
@@ -144,8 +250,8 @@
             <translation>Данные подготовлены · Проверка и сохранение результата…</translation>
         </message>
         <message>
-            <source>Current file: prepared %1 of %2 bytes</source>
-            <translation>Текущий файл: подготовлено %1 из %2 байт</translation>
+            <source>Current file: prepared %1 of %2</source>
+            <translation>Текущий файл: подготовлено %1 из %2</translation>
         </message>
         <message>
             <source>Preparing the current file…</source>
@@ -168,8 +274,28 @@
             <translation>Оценка относится к подготовке данных текущего файла, включая разреженные участки. Проверка, сохранение метаданных и фиксация результата могут занять дополнительное время.</translation>
         </message>
         <message>
-            <source>Data estimate: %1 bytes · Available to you: %2 bytes</source>
-            <translation>Оценка данных: %1 байт · Доступно пользователю: %2 байт</translation>
+            <source>Data estimate: %1 · Available to you: %2</source>
+            <translation>Оценка объёма: %1 · Доступно: %2</translation>
+        </message>
+        <message>
+            <source>Not enough free space for a safe copy: %1 needed, %2 available. The copy will write directly and an interruption can leave a partial file. Continue?</source>
+            <translation>Недостаточно места для безопасного копирования: нужно %1, доступно %2. Копия будет записана напрямую, и прерывание может оставить неполный файл. Продолжить?</translation>
+        </message>
+        <message>
+            <source>Free space could not be measured. The copy will write directly, which is not safe against interruption. Continue?</source>
+            <translation>Не удалось измерить свободное место. Копия будет записана напрямую, что небезопасно при прерывании. Продолжить?</translation>
+        </message>
+        <message>
+            <source>The size of every file could not be determined, so free space is no guarantee. Continue?</source>
+            <translation>Не удалось определить размеры всех файлов, поэтому свободное место ничего не гарантирует. Продолжить?</translation>
+        </message>
+        <message>
+            <source>Free space could not be measured. Continue without this check?</source>
+            <translation>Не удалось измерить свободное место. Продолжить без этой проверки?</translation>
+        </message>
+        <message>
+            <source>Not enough free space: %1 needed, %2 available. Continue?</source>
+            <translation>Недостаточно места: нужно %1, доступно %2. Продолжить?</translation>
         </message>
         <message>
             <source>The first 200 results are shown. Totals include every processed item.</source>
@@ -202,18 +328,6 @@
         <message>
             <source>Close</source>
             <translation>Закрыть</translation>
-        </message>
-        <message>
-            <source>Current file: prepared %1 of %2</source>
-            <translation>Текущий файл: подготовлено %1 из %2</translation>
-        </message>
-        <message>
-            <source>Data estimate: %1 · Available to you: %2</source>
-            <translation>Оценка объёма: %1 · Доступно: %2</translation>
-        </message>
-        <message>
-            <source>Processed %1 of %2 · Copied %3 · Errors %4 · Warnings %5 · %6</source>
-            <translation>Обработано %1 из %2 · Скопировано %3 · Ошибок %4 · Предупреждений %5 · %6</translation>
         </message>
     </context>
     <context>
@@ -255,8 +369,12 @@
             <translation>Операция: %1</translation>
         </message>
         <message>
-            <source>Data size: %1 bytes</source>
-            <translation>Объём данных: %1 байт</translation>
+            <source>Data size: %1</source>
+            <translation>Объём данных: %1</translation>
+        </message>
+        <message>
+            <source>Unavailable</source>
+            <translation>Недоступно</translation>
         </message>
         <message>
             <source>Extended attributes were not preserved: the filesystem does not support them.</source>
@@ -360,7 +478,7 @@
         </message>
         <message>
             <source>Next</source>
-            <translation>Далее</translation>
+            <translation>Следующий</translation>
         </message>
         <message>
             <source>Saving…</source>
@@ -386,20 +504,20 @@
             <source>Close</source>
             <translation>Закрыть</translation>
         </message>
-        <message>
-            <source>Data size: %1</source>
-            <translation>Объём данных: %1</translation>
-        </message>
-        <message>
-            <source>Unavailable</source>
-            <translation>Недоступно</translation>
-        </message>
     </context>
     <context>
         <name>FileDelegate</name>
         <message>
-            <source>%1 · on disk: %2</source>
-            <translation>%1 · на диске: %2</translation>
+            <source>Cut</source>
+            <translation>Вырезано</translation>
+        </message>
+        <message>
+            <source>%1 (%2 bytes) · on disk: %3 (%4 bytes)</source>
+            <translation>%1 (%2 байт) · на диске: %3 (%4 байт)</translation>
+        </message>
+        <message>
+            <source>%1 (%2 bytes)</source>
+            <translation>%1 (%2 байт)</translation>
         </message>
         <message>
             <source>%1 · %2 links</source>
@@ -437,18 +555,6 @@
             <source>Exact URI: %1</source>
             <translation>Точный URI: %1</translation>
         </message>
-        <message>
-            <source>%1 (%2 bytes)</source>
-            <translation>%1 (%2 байт)</translation>
-        </message>
-        <message>
-            <source>%1 (%2 bytes) · on disk: %3 (%4 bytes)</source>
-            <translation>%1 (%2 байт) · на диске: %3 (%4 байт)</translation>
-        </message>
-        <message>
-            <source>Cut</source>
-            <translation>Вырезано</translation>
-        </message>
     </context>
     <context>
         <name>FileView</name>
@@ -477,14 +583,6 @@
             <translation>Совпадений нет</translation>
         </message>
         <message>
-            <source>Rename</source>
-            <translation>Переименование</translation>
-        </message>
-        <message>
-            <source>Create folder</source>
-            <translation>Создать папку</translation>
-        </message>
-        <message>
             <source>Open</source>
             <translation>Открыть</translation>
         </message>
@@ -493,16 +591,24 @@
             <translation>Открыть с…</translation>
         </message>
         <message>
+            <source>Quick preview</source>
+            <translation>Быстрый предпросмотр</translation>
+        </message>
+        <message>
             <source>Copy</source>
             <translation>Копировать</translation>
         </message>
         <message>
-            <source>Copy to…</source>
-            <translation>Копировать в…</translation>
+            <source>Cut</source>
+            <translation>Вырезано</translation>
         </message>
         <message>
-            <source>Move to…</source>
-            <translation>Переместить в…</translation>
+            <source>Paste</source>
+            <translation>Вставить</translation>
+        </message>
+        <message>
+            <source>Copy to…</source>
+            <translation>Копировать в…</translation>
         </message>
         <message>
             <source>Copy path</source>
@@ -511,14 +617,6 @@
         <message>
             <source>Copy name</source>
             <translation>Скопировать имя</translation>
-        </message>
-        <message>
-            <source>Move to trash</source>
-            <translation>Переместить в корзину</translation>
-        </message>
-        <message>
-            <source>Delete permanently…</source>
-            <translation>Удалить безвозвратно…</translation>
         </message>
         <message>
             <source>Select all</source>
@@ -537,16 +635,24 @@
             <translation>Свойства</translation>
         </message>
         <message>
-            <source>Quick preview</source>
-            <translation>Быстрый предпросмотр</translation>
+            <source>Create folder</source>
+            <translation>Создать папку</translation>
         </message>
         <message>
-            <source>Cut</source>
-            <translation>Вырезать</translation>
+            <source>Rename</source>
+            <translation>Переименование</translation>
         </message>
         <message>
-            <source>Paste</source>
-            <translation>Вставить</translation>
+            <source>Move to…</source>
+            <translation>Переместить в…</translation>
+        </message>
+        <message>
+            <source>Move to trash</source>
+            <translation>Переместить в корзину</translation>
+        </message>
+        <message>
+            <source>Delete permanently…</source>
+            <translation>Удалить безвозвратно…</translation>
         </message>
     </context>
     <context>
@@ -577,10 +683,176 @@
         </message>
     </context>
     <context>
+        <name>FolderTree</name>
+        <message>
+            <source>Operations on a nested selection are not available yet.</source>
+            <translation>Операции над вложенным выделением пока недоступны.</translation>
+        </message>
+        <message>
+            <source>Collapse folder</source>
+            <translation>Свернуть папку</translation>
+        </message>
+        <message>
+            <source>Expand folder</source>
+            <translation>Раскрыть папку</translation>
+        </message>
+        <message>
+            <source>Unable to read this folder. Use the arrow to retry.</source>
+            <translation>Не удалось прочитать папку. Нажмите стрелку, чтобы повторить.</translation>
+        </message>
+        <message>
+            <source>Cut</source>
+            <translation>Вырезано</translation>
+        </message>
+        <message>
+            <source>Empty</source>
+            <translation>Пусто</translation>
+        </message>
+    </context>
+    <context>
+        <name>GalleryView</name>
+        <message>
+            <source>Choose a file to preview.</source>
+            <translation>Выберите файл для предпросмотра.</translation>
+        </message>
+        <message>
+            <source>A folder. Open it to see what is inside.</source>
+            <translation>Папка. Откройте её, чтобы увидеть содержимое.</translation>
+        </message>
+        <message>
+            <source>Preparing preview…</source>
+            <translation>Подготовка просмотра…</translation>
+        </message>
+        <message>
+            <source>The image could not be decoded.</source>
+            <translation>Не удалось декодировать изображение.</translation>
+        </message>
+        <message>
+            <source>The file changed while the preview was being prepared. Try again.</source>
+            <translation>Файл изменился во время подготовки просмотра. Повторите попытку.</translation>
+        </message>
+        <message>
+            <source>This text encoding is not supported by quick preview.</source>
+            <translation>Эта кодировка текста не поддерживается быстрым просмотром.</translation>
+        </message>
+        <message>
+            <source>The image is too large for quick preview.</source>
+            <translation>Изображение слишком велико для быстрого просмотра.</translation>
+        </message>
+        <message>
+            <source>Quick preview supports regular files. Symbolic links and special files are not followed.</source>
+            <translation>Быстрый просмотр поддерживает обычные файлы. Символические ссылки и специальные файлы не открываются.</translation>
+        </message>
+        <message>
+            <source>Preparing the preview took too long. Try again.</source>
+            <translation>Превышено время подготовки просмотра. Повторите попытку.</translation>
+        </message>
+        <message>
+            <source>The preview helper is not installed or could not be started.</source>
+            <translation>Помощник просмотра не установлен или не запускается.</translation>
+        </message>
+        <message>
+            <source>The file could not be read for preview.</source>
+            <translation>Не удалось прочитать файл для просмотра.</translation>
+        </message>
+        <message>
+            <source>No preview is available for this type. Open the file to view it.</source>
+            <translation>Предпросмотр для этого типа недоступен. Откройте файл, чтобы посмотреть его.</translation>
+        </message>
+        <message>
+            <source>The preview could not be prepared.</source>
+            <translation>Не удалось подготовить просмотр.</translation>
+        </message>
+        <message>
+            <source>Previous</source>
+            <translation>Предыдущий</translation>
+        </message>
+        <message>
+            <source>Next</source>
+            <translation>Следующий</translation>
+        </message>
+        <message>
+            <source>Zoom and pan</source>
+            <translation>Масштабирование и перемещение</translation>
+        </message>
+        <message>
+            <source>Zoom out</source>
+            <translation>Уменьшить</translation>
+        </message>
+        <message>
+            <source>Zoom in</source>
+            <translation>Увеличить</translation>
+        </message>
+        <message>
+            <source>Fit</source>
+            <translation>Вписать</translation>
+        </message>
+        <message>
+            <source>File text preview</source>
+            <translation>Текстовый предпросмотр файла</translation>
+        </message>
+        <message>
+            <source>Preparing preview</source>
+            <translation>Подготовка просмотра</translation>
+        </message>
+        <message>
+            <source>Retry</source>
+            <translation>Повторить</translation>
+        </message>
+        <message>
+            <source>Cut</source>
+            <translation>Вырезано</translation>
+        </message>
+        <message>
+            <source>Only the first 256 KiB or 5,000 lines are shown.</source>
+            <translation>Показаны только первые 256 КиБ или 5000 строк.</translation>
+        </message>
+        <message>
+            <source>File</source>
+            <translation>Файл</translation>
+        </message>
+        <message>
+            <source>File metadata</source>
+            <translation>Метаданные файла</translation>
+        </message>
+        <message>
+            <source>Open</source>
+            <translation>Открыть</translation>
+        </message>
+        <message>
+            <source>Quick preview</source>
+            <translation>Быстрый предпросмотр</translation>
+        </message>
+        <message>
+            <source>Properties</source>
+            <translation>Свойства</translation>
+        </message>
+        <message>
+            <source>%1 of %2</source>
+            <translation>%1 из %2</translation>
+        </message>
+        <message>
+            <source>Retry thumbnail</source>
+            <translation>Повторить создание миниатюры</translation>
+        </message>
+    </context>
+    <context>
         <name>HicsFileManager</name>
         <message>
             <source>Дед Пихто — Файлы</source>
             <translation>Дед Пихто — Файлы</translation>
+        </message>
+        <message>
+            <source>Could not read the clipboard. Try again.</source>
+            <translation>Не удалось прочитать буфер обмена. Повторите попытку.</translation>
+        </message>
+        <message>
+            <source>Another copy operation is already running.</source>
+            <translation>Уже выполняется другое копирование.</translation>
+        </message>
+        <message>
+            <source>The selected objects could not be identified. Refresh the folder and try again.</source>
+            <translation>Не удалось определить выбранные объекты. Обновите папку и повторите попытку.</translation>
         </message>
         <message>
             <source>Back</source>
@@ -633,6 +905,18 @@
         <message>
             <source>List</source>
             <translation>Список</translation>
+        </message>
+        <message>
+            <source>Columns</source>
+            <translation>Колонки</translation>
+        </message>
+        <message>
+            <source>Gallery</source>
+            <translation>Галерея</translation>
+        </message>
+        <message>
+            <source>Tree</source>
+            <translation>Дерево</translation>
         </message>
         <message>
             <source>Increase icon size</source>
@@ -719,6 +1003,10 @@
             <translation>Копировать в…</translation>
         </message>
         <message>
+            <source>Paste</source>
+            <translation>Вставить</translation>
+        </message>
+        <message>
             <source>Move to…</source>
             <translation>Переместить в…</translation>
         </message>
@@ -751,12 +1039,24 @@
             <translation>Обновить</translation>
         </message>
         <message>
-            <source>Opening file…</source>
-            <translation>Открытие файла…</translation>
+            <source>Close</source>
+            <translation>Закрыть</translation>
+        </message>
+        <message>
+            <source>Reading clipboard…</source>
+            <translation>Чтение буфера обмена…</translation>
+        </message>
+        <message>
+            <source>Paste: %1 of %2</source>
+            <translation>Вставка: %1 из %2</translation>
         </message>
         <message>
             <source>Cancel</source>
             <translation>Отменить</translation>
+        </message>
+        <message>
+            <source>Opening file…</source>
+            <translation>Открытие файла…</translation>
         </message>
         <message>
             <source>Reading folder…</source>
@@ -781,46 +1081,6 @@
         <message>
             <source>Selected: %1 of %2</source>
             <translation>Выделено: %1 из %2</translation>
-        </message>
-        <message>
-            <source>Columns</source>
-            <translation>Колонки</translation>
-        </message>
-        <message>
-            <source>Gallery</source>
-            <translation>Галерея</translation>
-        </message>
-        <message>
-            <source>The selected objects could not be identified. Refresh the folder and try again.</source>
-            <translation>Не удалось определить выбранные объекты. Обновите папку и повторите попытку.</translation>
-        </message>
-        <message>
-            <source>Tree</source>
-            <translation>Дерево</translation>
-        </message>
-        <message>
-            <source>Close</source>
-            <translation>Закрыть</translation>
-        </message>
-        <message>
-            <source>Could not read the clipboard. Try again.</source>
-            <translation>Не удалось прочитать буфер обмена. Повторите попытку.</translation>
-        </message>
-        <message>
-            <source>Another copy operation is already running.</source>
-            <translation>Уже выполняется другое копирование.</translation>
-        </message>
-        <message>
-            <source>Paste</source>
-            <translation>Вставить</translation>
-        </message>
-        <message>
-            <source>Reading clipboard…</source>
-            <translation>Чтение буфера обмена…</translation>
-        </message>
-        <message>
-            <source>Paste: %1 of %2</source>
-            <translation>Вставка: %1 из %2</translation>
         </message>
     </context>
     <context>
@@ -849,6 +1109,14 @@
             <translation>Переместить в…</translation>
         </message>
         <message>
+            <source>Destination folder</source>
+            <translation>Папка назначения</translation>
+        </message>
+        <message>
+            <source>Go</source>
+            <translation>Перейти</translation>
+        </message>
+        <message>
             <source>Up</source>
             <translation>Вверх</translation>
         </message>
@@ -859,14 +1127,6 @@
         <message>
             <source>Move here</source>
             <translation>Переместить сюда</translation>
-        </message>
-        <message>
-            <source>Destination folder</source>
-            <translation>Папка назначения</translation>
-        </message>
-        <message>
-            <source>Go</source>
-            <translation>Перейти</translation>
         </message>
     </context>
     <context>
@@ -1011,12 +1271,12 @@
             <translation>Размер</translation>
         </message>
         <message>
-            <source>%1 (%2 bytes)</source>
-            <translation>%1 (%2 байт)</translation>
-        </message>
-        <message>
             <source>Unavailable</source>
             <translation>Недоступно</translation>
+        </message>
+        <message>
+            <source>%1 (%2 bytes)</source>
+            <translation>%1 (%2 байт)</translation>
         </message>
         <message>
             <source>Permissions</source>
@@ -1043,10 +1303,6 @@
             <translation>Размер блока</translation>
         </message>
         <message>
-            <source>%1 bytes</source>
-            <translation>%1 байт</translation>
-        </message>
-        <message>
             <source>Created</source>
             <translation>Создан</translation>
         </message>
@@ -1070,80 +1326,92 @@
             <translation>Папка. Откройте её, чтобы увидеть содержимое.</translation>
         </message>
         <message>
-            <source>No preview is available for this type. Open the file to view it.</source>
-            <translation>Предпросмотр для этого типа недоступен. Откройте файл, чтобы посмотреть его.</translation>
-        </message>
-        <message>
-            <source>Close</source>
-            <translation>Закрыть</translation>
-        </message>
-        <message>
-            <source>File text preview</source>
-            <translation>Просмотр текста файла</translation>
-        </message>
-        <message>
-            <source>Image preview</source>
-            <translation>Просмотр изображения</translation>
-        </message>
-        <message>
-            <source>Only the first 256 KiB or 5,000 lines are shown.</source>
-            <translation>Показаны только первые 256 КиБ или 5000 строк.</translation>
-        </message>
-        <message>
-            <source>Preparing preview</source>
-            <translation>Подготовка просмотра</translation>
-        </message>
-        <message>
             <source>Preparing preview…</source>
             <translation>Подготовка просмотра…</translation>
-        </message>
-        <message>
-            <source>Preparing the preview took too long. Try again.</source>
-            <translation>Превышено время подготовки просмотра. Повторите попытку.</translation>
-        </message>
-        <message>
-            <source>Preview isolation: %1</source>
-            <translation>Изоляция просмотра: %1</translation>
-        </message>
-        <message>
-            <source>Quick preview supports regular files. Symbolic links and special files are not followed.</source>
-            <translation>Быстрый просмотр поддерживает обычные файлы. Символические ссылки и специальные файлы не открываются.</translation>
-        </message>
-        <message>
-            <source>Retry</source>
-            <translation>Повторить</translation>
-        </message>
-        <message>
-            <source>The file changed while the preview was being prepared. Try again.</source>
-            <translation>Файл изменился во время подготовки просмотра. Повторите попытку.</translation>
-        </message>
-        <message>
-            <source>The file could not be read for preview.</source>
-            <translation>Не удалось прочитать файл для просмотра.</translation>
         </message>
         <message>
             <source>The image could not be decoded.</source>
             <translation>Не удалось декодировать изображение.</translation>
         </message>
         <message>
+            <source>Image preview</source>
+            <translation>Просмотр изображения</translation>
+        </message>
+        <message>
+            <source>No preview is available for this type. Open the file to view it.</source>
+            <translation>Предпросмотр для этого типа недоступен. Откройте файл, чтобы посмотреть его.</translation>
+        </message>
+        <message>
+            <source>This text encoding is not supported by quick preview.</source>
+            <translation>Эта кодировка текста не поддерживается быстрым просмотром.</translation>
+        </message>
+        <message>
             <source>The image is too large for quick preview.</source>
             <translation>Изображение слишком велико для быстрого просмотра.</translation>
         </message>
         <message>
-            <source>The preview could not be prepared.</source>
-            <translation>Не удалось подготовить просмотр.</translation>
+            <source>The file changed while the preview was being prepared. Try again.</source>
+            <translation>Файл изменился во время подготовки просмотра. Повторите попытку.</translation>
+        </message>
+        <message>
+            <source>Quick preview supports regular files. Symbolic links and special files are not followed.</source>
+            <translation>Быстрый просмотр поддерживает обычные файлы. Символические ссылки и специальные файлы не открываются.</translation>
+        </message>
+        <message>
+            <source>Preparing the preview took too long. Try again.</source>
+            <translation>Превышено время подготовки просмотра. Повторите попытку.</translation>
         </message>
         <message>
             <source>The preview helper is not installed or could not be started.</source>
             <translation>Помощник просмотра не установлен или не запускается.</translation>
         </message>
         <message>
-            <source>This text encoding is not supported by quick preview.</source>
-            <translation>Эта кодировка текста не поддерживается быстрым просмотром.</translation>
+            <source>The file could not be read for preview.</source>
+            <translation>Не удалось прочитать файл для просмотра.</translation>
+        </message>
+        <message>
+            <source>The preview could not be prepared.</source>
+            <translation>Не удалось подготовить просмотр.</translation>
+        </message>
+        <message>
+            <source>Preparing preview</source>
+            <translation>Подготовка просмотра</translation>
+        </message>
+        <message>
+            <source>File text preview</source>
+            <translation>Текстовый предпросмотр файла</translation>
+        </message>
+        <message>
+            <source>Only the first 256 KiB or 5,000 lines are shown.</source>
+            <translation>Показаны только первые 256 КиБ или 5000 строк.</translation>
+        </message>
+        <message>
+            <source>Retry</source>
+            <translation>Повторить</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Закрыть</translation>
         </message>
     </context>
     <context>
         <name>RecoveryDialog</name>
+        <message>
+            <source>The source has already been restored.</source>
+            <translation>Источник уже восстановлен.</translation>
+        </message>
+        <message>
+            <source>Review the previous restore attempt before trying again.</source>
+            <translation>Проверьте предыдущую попытку восстановления перед повторной попыткой.</translation>
+        </message>
+        <message>
+            <source>The retained location is unknown; automatic restore is unavailable.</source>
+            <translation>Расположение сохранённых данных неизвестно; автоматическое восстановление недоступно.</translation>
+        </message>
+        <message>
+            <source>This record lacks the verified identities required for automatic restore.</source>
+            <translation>В этой записи нет проверенных идентификаторов, необходимых для автоматического восстановления.</translation>
+        </message>
         <message>
             <source>Some extended attributes were not preserved: the filesystem does not support them.</source>
             <translation>Часть расширенных атрибутов не сохранена: файловая система их не поддерживает.</translation>
@@ -1173,6 +1441,22 @@
             <translation>Загрузить сохранённый отчёт</translation>
         </message>
         <message>
+            <source>Reading and writing the journal…</source>
+            <translation>Чтение и запись журнала…</translation>
+        </message>
+        <message>
+            <source>Previous</source>
+            <translation>Предыдущий</translation>
+        </message>
+        <message>
+            <source>Shown: %1 of %2</source>
+            <translation>Показано: %1 из %2</translation>
+        </message>
+        <message>
+            <source>Next</source>
+            <translation>Следующий</translation>
+        </message>
+        <message>
             <source>Unfinished operations and metadata warnings are shown here.</source>
             <translation>Здесь отображаются незавершённые операции и предупреждения о сохранении метаданных.</translation>
         </message>
@@ -1185,8 +1469,8 @@
             <translation>Проверьте файлы самостоятельно. Подтверждение снимает блокировку операции, сохраняет историю и не означает успешное завершение. Файлы не изменяются; отмена операции не создаётся.</translation>
         </message>
         <message>
-            <source>Reading and writing the journal…</source>
-            <translation>Чтение и запись журнала…</translation>
+            <source>Source restoration</source>
+            <translation>Восстановление источника</translation>
         </message>
         <message>
             <source>Folder creation</source>
@@ -1217,12 +1501,84 @@
             <translation>Записано шагов: %1. Исход не подтверждён.</translation>
         </message>
         <message>
+            <source>Recovery claim recorded before restore: %1</source>
+            <translation>Промежуточное расположение, записанное до восстановления: %1</translation>
+        </message>
+        <message>
+            <source>Last observed location: %1</source>
+            <translation>Последнее подтверждённое расположение: %1</translation>
+        </message>
+        <message>
+            <source>The restore outcome is unknown. Check the original, retained and recorded claim locations; no rollback is assumed.</source>
+            <translation>Результат восстановления неизвестен. Проверьте исходное, сохранённое и записанное промежуточное расположения; откат не подтверждён.</translation>
+        </message>
+        <message>
+            <source>Show source folder</source>
+            <translation>Показать исходную папку</translation>
+        </message>
+        <message>
+            <source>Show destination folder</source>
+            <translation>Показать папку назначения</translation>
+        </message>
+        <message>
             <source>Confirm review</source>
             <translation>Подтвердить проверку</translation>
         </message>
         <message>
             <source>I checked the result…</source>
             <translation>Я проверил результат…</translation>
+        </message>
+        <message>
+            <source>Retained source data</source>
+            <translation>Сохранённые исходные данные</translation>
+        </message>
+        <message>
+            <source>Review keeps the retained data. Restore is available only for records with verified identities and never replaces an existing source. Permanent cleanup is not available here.</source>
+            <translation>Проверка сохраняет данные. Восстановление доступно только для записей с проверенными идентификаторами и не заменяет существующий источник. Безвозвратная очистка здесь недоступна.</translation>
+        </message>
+        <message>
+            <source>Source restored; destination copy kept</source>
+            <translation>Источник восстановлен; копия в назначении сохранена</translation>
+        </message>
+        <message>
+            <source>Reviewed; retained data kept</source>
+            <translation>Просмотр подтверждён; данные сохранены</translation>
+        </message>
+        <message>
+            <source>Review required</source>
+            <translation>Требуется проверка</translation>
+        </message>
+        <message>
+            <source>Original source: %1</source>
+            <translation>Исходное расположение: %1</translation>
+        </message>
+        <message>
+            <source>Intended location: %1</source>
+            <translation>Намеченное расположение: %1</translation>
+        </message>
+        <message>
+            <source>Location observed during the operation: %1</source>
+            <translation>Расположение, проверенное во время операции: %1</translation>
+        </message>
+        <message>
+            <source>The retained location was not confirmed. The intended path is not proof of where the data is now.</source>
+            <translation>Расположение сохранённых данных не подтверждено. Намеченный путь не доказывает, что данные сейчас находятся там.</translation>
+        </message>
+        <message>
+            <source>Show retained folder</source>
+            <translation>Показать сохранённую папку</translation>
+        </message>
+        <message>
+            <source>Confirm source restore</source>
+            <translation>Подтвердить восстановление источника</translation>
+        </message>
+        <message>
+            <source>Restore source…</source>
+            <translation>Восстановить источник…</translation>
+        </message>
+        <message>
+            <source>Show restored source folder</source>
+            <translation>Показать папку восстановленного источника</translation>
         </message>
         <message>
             <source>Folder metadata saved with warnings</source>
@@ -1259,114 +1615,6 @@
         <message>
             <source>Close</source>
             <translation>Закрыть</translation>
-        </message>
-        <message>
-            <source>Show source folder</source>
-            <translation>Показать исходную папку</translation>
-        </message>
-        <message>
-            <source>Show destination folder</source>
-            <translation>Показать папку назначения</translation>
-        </message>
-        <message>
-            <source>Retained source data</source>
-            <translation>Сохранённые исходные данные</translation>
-        </message>
-        <message>
-            <source>These copies need review. Acknowledging review keeps retained data. Restore and permanent cleanup are not available here yet.</source>
-            <translation>Эти копии требуют проверки. Подтверждение просмотра сохраняет исходные данные. Восстановление и окончательная очистка здесь пока недоступны.</translation>
-        </message>
-        <message>
-            <source>Reviewed; retained data kept</source>
-            <translation>Просмотр подтверждён; данные сохранены</translation>
-        </message>
-        <message>
-            <source>Review required</source>
-            <translation>Требуется проверка</translation>
-        </message>
-        <message>
-            <source>Original source: %1</source>
-            <translation>Исходное расположение: %1</translation>
-        </message>
-        <message>
-            <source>Intended location: %1</source>
-            <translation>Намеченное расположение: %1</translation>
-        </message>
-        <message>
-            <source>Location observed during the operation: %1</source>
-            <translation>Расположение, проверенное во время операции: %1</translation>
-        </message>
-        <message>
-            <source>The retained location was not confirmed. The intended path is not proof of where the data is now.</source>
-            <translation>Расположение сохранённых данных не подтверждено. Намеченный путь не доказывает, что данные сейчас находятся там.</translation>
-        </message>
-        <message>
-            <source>Show retained folder</source>
-            <translation>Показать сохранённую папку</translation>
-        </message>
-        <message>
-            <source>Previous</source>
-            <translation>Назад</translation>
-        </message>
-        <message>
-            <source>Next</source>
-            <translation>Далее</translation>
-        </message>
-        <message>
-            <source>Shown: %1 of %2</source>
-            <translation>Показано: %1 из %2</translation>
-        </message>
-        <message>
-            <source>The source has already been restored.</source>
-            <translation>Источник уже восстановлен.</translation>
-        </message>
-        <message>
-            <source>Review the previous restore attempt before trying again.</source>
-            <translation>Проверьте предыдущую попытку восстановления перед повторной попыткой.</translation>
-        </message>
-        <message>
-            <source>The retained location is unknown; automatic restore is unavailable.</source>
-            <translation>Расположение сохранённых данных неизвестно; автоматическое восстановление недоступно.</translation>
-        </message>
-        <message>
-            <source>This record lacks the verified identities required for automatic restore.</source>
-            <translation>В этой записи нет проверенных идентификаторов, необходимых для автоматического восстановления.</translation>
-        </message>
-        <message>
-            <source>Source restoration</source>
-            <translation>Восстановление источника</translation>
-        </message>
-        <message>
-            <source>Recovery claim recorded before restore: %1</source>
-            <translation>Промежуточное расположение, записанное до восстановления: %1</translation>
-        </message>
-        <message>
-            <source>Last observed location: %1</source>
-            <translation>Последнее подтверждённое расположение: %1</translation>
-        </message>
-        <message>
-            <source>The restore outcome is unknown. Check the original, retained and recorded claim locations; no rollback is assumed.</source>
-            <translation>Результат восстановления неизвестен. Проверьте исходное, сохранённое и записанное промежуточное расположения; откат не подтверждён.</translation>
-        </message>
-        <message>
-            <source>Review keeps the retained data. Restore is available only for records with verified identities and never replaces an existing source. Permanent cleanup is not available here.</source>
-            <translation>Проверка сохраняет данные. Восстановление доступно только для записей с проверенными идентификаторами и не заменяет существующий источник. Безвозвратная очистка здесь недоступна.</translation>
-        </message>
-        <message>
-            <source>Source restored; destination copy kept</source>
-            <translation>Источник восстановлен; копия в назначении сохранена</translation>
-        </message>
-        <message>
-            <source>Confirm source restore</source>
-            <translation>Подтвердить восстановление источника</translation>
-        </message>
-        <message>
-            <source>Restore source…</source>
-            <translation>Восстановить источник…</translation>
-        </message>
-        <message>
-            <source>Show restored source folder</source>
-            <translation>Показать папку восстановленного источника</translation>
         </message>
     </context>
     <context>
@@ -1483,14 +1731,89 @@
         </message>
     </context>
     <context>
-        <name>TreeView</name>
-        <message>
-            <source>Empty</source>
-            <translation>Пусто</translation>
-        </message>
-    </context>
-    <context>
         <name>hics</name>
+        <message>
+            <source>Could not paste this item.
+%1</source>
+            <translation>Не удалось вставить этот объект.
+%1</translation>
+        </message>
+        <message>
+            <source>The source is unavailable or its identity could not be confirmed. This item was skipped.</source>
+            <translation>Источник недоступен или его идентичность не подтверждена. Объект пропущен.</translation>
+        </message>
+        <message>
+            <source>Moved.</source>
+            <translation>Перемещено.</translation>
+        </message>
+        <message>
+            <source>The copy was created, but the move was not completed. The source was kept. Operation: %1</source>
+            <translation>Копия создана, но перемещение не завершено. Источник сохранён. Операция: %1</translation>
+        </message>
+        <message>
+            <source>Not confirmed; inspect the operation journal.</source>
+            <translation>Не подтверждено; проверьте журнал операций.</translation>
+        </message>
+        <message>
+            <source>The copy was created, but the move needs review. Source data was retained; nothing was purged.
+Source: %1
+Destination: %2
+Retained location: %3
+%4</source>
+            <translation>Копия создана, но перенос требует проверки. Исходные данные сохранены; ничего не удалено окончательно.
+Источник: %1
+Назначение: %2
+Расположение сохранённых данных: %3
+%4</translation>
+        </message>
+        <message>
+            <source>The move was not completed. Check the source and destination before retrying.
+%1</source>
+            <translation>Перенос не завершён. Проверьте источник и назначение перед повторной попыткой.
+%1</translation>
+        </message>
+        <message>
+            <source>The copy was created, but the move was not completed. The source was not removed. Check both locations before retrying.
+Source: %1
+Destination: %2
+%3</source>
+            <translation>Копия создана, но перемещение не завершено. Источник не удалён. Проверьте оба расположения перед повторной попыткой.
+Источник: %1
+Назначение: %2
+%3</translation>
+        </message>
+        <message>
+            <source>The source was restored to %1. The destination copy was kept.</source>
+            <translation>Источник восстановлен в %1. Копия в назначении сохранена.</translation>
+        </message>
+        <message>
+            <source>The source restore was not confirmed. Check the operation journal before retrying.
+%1</source>
+            <translation>Восстановление источника не подтверждено. Проверьте журнал операций перед повторной попыткой.
+%1</translation>
+        </message>
+        <message>
+            <source>The restore outcome is unknown; no rollback is assumed. Check these locations before reviewing the operation.
+Recorded claim: %1
+Last observed location: %2
+%3</source>
+            <translation>Результат восстановления неизвестен; откат не подтверждён. Проверьте эти расположения перед подтверждением проверки.
+Записанное промежуточное расположение: %1
+Последнее подтверждённое расположение: %2
+%3</translation>
+        </message>
+        <message>
+            <source>Regular expressions are not available in this build.</source>
+            <translation>Регулярные выражения недоступны в этой сборке.</translation>
+        </message>
+        <message>
+            <source>The glob pattern is not valid.</source>
+            <translation>Неверный шаблон имени.</translation>
+        </message>
+        <message>
+            <source>Unicode filter text could not be normalized.</source>
+            <translation>Не удалось нормализовать текст фильтра Unicode.</translation>
+        </message>
         <message>
             <source>Invalid byte name. Use \xHH, \n, \r, \t, \u{HEX} or \\. A name cannot contain / or NUL.</source>
             <translation>Некорректное байтовое имя. Используйте \xHH, \n, \r, \t, \u{HEX} или \\. Имя не может содержать / и NUL.</translation>
@@ -1651,457 +1974,6 @@
             <source>An unexpected problem occurred (%1). Please report it.</source>
             <extracomment>%1 is the untranslated message code, kept for bug reports.</extracomment>
             <translation>Произошла непредвиденная ошибка (%1). Сообщите о ней.</translation>
-        </message>
-        <message>
-            <source>Regular expressions are not available in this build.</source>
-            <translation>Регулярные выражения недоступны в этой сборке.</translation>
-        </message>
-        <message>
-            <source>The glob pattern is not valid.</source>
-            <translation>Неверный шаблон имени.</translation>
-        </message>
-        <message>
-            <source>Unicode filter text could not be normalized.</source>
-            <translation>Не удалось нормализовать текст фильтра Unicode.</translation>
-        </message>
-        <message>
-            <source>Not confirmed; inspect the operation journal.</source>
-            <translation>Не подтверждено; проверьте журнал операций.</translation>
-        </message>
-        <message>
-            <source>The copy was created, but the move needs review. Source data was retained; nothing was purged.
-Source: %1
-Destination: %2
-Retained location: %3
-%4</source>
-            <translation>Копия создана, но перенос требует проверки. Исходные данные сохранены; ничего не удалено окончательно.
-Источник: %1
-Назначение: %2
-Расположение сохранённых данных: %3
-%4</translation>
-        </message>
-        <message>
-            <source>The move was not completed. Check the source and destination before retrying.
-%1</source>
-            <translation>Перенос не завершён. Проверьте источник и назначение перед повторной попыткой.
-%1</translation>
-        </message>
-        <message>
-            <source>The copy was created, but the move was not completed. The source was not removed. Check both locations before retrying.
-Source: %1
-Destination: %2
-%3</source>
-            <translation>Копия создана, но перемещение не завершено. Источник не удалён. Проверьте оба расположения перед повторной попыткой.
-Источник: %1
-Назначение: %2
-%3</translation>
-        </message>
-        <message>
-            <source>Could not paste this item.
-%1</source>
-            <translation>Не удалось вставить этот объект.
-%1</translation>
-        </message>
-        <message>
-            <source>Moved.</source>
-            <translation>Перемещено.</translation>
-        </message>
-        <message>
-            <source>The copy was created, but the move was not completed. The source was kept. Operation: %1</source>
-            <translation>Копия создана, но перемещение не завершено. Источник сохранён. Операция: %1</translation>
-        </message>
-        <message>
-            <source>The source was restored to %1. The destination copy was kept.</source>
-            <translation>Источник восстановлен в %1. Копия в назначении сохранена.</translation>
-        </message>
-        <message>
-            <source>The source restore was not confirmed. Check the operation journal before retrying.
-%1</source>
-            <translation>Восстановление источника не подтверждено. Проверьте журнал операций перед повторной попыткой.
-%1</translation>
-        </message>
-        <message>
-            <source>The restore outcome is unknown; no rollback is assumed. Check these locations before reviewing the operation.
-Recorded claim: %1
-Last observed location: %2
-%3</source>
-            <translation>Результат восстановления неизвестен; откат не подтверждён. Проверьте эти расположения перед подтверждением проверки.
-Записанное промежуточное расположение: %1
-Последнее подтверждённое расположение: %2
-%3</translation>
-        </message>
-        <message>
-            <source>The source is unavailable or its identity could not be confirmed. This item was skipped.</source>
-            <translation>Источник недоступен или его идентичность не подтверждена. Объект пропущен.</translation>
-        </message>
-    </context>
-    <context>
-        <name>ColumnsView</name>
-        <message>
-            <source>The folder's selection cannot be cached. Clear or reduce it before opening another folder.</source>
-            <translation>Не удалось сохранить выделение папки в кэше. Снимите или уменьшите выделение перед открытием другой папки.</translation>
-        </message>
-        <message>
-            <source>All cached folders are in use. Finish an operation or narrow the window before opening another folder.</source>
-            <translation>Все папки в кэше используются. Завершите операцию или сузьте окно перед открытием следующей папки.</translation>
-        </message>
-        <message>
-            <source>Choose an absolute local folder.</source>
-            <translation>Выберите абсолютный путь к локальной папке.</translation>
-        </message>
-        <message>
-            <source>Could not create a directory column.</source>
-            <translation>Не удалось создать колонку каталога.</translation>
-        </message>
-        <message>
-            <source>Empty folder</source>
-            <translation>Пустая папка</translation>
-        </message>
-        <message>
-            <source>Loading…</source>
-            <translation>Загрузка…</translation>
-        </message>
-        <message>
-            <source>Narrower column</source>
-            <translation>Сузить колонку</translation>
-        </message>
-        <message>
-            <source>Retry</source>
-            <translation>Повторить</translation>
-        </message>
-        <message>
-            <source>The maximum depth is 64 columns. Open this folder as a new starting point to continue.</source>
-            <translation>Достигнут предел в 64 колонки. Откройте эту папку как начальную, чтобы продолжить.</translation>
-        </message>
-        <message>
-            <source>This column was released from the cache.</source>
-            <translation>Эта колонка выгружена из кэша.</translation>
-        </message>
-        <message>
-            <source>Wider column</source>
-            <translation>Расширить колонку</translation>
-        </message>
-        <message>
-            <source>File text preview</source>
-            <translation>Текстовый предпросмотр файла</translation>
-        </message>
-        <message>
-            <source>Hide preview</source>
-            <translation>Скрыть предпросмотр</translation>
-        </message>
-        <message>
-            <source>No preview is available for this type. Open the file to view it.</source>
-            <translation>Предпросмотр для этого типа недоступен. Откройте файл, чтобы посмотреть его.</translation>
-        </message>
-        <message>
-            <source>Only the first 256 KiB or 5,000 lines are shown.</source>
-            <translation>Показаны только первые 256 КиБ или 5000 строк.</translation>
-        </message>
-        <message>
-            <source>Open</source>
-            <translation>Открыть</translation>
-        </message>
-        <message>
-            <source>Preparing preview</source>
-            <translation>Подготовка просмотра</translation>
-        </message>
-        <message>
-            <source>Preparing preview…</source>
-            <translation>Подготовка просмотра…</translation>
-        </message>
-        <message>
-            <source>Preparing the preview took too long. Try again.</source>
-            <translation>Превышено время подготовки просмотра. Повторите попытку.</translation>
-        </message>
-        <message>
-            <source>Quick preview supports regular files. Symbolic links and special files are not followed.</source>
-            <translation>Быстрый просмотр поддерживает обычные файлы. Символические ссылки и специальные файлы не открываются.</translation>
-        </message>
-        <message>
-            <source>Show preview</source>
-            <translation>Показать предпросмотр</translation>
-        </message>
-        <message>
-            <source>The file changed while the preview was being prepared. Try again.</source>
-            <translation>Файл изменился во время подготовки просмотра. Повторите попытку.</translation>
-        </message>
-        <message>
-            <source>The file could not be read for preview.</source>
-            <translation>Не удалось прочитать файл для просмотра.</translation>
-        </message>
-        <message>
-            <source>The image could not be decoded.</source>
-            <translation>Не удалось декодировать изображение.</translation>
-        </message>
-        <message>
-            <source>The image is too large for quick preview.</source>
-            <translation>Изображение слишком велико для быстрого просмотра.</translation>
-        </message>
-        <message>
-            <source>The preview could not be prepared.</source>
-            <translation>Не удалось подготовить просмотр.</translation>
-        </message>
-        <message>
-            <source>The preview helper is not installed or could not be started.</source>
-            <translation>Помощник просмотра не установлен или не запускается.</translation>
-        </message>
-        <message>
-            <source>This text encoding is not supported by quick preview.</source>
-            <translation>Эта кодировка текста не поддерживается быстрым просмотром.</translation>
-        </message>
-        <message>
-            <source>Cut</source>
-            <translation>Вырезано</translation>
-        </message>
-    </context>
-    <context>
-        <name>FolderTree</name>
-        <message>
-            <source>Collapse folder</source>
-            <translation>Свернуть папку</translation>
-        </message>
-        <message>
-            <source>Empty</source>
-            <translation>Пусто</translation>
-        </message>
-        <message>
-            <source>Expand folder</source>
-            <translation>Раскрыть папку</translation>
-        </message>
-        <message>
-            <source>Operations on a nested selection are not available yet.</source>
-            <translation>Операции над вложенным выделением пока недоступны.</translation>
-        </message>
-        <message>
-            <source>Unable to read this folder. Use the arrow to retry.</source>
-            <translation>Не удалось прочитать папку. Нажмите стрелку, чтобы повторить.</translation>
-        </message>
-        <message>
-            <source>Cut</source>
-            <translation>Вырезано</translation>
-        </message>
-    </context>
-    <context>
-        <name>GalleryView</name>
-        <message>
-            <source>%1 of %2</source>
-            <translation>%1 из %2</translation>
-        </message>
-        <message>
-            <source>A folder. Open it to see what is inside.</source>
-            <translation>Папка. Откройте её, чтобы увидеть содержимое.</translation>
-        </message>
-        <message>
-            <source>Choose a file to preview.</source>
-            <translation>Выберите файл для предпросмотра.</translation>
-        </message>
-        <message>
-            <source>File metadata</source>
-            <translation>Метаданные файла</translation>
-        </message>
-        <message>
-            <source>File text preview</source>
-            <translation>Текстовый предпросмотр файла</translation>
-        </message>
-        <message>
-            <source>Fit</source>
-            <translation>Вписать</translation>
-        </message>
-        <message>
-            <source>Next</source>
-            <translation>Следующий</translation>
-        </message>
-        <message>
-            <source>No preview is available for this type. Open the file to view it.</source>
-            <translation>Предпросмотр для этого типа недоступен. Откройте файл, чтобы посмотреть его.</translation>
-        </message>
-        <message>
-            <source>Only the first 256 KiB or 5,000 lines are shown.</source>
-            <translation>Показаны только первые 256 КиБ или 5000 строк.</translation>
-        </message>
-        <message>
-            <source>Open</source>
-            <translation>Открыть</translation>
-        </message>
-        <message>
-            <source>Preparing preview</source>
-            <translation>Подготовка просмотра</translation>
-        </message>
-        <message>
-            <source>Preparing preview…</source>
-            <translation>Подготовка просмотра…</translation>
-        </message>
-        <message>
-            <source>Preparing the preview took too long. Try again.</source>
-            <translation>Превышено время подготовки просмотра. Повторите попытку.</translation>
-        </message>
-        <message>
-            <source>Previous</source>
-            <translation>Предыдущий</translation>
-        </message>
-        <message>
-            <source>Properties</source>
-            <translation>Свойства</translation>
-        </message>
-        <message>
-            <source>Quick preview</source>
-            <translation>Быстрый предпросмотр</translation>
-        </message>
-        <message>
-            <source>Quick preview supports regular files. Symbolic links and special files are not followed.</source>
-            <translation>Быстрый просмотр поддерживает обычные файлы. Символические ссылки и специальные файлы не открываются.</translation>
-        </message>
-        <message>
-            <source>Retry</source>
-            <translation>Повторить</translation>
-        </message>
-        <message>
-            <source>Retry thumbnail</source>
-            <translation>Повторить создание миниатюры</translation>
-        </message>
-        <message>
-            <source>The file changed while the preview was being prepared. Try again.</source>
-            <translation>Файл изменился во время подготовки просмотра. Повторите попытку.</translation>
-        </message>
-        <message>
-            <source>The file could not be read for preview.</source>
-            <translation>Не удалось прочитать файл для просмотра.</translation>
-        </message>
-        <message>
-            <source>The image could not be decoded.</source>
-            <translation>Не удалось декодировать изображение.</translation>
-        </message>
-        <message>
-            <source>The image is too large for quick preview.</source>
-            <translation>Изображение слишком велико для быстрого просмотра.</translation>
-        </message>
-        <message>
-            <source>The preview could not be prepared.</source>
-            <translation>Не удалось подготовить просмотр.</translation>
-        </message>
-        <message>
-            <source>The preview helper is not installed or could not be started.</source>
-            <translation>Помощник просмотра не установлен или не запускается.</translation>
-        </message>
-        <message>
-            <source>This text encoding is not supported by quick preview.</source>
-            <translation>Эта кодировка текста не поддерживается быстрым просмотром.</translation>
-        </message>
-        <message>
-            <source>Zoom and pan</source>
-            <translation>Масштабирование и перемещение</translation>
-        </message>
-        <message>
-            <source>Zoom in</source>
-            <translation>Увеличить</translation>
-        </message>
-        <message>
-            <source>Zoom out</source>
-            <translation>Уменьшить</translation>
-        </message>
-        <message>
-            <source>File</source>
-            <translation>Файл</translation>
-        </message>
-        <message>
-            <source>Cut</source>
-            <translation>Вырезано</translation>
-        </message>
-    </context>
-    <context>
-        <name>FormatHelper</name>
-        <message>
-            <source>%1/s</source>
-            <translation>%1/с</translation>
-        </message>
-        <message>
-            <source>B</source>
-            <translation>Б</translation>
-        </message>
-    </context>
-    <context>
-        <name>hics::ClipboardPipeReader</name>
-        <message>
-            <source>Чтение буфера обмена отменено: данные или цель изменились.</source>
-            <translation>Чтение буфера обмена отменено: данные или цель изменились.</translation>
-        </message>
-    </context>
-    <context>
-        <name>hics::FolderModelShim</name>
-        <message>
-            <source>Подготовка отменена: буфер изменился или начато другое копирование.</source>
-            <translation>Подготовка отменена: буфер изменился или начато другое копирование.</translation>
-        </message>
-        <message>
-            <source>Выделение слишком велико для копирования текста (лимит 4 МиБ).</source>
-            <translation>Выделение слишком велико для копирования текста (лимит 4 МиБ).</translation>
-        </message>
-        <message>
-            <source>Счётчик буфера обмена исчерпан. Перезапустите приложение.</source>
-            <translation>Счётчик буфера обмена исчерпан. Перезапустите приложение.</translation>
-        </message>
-        <message>
-            <source>Выделение слишком велико для файлового буфера (лимит 4 МиБ или 10000 элементов).</source>
-            <translation>Выделение слишком велико для файлового буфера (лимит 4 МиБ или 10000 элементов).</translation>
-        </message>
-        <message>
-            <source>Не удалось подготовить файловый буфер: %1</source>
-            <translation>Не удалось подготовить файловый буфер: %1</translation>
-        </message>
-    </context>
-    <context>
-        <name>hics::WaylandClipboardReader</name>
-        <message>
-            <source>Подготовка буфера обмена не завершилась за 5 секунд. Повторите вставку.</source>
-            <translation>Подготовка буфера обмена не завершилась за 5 секунд. Повторите вставку.</translation>
-        </message>
-        <message>
-            <source>Ожидание буфера обмена отменено или источник не ответил.</source>
-            <translation>Ожидание буфера обмена отменено или источник не ответил.</translation>
-        </message>
-        <message>
-            <source>Источник буфера обмена не ответил вовремя.</source>
-            <translation>Источник буфера обмена не ответил вовремя.</translation>
-        </message>
-        <message>
-            <source>Ожидание копирования отменено.</source>
-            <translation>Ожидание копирования отменено.</translation>
-        </message>
-        <message>
-            <source>Чтение буфера обмена отменено: данные или цель изменились.</source>
-            <translation>Чтение буфера обмена отменено: данные или цель изменились.</translation>
-        </message>
-        <message>
-            <source>Файловый буфер Wayland недоступен. Дайте окну фокус и повторите вставку.</source>
-            <translation>Файловый буфер Wayland недоступен. Дайте окну фокус и повторите вставку.</translation>
-        </message>
-        <message>
-            <source>Ожидание буфера обмена отменено.</source>
-            <translation>Ожидание буфера обмена отменено.</translation>
-        </message>
-        <message>
-            <source>Не удалось запросить актуальный буфер обмена.</source>
-            <translation>Не удалось запросить актуальный буфер обмена.</translation>
-        </message>
-        <message>
-            <source>Не удалось начать чтение буфера обмена.</source>
-            <translation>Не удалось начать чтение буфера обмена.</translation>
-        </message>
-        <message>
-            <source>External file paste requires a runtime with native clipboard support.</source>
-            <translation>Для вставки файлов из других приложений нужна среда выполнения с поддержкой системного буфера обмена.</translation>
-        </message>
-        <message>
-            <source>Дайте окну фокус и повторите вставку.</source>
-            <translation>Дайте окну фокус и повторите вставку.</translation>
-        </message>
-        <message>
-            <source>Буфер обмена пуст или изменился.</source>
-            <translation>Буфер обмена пуст или изменился.</translation>
-        </message>
-        <message>
-            <source>Не удалось создать канал буфера обмена.</source>
-            <translation>Не удалось создать канал буфера обмена.</translation>
         </message>
     </context>
 </TS>

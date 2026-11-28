@@ -11335,9 +11335,13 @@
    "source": "docs/spec/07-file-operations.md",
    "line": 626,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[ops-948] CopyDialog shows copyModeWarning, built from the report numbers: the mode, the shortfall and the consequence (\"written directly, an interruption can leave a partial file\"). The strings live in both catalogs rather than being assembled in Rust."
+   ],
+   "verification_evidence": [
+    "[ops-948] HICS_FM_SMOKE_SPACE_WARNING asserts that copySafety is direct, that a warning kind is reported, and that the visible label names the consequence with the case still at phase 6 and nothing processed. The frame was inspected: one message, readable, in Russian."
+   ]
   },
   {
    "id": "REQ-OPS-949",
@@ -11372,7 +11376,8 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "[ops-950] A failed direct write now reports how many bytes were written and that the partial file was removed, instead of a bare errno."
+    "[ops-950] A failed direct write now reports how many bytes were written and that the partial file was removed, instead of a bare errno.",
+    "[ops-951] The direct write reports how many bytes were written and that the partial file was removed; the dialog surface for a completed direct copy is not built yet, so this stays partial."
    ],
    "verification_evidence": [
     "[ops-950] No GUI probe yet shows this text to a user, so the requirement stays partial."

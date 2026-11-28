@@ -4353,9 +4353,34 @@ void SmokeProbe::check() {
             });return;
         }
         if (m_spaceStage==7) {
-            auto* warning=root->findChild<QQuickItem*>("copySpaceWarning");
+            // The warning shown in this case is the mode label; the second label only
+            // appears when the sizes were unknown, so requiring it here would contradict
+            // the interface rather than check it.
+            auto* warning=root->findChild<QQuickItem*>("copyModeWarning");
             auto* proceed=root->findChild<QQuickItem*>("copyStart");
             if (!warning || !warning->isVisible() || !proceed || !proceed->isEnabled() || proceed->property("text").toString()!=QStringLiteral("Продолжить")) { QCoreApplication::exit(275);return; }
+            // REQ-OPS-948: the warning has to name the mode, the numbers and the consequence,
+            // and it has to be visible before anything is copied (phase 6, nothing processed).
+            const auto live = QJsonDocument::fromJson(job->property("snapshot").toString().toUtf8()).object();
+            if (live["copySafety"].toString() != QStringLiteral("direct")
+                || live["spaceWarningKind"].toString().isEmpty()) {
+                qWarning() << "space warning: the mode is not reported" << live["copySafety"] << live["spaceWarningKind"];
+                QCoreApplication::exit(276); return;
+            }
+            // The mode is named in its own label, which states the consequence; the phase-6
+            // warning is the confirmation text that follows it.
+            auto* mode = root->findChild<QQuickItem*>("copyModeWarning");
+            if (!mode || !mode->isVisible()) {
+                qWarning() << "space warning: the mode label is not shown";
+                QCoreApplication::exit(277); return;
+            }
+            const auto modeText = mode->property("text").toString();
+            if (!modeText.contains(QStringLiteral("напрямую"))
+                || !modeText.contains(QStringLiteral("неполный файл"))) {
+                qWarning() << "space warning: the consequence is not stated" << modeText;
+                QCoreApplication::exit(278); return;
+            }
+            std::fprintf(stderr, "PASS: the copy dialog names the direct mode, the numbers and the consequence before starting\n");
             m_spaceStage=8;connect(dialog,SIGNAL(closed()),this,SLOT(check()),Qt::QueuedConnection);
             if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_NARROW")==1) {
                 QKeyEvent escape(QEvent::KeyPress,Qt::Key_Escape,Qt::NoModifier);

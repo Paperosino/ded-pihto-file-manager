@@ -1,6 +1,124 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!DOCTYPE TS>
+<?xml version='1.0' encoding='utf-8'?>
 <TS version="2.1" language="en_US" sourcelanguage="en_US">
+    <context>
+        <name>ColumnsView</name>
+        <message>
+            <source>No preview is available for this type. Open the file to view it.</source>
+            <translation>No preview is available for this type. Open the file to view it.</translation>
+        </message>
+        <message>
+            <source>This text encoding is not supported by quick preview.</source>
+            <translation>This text encoding is not supported by quick preview.</translation>
+        </message>
+        <message>
+            <source>The image is too large for quick preview.</source>
+            <translation>The image is too large for quick preview.</translation>
+        </message>
+        <message>
+            <source>The file changed while the preview was being prepared. Try again.</source>
+            <translation>The file changed while the preview was being prepared. Try again.</translation>
+        </message>
+        <message>
+            <source>Quick preview supports regular files. Symbolic links and special files are not followed.</source>
+            <translation>Quick preview supports regular files. Symbolic links and special files are not followed.</translation>
+        </message>
+        <message>
+            <source>Preparing the preview took too long. Try again.</source>
+            <translation>Preparing the preview took too long. Try again.</translation>
+        </message>
+        <message>
+            <source>The preview helper is not installed or could not be started.</source>
+            <translation>The preview helper is not installed or could not be started.</translation>
+        </message>
+        <message>
+            <source>The file could not be read for preview.</source>
+            <translation>The file could not be read for preview.</translation>
+        </message>
+        <message>
+            <source>The image could not be decoded.</source>
+            <translation>The image could not be decoded.</translation>
+        </message>
+        <message>
+            <source>The preview could not be prepared.</source>
+            <translation>The preview could not be prepared.</translation>
+        </message>
+        <message>
+            <source>The folder's selection cannot be cached. Clear or reduce it before opening another folder.</source>
+            <translation>The folder's selection cannot be cached. Clear or reduce it before opening another folder.</translation>
+        </message>
+        <message>
+            <source>All cached folders are in use. Finish an operation or narrow the window before opening another folder.</source>
+            <translation>All cached folders are in use. Finish an operation or narrow the window before opening another folder.</translation>
+        </message>
+        <message>
+            <source>Could not create a directory column.</source>
+            <translation>Could not create a directory column.</translation>
+        </message>
+        <message>
+            <source>Choose an absolute local folder.</source>
+            <translation>Choose an absolute local folder.</translation>
+        </message>
+        <message>
+            <source>The maximum depth is 64 columns. Open this folder as a new starting point to continue.</source>
+            <translation>The maximum depth is 64 columns. Open this folder as a new starting point to continue.</translation>
+        </message>
+        <message>
+            <source>Hide preview</source>
+            <translation>Hide preview</translation>
+        </message>
+        <message>
+            <source>Show preview</source>
+            <translation>Show preview</translation>
+        </message>
+        <message>
+            <source>Preparing preview</source>
+            <translation>Preparing preview</translation>
+        </message>
+        <message>
+            <source>File text preview</source>
+            <translation>File text preview</translation>
+        </message>
+        <message>
+            <source>Preparing preview…</source>
+            <translation>Preparing preview…</translation>
+        </message>
+        <message>
+            <source>Only the first 256 KiB or 5,000 lines are shown.</source>
+            <translation>Only the first 256 KiB or 5,000 lines are shown.</translation>
+        </message>
+        <message>
+            <source>Retry</source>
+            <translation>Retry</translation>
+        </message>
+        <message>
+            <source>Open</source>
+            <translation>Open</translation>
+        </message>
+        <message>
+            <source>Narrower column</source>
+            <translation>Narrower column</translation>
+        </message>
+        <message>
+            <source>Wider column</source>
+            <translation>Wider column</translation>
+        </message>
+        <message>
+            <source>Cut</source>
+            <translation>Cut</translation>
+        </message>
+        <message>
+            <source>This column was released from the cache.</source>
+            <translation>This column was released from the cache.</translation>
+        </message>
+        <message>
+            <source>Loading…</source>
+            <translation>Loading…</translation>
+        </message>
+        <message>
+            <source>Empty folder</source>
+            <translation>Empty folder</translation>
+        </message>
+    </context>
     <context>
         <name>CopyDialog</name>
         <message>
@@ -10,18 +128,6 @@
         <message>
             <source>unknown</source>
             <translation>unknown</translation>
-        </message>
-        <message>
-            <source>%1 MiB/s</source>
-            <translation>%1 MiB/s</translation>
-        </message>
-        <message>
-            <source>%1 KiB/s</source>
-            <translation>%1 KiB/s</translation>
-        </message>
-        <message>
-            <source>%1 B/s</source>
-            <translation>%1 B/s</translation>
         </message>
         <message>
             <source>Selected: %1</source>
@@ -132,8 +238,8 @@
             <translation>Sources checked: %1 of %2</translation>
         </message>
         <message>
-            <source>Processed %1 of %2 · Copied %3 · Errors %4 · Warnings %5 · %6 bytes</source>
-            <translation>Processed %1 of %2 · Copied %3 · Errors %4 · Warnings %5 · %6 bytes</translation>
+            <source>Processed %1 of %2 · Copied %3 · Errors %4 · Warnings %5 · %6</source>
+            <translation>Processed %1 of %2 · Copied %3 · Errors %4 · Warnings %5 · %6</translation>
         </message>
         <message>
             <source>Copying folder contents and preserving metadata… Detailed tree progress is not available yet.</source>
@@ -144,8 +250,8 @@
             <translation>Data prepared · Verifying and saving the result…</translation>
         </message>
         <message>
-            <source>Current file: prepared %1 of %2 bytes</source>
-            <translation>Current file: prepared %1 of %2 bytes</translation>
+            <source>Current file: prepared %1 of %2</source>
+            <translation>Current file: prepared %1 of %2</translation>
         </message>
         <message>
             <source>Preparing the current file…</source>
@@ -168,8 +274,28 @@
             <translation>The estimate covers preparing the current file's data, including sparse areas. Verification, metadata and committing the result may take additional time.</translation>
         </message>
         <message>
-            <source>Data estimate: %1 bytes · Available to you: %2 bytes</source>
-            <translation>Data estimate: %1 bytes · Available to you: %2 bytes</translation>
+            <source>Data estimate: %1 · Available to you: %2</source>
+            <translation>Data estimate: %1 · Available to you: %2</translation>
+        </message>
+        <message>
+            <source>Not enough free space for a safe copy: %1 needed, %2 available. The copy will write directly and an interruption can leave a partial file. Continue?</source>
+            <translation>Not enough free space for a safe copy: %1 needed, %2 available. The copy will write directly and an interruption can leave a partial file. Continue?</translation>
+        </message>
+        <message>
+            <source>Free space could not be measured. The copy will write directly, which is not safe against interruption. Continue?</source>
+            <translation>Free space could not be measured. The copy will write directly, which is not safe against interruption. Continue?</translation>
+        </message>
+        <message>
+            <source>The size of every file could not be determined, so free space is no guarantee. Continue?</source>
+            <translation>The size of every file could not be determined, so free space is no guarantee. Continue?</translation>
+        </message>
+        <message>
+            <source>Free space could not be measured. Continue without this check?</source>
+            <translation>Free space could not be measured. Continue without this check?</translation>
+        </message>
+        <message>
+            <source>Not enough free space: %1 needed, %2 available. Continue?</source>
+            <translation>Not enough free space: %1 needed, %2 available. Continue?</translation>
         </message>
         <message>
             <source>The first 200 results are shown. Totals include every processed item.</source>
@@ -202,18 +328,6 @@
         <message>
             <source>Close</source>
             <translation>Close</translation>
-        </message>
-        <message>
-            <source>Current file: prepared %1 of %2</source>
-            <translation>Current file: prepared %1 of %2</translation>
-        </message>
-        <message>
-            <source>Data estimate: %1 · Available to you: %2</source>
-            <translation>Data estimate: %1 · Available to you: %2</translation>
-        </message>
-        <message>
-            <source>Processed %1 of %2 · Copied %3 · Errors %4 · Warnings %5 · %6</source>
-            <translation>Processed %1 of %2 · Copied %3 · Errors %4 · Warnings %5 · %6</translation>
         </message>
     </context>
     <context>
@@ -255,8 +369,12 @@
             <translation>Operation: %1</translation>
         </message>
         <message>
-            <source>Data size: %1 bytes</source>
-            <translation>Data size: %1 bytes</translation>
+            <source>Data size: %1</source>
+            <translation>Data size: %1</translation>
+        </message>
+        <message>
+            <source>Unavailable</source>
+            <translation>Unavailable</translation>
         </message>
         <message>
             <source>Extended attributes were not preserved: the filesystem does not support them.</source>
@@ -386,20 +504,20 @@
             <source>Close</source>
             <translation>Close</translation>
         </message>
-        <message>
-            <source>Data size: %1</source>
-            <translation>Data size: %1</translation>
-        </message>
-        <message>
-            <source>Unavailable</source>
-            <translation>Unavailable</translation>
-        </message>
     </context>
     <context>
         <name>FileDelegate</name>
         <message>
-            <source>%1 · on disk: %2</source>
-            <translation>%1 · on disk: %2</translation>
+            <source>Cut</source>
+            <translation>Cut</translation>
+        </message>
+        <message>
+            <source>%1 (%2 bytes) · on disk: %3 (%4 bytes)</source>
+            <translation>%1 (%2 bytes) · on disk: %3 (%4 bytes)</translation>
+        </message>
+        <message>
+            <source>%1 (%2 bytes)</source>
+            <translation>%1 (%2 bytes)</translation>
         </message>
         <message>
             <source>%1 · %2 links</source>
@@ -437,18 +555,6 @@
             <source>Exact URI: %1</source>
             <translation>Exact URI: %1</translation>
         </message>
-        <message>
-            <source>%1 (%2 bytes)</source>
-            <translation>%1 (%2 bytes)</translation>
-        </message>
-        <message>
-            <source>%1 (%2 bytes) · on disk: %3 (%4 bytes)</source>
-            <translation>%1 (%2 bytes) · on disk: %3 (%4 bytes)</translation>
-        </message>
-        <message>
-            <source>Cut</source>
-            <translation>Cut</translation>
-        </message>
     </context>
     <context>
         <name>FileView</name>
@@ -477,14 +583,6 @@
             <translation>No matches</translation>
         </message>
         <message>
-            <source>Rename</source>
-            <translation>Rename</translation>
-        </message>
-        <message>
-            <source>Create folder</source>
-            <translation>Create folder</translation>
-        </message>
-        <message>
             <source>Open</source>
             <translation>Open</translation>
         </message>
@@ -493,16 +591,24 @@
             <translation>Open with…</translation>
         </message>
         <message>
+            <source>Quick preview</source>
+            <translation>Quick preview</translation>
+        </message>
+        <message>
             <source>Copy</source>
             <translation>Copy</translation>
         </message>
         <message>
-            <source>Copy to…</source>
-            <translation>Copy to…</translation>
+            <source>Cut</source>
+            <translation>Cut</translation>
         </message>
         <message>
-            <source>Move to…</source>
-            <translation>Move to…</translation>
+            <source>Paste</source>
+            <translation>Paste</translation>
+        </message>
+        <message>
+            <source>Copy to…</source>
+            <translation>Copy to…</translation>
         </message>
         <message>
             <source>Copy path</source>
@@ -511,14 +617,6 @@
         <message>
             <source>Copy name</source>
             <translation>Copy name</translation>
-        </message>
-        <message>
-            <source>Move to trash</source>
-            <translation>Move to trash</translation>
-        </message>
-        <message>
-            <source>Delete permanently…</source>
-            <translation>Delete permanently…</translation>
         </message>
         <message>
             <source>Select all</source>
@@ -537,16 +635,24 @@
             <translation>Properties</translation>
         </message>
         <message>
-            <source>Quick preview</source>
-            <translation>Quick preview</translation>
+            <source>Create folder</source>
+            <translation>Create folder</translation>
         </message>
         <message>
-            <source>Cut</source>
-            <translation>Cut</translation>
+            <source>Rename</source>
+            <translation>Rename</translation>
         </message>
         <message>
-            <source>Paste</source>
-            <translation>Paste</translation>
+            <source>Move to…</source>
+            <translation>Move to…</translation>
+        </message>
+        <message>
+            <source>Move to trash</source>
+            <translation>Move to trash</translation>
+        </message>
+        <message>
+            <source>Delete permanently…</source>
+            <translation>Delete permanently…</translation>
         </message>
     </context>
     <context>
@@ -577,10 +683,176 @@
         </message>
     </context>
     <context>
+        <name>FolderTree</name>
+        <message>
+            <source>Operations on a nested selection are not available yet.</source>
+            <translation>Operations on a nested selection are not available yet.</translation>
+        </message>
+        <message>
+            <source>Collapse folder</source>
+            <translation>Collapse folder</translation>
+        </message>
+        <message>
+            <source>Expand folder</source>
+            <translation>Expand folder</translation>
+        </message>
+        <message>
+            <source>Unable to read this folder. Use the arrow to retry.</source>
+            <translation>Unable to read this folder. Use the arrow to retry.</translation>
+        </message>
+        <message>
+            <source>Cut</source>
+            <translation>Cut</translation>
+        </message>
+        <message>
+            <source>Empty</source>
+            <translation>Empty</translation>
+        </message>
+    </context>
+    <context>
+        <name>GalleryView</name>
+        <message>
+            <source>Choose a file to preview.</source>
+            <translation>Choose a file to preview.</translation>
+        </message>
+        <message>
+            <source>A folder. Open it to see what is inside.</source>
+            <translation>A folder. Open it to see what is inside.</translation>
+        </message>
+        <message>
+            <source>Preparing preview…</source>
+            <translation>Preparing preview…</translation>
+        </message>
+        <message>
+            <source>The image could not be decoded.</source>
+            <translation>The image could not be decoded.</translation>
+        </message>
+        <message>
+            <source>The file changed while the preview was being prepared. Try again.</source>
+            <translation>The file changed while the preview was being prepared. Try again.</translation>
+        </message>
+        <message>
+            <source>This text encoding is not supported by quick preview.</source>
+            <translation>This text encoding is not supported by quick preview.</translation>
+        </message>
+        <message>
+            <source>The image is too large for quick preview.</source>
+            <translation>The image is too large for quick preview.</translation>
+        </message>
+        <message>
+            <source>Quick preview supports regular files. Symbolic links and special files are not followed.</source>
+            <translation>Quick preview supports regular files. Symbolic links and special files are not followed.</translation>
+        </message>
+        <message>
+            <source>Preparing the preview took too long. Try again.</source>
+            <translation>Preparing the preview took too long. Try again.</translation>
+        </message>
+        <message>
+            <source>The preview helper is not installed or could not be started.</source>
+            <translation>The preview helper is not installed or could not be started.</translation>
+        </message>
+        <message>
+            <source>The file could not be read for preview.</source>
+            <translation>The file could not be read for preview.</translation>
+        </message>
+        <message>
+            <source>No preview is available for this type. Open the file to view it.</source>
+            <translation>No preview is available for this type. Open the file to view it.</translation>
+        </message>
+        <message>
+            <source>The preview could not be prepared.</source>
+            <translation>The preview could not be prepared.</translation>
+        </message>
+        <message>
+            <source>Previous</source>
+            <translation>Previous</translation>
+        </message>
+        <message>
+            <source>Next</source>
+            <translation>Next</translation>
+        </message>
+        <message>
+            <source>Zoom and pan</source>
+            <translation>Zoom and pan</translation>
+        </message>
+        <message>
+            <source>Zoom out</source>
+            <translation>Zoom out</translation>
+        </message>
+        <message>
+            <source>Zoom in</source>
+            <translation>Zoom in</translation>
+        </message>
+        <message>
+            <source>Fit</source>
+            <translation>Fit</translation>
+        </message>
+        <message>
+            <source>File text preview</source>
+            <translation>File text preview</translation>
+        </message>
+        <message>
+            <source>Preparing preview</source>
+            <translation>Preparing preview</translation>
+        </message>
+        <message>
+            <source>Retry</source>
+            <translation>Retry</translation>
+        </message>
+        <message>
+            <source>Cut</source>
+            <translation>Cut</translation>
+        </message>
+        <message>
+            <source>Only the first 256 KiB or 5,000 lines are shown.</source>
+            <translation>Only the first 256 KiB or 5,000 lines are shown.</translation>
+        </message>
+        <message>
+            <source>File</source>
+            <translation>File</translation>
+        </message>
+        <message>
+            <source>File metadata</source>
+            <translation>File metadata</translation>
+        </message>
+        <message>
+            <source>Open</source>
+            <translation>Open</translation>
+        </message>
+        <message>
+            <source>Quick preview</source>
+            <translation>Quick preview</translation>
+        </message>
+        <message>
+            <source>Properties</source>
+            <translation>Properties</translation>
+        </message>
+        <message>
+            <source>%1 of %2</source>
+            <translation>%1 of %2</translation>
+        </message>
+        <message>
+            <source>Retry thumbnail</source>
+            <translation>Retry thumbnail</translation>
+        </message>
+    </context>
+    <context>
         <name>HicsFileManager</name>
         <message>
             <source>Дед Пихто — Файлы</source>
             <translation>Дед Пихто — Файлы</translation>
+        </message>
+        <message>
+            <source>Could not read the clipboard. Try again.</source>
+            <translation>Could not read the clipboard. Try again.</translation>
+        </message>
+        <message>
+            <source>Another copy operation is already running.</source>
+            <translation>Another copy operation is already running.</translation>
+        </message>
+        <message>
+            <source>The selected objects could not be identified. Refresh the folder and try again.</source>
+            <translation>The selected objects could not be identified. Refresh the folder and try again.</translation>
         </message>
         <message>
             <source>Back</source>
@@ -633,6 +905,18 @@
         <message>
             <source>List</source>
             <translation>List</translation>
+        </message>
+        <message>
+            <source>Columns</source>
+            <translation>Columns</translation>
+        </message>
+        <message>
+            <source>Gallery</source>
+            <translation>Gallery</translation>
+        </message>
+        <message>
+            <source>Tree</source>
+            <translation>Tree</translation>
         </message>
         <message>
             <source>Increase icon size</source>
@@ -719,6 +1003,10 @@
             <translation>Copy to…</translation>
         </message>
         <message>
+            <source>Paste</source>
+            <translation>Paste</translation>
+        </message>
+        <message>
             <source>Move to…</source>
             <translation>Move to…</translation>
         </message>
@@ -751,12 +1039,24 @@
             <translation>Refresh</translation>
         </message>
         <message>
-            <source>Opening file…</source>
-            <translation>Opening file…</translation>
+            <source>Close</source>
+            <translation>Close</translation>
+        </message>
+        <message>
+            <source>Reading clipboard…</source>
+            <translation>Reading clipboard…</translation>
+        </message>
+        <message>
+            <source>Paste: %1 of %2</source>
+            <translation>Paste: %1 of %2</translation>
         </message>
         <message>
             <source>Cancel</source>
             <translation>Cancel</translation>
+        </message>
+        <message>
+            <source>Opening file…</source>
+            <translation>Opening file…</translation>
         </message>
         <message>
             <source>Reading folder…</source>
@@ -781,46 +1081,6 @@
         <message>
             <source>Selected: %1 of %2</source>
             <translation>Selected: %1 of %2</translation>
-        </message>
-        <message>
-            <source>Columns</source>
-            <translation>Columns</translation>
-        </message>
-        <message>
-            <source>Gallery</source>
-            <translation>Gallery</translation>
-        </message>
-        <message>
-            <source>The selected objects could not be identified. Refresh the folder and try again.</source>
-            <translation>The selected objects could not be identified. Refresh the folder and try again.</translation>
-        </message>
-        <message>
-            <source>Tree</source>
-            <translation>Tree</translation>
-        </message>
-        <message>
-            <source>Close</source>
-            <translation>Close</translation>
-        </message>
-        <message>
-            <source>Could not read the clipboard. Try again.</source>
-            <translation>Could not read the clipboard. Try again.</translation>
-        </message>
-        <message>
-            <source>Another copy operation is already running.</source>
-            <translation>Another copy operation is already running.</translation>
-        </message>
-        <message>
-            <source>Paste</source>
-            <translation>Paste</translation>
-        </message>
-        <message>
-            <source>Reading clipboard…</source>
-            <translation>Reading clipboard…</translation>
-        </message>
-        <message>
-            <source>Paste: %1 of %2</source>
-            <translation>Paste: %1 of %2</translation>
         </message>
     </context>
     <context>
@@ -849,6 +1109,14 @@
             <translation>Move to…</translation>
         </message>
         <message>
+            <source>Destination folder</source>
+            <translation>Destination folder</translation>
+        </message>
+        <message>
+            <source>Go</source>
+            <translation>Go</translation>
+        </message>
+        <message>
             <source>Up</source>
             <translation>Up</translation>
         </message>
@@ -859,14 +1127,6 @@
         <message>
             <source>Move here</source>
             <translation>Move here</translation>
-        </message>
-        <message>
-            <source>Destination folder</source>
-            <translation>Destination folder</translation>
-        </message>
-        <message>
-            <source>Go</source>
-            <translation>Go</translation>
         </message>
     </context>
     <context>
@@ -1007,12 +1267,12 @@
             <translation>Size</translation>
         </message>
         <message>
-            <source>%1 (%2 bytes)</source>
-            <translation>%1 (%2 bytes)</translation>
-        </message>
-        <message>
             <source>Unavailable</source>
             <translation>Unavailable</translation>
+        </message>
+        <message>
+            <source>%1 (%2 bytes)</source>
+            <translation>%1 (%2 bytes)</translation>
         </message>
         <message>
             <source>Permissions</source>
@@ -1039,10 +1299,6 @@
             <translation>Block size</translation>
         </message>
         <message>
-            <source>%1 bytes</source>
-            <translation>%1 bytes</translation>
-        </message>
-        <message>
             <source>Created</source>
             <translation>Created</translation>
         </message>
@@ -1066,80 +1322,92 @@
             <translation>A folder. Open it to see what is inside.</translation>
         </message>
         <message>
-            <source>No preview is available for this type. Open the file to view it.</source>
-            <translation>No preview is available for this type. Open the file to view it.</translation>
-        </message>
-        <message>
-            <source>Close</source>
-            <translation>Close</translation>
-        </message>
-        <message>
-            <source>File text preview</source>
-            <translation>File text preview</translation>
-        </message>
-        <message>
-            <source>Image preview</source>
-            <translation>Image preview</translation>
-        </message>
-        <message>
-            <source>Only the first 256 KiB or 5,000 lines are shown.</source>
-            <translation>Only the first 256 KiB or 5,000 lines are shown.</translation>
-        </message>
-        <message>
-            <source>Preparing preview</source>
-            <translation>Preparing preview</translation>
-        </message>
-        <message>
             <source>Preparing preview…</source>
             <translation>Preparing preview…</translation>
-        </message>
-        <message>
-            <source>Preparing the preview took too long. Try again.</source>
-            <translation>Preparing the preview took too long. Try again.</translation>
-        </message>
-        <message>
-            <source>Preview isolation: %1</source>
-            <translation>Preview isolation: %1</translation>
-        </message>
-        <message>
-            <source>Quick preview supports regular files. Symbolic links and special files are not followed.</source>
-            <translation>Quick preview supports regular files. Symbolic links and special files are not followed.</translation>
-        </message>
-        <message>
-            <source>Retry</source>
-            <translation>Retry</translation>
-        </message>
-        <message>
-            <source>The file changed while the preview was being prepared. Try again.</source>
-            <translation>The file changed while the preview was being prepared. Try again.</translation>
-        </message>
-        <message>
-            <source>The file could not be read for preview.</source>
-            <translation>The file could not be read for preview.</translation>
         </message>
         <message>
             <source>The image could not be decoded.</source>
             <translation>The image could not be decoded.</translation>
         </message>
         <message>
+            <source>Image preview</source>
+            <translation>Image preview</translation>
+        </message>
+        <message>
+            <source>No preview is available for this type. Open the file to view it.</source>
+            <translation>No preview is available for this type. Open the file to view it.</translation>
+        </message>
+        <message>
+            <source>This text encoding is not supported by quick preview.</source>
+            <translation>This text encoding is not supported by quick preview.</translation>
+        </message>
+        <message>
             <source>The image is too large for quick preview.</source>
             <translation>The image is too large for quick preview.</translation>
         </message>
         <message>
-            <source>The preview could not be prepared.</source>
-            <translation>The preview could not be prepared.</translation>
+            <source>The file changed while the preview was being prepared. Try again.</source>
+            <translation>The file changed while the preview was being prepared. Try again.</translation>
+        </message>
+        <message>
+            <source>Quick preview supports regular files. Symbolic links and special files are not followed.</source>
+            <translation>Quick preview supports regular files. Symbolic links and special files are not followed.</translation>
+        </message>
+        <message>
+            <source>Preparing the preview took too long. Try again.</source>
+            <translation>Preparing the preview took too long. Try again.</translation>
         </message>
         <message>
             <source>The preview helper is not installed or could not be started.</source>
             <translation>The preview helper is not installed or could not be started.</translation>
         </message>
         <message>
-            <source>This text encoding is not supported by quick preview.</source>
-            <translation>This text encoding is not supported by quick preview.</translation>
+            <source>The file could not be read for preview.</source>
+            <translation>The file could not be read for preview.</translation>
+        </message>
+        <message>
+            <source>The preview could not be prepared.</source>
+            <translation>The preview could not be prepared.</translation>
+        </message>
+        <message>
+            <source>Preparing preview</source>
+            <translation>Preparing preview</translation>
+        </message>
+        <message>
+            <source>File text preview</source>
+            <translation>File text preview</translation>
+        </message>
+        <message>
+            <source>Only the first 256 KiB or 5,000 lines are shown.</source>
+            <translation>Only the first 256 KiB or 5,000 lines are shown.</translation>
+        </message>
+        <message>
+            <source>Retry</source>
+            <translation>Retry</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Close</translation>
         </message>
     </context>
     <context>
         <name>RecoveryDialog</name>
+        <message>
+            <source>The source has already been restored.</source>
+            <translation>The source has already been restored.</translation>
+        </message>
+        <message>
+            <source>Review the previous restore attempt before trying again.</source>
+            <translation>Review the previous restore attempt before trying again.</translation>
+        </message>
+        <message>
+            <source>The retained location is unknown; automatic restore is unavailable.</source>
+            <translation>The retained location is unknown; automatic restore is unavailable.</translation>
+        </message>
+        <message>
+            <source>This record lacks the verified identities required for automatic restore.</source>
+            <translation>This record lacks the verified identities required for automatic restore.</translation>
+        </message>
         <message>
             <source>Some extended attributes were not preserved: the filesystem does not support them.</source>
             <translation>Some extended attributes were not preserved: the filesystem does not support them.</translation>
@@ -1169,6 +1437,22 @@
             <translation>Load saved report</translation>
         </message>
         <message>
+            <source>Reading and writing the journal…</source>
+            <translation>Reading and writing the journal…</translation>
+        </message>
+        <message>
+            <source>Previous</source>
+            <translation>Previous</translation>
+        </message>
+        <message>
+            <source>Shown: %1 of %2</source>
+            <translation>Shown: %1 of %2</translation>
+        </message>
+        <message>
+            <source>Next</source>
+            <translation>Next</translation>
+        </message>
+        <message>
             <source>Unfinished operations and metadata warnings are shown here.</source>
             <translation>Unfinished operations and metadata warnings are shown here.</translation>
         </message>
@@ -1181,8 +1465,8 @@
             <translation>Check the files yourself. Confirming releases the operation lock and keeps the history; it does not mean the operation succeeded. Files are not modified; no cancellation operation is created.</translation>
         </message>
         <message>
-            <source>Reading and writing the journal…</source>
-            <translation>Reading and writing the journal…</translation>
+            <source>Source restoration</source>
+            <translation>Source restoration</translation>
         </message>
         <message>
             <source>Folder creation</source>
@@ -1213,12 +1497,84 @@
             <translation>Steps written: %1. Outcome not confirmed.</translation>
         </message>
         <message>
+            <source>Recovery claim recorded before restore: %1</source>
+            <translation>Recovery claim recorded before restore: %1</translation>
+        </message>
+        <message>
+            <source>Last observed location: %1</source>
+            <translation>Last observed location: %1</translation>
+        </message>
+        <message>
+            <source>The restore outcome is unknown. Check the original, retained and recorded claim locations; no rollback is assumed.</source>
+            <translation>The restore outcome is unknown. Check the original, retained and recorded claim locations; no rollback is assumed.</translation>
+        </message>
+        <message>
+            <source>Show source folder</source>
+            <translation>Show source folder</translation>
+        </message>
+        <message>
+            <source>Show destination folder</source>
+            <translation>Show destination folder</translation>
+        </message>
+        <message>
             <source>Confirm review</source>
             <translation>Confirm review</translation>
         </message>
         <message>
             <source>I checked the result…</source>
             <translation>I checked the result…</translation>
+        </message>
+        <message>
+            <source>Retained source data</source>
+            <translation>Retained source data</translation>
+        </message>
+        <message>
+            <source>Review keeps the retained data. Restore is available only for records with verified identities and never replaces an existing source. Permanent cleanup is not available here.</source>
+            <translation>Review keeps the retained data. Restore is available only for records with verified identities and never replaces an existing source. Permanent cleanup is not available here.</translation>
+        </message>
+        <message>
+            <source>Source restored; destination copy kept</source>
+            <translation>Source restored; destination copy kept</translation>
+        </message>
+        <message>
+            <source>Reviewed; retained data kept</source>
+            <translation>Reviewed; retained data kept</translation>
+        </message>
+        <message>
+            <source>Review required</source>
+            <translation>Review required</translation>
+        </message>
+        <message>
+            <source>Original source: %1</source>
+            <translation>Original source: %1</translation>
+        </message>
+        <message>
+            <source>Intended location: %1</source>
+            <translation>Intended location: %1</translation>
+        </message>
+        <message>
+            <source>Location observed during the operation: %1</source>
+            <translation>Location observed during the operation: %1</translation>
+        </message>
+        <message>
+            <source>The retained location was not confirmed. The intended path is not proof of where the data is now.</source>
+            <translation>The retained location was not confirmed. The intended path is not proof of where the data is now.</translation>
+        </message>
+        <message>
+            <source>Show retained folder</source>
+            <translation>Show retained folder</translation>
+        </message>
+        <message>
+            <source>Confirm source restore</source>
+            <translation>Confirm source restore</translation>
+        </message>
+        <message>
+            <source>Restore source…</source>
+            <translation>Restore source…</translation>
+        </message>
+        <message>
+            <source>Show restored source folder</source>
+            <translation>Show restored source folder</translation>
         </message>
         <message>
             <source>Folder metadata saved with warnings</source>
@@ -1255,114 +1611,6 @@
         <message>
             <source>Close</source>
             <translation>Close</translation>
-        </message>
-        <message>
-            <source>Show source folder</source>
-            <translation>Show source folder</translation>
-        </message>
-        <message>
-            <source>Show destination folder</source>
-            <translation>Show destination folder</translation>
-        </message>
-        <message>
-            <source>Retained source data</source>
-            <translation>Retained source data</translation>
-        </message>
-        <message>
-            <source>These copies need review. Acknowledging review keeps retained data. Restore and permanent cleanup are not available here yet.</source>
-            <translation>These copies need review. Acknowledging review keeps retained data. Restore and permanent cleanup are not available here yet.</translation>
-        </message>
-        <message>
-            <source>Reviewed; retained data kept</source>
-            <translation>Reviewed; retained data kept</translation>
-        </message>
-        <message>
-            <source>Review required</source>
-            <translation>Review required</translation>
-        </message>
-        <message>
-            <source>Original source: %1</source>
-            <translation>Original source: %1</translation>
-        </message>
-        <message>
-            <source>Intended location: %1</source>
-            <translation>Intended location: %1</translation>
-        </message>
-        <message>
-            <source>Location observed during the operation: %1</source>
-            <translation>Location observed during the operation: %1</translation>
-        </message>
-        <message>
-            <source>The retained location was not confirmed. The intended path is not proof of where the data is now.</source>
-            <translation>The retained location was not confirmed. The intended path is not proof of where the data is now.</translation>
-        </message>
-        <message>
-            <source>Show retained folder</source>
-            <translation>Show retained folder</translation>
-        </message>
-        <message>
-            <source>Previous</source>
-            <translation>Previous</translation>
-        </message>
-        <message>
-            <source>Next</source>
-            <translation>Next</translation>
-        </message>
-        <message>
-            <source>Shown: %1 of %2</source>
-            <translation>Shown: %1 of %2</translation>
-        </message>
-        <message>
-            <source>The source has already been restored.</source>
-            <translation>The source has already been restored.</translation>
-        </message>
-        <message>
-            <source>Review the previous restore attempt before trying again.</source>
-            <translation>Review the previous restore attempt before trying again.</translation>
-        </message>
-        <message>
-            <source>The retained location is unknown; automatic restore is unavailable.</source>
-            <translation>The retained location is unknown; automatic restore is unavailable.</translation>
-        </message>
-        <message>
-            <source>This record lacks the verified identities required for automatic restore.</source>
-            <translation>This record lacks the verified identities required for automatic restore.</translation>
-        </message>
-        <message>
-            <source>Source restoration</source>
-            <translation>Source restoration</translation>
-        </message>
-        <message>
-            <source>Recovery claim recorded before restore: %1</source>
-            <translation>Recovery claim recorded before restore: %1</translation>
-        </message>
-        <message>
-            <source>Last observed location: %1</source>
-            <translation>Last observed location: %1</translation>
-        </message>
-        <message>
-            <source>The restore outcome is unknown. Check the original, retained and recorded claim locations; no rollback is assumed.</source>
-            <translation>The restore outcome is unknown. Check the original, retained and recorded claim locations; no rollback is assumed.</translation>
-        </message>
-        <message>
-            <source>Review keeps the retained data. Restore is available only for records with verified identities and never replaces an existing source. Permanent cleanup is not available here.</source>
-            <translation>Review keeps the retained data. Restore is available only for records with verified identities and never replaces an existing source. Permanent cleanup is not available here.</translation>
-        </message>
-        <message>
-            <source>Source restored; destination copy kept</source>
-            <translation>Source restored; destination copy kept</translation>
-        </message>
-        <message>
-            <source>Confirm source restore</source>
-            <translation>Confirm source restore</translation>
-        </message>
-        <message>
-            <source>Restore source…</source>
-            <translation>Restore source…</translation>
-        </message>
-        <message>
-            <source>Show restored source folder</source>
-            <translation>Show restored source folder</translation>
         </message>
     </context>
     <context>
@@ -1473,14 +1721,89 @@
         </message>
     </context>
     <context>
-        <name>TreeView</name>
-        <message>
-            <source>Empty</source>
-            <translation>Empty</translation>
-        </message>
-    </context>
-    <context>
         <name>hics</name>
+        <message>
+            <source>Could not paste this item.
+%1</source>
+            <translation>Could not paste this item.
+%1</translation>
+        </message>
+        <message>
+            <source>The source is unavailable or its identity could not be confirmed. This item was skipped.</source>
+            <translation>The source is unavailable or its identity could not be confirmed. This item was skipped.</translation>
+        </message>
+        <message>
+            <source>Moved.</source>
+            <translation>Moved.</translation>
+        </message>
+        <message>
+            <source>The copy was created, but the move was not completed. The source was kept. Operation: %1</source>
+            <translation>The copy was created, but the move was not completed. The source was kept. Operation: %1</translation>
+        </message>
+        <message>
+            <source>Not confirmed; inspect the operation journal.</source>
+            <translation>Not confirmed; inspect the operation journal.</translation>
+        </message>
+        <message>
+            <source>The copy was created, but the move needs review. Source data was retained; nothing was purged.
+Source: %1
+Destination: %2
+Retained location: %3
+%4</source>
+            <translation>The copy was created, but the move needs review. Source data was retained; nothing was purged.
+Source: %1
+Destination: %2
+Retained location: %3
+%4</translation>
+        </message>
+        <message>
+            <source>The move was not completed. Check the source and destination before retrying.
+%1</source>
+            <translation>The move was not completed. Check the source and destination before retrying.
+%1</translation>
+        </message>
+        <message>
+            <source>The copy was created, but the move was not completed. The source was not removed. Check both locations before retrying.
+Source: %1
+Destination: %2
+%3</source>
+            <translation>The copy was created, but the move was not completed. The source was not removed. Check both locations before retrying.
+Source: %1
+Destination: %2
+%3</translation>
+        </message>
+        <message>
+            <source>The source was restored to %1. The destination copy was kept.</source>
+            <translation>The source was restored to %1. The destination copy was kept.</translation>
+        </message>
+        <message>
+            <source>The source restore was not confirmed. Check the operation journal before retrying.
+%1</source>
+            <translation>The source restore was not confirmed. Check the operation journal before retrying.
+%1</translation>
+        </message>
+        <message>
+            <source>The restore outcome is unknown; no rollback is assumed. Check these locations before reviewing the operation.
+Recorded claim: %1
+Last observed location: %2
+%3</source>
+            <translation>The restore outcome is unknown; no rollback is assumed. Check these locations before reviewing the operation.
+Recorded claim: %1
+Last observed location: %2
+%3</translation>
+        </message>
+        <message>
+            <source>Regular expressions are not available in this build.</source>
+            <translation>Regular expressions are not available in this build.</translation>
+        </message>
+        <message>
+            <source>The glob pattern is not valid.</source>
+            <translation>The glob pattern is not valid.</translation>
+        </message>
+        <message>
+            <source>Unicode filter text could not be normalized.</source>
+            <translation>Unicode filter text could not be normalized.</translation>
+        </message>
         <message>
             <source>Invalid byte name. Use \xHH, \n, \r, \t, \u{HEX} or \\. A name cannot contain / or NUL.</source>
             <translation>Invalid byte name. Use \xHH, \n, \r, \t, \u{HEX} or \\. A name cannot contain / or NUL.</translation>
@@ -1637,457 +1960,6 @@
             <source>An unexpected problem occurred (%1). Please report it.</source>
             <extracomment>%1 is the untranslated message code, kept for bug reports.</extracomment>
             <translation>An unexpected problem occurred (%1). Please report it.</translation>
-        </message>
-        <message>
-            <source>Regular expressions are not available in this build.</source>
-            <translation>Regular expressions are not available in this build.</translation>
-        </message>
-        <message>
-            <source>The glob pattern is not valid.</source>
-            <translation>The glob pattern is not valid.</translation>
-        </message>
-        <message>
-            <source>Unicode filter text could not be normalized.</source>
-            <translation>Unicode filter text could not be normalized.</translation>
-        </message>
-        <message>
-            <source>Not confirmed; inspect the operation journal.</source>
-            <translation>Not confirmed; inspect the operation journal.</translation>
-        </message>
-        <message>
-            <source>The copy was created, but the move needs review. Source data was retained; nothing was purged.
-Source: %1
-Destination: %2
-Retained location: %3
-%4</source>
-            <translation>The copy was created, but the move needs review. Source data was retained; nothing was purged.
-Source: %1
-Destination: %2
-Retained location: %3
-%4</translation>
-        </message>
-        <message>
-            <source>The move was not completed. Check the source and destination before retrying.
-%1</source>
-            <translation>The move was not completed. Check the source and destination before retrying.
-%1</translation>
-        </message>
-        <message>
-            <source>The copy was created, but the move was not completed. The source was not removed. Check both locations before retrying.
-Source: %1
-Destination: %2
-%3</source>
-            <translation>The copy was created, but the move was not completed. The source was not removed. Check both locations before retrying.
-Source: %1
-Destination: %2
-%3</translation>
-        </message>
-        <message>
-            <source>Could not paste this item.
-%1</source>
-            <translation>Could not paste this item.
-%1</translation>
-        </message>
-        <message>
-            <source>Moved.</source>
-            <translation>Moved.</translation>
-        </message>
-        <message>
-            <source>The copy was created, but the move was not completed. The source was kept. Operation: %1</source>
-            <translation>The copy was created, but the move was not completed. The source was kept. Operation: %1</translation>
-        </message>
-        <message>
-            <source>The source was restored to %1. The destination copy was kept.</source>
-            <translation>The source was restored to %1. The destination copy was kept.</translation>
-        </message>
-        <message>
-            <source>The source restore was not confirmed. Check the operation journal before retrying.
-%1</source>
-            <translation>The source restore was not confirmed. Check the operation journal before retrying.
-%1</translation>
-        </message>
-        <message>
-            <source>The restore outcome is unknown; no rollback is assumed. Check these locations before reviewing the operation.
-Recorded claim: %1
-Last observed location: %2
-%3</source>
-            <translation>The restore outcome is unknown; no rollback is assumed. Check these locations before reviewing the operation.
-Recorded claim: %1
-Last observed location: %2
-%3</translation>
-        </message>
-        <message>
-            <source>The source is unavailable or its identity could not be confirmed. This item was skipped.</source>
-            <translation>The source is unavailable or its identity could not be confirmed. This item was skipped.</translation>
-        </message>
-    </context>
-    <context>
-        <name>ColumnsView</name>
-        <message>
-            <source>The folder's selection cannot be cached. Clear or reduce it before opening another folder.</source>
-            <translation>The folder's selection cannot be cached. Clear or reduce it before opening another folder.</translation>
-        </message>
-        <message>
-            <source>All cached folders are in use. Finish an operation or narrow the window before opening another folder.</source>
-            <translation>All cached folders are in use. Finish an operation or narrow the window before opening another folder.</translation>
-        </message>
-        <message>
-            <source>Choose an absolute local folder.</source>
-            <translation>Choose an absolute local folder.</translation>
-        </message>
-        <message>
-            <source>Could not create a directory column.</source>
-            <translation>Could not create a directory column.</translation>
-        </message>
-        <message>
-            <source>Empty folder</source>
-            <translation>Empty folder</translation>
-        </message>
-        <message>
-            <source>Loading…</source>
-            <translation>Loading…</translation>
-        </message>
-        <message>
-            <source>Narrower column</source>
-            <translation>Narrower column</translation>
-        </message>
-        <message>
-            <source>Retry</source>
-            <translation>Retry</translation>
-        </message>
-        <message>
-            <source>The maximum depth is 64 columns. Open this folder as a new starting point to continue.</source>
-            <translation>The maximum depth is 64 columns. Open this folder as a new starting point to continue.</translation>
-        </message>
-        <message>
-            <source>This column was released from the cache.</source>
-            <translation>This column was released from the cache.</translation>
-        </message>
-        <message>
-            <source>Wider column</source>
-            <translation>Wider column</translation>
-        </message>
-        <message>
-            <source>File text preview</source>
-            <translation>File text preview</translation>
-        </message>
-        <message>
-            <source>Hide preview</source>
-            <translation>Hide preview</translation>
-        </message>
-        <message>
-            <source>No preview is available for this type. Open the file to view it.</source>
-            <translation>No preview is available for this type. Open the file to view it.</translation>
-        </message>
-        <message>
-            <source>Only the first 256 KiB or 5,000 lines are shown.</source>
-            <translation>Only the first 256 KiB or 5,000 lines are shown.</translation>
-        </message>
-        <message>
-            <source>Open</source>
-            <translation>Open</translation>
-        </message>
-        <message>
-            <source>Preparing preview</source>
-            <translation>Preparing preview</translation>
-        </message>
-        <message>
-            <source>Preparing preview…</source>
-            <translation>Preparing preview…</translation>
-        </message>
-        <message>
-            <source>Preparing the preview took too long. Try again.</source>
-            <translation>Preparing the preview took too long. Try again.</translation>
-        </message>
-        <message>
-            <source>Quick preview supports regular files. Symbolic links and special files are not followed.</source>
-            <translation>Quick preview supports regular files. Symbolic links and special files are not followed.</translation>
-        </message>
-        <message>
-            <source>Show preview</source>
-            <translation>Show preview</translation>
-        </message>
-        <message>
-            <source>The file changed while the preview was being prepared. Try again.</source>
-            <translation>The file changed while the preview was being prepared. Try again.</translation>
-        </message>
-        <message>
-            <source>The file could not be read for preview.</source>
-            <translation>The file could not be read for preview.</translation>
-        </message>
-        <message>
-            <source>The image could not be decoded.</source>
-            <translation>The image could not be decoded.</translation>
-        </message>
-        <message>
-            <source>The image is too large for quick preview.</source>
-            <translation>The image is too large for quick preview.</translation>
-        </message>
-        <message>
-            <source>The preview could not be prepared.</source>
-            <translation>The preview could not be prepared.</translation>
-        </message>
-        <message>
-            <source>The preview helper is not installed or could not be started.</source>
-            <translation>The preview helper is not installed or could not be started.</translation>
-        </message>
-        <message>
-            <source>This text encoding is not supported by quick preview.</source>
-            <translation>This text encoding is not supported by quick preview.</translation>
-        </message>
-        <message>
-            <source>Cut</source>
-            <translation>Cut</translation>
-        </message>
-    </context>
-    <context>
-        <name>FolderTree</name>
-        <message>
-            <source>Collapse folder</source>
-            <translation>Collapse folder</translation>
-        </message>
-        <message>
-            <source>Empty</source>
-            <translation>Empty</translation>
-        </message>
-        <message>
-            <source>Expand folder</source>
-            <translation>Expand folder</translation>
-        </message>
-        <message>
-            <source>Operations on a nested selection are not available yet.</source>
-            <translation>Operations on a nested selection are not available yet.</translation>
-        </message>
-        <message>
-            <source>Unable to read this folder. Use the arrow to retry.</source>
-            <translation>Unable to read this folder. Use the arrow to retry.</translation>
-        </message>
-        <message>
-            <source>Cut</source>
-            <translation>Cut</translation>
-        </message>
-    </context>
-    <context>
-        <name>GalleryView</name>
-        <message>
-            <source>%1 of %2</source>
-            <translation>%1 of %2</translation>
-        </message>
-        <message>
-            <source>A folder. Open it to see what is inside.</source>
-            <translation>A folder. Open it to see what is inside.</translation>
-        </message>
-        <message>
-            <source>Choose a file to preview.</source>
-            <translation>Choose a file to preview.</translation>
-        </message>
-        <message>
-            <source>File metadata</source>
-            <translation>File metadata</translation>
-        </message>
-        <message>
-            <source>File text preview</source>
-            <translation>File text preview</translation>
-        </message>
-        <message>
-            <source>Fit</source>
-            <translation>Fit</translation>
-        </message>
-        <message>
-            <source>Next</source>
-            <translation>Next</translation>
-        </message>
-        <message>
-            <source>No preview is available for this type. Open the file to view it.</source>
-            <translation>No preview is available for this type. Open the file to view it.</translation>
-        </message>
-        <message>
-            <source>Only the first 256 KiB or 5,000 lines are shown.</source>
-            <translation>Only the first 256 KiB or 5,000 lines are shown.</translation>
-        </message>
-        <message>
-            <source>Open</source>
-            <translation>Open</translation>
-        </message>
-        <message>
-            <source>Preparing preview</source>
-            <translation>Preparing preview</translation>
-        </message>
-        <message>
-            <source>Preparing preview…</source>
-            <translation>Preparing preview…</translation>
-        </message>
-        <message>
-            <source>Preparing the preview took too long. Try again.</source>
-            <translation>Preparing the preview took too long. Try again.</translation>
-        </message>
-        <message>
-            <source>Previous</source>
-            <translation>Previous</translation>
-        </message>
-        <message>
-            <source>Properties</source>
-            <translation>Properties</translation>
-        </message>
-        <message>
-            <source>Quick preview</source>
-            <translation>Quick preview</translation>
-        </message>
-        <message>
-            <source>Quick preview supports regular files. Symbolic links and special files are not followed.</source>
-            <translation>Quick preview supports regular files. Symbolic links and special files are not followed.</translation>
-        </message>
-        <message>
-            <source>Retry</source>
-            <translation>Retry</translation>
-        </message>
-        <message>
-            <source>Retry thumbnail</source>
-            <translation>Retry thumbnail</translation>
-        </message>
-        <message>
-            <source>The file changed while the preview was being prepared. Try again.</source>
-            <translation>The file changed while the preview was being prepared. Try again.</translation>
-        </message>
-        <message>
-            <source>The file could not be read for preview.</source>
-            <translation>The file could not be read for preview.</translation>
-        </message>
-        <message>
-            <source>The image could not be decoded.</source>
-            <translation>The image could not be decoded.</translation>
-        </message>
-        <message>
-            <source>The image is too large for quick preview.</source>
-            <translation>The image is too large for quick preview.</translation>
-        </message>
-        <message>
-            <source>The preview could not be prepared.</source>
-            <translation>The preview could not be prepared.</translation>
-        </message>
-        <message>
-            <source>The preview helper is not installed or could not be started.</source>
-            <translation>The preview helper is not installed or could not be started.</translation>
-        </message>
-        <message>
-            <source>This text encoding is not supported by quick preview.</source>
-            <translation>This text encoding is not supported by quick preview.</translation>
-        </message>
-        <message>
-            <source>Zoom and pan</source>
-            <translation>Zoom and pan</translation>
-        </message>
-        <message>
-            <source>Zoom in</source>
-            <translation>Zoom in</translation>
-        </message>
-        <message>
-            <source>Zoom out</source>
-            <translation>Zoom out</translation>
-        </message>
-        <message>
-            <source>File</source>
-            <translation>File</translation>
-        </message>
-        <message>
-            <source>Cut</source>
-            <translation>Cut</translation>
-        </message>
-    </context>
-    <context>
-        <name>FormatHelper</name>
-        <message>
-            <source>%1/s</source>
-            <translation>%1/s</translation>
-        </message>
-        <message>
-            <source>B</source>
-            <translation>B</translation>
-        </message>
-    </context>
-    <context>
-        <name>hics::ClipboardPipeReader</name>
-        <message>
-            <source>Чтение буфера обмена отменено: данные или цель изменились.</source>
-            <translation>Clipboard reading was cancelled: the data or destination changed.</translation>
-        </message>
-    </context>
-    <context>
-        <name>hics::FolderModelShim</name>
-        <message>
-            <source>Подготовка отменена: буфер изменился или начато другое копирование.</source>
-            <translation>Preparation was cancelled: the clipboard changed or another copy was started.</translation>
-        </message>
-        <message>
-            <source>Выделение слишком велико для копирования текста (лимит 4 МиБ).</source>
-            <translation>The selection is too large to copy as text (4 MiB limit).</translation>
-        </message>
-        <message>
-            <source>Счётчик буфера обмена исчерпан. Перезапустите приложение.</source>
-            <translation>The clipboard counter is exhausted. Restart the application.</translation>
-        </message>
-        <message>
-            <source>Выделение слишком велико для файлового буфера (лимит 4 МиБ или 10000 элементов).</source>
-            <translation>The selection is too large for the file clipboard (4 MiB or 10000 items limit).</translation>
-        </message>
-        <message>
-            <source>Не удалось подготовить файловый буфер: %1</source>
-            <translation>Could not prepare the file clipboard: %1</translation>
-        </message>
-    </context>
-    <context>
-        <name>hics::WaylandClipboardReader</name>
-        <message>
-            <source>Подготовка буфера обмена не завершилась за 5 секунд. Повторите вставку.</source>
-            <translation>Clipboard preparation did not finish within 5 seconds. Try pasting again.</translation>
-        </message>
-        <message>
-            <source>Ожидание буфера обмена отменено или источник не ответил.</source>
-            <translation>Waiting for the clipboard was cancelled or the source did not respond.</translation>
-        </message>
-        <message>
-            <source>Источник буфера обмена не ответил вовремя.</source>
-            <translation>The clipboard source did not respond in time.</translation>
-        </message>
-        <message>
-            <source>Ожидание копирования отменено.</source>
-            <translation>Waiting for copying was cancelled.</translation>
-        </message>
-        <message>
-            <source>Чтение буфера обмена отменено: данные или цель изменились.</source>
-            <translation>Clipboard reading was cancelled: the data or destination changed.</translation>
-        </message>
-        <message>
-            <source>Файловый буфер Wayland недоступен. Дайте окну фокус и повторите вставку.</source>
-            <translation>The Wayland file clipboard is unavailable. Focus this window and try pasting again.</translation>
-        </message>
-        <message>
-            <source>Ожидание буфера обмена отменено.</source>
-            <translation>Waiting for the clipboard was cancelled.</translation>
-        </message>
-        <message>
-            <source>Не удалось запросить актуальный буфер обмена.</source>
-            <translation>Could not request the current clipboard.</translation>
-        </message>
-        <message>
-            <source>Не удалось начать чтение буфера обмена.</source>
-            <translation>Could not start reading the clipboard.</translation>
-        </message>
-        <message>
-            <source>External file paste requires a runtime with native clipboard support.</source>
-            <translation>External file paste requires a runtime with native clipboard support.</translation>
-        </message>
-        <message>
-            <source>Дайте окну фокус и повторите вставку.</source>
-            <translation>Focus this window and try pasting again.</translation>
-        </message>
-        <message>
-            <source>Буфер обмена пуст или изменился.</source>
-            <translation>The clipboard is empty or has changed.</translation>
-        </message>
-        <message>
-            <source>Не удалось создать канал буфера обмена.</source>
-            <translation>Could not create the clipboard transport.</translation>
         </message>
     </context>
 </TS>

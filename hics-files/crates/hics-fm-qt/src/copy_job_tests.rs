@@ -583,7 +583,10 @@ async fn space_confirmation_precedes_mutations_and_read_only_cannot_be_overridde
             assert_eq!((report.required_bytes, report.available_bytes), (Some(4096), Some(0)));
             let encoded: Value = serde_json::from_str(&report.encode(true))?;
             assert_eq!(encoded["availableBytes"], "0");
-            assert!(report.space_warning.contains("4096"));
+            // The dialog builds its text from these numbers, so they are what the test can
+            // check: the shortfall is reported as a kind, and the mode is named.
+            assert_eq!(report.space_warning_kind, "short");
+            assert_eq!(report.copy_safety, "direct");
         }
     }
     {
@@ -918,7 +921,8 @@ async fn captured_sources_reject_replacement_and_missing_identity_even_with_spac
         assert!(
             report.rows[0]["detail"].as_str().is_some_and(|detail| detail.contains("идентичность"))
         );
-        assert!(report.space_warning.is_empty());
+        assert!(report.space_warning_kind.is_empty(), "a failed copy is not a space warning");
+        assert_eq!(report.copy_safety, "safe");
     }
     let unknown = vec![Source { uri: uri(&source)?, expected: None }];
     let report = run_batch(

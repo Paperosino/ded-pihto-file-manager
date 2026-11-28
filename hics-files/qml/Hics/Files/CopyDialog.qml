@@ -266,7 +266,36 @@ Dialog {
             }
             Label { Layout.fillWidth: true; visible: job.busy && dialog.report.current.length > 0; text: dialog.report.current; textFormat: Text.PlainText; elide: Text.ElideMiddle; color: Theme.mOnSurfaceVariant }
             Label { objectName: "copyHumanSpace"; Layout.fillWidth: true; visible: !!dialog.report.availableBytes && dialog.report.phase !== 6; text: qsTr("Data estimate: %1 · Available to you: %2").arg(dialog.sizeText(dialog.report.requiredBytes)).arg(dialog.sizeText(dialog.report.availableBytes)); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
-            Label { objectName: "copySpaceWarning"; Layout.fillWidth: true; visible: dialog.report.phase === 6; text: dialog.report.spaceWarning || ""; textFormat: Text.PlainText; color: Theme.error; wrapMode: Text.Wrap; Accessible.role: Accessible.AlertMessage }
+            // REQ-OPS-948: the mode, the reason and the consequence, before anything is
+            // copied. The text is built here so it is translated like every other string.
+            Label {
+                objectName: "copyModeWarning"
+                Layout.fillWidth: true
+                visible: dialog.report.copySafety === "direct" && dialog.report.spaceWarningKind.length > 0
+                textFormat: Text.PlainText
+                color: Theme.error
+                wrapMode: Text.Wrap
+                Accessible.role: Accessible.AlertMessage
+                text: dialog.report.spaceWarningKind === "short"
+                    ? qsTr("Not enough free space for a safe copy: %1 needed, %2 available. The copy will write directly and an interruption can leave a partial file. Continue?")
+                        .arg(dialog.sizeText(dialog.report.requiredBytes)).arg(dialog.sizeText(dialog.report.availableBytes))
+                    : dialog.report.spaceWarningKind === "unreadable"
+                        ? qsTr("Free space could not be measured. The copy will write directly, which is not safe against interruption. Continue?")
+                        : qsTr("The size of every file could not be determined, so free space is no guarantee. Continue?")
+            }
+            // Only the case the mode label does not cover: the sizes were unknown, so the
+            // copy proceeds without a space guarantee. Repeating the numbers here would show
+            // the same sentence twice, which is what the first frame of this dialog did.
+            Label {
+                objectName: "copySpaceWarning"
+                Layout.fillWidth: true
+                visible: dialog.report.phase === 6 && dialog.report.spaceWarningKind === "unknown"
+                textFormat: Text.PlainText
+                color: Theme.error
+                wrapMode: Text.Wrap
+                Accessible.role: Accessible.AlertMessage
+                text: qsTr("The size of every file could not be determined, so free space is no guarantee. Continue?")
+            }
             Label { Layout.fillWidth: true; visible: dialog.report.error.length > 0; text: dialog.report.error; textFormat: Text.PlainText; color: Theme.error; wrapMode: Text.Wrap; Accessible.role: Accessible.AlertMessage }
             Label { Layout.fillWidth: true; visible: dialog.report.truncated; text: qsTr("The first 200 results are shown. Totals include every processed item."); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
             ListView {
