@@ -381,6 +381,14 @@
             <translation>%1 · on disk: %2</translation>
         </message>
         <message>
+            <source>%1 · %2 links</source>
+            <translation>%1 · %2 links</translation>
+        </message>
+        <message>
+            <source>File</source>
+            <translation>File</translation>
+        </message>
+        <message>
             <source>Folder</source>
             <translation>Folder</translation>
         </message>
@@ -395,10 +403,6 @@
         <message>
             <source>Unknown</source>
             <translation>Unknown</translation>
-        </message>
-        <message>
-            <source>File</source>
-            <translation>File</translation>
         </message>
         <message>
             <source>Not valid UTF-8. Bytes: %1</source>

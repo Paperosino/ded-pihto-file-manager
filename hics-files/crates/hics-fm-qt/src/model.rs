@@ -29,6 +29,8 @@ mod qobject {
         mime: String,
         /// Material Symbol for the file, chosen by MIME (REQ-META-027).
         icon: String,
+        /// Link count when the file has more than one name (REQ-META-013), else empty.
+        link_badge: String,
         /// Bytes actually allocated on disk; -1 when the backend did not report it.
         ///
         /// Distinct from `size` for a sparse file, which can hold terabytes logically and
@@ -2400,6 +2402,10 @@ fn make_row(uri: &Uri, entry: &DirEntry) -> Result<qobject::UiRow, hics_fm_core:
         }
         .id()
         .to_owned(),
+        // REQ-META-013: a file with another name somewhere is flagged, because deleting
+        // this one does not delete the data.
+        link_badge: hics_fm_core::link_badge(entry.nlink, entry.kind == EntryKind::Directory)
+            .unwrap_or_default(),
         // REQ-META-004: how much the file really occupies, which differs from its logical
         // size for a sparse file. -1 means the backend did not report it.
         allocated: match (entry.allocated, entry.kind) {

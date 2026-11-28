@@ -20,6 +20,8 @@ Rectangle {
     required property string mime
     /// Material Symbol for this file, chosen by MIME (REQ-META-027).
     required property string iconSymbol
+    /// Link count when the file has more than one name (REQ-META-013); empty otherwise.
+    required property string linkBadge
     /// Logical size in bytes; -1 when the backend reported none (directories).
     required property var size
     /// Modification time in seconds since the epoch; 0 when unknown.
@@ -116,14 +118,16 @@ Rectangle {
             // folded into "File" — deleting a link does not delete its target.
             // REQ-META-025: a regular file shows its MIME type, which says more than
             // "File"; kinds that are not regular files keep their own names.
-            text: row.kindId === "directory" ? qsTr("Folder")
+            text: row.linkBadge.length
+                ? qsTr("%1 · %2 links").arg(row.mime.length ? row.mime : qsTr("File")).arg(row.linkBadge)
+                : row.kindId === "directory" ? qsTr("Folder")
                 : row.kindId === "symlink" ? qsTr("Link")
                 : row.kindId === "special" ? qsTr("Special file")
                 : row.kindId === "unknown" ? qsTr("Unknown")
                 : row.mime.length ? row.mime
                 : qsTr("File")
             color: Theme.mOnSurfaceVariant
-            Layout.preferredWidth: row.controller.icons ? 0 : 90
+            Layout.preferredWidth: row.controller.icons ? 0 : 150
             horizontalAlignment: Text.AlignRight
             LayoutMirroring.enabled: false
             elide: Text.ElideRight

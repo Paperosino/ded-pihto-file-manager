@@ -210,6 +210,16 @@ impl VfsBackend for LocalBackend {
     }
 }
 
+/// A child URI from a parent and an entry name.
+fn join_child(parent: &Uri, entry: &DirEntry) -> Result<Uri, VfsError> {
+    let mut bytes = parent.local_bytes().to_vec();
+    if !bytes.ends_with(b"/") {
+        bytes.push(b'/');
+    }
+    bytes.extend_from_slice(entry.name.as_bytes());
+    Uri::from_absolute_bytes(&bytes).map_err(|error| VfsError::InvalidInput(error.to_string()))
+}
+
 fn list_directory(
     uri: &Uri,
     options: &ListOptions,
@@ -281,6 +291,7 @@ fn list_directory(
                             entry.kind = meta.kind;
                         }
                         entry.size = meta.size;
+                        entry.nlink = meta.nlink;
                         // REQ-META-004: the allocated size is what a sparse file actually
                         // occupies; the logical size alone overstates it by the size of
                         // every hole.
@@ -332,6 +343,64 @@ impl LocalBackend {
             }
             stream.close().await.map_err(|error| VfsError::InvalidInput(error.to_string()))?;
             Ok(total)
+        })
+    }
+
+    /// Measure a directory tree's occupied size (REQ-META-029/030).
+    ///
+    /// The walk descends with the caller's cancellation checked at every directory, counts
+    /// each `(device, inode)` once — a hard link elsewhere in the tree must not inflate the
+    /// total — and never follows a symlink, because following one could walk outside the
+    /// tree and attribute someone else's data to this folder.
+    pub fn directory_size(
+        &self,
+        uri: &Uri,
+        context: OpContext,
+    ) -> std::pin::Pin<
+        Box<
+            dyn std::future::Future<Output = Result<hics_fm_core::SizeTally, VfsError>> + Send + '_,
+        >,
+    > {
+        let uri = uri.clone();
+        Box::pin(async move {
+            let mut tally = hics_fm_core::SizeTally::default();
+            let mut pending = vec![uri];
+            while let Some(directory) = pending.pop() {
+                context.check()?;
+                let mut options = ListOptions::default();
+                options.include_hidden = true;
+                options.stat_all = true;
+                let mut stream = self.list(&directory, options, context.clone())?;
+                while let Some(batch) = stream.next().await {
+                    let batch = batch?;
+                    for entry in &batch.entries {
+                        let identity = entry.local_identity.as_ref().map(|local| {
+                            (
+                                (u64::from(local.device_major) << 32)
+                                    | u64::from(local.device_minor),
+                                local.inode,
+                            )
+                        });
+                        if entry.kind == EntryKind::Directory {
+                            // A directory occupies its own blocks; its contents are counted
+                            // as the walk reaches them.
+                            tally.add(
+                                identity,
+                                entry.allocated.unwrap_or(0),
+                                entry.size.unwrap_or(0),
+                            );
+                            if let Ok(child) = join_child(&directory, entry) {
+                                pending.push(child);
+                            }
+                            continue;
+                        }
+                        // A symlink is measured as the link itself, never its target.
+                        tally.add(identity, entry.allocated.unwrap_or(0), entry.size.unwrap_or(0));
+                    }
+                }
+                stream.close().await.map_err(|error| VfsError::InvalidInput(error.to_string()))?;
+            }
+            Ok(tally)
         })
     }
 

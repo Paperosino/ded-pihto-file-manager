@@ -192,6 +192,11 @@ pub struct DirEntry {
     pub kind: EntryKind,
     /// Logical byte size, absent when not queried or unavailable.
     pub size: Option<u64>,
+    /// Number of hard links to this entry, when the backend reports it.
+    ///
+    /// A count above one means another name for the same file exists somewhere, which a
+    /// user deleting or moving this one needs to know (REQ-META-013).
+    pub nlink: Option<u32>,
     /// Bytes actually allocated, when the backend reports them.
     ///
     /// Distinct from `size` for a sparse file: a hole is logical but not allocated
@@ -207,7 +212,16 @@ impl DirEntry {
     /// Construct an entry with lazily unknown metadata.
     #[must_use]
     pub fn new(id: EntryId, name: EntryName, kind: EntryKind) -> Self {
-        Self { id, name, kind, size: None, allocated: None, modified: None, local_identity: None }
+        Self {
+            id,
+            name,
+            kind,
+            size: None,
+            nlink: None,
+            allocated: None,
+            modified: None,
+            local_identity: None,
+        }
     }
 }
 

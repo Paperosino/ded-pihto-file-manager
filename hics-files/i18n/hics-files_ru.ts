@@ -381,6 +381,14 @@
             <translation>%1 · на диске: %2</translation>
         </message>
         <message>
+            <source>%1 · %2 links</source>
+            <translation>%1 · ссылок: %2</translation>
+        </message>
+        <message>
+            <source>File</source>
+            <translation>Файл</translation>
+        </message>
+        <message>
             <source>Folder</source>
             <translation>Папка</translation>
         </message>
@@ -395,10 +403,6 @@
         <message>
             <source>Unknown</source>
             <translation>Неизвестно</translation>
-        </message>
-        <message>
-            <source>File</source>
-            <translation>Файл</translation>
         </message>
         <message>
             <source>Not valid UTF-8. Bytes: %1</source>

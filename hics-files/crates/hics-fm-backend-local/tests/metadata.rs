@@ -222,3 +222,45 @@ async fn counting_entries_is_exact_and_the_heuristic_is_a_bound()
     assert!(bound.is_lower_bound(), "so it must be shown with a plus");
     Ok(())
 }
+
+/// REQ-META-029/030: a directory tree's occupied size counts a hard-linked inode once and
+/// descends into subdirectories.
+#[tokio::test]
+async fn a_tree_size_counts_each_inode_once() -> Result<(), Box<dyn std::error::Error>> {
+    use std::os::unix::fs::MetadataExt;
+    let root = tempfile::tempdir()?;
+    let tree = root.path().join("tree");
+    fs::create_dir(&tree)?;
+    fs::create_dir(tree.join("nested"))?;
+    let payload = vec![9u8; 64 * 1024];
+    fs::write(tree.join("a.bin"), &payload)?;
+    fs::hard_link(tree.join("a.bin"), tree.join("nested/b.bin"))?;
+    fs::write(tree.join("nested/c.bin"), &payload)?;
+
+    let uri = Uri::from_absolute_bytes(tree.as_os_str().as_bytes())?;
+    let context = OpContext::new(DirGeneration(1));
+    let tally = LocalBackend.directory_size(&uri, context).await?;
+
+    // Three files, four entries (two directories and two distinct inodes of payload):
+    // a naive sum would report three payloads, the deduplicated one reports two.
+    let one_payload = std::fs::metadata(tree.join("a.bin"))?.blocks() * 512;
+    let second_payload = std::fs::metadata(tree.join("nested/c.bin"))?.blocks() * 512;
+    // Only the descendant directory counts; the starting folder is not its own entry.
+    let directories = std::fs::metadata(tree.join("nested"))?.blocks() * 512;
+    assert_eq!(tally.duplicates(), 1, "the hard link is seen but not recounted");
+    assert_eq!(
+        tally.allocated(),
+        one_payload + second_payload + directories,
+        "occupied bytes count each inode once"
+    );
+    // The logical sum follows the same rule and includes each *descendant* directory's own
+    // size. The root the walk started from is not one of its own entries, so its size is
+    // not part of the total — which is what "the size of this folder's contents" means.
+    let directories_logical = std::fs::metadata(tree.join("nested"))?.size();
+    assert_eq!(
+        tally.logical(),
+        2 * payload.len() as u64 + directories_logical,
+        "the hard link's second name adds no logical bytes"
+    );
+    Ok(())
+}

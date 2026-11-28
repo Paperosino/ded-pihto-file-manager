@@ -688,3 +688,210 @@ mod count_display_tests {
         assert_eq!(EntryCount::AtLeast(0).display(), "0+");
     }
 }
+
+/// Whether an entry has another name somewhere (REQ-META-013).
+///
+/// A hard link is not a copy: both names are the same file, so editing through one changes
+/// the other, and deleting one leaves the data. That is surprising enough that the row
+/// carries a badge rather than leaving it to the properties dialog.
+///
+/// Directories always have `nlink >= 2` — their own entry and `.` — so the badge is for
+/// files only; flagging every folder would make the badge meaningless.
+#[must_use]
+pub fn has_other_links(nlink: Option<u32>, directory: bool) -> bool {
+    !directory && nlink.is_some_and(|count| count > 1)
+}
+
+/// The badge text for an entry, or nothing when it has a single name.
+#[must_use]
+pub fn link_badge(nlink: Option<u32>, directory: bool) -> Option<String> {
+    if !has_other_links(nlink, directory) {
+        return None;
+    }
+    Some(nlink.unwrap_or(0).to_string())
+}
+
+#[cfg(test)]
+mod link_tests {
+    use super::*;
+
+    /// A file with one name carries no badge; two names do.
+    #[test]
+    fn only_a_multiply_linked_file_is_badged() {
+        assert!(!has_other_links(Some(1), false));
+        assert!(has_other_links(Some(2), false));
+        assert!(has_other_links(Some(17), false));
+        assert_eq!(link_badge(Some(2), false), Some("2".to_owned()));
+        assert_eq!(link_badge(Some(1), false), None);
+    }
+
+    /// A directory's link count is always at least two, so badging it would flag every
+    /// folder in the listing.
+    #[test]
+    fn a_directory_is_never_badged() {
+        assert!(!has_other_links(Some(2), true));
+        assert!(!has_other_links(Some(9), true));
+        assert_eq!(link_badge(Some(4), true), None);
+    }
+
+    /// A backend that did not report the count must not produce a badge.
+    #[test]
+    fn an_unknown_count_is_not_a_badge() {
+        assert!(!has_other_links(None, false));
+        assert_eq!(link_badge(None, false), None);
+    }
+
+    /// The badge reflects a real hard link on disk.
+    #[test]
+    fn a_real_hard_link_raises_the_count() -> Result<(), std::io::Error> {
+        use std::os::unix::fs::MetadataExt;
+        let root = tempfile::tempdir()?;
+        let original = root.path().join("original");
+        std::fs::write(&original, b"payload")?;
+        let before = std::fs::metadata(&original)?.nlink();
+        assert!(!has_other_links(u32::try_from(before).ok(), false), "one name, no badge");
+        std::fs::hard_link(&original, root.path().join("second"))?;
+        let after = u32::try_from(std::fs::metadata(&original)?.nlink()).unwrap_or(0);
+        assert_eq!(after, 2, "a hard link raises nlink to two");
+        assert!(has_other_links(Some(after), false), "two names, badged");
+        Ok(())
+    }
+}
+
+/// Running total for a recursive directory size (REQ-META-029/030).
+///
+/// Two rules make this different from summing every file:
+///
+/// * a hard link seen twice must be counted once, or a directory of links reports a size
+///   that is not on the disk;
+/// * a file's *allocated* size differs from its logical size, and the question "how much
+///   does this folder occupy" means the allocated one.
+///
+/// The set is keyed by `(device, inode)`, because an inode number alone is only unique
+/// within its filesystem: the same number exists on every device.
+#[derive(Debug, Default)]
+pub struct SizeTally {
+    seen: std::collections::HashSet<(u64, u64)>,
+    allocated: u64,
+    logical: u64,
+    entries: u64,
+    duplicates: u64,
+}
+
+impl SizeTally {
+    /// Account for one entry.
+    ///
+    /// `identity` is `(device, inode)`; entries without one — a backend that did not
+    /// report it — are always counted, because wrongly skipping a file would understate
+    /// the total while wrongly counting a link only overstates it for links that exist.
+    pub fn add(&mut self, identity: Option<(u64, u64)>, allocated: u64, logical: u64) {
+        self.entries = self.entries.saturating_add(1);
+        if let Some(key) = identity {
+            if !self.seen.insert(key) {
+                self.duplicates = self.duplicates.saturating_add(1);
+                return;
+            }
+        }
+        self.allocated = self.allocated.saturating_add(allocated);
+        self.logical = self.logical.saturating_add(logical);
+    }
+
+    /// Bytes occupied on disk, counting each inode once.
+    #[must_use]
+    pub fn allocated(&self) -> u64 {
+        self.allocated
+    }
+
+    /// Sum of the logical sizes, counting each inode once.
+    #[must_use]
+    pub fn logical(&self) -> u64 {
+        self.logical
+    }
+
+    /// How many entries were seen, including duplicates.
+    #[must_use]
+    pub fn entries(&self) -> u64 {
+        self.entries
+    }
+
+    /// How many were skipped as already counted.
+    #[must_use]
+    pub fn duplicates(&self) -> u64 {
+        self.duplicates
+    }
+}
+
+#[cfg(test)]
+mod tally_tests {
+    use super::*;
+
+    #[test]
+    fn two_names_for_one_inode_are_counted_once() {
+        let mut tally = SizeTally::default();
+        tally.add(Some((8, 100)), 4096, 1000);
+        tally.add(Some((8, 100)), 4096, 1000);
+        assert_eq!(tally.allocated(), 4096, "a hard link adds no space");
+        assert_eq!(tally.entries(), 2);
+        assert_eq!(tally.duplicates(), 1);
+    }
+
+    /// An inode number is unique only within its device, so the same number on another
+    /// device is a different file and must be counted.
+    #[test]
+    fn the_same_inode_on_another_device_is_a_different_file() {
+        let mut tally = SizeTally::default();
+        tally.add(Some((8, 100)), 4096, 1000);
+        tally.add(Some((9, 100)), 8192, 2000);
+        assert_eq!(tally.allocated(), 4096 + 8192);
+        assert_eq!(tally.duplicates(), 0);
+    }
+
+    /// Without an identity the entry is counted: understating a folder's size is worse
+    /// than overstating it for a link.
+    #[test]
+    fn an_entry_without_identity_is_always_counted() {
+        let mut tally = SizeTally::default();
+        tally.add(None, 1024, 500);
+        tally.add(None, 1024, 500);
+        assert_eq!(tally.allocated(), 2048);
+        assert_eq!(tally.duplicates(), 0);
+    }
+
+    /// The allocation, not the logical size, is what a folder occupies — a sparse file
+    /// demonstrates the difference.
+    #[test]
+    fn allocated_and_logical_are_tracked_separately() -> Result<(), std::io::Error> {
+        use std::io::{Seek, SeekFrom, Write};
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("hole");
+        let mut file = std::fs::File::create(&path)?;
+        file.seek(SeekFrom::Start(4 * 1024 * 1024))?;
+        file.write_all(b"x")?;
+        file.sync_all()?;
+        drop(file);
+        let usage = crate::DiskUsage::of(&std::fs::metadata(&path)?);
+        let mut tally = SizeTally::default();
+        tally.add(Some((1, 1)), usage.allocated, usage.logical);
+        assert!(tally.logical() > tally.allocated(), "a hole is logical but not allocated");
+        Ok(())
+    }
+
+    /// A real hard link in a directory is counted once, which a naive sum gets wrong.
+    #[test]
+    fn a_real_hard_link_pair_counts_once() -> Result<(), std::io::Error> {
+        use std::os::unix::fs::MetadataExt;
+        let root = tempfile::tempdir()?;
+        let original = root.path().join("original");
+        std::fs::write(&original, vec![7u8; 8192])?;
+        std::fs::hard_link(&original, root.path().join("copy"))?;
+        let mut tally = SizeTally::default();
+        for name in ["original", "copy"] {
+            let meta = std::fs::metadata(root.path().join(name))?;
+            tally.add(Some((meta.dev(), meta.ino())), meta.blocks() * 512, meta.size());
+        }
+        let single = std::fs::metadata(&original)?;
+        assert_eq!(tally.allocated(), single.blocks() * 512, "two names, one file on disk");
+        assert_eq!(tally.duplicates(), 1);
+        Ok(())
+    }
+}

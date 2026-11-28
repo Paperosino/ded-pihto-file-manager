@@ -151,11 +151,12 @@ QVariant FolderModelShim::data(const QModelIndex& index, int role) const {
     case NameHexRole: return row.nameHex;
     case MimeRole: return row.mime;
     case IconRole: return row.icon;
+    case LinkBadgeRole: return row.linkBadge;
     default: return {};
     }
 }
 QHash<int, QByteArray> FolderModelShim::roleNames() const {
-    static const QHash<int, QByteArray> roles{{NameRole,"name"},{IsDirectoryRole,"isDirectory"},{IdentityRole,"entryId"},{UriRole,"entryUri"},{SelectedRole,"isSelected"},{SizeRole,"size"},{ModifiedRole,"modified"},{AllocatedRole,"allocated"},{ClassRole,"kindId"},{NameHexRole,"nameHex"},{MimeRole,"mime"},{IconRole,"iconSymbol"}};
+    static const QHash<int, QByteArray> roles{{NameRole,"name"},{IsDirectoryRole,"isDirectory"},{IdentityRole,"entryId"},{UriRole,"entryUri"},{SelectedRole,"isSelected"},{SizeRole,"size"},{ModifiedRole,"modified"},{AllocatedRole,"allocated"},{ClassRole,"kindId"},{NameHexRole,"nameHex"},{MimeRole,"mime"},{IconRole,"iconSymbol"},{LinkBadgeRole,"linkBadge"}};
     return roles;
 }
 void FolderModelShim::update_selection(::rust::Slice<const SelectionChange> changes) {
@@ -288,7 +289,8 @@ void FolderModelShim::append_rows(::rust::Slice<const UiRow> rows) {
             QString::fromUtf8(row.kind_id.data(), static_cast<qsizetype>(row.kind_id.size())),
             QString::fromUtf8(row.name_hex.data(), static_cast<qsizetype>(row.name_hex.size())),
             QString::fromUtf8(row.mime.data(), static_cast<qsizetype>(row.mime.size())),
-            QString::fromUtf8(row.icon.data(), static_cast<qsizetype>(row.icon.size()))});
+            QString::fromUtf8(row.icon.data(), static_cast<qsizetype>(row.icon.size())),
+            QString::fromUtf8(row.link_badge.data(), static_cast<qsizetype>(row.link_badge.size()))});
     }
     endInsertRows(); emit countChanged();
 }
