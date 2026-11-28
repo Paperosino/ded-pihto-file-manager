@@ -10,6 +10,10 @@ Rectangle {
     required property bool isDirectory
     required property bool isSelected
     required property int index
+    /// Logical size in bytes; -1 when the backend reported none (directories).
+    required property var size
+    /// Modification time in seconds since the epoch; 0 when unknown.
+    required property var modified
     width: controller.icons ? controller.cellWidth - 8 : controller.width
     height: controller.icons ? controller.cellHeight - 8 : controller.rowHeight
     radius: Theme.radiusSmall
@@ -46,6 +50,30 @@ Rectangle {
                 text: row.name
             }
             readonly property real measured: nameMeasure.advanceWidth
+        }
+        // REQ-VIEW-035: a numeric column is right-aligned. A directory has no size of its
+        // own, and `-1` from the model means "not reported", so both show a dash rather
+        // than a misleading zero.
+        Label {
+            objectName: "fileSize"
+            text: row.size >= 0 ? Format.dataSize(Number(row.size)) : "—"
+            horizontalAlignment: Text.AlignRight
+            Layout.preferredWidth: 90
+            color: Theme.mOnSurfaceVariant
+            LayoutMirroring.enabled: false
+            textFormat: Text.PlainText
+        }
+        // REQ-I18N-014: dates follow the current locale through the same helper the
+        // properties dialog uses.
+        Label {
+            objectName: "fileModified"
+            text: row.modified > 0 ? Format.relativeTime(Number(row.modified), 0) : "—"
+            horizontalAlignment: Text.AlignRight
+            Layout.preferredWidth: 140
+            elide: Text.ElideRight
+            color: Theme.mOnSurfaceVariant
+            LayoutMirroring.enabled: false
+            textFormat: Text.PlainText
         }
         // Numbers and short type words never mirror (§4.6), so the column stays put.
         Label { text: row.isDirectory ? qsTr("Folder") : qsTr("File"); color: Theme.mOnSurfaceVariant; LayoutMirroring.enabled: false }

@@ -14,6 +14,10 @@ mod qobject {
         uri: String,
         directory: bool,
         id: u64,
+        /// Logical size in bytes; -1 when the backend did not report one.
+        size: i64,
+        /// Modification time in seconds since the epoch; 0 when unknown.
+        modified: i64,
     }
     struct RowInsertion {
         row: i32,
@@ -1515,12 +1519,13 @@ impl qobject::FolderModel {
                     else {
                         continue;
                     };
-                    rows.push(qobject::UiRow {
-                        name: hics_fm_core::isolate_name(&entry.name.display_one_line()),
-                        uri: entry_uri.to_string(),
-                        directory: entry.kind == EntryKind::Directory,
-                        id: entry.id.0,
-                    });
+                    // One constructor for rows, so a new column cannot be added in one
+                    // place and forgotten in the other.
+                    let _ = entry_uri;
+                    match make_row(&uri, entry) {
+                        Ok(row) => rows.push(row),
+                        Err(_) => continue,
+                    }
                     by_id.insert(entry.id, row_index);
                 }
                 self.as_mut().rust_mut().visible = kept;
@@ -1900,7 +1905,9 @@ async fn collect(
 ) -> Result<Vec<DirEntry>, VfsError> {
     let mut options = ListOptions::default();
     options.include_hidden = true;
-    options.stat_all = refresh || sort.field != SortField::Name;
+    // Size and modification-time columns need the metadata for every entry, not only when
+    // sorting by one of those fields.
+    options.stat_all = true;
     options.stat_sync = if refresh { StatSync::Refresh } else { StatSync::Cached };
     let mut stream = LocalBackend.list(uri, options, context)?;
     let mut entries = Vec::new();
@@ -2092,6 +2099,13 @@ fn make_row(uri: &Uri, entry: &DirEntry) -> Result<qobject::UiRow, hics_fm_core:
         uri: child_uri(uri, &entry.name)?.to_string(),
         directory: entry.kind == EntryKind::Directory,
         id: entry.id.0,
+        // A directory has no meaningful size of its own; -1 lets the view show a dash
+        // instead of a misleading zero.
+        size: match (entry.size, entry.kind) {
+            (Some(size), EntryKind::File) => i64::try_from(size).unwrap_or(-1),
+            _ => -1,
+        },
+        modified: entry.modified.map_or(0, |time| time.sec),
     })
 }
 

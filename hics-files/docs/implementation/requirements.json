@@ -7197,18 +7197,26 @@
    "source": "docs/spec/12-views.md",
    "line": 153,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "[8eb0a75] Size and modification time come from the same statx pass as the listing; no separate lazy fetch is needed because both are cheap."
+   ],
+   "verification_evidence": [
+    "[8eb0a75] Owner and link target are not implemented, which is where lazy loading would matter."
+   ]
   },
   {
    "id": "REQ-VIEW-035",
    "source": "docs/spec/12-views.md",
    "line": 154,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[8eb0a75] The size column is right-aligned; a directory shows a dash instead of a misleading zero."
+   ],
+   "verification_evidence": [
+    "[8eb0a75] Frame inspected: 6 байты and 20,00 кБ right-aligned, the folder shows an em dash."
+   ]
   },
   {
    "id": "REQ-VIEW-040",
