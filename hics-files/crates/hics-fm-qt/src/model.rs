@@ -52,6 +52,8 @@ mod qobject {
         #[qml_element]
         #[qproperty(QString, location)]
         #[qproperty(QString, error)]
+        /// Reason the current filter pattern could not be applied; empty when it applied.
+        #[qproperty(QString, filter_error, cxx_name = "filterError")]
         #[qproperty(bool, busy)]
         #[qproperty(bool, refreshing)]
         #[qproperty(bool, watching)]
@@ -126,6 +128,19 @@ mod qobject {
         #[qinvokable]
         #[cxx_name = "refreshDirectory"]
         fn refresh_directory(self: Pin<&mut FolderModel>, directory: &QString);
+        /// Apply a directory filter (spec §09 level 1): needle, mode 0..3, case flag.
+        #[qinvokable]
+        #[cxx_name = "setFilter"]
+        fn set_filter(
+            self: Pin<&mut FolderModel>,
+            needle: &QString,
+            mode: i32,
+            case_sensitive: bool,
+        );
+        /// Remove the filter and show every entry again.
+        #[qinvokable]
+        #[cxx_name = "clearFilter"]
+        fn clear_filter(self: Pin<&mut FolderModel>);
         #[qinvokable]
         #[cxx_name = "openDirectory"]
         fn open_directory(self: Pin<&mut FolderModel>, path: &QString) -> bool;
@@ -322,6 +337,10 @@ pub struct FolderModelRust {
     mix_directories: bool,
     sort_cancellation: CancellationToken,
     show_hidden: bool,
+    filter_error: QString,
+    /// Directory filter (spec §09 level 1). It narrows the visible projection without
+    /// touching `entries`, so clearing it needs no reload.
+    filter: hics_fm_core::DirFilter,
     projecting: bool,
     pending_navigation: Option<Uri>,
     visible: Vec<usize>,
@@ -1381,6 +1400,117 @@ impl qobject::FolderModel {
         let source = self.rust().visible.get(usize::try_from(row).ok()?)?;
         self.rust().entries.get(*source)
     }
+    /// Set the filter needle and re-evaluate the visible projection.
+    ///
+    /// Spec §09: the filter works on the entries already loaded and never touches the
+    /// disk. The source order is kept, so the current sort survives (REQ-SEARCH-009).
+    pub fn set_filter(mut self: Pin<&mut Self>, needle: &QString, mode: i32, case_sensitive: bool) {
+        let text = needle.to_string();
+        self.as_mut().rust_mut().filter.set_mode(match mode {
+            1 => hics_fm_core::MatchMode::Glob,
+            2 => hics_fm_core::MatchMode::Regex,
+            3 => hics_fm_core::MatchMode::Fuzzy,
+            _ => hics_fm_core::MatchMode::Plain,
+        });
+        self.as_mut().rust_mut().filter.set_case_sensitive(case_sensitive);
+        self.as_mut().rust_mut().filter.set_needle(&text);
+        self.as_mut().apply_filter();
+    }
+
+    /// Clear the filter and show every entry again.
+    pub fn clear_filter(mut self: Pin<&mut Self>) {
+        self.as_mut().rust_mut().filter.clear();
+        self.as_mut().apply_filter();
+    }
+
+    /// Rebuild the visible projection with the current filter applied.
+    ///
+    /// A pattern that cannot be applied leaves the previous projection in place and
+    /// reports the reason, rather than emptying the list (REQ-SEARCH-011).
+    fn apply_filter(mut self: Pin<&mut Self>) {
+        let before: Vec<EntryId> = self.rust().selection.ids().collect();
+        // The display name is a temporary, so it is materialised before the borrow.
+        let names: Vec<String> = self
+            .rust()
+            .entries
+            .iter()
+            .map(|entry| entry.name.display_one_line().into_owned())
+            .collect();
+        // The projection must respect the same visibility rule the unfiltered list uses:
+        // a hidden entry the model holds but does not show must not appear because a
+        // filter is active.
+        let show_hidden = self.rust().show_hidden;
+        // `sources` maps a filter position back to the entry index, because the filter
+        // only sees the entries the user can actually see.
+        let mut sources = Vec::with_capacity(self.rust().entries.len());
+        let mut list = Vec::with_capacity(self.rust().entries.len());
+        for (index, (entry, name)) in self.rust().entries.iter().zip(names.iter()).enumerate() {
+            if !show_hidden && entry.name.is_hidden() {
+                continue;
+            }
+            sources.push(index);
+            list.push(hics_fm_core::FilterEntry { id: entry.id, name: name.as_str() });
+        }
+        let previous = std::mem::take(&mut self.as_mut().rust_mut().visible);
+        match self.as_mut().rust_mut().filter.apply(&list) {
+            Ok(visible) => {
+                let kept: Vec<usize> = visible
+                    .iter()
+                    .filter_map(|index| usize::try_from(*index).ok())
+                    .filter_map(|index| sources.get(index).copied())
+                    .collect();
+                // Republish the projection: rows, the id→row map and the count all follow
+                // the filtered list, so selection and keyboard navigation stay consistent.
+                let Some(uri) = self.rust().uri.clone() else {
+                    self.as_mut().rust_mut().visible = previous;
+                    return;
+                };
+                let kept_len = kept.len();
+                let mut rows = Vec::with_capacity(kept_len);
+                let mut by_id = BTreeMap::new();
+                for (row, source) in kept.iter().enumerate() {
+                    let Some(entry) = self.rust().entries.get(*source) else { continue };
+                    let (Ok(row_index), Ok(entry_uri)) =
+                        (i32::try_from(row), child_uri(&uri, &entry.name))
+                    else {
+                        continue;
+                    };
+                    rows.push(qobject::UiRow {
+                        name: hics_fm_core::isolate_name(&entry.name.display_one_line()),
+                        uri: entry_uri.to_string(),
+                        directory: entry.kind == EntryKind::Directory,
+                        id: entry.id.0,
+                    });
+                    by_id.insert(entry.id, row_index);
+                }
+                self.as_mut().rust_mut().visible = kept;
+                self.as_mut().rust_mut().row_by_id = by_id;
+                // `count` is derived from the published rows, so republishing is enough.
+                self.as_mut().clear_rows();
+                self.as_mut().append_rows(&rows);
+                self.as_mut().set_filter_error(QString::default());
+                let present: BTreeSet<EntryId> = self
+                    .rust()
+                    .visible
+                    .iter()
+                    .filter_map(|source| self.rust().entries.get(*source).map(|entry| entry.id))
+                    .collect();
+                self.as_mut().rust_mut().selection.reconcile(&present);
+                self.as_mut().publish_selection(before.into_iter().collect());
+            },
+            Err(error) => {
+                // Keep the previous result: an unusable pattern must not blank the list.
+                self.as_mut().rust_mut().visible = previous;
+                self.as_mut().set_filter_error(QString::from(match error {
+                    hics_fm_core::FilterError::RegexUnavailable => {
+                        "Regular expressions are not available in this build."
+                    },
+                    hics_fm_core::FilterError::InvalidGlob => "The glob pattern is not valid.",
+                }));
+            },
+        }
+    }
+
     fn visible_order(&self) -> Vec<EntryId> {
         self.rust()
             .visible

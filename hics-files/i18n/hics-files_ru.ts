@@ -481,6 +481,33 @@
         </message>
     </context>
     <context>
+        <name>FilterBar</name>
+        <message>
+            <source>Filter by name…</source>
+            <translation>Фильтр по имени…</translation>
+        </message>
+        <message>
+            <source>Aa</source>
+            <translation>Aa</translation>
+        </message>
+        <message>
+            <source>Plain</source>
+            <translation>Простой</translation>
+        </message>
+        <message>
+            <source>Glob</source>
+            <translation>Маска</translation>
+        </message>
+        <message>
+            <source>Regex</source>
+            <translation>Регулярное выражение</translation>
+        </message>
+        <message>
+            <source>Fuzzy</source>
+            <translation>Нечёткий</translation>
+        </message>
+    </context>
+    <context>
         <name>HicsFileManager</name>
         <message>
             <source>Дед Пихто — Файлы</source>
@@ -633,6 +660,10 @@
         <message>
             <source>Create folder</source>
             <translation>Создать папку</translation>
+        </message>
+        <message>
+            <source>Filter</source>
+            <translation>Фильтр</translation>
         </message>
         <message>
             <source>Properties</source>

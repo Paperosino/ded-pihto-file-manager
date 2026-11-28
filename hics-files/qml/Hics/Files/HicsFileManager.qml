@@ -47,6 +47,16 @@ ApplicationWindow {
     }
     PropertiesDialog { id: properties; returnFocusItem: view }
     TrashModel { id: trashModel; objectName: "trashModel" }
+    FilterBar {
+        id: filterBar
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.topMargin: 56
+        z: 10
+        directoryModel: folder
+        returnFocusItem: view
+    }
     MoveDialog {
         id: moveDialog
         returnFocusItem: view
@@ -344,6 +354,13 @@ ApplicationWindow {
                 ToolbarButton { objectName: "moveToButton"; text: qsTr("Move to…"); symbol: "drive_file_move"; compact: true; enabled: folder.selectedCount > 0 && !folder.busy && !folder.trashing; onClicked: window.showMoveDialog() }
                 ToolbarButton { objectName: "renameButton"; text: qsTr("Rename"); symbol: "edit"; compact: true; enabled: !folder.busy && !folder.creatingDirectory && folder.selectedCount === 1; onClicked: view.beginRename() }
                 ToolbarButton { objectName: "newFolderButton"; text: qsTr("Create folder"); symbol: "create_new_folder"; compact: true; enabled: !folder.busy && !folder.creatingDirectory; onClicked: view.beginNewFolder() }
+                ToolbarButton {
+                    objectName: "filterButton"
+                    text: qsTr("Filter")
+                    symbol: "filter_alt"
+                    compact: true
+                    onClicked: filterBar.visible ? filterBar.close() : filterBar.open()
+                }
                 ToolbarButton { objectName: "propertiesButton"; text: qsTr("Properties"); symbol: "info"; compact: true; enabled: view.currentIndex >= 0 && view.currentIndex < folder.count && !folder.busy; onClicked: window.showProperties() }
                 ToolbarButton { objectName: "trashButton"; text: qsTr("Trash"); symbol: "delete"; compact: true; onClicked: trashPanel.open() }
                 ToolbarButton { objectName: "recoveryButton"; text: qsTr("Operation journal"); symbol: "history"; compact: true; onClicked: recoveryDialog.open() }

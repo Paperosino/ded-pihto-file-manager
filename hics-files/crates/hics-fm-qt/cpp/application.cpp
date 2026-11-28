@@ -1206,6 +1206,65 @@ void SmokeProbe::check() {
         }
         return;
     }
+    // Directory filter proof (spec §09 level 1): the needle narrows the list without
+    // touching the source, and clearing restores it exactly.
+    if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_FILTER") && m_filterStage < 4) {
+        auto* folder = root->findChild<QObject*>("folderModel");
+        if (!folder) { QCoreApplication::exit(540); return; }
+        if (m_filterStage == 0) {
+            if (folder->property("busy").toBool() || folder->property("count").toInt() != m_expected)
+                return;
+            // A filter pass republishes the rows, which changes `count`; take the baseline
+            // from the model itself and require it to be stable before filtering.
+            const auto full = folder->property("count").toInt();
+            if (full != m_filterBaseline) {
+                if (m_filterBaseline != 0) {
+                    std::fprintf(stderr, "filter probe: row count moved from %d to %d\n",
+                        m_filterBaseline, full);
+                    QCoreApplication::exit(546); return;
+                }
+                m_filterBaseline = full;
+            }
+            QMetaObject::invokeMethod(folder, "setFilter",
+                Q_ARG(QString, QStringLiteral("file2")), Q_ARG(int, 0), Q_ARG(bool, false));
+            const int narrowed = folder->property("count").toInt();
+            std::fprintf(stderr, "filter: full=%d narrowed=%d\n", full, narrowed);
+            if (narrowed >= full || narrowed == 0) {
+                std::fprintf(stderr, "filter probe: the needle did not narrow the list\n");
+                QCoreApplication::exit(541); return;
+            }
+            // The escaping needle must be a literal, not a wildcard (REQ-SEARCH-001).
+            QMetaObject::invokeMethod(folder, "setFilter",
+                Q_ARG(QString, QStringLiteral("file*")), Q_ARG(int, 0), Q_ARG(bool, false));
+            if (folder->property("count").toInt() != 0) {
+                std::fprintf(stderr, "filter probe: '*' was treated as a wildcard in plain mode\n");
+                QCoreApplication::exit(542); return;
+            }
+            // An unavailable regex leaves the previous result and reports why.
+            QMetaObject::invokeMethod(folder, "setFilter",
+                Q_ARG(QString, QStringLiteral(".*")), Q_ARG(int, 2), Q_ARG(bool, false));
+            if (folder->property("filterError").toString().isEmpty()) {
+                std::fprintf(stderr, "filter probe: regex mode did not report unavailability\n");
+                QCoreApplication::exit(543); return;
+            }
+            QMetaObject::invokeMethod(folder, "clearFilter");
+            // Compare with the count taken before filtering: the model publishes rows
+            // asynchronously, so trusting `m_expected` here would race the listing.
+            if (folder->property("count").toInt() != m_filterBaseline) {
+                std::fprintf(stderr, "filter probe: clearing restored %d rows, expected %d\n",
+                    folder->property("count").toInt(), m_filterBaseline);
+                QCoreApplication::exit(544); return;
+            }
+            if (!folder->property("filterError").toString().isEmpty()) {
+                std::fprintf(stderr, "filter probe: a cleared filter kept its error\n");
+                QCoreApplication::exit(545); return;
+            }
+            std::fprintf(stderr, "PASS: directory filter narrows, refuses wildcards and restores\n");
+            m_filterStage = 4;
+            // Fall through so the run still captures a frame and reports its PASS lines.
+        }
+    }
+
     // RTL proof (REQ-I18N-024/026/027): the layout mirrors, and the path field keeps its
     // left-to-right segment order.
     if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_RTL") && !m_rtlChecked) {
@@ -3401,7 +3460,8 @@ int run_gui_test(QQmlApplicationEngine& engine, const QString& output, int expec
     const bool long_flow = qEnvironmentVariableIntValue("HICS_FM_SMOKE_TRASH") == 1
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_MOVE") == 1
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_LANGUAGE")
-        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_RTL");
+        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_RTL")
+        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_FILTER");
     const int budget = long_flow ? 45000 : 10000;
     QTimer::singleShot(budget, &probe, &SmokeProbe::timed_out);
     return QCoreApplication::exec();

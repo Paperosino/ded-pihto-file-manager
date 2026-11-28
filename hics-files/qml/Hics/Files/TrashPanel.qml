@@ -70,7 +70,8 @@ Dialog {
                 //: %n is the number of objects in the trash; use the plural form the language needs.
                 // The size comes from the `directorysizes` cache (Trash spec §7), so it is
                 // cheap to show and does not walk every trashed tree on each refresh.
-                text: trashModel.totalSize.length && trashModel.totalSize !== "0"
+                // `totalSize` is bound asynchronously; an undefined read must not throw.
+                text: (trashModel.totalSize || "").length > 0 && trashModel.totalSize !== "0"
                     ? qsTr("Items: %n · %1", "", trashModel.count).arg(Format.dataSize(Number(trashModel.totalSize)))
                     : qsTr("Items: %n", "", trashModel.count)
                 color: Theme.mOnSurfaceVariant
