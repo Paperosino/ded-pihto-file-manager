@@ -9,6 +9,8 @@
 #include "rust/cxx.h"
 
 namespace hics {
+// Worker-only database access; UI calls return empty before any MIME lookup.
+QString hics_mime_description(const QString& mime);
 struct UiRow;
 struct RowInsertion;
 struct SelectionChange;
@@ -26,7 +28,7 @@ public:
     Q_INVOKABLE void copySelectionText(bool names);
     Q_INVOKABLE void copySelectionFiles();
     Q_INVOKABLE void copyUris(const QStringList& uris, int kind);
-    enum Role { NameRole = Qt::UserRole + 1, IsDirectoryRole, IdentityRole, UriRole, SelectedRole, SizeRole, ModifiedRole, AllocatedRole, ClassRole, NameHexRole, MimeRole, IconRole, LinkBadgeRole, SizeBytesRole, AllocatedBytesRole };
+    enum Role { NameRole = Qt::UserRole + 1, IsDirectoryRole, IdentityRole, UriRole, SelectedRole, SizeRole, ModifiedRole, AllocatedRole, ClassRole, NameHexRole, MimeRole, IconRole, LinkBadgeRole, SizeBytesRole, AllocatedBytesRole, TypeDescriptionRole, ModifiedAvailableRole, ModifiedNsecRole, ModifiedTextRole };
     int count() const { return static_cast<int>(m_rows.size()); }
     int rowCount(const QModelIndex& parent = {}) const override { return parent.isValid() ? 0 : count(); }
     QVariant data(const QModelIndex&, int role) const override;
@@ -41,7 +43,7 @@ signals:
     void countChanged();
     void clipboardChanged();
 private:
-    struct CachedRow { QString name; QString uri; bool directory; quint64 id; bool selected = false; qint64 size = -1; qint64 modified = 0; qint64 allocated = -1; QString kindId; QString nameHex; QString mime; QString icon; QString linkBadge; };
+    struct CachedRow { QString name; QString uri; bool directory; quint64 id; bool selected = false; qint64 size = -1; qint64 modified = 0; qint64 allocated = -1; QString kindId; QString nameHex; QString mime; QString icon; QString linkBadge; QString typeDescription; bool modifiedAvailable = false; quint32 modifiedNsec = 0; };
     QVector<CachedRow> m_rows;
     enum class ClipboardKind { Paths, Names, Files };
     struct ClipboardJob { QVector<QString> uris; ClipboardKind kind; quint64 ticket; };

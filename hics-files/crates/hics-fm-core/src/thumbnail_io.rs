@@ -99,6 +99,62 @@ impl CacheDir {
         }
         Ok(Some(Self { fd }))
     }
+    pub(super) fn require_private(&self) -> io::Result<()> {
+        let stat = fs::fstat(&self.fd)?;
+        owned(&self.fd)?;
+        if stat.st_mode & 0o777 != 0o700 {
+            return Err(invalid("private cache directory must be owner-only"));
+        }
+        Ok(())
+    }
+    pub(super) fn ensure_child(&self, name: &OsStr) -> io::Result<Self> {
+        let fd = directory_at(&self.fd, name, true)?;
+        owned(&fd)?;
+        fs::fchmod(&fd, Mode::from_raw_mode(0o700))?;
+        Ok(Self { fd })
+    }
+    pub(super) fn try_lock(&self) -> io::Result<Option<File>> {
+        let fd = fs::openat(
+            &self.fd,
+            ".hics-admission.lock",
+            OFlags::RDWR | OFlags::CLOEXEC | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CREATE,
+            Mode::from_raw_mode(0o600),
+        )?;
+        let stat = fs::fstat(&fd)?;
+        if fs::FileType::from_raw_mode(stat.st_mode) != fs::FileType::RegularFile
+            || stat.st_uid != rustix::process::geteuid().as_raw()
+            || stat.st_mode & 0o077 != 0
+            || stat.st_nlink != 1
+        {
+            return Err(invalid("unsafe cache admission lock"));
+        }
+        match fs::flock(&fd, fs::FlockOperation::NonBlockingLockExclusive) {
+            Ok(()) => Ok(Some(File::from(fd))),
+            Err(Errno::WOULDBLOCK) => Ok(None),
+            Err(error) => Err(error.into()),
+        }
+    }
+    pub(super) fn entries(&self) -> io::Result<Vec<(OsString, u64, i64, u64)>> {
+        self.names()?
+            .into_iter()
+            .map(|name| {
+                let stat = fs::statat(&self.fd, &name, AtFlags::SYMLINK_NOFOLLOW)?;
+                if fs::FileType::from_raw_mode(stat.st_mode) != fs::FileType::RegularFile
+                    || stat.st_uid != rustix::process::geteuid().as_raw()
+                    || stat.st_mode & 0o022 != 0
+                    || stat.st_size < 0
+                {
+                    return Err(invalid("unsafe private cache entry"));
+                }
+                Ok((
+                    name,
+                    u64::try_from(stat.st_size).map_err(|_| invalid("cache size overflow"))?,
+                    stat.st_mtime,
+                    stat.st_mtime_nsec,
+                ))
+            })
+            .collect()
+    }
     pub(super) fn child(&self, name: &OsStr) -> io::Result<Self> {
         let fd = directory_at(&self.fd, name, false)?;
         owned(&fd)?;

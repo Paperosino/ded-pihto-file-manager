@@ -9,6 +9,8 @@ mod qobject {
     extern "RustQt" {
         #[qobject]
         #[qml_element]
+        #[qproperty(i32, retained_offset, cxx_name = "retainedOffset")]
+        #[qproperty(QString, retained)]
         #[qproperty(QString, warnings)]
         #[qproperty(QString, entries)]
         #[qproperty(QString, error)]
@@ -16,6 +18,9 @@ mod qobject {
         type RecoveryModel = super::RecoveryModelRust;
         #[qinvokable]
         fn refresh(self: Pin<&mut RecoveryModel>);
+        #[qinvokable]
+        #[cxx_name = "loadRetainedPage"]
+        fn load_retained_page(self: Pin<&mut RecoveryModel>, offset: i32);
         #[qinvokable]
         fn acknowledge(self: Pin<&mut RecoveryModel>, id: &QString);
     }
@@ -27,12 +32,21 @@ use std::pin::Pin;
 #[derive(Default)]
 pub struct RecoveryModelRust {
     entries: QString,
+    retained: QString,
+    retained_offset: i32,
     warnings: QString,
     error: QString,
     busy: bool,
 }
 impl qobject::RecoveryModel {
     pub fn refresh(self: Pin<&mut Self>) {
+        self.request(None);
+    }
+    pub fn load_retained_page(mut self: Pin<&mut Self>, offset: i32) {
+        if *self.busy() || !(0..=100_000).contains(&offset) {
+            return;
+        }
+        self.as_mut().set_retained_offset(offset);
         self.request(None);
     }
     pub fn acknowledge(mut self: Pin<&mut Self>, id: &QString) {
@@ -53,16 +67,24 @@ impl qobject::RecoveryModel {
         };
         self.as_mut().set_error(QString::default());
         self.as_mut().set_busy(true);
+        let offset = usize::try_from(*self.retained_offset()).unwrap_or(0);
         let qt = self.qt_thread();
         runtime.spawn(async move {
-            let result = crate::operations::review(ack).await.and_then(|report| {
-                let pending = serde_json::to_string(&report.pending).map_err(|e| e.to_string())?;
+            let report = crate::operations::review(ack).await.and_then(|report| {
+                let pending =
+                    serde_json::to_string(&report.pending).map_err(|error| error.to_string())?;
                 let warnings =
-                    serde_json::to_string(&report.warnings).map_err(|e| e.to_string())?;
+                    serde_json::to_string(&report.warnings).map_err(|error| error.to_string())?;
                 Ok((pending, warnings))
             });
+            // A malformed/torn journal may still contain a readable retained-source
+            // prefix. Keep that read-only evidence visible, with the review error.
+            let retained = crate::operations::retained_history(offset)
+                .await
+                .and_then(|page| serde_json::to_string(&page).map_err(|error| error.to_string()));
             let _ = qt.queue(move |mut model| {
-                match result {
+                let mut errors = Vec::new();
+                match report {
                     Ok((rows, warnings)) => {
                         model.as_mut().set_entries(QString::from(&rows));
                         model.as_mut().set_warnings(QString::from(&warnings));
@@ -70,9 +92,17 @@ impl qobject::RecoveryModel {
                     Err(error) => {
                         model.as_mut().set_entries(QString::from("[]"));
                         model.as_mut().set_warnings(QString::from("[]"));
-                        model.as_mut().set_error(QString::from(&error));
+                        errors.push(error);
                     },
                 }
+                match retained {
+                    Ok(page) => model.as_mut().set_retained(QString::from(&page)),
+                    Err(error) => {
+                        model.as_mut().set_retained(QString::default());
+                        errors.push(error);
+                    },
+                }
+                model.as_mut().set_error(QString::from(&errors.join("\n")));
                 model.set_busy(false);
             });
         });

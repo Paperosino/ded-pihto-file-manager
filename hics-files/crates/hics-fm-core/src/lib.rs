@@ -46,8 +46,9 @@ pub use query::{
 };
 pub use size_format::{DiskUsage, SizeFormat, SizeUnit};
 pub use thumbnails::{
-    CacheError, FailPolicy, IncidentLog, SizeClass, Skip, ThumbnailCache, ThumbnailMeta,
-    WriteOutcome, is_stale, parse_metadata, should_write,
+    CacheError, FailPolicy, IncidentLog, PrivateThumbnailSession, SizeClass, Skip, ThumbnailCache,
+    ThumbnailMeta, WriteOutcome, annotate_thumbnail, is_stale, parse_metadata, runtime_metadata,
+    should_write,
 };
 pub use tree::{TreeRow, TreeState};
 pub use truncate::{

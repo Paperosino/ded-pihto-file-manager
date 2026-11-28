@@ -10,6 +10,14 @@ use std::{
 };
 
 use hics_fm_core::{EntryId, ViewMode, ViewState};
+#[path = "important_places_watch.rs"]
+mod important_places_watch;
+pub use important_places_watch::ImportantPlacesWatch;
+
+/// Start the application-owned, event-driven XDG user-directory observer.
+pub(crate) async fn start_important_places_watch() -> io::Result<ImportantPlacesWatch> {
+    important_places_watch::start().await
+}
 
 /// Where the file lives, following the XDG base-directory rules.
 ///
@@ -374,14 +382,7 @@ fn read_bounded(path: &std::path::Path, limit: usize) -> io::Result<Option<Vec<u
 }
 
 fn read_important_places() -> io::Result<std::collections::BTreeSet<String>> {
-    let home = home_bytes();
-    let body = match views_path()
-        .and_then(|path| path.parent()?.parent().map(|parent| parent.join("user-dirs.dirs")))
-    {
-        Some(path) => read_bounded(&path, USER_DIRS_BUDGET)?.unwrap_or_default(),
-        None => Vec::new(),
-    };
-    Ok(important_places(home.as_deref(), &body))
+    important_places_watch::Source::environment().read()
 }
 
 struct RuntimeStore {
@@ -503,20 +504,13 @@ pub(crate) async fn initialize() -> io::Result<()> {
         .map(|_| ())
 }
 
-/// Explicit invalidation after user-dirs.dirs/XDG configuration changes. No polling.
-/// Current preferences and LRU ages survive; only the finite protected set changes.
-#[allow(dead_code)]
-pub(crate) async fn reload_important_places() -> io::Result<()> {
-    let protected =
-        tokio::task::spawn_blocking(read_important_places).await.map_err(io::Error::other)??;
-    {
-        let mut current = runtime_store().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        if !current.views.set_important_paths(protected.iter().cloned()) {
-            return Err(io::Error::other("invalid important places policy"));
-        }
-        current.protected = protected;
+/// Publish only protection policy; preferences, LRU ages and open pages stay intact.
+fn apply_important_places(protected: std::collections::BTreeSet<String>) -> io::Result<()> {
+    let mut current = runtime_store().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if !current.views.set_important_paths(protected.iter().cloned()) {
+        return Err(io::Error::other("invalid important places policy"));
     }
-    request_save();
+    current.protected = protected;
     Ok(())
 }
 

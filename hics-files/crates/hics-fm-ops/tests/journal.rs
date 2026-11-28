@@ -242,3 +242,77 @@ fn reserved_terminal_budget_cannot_be_consumed_by_other_operations()
     assert_eq!(journal.state(owner), Some(State::Committed));
     Ok(())
 }
+
+#[test]
+fn retirement_marker_requires_exact_version_begin_and_rename_and_preserves_legacy_prefix()
+-> Result<(), Box<dyn std::error::Error>> {
+    use hics_fm_ops::RetirementIntent;
+    let root = tempfile::tempdir()?;
+    let path = root.path().join("undo.jsonl");
+    let mut journal = Journal::open(&path, Limits::default())?;
+    let legacy = OpId::new()?;
+    journal.append(begin(legacy)?)?;
+    let prefix = fs::read(&path)?;
+    let id = OpId::new()?;
+    let mut typed = begin(id)?;
+    typed.v = 2;
+    typed.retirement = Some(RetirementIntent::RetainedSource);
+    let mut wrong_version = typed.clone();
+    wrong_version.v = 1;
+    let mut missing_marker = typed.clone();
+    missing_marker.retirement = None;
+    let mut future = typed.clone();
+    future.v = 3;
+    let mut wrong_kind = typed.clone();
+    if let EventKind::Begin { kind, source, .. } = &mut wrong_kind.kind {
+        *kind = MutationKind::Mkdir;
+        *source = None;
+    }
+    let mut wrong_event = typed.clone();
+    wrong_event.op = legacy;
+    wrong_event.kind = EventKind::Reviewed;
+    for invalid in [wrong_version, missing_marker, future, wrong_kind, wrong_event] {
+        assert!(matches!(journal.append(invalid), Err(JournalError::Invalid(_))));
+        assert_eq!(fs::read(&path)?, prefix);
+    }
+    journal.append(typed.clone())?;
+    journal.append(Event::new(id, EventKind::Reviewed)?)?;
+    let expected = journal.events().to_vec();
+    drop(journal);
+    let loaded = Journal::open_existing(&path, Limits::default())?;
+    assert_eq!(loaded.events(), expected);
+    assert_eq!(loaded.state(id), Some(State::Reviewed));
+    assert!(fs::read(path)?.starts_with(&prefix));
+    Ok(())
+}
+
+#[test]
+fn unknown_retirement_semantics_are_rejected_without_repairing_bytes()
+-> Result<(), Box<dyn std::error::Error>> {
+    let root = tempfile::tempdir()?;
+    let path = root.path().join("undo.jsonl");
+    let id = OpId::new()?;
+    {
+        let mut journal = Journal::open(&path, Limits::default())?;
+        journal.append(begin(id)?)?;
+    }
+    let prefix = fs::read(&path)?;
+    for version in [1, 2, 3] {
+        let mut unknown = serde_json::to_value(begin(OpId::new()?)?)?;
+        unknown["v"] = version.into();
+        unknown["retirement"] = "future_purge_authority".into();
+        let mut bytes = prefix.clone();
+        bytes.extend(serde_json::to_vec(&unknown)?);
+        bytes.extend(b"\n{\"torn\":");
+        fs::write(&path, &bytes)?;
+        assert!(matches!(
+            Journal::open_existing(&path, Limits::default()),
+            Err(JournalError::Corrupt(_))
+        ));
+        assert!(
+            hics_fm_ops::inspect_retained_source_file(&path, Limits::default(), 0, 200).is_err()
+        );
+        assert_eq!(fs::read(&path)?, bytes);
+    }
+    Ok(())
+}

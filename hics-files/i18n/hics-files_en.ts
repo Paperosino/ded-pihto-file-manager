@@ -785,6 +785,10 @@
             <source>Tree</source>
             <translation>Tree</translation>
         </message>
+        <message>
+            <source>Close</source>
+            <translation>Close</translation>
+        </message>
     </context>
     <context>
         <name>ListHeader</name>
@@ -1211,6 +1215,62 @@
             <source>Close</source>
             <translation>Close</translation>
         </message>
+        <message>
+            <source>Show source folder</source>
+            <translation>Show source folder</translation>
+        </message>
+        <message>
+            <source>Show destination folder</source>
+            <translation>Show destination folder</translation>
+        </message>
+        <message>
+            <source>Retained source data</source>
+            <translation>Retained source data</translation>
+        </message>
+        <message>
+            <source>These copies need review. Acknowledging review keeps retained data. Restore and permanent cleanup are not available here yet.</source>
+            <translation>These copies need review. Acknowledging review keeps retained data. Restore and permanent cleanup are not available here yet.</translation>
+        </message>
+        <message>
+            <source>Reviewed; retained data kept</source>
+            <translation>Reviewed; retained data kept</translation>
+        </message>
+        <message>
+            <source>Review required</source>
+            <translation>Review required</translation>
+        </message>
+        <message>
+            <source>Original source: %1</source>
+            <translation>Original source: %1</translation>
+        </message>
+        <message>
+            <source>Intended location: %1</source>
+            <translation>Intended location: %1</translation>
+        </message>
+        <message>
+            <source>Location observed during the operation: %1</source>
+            <translation>Location observed during the operation: %1</translation>
+        </message>
+        <message>
+            <source>The retained location was not confirmed. The intended path is not proof of where the data is now.</source>
+            <translation>The retained location was not confirmed. The intended path is not proof of where the data is now.</translation>
+        </message>
+        <message>
+            <source>Show retained folder</source>
+            <translation>Show retained folder</translation>
+        </message>
+        <message>
+            <source>Previous</source>
+            <translation>Previous</translation>
+        </message>
+        <message>
+            <source>Next</source>
+            <translation>Next</translation>
+        </message>
+        <message>
+            <source>Shown: %1 of %2</source>
+            <translation>Shown: %1 of %2</translation>
+        </message>
     </context>
     <context>
         <name>RiskDialog</name>
@@ -1497,6 +1557,38 @@
             <source>Unicode filter text could not be normalized.</source>
             <translation>Unicode filter text could not be normalized.</translation>
         </message>
+        <message>
+            <source>Not confirmed; inspect the operation journal.</source>
+            <translation>Not confirmed; inspect the operation journal.</translation>
+        </message>
+        <message>
+            <source>The copy was created, but the move needs review. Source data was retained; nothing was purged.
+Source: %1
+Destination: %2
+Retained location: %3
+%4</source>
+            <translation>The copy was created, but the move needs review. Source data was retained; nothing was purged.
+Source: %1
+Destination: %2
+Retained location: %3
+%4</translation>
+        </message>
+        <message>
+            <source>The move was not completed. Check the source and destination before retrying.
+%1</source>
+            <translation>The move was not completed. Check the source and destination before retrying.
+%1</translation>
+        </message>
+        <message>
+            <source>The copy was created, but the move was not completed. The source was not removed. Check both locations before retrying.
+Source: %1
+Destination: %2
+%3</source>
+            <translation>The copy was created, but the move was not completed. The source was not removed. Check both locations before retrying.
+Source: %1
+Destination: %2
+%3</translation>
+        </message>
     </context>
     <context>
         <name>ColumnsView</name>
@@ -1760,6 +1852,10 @@
         <message>
             <source>%1/s</source>
             <translation>%1/s</translation>
+        </message>
+        <message>
+            <source>B</source>
+            <translation>B</translation>
         </message>
     </context>
 </TS>

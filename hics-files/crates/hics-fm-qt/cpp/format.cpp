@@ -2,6 +2,8 @@
 #include "relative_time.h"
 
 #include <QDateTime>
+#include <QGuiApplication>
+#include <QRegularExpression>
 #include <QLocale>
 #include <QtGlobal>
 #include <limits>
@@ -10,6 +12,14 @@
 FormatHelper::FormatHelper(QObject* parent)
     : QObject(parent)
 {
+    m_clock.setSingleShot(true);
+    m_clock.setInterval(30000);
+    connect(&m_clock, &QTimer::timeout, this, &FormatHelper::clockChanged);
+    if (auto* app = qobject_cast<QGuiApplication*>(QCoreApplication::instance())) {
+        connect(app, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState state) {
+            if (state == Qt::ApplicationActive) emit clockChanged();
+        });
+    }
 }
 
 QString FormatHelper::dataSize(qint64 bytes) const
@@ -22,6 +32,10 @@ QString FormatHelper::dataSize(qint64 bytes) const
     const bool iec = qEnvironmentVariable("HICS_FM_SIZE_UNITS").compare(
                          QLatin1String("iec"), Qt::CaseInsensitive)
         == 0;
+    // Use a unit symbol below the first prefix. Qt's locale data supplies a fixed
+    // plural word here (e.g. Russian "11 байты"), unsuitable for a numeric label.
+    if (bytes < (iec ? 1024 : 1000))
+        return QLocale().toString(bytes) + QChar(0x00a0) + tr("B");
     return QLocale().formattedDataSize(
         bytes, 2, iec ? QLocale::DataSizeIecFormat : QLocale::DataSizeSIFormat);
 }
@@ -160,18 +174,113 @@ QString FormatHelper::elideName(const QString& name, QVariantList stemWidths,
         static_cast<float>(availableWidth));
 }
 
-QString FormatHelper::relativeTime(qint64 timestamp, int utcOffsetSeconds) const
+namespace {
+// Derive the month/day order and punctuation from Qt's locale data. Strip year
+// and weekday fields with their adjacent literals, retaining East Asian suffixes.
+QString monthDayPattern(const QLocale& locale)
 {
-    // The bucket and its parameters come from the Rust layer, which owns the tested
-    // thresholds; this function only formats the clock, date and weekday names the
-    // sentence needs, and those always go through QLocale (REQ-I18N-015).
-    const QDateTime moment = QDateTime::fromSecsSinceEpoch(timestamp);
+    const QString pattern = locale.dateFormat(QLocale::LongFormat);
+    struct Field { qsizetype begin; qsizetype end; QChar kind; };
+    QList<Field> fields;
+    bool quoted = false;
+    for (qsizetype i = 0; i < pattern.size();) {
+        const QChar c = pattern.at(i);
+        if (c == QLatin1Char('\'')) {
+            if (i + 1 < pattern.size() && pattern.at(i + 1) == c) { i += 2; continue; }
+            quoted = !quoted; ++i; continue;
+        }
+        qsizetype end = i + 1;
+        while (end < pattern.size() && pattern.at(end) == c) ++end;
+        if (!quoted && (c == QLatin1Char('M') || (c == QLatin1Char('d') && end - i <= 2)))
+            fields.append({i, end, c});
+        i = end;
+    }
+    if (fields.size() != 2) return locale.dateFormat(QLocale::ShortFormat);
+    qsizetype end = fields.last().end;
+    // A trailing day marker (e.g. Japanese 日) belongs to the date, unless
+    // followed by another date field such as the year.
+    const QString tail = pattern.mid(end);
+    const auto nextField = QRegularExpression(QStringLiteral("[ydM]")).match(tail);
+    if (!nextField.hasMatch()) end = pattern.size();
+    else if (tail.at(nextField.capturedStart()) == QLatin1Char('d'))
+        end += nextField.capturedStart(); // e.g. 日 before Japanese weekday
+    return pattern.mid(fields.first().begin, end - fields.first().begin);
+}
+}
+
+qint64 FormatHelper::clockSeconds() const
+{
+    if (!m_clock.isActive()) m_clock.start();
+    return QDateTime::currentSecsSinceEpoch();
+}
+
+QString FormatHelper::relativeTime(qint64 timestamp, qint64 now) const
+{
+    const auto moment = QDateTime::fromSecsSinceEpoch(timestamp).toLocalTime();
+    const auto current = now == 0 ? QDateTime::currentDateTime() : QDateTime::fromSecsSinceEpoch(now).toLocalTime();
+    if (!moment.isValid() || !current.isValid()) return {};
     const QLocale locale;
-    return hics_relative_time(
-        timestamp,
-        QDateTime::currentSecsSinceEpoch(),
-        utcOffsetSeconds,
+    return hics_relative_time(timestamp, current.toSecsSinceEpoch(),
+        moment.offsetFromUtc(), current.offsetFromUtc(),
         locale.toString(moment.time(), QLocale::ShortFormat),
         locale.toString(moment.date(), QLocale::ShortFormat),
+        locale.toString(moment.date(), monthDayPattern(locale)),
         locale.dayName(moment.date().dayOfWeek(), QLocale::LongFormat));
+}
+
+QString FormatHelper::exactTime(qint64 timestamp, quint32 nanoseconds) const
+{
+    const auto moment = QDateTime::fromSecsSinceEpoch(timestamp).toLocalTime();
+    if (!moment.isValid() || nanoseconds >= 1000000000) return {};
+    const QLocale locale;
+    // LongFormat supplies seconds; fractional digits remain exact, not milliseconds.
+    QString fraction;
+    if (nanoseconds) {
+        QString digits = QString::number(nanoseconds).rightJustified(9, QLatin1Char('0'));
+        while (digits.endsWith(QLatin1Char('0'))) digits.chop(1);
+        for (auto& digit : digits) digit = QChar(locale.zeroDigit().at(0).unicode() + digit.unicode() - u'0');
+        fraction = locale.decimalPoint() + digits;
+    }
+    const int offset = moment.offsetFromUtc();
+    const int absolute = std::abs(offset);
+    const auto zone = QStringLiteral("UTC%1%2:%3%4")
+        .arg(offset < 0 ? QLatin1String("−") : QLatin1String("+"))
+        .arg(absolute / 3600, 2, 10, QLatin1Char('0'))
+        .arg((absolute / 60) % 60, 2, 10, QLatin1Char('0'))
+        .arg(absolute % 60 ? QStringLiteral(":%1").arg(absolute % 60, 2, 10, QLatin1Char('0')) : QString());
+    // Fraction follows the seconds, before AM/PM or zone suffix in the locale pattern.
+    QString timePattern = locale.timeFormat(QLocale::LongFormat);
+    timePattern.remove(QRegularExpression(QStringLiteral("\\s*t+")));
+    const qsizetype seconds = timePattern.indexOf(QLatin1Char('s'));
+    if (seconds >= 0 && !fraction.isEmpty()) {
+        qsizetype end = seconds;
+        while (end < timePattern.size() && timePattern.at(end) == QLatin1Char('s')) ++end;
+        timePattern.insert(end, QLatin1Char('\'') + fraction + QLatin1Char('\''));
+    }
+    return locale.toString(moment.date(), QLocale::LongFormat) + QLatin1Char(' ')
+        + locale.toString(moment.time(), timePattern) + QLatin1Char(' ') + zone;
+}
+
+namespace {
+bool parseSeconds(const QString& text, qint64& seconds)
+{
+    if (text.isEmpty() || text.size() > 20) return false;
+    const qsizetype first = text.startsWith(QLatin1Char('-')) ? 1 : 0;
+    if (first == text.size()) return false;
+    for (qsizetype i = first; i < text.size(); ++i)
+        if (text.at(i) < QLatin1Char('0') || text.at(i) > QLatin1Char('9')) return false;
+    bool ok = false;
+    seconds = text.toLongLong(&ok);
+    return ok;
+}
+}
+QString FormatHelper::exactTimeText(const QString& text, quint32 nanoseconds) const
+{
+    qint64 seconds;
+    return parseSeconds(text, seconds) ? exactTime(seconds, nanoseconds) : QString();
+}
+QString FormatHelper::relativeTimeText(const QString& text, qint64 now) const
+{
+    qint64 seconds;
+    return parseSeconds(text, seconds) ? relativeTime(seconds, now) : QString();
 }

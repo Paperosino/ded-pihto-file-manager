@@ -105,15 +105,17 @@ pub struct ThumbnailCache {
 }
 
 /// Errors the cache reports instead of silently doing nothing.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum CacheError {
     /// Legacy explicit symlink error. Descriptor operations may instead return
     /// `Io` with ELOOP/ENOTDIR; callers should treat both as refused cache input.
+    #[error("refusing thumbnail cache symlink: {path:?}")]
     Symlink {
         /// The path that was refused.
         path: PathBuf,
     },
     /// The operating system refused an operation.
+    #[error(transparent)]
     Io(io::Error),
 }
 
@@ -1166,3 +1168,7 @@ mod hostile_cache_tests {
         Ok(())
     }
 }
+
+#[path = "thumbnail_runtime.rs"]
+mod runtime;
+pub use runtime::{PrivateThumbnailSession, annotate_thumbnail, runtime_metadata};

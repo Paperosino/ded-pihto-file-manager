@@ -33,3 +33,96 @@ Native probe делает actual FolderModel Copy и сразу read(), пока
 Первичные материалы: [Weston running/backends/renderers](https://wayland.pages.freedesktop.org/weston/toc/running-weston.html), [Wayland protocol](https://wayland.freedesktop.org/docs/html/apa.html), [Qt Wayland MIME helper](https://raw.githubusercontent.com/qt/qtwayland/6.9.3/src/shared/qwaylandmimehelper.cpp).
 
 Повторный прогон текущего кода: `/tmp/hics-fm-native-clipboard-final/result.json` — status failed, app SHA256 `b046fa49e70c2ba70504b422cce44cb6d9a67faed2a1d364c158ba407c4966d4`. Подробный private session log рядом. Все requested streams имеют zero bytes. Пакет Weston и host session не менялись.
+
+## Повторное исследование и межпроцессный peer (28.11.2026)
+
+В текущей среде `weston` отсутствует, прежний `/tmp/hics-fm-weston-runtime`
+не сохранился. Поэтому приведённый выше журнал 27.11 — историческое
+воспроизведение, а не результат нового запуска. Gate не переведён в PASS.
+
+Повторно проверены установленные **Qt 6.12.0** headers и exports
+`/usr/lib/libQt6WaylandClient.so.6`. Public
+`QNativeInterface::QWaylandApplication` раскрывает display/seat, но не текущий
+clipboard offer. Private `QWaylandInputDevice::dataDevice()` и
+`QWaylandDataOffer::startReceiving()` экспортированы, однако необходимый
+`QWaylandDataDevice::selectionOffer()` **не экспортирован**. Прямое подключение
+private headers само по себе не даёт рабочего линка. Исходник Qt подтверждает,
+что offer хранится в private `unique_ptr`; извлечение поля по offset либо
+переобъявление layout не использовано. Native resources также не предоставляют
+clipboard offer. В Qt 6.12 исходники Wayland перенесены в qtbase:
+[QWaylandNativeInterface](https://github.com/qt/qtbase/blob/dev/src/plugins/platforms/wayland/qwaylandnativeinterface.cpp),
+[QWaylandDataDevice](https://github.com/qt/qtbase/blob/dev/src/plugins/platforms/wayland/qwaylanddatadevice.cpp).
+Эти ссылки на dev поясняют устройство; конкретный ABI проверялся по установленным
+headers/exports, а не предполагался по dev.
+
+Пересоздание второго `wl_data_device` после Qt может поменять победителя Weston,
+но оставляет Qt со старым offer и ставит под угрозу обычную вставку текста/DnD.
+Такое изменение не является исправлением. Нужен предоставляемый Qt доступ к
+текущему offer/асинхронному receive с lifetime cancellation, либо проверенный
+эквивалентный API. Одна лишь разблокировка `selectionOffer()` в зависимом Qt
+потребовала бы отдельного решения по фиксации версии/сборке Qt и проверки
+удаления offer; проект пока такую зависимость не вводит.
+
+Добавлен **тестовый** независимый процесс `scripts/native-clipboard-peer.cpp`.
+Он собирается без Cargo:
+
+```sh
+c++ -std=c++23 -fPIC scripts/native-clipboard-peer.cpp \
+  -o /tmp/hics-native-clipboard-peer $(pkg-config --cflags --libs Qt6Gui Qt6Core)
+```
+
+Сборка проверена на Qt 6.12.0. Peer отказывается запускаться с platform,
+отличным от `wayland`. JSON-lines stdin принимает `show`, `hide`,
+`publish` с объектом `formats` (MIME → base64 сырых bytes), `read`, `clear`,
+`quit`; stdout отдаёт readiness с PID/platform, события active/owner change и
+ответы. `read` возвращает четыре файловых MIME без нормализации URI. Это
+позволяет отличать copy/cut, сохранять `%`-encoding и проверять реальную передачу
+между процессами. Команда `publish` подтверждает только локальный setMimeData;
+подтверждением передачи может служить только последующий exact payload в
+другом процессе. Синхронный QClipboard getter находится исключительно в
+тестовом peer как oracle; продуктовый GUI этот путь не использует.
+
+Peer подключён к автоматическому native gate через `--peer-binary`; используются
+readiness, настоящее отображаемое QRasterWindow и focus events. Передача пока
+**не принята**. Обе стороны copy/cut, потеря owner/выход peer, отмена pending
+read и обычный Qt text-field paste после файловой передачи остаются в полном scope.
+
+### Собственная вставка из snapshot
+
+Свой eager `QMimeData` теперь сохраняется в immutable publication receipt **до**
+передачи владения Qt. Подклассы с отложенным provider не читаются. После ожидания
+pending Copy и Wayland sync reader декодирует ограниченный 4 МиБ snapshot в
+worker; terminal delivery заново проверяет актуальный receipt, живой exact MIME
+owner и cancellation. Это устраняет зависимость собственной вставки от
+неработающего второго offer Weston, сохраняя отдельный foreign FD path.
+Успех этого пути означает **own snapshot paste**, а не FD transfer между
+процессами. Синтаксическая компиляция изменённых C++ выполнена; нативный runtime
+и lifecycle regression после изменения проверяет основной агент.
+
+`cpp/smoke_native_peer.inc` предоставляет независимый foreign gate для wiring
+в SmokeProbe: отдельный PID/Wayland peer публикует cut с raw URI
+`file:///tmp/hics-native%20peer%25%FF.txt`, уступает focus, приложение получает
+bytes своим FD reader. Успех требует exact URI + cut. Текущая несовместимость
+foreign offer должна давать FAIL; snapshot собственного Copy её не закрывает.
+
+## Проверка интегратора 28.11.2026
+
+Пакет Weston повторно получен по URL локальной package database и распакован
+только в `/tmp/hics-weston-verified-runtime`. SHA256 архива и executable точно
+совпали с указанными выше ранее проверенными артефактами; системной установки нет.
+
+- `/tmp/hics-native-owned-current2/result.json`: **passed**, настоящее native
+  pending Copy → sync → owned snapshot, PNG кадр проверен. Это не foreign receive.
+- `/tmp/hics-native-foreign-current2/result.json`: **failed**. Отдельный Wayland
+  PID действительно нарисовал окно, получил focus, опубликовал cut, уступил focus;
+  приложение начало foreign FD read. Все четыре потока дали 0 bytes, parser
+  отказал с `invalid file clipboard format`, GUI завершился с 254. Peer получил
+  quit и завершился normal 0; process lifetime не подменён таймаутом. Это текущая
+  воспроизводимая неисправность, а не успешный interoperability gate.
+- Offscreen `HICS_FM_SMOKE_CLIPBOARD_READER=1` прошёл отдельный snapshot/worker
+  контракт: exact raw MIME/cut, лимит 4 MiB, отмена и busy до terminal. Этот тест
+  не подтверждает нативную потерю owner/seat.
+
+Первый peer-прогон закончился timeout до read: у plain QWindow не было backing
+buffer. Fixture заменён на QRasterWindow; этот диагностический дефект не выдаётся
+за причину неисправности product receive. Текущий повтор достигает настоящего read.

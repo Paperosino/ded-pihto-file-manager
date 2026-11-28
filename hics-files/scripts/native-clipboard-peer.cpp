@@ -1,0 +1,87 @@
+// Independent Qt Wayland process used only by the native interoperability gate.
+// Public QClipboard reads here are a test oracle, never the application's async reader.
+#include <QGuiApplication>
+#include <QClipboard>
+#include <QFile>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QMimeData>
+#include <QSocketNotifier>
+#include <QRasterWindow>
+#include <QPainter>
+#include <QPaintEvent>
+#include <cstdio>
+#include <unistd.h>
+
+static void reply(const QJsonObject& value) {
+    const auto bytes = QJsonDocument(value).toJson(QJsonDocument::Compact);
+    std::fwrite(bytes.constData(), 1, bytes.size(), stdout);
+    std::fputc('\n', stdout);
+    std::fflush(stdout);
+}
+class PeerWindow final : public QRasterWindow {
+protected:
+    void paintEvent(QPaintEvent*) override {
+        QPainter painter(this);
+        painter.fillRect(QRect(QPoint(), size()), QColor(36, 42, 54));
+        painter.setPen(Qt::white);
+        painter.drawText(QRect(QPoint(), size()), Qt::AlignCenter, QStringLiteral("Native clipboard peer"));
+        reply({{"painted", true}});
+    }
+};
+int main(int argc, char** argv) {
+    QGuiApplication app(argc, argv);
+    if (app.platformName() != QStringLiteral("wayland")) return 2;
+    app.setQuitOnLastWindowClosed(false);
+    PeerWindow window;
+    window.setTitle(QStringLiteral("hics native clipboard peer"));
+    window.resize(320, 160);
+    QFile input;
+    if (!input.open(STDIN_FILENO, QIODevice::ReadOnly, QFileDevice::DontCloseHandle)) return 3;
+    QByteArray pending;
+    QSocketNotifier notifier(STDIN_FILENO, QSocketNotifier::Read);
+    QObject::connect(&notifier, &QSocketNotifier::activated, &app, [&] {
+        char bytes[4096];
+        const auto count = ::read(STDIN_FILENO, bytes, sizeof(bytes));
+        if (count <= 0) { app.quit(); return; }
+        pending.append(bytes, count);
+        if (pending.size() > 1024 * 1024) { app.exit(4); return; }
+        while (pending.contains('\n')) {
+            const auto end = pending.indexOf('\n');
+            QJsonParseError error;
+            const auto document = QJsonDocument::fromJson(pending.left(end), &error);
+            pending.remove(0, end + 1);
+            if (error.error != QJsonParseError::NoError || !document.isObject()) {
+                reply({{"error", "invalid command"}}); continue;
+            }
+            const auto command = document.object();
+            const auto op = command.value("op").toString();
+            reply({{"command", op}});
+            if (op == "show") { window.show(); window.requestUpdate(); window.requestActivate(); reply({{"shown", true}}); }
+            else if (op == "hide") { window.hide(); reply({{"hidden", true}}); }
+            else if (op == "publish") {
+                auto* mime = new QMimeData;
+                const auto formats = command.value("formats").toObject();
+                for (auto it = formats.begin(); it != formats.end(); ++it)
+                    mime->setData(it.key(), QByteArray::fromBase64(it.value().toString().toLatin1()));
+                app.clipboard()->setMimeData(mime);
+                reply({{"published", true}, {"owns", app.clipboard()->ownsClipboard()}});
+            } else if (op == "read") {
+                QJsonObject formats;
+                const auto* mime = app.clipboard()->mimeData();
+                for (const auto& format : {"text/uri-list", "x-special/gnome-copied-files", "application/x-kde-cutselection", "text/plain"})
+                    if (mime && mime->hasFormat(QString::fromLatin1(format)))
+                        formats.insert(QString::fromLatin1(format), QString::fromLatin1(mime->data(QString::fromLatin1(format)).toBase64()));
+                reply({{"formats", formats}});
+            } else if (op == "clear") { app.clipboard()->clear(); reply({{"cleared", true}}); }
+            else if (op == "quit") { reply({{"quitting", true}}); app.quit(); }
+            else reply({{"error", "unknown command"}});
+        }
+    });
+    QObject::connect(app.clipboard(), &QClipboard::dataChanged, &app, [&] {
+        reply({{"changed", true}, {"owns", app.clipboard()->ownsClipboard()}});
+    });
+    QObject::connect(&window, &QWindow::activeChanged, &app, [&] { reply({{"active", window.isActive()}}); });
+    reply({{"ready", true}, {"pid", static_cast<qint64>(::getpid())}, {"platform", app.platformName()}});
+    return app.exec();
+}

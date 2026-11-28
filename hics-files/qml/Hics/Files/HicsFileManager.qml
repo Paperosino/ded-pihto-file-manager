@@ -38,6 +38,13 @@ ApplicationWindow {
     property bool pendingCopyReport: false
     property string pendingReportDirectory: ""
     function openPendingCopyReport() { if (pendingCopyReport) { pendingCopyReport = false; Qt.callLater(() => copyReport.open()) } }
+    function openPendingReportDirectory() {
+        if (pendingReportDirectory.length) {
+            const uri = pendingReportDirectory
+            pendingReportDirectory = ""
+            Qt.callLater(() => view.navigateTo(uri))
+        }
+    }
     RecoveryDialog {
         id: recoveryDialog
         returnFocusItem: view
@@ -48,14 +55,15 @@ ApplicationWindow {
         copyReportLoadError: copyDialog.reportJob.reportError
         onLoadCopyReportRequested: copyDialog.reportJob.loadSavedReport()
         onCopyReportRequested: { window.pendingCopyReport = true; recoveryDialog.close() }
-        onClosed: window.openPendingCopyReport()
+        onShowDirectory: directory => { window.pendingReportDirectory = directory; recoveryDialog.close() }
+        onClosed: { window.openPendingReportDirectory(); window.openPendingCopyReport() }
     }
     CopyReportDialog {
         id: copyReport
         copyJob: copyDialog.reportJob
         returnFocusItem: view
         onShowDirectory: directory => { window.pendingReportDirectory = directory; copyReport.close() }
-        onClosed: if (window.pendingReportDirectory.length) { const uri = window.pendingReportDirectory; window.pendingReportDirectory = ""; Qt.callLater(() => view.navigateTo(uri)) }
+        onClosed: window.openPendingReportDirectory()
     }
     PropertiesDialog { id: properties; returnFocusItem: view }
     TrashModel { id: trashModel; objectName: "trashModel" }
@@ -548,22 +556,33 @@ ApplicationWindow {
             objectName: "trashErrorBanner"
             Layout.fillWidth: true
             visible: false
-            implicitHeight: trashErrorLabel.implicitHeight + Theme.spaceL * 2
+            implicitHeight: errorContents.implicitHeight + Theme.spaceL * 2
             color: Theme.mErrorContainer
             radius: Theme.radiusMedium
             function show(message) { trashErrorLabel.text = message; visible = true }
-            Label {
-                id: trashErrorLabel
-                objectName: "trashErrorLabel"
-                anchors.fill: parent
-                anchors.margins: Theme.spaceL
-                color: Theme.mOnErrorContainer
-                wrapMode: Text.WrapAnywhere
-                maximumLineCount: 4
-                elide: Text.ElideRight
-                font.family: Theme.fontFamily
+            ColumnLayout {
+                id: errorContents
+                anchors.centerIn: parent
+                width: Math.max(0, parent.width - Theme.spaceL * 2)
+                spacing: Theme.spaceM
+                Label {
+                    id: trashErrorLabel
+                    objectName: "trashErrorLabel"
+                    Layout.fillWidth: true
+                    color: Theme.mOnErrorContainer
+                    textFormat: Text.PlainText
+                    wrapMode: Text.WrapAnywhere
+                    maximumLineCount: 4
+                    elide: Text.ElideRight
+                    font.family: Theme.fontFamily
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    ToolbarButton { objectName: "errorOperationJournal"; text: qsTr("Operation journal"); symbol: "history"; onClicked: recoveryDialog.open() }
+                    Item { Layout.fillWidth: true }
+                    ToolbarButton { objectName: "closeOperationError"; text: qsTr("Close"); symbol: "close"; compact: true; onClicked: trashErrorBanner.visible = false }
+                }
             }
-            TapHandler { onTapped: trashErrorBanner.visible = false }
         }
         Label {
             Layout.fillWidth: true

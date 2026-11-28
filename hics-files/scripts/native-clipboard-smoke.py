@@ -13,10 +13,12 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--weston-prefix", type=Path, default=Path("/usr"))
 parser.add_argument("--binary", type=Path, default=root / "target/debug/hics-fm-app")
 parser.add_argument("--output", type=Path, required=True, help="Fresh evidence directory")
+parser.add_argument("--peer-binary", type=Path, help="Independent Qt Wayland peer; requires app peer smoke wiring")
 parser.add_argument("--protocol-log", action="store_true", help="Record only this private session's protocol")
 args = parser.parse_args()
 prefix = args.weston_prefix.resolve(strict=True)
 binary = args.binary.resolve(strict=True)
+peer = args.peer_binary.resolve(strict=True) if args.peer_binary else None
 weston = (prefix / "bin/weston").resolve(strict=True)
 output = args.output.resolve()
 if output.exists():
@@ -41,6 +43,8 @@ environment = dict(
     HICS_FM_SMOKE_NATIVE_CLIPBOARD="1", HICS_FM_SMOKE_OUTPUT=str(output / "frame.png"),
     HICS_FM_EXPECTED_ROWS="3",
 )
+if peer:
+    environment["HICS_FM_NATIVE_CLIPBOARD_PEER"] = str(peer)
 # Allows a verified, extracted package without installing or changing system libraries.
 environment["LD_LIBRARY_PATH"] = str(prefix / "lib") + ":" + str(prefix / "lib/weston")
 modules = list((prefix / "lib/libweston-15").glob("*.so")) + list((prefix / "lib/weston").glob("*.so"))
@@ -55,8 +59,11 @@ def sha(path):
 result = dict(
     status="running", appSha256=sha(binary),
     westonSha256=sha(weston),
-    scope="Private Weston headless/pixman/fake seat; own Qt publication and receive, not Hyprland or external FM interoperability",
+    scope="Private Weston headless/pixman/fake seat; own Qt publication and immutable owned snapshot, not foreign FD receive, Hyprland or external FM interoperability",
 )
+if peer:
+    result["peerSha256"] = sha(peer)
+    result["scope"] = "Private Weston: independent Wayland peer foreign cut raw URI FD receive, followed by own pending Copy snapshot; not Hyprland or external FM acceptance"
 record = output / "result.json"
 record.write_text(json.dumps(result, indent=2) + "\n")
 process = None
@@ -71,11 +78,13 @@ try:
         status = process.wait(timeout=25)
     log = (output / "session.log").read_text()
     assert status == 0, f"Private session exited {status}; see {output / 'session.log'}"
-    assert "PASS: native Wayland pending Copy -> sync -> FD capture" in log, log[-4000:]
+    assert "PASS: native Wayland pending Copy -> sync -> owned snapshot" in log, log[-4000:]
+    if peer:
+        assert "PASS: independent native Wayland peer -> exact raw URI cut receive" in log, log[-4000:]
     assert "hics-fm-qml:" not in log and "hics-fm-app: GUI exited" not in log, log[-4000:]
     assert (output / "frame.png").read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
     result["status"] = "passed"
-    print("PASS: private Weston native pending Copy -> publication -> sync -> FD receive")
+    print("PASS: private Weston native pending Copy -> publication -> sync -> owned snapshot")
 except BaseException:
     result["status"] = "failed"
     raise

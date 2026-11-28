@@ -116,7 +116,12 @@ fn compile_preview_helper(mut compiler: Command) -> Result<(), Box<dyn std::erro
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     track_blob_sources();
+    println!("cargo:rerun-if-changed=cpp/smoke_retained_history.inc");
+    println!("cargo:rerun-if-changed=cpp/smoke_recovery_navigation.inc");
+    println!("cargo:rerun-if-changed=cpp/smoke_file_types.inc");
     println!("cargo:rerun-if-changed=cpp/smoke_format.inc");
+    println!("cargo:rerun-if-changed=cpp/smoke_native_peer.inc");
+    println!("cargo:rerun-if-changed=cpp/smoke_clipboard_snapshot.inc");
     println!("cargo:rerun-if-changed=cpp/smoke_gallery.inc");
     println!("cargo:rerun-if-changed=cpp/smoke_columns_stress.inc");
     println!("cargo:rerun-if-changed=cpp/smoke_tree_copy.inc");

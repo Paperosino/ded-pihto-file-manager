@@ -2,11 +2,15 @@
 //! Blocking APIs in this crate must run outside the UI/render thread.
 mod journal;
 pub use journal::{
-    Event, EventKind, Journal, JournalError, Limits, MutationKind, ObjectIdentity, OpId, State,
+    Event, EventKind, Journal, JournalError, Limits, MutationKind, ObjectIdentity, OpId,
+    RetirementIntent, State,
 };
 
 mod engine;
-pub use engine::{Mutation, OperationEngine, OperationError, Receipt};
+pub use engine::{
+    Mutation, OperationEngine, OperationError, Receipt, RetainedSourcePage, RetainedSourceReview,
+    RetirementExecutionError, RetirementReview, inspect_retained_source_file,
+};
 
 mod recovery;
 pub use recovery::{
@@ -34,3 +38,6 @@ pub use symlink_policy::SymlinkCopyPolicy;
 
 mod tree_execute;
 pub use tree_execute::TreeCopyError;
+
+mod retirement_coverage;
+pub use retirement_coverage::{RetirementCoverage, retirement_coverage};

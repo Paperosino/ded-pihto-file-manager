@@ -31,6 +31,8 @@ mod qobject {
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 use hics_fm_core::Uri;
+#[path = "thumbnail_runtime.rs"]
+mod thumbnail_runtime;
 use std::{
     fs::{File, OpenOptions},
     io::{self, Read},
@@ -242,7 +244,18 @@ fn prepare(
     }
     let helper = helper_path()?;
     let sandbox = bwrap_available(cancellation, deadline)?;
-    let arguments: &[&str] = if thumbnail { &["--thumbnail"] } else { &[] };
+    if thumbnail {
+        return thumbnail_runtime::prepare(
+            &file,
+            uri,
+            &before,
+            cancellation,
+            deadline,
+            &helper,
+            sandbox,
+        );
+    }
+    let arguments: &[&str] = &[];
     let bytes =
         run_helper_observed(&file, &helper, cancellation, deadline, sandbox, arguments, |_| {})?;
     let after = file.metadata().map_err(|_| "read_failed")?;
@@ -471,7 +484,11 @@ fn run_helper_observed(
                 },
                 Ok(count) => {
                     if output.len() + count
-                        > if arguments == ["--thumbnail"] { MAX_THUMB_OUTPUT } else { MAX_OUTPUT }
+                        > if arguments.first().is_some_and(|arg| arg.starts_with("--thumbnail")) {
+                            MAX_THUMB_OUTPUT
+                        } else {
+                            MAX_OUTPUT
+                        }
                     {
                         return Err("output_too_large");
                     }

@@ -1,48 +1,143 @@
-//! Moving a directory tree to another filesystem (REQ-OPS move, REQ-ENG-008).
-//!
-//! A rename cannot cross a filesystem boundary, so this path copies the tree into its new
-//! home and removes the source. It lives apart from the folder model because it is an
-//! operation with its own failure modes — a partially copied tree, a destination that runs
-//! out of space, a cancellation in the middle — and because the model source had grown past
-//! the size the engineering guidelines call a review defect.
-use hics_fm_core::{DirGeneration, Uri};
-use hics_fm_vfs::{OpContext, VfsBackend as _};
+//! Recoverable cross-filesystem tree move. Retained data is never auto-purged.
+use hics_fm_core::Uri;
+use hics_fm_vfs::{EntryKind, Follow, LocalIdentity, OpContext, StatSync, VfsBackend as _};
 
-/// The local path a `file://` URI names, or nothing for a non-local URI.
-fn local_path_of(uri: &Uri) -> Option<std::path::PathBuf> {
-    use std::os::unix::ffi::OsStringExt;
-    let bytes = uri.local_bytes();
-    if bytes.is_empty() {
-        return None;
-    }
-    Some(std::path::PathBuf::from(std::ffi::OsString::from_vec(bytes.to_vec())))
+/// Review-required location, persisted before any source claim.
+#[derive(Clone, Debug)]
+pub(crate) struct MoveTreeRecovery {
+    pub op: hics_fm_ops::OpId,
+    pub quarantine: Uri,
+    pub intended_payload: Uri,
+    pub payload: Option<Uri>,
+    pub disposition: Option<hics_fm_backend_local::RetirementDisposition>,
 }
-
-/// Move a directory tree to another filesystem by copying it wholesale, then removing the
-/// source (REQ-OPS-041).
-///
-/// The tree executor in `hics-fm-ops` already enumerates the source, copies every entry
-/// with durable receipts, preserves directory metadata post-order and stops on a changed
-/// source. Reusing it means a directory move inherits the copy path's safety instead of
-/// growing a second, weaker traversal.
-///
-/// The source is removed **only** after the executor reports every step kept. A failed or
-/// cancelled tree copy leaves the destination partial and the source complete, which is
-/// reported as an explicit failure, never as "nothing happened".
+/// Every result remains a partial, review-required move. No source data is purged.
+#[derive(Debug)]
+pub(crate) struct MoveTreeOutcome {
+    pub source: Uri,
+    pub target: Uri,
+    pub recovery: MoveTreeRecovery,
+    pub disposition: hics_fm_backend_local::RetirementDisposition,
+    pub detail: String,
+}
+/// Failure preserves known effects and review location instead of claiming rollback.
+#[derive(Debug)]
+pub(crate) struct MoveTreeFailure {
+    pub phase: &'static str,
+    pub source: Uri,
+    pub target: Uri,
+    pub destination_may_exist: bool,
+    pub recovery: Option<MoveTreeRecovery>,
+    pub detail: String,
+}
+impl std::fmt::Display for MoveTreeFailure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "{}: {} (source={}, target={}, copied={}, recovery={})",
+            self.phase,
+            self.detail,
+            self.source,
+            self.target,
+            self.destination_may_exist,
+            self.recovery.as_ref().map_or_else(
+                || "none".to_owned(),
+                |value| value
+                    .payload
+                    .as_ref()
+                    .map_or_else(|| "unknown".to_owned(), ToString::to_string)
+            )
+        )
+    }
+}
+/// Preserve the backend outcome even when durable StepDone recording fails.
+fn retirement_failure(
+    source: &Uri,
+    target: &Uri,
+    mut recovery: MoveTreeRecovery,
+    error: hics_fm_ops::RetirementExecutionError<hics_fm_backend_local::RetirementClaim>,
+) -> MoveTreeFailure {
+    let detail = match error {
+        hics_fm_ops::RetirementExecutionError::Journal { outcome, error } => {
+            recovery.payload = outcome.payload;
+            recovery.disposition = Some(outcome.disposition);
+            format!("{}; retained observation journal failed: {error}", outcome.detail)
+        },
+        hics_fm_ops::RetirementExecutionError::Backend(error) => {
+            recovery.payload = None;
+            recovery.disposition = None;
+            format!("retirement backend: {error}")
+        },
+        hics_fm_ops::RetirementExecutionError::Worker(error) => {
+            recovery.payload = None;
+            recovery.disposition = None;
+            format!("retirement worker: {error}")
+        },
+    };
+    MoveTreeFailure {
+        phase: "source_retirement",
+        source: source.clone(),
+        target: target.clone(),
+        destination_may_exist: true,
+        recovery: Some(recovery),
+        detail,
+    }
+}
+fn parent(uri: &Uri) -> Result<Uri, String> {
+    let bytes = uri.local_bytes();
+    let split = bytes
+        .iter()
+        .rposition(|byte| *byte == b'/')
+        .ok_or_else(|| "missing URI parent".to_owned())?;
+    if split + 1 == bytes.len() {
+        return Err("non-leaf source/destination".to_owned());
+    }
+    Uri::from_absolute_bytes(if split == 0 { b"/" } else { &bytes[..split] })
+        .map_err(|error| error.to_string())
+}
+fn child(parent: &Uri, name: &[u8]) -> Result<Uri, String> {
+    let mut bytes = parent.local_bytes().to_vec();
+    if !bytes.ends_with(b"/") {
+        bytes.push(b'/');
+    }
+    bytes.extend_from_slice(name);
+    Uri::from_absolute_bytes(&bytes).map_err(|error| error.to_string())
+}
+/// Copy a selected tree, verify exact receipt coverage and byte/namespace equivalence,
+/// then claim its source into a same-filesystem descriptor-anchored quarantine.
+/// Selected identity and cancellation are supplied by the caller. There is no automatic
+/// recursive deletion; the returned outcome must be presented as partial/review-required.
 pub(crate) async fn move_directory_across_filesystems(
     source: &Uri,
     target: &Uri,
-    generation: DirGeneration,
-) -> Result<(), String> {
-    use hics_fm_vfs::{Follow, StatSync};
+    selected: LocalIdentity,
+    context: OpContext,
+) -> Result<MoveTreeOutcome, MoveTreeFailure> {
+    let failed = |phase, copied, recovery, detail: String| MoveTreeFailure {
+        phase,
+        source: source.clone(),
+        target: target.clone(),
+        destination_may_exist: copied,
+        recovery,
+        detail,
+    };
     let backend = hics_fm_backend_local::LocalBackend;
-    let context = OpContext::new(generation);
     let observed = backend
         .stat(source, Follow::NoFollow, StatSync::Refresh, context.child())
         .await
-        .map_err(|error| error.to_string())?;
-    let identity =
-        observed.local_identity.ok_or_else(|| "no identity for the source".to_owned())?;
+        .map_err(|error| failed("source_precondition", false, None, error.to_string()))?;
+    let identity = observed
+        .local_identity
+        .filter(|id| selected.matches_observation(*id))
+        .filter(|_| observed.kind == EntryKind::Directory)
+        .ok_or_else(|| {
+            failed(
+                "source_precondition",
+                false,
+                None,
+                "selected source identity/type changed".to_owned(),
+            )
+        })?;
     let plan = hics_fm_ops::plan_tree_ref(
         &backend,
         source.clone(),
@@ -51,73 +146,109 @@ pub(crate) async fn move_directory_across_filesystems(
         context.child(),
     )
     .await
-    .map_err(|error| error.to_string())?;
-
-    // The destination's parent directory, derived from its bytes (no `Uri::parent`).
-    let target_bytes = target.local_bytes();
-    let split = target_bytes
-        .iter()
-        .rposition(|byte| *byte == b'/')
-        .filter(|at| *at > 0)
-        .ok_or_else(|| "the destination names no parent".to_owned())?;
+    .map_err(|error| failed("planning", false, None, error.to_string()))?;
     let target_parent =
-        Uri::from_absolute_bytes(&target_bytes[..split]).map_err(|error| error.to_string())?;
-    let parent_identity = backend
+        parent(target).map_err(|error| failed("destination_precondition", false, None, error))?;
+    let expected_parent = backend
         .stat(&target_parent, Follow::NoFollow, StatSync::Refresh, context.child())
         .await
-        .map_err(|error| error.to_string())?
+        .map_err(|error| failed("destination_precondition", false, None, error.to_string()))?
         .local_identity
-        .ok_or_else(|| "no identity for the destination parent".to_owned())?;
-
-    // REQ-OPS-027: check free space *before* copying anything, so a move that cannot fit
-    // fails with numbers instead of dying halfway through. An unknown space reading is an
-    // error the caller reports, never a silent "assume it fits".
+        .ok_or_else(|| {
+            failed(
+                "destination_precondition",
+                false,
+                None,
+                "destination parent identity missing".to_owned(),
+            )
+        })?;
     let space = backend
         .filesystem_space(&target_parent, context.child())
         .await
-        .map_err(|error| format!("cannot read free space at the destination: {error}"))?;
-    if space.read_only {
-        return Err("the destination filesystem is read-only".to_owned());
-    }
-    let required = required_bytes(&plan, space.allocation_unit)
-        .ok_or_else(|| "cannot estimate the size of the source tree".to_owned())?;
-    if required > space.available_bytes {
-        return Err(format!(
-            "not enough space at the destination: {required} bytes needed, {} available",
-            space.available_bytes
+        .map_err(|error| failed("space_preflight", false, None, error.to_string()))?;
+    let entries =
+        plan.entries.iter().map(|node| (node.entry.kind, node.entry.size)).collect::<Vec<_>>();
+    let required = required_units(&entries, space.allocation_unit).ok_or_else(|| {
+        failed("space_preflight", false, None, "source allocation estimate unavailable".to_owned())
+    })?;
+    if space.read_only || required > space.available_bytes {
+        return Err(failed(
+            "space_preflight",
+            false,
+            None,
+            format!(
+                "read_only={}, required={}, available={}",
+                space.read_only, required, space.available_bytes
+            ),
         ));
     }
-
-    let engine = crate::operations::engine().await.map_err(|error| error.to_string())?;
+    let engine = crate::operations::engine()
+        .await
+        .map_err(|error| failed("journal", false, None, error.to_string()))?;
     let receipts = engine
         .copy_tree(
             &plan,
             target.clone(),
-            parent_identity,
+            expected_parent,
             hics_fm_vfs::CopyFileOptions::private_data(),
             context.child(),
         )
         .await
-        .map_err(|error| error.to_string())?;
-    // Every planned step must have a kept receipt; anything less is a partial copy and the
-    // source stays untouched.
-    if receipts.len() != plan.steps.len() {
-        return Err("the directory copy did not complete; the source was left in place".to_owned());
-    }
-    // Only now is the source removed, and it must go bottom-up: the executor copied the
-    // tree but deleted nothing. `remove_dir_all` walks the tree itself and refuses to
-    // follow a symlink, so a link inside the source is unlinked rather than followed.
-    let source_path =
-        local_path_of(source).ok_or_else(|| "the source is not a local path".to_owned())?;
-    // Re-check the source is still the directory that was planned: a swap after the copy
-    // must not delete whatever replaced it.
-    let still_directory = std::fs::symlink_metadata(&source_path)
-        .is_ok_and(|meta| meta.is_dir() && !meta.file_type().is_symlink());
-    if !still_directory {
-        return Err("the source changed during the copy; it was left in place".to_owned());
-    }
-    std::fs::remove_dir_all(&source_path)
-        .map_err(|error| format!("the copy completed but the source could not be removed: {error}"))
+        .map_err(|error| failed("copy", true, None, error.to_string()))?;
+    let pairs = hics_fm_ops::retirement_coverage(&plan, &receipts, target)
+        .map_err(|error| failed("receipt_coverage", true, None, error.to_string()))?;
+    let nodes = pairs
+        .into_iter()
+        .map(|pair| hics_fm_backend_local::RetirementNode {
+            relative: pair.relative,
+            kind: pair.kind,
+            source: pair.source,
+            target: pair.target,
+        })
+        .collect();
+    let prepared = backend
+        .prepare_retirement(source.clone(), target.clone(), nodes, context.child())
+        .await
+        .map_err(|error| failed("readback_verification", true, None, error.to_string()))?;
+    let nonce = hics_fm_ops::OpId::new()
+        .map_err(|error| failed("retirement_admission", true, None, error.to_string()))?;
+    let name = format!(".hics-retained-{nonce}").into_bytes();
+    let source_parent =
+        parent(source).map_err(|error| failed("retirement_admission", true, None, error))?;
+    let quarantine = child(&source_parent, &name)
+        .map_err(|error| failed("retirement_admission", true, None, error))?;
+    let payload = child(&quarantine, b"payload")
+        .map_err(|error| failed("retirement_admission", true, None, error))?;
+    let review = engine
+        .begin_retirement_review(source.clone(), payload.clone(), identity, context.child())
+        .await
+        .map_err(|error| failed("retirement_journal", true, None, error.to_string()))?;
+    let mut recovery = MoveTreeRecovery {
+        op: review.op(),
+        quarantine,
+        intended_payload: payload,
+        payload: None,
+        disposition: None,
+    };
+    let claim = review
+        .run_retirement(context.child(), move |context| async move {
+            let claim = hics_fm_backend_local::LocalBackend
+                .claim_retirement(prepared, name, context)
+                .await?;
+            let actual = claim.payload.clone().zip(claim.observed);
+            Ok((claim, actual))
+        })
+        .await
+        .map_err(|error| retirement_failure(source, target, recovery.clone(), error))?;
+    recovery.payload = claim.payload.clone();
+    recovery.disposition = Some(claim.disposition);
+    Ok(MoveTreeOutcome {
+        source: source.clone(),
+        target: target.clone(),
+        recovery,
+        disposition: claim.disposition,
+        detail: claim.detail,
+    })
 }
 
 /// Bytes the planned tree will occupy at the destination, rounded up to whole allocation
@@ -126,12 +257,6 @@ pub(crate) async fn move_directory_across_filesystems(
 /// Directories and symlinks take a unit each in the worst case; a regular file takes its
 /// size rounded to the unit. `None` means the estimate is unknown — a file whose size the
 /// planner could not read — and the caller must refuse rather than guess.
-fn required_bytes(plan: &hics_fm_ops::TreePlan, allocation_unit: u64) -> Option<u128> {
-    let units =
-        plan.entries.iter().map(|node| (node.entry.kind, node.entry.size)).collect::<Vec<_>>();
-    required_units(&units, allocation_unit)
-}
-
 /// The estimator's arithmetic, separated so it can be tested without building a plan.
 ///
 /// `entries` pairs each planned item's kind with its logical size.
@@ -186,5 +311,58 @@ mod space_tests {
     #[test]
     fn an_empty_plan_needs_nothing() {
         assert_eq!(required_units(&[], 4096), Some(0));
+    }
+}
+
+#[cfg(test)]
+mod retirement_failure_tests {
+    use super::*;
+    type TestResult = Result<(), Box<dyn std::error::Error>>;
+    fn uri(path: &[u8]) -> Result<Uri, Box<dyn std::error::Error>> {
+        Ok(Uri::from_absolute_bytes(path)?)
+    }
+    #[test]
+    fn failed_journal_preserves_actual_location_and_disposition_without_rewriting_intent()
+    -> TestResult {
+        use hics_fm_backend_local::{RetirementClaim, RetirementDisposition};
+        let source = uri(b"/original/source")?;
+        let target = uri(b"/destination/tree")?;
+        let intended = uri(b"/original/.hics-retained-test/payload")?;
+        let actual = uri(b"/renamed/.hics-retained-test/payload")?;
+        let recovery = MoveTreeRecovery {
+            op: hics_fm_ops::OpId::new()?,
+            quarantine: uri(b"/original/.hics-retained-test")?,
+            intended_payload: intended.clone(),
+            payload: None,
+            disposition: None,
+        };
+        let error = hics_fm_ops::RetirementExecutionError::Journal {
+            outcome: RetirementClaim {
+                quarantine: recovery.quarantine.clone(),
+                intended_payload: intended.clone(),
+                payload: Some(actual.clone()),
+                observed: None,
+                disposition: RetirementDisposition::RetainedChanged,
+                detail: "retained after source-parent rename".to_owned(),
+            },
+            error: hics_fm_ops::OperationError::Worker("injected fsync failure".to_owned()),
+        };
+        let failure = retirement_failure(&source, &target, recovery.clone(), error);
+        let known = failure.recovery.ok_or("missing recovery")?;
+        assert_eq!(known.payload, Some(actual));
+        assert_eq!(known.intended_payload, intended);
+        assert_eq!(known.disposition, Some(RetirementDisposition::RetainedChanged));
+        assert!(failure.destination_may_exist);
+        for error in [
+            hics_fm_ops::RetirementExecutionError::Backend(hics_fm_vfs::VfsError::Cancelled),
+            hics_fm_ops::RetirementExecutionError::Worker("worker disappeared".to_owned()),
+        ] {
+            let failed = retirement_failure(&source, &target, recovery.clone(), error);
+            let unknown = failed.recovery.ok_or("missing intended recovery")?;
+            assert_eq!(unknown.payload, None);
+            assert_eq!(unknown.disposition, None);
+            assert_eq!(unknown.intended_payload, known.intended_payload);
+        }
+        Ok(())
     }
 }

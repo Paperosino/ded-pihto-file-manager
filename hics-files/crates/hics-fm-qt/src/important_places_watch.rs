@@ -1,0 +1,446 @@
+//! One application-owned, event-driven XDG policy observer; never refreshes a page.
+use std::os::unix::ffi::OsStrExt;
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    io,
+    os::fd::OwnedFd,
+    path::{Path, PathBuf},
+};
+use tokio::io::unix::AsyncFd;
+use tokio_util::sync::CancellationToken;
+#[path = "sys/important_places_watch.rs"]
+mod sys;
+
+#[derive(Clone)]
+pub(super) struct Source {
+    home: Option<Vec<u8>>,
+    path: Option<PathBuf>,
+    #[cfg(test)]
+    read_gate: Option<std::sync::Arc<tests::ReadGate>>,
+}
+impl Source {
+    pub(super) fn environment() -> Self {
+        let home = super::home_bytes().filter(|bytes| super::path_uri(bytes).is_some());
+        let path = super::views_path()
+            .and_then(|path| path.parent()?.parent().map(|base| base.join("user-dirs.dirs")));
+        Self {
+            home,
+            path,
+            #[cfg(test)]
+            read_gate: None,
+        }
+    }
+    pub(super) fn read(&self) -> io::Result<BTreeSet<String>> {
+        #[cfg(test)]
+        if let Some(gate) = &self.read_gate {
+            gate.wait();
+        }
+        let body = match &self.path {
+            Some(path) => super::read_bounded(path, super::USER_DIRS_BUDGET)?.unwrap_or_default(),
+            None => Vec::new(),
+        };
+        Ok(super::important_places(self.home.as_deref(), &body))
+    }
+}
+struct Observation {
+    fd: AsyncFd<OwnedFd>,
+    names: BTreeMap<i32, Vec<Vec<u8>>>,
+}
+impl Observation {
+    // Runs on the blocking pool. Every existing ancestor observes the next path
+    // component, including the nearest existing parent when .config is absent.
+    fn open(path: &Path) -> io::Result<Self> {
+        if !path.is_absolute()
+            || path.as_os_str().as_bytes().len() > 4096
+            || path.components().count() > 128
+        {
+            return Err(io::Error::new(io::ErrorKind::InvalidInput, "invalid XDG watch path"));
+        }
+        let fd = sys::open()?;
+        let mut names: BTreeMap<i32, Vec<Vec<u8>>> = BTreeMap::new();
+        let mut branches = Vec::new();
+        let mut child = path;
+        while let Some(parent) = child.parent() {
+            if let Some(name) = child.file_name() {
+                branches.push((parent, name));
+            }
+            child = parent;
+        }
+        // Root first: replacement during descendant registration is already queued.
+        for (parent, name) in branches.into_iter().rev() {
+            match sys::add(&fd, parent) {
+                Ok(wd) => names.entry(wd).or_default().push(name.as_bytes().to_vec()),
+                Err(error)
+                    if matches!(
+                        error.kind(),
+                        io::ErrorKind::NotFound
+                            | io::ErrorKind::NotADirectory
+                            | io::ErrorKind::PermissionDenied
+                    ) => {},
+                Err(error) => return Err(error),
+            }
+        }
+        if names.is_empty() {
+            return Err(io::Error::new(io::ErrorKind::NotFound, "no XDG watch ancestor"));
+        }
+        Ok(Self { fd: AsyncFd::new(fd)?, names })
+    }
+    fn drain(&self) -> io::Result<bool> {
+        let mut dirty = false;
+        let mut buffer = [0u8; 65536];
+        // Bounded even when another process continuously modifies this directory.
+        for _ in 0..16 {
+            match sys::read(self.fd.get_ref(), &mut buffer) {
+                Ok(0) => return Err(io::Error::new(io::ErrorKind::UnexpectedEof, "inotify EOF")),
+                Ok(size) => dirty |= relevant(&buffer[..size], &self.names)?,
+                Err(error) if error.kind() == io::ErrorKind::WouldBlock => return Ok(dirty),
+                Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+                Err(error) => return Err(error),
+            }
+        }
+        Ok(true)
+    }
+    async fn changed(&self) -> io::Result<()> {
+        loop {
+            let mut ready = self.fd.readable().await?;
+            let dirty = self.drain()?;
+            ready.clear_ready();
+            if dirty {
+                return Ok(());
+            }
+        }
+    }
+}
+fn relevant(bytes: &[u8], names: &BTreeMap<i32, Vec<Vec<u8>>>) -> io::Result<bool> {
+    let mut rest = bytes;
+    let mut dirty = false;
+    while !rest.is_empty() {
+        let header = rest.get(..16).ok_or_else(|| io::Error::other("short inotify header"))?;
+        let word =
+            |at| u32::from_ne_bytes([header[at], header[at + 1], header[at + 2], header[at + 3]]);
+        let wd = i32::from_ne_bytes([header[0], header[1], header[2], header[3]]);
+        let mask = word(4);
+        let length = usize::try_from(word(12)).map_err(io::Error::other)?;
+        let record = rest
+            .get(
+                16..16usize
+                    .checked_add(length)
+                    .ok_or_else(|| io::Error::other("inotify size overflow"))?,
+            )
+            .ok_or_else(|| io::Error::other("short inotify name"))?;
+        let name = record.split(|byte| *byte == 0).next().unwrap_or_default();
+        dirty |= mask & libc::IN_Q_OVERFLOW != 0
+            || names.get(&wd).is_some_and(|expected| {
+                mask & (libc::IN_IGNORED
+                    | libc::IN_DELETE_SELF
+                    | libc::IN_MOVE_SELF
+                    | libc::IN_UNMOUNT)
+                    != 0
+                    || expected.iter().any(|expected| expected == name)
+            });
+        rest = &rest[16 + length..];
+    }
+    Ok(dirty)
+}
+
+/// Application lifetime guard for the shared user-directory observer.
+/// Dropping cancels publication; call `shutdown` to also await its owned worker.
+pub struct ImportantPlacesWatch {
+    cancellation: CancellationToken,
+    task: Option<tokio::task::JoinHandle<()>>,
+}
+impl ImportantPlacesWatch {
+    /// Cancel observation and await any already-started bounded configuration read.
+    pub async fn shutdown(mut self) {
+        self.cancellation.cancel();
+        if let Some(task) = self.task.take() {
+            let _ = task.await;
+        }
+    }
+}
+impl Drop for ImportantPlacesWatch {
+    fn drop(&mut self) {
+        self.cancellation.cancel();
+    }
+}
+async fn prepare(source: Source) -> io::Result<(Observation, io::Result<BTreeSet<String>>)> {
+    tokio::task::spawn_blocking(move || {
+        let path = source
+            .path
+            .as_deref()
+            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "no configuration directory"))?;
+        // Register BEFORE reading: a concurrent atomic replacement must leave an
+        // event queued on this new descriptor and invalidate the resulting snapshot.
+        let observation = Observation::open(path)?;
+        Ok((observation, source.read()))
+    })
+    .await
+    .map_err(io::Error::other)?
+}
+pub(super) async fn start() -> io::Result<ImportantPlacesWatch> {
+    start_with(Source::environment(), super::apply_important_places).await
+}
+async fn start_with(
+    source: Source,
+    publish: impl Fn(BTreeSet<String>) -> io::Result<()> + Send + 'static,
+) -> io::Result<ImportantPlacesWatch> {
+    let (mut observation, mut policy) = prepare(source.clone()).await?;
+    let cancellation = CancellationToken::new();
+    let token = cancellation.clone();
+    let task = tokio::spawn(async move {
+        loop {
+            // Serial ownership is the generation barrier: no older read can finish
+            // after a newer read. A queued event is one dirty bit, not another task.
+            let dirty = match observation.drain() {
+                Ok(dirty) => dirty,
+                Err(error) => {
+                    eprintln!("hics user-directories observer stopped: {error}");
+                    return;
+                },
+            };
+            if token.is_cancelled() {
+                return;
+            }
+            if !dirty {
+                match policy {
+                    Ok(places) => {
+                        if let Err(error) = publish(places) {
+                            eprintln!("hics user-directories update failed: {error}");
+                        }
+                    },
+                    Err(error) => eprintln!(
+                        "hics user-directories read failed; retaining last policy: {error}"
+                    ),
+                }
+                tokio::select! {
+                    biased;
+                    _ = token.cancelled() => return,
+                    changed = observation.changed() => {
+                        if let Err(error) = changed { eprintln!("hics user-directories observer stopped: {error}"); return; }
+                    }
+                }
+            }
+            if token.is_cancelled() {
+                return;
+            }
+            // Await the worker even if cancelled. It owns all data, never a QObject.
+            match prepare(source.clone()).await {
+                Ok((new_observation, new_policy)) => {
+                    observation = new_observation;
+                    policy = new_policy;
+                },
+                Err(error) => {
+                    eprintln!("hics user-directories observer stopped: {error}");
+                    return;
+                },
+            }
+        }
+    });
+    Ok(ImportantPlacesWatch { cancellation, task: Some(task) })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use hics_fm_core::{FolderKey, ViewState, ViewStore};
+    use std::sync::{Arc, Mutex};
+    use std::time::Duration;
+
+    #[derive(Default)]
+    pub(super) struct ReadGate {
+        armed: std::sync::atomic::AtomicBool,
+        entered: tokio::sync::Notify,
+        released: Mutex<bool>,
+        release: std::sync::Condvar,
+    }
+    impl ReadGate {
+        pub(super) fn wait(&self) {
+            if self.armed.swap(false, std::sync::atomic::Ordering::SeqCst) {
+                self.entered.notify_one();
+                let mut released =
+                    self.released.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+                while !*released {
+                    released = self
+                        .release
+                        .wait(released)
+                        .unwrap_or_else(std::sync::PoisonError::into_inner);
+                }
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn cancellation_awaits_started_read_and_rejects_its_late_result()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let temp = tempfile::tempdir()?;
+        let path = temp.path().join("user-dirs.dirs");
+        let gate = Arc::new(ReadGate::default());
+        let source = Source {
+            home: Some(b"/home/test".to_vec()),
+            path: Some(path.clone()),
+            read_gate: Some(gate.clone()),
+        };
+        let (sender, mut receiver) = tokio::sync::watch::channel(BTreeSet::new());
+        let guard = start_with(source, move |places| {
+            sender.send_replace(places);
+            Ok(())
+        })
+        .await?;
+        expect_policy(&mut receiver, "file:///home/test/Documents").await?;
+        gate.armed.store(true, std::sync::atomic::Ordering::SeqCst);
+        std::fs::write(&path, b"XDG_DOCUMENTS_DIR=\"/late-result\"\n")?;
+        let entered = tokio::time::timeout(Duration::from_secs(5), gate.entered.notified()).await;
+        guard.cancellation.cancel();
+        // Release even on timeout so a failed test cannot strand its blocking worker.
+        *gate.released.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = true;
+        gate.release.notify_all();
+        tokio::time::timeout(Duration::from_secs(5), guard.shutdown()).await?;
+        entered?;
+        assert!(!receiver.borrow().contains("file:///late-result"));
+        assert!(receiver.has_changed().is_err());
+        Ok(())
+    }
+
+    async fn expect_policy(
+        receiver: &mut tokio::sync::watch::Receiver<BTreeSet<String>>,
+        expected: &str,
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        tokio::time::timeout(
+            Duration::from_secs(5),
+            receiver.wait_for(|set| set.contains(expected)),
+        )
+        .await??;
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn real_events_replace_delete_recreate_and_preserve_view_state()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let temp = tempfile::tempdir()?;
+        let home = temp.path().join("home");
+        std::fs::create_dir(&home)?;
+        let config = temp.path().join("missing/config");
+        let path = config.join("user-dirs.dirs");
+        let source = Source {
+            home: Some(home.as_os_str().as_bytes().to_vec()),
+            path: Some(path.clone()),
+            read_gate: None,
+        };
+        let old = temp.path().join("external-old");
+        let new = temp.path().join("external-new");
+        let old_uri = super::super::path_uri(old.as_os_str().as_bytes()).ok_or("old URI")?;
+        let new_uri = super::super::path_uri(new.as_os_str().as_bytes()).ok_or("new URI")?;
+        let default_uri = super::super::path_uri(home.join("Documents").as_os_str().as_bytes())
+            .ok_or("default URI")?;
+        let mut views = ViewStore::default();
+        views.remember(
+            &FolderKey { path: &old_uri, important: false },
+            &ViewState { zoom: 77, ..ViewState::default() },
+        );
+        let snapshot = views.snapshot();
+        let state =
+            Arc::new(Mutex::new(super::super::RuntimeStore { views, protected: BTreeSet::new() }));
+        let observed = state.clone();
+        let (sender, mut receiver) = tokio::sync::watch::channel(BTreeSet::new());
+        let guard = start_with(source, move |places| {
+            let mut store = observed.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            assert!(store.views.set_important_paths(places.iter().cloned()));
+            store.protected = places.clone();
+            sender.send_replace(places);
+            Ok(())
+        })
+        .await?;
+        expect_policy(&mut receiver, &default_uri).await?;
+        // Parent did not exist at registration: only the existing ancestor can
+        // deliver this event. Documents is outside the separately declared HOME.
+        std::fs::create_dir_all(&config)?;
+        std::fs::write(&path, format!("XDG_DOCUMENTS_DIR=\"{}\"\n", old.display()))?;
+        expect_policy(&mut receiver, &old_uri).await?;
+        let replacement = config.join("replacement");
+        std::fs::write(&replacement, format!("XDG_DOCUMENTS_DIR=\"{}\"\n", new.display()))?;
+        std::fs::rename(replacement, &path)?;
+        expect_policy(&mut receiver, &new_uri).await?;
+        assert!(!receiver.borrow().contains(&old_uri));
+        std::fs::remove_file(&path)?;
+        expect_policy(&mut receiver, &default_uri).await?;
+        std::fs::remove_dir(&config)?;
+        std::fs::remove_dir(config.parent().ok_or("parent")?)?;
+        std::fs::create_dir_all(&config)?;
+        std::fs::write(&path, format!("XDG_DOCUMENTS_DIR=\"{}\"\n", old.display()))?;
+        expect_policy(&mut receiver, &old_uri).await?;
+        assert_eq!(
+            state.lock().unwrap_or_else(std::sync::PoisonError::into_inner).views.snapshot(),
+            snapshot,
+            "policy changes do not touch view fields, selection/scroll or LRU ages"
+        );
+        guard.shutdown().await;
+        assert!(
+            receiver.has_changed().is_err(),
+            "shutdown awaited the task and dropped its publisher"
+        );
+        std::fs::write(&path, b"XDG_DOCUMENTS_DIR=\"/after-shutdown\"\n")?;
+        assert!(
+            state
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .protected
+                .contains(&old_uri)
+        );
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn event_read_errors_preserve_policy_and_corrupt_preferences()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let temp = tempfile::tempdir()?;
+        let path = temp.path().join("user-dirs.dirs");
+        std::fs::write(&path, b"XDG_DOCUMENTS_DIR=\"/external-documents\"\n")?;
+        let source = Source {
+            home: Some(b"/home/test".to_vec()),
+            path: Some(path.clone()),
+            read_gate: None,
+        };
+        let (watch, policy) = prepare(source.clone()).await?;
+        let policy = policy?;
+        assert!(policy.contains("file:///external-documents"));
+        let prefs = temp.path().join("views.json");
+        let corrupt = b"{broken preferences";
+        std::fs::write(&prefs, corrupt)?;
+        std::fs::write(&path, vec![b'x'; super::super::USER_DIRS_BUDGET + 1])?;
+        tokio::time::timeout(Duration::from_secs(5), watch.changed()).await??;
+        let (_, failed) = prepare(source.clone()).await?;
+        assert!(
+            failed.is_err(),
+            "oversize is rejected before publication of any replacement policy"
+        );
+        assert!(policy.contains("file:///external-documents"));
+        assert_eq!(std::fs::read(&prefs)?, corrupt);
+        std::fs::write(&path, b"XDG_DOCUMENTS_DIR=\"$(never execute)\"\n")?;
+        let (_, malformed) = prepare(source).await?;
+        assert!(
+            malformed?.contains("file:///home/test/Documents"),
+            "existing decoder uses safe defaults"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn raw_names_overflow_and_ignored_events_are_decoded_without_alignment() -> io::Result<()> {
+        fn record(wd: i32, mask: u32, name: &[u8]) -> Vec<u8> {
+            let mut bytes = Vec::new();
+            bytes.extend(wd.to_ne_bytes());
+            bytes.extend(mask.to_ne_bytes());
+            bytes.extend(0u32.to_ne_bytes());
+            bytes.extend(u32::try_from(name.len()).unwrap_or(0).to_ne_bytes());
+            bytes.extend(name);
+            bytes
+        }
+        let names = [(7, vec![b"raw-\xff".to_vec()])].into();
+        assert!(relevant(&record(7, libc::IN_MOVED_TO, b"raw-\xff\0"), &names)?);
+        assert!(!relevant(&record(7, libc::IN_CREATE, b"other\0"), &names)?);
+        assert!(relevant(&record(-1, libc::IN_Q_OVERFLOW, b""), &names)?);
+        assert!(relevant(&record(7, libc::IN_IGNORED, b""), &names)?);
+        assert!(relevant(&[0; 15], &names).is_err());
+        Ok(())
+    }
+}

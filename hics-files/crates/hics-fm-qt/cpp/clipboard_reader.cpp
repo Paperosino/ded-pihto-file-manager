@@ -29,6 +29,22 @@ struct ReadJob {
     ReadJob(const ReadJob&) = delete;
     ~ReadJob() { for (int fd : fds) if (fd >= 0) ::close(fd); }
 };
+ClipboardReadResult decodeParts(const std::array<QByteArray,4>& parts, uint8_t present) {
+    ClipboardReadResult result;
+    try {
+        auto slice = [](const auto& part) { return ::rust::Slice<const uint8_t>(reinterpret_cast<const uint8_t*>(part.constData()),static_cast<size_t>(part.size())); };
+        const auto parsed = decode_file_clipboard(slice(parts[0]),slice(parts[1]),slice(parts[2]),slice(parts[3]),present);
+        for (const auto& uri : parsed.uris) result.uris.append(QString::fromUtf8(uri.data(), static_cast<qsizetype>(uri.size())));
+        result.cut = parsed.cut;
+    } catch (const std::exception& error) {
+        if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_NATIVE_CLIPBOARD") == 1) {
+            for (size_t i=0;i<parts.size();++i)
+                qWarning() << "private native clipboard format bytes" << i << parts[i].size();
+        }
+        result.error = QStringLiteral("Не удалось прочитать файловый буфер: ") + QString::fromUtf8(error.what());
+    }
+    return result;
+}
 ClipboardReadResult receive(ReadJob& job, const std::atomic_bool& cancel, std::chrono::steady_clock::time_point deadline) {
     ClipboardReadResult result;
     auto fail = [&](const char* message) { result.error = QString::fromUtf8(message);return result; };
@@ -76,19 +92,7 @@ ClipboardReadResult receive(ReadJob& job, const std::atomic_bool& cancel, std::c
         }
     }
     if (cancel.load()) return fail("Чтение буфера обмена отменено.");
-    try {
-        auto slice = [](const auto& part) { return ::rust::Slice<const uint8_t>(reinterpret_cast<const uint8_t*>(part.constData()),static_cast<size_t>(part.size())); };
-        const auto parsed = decode_file_clipboard(slice(parts[0]),slice(parts[1]),slice(parts[2]),slice(parts[3]),present);
-        for (const auto& uri : parsed.uris) result.uris.append(QString::fromUtf8(uri.data(), static_cast<qsizetype>(uri.size())));
-        result.cut = parsed.cut;
-    } catch (const std::exception& error) {
-        if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_NATIVE_CLIPBOARD") == 1) {
-            for (size_t i=0;i<parts.size();++i)
-                qWarning() << "private native clipboard format bytes" << i << parts[i].size();
-        }
-        result.error = QStringLiteral("Не удалось прочитать файловый буфер: ") + QString::fromUtf8(error.what());
-    }
-    return result;
+    return decodeParts(parts, present);
 }
 }
 ClipboardBarrier::ClipboardBarrier(QObject* parent) : QObject(parent) {
@@ -153,6 +157,15 @@ std::shared_ptr<const std::atomic_bool> ClipboardPipeReader::start(std::array<in
     const auto token = m_cancel;
     emit busyChanged();
     return token;
+}
+
+bool ClipboardPipeReader::startSnapshot(const std::shared_ptr<const ClipboardIntent>& intent) {
+    if (m_busy || !intent || !intent->snapshot) return false;
+    m_cancel = std::make_shared<std::atomic_bool>(false);
+    m_busy = true;
+    m_worker.setFuture(QtConcurrent::run([intent] { return decodeParts(intent->payload, intent->present); }));
+    emit busyChanged();
+    return true;
 }
 
 struct WaylandClipboardReader::State {
@@ -320,10 +333,11 @@ void WaylandClipboardReader::clipboardChanged() {
 void WaylandClipboardReader::finish(const QStringList& uris, bool cut, const QString& error) {
     if (!m_request) return;
     const auto token = m_request;
-    if ((m_copyIntent && m_copyIntent->status == ClipboardIntent::Failed)
+    if ((m_ownSnapshotRead && !ClipboardIntentTracker::instance().ownsPublished(m_copyBaseline))
+        || (m_copyBaseline && m_copyBaseline->status == ClipboardIntent::Failed)
         || ClipboardIntentTracker::instance().latest() != m_copyBaseline) token->store(true);
     m_request.reset();
-    m_copyIntent.reset();m_copyBaseline.reset();m_waitingCopy=false;m_copyTimeout.stop();
+    m_copyIntent.reset();m_copyBaseline.reset();m_waitingCopy=false;m_ownSnapshotRead=false;m_copyTimeout.stop();
     QPointer<WaylandClipboardReader> guard(this);
     emit busyChanged();
     if (!guard || m_request) return; // A handler may destroy us or begin a newer request.
@@ -361,6 +375,13 @@ void WaylandClipboardReader::startBarrier() {
     if (!m_barrier.start(m_state->display,static_cast<int>(remaining))) finish({},false,tr("Не удалось запросить актуальный буфер обмена."));
 }
 void WaylandClipboardReader::receiveOffer(int timeoutMs) {
+    // Self-paste has an immutable eager snapshot. Do not receive our own stale second
+    // data-device offer, and never substitute this for a foreign transfer.
+    if (ClipboardIntentTracker::instance().ownsPublished(m_copyBaseline) && m_copyBaseline->snapshot) {
+        m_ownSnapshotRead = true;
+        if (!m_reader.startSnapshot(m_copyBaseline)) finish({},false,tr("Не удалось начать чтение буфера обмена."));
+        return;
+    }
     if (!qGuiApp->focusWindow() || !m_state->selected) {
         finish({},false,tr("Буфер обмена пуст или недоступен этому окну."));return;
     }

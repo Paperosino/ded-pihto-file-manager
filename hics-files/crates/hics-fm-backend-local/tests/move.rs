@@ -107,7 +107,7 @@ async fn move_preserves_mode_and_mtime() -> TestResult {
     let target = dir.path().join("moved.sh");
     let backend = LocalBackend;
 
-    backend.move_entry(&uri(&source)?, &uri(&target)?, context()).await?;
+    let _receipt = backend.move_entry(&uri(&source)?, &uri(&target)?, context()).await?;
     let after = fs::symlink_metadata(&target)?;
     assert_eq!(after.mode() & 0o777, 0o751);
     assert_eq!(after.mtime(), before.mtime());
@@ -117,7 +117,7 @@ async fn move_preserves_mode_and_mtime() -> TestResult {
 /// Cross-filesystem move needs a second real filesystem: `/tmp` and `/dev/shm` are
 /// separate tmpfs mounts on Linux. Skipped when they share a device.
 #[tokio::test]
-async fn move_across_filesystems_copies_verifies_then_removes() -> TestResult {
+async fn move_across_filesystems_copies_verifies_and_retains_source() -> TestResult {
     let dir = tempfile::tempdir()?;
     let Some(second) = SecondFilesystem::open(dir.path(), "dpfm-xdev.")? else {
         return Ok(());
@@ -129,8 +129,14 @@ async fn move_across_filesystems_copies_verifies_then_removes() -> TestResult {
     let backend = LocalBackend;
 
     let receipt = backend.move_entry(&uri(&source)?, &uri(&target)?, context()).await?;
-    assert_eq!(receipt.kind, MoveKind::CopyAndDelete, "different device must copy then delete");
-    assert!(!source.exists(), "the source must be removed after the verified copy");
+    assert_eq!(
+        receipt.kind,
+        MoveKind::SourceRetained,
+        "different device must explicitly retain source"
+    );
+    assert_eq!(fs::read(&source)?, body, "source is retained, never deleted");
+    assert!(receipt.captured_identity.is_some());
+    assert_eq!(receipt.captured_kind, Some(hics_fm_vfs::EntryKind::File));
     assert_eq!(fs::read(&target)?, body, "the copy must be byte-identical");
     Ok(())
 }
@@ -159,9 +165,9 @@ async fn move_of_non_empty_directory_across_filesystems_is_refused() -> TestResu
     Ok(())
 }
 
-/// An empty directory does move across filesystems, and the source goes away only then.
+/// Empty directories are copied with an explicit source-retained partial result.
 #[tokio::test]
-async fn empty_directory_across_filesystems_is_created_then_removed() -> TestResult {
+async fn empty_directory_across_filesystems_is_created_and_retained() -> TestResult {
     let dir = tempfile::tempdir()?;
     let Some(second) = SecondFilesystem::open(dir.path(), "dpfm-xdev-empty.")? else {
         return Ok(());
@@ -172,9 +178,9 @@ async fn empty_directory_across_filesystems_is_created_then_removed() -> TestRes
     let backend = LocalBackend;
 
     let receipt = backend.move_entry(&uri(&source)?, &uri(&target)?, context()).await?;
-    assert_eq!(receipt.kind, MoveKind::CopyAndDelete);
+    assert_eq!(receipt.kind, MoveKind::SourceRetained);
     assert!(target.is_dir(), "the empty directory must exist at the target");
-    assert!(!source.exists(), "the empty source directory must be gone");
+    assert!(source.is_dir(), "the empty source directory must be retained");
     Ok(())
 }
 

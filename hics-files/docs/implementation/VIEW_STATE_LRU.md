@@ -34,12 +34,30 @@ invalid, unreadable or oversized source files are preserved, not silently replac
 Repair the file and restart (or retry initialization before preferences are edited).
 The reader limits `user-dirs.dirs` to 64 KiB and `views.json` to 64 MiB.
 
-`reload_important_places().await` explicitly reloads user locations on a worker and
-updates the protected set under the same store lock. It preserves preferences and
-ages. There is no polling. Automatic invalidation on external XDG changes is not
-wired in this slice: the snapshot lasts until explicit reload or application restart.
-The application currently has no shared user-dirs watcher to reuse. A future watcher
-must watch the parent directory to cover atomic replacement and call this same API.
+`start_important_places_watch().await` installs one application-owned Linux inotify
+observer after initialization and before Qt construction. Its guard is cancelled and
+joined at shutdown. The raw absolute HOME/config location is snapshotted at startup;
+changing the process environment is not a live configuration API. There is no polling,
+helper process, disk I/O in Qt, or page/model refresh. Only the store protection set
+changes, preserving view fields, overrides and LRU ages.
+
+The observer watches each existing ancestor, filtering for the next component of the
+config path. This covers a missing config parent, atomic file/parent replacement,
+delete and recreation. Registration proceeds root-first before reading; queued events
+invalidate that read before publication. One serial blocking worker and a dirty bit
+coalesce bursts; an older read cannot overtake a newer one. Each watch path is bounded
+to 4096 raw bytes/128 components and each event drain to 1 MiB. Inotify overflow forces
+re-registration and reread. The syscall boundary is isolated under `src/sys`.
+
+A missing user-dirs file restores standard defaults. Existing parser semantics for
+invalid individual values remain unchanged. Oversized/unreadable files retain the
+last known protection set and are reported to stderr; later filesystem events retry.
+Inotify registration/read failure reports that observation stopped, preserving the
+last policy until restart; there is deliberately no polling fallback. Corrupt view
+preferences remain untouched and saves remain initialization-gated. Cancellation
+prevents subsequent publication and shutdown awaits already-started owned work;
+no QObject is captured. A kernel-stalled filesystem operation cannot be promised a
+hard completion deadline, so the application supplies its finite shutdown budget.
 
 ## LRU and migration
 
@@ -66,3 +84,15 @@ policy and counter exhaustion. Adapter tests cover raw-byte Home/user directorie
 external/disabled locations, rejected command substitution, canonical URI priority,
 exact persisted ages/legacy zero age, corruption preservation and bounded reads.
 The root orchestrator runs Cargo and GUI checks; this implementation agent did not.
+
+Live-observer tests use actual inotify events and bounded watch-channel/event barriers,
+without synchronization sleeps: external XDG locations, initially absent parents,
+atomic replace, file/parent delete/recreate, preserved state/ages, shutdown, overflow,
+raw names, oversized reads and corrupt preference bytes.
+
+Integrator verification, 2026-11-28: these tests are included in the 619-pass
+workspace run and strict Clippy run. The application starts the watcher after
+initializing view preferences, retains its lifetime guard and shuts it down within
+the combined bounded shutdown budget. Normal and narrow GUI processes exited
+successfully with this startup/shutdown wiring. This is not a measurement of event
+latency on network or unusually deep filesystems.

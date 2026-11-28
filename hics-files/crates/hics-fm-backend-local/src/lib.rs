@@ -15,6 +15,8 @@ mod namespace;
 mod poll;
 mod prepare;
 mod rename;
+mod retirement;
+pub use retirement::{PreparedRetirement, RetirementClaim, RetirementDisposition, RetirementNode};
 mod space;
 mod symlink_copy;
 pub mod trash;

@@ -18,8 +18,11 @@ mod qobject {
         #[qproperty(QString, permissions)]
         #[qproperty(QString, owner)]
         #[qproperty(QString, modified)]
+        #[qproperty(u32, modified_nsec, cxx_name = "modifiedNsec")]
         #[qproperty(QString, created, cxx_name = "created")]
+        #[qproperty(u32, created_nsec, cxx_name = "createdNsec")]
         #[qproperty(QString, changed, cxx_name = "changed")]
+        #[qproperty(u32, changed_nsec, cxx_name = "changedNsec")]
         #[qproperty(QString, device, cxx_name = "device")]
         #[qproperty(QString, io_block_size, cxx_name = "ioBlockSize")]
         #[qproperty(QString, item_count, cxx_name = "itemCount")]
@@ -54,8 +57,11 @@ pub struct PropertiesModelRust {
     permissions: QString,
     owner: QString,
     modified: QString,
+    modified_nsec: u32,
     created: QString,
+    created_nsec: u32,
     changed: QString,
+    changed_nsec: u32,
     device: QString,
     io_block_size: QString,
     item_count: QString,
@@ -84,8 +90,11 @@ impl qobject::PropertiesModel {
         self.as_mut().set_permissions(QString::default());
         self.as_mut().set_owner(QString::default());
         self.as_mut().set_modified(QString::default());
+        self.as_mut().set_modified_nsec(0);
         self.as_mut().set_created(QString::default());
+        self.as_mut().set_created_nsec(0);
         self.as_mut().set_changed(QString::default());
+        self.as_mut().set_changed_nsec(0);
         self.as_mut().set_device(QString::default());
         self.as_mut().set_io_block_size(QString::default());
         self.as_mut().set_item_count(QString::default());
@@ -156,6 +165,7 @@ impl qobject::PropertiesModel {
                         model.as_mut().set_modified(QString::from(
                             &meta.mtime.map(|time| time.sec.to_string()).unwrap_or_default(),
                         ));
+                        model.as_mut().set_modified_nsec(meta.mtime.map_or(0, |time| time.nsec));
                         // An absent creation time stays absent so the row can be hidden:
                         // a dash would suggest we looked and found nothing, when the
                         // filesystem simply cannot answer (REQ-META-011).
@@ -163,9 +173,11 @@ impl qobject::PropertiesModel {
                             &hics_fm_core::optional_time(meta.btime.map(|time| time.sec))
                                 .unwrap_or_default(),
                         ));
+                        model.as_mut().set_created_nsec(meta.btime.map_or(0, |time| time.nsec));
                         model.as_mut().set_changed(QString::from(
                             &meta.ctime.map(|time| time.sec.to_string()).unwrap_or_default(),
                         ));
+                        model.as_mut().set_changed_nsec(meta.ctime.map_or(0, |time| time.nsec));
                         // REQ-META-015: only a device node has a device number; for an
                         // ordinary file the row is empty and therefore hidden.
                         model.as_mut().set_device(QString::from(

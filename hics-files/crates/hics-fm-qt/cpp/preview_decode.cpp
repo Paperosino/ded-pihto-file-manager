@@ -207,7 +207,8 @@ int main(int argc, char** argv) {
     closeAmbientDescriptors();
     limit(RLIMIT_NOFILE, 64);
     const bool testing = argc == 2 && QByteArray(argv[1]) == "--self-test-isolation";
-    const bool thumbnail = argc == 2 && QByteArray(argv[1]) == "--thumbnail";
+    const bool sourceThumbnail = argc == 2 && QByteArray(argv[1]) == "--thumbnail-source";
+    const bool thumbnail = sourceThumbnail || (argc == 2 && QByteArray(argv[1]) == "--thumbnail");
     const QSize target = thumbnail ? QSize(256, 256) : QSize(1600, 1200);
     const bool landlocked = landlock();
     bool landlockFileDenied = false;
@@ -252,9 +253,19 @@ int main(int argc, char** argv) {
     if (image.colorSpace().isValid()) image.convertToColorSpace(QColorSpace::SRgb);
     else image.setColorSpace(QColorSpace::SRgb);
     image = image.convertToFormat(QImage::Format_RGBA8888);
+    // A fresh raster owns only pixels and the normalized colour space, never source text.
+    QImage sanitized(image.size(), QImage::Format_RGBA8888);
+    if (sanitized.isNull()) return error("decode_failed");
+    for (int row = 0; row < image.height(); ++row)
+        std::copy_n(image.constScanLine(row), image.width() * 4, sanitized.scanLine(row));
+    sanitized.setColorSpace(QColorSpace::SRgb);
+    image = std::move(sanitized);
     QByteArray png;
     QBuffer output(&png);
     if (!output.open(QIODevice::WriteOnly) || !image.save(&output, "PNG")) return error("decode_failed");
     if (png.size() > (thumbnail ? 512 * 1024 : maxOutput) - 2) return error("output_too_large");
-    return writeAll(QByteArray("P\n") + png) ? 0 : 121;
+    const QByteArray dimensions = sourceThumbnail
+        ? QByteArray("D:") + QByteArray::number(originalSize.width()) + ':'
+            + QByteArray::number(originalSize.height()) + '\n' : QByteArray();
+    return writeAll(dimensions + QByteArray("P\n") + png) ? 0 : 121;
 }

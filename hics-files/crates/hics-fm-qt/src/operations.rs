@@ -27,6 +27,95 @@ pub(crate) async fn execute(
     };
     engine.execute(mutation, context).await
 }
+
+/// Journaled GUI move outcome. A copied source is never reported as a completed move.
+pub(crate) enum MoveResult {
+    Renamed,
+    SourceRetained(Box<Receipt>),
+}
+
+pub(crate) async fn move_entry(
+    source: Uri,
+    target: Uri,
+    expected: hics_fm_vfs::LocalIdentity,
+    context: OpContext,
+) -> Result<MoveResult, OperationError> {
+    move_entry_with_engine(engine().await?, source, target, expected, context).await
+}
+
+async fn move_entry_with_engine(
+    engine: &OperationEngine,
+    source: Uri,
+    target: Uri,
+    expected: hics_fm_vfs::LocalIdentity,
+    context: OpContext,
+) -> Result<MoveResult, OperationError> {
+    use hics_fm_vfs::{EntryKind, Follow, StatSync, VfsBackend as _, VfsError};
+    match engine
+        .execute(
+            Mutation::Rename {
+                source: source.clone(),
+                target: target.clone(),
+                expected_source: Some(expected),
+            },
+            context.child(),
+        )
+        .await
+    {
+        Ok(_) => return Ok(MoveResult::Renamed),
+        Err(OperationError::Backend(VfsError::Io { source: error, .. }))
+            if error.raw_os_error() == Some(libc::EXDEV) => {},
+        Err(error) => return Err(error),
+    }
+    let backend = LocalBackend;
+    let observed =
+        backend.stat(&source, Follow::NoFollow, StatSync::Refresh, context.child()).await?;
+    if !observed.local_identity.is_some_and(|actual| expected.matches_observation(actual)) {
+        return Err(VfsError::SourceChanged { uri: source }.into());
+    }
+    if observed.kind == EntryKind::Directory {
+        // Empty and nonempty directories use the same durable tree/retirement path.
+        return Err(VfsError::Unsupported {
+            op: "move directory across filesystems",
+            scheme: "file",
+        }
+        .into());
+    }
+    if observed.kind != EntryKind::File {
+        return Err(VfsError::Unsupported { op: "move special file", scheme: "file" }.into());
+    }
+    let bytes = target.local_bytes();
+    let split = bytes
+        .iter()
+        .rposition(|byte| *byte == b'/')
+        .filter(|split| split + 1 < bytes.len())
+        .ok_or_else(|| VfsError::InvalidInput("missing destination leaf".into()))?;
+    let parent = Uri::from_absolute_bytes(if split == 0 { b"/" } else { &bytes[..split] })
+        .map_err(|error| VfsError::InvalidInput(error.to_string()))?;
+    let space = backend.filesystem_space(&parent, context.child()).await?;
+    let size =
+        observed.size.ok_or_else(|| VfsError::InvalidInput("source size unavailable".into()))?;
+    let unit = u128::from(space.allocation_unit.max(1));
+    let required = u128::from(size).div_ceil(unit) * unit;
+    if space.read_only || required > space.available_bytes {
+        return Err(VfsError::InvalidInput(format!(
+            "read_only={}, required={required}, available={}",
+            space.read_only, space.available_bytes
+        ))
+        .into());
+    }
+    let mut options = hics_fm_vfs::CopyFileOptions::private_data();
+    options.expected_source = Some(expected);
+    options.preserve_mode = true;
+    options.preserve_times = true;
+    options.preserve_xattrs = true;
+    options.preserve_acl = true;
+    options.strict_durability = true;
+    // execute owns the worker and writes durable Begin before publishing any copy.
+    // There is no source mutation and no implicit deletion task after this receipt.
+    let receipt = engine.execute(Mutation::CopyFile { source, target, options }, context).await?;
+    Ok(MoveResult::SourceRetained(Box::new(receipt)))
+}
 pub(crate) async fn drain(timeout: Duration) -> bool {
     match ENGINE.get() {
         Some(engine) => engine.drain(timeout).await,
@@ -75,4 +164,143 @@ pub(crate) async fn review(
             }
         }
     }).await.map_err(|e| e.to_string())?
+}
+
+/// Read retained-source history without creating a journal merely to inspect it.
+pub(crate) async fn retained_history(
+    offset: usize,
+) -> Result<hics_fm_ops::RetainedSourcePage, String> {
+    if let Some(engine) = ENGINE.get() {
+        return engine.retained_source_reviews(offset, 50).await.map_err(|error| error.to_string());
+    }
+    let path = journal_path().map_err(|error| error.to_string())?;
+    tokio::task::spawn_blocking(move || {
+        match hics_fm_ops::inspect_retained_source_file(&path, Limits::default(), offset, 50) {
+            Ok(page) => Ok(page),
+            Err(JournalError::Io(error)) if error.kind() == std::io::ErrorKind::NotFound => {
+                Ok(hics_fm_ops::RetainedSourcePage {
+                    items: Vec::new(),
+                    total: 0,
+                    truncated: false,
+                })
+            },
+            Err(error) => Err(error.to_string()),
+        }
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[cfg(test)]
+mod move_tests {
+    use super::*;
+    use hics_fm_core::DirGeneration;
+    use hics_fm_vfs::{Follow, StatSync, VfsBackend as _};
+    use std::{
+        fs,
+        os::unix::{ffi::OsStrExt, fs::MetadataExt},
+        path::Path,
+    };
+    type TestResult = Result<(), Box<dyn std::error::Error>>;
+    fn uri(path: &Path) -> Result<Uri, hics_fm_core::UriError> {
+        Uri::from_absolute_bytes(path.as_os_str().as_bytes())
+    }
+    fn context() -> OpContext {
+        OpContext::new(DirGeneration(1))
+    }
+    async fn observed(
+        path: &Uri,
+    ) -> Result<hics_fm_vfs::LocalIdentity, Box<dyn std::error::Error>> {
+        LocalBackend
+            .stat(path, Follow::NoFollow, StatSync::Refresh, context())
+            .await?
+            .local_identity
+            .ok_or_else(|| "missing identity".into())
+    }
+    #[tokio::test]
+    async fn journaled_move_uses_selected_identity_and_records_atomic_rename() -> TestResult {
+        let root = tempfile::tempdir()?;
+        let source = root.path().join("source");
+        let target = root.path().join("target");
+        fs::write(&source, b"selected bytes")?;
+        let source_uri = uri(&source)?;
+        let target_uri = uri(&target)?;
+        let selected = observed(&source_uri).await?;
+        let engine = OperationEngine::open(
+            root.path().join("state/undo.jsonl"),
+            Arc::new(LocalBackend),
+            Limits::default(),
+        )
+        .await?;
+        fs::rename(&source, root.path().join("original"))?;
+        fs::write(&source, b"replacement must stay")?;
+        assert!(
+            move_entry_with_engine(
+                &engine,
+                source_uri.clone(),
+                target_uri.clone(),
+                selected,
+                context()
+            )
+            .await
+            .is_err()
+        );
+        assert_eq!(fs::read(&source)?, b"replacement must stay");
+        assert!(!target.exists());
+        let current = observed(&source_uri).await?;
+        assert!(matches!(
+            move_entry_with_engine(&engine, source_uri, target_uri, current, context()).await?,
+            MoveResult::Renamed
+        ));
+        assert!(!source.exists());
+        assert_eq!(fs::read(target)?, b"replacement must stay");
+        assert!(engine.recovery_entries().await?.is_empty());
+        Ok(())
+    }
+    #[tokio::test]
+    async fn crossfs_copy_is_journaled_and_keeps_the_source() -> TestResult {
+        let root = tempfile::tempdir()?;
+        let shm = Path::new("/dev/shm");
+        if !shm.is_dir() || fs::metadata(root.path())?.dev() == fs::metadata(shm)?.dev() {
+            hics_fm_core::test_support::skipped(
+                "crossfs GUI operation adapter",
+                "distinct /dev/shm unavailable",
+            );
+            return Ok(());
+        }
+        let dest = tempfile::tempdir_in(shm)?;
+        let source = root.path().join("source");
+        let target = dest.path().join("target");
+        fs::write(&source, b"durable copy leaves source intact")?;
+        let source_uri = uri(&source)?;
+        let expected = observed(&source_uri).await?;
+        let engine = OperationEngine::open(
+            root.path().join("state/undo.jsonl"),
+            Arc::new(LocalBackend),
+            Limits::default(),
+        )
+        .await?;
+        let result =
+            move_entry_with_engine(&engine, source_uri, uri(&target)?, expected, context()).await?;
+        let MoveResult::SourceRetained(receipt) = result else {
+            return Err("crossfs claimed completed rename".into());
+        };
+        assert!(receipt.copied.is_some());
+        assert_eq!(fs::read(&source)?, b"durable copy leaves source intact");
+        assert_eq!(fs::read(&source)?, fs::read(&target)?);
+        assert!(engine.recovery_entries().await?.is_empty());
+        assert!(engine.drain(Duration::from_secs(2)).await);
+        drop(engine);
+        let journal = hics_fm_ops::Journal::open_existing(
+            &root.path().join("state/undo.jsonl"),
+            Limits::default(),
+        )?;
+        assert_eq!(journal.state(receipt.op), Some(hics_fm_ops::State::Committed));
+        assert!(journal.events().iter().any(|event| event.op == receipt.op
+            && matches!(
+                event.kind,
+                hics_fm_ops::EventKind::Begin { kind: hics_fm_ops::MutationKind::CopyFile, .. }
+            )));
+        Ok(())
+    }
 }

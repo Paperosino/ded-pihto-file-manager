@@ -5,6 +5,10 @@ import QtQuick.Layouts
 import Hics.Files 1.0
 Dialog {
     id: dialog
+    readonly property var retainedHistory: {
+        try { return JSON.parse(recovery.retained || '{"items":[],"total":0,"truncated":false}') }
+        catch (error) { return ({items: [], total: 0, truncated: false}) }
+    }
     property bool hasCopyReport: false
     property bool restoringCopyReport: false
     property bool canLoadCopyReport: true
@@ -12,6 +16,12 @@ Dialog {
     property bool copyReportLoadError: false
     signal loadCopyReportRequested()
     signal copyReportRequested()
+    signal showDirectory(string directory)
+    function parentDirectory(uri) {
+        if (typeof uri !== "string" || !uri.startsWith("file:///")) return ""
+        const at = uri.lastIndexOf("/")
+        return at < 7 ? "" : at === 7 ? "file:///" : uri.slice(0, at)
+    }
     property Item returnFocusItem
     property string confirmId: ""
     function warningText(flags) {
@@ -40,9 +50,15 @@ Dialog {
         ToolbarButton { objectName: "lastCopyReportButton"; visible: dialog.hasCopyReport; text: qsTr("Report on the last copy"); onClicked: dialog.copyReportRequested() }
         ToolbarButton { objectName: "loadSavedCopyReportButton"; visible: !dialog.hasCopyReport; enabled: dialog.canLoadCopyReport && !dialog.restoringCopyReport; text: dialog.restoringCopyReport ? qsTr("Reading report…") : qsTr("Load saved report"); onClicked: dialog.loadCopyReportRequested() }
         Label { objectName: "savedCopyReportLoadStatus"; Layout.fillWidth: true; visible: dialog.copyReportLoadStatus.length > 0; text: dialog.copyReportLoadStatus; color: dialog.copyReportLoadError ? Theme.error : Theme.mOnSurfaceVariant; textFormat: Text.PlainText; wrapMode: Text.Wrap; maximumLineCount: 4; elide: Text.ElideRight; Accessible.name: text }
-        Label { Layout.fillWidth: true; text: recovery.entries === "[]" && recovery.warnings === "[]" ? qsTr("Unfinished operations and metadata warnings are shown here.") : recovery.entries === "[]" ? qsTr("Warnings are kept in the history. Check the listed metadata; a completed operation cannot be confirmed again.") : qsTr("Check the files yourself. Confirming releases the operation lock and keeps the history; it does not mean the operation succeeded. Files are not modified; no cancellation operation is created."); wrapMode: Text.Wrap; color: Theme.mOnSurface; textFormat: Text.PlainText }
         Label { Layout.fillWidth: true; visible: recovery.error.length > 0; text: recovery.error; wrapMode: Text.Wrap; color: Theme.mError; textFormat: Text.PlainText }
         Label { visible: recovery.busy; text: qsTr("Reading and writing the journal…"); color: Theme.mOnSurface }
+        RowLayout {
+            Layout.fillWidth: true
+            visible: dialog.retainedHistory.total > 0
+            ToolbarButton { objectName: "retainedPreviousPage"; text: qsTr("Previous"); enabled: !recovery.busy && recovery.retainedOffset > 0; onClicked: recovery.loadRetainedPage(Math.max(0, recovery.retainedOffset - 50)) }
+            Label { Layout.fillWidth: true; text: qsTr("Shown: %1 of %2").arg(dialog.retainedHistory.items.length).arg(dialog.retainedHistory.total); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
+            ToolbarButton { objectName: "retainedNextPage"; text: qsTr("Next"); enabled: !recovery.busy && dialog.retainedHistory.truncated; onClicked: recovery.loadRetainedPage(recovery.retainedOffset + 50) }
+        }
         ScrollView {
             id: recoveryScroll
             objectName: "recoveryScroll"
@@ -52,8 +68,9 @@ Dialog {
             contentWidth: availableWidth
             ColumnLayout {
                 width: recoveryScroll.availableWidth
+                Label { Layout.fillWidth: true; text: recovery.entries === "[]" && recovery.warnings === "[]" ? qsTr("Unfinished operations and metadata warnings are shown here.") : recovery.entries === "[]" ? qsTr("Warnings are kept in the history. Check the listed metadata; a completed operation cannot be confirmed again.") : qsTr("Check the files yourself. Confirming releases the operation lock and keeps the history; it does not mean the operation succeeded. Files are not modified; no cancellation operation is created."); wrapMode: Text.Wrap; color: Theme.mOnSurface; textFormat: Text.PlainText }
                 Repeater {
-                    model: recovery.entries.length ? JSON.parse(recovery.entries) : []
+                    model: recovery.entries.length ? JSON.parse(recovery.entries).filter(entry => entry.retirement !== "retained_source") : []
                     delegate: Frame {
                         id: row
                         required property var modelData
@@ -65,7 +82,51 @@ Dialog {
                             Label { Layout.fillWidth: true; text: row.modelData.kind === "mkdir" ? qsTr("Folder creation") : row.modelData.kind === "copy" ? qsTr("File copy") : row.modelData.kind === "hardlink" ? qsTr("Hard link") : row.modelData.kind === "directory_metadata" ? qsTr("Folder metadata") : row.modelData.kind === "copy_symlink" ? qsTr("Symbolic link copy") : qsTr("Rename"); wrapMode: Text.Wrap; color: Theme.mOnSurface; font.bold: true }
                             Label { Layout.fillWidth: true; text: row.modelData.op + "\n" + row.modelData.started + "\n" + (row.modelData.source ? row.modelData.source + "\n→ " : "") + row.modelData.target; wrapMode: Text.WrapAnywhere; textFormat: Text.PlainText; color: Theme.mOnSurface }
                             Label { Layout.fillWidth: true; text: qsTr("Steps written: %1. Outcome not confirmed.").arg(row.modelData.completed_steps); wrapMode: Text.Wrap; color: Theme.mOnSurfaceVariant }
+                            Flow {
+                                Layout.fillWidth: true
+                                spacing: Theme.spaceM
+                                ToolbarButton { objectName: "showRecoverySource"; text: qsTr("Show source folder"); enabled: dialog.parentDirectory(row.modelData.source).length > 0; onClicked: dialog.showDirectory(dialog.parentDirectory(row.modelData.source)) }
+                                ToolbarButton { objectName: "showRecoveryDestination"; text: qsTr("Show destination folder"); enabled: dialog.parentDirectory(row.modelData.target).length > 0; onClicked: dialog.showDirectory(dialog.parentDirectory(row.modelData.target)) }
+                            }
                             ToolbarButton { objectName: "reviewOperationButton"; text: dialog.confirmId === row.modelData.op ? qsTr("Confirm review") : qsTr("I checked the result…"); enabled: !recovery.busy; onClicked: { if (dialog.confirmId === row.modelData.op) { dialog.confirmId = ""; recovery.acknowledge(row.modelData.op) } else dialog.confirmId = row.modelData.op } }
+                        }
+                    }
+                }
+                Label {
+                    Layout.fillWidth: true
+                    visible: dialog.retainedHistory.total > 0
+                    text: qsTr("Retained source data")
+                    font.bold: true
+                    color: Theme.mOnSurface
+                }
+                Label {
+                    Layout.fillWidth: true
+                    visible: dialog.retainedHistory.total > 0
+                    text: qsTr("These copies need review. Acknowledging review keeps retained data. Restore and permanent cleanup are not available here yet.")
+                    wrapMode: Text.Wrap
+                    color: Theme.mOnSurfaceVariant
+                }
+                Repeater {
+                    model: dialog.retainedHistory.items
+                    delegate: Frame {
+                        id: retainedRow
+                        objectName: "retainedSourceRow"
+                        required property var modelData
+                        Layout.fillWidth: true
+                        padding: Theme.spaceM
+                        background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusMedium }
+                        ColumnLayout {
+                            width: parent.width
+                            Label { Layout.fillWidth: true; text: retainedRow.modelData.reviewed ? qsTr("Reviewed; retained data kept") : qsTr("Review required"); color: Theme.mOnSurface; font.bold: true; wrapMode: Text.Wrap }
+                            Label { Layout.fillWidth: true; text: qsTr("Original source: %1").arg(retainedRow.modelData.source); color: Theme.mOnSurface; textFormat: Text.PlainText; wrapMode: Text.WrapAnywhere }
+                            Label { Layout.fillWidth: true; text: qsTr("Intended location: %1").arg(retainedRow.modelData.intended_payload); color: Theme.mOnSurfaceVariant; textFormat: Text.PlainText; wrapMode: Text.WrapAnywhere }
+                            Label { objectName: "retainedConfirmedPath"; Layout.fillWidth: true; text: retainedRow.modelData.payload ? qsTr("Location observed during the operation: %1").arg(retainedRow.modelData.payload) : qsTr("The retained location was not confirmed. The intended path is not proof of where the data is now."); color: Theme.mOnSurface; textFormat: Text.PlainText; wrapMode: Text.WrapAnywhere }
+                            Flow {
+                                Layout.fillWidth: true
+                                spacing: Theme.spaceM
+                                ToolbarButton { objectName: "showRetainedFolder"; text: qsTr("Show retained folder"); enabled: !recovery.busy && !!retainedRow.modelData.payload; onClicked: dialog.showDirectory(dialog.parentDirectory(retainedRow.modelData.payload)) }
+                                ToolbarButton { objectName: "reviewRetainedSource"; visible: !retainedRow.modelData.reviewed; enabled: !recovery.busy && !recovery.error.length; text: dialog.confirmId === retainedRow.modelData.op ? qsTr("Confirm review") : qsTr("I checked the result…"); onClicked: { if (dialog.confirmId === retainedRow.modelData.op) { dialog.confirmId = ""; recovery.acknowledge(retainedRow.modelData.op) } else dialog.confirmId = retainedRow.modelData.op } }
+                            }
                         }
                     }
                 }
@@ -87,7 +148,7 @@ Dialog {
                         }
                     }
                 }
-                Label { visible: !recovery.busy && !recovery.error.length && recovery.entries === "[]" && recovery.warnings === "[]"; text: qsTr("No unfinished operations or warnings"); color: Theme.mOnSurface }
+                Label { visible: !recovery.busy && !recovery.error.length && recovery.entries === "[]" && recovery.warnings === "[]" && dialog.retainedHistory.total === 0; text: qsTr("No unfinished operations or warnings"); color: Theme.mOnSurface }
             }
         }
     }

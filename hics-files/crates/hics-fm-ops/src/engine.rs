@@ -17,6 +17,12 @@ use std::{
     time::{Duration, Instant},
 };
 use tokio::sync::{Mutex, Semaphore};
+#[path = "retirement.rs"]
+mod retirement;
+pub use retirement::{
+    RetainedSourcePage, RetainedSourceReview, RetirementExecutionError, RetirementReview,
+    inspect_retained_source_file,
+};
 const RUNNING: u32 = 4;
 
 /// Single-object namespace intent. No replacement, recursive mkdir, or implicit shell.

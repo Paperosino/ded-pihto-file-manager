@@ -4,6 +4,8 @@
 #include "hics-fm-qt/src/model.cxxqt.h"
 #include "hics-fm-qt/src/clipboard.cxx.h"
 #include <QMimeData>
+#include <QMimeDatabase>
+#include <QMimeType>
 #include <QCoreApplication>
 #include <QThread>
 #include <QGuiApplication>
@@ -15,6 +17,17 @@
 #include <algorithm>
 
 namespace hics {
+QString hics_mime_description(const QString& mime) {
+    // Even a name lookup may initialize/check the on-disk shared MIME database.
+    // Refuse UI calls before constructing the database (including release builds).
+    const auto* app = QCoreApplication::instance();
+    if ((app && QThread::currentThread() == app->thread()) || mime.isEmpty()) return {};
+    const auto type = QMimeDatabase().mimeTypeForName(mime);
+    if (!type.isValid()) return {};
+    const auto description = type.comment();
+    return description == mime || description == type.name() ? QString{} : description;
+}
+
 FolderModelShim::FolderModelShim(QObject* parent) : QAbstractListModel(parent) {
     (void)ClipboardIntentTracker::instance();
     auto stale = [this] {
@@ -165,19 +178,23 @@ QVariant FolderModelShim::data(const QModelIndex& index, int role) const {
     case SelectedRole: return row.selected;
     case SizeRole: return QVariant::fromValue(row.size);
     case SizeBytesRole: return row.size < 0 ? QString() : QString::number(row.size);
+    case ModifiedTextRole: return row.modifiedAvailable ? QString::number(row.modified) : QString();
+    case ModifiedAvailableRole: return row.modifiedAvailable;
+    case ModifiedNsecRole: return row.modifiedNsec;
     case ModifiedRole: return QVariant::fromValue(row.modified);
     case AllocatedRole: return QVariant::fromValue(row.allocated);
     case AllocatedBytesRole: return row.allocated < 0 ? QString() : QString::number(row.allocated);
     case ClassRole: return row.kindId;
     case NameHexRole: return row.nameHex;
     case MimeRole: return row.mime;
+    case TypeDescriptionRole: return row.typeDescription;
     case IconRole: return row.icon;
     case LinkBadgeRole: return row.linkBadge;
     default: return {};
     }
 }
 QHash<int, QByteArray> FolderModelShim::roleNames() const {
-    static const QHash<int, QByteArray> roles{{NameRole,"name"},{IsDirectoryRole,"isDirectory"},{IdentityRole,"entryId"},{UriRole,"entryUri"},{SelectedRole,"isSelected"},{SizeRole,"size"},{ModifiedRole,"modified"},{AllocatedRole,"allocated"},{ClassRole,"kindId"},{NameHexRole,"nameHex"},{MimeRole,"mime"},{IconRole,"iconSymbol"},{LinkBadgeRole,"linkBadge"},{SizeBytesRole,"sizeBytes"},{AllocatedBytesRole,"allocatedBytes"}};
+    static const QHash<int, QByteArray> roles{{NameRole,"name"},{IsDirectoryRole,"isDirectory"},{IdentityRole,"entryId"},{UriRole,"entryUri"},{SelectedRole,"isSelected"},{SizeRole,"size"},{ModifiedRole,"modified"},{AllocatedRole,"allocated"},{ClassRole,"kindId"},{NameHexRole,"nameHex"},{MimeRole,"mime"},{IconRole,"iconSymbol"},{LinkBadgeRole,"linkBadge"},{SizeBytesRole,"sizeBytes"},{AllocatedBytesRole,"allocatedBytes"},{TypeDescriptionRole,"typeDescription"},{ModifiedAvailableRole,"modifiedAvailable"},{ModifiedNsecRole,"modifiedNsec"},{ModifiedTextRole,"modifiedText"}};
     return roles;
 }
 void FolderModelShim::update_selection(::rust::Slice<const SelectionChange> changes) {
@@ -253,7 +270,11 @@ bool FolderModelShim::update_rows(::rust::Slice<const RowInsertion> updates) {
             cached.size = entry.size;
             roles.append(SizeRole); roles.append(SizeBytesRole);
         }
+        if (cached.modified != entry.modified || cached.modifiedAvailable != entry.modified_available)
+            roles.append(ModifiedTextRole);
         replace(cached.modified, entry.modified, ModifiedRole);
+        replace(cached.modifiedAvailable, entry.modified_available, ModifiedAvailableRole);
+        replace(cached.modifiedNsec, entry.modified_nsec, ModifiedNsecRole);
         if (cached.allocated != entry.allocated) {
             cached.allocated = entry.allocated;
             roles.append(AllocatedRole); roles.append(AllocatedBytesRole);
@@ -261,6 +282,7 @@ bool FolderModelShim::update_rows(::rust::Slice<const RowInsertion> updates) {
         replace(cached.kindId, text(entry.kind_id), ClassRole);
         replace(cached.nameHex, text(entry.name_hex), NameHexRole);
         replace(cached.mime, text(entry.mime), MimeRole);
+        replace(cached.typeDescription, text(entry.type_description), TypeDescriptionRole);
         replace(cached.icon, text(entry.icon), IconRole);
         replace(cached.linkBadge, text(entry.link_badge), LinkBadgeRole);
         // Selection belongs to the stable ID. A refreshed UiRow has no authority
@@ -324,7 +346,8 @@ bool FolderModelShim::patch_rows(::rust::Slice<const int32_t> removed, ::rust::S
                 QString::fromUtf8(row.name_hex.data(), static_cast<qsizetype>(row.name_hex.size())),
                 QString::fromUtf8(row.mime.data(), static_cast<qsizetype>(row.mime.size())),
                 QString::fromUtf8(row.icon.data(), static_cast<qsizetype>(row.icon.size())),
-                QString::fromUtf8(row.link_badge.data(), static_cast<qsizetype>(row.link_badge.size()))};
+                QString::fromUtf8(row.link_badge.data(), static_cast<qsizetype>(row.link_badge.size())),
+                QString::fromUtf8(row.type_description.data(), static_cast<qsizetype>(row.type_description.size())), row.modified_available, row.modified_nsec};
         }
         endInsertRows();
     }
@@ -348,7 +371,8 @@ void FolderModelShim::append_rows(::rust::Slice<const UiRow> rows) {
             QString::fromUtf8(row.name_hex.data(), static_cast<qsizetype>(row.name_hex.size())),
             QString::fromUtf8(row.mime.data(), static_cast<qsizetype>(row.mime.size())),
             QString::fromUtf8(row.icon.data(), static_cast<qsizetype>(row.icon.size())),
-            QString::fromUtf8(row.link_badge.data(), static_cast<qsizetype>(row.link_badge.size()))});
+            QString::fromUtf8(row.link_badge.data(), static_cast<qsizetype>(row.link_badge.size())),
+            QString::fromUtf8(row.type_description.data(), static_cast<qsizetype>(row.type_description.size())), row.modified_available, row.modified_nsec});
     }
     endInsertRows(); emit countChanged();
 }

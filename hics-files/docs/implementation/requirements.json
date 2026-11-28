@@ -3119,13 +3119,13 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "crates/hics-fm-backend-local/src/move_entry.rs::move_across_filesystems",
-    "crates/hics-fm-qt/src/model.rs: fallback move_tree при EXDEV/unsupported directory",
-    "crates/hics-fm-qt/src/move_tree.rs: receipts.len check, затем symlink_metadata(is_dir) и remove_dir_all"
+    "crates/hics-fm-qt/src/operations.rs: journaled selected-identity Rename; EXDEV file uses durable CopyFile and reports SourceRetained without deletion",
+    "crates/hics-fm-qt/src/move_tree.rs and backend-local/src/retirement.rs: exact receipt coverage/readback and pinned source claim; no automatic purge/restore",
+    "docs/implementation/MOVE.md and MOVE_ENTRY_SAFETY.md: full move completion and atomic selected-inode rename remain incomplete"
    ],
    "verification_evidence": [
-    "crates/hics-fm-backend-local/tests/move.rs::move_across_filesystems_copies_verifies_then_removes",
-    "move_entry unit tests reject source replacement for regular files; they do not cover GUI directory fallback"
+    "operations::move_tests: real distinct-filesystem copy leaves source intact and committed CopyFile journal; selected replacement refused before rename",
+    "backend retirement adversarial tests and ops receipt-coverage tests included in 620-result workspace audit; GUI cross-FS move/restore not proven"
    ],
    "previous_evidence": {
     "status": "met",
@@ -5462,9 +5462,15 @@
    "source": "docs/spec/08-metadata.md",
    "line": 1691,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "row.rs worker QMimeDatabase description; UiRow/FolderModelShim typeDescription role; FileDelegate/Gallery localized label with plain text",
+    "docs/implementation/FILE_TYPE_NAMES.md: runtime locale switching/full type inventory and properties raw-MIME presentation remain incomplete"
+   ],
+   "verification_evidence": [
+    "localized_file_types_contract: separate ru/en processes passed actual provider lookup, UI-thread guard and stable selection/index metadata update",
+    "FIFO row test included in workspace audit; no all-type/entire-UI completeness claim"
+   ]
   },
   {
    "id": "REQ-META-120",
@@ -16590,12 +16596,13 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "src/relative_time.rs bucket/text",
-    "cpp/format.cpp relativeTime supplies QLocale::ShortFormat date",
-    "FileDelegate.qml:109 calls Format.relativeTime(timestamp, 0)"
+    "crates/hics-fm-qt/src/relative_time.rs + cpp/format.cpp: separate instant offsets, locale day/month formatting, bounded shared UI clock",
+    "FileDelegate.qml uses modifiedAvailable/modifiedText and exact local tooltip; Gallery/Properties use exactTimeText with nanoseconds",
+    "docs/implementation/FILE_TIMES.md: full golden/native timezone/timer-resume matrix remains incomplete"
    ],
    "verification_evidence": [
-    "/tmp/hics-next-confirm-tests.log: relative_time thresholds/calendar/DST-shaped unit tests pass; tests exercise supplied offsets, not actual UI offset"
+    "620-result workspace audit includes Rust threshold/calendar/DST-shaped tests; actual Qt FORMAT GUI time/epoch/ns/DST assertions and metadata-role update passed in narrow ru window",
+    "Live timer/resume acceptance and full normative golden matrix remain unproven; see docs/implementation/FILE_TIMES.md"
    ],
    "previous_evidence": {
     "status": "met",

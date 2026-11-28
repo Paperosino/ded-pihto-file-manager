@@ -3,6 +3,7 @@
 #include <QClipboard>
 #include <QThread>
 #include <limits>
+#include <typeinfo>
 namespace hics {
 ClipboardIntentTracker& ClipboardIntentTracker::instance() {
     static auto* tracker = new ClipboardIntentTracker(qGuiApp);
@@ -32,7 +33,8 @@ quint64 ClipboardIntentTracker::begin() {
     if (m_intent) m_intent->status = ClipboardIntent::Failed;
     advance();
     if (m_exhausted) { notify();return 0; }
-    m_intent = std::make_shared<ClipboardIntent>(ClipboardIntent{m_generation});
+    m_intent = std::make_shared<ClipboardIntent>();
+    m_intent->ticket = m_generation;
     notify();return m_generation;
 }
 bool ClipboardIntentTracker::current(quint64 ticket) const {
@@ -53,6 +55,20 @@ void ClipboardIntentTracker::publish(quint64 ticket, QMimeData* data) {
     Q_ASSERT(QThread::currentThread() == thread());
     if (!current(ticket)) { delete data;return; }
     const auto intent = m_intent;
+    // Never invoke a delayed/foreign MIME provider. Our writer creates plain eager QMimeData.
+    if (data && typeid(*data) == typeid(QMimeData)) {
+        constexpr const char* names[] = {"text/uri-list", "x-special/gnome-copied-files", "application/x-kde-cutselection", "text/plain"};
+        qsizetype total = 0;
+        for (size_t i = 0; i < intent->payload.size(); ++i) {
+            const auto name = QString::fromLatin1(names[i]);
+            if (!data->hasFormat(name)) continue;
+            intent->present |= 1u << i;
+            intent->payload[i] = data->data(name);
+            total += intent->payload[i].size();
+        }
+        intent->snapshot = total <= 4 * 1024 * 1024;
+        if (!intent->snapshot) for (auto& bytes : intent->payload) bytes.clear();
+    }
     const auto previous = m_publishing;
     m_publishing = ticket;
     m_ownedMime = data;

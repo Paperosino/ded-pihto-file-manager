@@ -91,9 +91,8 @@ pub fn bucket(then: i64, now: i64, offset_then: i64, offset_now: i64) -> Bucket 
     if delta < MINUTE {
         return Bucket::JustNow;
     }
-    // The "minutes" case needs a different calendar day to win: 40 minutes ago across
-    // midnight is «вчера», not «40 минут назад».
-    if day_delta == 0 && delta < HOUR {
+    // The spec lists the <60 minute threshold before calendar-day labels.
+    if delta < HOUR {
         return Bucket::MinutesAgo { minutes: delta / MINUTE };
     }
     match day_delta {
@@ -130,6 +129,7 @@ pub fn code(bucket: Bucket) -> &'static str {
 /// `clock`, `date` and `weekday` are already locale-formatted by the caller (`QLocale`),
 /// so no date pattern is hard-coded here (REQ-I18N-015).
 #[must_use]
+#[allow(clippy::too_many_arguments)] // Explicit calendar offsets and locale-rendered fields cross the Qt boundary.
 pub fn text(
     then: i64,
     now: i64,
@@ -137,6 +137,7 @@ pub fn text(
     offset_now: i64,
     clock: &QString,
     date: &QString,
+    day_month: &QString,
     weekday: &QString,
 ) -> QString {
     let bucket = bucket(then, now, offset_then, offset_now);
@@ -151,7 +152,8 @@ pub fn text(
         Bucket::WeekdayAgo | Bucket::WeekdayAhead => {
             crate::model::message(code, &[&weekday.to_string()])
         },
-        Bucket::DayAndMonth | Bucket::FullDate => crate::model::message(code, &[&date.to_string()]),
+        Bucket::DayAndMonth => crate::model::message(code, &[&day_month.to_string()]),
+        Bucket::FullDate => crate::model::message(code, &[&date.to_string()]),
         Bucket::JustNow => crate::model::message(code, &[]),
     }
 }
@@ -177,13 +179,17 @@ mod cxx_bridge {
         fn elide_name_bridged(name: &QString, stem_widths: &[f32], available_width: f32)
         -> QString;
         /// Render `timestamp` relative to `now` with the §4.3 thresholds.
+        // Flat CXX ABI: two instants/offsets and four locale-owned renderings.
+        #[allow(clippy::too_many_arguments)]
         #[cxx_name = "hics_relative_time"]
         fn render_bridged(
             timestamp: i64,
             now: i64,
-            utc_offset_seconds: i32,
+            offset_then: i32,
+            offset_now: i32,
             clock: &QString,
             date: &QString,
+            day_month: &QString,
             weekday: &QString,
         ) -> QString;
     }
@@ -199,22 +205,26 @@ fn cluster_cut_bridged(text: &QString, prefix_widths: &[f32], available_width: f
     cluster_cut(text, prefix_widths, available_width)
 }
 
-/// Bridge body: forwards to [`text`] with one offset for both instants.
+/// Bridge body: each instant uses its own local offset, including DST transitions.
+#[allow(clippy::too_many_arguments)] // Mirrors the CXX bridge without hiding temporal inputs.
 fn render_bridged(
     timestamp: i64,
     now: i64,
-    utc_offset_seconds: i32,
+    offset_then: i32,
+    offset_now: i32,
     clock: &QString,
     date: &QString,
+    day_month: &QString,
     weekday: &QString,
 ) -> QString {
     text(
         timestamp,
         now,
-        i64::from(utc_offset_seconds),
-        i64::from(utc_offset_seconds),
+        i64::from(offset_then),
+        i64::from(offset_now),
         clock,
         date,
+        day_month,
         weekday,
     )
 }
@@ -320,14 +330,15 @@ mod tests {
 
     #[test]
     fn days_are_calendar_days_not_24_hour_windows() {
-        // 00:30 local, 40 minutes after midnight: the previous evening at 23:50 is
-        // "yesterday", even though it is only 40 minutes ago.
+        // Minute thresholds take precedence even across midnight; older instants
+        // use calendar days rather than rolling 24-hour windows.
         let offset = 3 * 3600;
         // Local midnight of NOW's day, then 30 minutes into it.
         let local_midnight = (NOW).div_euclid(DAY) * DAY - offset;
         let now = local_midnight + 30 * MINUTE;
         let then = now - 40 * MINUTE;
-        assert_eq!(bucket(then, now, offset, offset), Bucket::Yesterday);
+        assert_eq!(bucket(then, now, offset, offset), Bucket::MinutesAgo { minutes: 40 });
+        assert_eq!(bucket(now - 2 * HOUR, now, offset, offset), Bucket::Yesterday);
     }
 
     #[test]

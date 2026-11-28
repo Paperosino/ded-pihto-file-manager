@@ -785,6 +785,10 @@
             <source>Tree</source>
             <translation>Дерево</translation>
         </message>
+        <message>
+            <source>Close</source>
+            <translation>Закрыть</translation>
+        </message>
     </context>
     <context>
         <name>ListHeader</name>
@@ -1215,6 +1219,62 @@
             <source>Close</source>
             <translation>Закрыть</translation>
         </message>
+        <message>
+            <source>Show source folder</source>
+            <translation>Показать исходную папку</translation>
+        </message>
+        <message>
+            <source>Show destination folder</source>
+            <translation>Показать папку назначения</translation>
+        </message>
+        <message>
+            <source>Retained source data</source>
+            <translation>Сохранённые исходные данные</translation>
+        </message>
+        <message>
+            <source>These copies need review. Acknowledging review keeps retained data. Restore and permanent cleanup are not available here yet.</source>
+            <translation>Эти копии требуют проверки. Подтверждение просмотра сохраняет исходные данные. Восстановление и окончательная очистка здесь пока недоступны.</translation>
+        </message>
+        <message>
+            <source>Reviewed; retained data kept</source>
+            <translation>Просмотр подтверждён; данные сохранены</translation>
+        </message>
+        <message>
+            <source>Review required</source>
+            <translation>Требуется проверка</translation>
+        </message>
+        <message>
+            <source>Original source: %1</source>
+            <translation>Исходное расположение: %1</translation>
+        </message>
+        <message>
+            <source>Intended location: %1</source>
+            <translation>Намеченное расположение: %1</translation>
+        </message>
+        <message>
+            <source>Location observed during the operation: %1</source>
+            <translation>Расположение, проверенное во время операции: %1</translation>
+        </message>
+        <message>
+            <source>The retained location was not confirmed. The intended path is not proof of where the data is now.</source>
+            <translation>Расположение сохранённых данных не подтверждено. Намеченный путь не доказывает, что данные сейчас находятся там.</translation>
+        </message>
+        <message>
+            <source>Show retained folder</source>
+            <translation>Показать сохранённую папку</translation>
+        </message>
+        <message>
+            <source>Previous</source>
+            <translation>Назад</translation>
+        </message>
+        <message>
+            <source>Next</source>
+            <translation>Далее</translation>
+        </message>
+        <message>
+            <source>Shown: %1 of %2</source>
+            <translation>Показано: %1 из %2</translation>
+        </message>
     </context>
     <context>
         <name>RiskDialog</name>
@@ -1511,6 +1571,38 @@
             <source>Unicode filter text could not be normalized.</source>
             <translation>Не удалось нормализовать текст фильтра Unicode.</translation>
         </message>
+        <message>
+            <source>Not confirmed; inspect the operation journal.</source>
+            <translation>Не подтверждено; проверьте журнал операций.</translation>
+        </message>
+        <message>
+            <source>The copy was created, but the move needs review. Source data was retained; nothing was purged.
+Source: %1
+Destination: %2
+Retained location: %3
+%4</source>
+            <translation>Копия создана, но перенос требует проверки. Исходные данные сохранены; ничего не удалено окончательно.
+Источник: %1
+Назначение: %2
+Расположение сохранённых данных: %3
+%4</translation>
+        </message>
+        <message>
+            <source>The move was not completed. Check the source and destination before retrying.
+%1</source>
+            <translation>Перенос не завершён. Проверьте источник и назначение перед повторной попыткой.
+%1</translation>
+        </message>
+        <message>
+            <source>The copy was created, but the move was not completed. The source was not removed. Check both locations before retrying.
+Source: %1
+Destination: %2
+%3</source>
+            <translation>Копия создана, но перемещение не завершено. Источник не удалён. Проверьте оба расположения перед повторной попыткой.
+Источник: %1
+Назначение: %2
+%3</translation>
+        </message>
     </context>
     <context>
         <name>ColumnsView</name>
@@ -1774,6 +1866,10 @@
         <message>
             <source>%1/s</source>
             <translation>%1/с</translation>
+        </message>
+        <message>
+            <source>B</source>
+            <translation>Б</translation>
         </message>
     </context>
 </TS>

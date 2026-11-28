@@ -3,6 +3,7 @@
 #include <QObject>
 #include <QString>
 #include <QVariantList>
+#include <QTimer>
 
 /// Locale-aware formatting shared by QML views (REQ-I18N-011/012/013).
 ///
@@ -12,6 +13,7 @@
 class FormatHelper : public QObject
 {
     Q_OBJECT
+    Q_PROPERTY(qint64 clockSeconds READ clockSeconds NOTIFY clockChanged)
 
 public:
     explicit FormatHelper(QObject* parent = nullptr);
@@ -52,8 +54,21 @@ public:
     Q_INVOKABLE QString elideName(const QString& name, QVariantList stemWidths,
                                   qreal availableWidth) const;
 
-    /// Relative time for `timestamp` (Unix seconds) using the spec's §4.3 thresholds
-    /// (REQ-I18N-014). `utcOffsetSeconds` is the caller's offset for that instant, so
-    /// day boundaries follow the user's own calendar rather than a 24-hour window.
-    Q_INVOKABLE QString relativeTime(qint64 timestamp, int utcOffsetSeconds) const;
+    /// Shared lazy clock: one 30-second single-shot while views consume it.
+    qint64 clockSeconds() const;
+
+    /// Unix seconds; `now == 0` uses the system clock. Each instant uses the local
+    /// timezone offset for its own date (including DST), never a caller offset.
+    Q_INVOKABLE QString relativeTime(qint64 timestamp, qint64 now = 0) const;
+
+    /// Localized local timestamp, preserving backend nanoseconds and UTC offset.
+    Q_INVOKABLE QString exactTime(qint64 timestamp, quint32 nanoseconds = 0) const;
+    Q_INVOKABLE QString exactTimeText(const QString& seconds, quint32 nanoseconds = 0) const;
+    Q_INVOKABLE QString relativeTimeText(const QString& seconds, qint64 now = 0) const;
+
+signals:
+    void clockChanged();
+
+private:
+    mutable QTimer m_clock;
 };

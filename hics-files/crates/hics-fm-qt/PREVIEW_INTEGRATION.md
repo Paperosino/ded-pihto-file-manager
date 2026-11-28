@@ -135,3 +135,21 @@ primary Qt source for [6.9](https://github.com/qt/qtbase/blob/6.9/src/gui/kernel
 and [6.12](https://github.com/qt/qtbase/blob/6.12/src/gui/kernel/qguiapplication.cpp),
 `QGuiApplicationPrivate::qtGuiThreadPool()`. The helper regression test asserts actual
 scaled PNG dimensions and rejects text as a thumbnail.
+
+### Disk thumbnail runtime
+
+`src/thumbnail_runtime.rs` now integrates the hardened core cache with
+`inspectThumbnail`, using the same two bounded blocking-worker slots and overall
+request deadline. Disk hits require a sandbox decode from a sealed memfd; cached
+paths/bytes never go directly to QML Image. Private cache refresh, entry/byte caps,
+nonblocking interprocess admission and strong-identity 60-second failure TTL are
+implemented in core's narrow runtime maintenance API. See
+`docs/implementation/THUMBNAIL_CACHE.md` for exact shared/private ownership and
+coarse-timestamp limitations. This does not implement the chapter's SQLite index,
+true access-based LRU, additional generators, network-filesystem policy or SLA.
+
+The existing `--thumbnail` helper protocol is preserved. `--thumbnail-source`
+returns `S:<isolation>\nD:<source-width>:<source-height>\nP\n<PNG>` for successful
+source generation (errors retain `S:...\nE:...\n`). Dimensions are positive, bounded
+by the existing pixel limit, and validated against the 256 class before storage.
+Both modes output fresh normalized sRGB RGBA pixels without source text metadata.

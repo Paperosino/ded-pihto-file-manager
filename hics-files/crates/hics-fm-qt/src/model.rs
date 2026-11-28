@@ -16,8 +16,10 @@ pub(crate) mod qobject {
         id: u64,
         /// Logical size in bytes; -1 when the backend did not report one.
         size: i64,
-        /// Modification time in seconds since the epoch; 0 when unknown.
+        /// Unix time; availability is independent of its signed value.
         modified: i64,
+        modified_available: bool,
+        modified_nsec: u32,
         /// The entry's kind as a stable identifier (REQ-META-002): directory, file,
         /// symlink, special or unknown. Named `kind_id` because `class` is a C++ keyword.
         kind_id: String,
@@ -36,6 +38,8 @@ pub(crate) mod qobject {
         /// Distinct from `size` for a sparse file, which can hold terabytes logically and
         /// megabytes on disk (REQ-META-004).
         allocated: i64,
+        /// Localized MIME description, prepared only on a worker; raw MIME remains separate.
+        type_description: String,
     }
     struct RowInsertion {
         row: i32,
@@ -50,6 +54,8 @@ pub(crate) mod qobject {
     }
     unsafe extern "C++" {
         include!("folder_model_shim.h");
+        /// Worker-only localized database lookup; UI thread calls are refused.
+        fn hics_mime_description(mime: &QString) -> QString;
         include!("application.h");
         include!("gl_setup.h");
         include!("messages.h");
@@ -1074,11 +1080,23 @@ impl qobject::FolderModel {
         let mut targets = Vec::new();
         let selected: Vec<EntryId> = self.rust().selection.ids().collect();
         for id in selected {
-            let Some(row) = self.rust().row_by_id.get(&id).copied() else { continue };
-            let Some(entry) = self.entry_at_row(row) else { continue };
-            let Ok(source) = child_uri(&parent, &entry.name) else { continue };
-            let Ok(target) = child_uri(&destination_uri, &entry.name) else { continue };
-            targets.push((source, target));
+            let Some(entry) =
+                self.rust().row_by_id.get(&id).copied().and_then(|row| self.entry_at_row(row))
+            else {
+                self.as_mut().set_trash_error(internal_state("move_selection_projection"));
+                return;
+            };
+            let Some(expected) = entry.local_identity else {
+                self.as_mut().set_trash_error(message(codes::MISSING_SOURCE_IDENTITY, &[]));
+                return;
+            };
+            let (Ok(source), Ok(target)) =
+                (child_uri(&parent, &entry.name), child_uri(&destination_uri, &entry.name))
+            else {
+                self.as_mut().set_trash_error(internal_state("move_source_uri"));
+                return;
+            };
+            targets.push((source, target, expected));
         }
         if targets.is_empty() {
             self.as_mut().set_trash_error(message(codes::NOTHING_TO_MOVE, &[]));
@@ -1105,40 +1123,63 @@ impl qobject::FolderModel {
             let backend = hics_fm_backend_local::LocalBackend;
             let mut done = 0i32;
             let mut failures: Vec<String> = Vec::new();
-            for (source, target) in targets {
+            let mut source_may_have_changed = false;
+            for (source, target, expected) in targets {
                 if cancellation.is_cancelled() {
                     failures.push(message(codes::OPERATION_CANCELLED, &[]).to_string());
                     break;
                 }
-                // No-clobber pre-check; the backend still refuses atomically on a race.
-                let target_path = local_path_of(&target);
-                if target_path.as_ref().is_some_and(|path| path.symlink_metadata().is_ok()) {
-                    failures.push(
-                        message(codes::DESTINATION_EXISTS, &[&source.to_string()]).to_string(),
-                    );
-                    continue;
+                let mut context = OpContext::new(DirGeneration(generation));
+                context.cancellation = cancellation.child_token();
+                // Freeze the selected identity, never accept a freshly substituted object.
+                match backend.stat(&source, hics_fm_vfs::Follow::NoFollow, hics_fm_vfs::StatSync::Refresh, context.child()).await {
+                    Ok(metadata) if metadata.local_identity.is_some_and(|actual| expected.matches_observation(actual)) => {},
+                    Ok(_) => { failures.push(describe_move_error(&VfsError::SourceChanged { uri: source.clone() }).to_string()); continue; },
+                    Err(error) => { failures.push(describe_move_error(&error).to_string()); continue; },
                 }
-                let context = OpContext::new(DirGeneration(generation));
-                match backend.move_entry(&source, &target, context.child()).await {
-                    // REQ-OPS-041: a directory that cannot cross a filesystem by rename is
-                    // copied as a whole tree, verified, and only then removed.
-                    Err(VfsError::Unsupported {
+                match crate::operations::move_entry(source.clone(), target.clone(), expected, context.child()).await {
+                    // Cross-filesystem tree retirement is explicit partial/review-required;
+                    // verified copied bytes never authorize recursive source deletion.
+                    Err(hics_fm_ops::OperationError::Backend(VfsError::Unsupported {
                         op: "move directory across filesystems", ..
-                    }) => {
+                    })) => {
                         match crate::move_tree::move_directory_across_filesystems(
-                            &source,
-                            &target,
-                            DirGeneration(generation),
-                        )
-                        .await
-                        {
-                            Ok(()) => done += 1,
-                            Err(error) => failures.push(format!("{source}: {error}")),
+                            &source, &target, expected, context.child(),
+                        ).await {
+                            Ok(outcome) => {
+                                source_may_have_changed = true;
+                                let retained = outcome.recovery.payload.as_ref().map(ToString::to_string)
+                                    .unwrap_or_else(|| message("move_retained_unknown", &[]).to_string());
+                                failures.push(message("move_retained_review", &[
+                                    &outcome.source.to_string(), &outcome.target.to_string(), &retained,
+                                    &format!("op={}; state={:?}; intended={}; quarantine={}; observation={:?}; {}", outcome.recovery.op, outcome.disposition, outcome.recovery.intended_payload, outcome.recovery.quarantine, outcome.recovery.disposition, outcome.detail),
+                                ]).to_string());
+                            },
+                            Err(error) => {
+                                source_may_have_changed |= error.destination_may_exist;
+                                failures.push(message("move_tree_incomplete", &[&error.to_string()]).to_string());
+                            },
                         }
+                        // No later selection is moved while the retained result needs review.
+                        break;
                     },
-                    Ok(_) => done += 1,
-                    Err(error) => {
+                    Ok(crate::operations::MoveResult::Renamed) => done += 1,
+                    Ok(crate::operations::MoveResult::SourceRetained(receipt)) => {
+                        source_may_have_changed = true;
+                        failures.push(message("move_source_kept", &[
+                            &source.to_string(), &target.to_string(),
+                            &format!("copy_op={}; warnings={:?}", receipt.op, receipt.copied.as_ref().map(|copy| copy.warnings)),
+                        ]).to_string());
+                        break;
+                    },
+                    Err(hics_fm_ops::OperationError::Backend(error)) => {
+                        source_may_have_changed = true;
                         failures.push(format!("{source}: {}", describe_move_error(&error)))
+                    },
+                    Err(error) => {
+                        source_may_have_changed = true;
+                        failures.push(message("move_tree_incomplete", &[&error.to_string()]).to_string());
+                        break;
                     },
                 }
             }
@@ -1152,7 +1193,7 @@ impl qobject::FolderModel {
                 if !summary.is_empty() {
                     model.as_mut().set_trash_error(QString::from(&summary));
                 }
-                if model.rust().generation == generation && done > 0 {
+                if model.rust().generation == generation && (done > 0 || source_may_have_changed) {
                     if model.rust().busy || model.rust().refreshing {
                         model.as_mut().rust_mut().refresh_pending = true;
                     } else {
@@ -2971,7 +3012,6 @@ pub(crate) mod codes {
     pub(crate) const SEARCH_TEXT_TOO_LONG: &str = "search_text_too_long";
     pub(crate) const DIRECTORY_BUSY: &str = "directory_busy";
     pub(crate) const FOLDER_MOVED_OUT: &str = "folder_moved_out";
-    pub(crate) const DESTINATION_EXISTS: &str = "destination_exists";
     pub(crate) const TRASH_REFUSED: &str = "trash_refused";
     pub(crate) const OPERATION_CANCELLED: &str = "operation_cancelled";
     pub(crate) const MOVE_DIRECTORY_ACROSS_FILESYSTEMS: &str = "move_directory_across_filesystems";

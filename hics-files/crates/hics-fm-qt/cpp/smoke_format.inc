@@ -70,11 +70,59 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FORMAT") == 1) {
             if (unitsPresent) qputenv("HICS_FM_SIZE_UNITS", oldUnits); else qunsetenv("HICS_FM_SIZE_UNITS");
             QLocale::setDefault(formatSmoke.previousLocale);
             if (!helpersCorrect) { fail(832, "exact u64/invalid input/ru-en SI-IEC contract"); return; }
+            // Deterministic timestamps: epoch/negative instants, exact fractions,
+            // locale month/day order, independently offset DST instants and invalid input.
+            const bool hadTz = qEnvironmentVariableIsSet("TZ");
+            const auto previousTz = qgetenv("TZ");
+            bool timesCorrect = true;
+            auto instant = [](const char* iso) { return QDateTime::fromString(QString::fromLatin1(iso), Qt::ISODate).toSecsSinceEpoch(); };
+            for (const auto* zone : {"UTC", "Europe/Moscow", "Asia/Tokyo"}) {
+                qputenv("TZ", zone); tzset();
+                for (const auto& locale : locales) {
+                    QLocale::setDefault(locale);
+                    for (const qint64 stamp : {qint64(-1), qint64(0), qint64(1), instant("2026-11-12T12:00:00Z")}) {
+                        const auto local = QDateTime::fromSecsSinceEpoch(stamp).toLocalTime();
+                        const auto exactTime = format.exactTimeText(QString::number(stamp), 123456789);
+                        timesCorrect = timesCorrect && exactTime.contains(locale.toString(local.date(), QLocale::LongFormat))
+                            && exactTime.contains(QStringLiteral("123456789")) && exactTime.contains(QStringLiteral("UTC"))
+                            && !format.relativeTimeText(QString::number(stamp)).isEmpty();
+                    }
+                    const auto reference = instant("2026-11-28T12:00:00Z");
+                    const auto monthDay = format.relativeTime(instant("2026-11-12T12:00:00Z"), reference);
+                    timesCorrect = timesCorrect && !monthDay.contains(QStringLiteral("2026"))
+                        && monthDay.contains(locale.monthName(11, QLocale::LongFormat), Qt::CaseInsensitive);
+                    // Forty threshold-adjacent values per timezone (spec test matrix).
+                    for (qint64 delta : {qint64(-31536001), qint64(-31536000), qint64(-31535999), qint64(-604801), qint64(-604800),
+                        qint64(-604799), qint64(-172801), qint64(-172800), qint64(-172799), qint64(-86401), qint64(-86400),
+                        qint64(-86399), qint64(-7201), qint64(-7200), qint64(-7199), qint64(-3601), qint64(-3600),
+                        qint64(-3599), qint64(-61), qint64(-60), qint64(-59), qint64(-1), qint64(0), qint64(1), qint64(59),
+                        qint64(60), qint64(61), qint64(3599), qint64(3600), qint64(3601), qint64(86399), qint64(86400),
+                        qint64(86401), qint64(172799), qint64(172800), qint64(604799), qint64(604800), qint64(31535999),
+                        qint64(31536000), qint64(31536001)})
+                        timesCorrect = timesCorrect && !format.relativeTime(reference + delta, reference).isEmpty();
+                }
+            }
+            qputenv("TZ", "Europe/Berlin"); tzset();
+            const auto dstNow = instant("2026-03-29T22:15:00Z"); // 00:15 CEST, March 30
+            const auto dstThen = instant("2026-03-29T00:30:00Z"); // 01:30 CET, March 29
+            const auto expectedYesterday = QCoreApplication::translate("hics", "yesterday, %1")
+                .arg(QLocale().toString(QDateTime::fromSecsSinceEpoch(dstThen).toLocalTime().time(), QLocale::ShortFormat));
+            timesCorrect = timesCorrect && format.relativeTime(dstThen, dstNow) == expectedYesterday;
+            for (const auto& invalid : {QString(), QStringLiteral("-"), QStringLiteral("+1"), QStringLiteral(" 0"),
+                QStringLiteral("1.0"), QStringLiteral("9223372036854775808")})
+                timesCorrect = timesCorrect && format.exactTimeText(invalid).isEmpty() && format.relativeTimeText(invalid).isEmpty();
+            timesCorrect = timesCorrect && format.exactTime(0, 1000000000).isEmpty()
+                && format.exactTime(std::numeric_limits<qint64>::max()).isEmpty();
+            if (hadTz) qputenv("TZ", previousTz); else qunsetenv("TZ");
+            tzset();
+            QLocale::setDefault(formatSmoke.previousLocale);
+            if (!timesCorrect) { fail(852, "epoch/signed/nanoseconds/local date/DST/time threshold contract"); return; }
             // Native cache role fixture: selected stable identity must survive a real
             // metadata patch, and a no-op surviving row must not emit dataChanged.
             FolderModelShim shim;
             UiRow row{};
             row.name = ::rust::String("synthetic-format-row"); row.uri = ::rust::String("file:///synthetic-format-row");
+            row.modified = 0; row.modified_available = true; row.modified_nsec = 123456789;
             row.id = 1; row.size = 9007199254740993LL; row.allocated = 9007199254740992LL;
             row.kind_id = ::rust::String("file"); row.mime = ::rust::String("image/png"); row.icon = ::rust::String("image");
             shim.append_rows({&row, 1});
@@ -83,6 +131,11 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FORMAT") == 1) {
             if (shim.data(index, FolderModelShim::SizeBytesRole).toString() != samples[0]
                 || shim.data(index, FolderModelShim::AllocatedBytesRole).toString() != QStringLiteral("9007199254740992")) {
                 fail(833, "decimal cache roles rounded before QML"); return;
+            }
+            if (!shim.data(index, FolderModelShim::ModifiedAvailableRole).toBool()
+                || shim.data(index, FolderModelShim::ModifiedTextRole).toString() != QStringLiteral("0")
+                || shim.data(index, FolderModelShim::ModifiedNsecRole).toUInt() != 123456789) {
+                fail(853, "epoch zero or nanoseconds lost in projection"); return;
             }
             FolderModelShim inserted;
             const RowInsertion insertion{0, row};
@@ -99,6 +152,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FORMAT") == 1) {
             if (!shim.update_rows({&update, 1}) || emissions != 0) { fail(834, "no-op metadata patch emitted"); return; }
             update.entry.size = 9007199254740995LL; update.entry.allocated = 9007199254740994LL;
             update.entry.modified = 123; update.entry.mime = ::rust::String("image/jpeg");
+            update.entry.modified_nsec = 987654321;
             update.entry.icon = ::rust::String("photo"); update.entry.kind_id = ::rust::String("special");
             update.entry.name_hex = ::rust::String("FF"); update.entry.link_badge = ::rust::String("2");
             if (!shim.update_rows({&update, 1}) || emissions != 1
@@ -108,21 +162,28 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FORMAT") == 1) {
                 || shim.data(index, FolderModelShim::MimeRole).toString() != QStringLiteral("image/jpeg")
                 || shim.data(index, FolderModelShim::IconRole).toString() != QStringLiteral("photo")
                 || shim.data(index, FolderModelShim::ModifiedRole).toLongLong() != 123
+                || shim.data(index, FolderModelShim::ModifiedTextRole).toString() != QStringLiteral("123")
+                || shim.data(index, FolderModelShim::ModifiedNsecRole).toUInt() != 987654321
+                || !shim.data(index, FolderModelShim::ModifiedAvailableRole).toBool()
                 || shim.data(index, FolderModelShim::ClassRole).toString() != QStringLiteral("special")
                 || shim.data(index, FolderModelShim::NameHexRole).toString() != QStringLiteral("FF")
                 || shim.data(index, FolderModelShim::LinkBadgeRole).toString() != QStringLiteral("2")
-                || changedRoles.size() != 10
+                || changedRoles.size() != 12
                 || changedRoles.contains(FolderModelShim::SelectedRole) || changedRoles.contains(FolderModelShim::NameRole)) {
                 fail(835, "metadata refresh lost precision, fields or selection"); return;
             }
             for (int role : {FolderModelShim::SizeRole, FolderModelShim::SizeBytesRole, FolderModelShim::AllocatedRole,
-                FolderModelShim::AllocatedBytesRole, FolderModelShim::ModifiedRole, FolderModelShim::MimeRole,
+                FolderModelShim::AllocatedBytesRole, FolderModelShim::ModifiedRole, FolderModelShim::ModifiedTextRole,
+                FolderModelShim::ModifiedNsecRole, FolderModelShim::MimeRole,
                 FolderModelShim::IconRole, FolderModelShim::ClassRole, FolderModelShim::NameHexRole, FolderModelShim::LinkBadgeRole})
                 if (!changedRoles.contains(role)) { fail(836, "metadata refresh omitted changed role"); return; }
             if (!shim.update_rows({&update, 1}) || emissions != 1) { fail(837, "second no-op patch emitted"); return; }
             update.entry.size = -1; update.entry.allocated = -1;
+            update.entry.modified_available = false;
             if (!shim.update_rows({&update, 1}) || !shim.data(index, FolderModelShim::SizeBytesRole).toString().isEmpty()
-                || !shim.data(index, FolderModelShim::AllocatedBytesRole).toString().isEmpty()) {
+                || !shim.data(index, FolderModelShim::AllocatedBytesRole).toString().isEmpty()
+                || shim.data(index, FolderModelShim::ModifiedAvailableRole).toBool()
+                || !shim.data(index, FolderModelShim::ModifiedTextRole).toString().isEmpty()) {
                 fail(838, "unknown metadata became a false zero"); return;
             }
             QObject::disconnect(connection);

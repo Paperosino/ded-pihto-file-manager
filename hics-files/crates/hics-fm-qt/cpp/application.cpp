@@ -2,6 +2,8 @@
 #include <QImage>
 #include <cstdlib>
 #include <functional>
+#include <limits>
+#include <ctime>
 #include <sys/stat.h>
 #include <vector>
 #include <QInputMethodEvent>
@@ -15,6 +17,9 @@
 #include <QGuiApplication>
 #include <QDateTime>
 #include <QLocale>
+#include <QThread>
+#include <QMimeDatabase>
+#include <QMimeType>
 #include <QTranslator>
 #include <QOpenGLContext>
 #include <QSGRendererInterface>
@@ -66,6 +71,8 @@ Q_IMPORT_PLUGIN(Hics_Files_plugin);
 #include <wayland-client.h>
 #include <QSocketNotifier>
 #include <cstring>
+#include "smoke_native_peer.inc"
+#include "smoke_clipboard_snapshot.inc"
 namespace hics {
 namespace {
 class WatchInputObserver final : public QObject {
@@ -189,6 +196,9 @@ bool roots_ready(const QQmlApplicationEngine& engine) { return !engine.rootObjec
 } // namespace hics
 namespace hics {
 namespace {
+UiRow smokeRow(const char* name, const char* uri, uint64_t id) {
+    UiRow row{}; row.name = ::rust::String(name); row.uri = ::rust::String(uri); row.id = id; return row;
+}
 bool clipboard_intent_contract() {
     auto& tracker = ClipboardIntentTracker::instance();
     auto publish = [&](quint64 ticket,const QString& text) { auto* data=new QMimeData();data->setText(text);tracker.publish(ticket,data); };
@@ -213,7 +223,7 @@ bool clipboard_intent_contract() {
     });
     ticket=tracker.begin();auto nested=tracker.pending();publish(ticket,"superseded publication");QObject::disconnect(connection);
     if (nested->status != ClipboardIntent::Failed || QGuiApplication::clipboard()->text() != "nested replacement") return false;
-    const UiRow row{::rust::String("file"),::rust::String("file:///publication-probe"),false,1};
+    const UiRow row = smokeRow("file", "file:///publication-probe", 1);
     const SelectionChange selected{0,true};
     {
         FolderModelShim source;source.append_rows({&row,1});source.update_selection({&selected,1});
@@ -421,11 +431,12 @@ bool clipboard_pipe_contract() {
     if (!closed || late) qWarning() << "clipboard destruction" << closed << late;
     return closed && !late;
 }
+#include "smoke_file_types.inc"
 bool projection_patch_contract() {
     int resets = 0;
     FolderModelShim cache;
     QObject::connect(&cache, &QAbstractItemModel::modelReset, &cache, [&resets] { ++resets; });
-    auto row = [](const char* name, uint64_t id) { return UiRow{::rust::String(name), ::rust::String("file:///fixture"), false, id}; };
+    auto row = [](const char* name, uint64_t id) { return smokeRow(name, "file:///fixture", id); };
     const UiRow initial[] = {row("a",1), row("b",2), row("c",3), row("d",4), row("e",5)};
     cache.append_rows({initial,5});
     const SelectionChange selected[] = {{1,true}};
@@ -454,7 +465,7 @@ bool projection_patch_contract() {
     QObject::connect(&cache,&QAbstractItemModel::dataChanged,&cache,[&](const QModelIndex&,const QModelIndex&,const QList<int>& roles){
         if(roles.contains(FolderModelShim::NameRole) && roles.contains(FolderModelShim::UriRole)) ++payloadSignals;
     });
-    const RowInsertion payload[]={{2,UiRow{::rust::String("renamed"),::rust::String("file:///renamed"),false,3}}};
+    const RowInsertion payload[]={{2,smokeRow("renamed", "file:///renamed", 3)}};
     const RowInsertion badPayload[]={{1,row("must-not-change",2)},{2,row("wrong-id",99)}};
     if(cache.update_rows({badPayload,2}) || cache.data(cache.index(1,0),FolderModelShim::NameRole)!="b"
         || !cache.update_rows({payload,1}) || !retained.isValid() || retained.row()!=2 || payloadSignals!=1
@@ -515,6 +526,15 @@ void SmokeProbe::check() {
         qWarning() << "smoke: folder error" << model->property("error").toString();
         QCoreApplication::exit(3); return;
     }
+    if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FILE_TYPES") == 1) {
+        static bool typesChecked = false;
+        if (!typesChecked) {
+            if (!localized_file_types_contract()) { QCoreApplication::exit(66); return; }
+            typesChecked = true;
+        }
+    }
+#include "smoke_retained_history.inc"
+#include "smoke_recovery_navigation.inc"
 #include "smoke_format.inc"
 #include "smoke_gallery.inc"
 #include "smoke_columns_stress.inc"
@@ -947,6 +967,9 @@ void SmokeProbe::check() {
             m_refreshStage=20;
         }
     }
+    if (nativeClipboardPeerSmoke(window,
+        qobject_cast<WaylandClipboardReader*>(m_engine.rootContext()->contextProperty("fileClipboardReader").value<QObject*>()),
+        [this] { check(); })) return;
     if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_NATIVE_CLIPBOARD") == 1 && m_nativeClipboardStage < 2) {
         if (m_nativeClipboardStage) return;
         if (!window->isActive()) return;
@@ -960,7 +983,7 @@ void SmokeProbe::check() {
         });
         connect(reader,&WaylandClipboardReader::ready,this,[this,expected](const QStringList& uris,bool cut) {
             if (uris!=expected || cut) { qWarning() << "native clipboard payload mismatch" << uris.size() << cut;QCoreApplication::exit(248);return; }
-            std::fprintf(stderr,"PASS: native Wayland pending Copy -> sync -> FD capture\n");
+            std::fprintf(stderr,"PASS: native Wayland pending Copy -> sync -> owned snapshot\n");
             m_nativeClipboardStage=2;QMetaObject::invokeMethod(this,&SmokeProbe::check,Qt::QueuedConnection);
         });
         m_nativeClipboardStage=1;
@@ -2856,7 +2879,7 @@ void SmokeProbe::check() {
             std::vector<UiRow> rows;std::vector<SelectionChange> selection;
             rows.reserve(10001);selection.reserve(10001);
             for (int index=0;index<10001;++index) {
-                rows.push_back(UiRow{::rust::String("entry"),::rust::String("file:///limit-entry"),false,static_cast<uint64_t>(index)});
+                rows.push_back(smokeRow("entry", "file:///limit-entry", static_cast<uint64_t>(index)));
                 selection.push_back(SelectionChange{index,true});
             }
             oversized.append_rows({rows.data(),rows.size()});oversized.update_selection({selection.data(),selection.size()});
@@ -2865,7 +2888,7 @@ void SmokeProbe::check() {
         }
         m_fileClipboardStage = 4;
         m_clipboardCompetitor = new FolderModelShim(root);
-        const UiRow competitor[] = {{::rust::String("competitor"),::rust::String("file:///clipboard-competitor"),false,1}};
+        const UiRow competitor[] = {smokeRow("competitor", "file:///clipboard-competitor", 1)};
         m_clipboardCompetitor->append_rows({competitor,1});
         const SelectionChange selected[] = {{0,true}};m_clipboardCompetitor->update_selection({selected,1});
         connect(m_clipboardCompetitor, SIGNAL(clipboardChanged()), this, SLOT(check()), Qt::QueuedConnection);
@@ -4820,7 +4843,7 @@ void SmokeProbe::timed_out() {
 }
 int run_gui_test(QQmlApplicationEngine& engine, const QString& output, int expected) {
     if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_CLIPBOARD_READER") == 1
-        && (!clipboard_intent_contract() || !clipboard_barrier_contract() || !clipboard_pipe_contract())) return 245;
+        && (!clipboard_intent_contract() || !clipboard_barrier_contract() || !clipboard_pipe_contract() || !clipboard_snapshot_contract())) return 245;
     SmokeProbe probe(engine, output, expected);
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreated, &probe, [&probe] { probe.check(); });
     QTimer::singleShot(0, &probe, &SmokeProbe::check);
@@ -4849,7 +4872,9 @@ int run_gui_test(QQmlApplicationEngine& engine, const QString& output, int expec
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_FORMAT")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_GALLERY")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_COLUMNS_STRESS")
-        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_TREE_COPY");
+        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_TREE_COPY")
+        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_RETAINED_HISTORY")
+        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_RECOVERY_NAV");
     const int budget = long_flow ? 45000 : 10000;
     QTimer::singleShot(budget, &probe, &SmokeProbe::timed_out);
     return QCoreApplication::exec();

@@ -8,6 +8,10 @@ use std::collections::{BTreeMap, BTreeSet};
 pub struct RecoveryEntry {
     /// Original operation ID.
     pub op: OpId,
+    /// Explicit retirement marker from Begin; absent for all legacy/ordinary records.
+    /// This distinction is evidence for presentation, never mutation authority.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub retirement: Option<crate::RetirementIntent>,
     /// Original mutation category.
     pub kind: MutationKind,
     /// Source URI, if any.
@@ -80,6 +84,7 @@ pub fn recovery_entries(journal: &Journal) -> Vec<RecoveryEntry> {
             Some(RecoveryEntry {
                 op: event.op,
                 kind: *kind,
+                retirement: event.retirement,
                 source: source.clone(),
                 target: target.clone(),
                 started: event.ts.clone(),

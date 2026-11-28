@@ -1,0 +1,372 @@
+//! Narrow maintenance for the application's private runtime cache, not shared XDG eviction.
+use super::*;
+use std::fs::File;
+
+fn chunk(out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) -> Option<()> {
+    out.extend(u32::try_from(data.len()).ok()?.to_be_bytes());
+    out.extend(kind);
+    out.extend(data);
+    let mut checked = Vec::with_capacity(data.len() + 4);
+    checked.extend(kind);
+    checked.extend(data);
+    out.extend(crc32(&checked).to_be_bytes());
+    Some(())
+}
+fn annotate(
+    png: &[u8],
+    meta: &ThumbnailMeta,
+    identity: &str,
+    width: u32,
+    height: u32,
+    failed: Option<i64>,
+) -> Option<Vec<u8>> {
+    png_fields(png)?;
+    if meta.uri.len() > 16 * 1024
+        || meta.mimetype.len() > 1024
+        || identity.len() > 256
+        || identity.contains('\0')
+        || width == 0
+        || height == 0
+    {
+        return None;
+    }
+    let mut fields = vec![
+        ("Thumb::URI", meta.uri.clone()),
+        ("Thumb::MTime", meta.mtime.to_string()),
+        ("Thumb::Size", meta.size.to_string()),
+        ("Thumb::Mimetype", meta.mimetype.clone()),
+        ("Software", SOFTWARE.to_owned()),
+        ("Hics::SourceIdentity", identity.to_owned()),
+        ("Hics::SourceWidth", width.to_string()),
+        ("Hics::SourceHeight", height.to_string()),
+    ];
+    if let Some(failed) = failed {
+        fields.push(("Thumb::Failed", failed.to_string()));
+    }
+    let mut out = png[..8].to_vec();
+    let mut offset = 8;
+    while offset < png.len() {
+        let length = u32::from_be_bytes(png[offset..offset + 4].try_into().ok()?) as usize;
+        let next = offset + length + 12;
+        let kind = &png[offset + 4..offset + 8];
+        // Remove all textual metadata, including compressed/international text, before adding ours.
+        if kind == b"IEND" {
+            for (key, value) in &fields {
+                if value.contains('\0') {
+                    return None;
+                }
+                chunk(&mut out, b"tEXt", &[key.as_bytes(), b"\0", value.as_bytes()].concat())?;
+            }
+        }
+        if !matches!(kind, b"tEXt" | b"zTXt" | b"iTXt") {
+            out.extend(&png[offset..next]);
+        }
+        offset = next;
+    }
+    (out.len() <= MAX_PNG_BYTES && parse_metadata(&out).is_some()).then_some(out)
+}
+
+/// Annotate already sandbox-decoded PNG bytes. This validates structure, not raster data.
+#[must_use]
+pub fn annotate_thumbnail(
+    png: &[u8],
+    meta: &ThumbnailMeta,
+    identity: &str,
+    width: u32,
+    height: u32,
+) -> Option<Vec<u8>> {
+    annotate(png, meta, identity, width, height, None)
+}
+/// Read the application's stronger source identity and actual source dimensions.
+#[must_use]
+pub fn runtime_metadata(png: &[u8]) -> Option<(String, u32, u32)> {
+    let fields = png_fields(png)?;
+    let field = |key| fields.iter().find_map(|(k, v)| (*k == key).then_some(*v));
+    let identity = field("Hics::SourceIdentity")?;
+    if identity.len() > 256 {
+        return None;
+    }
+    Some((
+        identity.to_owned(),
+        field("Hics::SourceWidth")?.parse().ok()?,
+        field("Hics::SourceHeight")?.parse().ok()?,
+    ))
+}
+
+/// Holds a nonblocking interprocess admission lock for one private, owner-0700 namespace.
+/// All mutation is descriptor-relative. Processes of the same UID can still race unlink.
+pub struct PrivateThumbnailSession {
+    _root: CacheDir,
+    large: CacheDir,
+    fail: CacheDir,
+    _lock: File,
+    entries: usize,
+    bytes: u64,
+}
+impl ThumbnailCache {
+    /// Acquire private-cache admission without waiting. Never pass the shared XDG root here.
+    pub fn private_session(
+        &self,
+        entries: usize,
+        bytes: u64,
+    ) -> Result<Option<PrivateThumbnailSession>, CacheError> {
+        let root = CacheDir::open(&self.base, &[], true)?
+            .ok_or_else(|| io::Error::other("private cache missing"))?;
+        root.require_private()?;
+        let Some(lock) = root.try_lock()? else {
+            return Ok(None);
+        };
+        let large = root.ensure_child(OsStr::new("large"))?;
+        let fail =
+            root.ensure_child(OsStr::new("fail"))?.ensure_child(OsStr::new(Self::FAIL_APP))?;
+        large.require_private()?;
+        fail.require_private()?;
+        Ok(Some(PrivateThumbnailSession { _root: root, large, fail, _lock: lock, entries, bytes }))
+    }
+    /// Best-effort shared publication with bounded admission and NOREPLACE, no shared eviction.
+    pub fn store_bounded(
+        &self,
+        class: SizeClass,
+        png: &[u8],
+        meta: &ThumbnailMeta,
+        entries: usize,
+        bytes: u64,
+    ) -> Result<Option<WriteOutcome>, CacheError> {
+        let root = CacheDir::open(&self.base, &[], true)?
+            .ok_or_else(|| io::Error::other("shared cache missing"))?;
+        let Some(_lock) = root.try_lock()? else {
+            return Ok(None);
+        };
+        let class_dir = root.ensure_child(OsStr::new(class.directory()))?;
+        let files = class_dir.entries()?;
+        let total = files
+            .iter()
+            .try_fold(0u64, |sum, (_, size, _, _)| sum.checked_add(*size))
+            .ok_or_else(|| io::Error::other("cache size overflow"))?;
+        if files.len() >= entries || total.saturating_add(png.len() as u64) > bytes {
+            return Ok(None);
+        }
+        if !fits_class(png, class)
+            || !parse_metadata(png).is_some_and(|stored| stored.matches(meta))
+        {
+            return Err(io::Error::other("invalid bounded thumbnail").into());
+        }
+        match class_dir.write(OsStr::new(&thumbnail_name(&meta.uri)), png) {
+            Ok(()) => Ok(Some(WriteOutcome::Stored)),
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
+                Ok(Some(WriteOutcome::AlreadyExists))
+            },
+            Err(error) if error.raw_os_error() == Some(28) => Ok(Some(WriteOutcome::NoSpace)),
+            Err(error) => Err(error.into()),
+        }
+    }
+}
+impl PrivateThumbnailSession {
+    /// Read from pinned private directories; no path returned by cache APIs is reopened.
+    pub fn read(
+        &self,
+        class: SizeClass,
+        uri: &str,
+        meta: &ThumbnailMeta,
+    ) -> Result<Option<Vec<u8>>, CacheError> {
+        if class != SizeClass::Large {
+            return Ok(None);
+        }
+        let bytes = self.large.read(OsStr::new(&thumbnail_name(uri)), MAX_PNG_BYTES)?;
+        Ok(bytes.filter(|png| {
+            parse_metadata(png).is_some_and(|stored| stored.matches(meta)) && fits_class(png, class)
+        }))
+    }
+    fn make_room(
+        &self,
+        directory: &CacheDir,
+        name: &OsStr,
+        incoming: usize,
+    ) -> Result<(), CacheError> {
+        if incoming as u64 > self.bytes || self.entries == 0 {
+            return Err(io::Error::other("private cache budget too small").into());
+        }
+        // Only private managed directories are eligible, never shared thumbnail directories.
+        let mut files = Vec::new();
+        for (which, dir) in [(false, &self.large), (true, &self.fail)] {
+            for (name, bytes, seconds, nanos) in dir.entries()? {
+                let raw = name.as_encoded_bytes();
+                if raw.len() != 36
+                    || !raw.ends_with(b".png")
+                    || !raw[..32].iter().all(u8::is_ascii_hexdigit)
+                {
+                    return Err(io::Error::other("unmanaged private cache entry").into());
+                }
+                if files.len() >= 1024 {
+                    return Err(io::Error::other("private scan budget exceeded").into());
+                }
+                files.push((seconds, nanos, which, name, bytes));
+            }
+        }
+        // Refresh the URI-MD5 entry, not a fingerprint-named alternate entry.
+        directory.remove(name)?;
+        files.retain(|(_, _, which, entry, _)| {
+            !((std::ptr::eq(directory, &self.fail) == *which) && entry == name)
+        });
+        files.sort_by_key(|(seconds, nanos, _, _, _)| (*seconds, *nanos));
+        let mut size = files
+            .iter()
+            .try_fold(0u64, |sum, (_, _, _, _, bytes)| sum.checked_add(*bytes))
+            .ok_or_else(|| io::Error::other("private cache size overflow"))?;
+        let mut count = files.len();
+        for (_, _, failure, name, bytes) in files {
+            if count < self.entries && size.saturating_add(incoming as u64) <= self.bytes {
+                break;
+            }
+            if failure {
+                self.fail.remove(&name)?;
+            } else {
+                self.large.remove(&name)?;
+            }
+            size = size.saturating_sub(bytes);
+            count -= 1;
+        }
+        Ok(())
+    }
+    /// Replace only an application-private entry while holding admission, then NOREPLACE publish.
+    pub fn replace(
+        &self,
+        class: SizeClass,
+        png: &[u8],
+        meta: &ThumbnailMeta,
+    ) -> Result<(), CacheError> {
+        if class != SizeClass::Large
+            || !fits_class(png, class)
+            || !parse_metadata(png).is_some_and(|stored| stored.matches(meta))
+        {
+            return Err(io::Error::other("invalid private thumbnail").into());
+        }
+        let name = thumbnail_name(&meta.uri);
+        self.make_room(&self.large, OsStr::new(&name), png.len())?;
+        self.large.write(OsStr::new(&name), png)?;
+        Ok(())
+    }
+    /// Strong-identity negative cache; expiry is checked without touching other apps' failures.
+    pub fn failed_recently(
+        &self,
+        meta: &ThumbnailMeta,
+        identity: &str,
+        now: i64,
+        ttl: i64,
+    ) -> Result<bool, CacheError> {
+        let name = thumbnail_name(&meta.uri);
+        let Some(png) = self.fail.read(OsStr::new(&name), MAX_FAIL_BYTES)? else {
+            return Ok(false);
+        };
+        let matches = parse_metadata(&png).is_some_and(|stored| stored.matches(meta))
+            && runtime_metadata(&png).is_some_and(|(stored, _, _)| stored == identity);
+        let fresh = text_field(&png, "Thumb::Failed")
+            .is_some_and(|when| now >= when && now.saturating_sub(when) < ttl);
+        if !matches || !fresh {
+            self.fail.remove(OsStr::new(&name))?;
+        }
+        Ok(matches && fresh)
+    }
+    /// Record an actual unsupported/decode failure, not cancellation, timeout, or cache I/O failure.
+    pub fn record_runtime_failure(
+        &self,
+        meta: &ThumbnailMeta,
+        identity: &str,
+        now: i64,
+    ) -> Result<(), CacheError> {
+        let png = annotate(&encode_fail_png(meta, &|| now), meta, identity, 1, 1, Some(now))
+            .ok_or_else(|| io::Error::other("invalid failure metadata"))?;
+        let name = thumbnail_name(&meta.uri);
+        self.make_room(&self.fail, OsStr::new(&name), png.len())?;
+        self.fail.write(OsStr::new(&name), &png)?;
+        Ok(())
+    }
+    /// Clear only this application's private failure.
+    pub fn clear_failure(&self, uri: &str) -> Result<(), CacheError> {
+        self.fail.remove(OsStr::new(&thumbnail_name(uri)))?;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn facts(uri: &str) -> ThumbnailMeta {
+        ThumbnailMeta { uri: uri.to_owned(), mtime: 200, size: 17, mimetype: "image/png".into() }
+    }
+    fn image(meta: &ThumbnailMeta, stamp: &str) -> Result<Vec<u8>, CacheError> {
+        annotate_thumbnail(&encode_fail_png(meta, &|| 100), meta, stamp, 1, 1)
+            .ok_or_else(|| io::Error::other("invalid fixture").into())
+    }
+    #[test]
+    fn annotation_replaces_conflicting_tags_and_rejects_corruption() -> Result<(), CacheError> {
+        let old = facts("file:///old");
+        let new = facts("file:///raw%FF");
+        let png = image(&old, "old")?;
+        let annotated = annotate_thumbnail(&png, &new, "1:2:17:200:3:200:4", 11, 9)
+            .ok_or_else(|| io::Error::other("annotation failed"))?;
+        assert_eq!(parse_metadata(&annotated), Some(new));
+        assert_eq!(runtime_metadata(&annotated), Some(("1:2:17:200:3:200:4".into(), 11, 9)));
+        assert_eq!(text_field(&annotated, "Thumb::Failed"), None);
+        let mut oversized = old.clone();
+        oversized.uri = "x".repeat(16 * 1024 + 1);
+        assert!(annotate_thumbnail(&annotated, &oversized, "stamp", 1, 1).is_none());
+        let mut bad = annotated;
+        bad[29] ^= 1;
+        assert!(annotate_thumbnail(&bad, &old, "stamp", 1, 1).is_none());
+        Ok(())
+    }
+    #[test]
+    fn private_admission_refresh_eviction_and_fail_ttl() -> Result<(), Box<dyn std::error::Error>> {
+        let temp = tempfile::tempdir()?;
+        let cache = ThumbnailCache::new(temp.path().join("private"));
+        let session = cache
+            .private_session(2, 16 * 1024)?
+            .ok_or_else(|| io::Error::other("unexpected busy"))?;
+        assert!(cache.private_session(2, 16 * 1024)?.is_none(), "admission must not wait");
+        let a = facts("file:///a");
+        let mut changed = a.clone();
+        changed.mtime += 1;
+        session.replace(SizeClass::Large, &image(&a, "one")?, &a)?;
+        session.replace(SizeClass::Large, &image(&changed, "two")?, &changed)?;
+        assert!(session.read(SizeClass::Large, &a.uri, &a)?.is_none());
+        assert!(session.read(SizeClass::Large, &changed.uri, &changed)?.is_some());
+        let b = facts("file:///b");
+        let c = facts("file:///c");
+        session.replace(SizeClass::Large, &image(&b, "b")?, &b)?;
+        session.replace(SizeClass::Large, &image(&c, "c")?, &c)?;
+        assert_eq!(session.large.entries()?.len(), 2);
+        session.record_runtime_failure(&a, "ns-one", 1000)?;
+        assert!(session.failed_recently(&a, "ns-one", 1059, 60)?);
+        assert!(!session.failed_recently(&a, "ns-two", 1059, 60)?);
+        session.record_runtime_failure(&a, "ns-two", 1000)?;
+        assert!(!session.failed_recently(&a, "ns-two", 1060, 60)?);
+        assert!(session.large.entries()?.len() + session.fail.entries()?.len() <= 2);
+        drop(session);
+        assert!(cache.private_session(2, 16 * 1024)?.is_some());
+        Ok(())
+    }
+    #[test]
+    fn shared_budget_never_replaces_a_foreign_entry() -> Result<(), Box<dyn std::error::Error>> {
+        let temp = tempfile::tempdir()?;
+        let cache = ThumbnailCache::new(temp.path().join("thumbnails"));
+        let a = facts("file:///a");
+        let original = image(&a, "old")?;
+        assert_eq!(
+            cache.store_bounded(SizeClass::Large, &original, &a, 2, 16 * 1024)?,
+            Some(WriteOutcome::Stored)
+        );
+        let newer = image(&a, "new")?;
+        assert_eq!(
+            cache.store_bounded(SizeClass::Large, &newer, &a, 2, 16 * 1024)?,
+            Some(WriteOutcome::AlreadyExists)
+        );
+        assert_eq!(cache.read(SizeClass::Large, &a.uri, &a)?, Some(original));
+        let b = facts("file:///b");
+        assert_eq!(
+            cache.store_bounded(SizeClass::Large, &image(&b, "b")?, &b, 1, 16 * 1024)?,
+            None
+        );
+        Ok(())
+    }
+}

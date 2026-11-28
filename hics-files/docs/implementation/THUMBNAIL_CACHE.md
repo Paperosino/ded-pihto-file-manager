@@ -1,8 +1,8 @@
 # Изолированный слой XDG thumbnail cache
 
 Срез 28.11.2026: `hics-fm-core/src/thumbnails.rs` и `thumbnail_io.rs`.
-Это библиотечный API; Gallery/PreviewModel пока его не вызывают. Наличие API и
-проверок не закрывает runtime-требования главы 10, LRU/SQLite, настройки или SLA.
+Начальный срез был библиотечным API. Runtime-интеграция `inspectThumbnail`
+описана ниже; её наличие не закрывает всю главу 10, LRU/SQLite, настройки или SLA.
 
 Все компоненты пути открываются последовательно относительно дескриптора с
 `O_DIRECTORY|O_NOFOLLOW`; `..` отклоняется. После открытия родитель закреплён:
@@ -55,3 +55,64 @@ CRC/UTF-8/дубликатов/усечённого PNG и class dimensions. Э�
 декодирования кэша или всей главы 10. Недоступные внешние fixtures/full-filesystem
 сценарии сохраняют имеющуюся явную skip-отчётность; PASS счётчик harness сам по себе
 не доказывает выполнение таких сценариев. Cargo.lock обновляет основной агент.
+
+## Runtime integration (28.11.2026, verification pending)
+
+`PreviewModel.inspectThumbnail()` now calls the disk-cache worker. The worker pins
+an O_NOFOLLOW regular source fd, records device/inode/size and mtime/ctime including
+nanoseconds, and checks both that fd and the current pathname before storing and
+returning pixels. Model generation/cancellation still rejects a late UI reply.
+The canonical raw-byte-preserving URI remains the MD5 key; source identity is PNG
+metadata, never an alternate filename. Zero nanoseconds in either source timestamp
+conservatively disables disk reuse/storage: this does not claim reliable same-stamp
+edit detection on every coarse-clock filesystem. Unchanged full stat identity also
+cannot prove that a malicious same-UID writer did not change and restore contents.
+
+Disk hits are **untrusted bytes**, not image paths. After core's descriptor-relative
+bounded read they are copied into a sealed memfd and raster-decoded by the existing
+sandbox helper. The helper returns a fresh RGBA PNG with a known sRGB colour space
+and no source textual metadata. Existing valid source colour spaces are converted
+to sRGB before pixel copying; untagged/invalid spaces use the existing sRGB fallback.
+Only that output becomes a data URI. A structurally valid but undecodable cached
+PNG is a miss and is regenerated from the pinned source within the same deadline.
+Thus a disk hit still launches one helper, with zero source generations; no 2 ms
+SLA or zero-helper disk-hit claim follows from this design.
+
+The helper's separate `--thumbnail-source` mode adds bounded `D:width:height` source
+size data before its PNG payload. The older `--thumbnail` protocol remains available
+for cache decoding. Runtime validates class 256 and no-upscale dimensions before
+annotation/storage. The trusted annotation routine validates PNG structure/CRCs,
+removes prior text chunks, and records standard source metadata plus the stronger
+Hics source identity/dimensions. It does not raster-decode data in the host process.
+Shared entries without the stronger identity are conservatively regenerated.
+
+`$XDG_CACHE_HOME` (fallback `$HOME/.cache`) is fixed on first runtime use. Shared
+`thumbnails/large` publication uses NOREPLACE and bounded admission, never shared
+entry deletion. Stale shared entries remain untouched. The application-private
+`hics-files/thumbnail-runtime` fallback keeps the same URI-MD5 filenames and can
+refresh its own stale entries. A nonblocking descriptor lock serializes admission
+across cooperating processes; Busy immediately falls back to source decoding.
+Pinned owner-0700 private directories are limited to 256 success/failure entries
+and 64 MiB together; scans stop at 1024 entries, and oldest filesystem timestamps
+are evicted before publication. This is bounded age-based eviction, not the spec's
+SQLite/LRU index. Shared export independently stops admitting entries at its scan,
+entry, or byte limit; other applications' shared writes are outside this budget.
+Failures persist only for unsupported/decode failure, use full source identity and
+60-second TTL, and share the private budget. Cancellation, timeouts and cache I/O
+errors do not become persistent failure records. Read-only/full/unavailable cache
+continues with in-memory source generation. Private unlink retains the documented
+same-UID entry-substitution limitation; it never follows a symlink to write a target.
+
+Added acceptance tests cover helper generation versus cache decode counts, persisted
+raster equality, a CRC-valid hostile IDAT, same-size/exact-mtime source editing,
+pathname replacement, cancellation, sealed input, annotation, admission, refresh,
+eviction and failure TTL. Their presence is not a recorded successful execution;
+the root agent performs Cargo and GUI verification and records actual results.
+
+Integrator verification, 2026-11-28: the integrated workspace completed 619 libtest
+passes (nested child output excluded), and strict workspace Clippy passed. These
+counts describe the whole workspace, not 619 cache-specific checks. Real Gallery
+offscreen probes at normal and 640×480 Russian/reduced-motion sizes passed the
+red→blue→green source-edit/pixel checks for both main preview and thumbnails.
+The cache/helper tests include persisted reuse and hostile compressed data rejection;
+the Gallery checks prove the UI path, not cache-hit latency or native GPU performance.

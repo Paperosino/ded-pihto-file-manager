@@ -31,6 +31,14 @@ pub async fn initialize_view_state() -> std::io::Result<()> {
     view_store::initialize().await
 }
 
+/// Application-owned inotify guard; shutdown is awaited before the runtime is dropped.
+pub use view_store::ImportantPlacesWatch;
+
+/// Observe XDG user-directory changes without polling or work on the GUI thread.
+pub async fn start_important_places_watch() -> std::io::Result<ImportantPlacesWatch> {
+    view_store::start_important_places_watch().await
+}
+
 /// Whether the synchronous QML root creation succeeded.
 #[must_use]
 pub fn engine_ready(engine: &cxx_qt_lib::QQmlApplicationEngine) -> bool {

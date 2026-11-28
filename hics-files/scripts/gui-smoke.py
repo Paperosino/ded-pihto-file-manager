@@ -174,7 +174,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
     # Multi-step probes that need more than the default wall clock.
     structure_probe = os.environ.get("HICS_FM_SMOKE_TREE") == "1"
     view_probes = any(os.environ.get(name) == "1" for name in (
-        "HICS_FM_SMOKE_HEADER", "HICS_FM_SMOKE_COLUMNW", "HICS_FM_SMOKE_GLOBALVIEW",
+        "HICS_FM_SMOKE_RETAINED_HISTORY", "HICS_FM_SMOKE_FILE_TYPES", "HICS_FM_SMOKE_RECOVERY_NAV", "HICS_FM_SMOKE_HEADER", "HICS_FM_SMOKE_COLUMNW", "HICS_FM_SMOKE_GLOBALVIEW",
         "HICS_FM_SMOKE_CAPTION", "HICS_FM_SMOKE_VIEWSTATE", "HICS_FM_SMOKE_QUICKVIEW",
         "HICS_FM_SMOKE_SPLIT", "HICS_FM_SMOKE_TREE", "HICS_FM_SMOKE_ESCAPE",
         "HICS_FM_SMOKE_ROW_FOCUS", "HICS_FM_SMOKE_MODALFOCUS", "HICS_FM_SMOKE_VIEWKEEP", "HICS_FM_SMOKE_TREEREAL", "HICS_FM_SMOKE_COLUMNS", "HICS_FM_SMOKE_FORMAT", "HICS_FM_SMOKE_GALLERY", "HICS_FM_SMOKE_COLUMNS_STRESS", "HICS_FM_SMOKE_TREE_COPY",
@@ -246,6 +246,12 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         pixels = (b"\x00" + b"\xff\x00\x00" * 2) * 2
         preview_image.write_bytes(b"\x89PNG\r\n\x1a\n" + png_chunk(b"IHDR", struct.pack(">IIBBBBB", 2, 2, 8, 2, 0, 0, 0)) + png_chunk(b"IDAT", zlib.compress(pixels)) + png_chunk(b"IEND", b""))
         environment["HICS_FM_TEST_PREVIEW_IMAGE_URI"] = preview_image.as_uri()
+    retained_probe = environment.get("HICS_FM_SMOKE_RETAINED_HISTORY") == "1"
+    if retained_probe:
+        allowed = {"HICS_FM_SMOKE_RETAINED_HISTORY", "HICS_FM_SMOKE_VERBOSE", "HICS_FM_SMOKE_NARROW"}
+        incompatible = [key for key, value in environment.items() if key.startswith("HICS_FM_SMOKE_") and value == "1" and key not in allowed]
+        if args.journal_fixture != "pending" or incompatible:
+            raise SystemExit("retained history requires separate pending synthetic journal fixture: " + str(incompatible))
     journal_before = None
     directory_metadata_probe = environment.get("HICS_FM_SMOKE_DIRECTORY_METADATA") == "1"
     symlink_probe = environment.get("HICS_FM_SMOKE_SYMLINK_COPY") == "1"
@@ -338,9 +344,48 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
                 records[2]["bytes"] = 0
             journal_path.write_text("".join(json.dumps(event) + "\n" for event in records))
             environment["HICS_FM_SMOKE_WARNINGS"] = "1"
+        if environment.get("HICS_FM_SMOKE_RECOVERY_NAV") == "1":
+            if args.journal_fixture != "pending":
+                raise SystemExit("recovery navigation requires unchanged pending fixture")
+            navigation_directory = home / folder_name / os.fsdecode(b"recovery-\xff")
+            navigation_directory.mkdir()
+            (navigation_directory / "kept.txt").write_text("unchanged recovery navigation")
+            seed = json.loads(journal_path.read_text())
+            seed.update(source=(home / "file2.txt").as_uri(), target=(navigation_directory / "missing-target").as_uri(), kind="rename")
+            journal_path.write_text(json.dumps(seed) + "\n")
+            environment["HICS_FM_TEST_RECOVERY_DIRECTORY"] = navigation_directory.as_uri()
+            environment["HICS_FM_TEST_RECOVERY_HOME"] = home.as_uri()
+        if retained_probe:
+            # Synthetic journal with real payloads; this does not execute a cross-FS move.
+            retained_payloads = []
+            retained_absent = []
+            records = []
+            for index in range(51):
+                operation = f"{index + 1:026d}"
+                source = home / folder_name / f"absent-source-{index}"
+                intended = home / folder_name / f".hics-retained-intended-{index}" / "payload"
+                actual_parent = home / folder_name / os.fsdecode(b".hics-retained-actual-" + str(index).encode() + (b"-\xff" if index == 0 else b""))
+                actual_parent.mkdir(mode=0o700)
+                actual = actual_parent / "payload"
+                actual.mkdir(mode=0o700)
+                sentinel = actual / "sentinel"
+                contents = f"retained sentinel {index}\n".encode()
+                sentinel.write_bytes(contents)
+                retained_payloads.append((actual, object_identity(actual.stat()), sentinel, contents, object_identity(sentinel.stat())))
+                retained_absent.extend((source, intended))
+                common = {"v": 1, "op": operation, "ts": "2026-11-27T00:00:00.000Z"}
+                records.append(dict(common, v=2, retirement="retained_source", k="op.begin", kind="rename", source=source.as_uri(), target=intended.as_uri()))
+                records.append(dict(common, k="step.done", step=0, created=None if index == 1 else actual.as_uri(), tmp=None, observed=None if index == 1 else object_identity(actual.stat())))
+                if index >= 2:
+                    records.append(dict(common, k="op.reviewed"))
+            journal_path.write_text("".join(json.dumps(event) + "\n" for event in records))
+            environment["HICS_FM_TEST_RETAINED_OP"] = f"{1:026d}"
+            environment["HICS_FM_TEST_RETAINED_PAYLOAD"] = retained_payloads[0][0].as_uri()
+            environment["HICS_FM_TEST_RETAINED_DIRECTORY"] = retained_payloads[0][0].parent.as_uri()
+            environment["HICS_FM_TEST_RECOVERY_HOME"] = home.as_uri()
         journal_path.chmod(0o600)
         journal_before = journal_path.read_bytes()
-        environment["HICS_FM_SMOKE_JOURNAL_FAILURE"] = "0" if args.journal_fixture in ("reviewed", "gui-reviewed", "gui-copy-reviewed", "warnings") else "1"
+        environment["HICS_FM_SMOKE_JOURNAL_FAILURE"] = "0" if retained_probe or args.journal_fixture in ("reviewed", "gui-reviewed", "gui-copy-reviewed", "warnings") else "1"
     if args.journal_fixture in ("gui-reviewed", "gui-copy-reviewed"):
         environment["HICS_FM_SMOKE_RECOVERY"] = "1"
     for key in ("QT_PLUGIN_PATH", "QML_IMPORT_PATH", "LD_LIBRARY_PATH"):
@@ -450,7 +495,20 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
     if not output.exists() or output.read_bytes()[:8] != b"\x89PNG\r\n\x1a\n":
         raise SystemExit("GUI did not produce a PNG frame")
     if journal_before is not None:
-        if args.journal_fixture in ("reviewed", "gui-reviewed", "gui-copy-reviewed", "warnings"):
+        if retained_probe:
+            after = journal_path.read_bytes()
+            assert after.startswith(journal_before), "retained journal prefix changed"
+            appended = [json.loads(line) for line in after[len(journal_before):].splitlines()]
+            assert len(appended) == 1 and appended[0]["k"] == "op.reviewed" and appended[0]["op"] == environment["HICS_FM_TEST_RETAINED_OP"], appended
+            for payload, identity, sentinel, contents, sentinel_identity in retained_payloads:
+                assert object_identity(payload.stat()) == identity
+                assert object_identity(sentinel.stat()) == sentinel_identity
+                assert sentinel.read_bytes() == contents
+                assert list(payload.iterdir()) == [sentinel]
+                assert list(payload.parent.iterdir()) == [payload]
+            assert all(not path.exists() for path in retained_absent)
+            print("PASS: synthetic retained journal GUI review appends exactly one review; all 51 real payloads remain intact")
+        elif args.journal_fixture in ("reviewed", "gui-reviewed", "gui-copy-reviewed", "warnings"):
             assert journal_path.read_bytes().startswith(journal_before), "reviewed history was rewritten"
             print("PASS: journal history preserved and subsequent actual GUI mutations allowed")
         else:

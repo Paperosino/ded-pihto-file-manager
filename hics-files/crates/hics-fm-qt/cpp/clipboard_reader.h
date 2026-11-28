@@ -43,6 +43,7 @@ public:
     bool isCurrent(const std::shared_ptr<const std::atomic_bool>& token) const {
         return m_busy && token && token == m_cancel && !token->load();
     }
+    bool startSnapshot(const std::shared_ptr<const ClipboardIntent>& intent);
     void cancel();
 signals:
     void busyChanged();
@@ -79,6 +80,7 @@ private:
     std::shared_ptr<const ClipboardIntent> m_copyBaseline;
     QTimer m_copyTimeout;
     bool m_waitingCopy = false;
+    bool m_ownSnapshotRead = false;
     void checkCopy();
     void startBarrier();
     void receiveOffer(int timeoutMs);

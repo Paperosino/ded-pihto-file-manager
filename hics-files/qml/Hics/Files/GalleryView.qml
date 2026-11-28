@@ -266,9 +266,9 @@ FocusScope {
                 const card = ribbon.currentItem
                 if (!card) return ""
                 const parts = []
-                if (card.mime) parts.push(card.mime)
+                parts.push(card.typeDescription.length ? card.typeDescription : qsTr("File"))
                 if (card.sizeBytes.length) parts.push(Format.dataSizeText(card.sizeBytes))
-                if (card.modified > 0) parts.push(new Date(Number(card.modified) * 1000).toLocaleString(Qt.locale()))
+                if (card.modifiedAvailable) parts.push(Format.exactTimeText(card.modifiedText, card.modifiedNsec))
                 return parts.join(" · ")
             }
             textFormat: Text.PlainText
@@ -302,10 +302,14 @@ FocusScope {
                 required property string entryUri
                 required property string iconSymbol
                 required property bool isSelected
+                required property string typeDescription
                 required property string mime
                 required property var size
                 required property string sizeBytes
                 required property var modified
+                required property bool modifiedAvailable
+                required property string modifiedText
+                required property int modifiedNsec
                 readonly property bool inViewport: x + width > ribbon.contentX && x < ribbon.contentX + ribbon.width
                 readonly property bool thumbnailAdmitted: inViewport && index >= Math.floor(ribbon.contentX / 112) && index < Math.floor(ribbon.contentX / 112) + 12
                 width: 104

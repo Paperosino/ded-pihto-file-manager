@@ -89,8 +89,7 @@ Dialog {
                 label: qsTr("Modified")
                 value: {
                     if (!metadata.modified.length) return qsTr("Unavailable")
-                    const date = new Date(Number(metadata.modified) * 1000)
-                    return isNaN(date.getTime()) ? metadata.modified : date.toLocaleString(Qt.locale())
+                    return Format.exactTimeText(metadata.modified, metadata.modifiedNsec) || qsTr("Unavailable")
                 }
             }
             // REQ-META-028: the count is a lower bound off the link count until the
@@ -123,10 +122,7 @@ Dialog {
                 Layout.fillWidth: true
                 visible: !metadata.busy && !metadata.error.length && metadata.created.length > 0
                 label: qsTr("Created")
-                value: {
-                    const date = new Date(Number(metadata.created) * 1000)
-                    return isNaN(date.getTime()) ? metadata.created : date.toLocaleString(Qt.locale())
-                }
+                value: Format.exactTimeText(metadata.created, metadata.createdNsec) || qsTr("Unavailable")
             }
             // REQ-META-010: "changed" is the inode change time, which moves when
             // permissions or ownership change even though the contents do not.
@@ -134,10 +130,7 @@ Dialog {
                 Layout.fillWidth: true
                 visible: !metadata.busy && !metadata.error.length && metadata.changed.length > 0
                 label: qsTr("Changed")
-                value: {
-                    const date = new Date(Number(metadata.changed) * 1000)
-                    return isNaN(date.getTime()) ? metadata.changed : date.toLocaleString(Qt.locale())
-                }
+                value: Format.exactTimeText(metadata.changed, metadata.changedNsec) || qsTr("Unavailable")
             }
             Label {
                 Layout.fillWidth: true

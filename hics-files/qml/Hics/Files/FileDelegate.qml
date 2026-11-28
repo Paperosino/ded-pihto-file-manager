@@ -15,8 +15,9 @@ Rectangle {
     /// The name as a hex byte dump when it is not valid UTF-8; empty otherwise
     /// (REQ-META-001).
     required property string nameHex
-    /// MIME type by file name from the shared database (REQ-META-025); empty when the
-    /// database does not know this name.
+    /// Localized shared MIME database description, collected on a worker.
+    required property string typeDescription
+    /// Raw MIME remains available for technical metadata.
     required property string mime
     /// Material Symbol for this file, chosen by MIME (REQ-META-027).
     required property string iconSymbol
@@ -28,7 +29,10 @@ Rectangle {
     /// Exact backend decimal roles; never round these through JavaScript Number.
     required property string sizeBytes
     required property string allocatedBytes
-    /// Modification time in seconds since the epoch; 0 when unknown.
+    /// Unix seconds: epoch zero and negative dates are valid.
+    required property string modifiedText
+    required property bool modifiedAvailable
+    required property int modifiedNsec
     required property var modified
     width: controller.icons ? controller.cellWidth - 8 : controller.width
     height: controller.icons ? controller.cellHeight - 8 : controller.rowHeight
@@ -110,7 +114,15 @@ Rectangle {
         // properties dialog uses.
         Label {
             objectName: "fileModified"
-            text: row.modified > 0 ? Format.relativeTime(Number(row.modified), 0) : "—"
+            text: {
+                const now = Format.clockSeconds
+                return row.modifiedAvailable ? Format.relativeTimeText(row.modifiedText, now) || "—" : "—"
+            }
+            HoverHandler { id: modifiedHover }
+            ToolTip.visible: modifiedHover.hovered && row.modifiedAvailable
+            ToolTip.delay: 600
+            ToolTip.text: row.modifiedAvailable ? Format.exactTimeText(row.modifiedText, row.modifiedNsec) : ""
+            Accessible.description: row.modifiedAvailable ? Format.exactTimeText(row.modifiedText, row.modifiedNsec) : ""
             horizontalAlignment: Text.AlignRight
             Layout.preferredWidth: 140
             elide: Text.ElideRight
@@ -124,16 +136,17 @@ Rectangle {
             objectName: "fileType"
             // REQ-META-002: a symlink and a special file are named as what they are, not
             // folded into "File" — deleting a link does not delete its target.
-            // REQ-META-025: a regular file shows its MIME type, which says more than
+            // REQ-META-119: a regular file shows its localized type description, more than
             // "File"; kinds that are not regular files keep their own names.
             text: row.linkBadge.length
-                ? qsTr("%1 · %2 links").arg(row.mime.length ? row.mime : qsTr("File")).arg(row.linkBadge)
+                ? qsTr("%1 · %2 links").arg(row.typeDescription.length ? row.typeDescription : qsTr("File")).arg(row.linkBadge)
                 : row.kindId === "directory" ? qsTr("Folder")
                 : row.kindId === "symlink" ? qsTr("Link")
                 : row.kindId === "special" ? qsTr("Special file")
                 : row.kindId === "unknown" ? qsTr("Unknown")
-                : row.mime.length ? row.mime
+                : row.typeDescription.length ? row.typeDescription
                 : qsTr("File")
+            textFormat: Text.PlainText
             color: Theme.mOnSurfaceVariant
             Layout.preferredWidth: row.controller.icons ? 0 : 150
             horizontalAlignment: Text.AlignRight

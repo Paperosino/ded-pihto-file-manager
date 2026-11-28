@@ -3,11 +3,16 @@
 #include <QMimeData>
 #include <QPointer>
 #include <memory>
+#include <array>
 namespace hics {
 // GUI-thread-only publication receipt. A pending reader holds this exact intent, not a counter snapshot.
 struct ClipboardIntent {
     enum Status { Preparing, Published, Failed };
     quint64 ticket;
+    // Captured before publication, only from a concrete eager QMimeData.
+    std::array<QByteArray, 4> payload;
+    uint8_t present = 0;
+    bool snapshot = false;
     Status status = Preparing;
 };
 class ClipboardIntentTracker final : public QObject {

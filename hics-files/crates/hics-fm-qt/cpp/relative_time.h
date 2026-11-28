@@ -19,9 +19,11 @@
 /// date pattern is hard-coded here.
 QString hics_relative_time(std::int64_t timestamp,
                            std::int64_t now,
-                           std::int32_t utcOffsetSeconds,
+                           std::int32_t offsetThen,
+                           std::int32_t offsetNow,
                            const QString& clock,
                            const QString& date,
+                           const QString& dayMonth,
                            const QString& weekday) noexcept;
 
 /// Byte length of the longest prefix of `text` that keeps whole grapheme clusters and

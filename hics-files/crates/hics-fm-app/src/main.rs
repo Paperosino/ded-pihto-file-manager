@@ -29,6 +29,15 @@ fn run() -> Result<(), Box<dyn Error>> {
             "hics-fm: using in-memory view defaults; preference persistence disabled; original file preserved: {error}"
         );
     }
+    let places_watch = match runtime.block_on(hics_fm_qt::start_important_places_watch()) {
+        Ok(watch) => Some(watch),
+        Err(error) => {
+            eprintln!(
+                "hics-fm: XDG directory observation unavailable; existing preferences kept: {error}"
+            );
+            None
+        },
+    };
     // The SDF blob membrane is a custom scene-graph shader; its smoke probe needs the
     // desktop OpenGL profile before the first window creates a context.
     hics_fm_qt::prepare_blob_probe_graphics();
@@ -51,10 +60,20 @@ fn run() -> Result<(), Box<dyn Error>> {
     drop(app);
     let started = std::time::Instant::now();
     let budget = std::time::Duration::from_secs(2);
-    let drained = runtime.block_on(hics_fm_qt::drain_operations(budget));
+    let watch_stopped = match places_watch {
+        Some(watch) => {
+            runtime.block_on(async { tokio::time::timeout(budget, watch.shutdown()).await }).is_ok()
+        },
+        None => true,
+    };
+    let drained =
+        runtime.block_on(hics_fm_qt::drain_operations(budget.saturating_sub(started.elapsed())));
     runtime.shutdown_timeout(budget.saturating_sub(started.elapsed()));
     if status != 0 {
         return Err(format!("GUI exited with status {status}").into());
+    }
+    if !watch_stopped {
+        return Err("XDG observation shutdown deadline exceeded".into());
     }
     if !drained {
         return Err("operation shutdown deadline exceeded; journal reconciliation required".into());

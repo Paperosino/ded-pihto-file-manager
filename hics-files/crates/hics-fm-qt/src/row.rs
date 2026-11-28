@@ -18,6 +18,7 @@ use crate::model::qobject;
 pub(crate) struct CachedMime {
     fingerprint: String,
     mime: String,
+    type_description: String,
     #[cfg(test)]
     origin: std::thread::ThreadId,
 }
@@ -147,9 +148,18 @@ pub(crate) fn collect_mimes(
     context: &OpContext,
 ) -> Result<std::collections::BTreeMap<String, CachedMime>, VfsError> {
     let mut values = std::collections::BTreeMap::new();
+    // Per-collection cache: no stale locale/database descriptions survive refresh.
+    let mut descriptions = std::collections::BTreeMap::<String, String>::new();
     for entry in entries {
         context.check()?;
         let mime = sniff_entry(uri, entry, context)?;
+        let type_description = descriptions
+            .entry(mime.clone())
+            .or_insert_with(|| {
+                qobject::hics_mime_description(&cxx_qt_lib::QString::from(mime.as_str()))
+                    .to_string()
+            })
+            .clone();
         let uri = child_uri(uri, &entry.name)
             .map_err(|error| VfsError::InvalidInput(error.to_string()))?;
         values.insert(
@@ -157,6 +167,7 @@ pub(crate) fn collect_mimes(
             CachedMime {
                 fingerprint: mime_fingerprint(entry),
                 mime,
+                type_description,
                 #[cfg(test)]
                 origin: std::thread::current().id(),
             },
@@ -188,12 +199,12 @@ pub(crate) fn make_row(
     // This constructor is called by UI projection/filter paths. Never initialize
     // the MIME database, open a path, or sniff content here.
     let key = child_uri(uri, &entry.name)?.to_string();
-    let mime = mimes
+    let (mime, type_description) = mimes
         .read()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
         .get(&key)
         .filter(|cached| cached.fingerprint == mime_fingerprint(entry))
-        .map(|cached| cached.mime.clone())
+        .map(|cached| (cached.mime.clone(), cached.type_description.clone()))
         .unwrap_or_default();
     Ok(qobject::UiRow {
         name: hics_fm_core::isolate_name(&display),
@@ -207,11 +218,14 @@ pub(crate) fn make_row(
             _ => -1,
         },
         modified: entry.modified.map_or(0, |time| time.sec),
+        modified_available: entry.modified.is_some(),
+        modified_nsec: entry.modified.map_or(0, |time| time.nsec),
         name_hex: hics_fm_core::malformed_name(entry.name.as_bytes())
             .map(|malformed| malformed.hex)
             .unwrap_or_default(),
         // REQ-META-025: the type comes from the shared database by name, with no syscall.
         mime: mime.clone(),
+        type_description,
         // REQ-META-027: the icon follows the type, so an image never shows a document glyph.
         icon: match entry.kind {
             EntryKind::Directory => "folder",
@@ -461,6 +475,7 @@ mod mime_worker_tests {
         let uri = Uri::from_absolute_bytes(root.path().as_os_str().as_bytes())?;
         let context = OpContext::new(hics_fm_core::DirGeneration(1));
         let cache = MimeRows::new(collect_mimes(&uri, std::slice::from_ref(&entry), &context)?);
+        let captured_description = make_row(&uri, &entry, &cache)?.type_description;
         std::fs::remove_file(&path)?;
         let raw = std::ffi::CString::new(path.as_os_str().as_bytes())?;
         // SAFETY: a valid NUL-terminated private fixture path; no writer ever opens it.
@@ -470,6 +485,7 @@ mod mime_worker_tests {
             "text/plain",
             "projection uses captured MIME without opening the replaced path"
         );
+        assert_eq!(make_row(&uri, &entry, &cache)?.type_description, captured_description);
         assert_eq!(
             sniff_entry(&uri, &entry, &context)?,
             "application/octet-stream",

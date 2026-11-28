@@ -156,11 +156,21 @@ pub enum EventKind {
         reason: String,
     },
 }
+/// Explicit intent, never an ownership, restore or deletion capability.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RetirementIntent {
+    /// Source retirement requiring human review, regardless of its eventual outcome.
+    RetainedSource,
+}
 /// One readable JSONL record. Unknown versions are rejected before any append.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct Event {
-    /// Schema version, currently one.
+    /// Record schema: one for ordinary records, two for explicitly typed retirement intent.
     pub v: u32,
+    /// Explicit retirement intent, valid only on a version-two rename Begin.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub retirement: Option<RetirementIntent>,
     /// Operation identity.
     pub op: OpId,
     /// RFC3339 UTC timestamp with milliseconds.
@@ -170,9 +180,9 @@ pub struct Event {
     pub kind: EventKind,
 }
 impl Event {
-    /// Construct a current-version record, using wall time for diagnostics only.
+    /// Construct an ordinary version-one record, using wall time for diagnostics only.
     pub fn new(op: OpId, kind: EventKind) -> Result<Self, JournalError> {
-        Ok(Self { v: 1, op, ts: timestamp()?, kind })
+        Ok(Self { v: 1, retirement: None, op, ts: timestamp()?, kind })
     }
 }
 /// Persisted operation status, reconstructed without touching user files.
@@ -535,8 +545,19 @@ impl Journal {
         {
             return Err(JournalError::Capacity);
         }
-        if event.v != 1 || event.op.0.is_nil() {
-            return Err(JournalError::Invalid("unknown version or nil ID"));
+        let supported = matches!(
+            (event.v, event.retirement, &event.kind),
+            (1, None, _)
+                | (
+                    2,
+                    Some(RetirementIntent::RetainedSource),
+                    EventKind::Begin { kind: MutationKind::Rename, .. },
+                )
+        );
+        if !supported || event.op.0.is_nil() {
+            return Err(JournalError::Invalid(
+                "unknown version, invalid retirement intent or nil ID",
+            ));
         }
         if self.events.len() >= self.limits.events {
             return Err(JournalError::Capacity);
