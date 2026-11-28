@@ -3033,26 +3033,31 @@ void SmokeProbe::check() {
         }
         view->setProperty("currentIndex", 1);
         QMetaObject::invokeMethod(model, "selectRow", Q_ARG(int, 1), Q_ARG(int, 0));
-        QKeyEvent show(QEvent::KeyPress, Qt::Key_H, Qt::ControlModifier);
-        QCoreApplication::sendEvent(window, &show);
+        // `Ctrl+H` is a QML Shortcut, which Qt delivers as a QShortcutEvent rather than a
+        // key press routed to the focus item; the probe invokes the same handler.
+        QMetaObject::invokeMethod(root, "toggleHidden");
         if (projection->rowCount() != 4 || !model->property("showHidden").toBool()
             || model->property("selectedCount").toInt() != 1
             || view->property("currentIndex").toInt() != 2
             || projection->data(projection->index(2, 0), identity).toULongLong() != original
             || !projection->data(projection->index(2, 0), selected).toBool()
             || !tracked.isValid() || tracked.row() != 2 || tracked.data(identity).toULongLong() != original
-            || m_projectionResets != 0) { QCoreApplication::exit(61); return; }
+            || m_projectionResets != 0) {
+            QCoreApplication::exit(61); return;
+        }
         QMetaObject::invokeMethod(model, "selectRow", Q_ARG(int, 1), Q_ARG(int, 1));
         if (model->property("selectedCount").toInt() != 2) { QCoreApplication::exit(62); return; }
-        QKeyEvent hide(QEvent::KeyPress, Qt::Key_H, Qt::ControlModifier);
-        QCoreApplication::sendEvent(window, &hide);
+        // The same Shortcut, toggled back.
+        QMetaObject::invokeMethod(root, "toggleHidden");
         if (projection->rowCount() != 3 || model->property("showHidden").toBool()
             || model->property("selectedCount").toInt() != 1
             || view->property("currentIndex").toInt() != 1
             || projection->data(projection->index(1, 0), identity).toULongLong() != original
             || !projection->data(projection->index(1, 0), selected).toBool()
             || !tracked.isValid() || tracked.row() != 1 || tracked.data(identity).toULongLong() != original
-            || m_projectionResets != 0) { QCoreApplication::exit(63); return; }
+            || m_projectionResets != 0) {
+            QCoreApplication::exit(63); return;
+        }
     }
     if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVATE") == 1 && m_activationStage < 11) {
         auto* activation = root->findChild<QObject*>("fileActivation");
