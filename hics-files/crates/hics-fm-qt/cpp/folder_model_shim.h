@@ -24,7 +24,7 @@ public:
     QString clipboardError() const { return m_clipboardError; }
     Q_INVOKABLE void copySelectionText(bool names);
     Q_INVOKABLE void copySelectionFiles();
-    enum Role { NameRole = Qt::UserRole + 1, IsDirectoryRole, IdentityRole, UriRole, SelectedRole, SizeRole, ModifiedRole, AllocatedRole, ClassRole };
+    enum Role { NameRole = Qt::UserRole + 1, IsDirectoryRole, IdentityRole, UriRole, SelectedRole, SizeRole, ModifiedRole, AllocatedRole, ClassRole, NameHexRole };
     int count() const { return static_cast<int>(m_rows.size()); }
     int rowCount(const QModelIndex& parent = {}) const override { return parent.isValid() ? 0 : count(); }
     QVariant data(const QModelIndex&, int role) const override;
@@ -39,7 +39,7 @@ signals:
     void countChanged();
     void clipboardChanged();
 private:
-    struct CachedRow { QString name; QString uri; bool directory; quint64 id; bool selected = false; qint64 size = -1; qint64 modified = 0; qint64 allocated = -1; QString kindId; };
+    struct CachedRow { QString name; QString uri; bool directory; quint64 id; bool selected = false; qint64 size = -1; qint64 modified = 0; qint64 allocated = -1; QString kindId; QString nameHex; };
     QVector<CachedRow> m_rows;
     enum class ClipboardKind { Paths, Names, Files };
     struct ClipboardJob { QVector<QString> uris; ClipboardKind kind; quint64 ticket; };

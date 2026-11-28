@@ -12,6 +12,9 @@ Rectangle {
     required property int index
     /// The entry's kind: directory, file, symlink, special or unknown (REQ-META-002).
     required property string kindId
+    /// The name as a hex byte dump when it is not valid UTF-8; empty otherwise
+    /// (REQ-META-001).
+    required property string nameHex
     /// Logical size in bytes; -1 when the backend reported none (directories).
     required property var size
     /// Modification time in seconds since the epoch; 0 when unknown.
@@ -192,10 +195,14 @@ Rectangle {
     }
     ToolTip {
         id: nameTip
-        visible: pointer.hovered && !row.controller.newFolderEditing && !row.controller.externalModalOpen && !row.controller.contextMenuVisible && (row.name.indexOf("\\") >= 0 || row.name.indexOf("\uFFFD[") >= 0)
+        visible: pointer.hovered && !row.controller.newFolderEditing && !row.controller.externalModalOpen && !row.controller.contextMenuVisible && (row.name.indexOf("\\") >= 0 || row.nameHex.length > 0)
         delay: 700
         width: Math.max(128, Math.min(480, row.controller.width - 24))
-        text: qsTr("An unusual name is shown without control characters. Exact bytes are available in the URI and properties: %1").arg(row.entryUri)
+        // REQ-META-001: the name is shown with replacement characters, and the exact bytes
+        // are always recoverable from the tooltip.
+        text: row.nameHex.length > 0
+            ? qsTr("Not valid UTF-8. Bytes: %1").arg(row.nameHex)
+            : qsTr("An unusual name is shown without control characters. Exact bytes are available in the URI and properties: %1").arg(row.entryUri)
         contentItem: Label { text: nameTip.text; textFormat: Text.PlainText; wrapMode: Text.WrapAnywhere; maximumLineCount: 8; elide: Text.ElideRight; color: Theme.mOnSurface; font.family: Theme.fontFamily }
         background: Rectangle { color: Theme.surfaceContainerHighest; radius: Theme.radiusSmall; border.color: Theme.outlineVariant; border.width: 1 }
         enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Motion.popupEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.popupEffectsCurve } }

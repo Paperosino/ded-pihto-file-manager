@@ -3289,6 +3289,46 @@ void SmokeProbe::check() {
         default: break;
         }
     }
+    // Malformed-name proof (REQ-META-001): a name that is not valid UTF-8 must expose its
+    // exact bytes, and an ordinary name must not carry a hex dump at all.
+    if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_MALFORMED") && !m_malformedChecked) {
+        auto* model = root->findChild<QObject*>("folderModel");
+        auto* projection = qobject_cast<QAbstractItemModel*>(model);
+        if (!model || !projection) { QCoreApplication::exit(660); return; }
+        if (model->property("busy").toBool() || model->property("count").toInt() < 2) return;
+        const int hexRole = projection->roleNames().key("nameHex");
+        const int nameRole = projection->roleNames().key("name");
+        if (hexRole == 0) {
+            std::fprintf(stderr, "malformed probe: the nameHex role is missing\n");
+            QCoreApplication::exit(661); return;
+        }
+        QString withHex;
+        QString plainHex;
+        for (int row = 0; row < model->property("count").toInt(); ++row) {
+            const auto hex = projection->data(projection->index(row, 0), hexRole).toString();
+            const auto name = projection->data(projection->index(row, 0), nameRole).toString();
+            std::fprintf(stderr, "malformed: %s -> %s\n", qPrintable(name), qPrintable(hex));
+            if (!hex.isEmpty()) {
+                withHex = hex;
+                if (!name.contains(QString::fromUtf8("\uFFFD"))) {
+                    std::fprintf(stderr, "malformed probe: the display lost its replacement mark\n");
+                    QCoreApplication::exit(662); return;
+                }
+            } else if (row == 1) {
+                plainHex = hex;
+            }
+        }
+        if (!withHex.contains(QStringLiteral("FF"))) {
+            std::fprintf(stderr, "malformed probe: no name reported its bytes\n");
+            QCoreApplication::exit(663); return;
+        }
+        if (!plainHex.isEmpty()) {
+            std::fprintf(stderr, "malformed probe: an ordinary name carried a hex dump\n");
+            QCoreApplication::exit(664); return;
+        }
+        std::fprintf(stderr, "PASS: a malformed name shows replacement plus its exact bytes\n");
+        m_malformedChecked = true;
+    }
     // Sparse proof (REQ-META-004): a file whose holes make it far larger than it occupies
     // must report both numbers, and they must differ.
     if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_SPARSE") && !m_sparseChecked) {
@@ -4101,7 +4141,8 @@ int run_gui_test(QQmlApplicationEngine& engine, const QString& output, int expec
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_KEYS")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_CAPTION")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_SPLIT")
-        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_SPARSE");
+        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_SPARSE")
+        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_MALFORMED");
     const int budget = long_flow ? 45000 : 10000;
     QTimer::singleShot(budget, &probe, &SmokeProbe::timed_out);
     return QCoreApplication::exec();

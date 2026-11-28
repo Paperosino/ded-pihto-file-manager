@@ -21,6 +21,9 @@ mod qobject {
         /// The entry's kind as a stable identifier (REQ-META-002): directory, file,
         /// symlink, special or unknown. Named `kind_id` because `class` is a C++ keyword.
         kind_id: String,
+        /// The name as a hex byte dump when it is not valid UTF-8 (REQ-META-001), else
+        /// empty. Shown in the tooltip so the exact bytes are never lost to the display.
+        name_hex: String,
         /// Bytes actually allocated on disk; -1 when the backend did not report it.
         ///
         /// Distinct from `size` for a sparse file, which can hold terabytes logically and
@@ -2367,6 +2370,9 @@ fn make_row(uri: &Uri, entry: &DirEntry) -> Result<qobject::UiRow, hics_fm_core:
             _ => -1,
         },
         modified: entry.modified.map_or(0, |time| time.sec),
+        name_hex: hics_fm_core::malformed_name(entry.name.as_bytes())
+            .map(|malformed| malformed.hex)
+            .unwrap_or_default(),
         // REQ-META-002: the type column names symlinks and special files as what they
         // are, rather than folding them into "File".
         kind_id: match entry.kind {

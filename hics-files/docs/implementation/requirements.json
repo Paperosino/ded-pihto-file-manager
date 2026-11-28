@@ -3536,9 +3536,13 @@
    "source": "docs/spec/08-metadata.md",
    "line": 114,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[364ed1b] malformed_name() returns the replacement-marked display plus a space-separated hex dump of the whole name; the row exposes it as `nameHex` and the tooltip shows it."
+   ],
+   "verification_evidence": [
+    "[364ed1b] HICS_FM_SMOKE_MALFORMED on a real file named bad\\xffname.txt: display bad[FF]name.txt, hex 62 61 64 FF 6E 61 6D 65 2E 74 78 74; an ordinary name carries no hex dump."
+   ]
   },
   {
    "id": "REQ-META-002",

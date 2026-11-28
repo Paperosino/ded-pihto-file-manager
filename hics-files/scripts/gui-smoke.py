@@ -42,6 +42,10 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
     (home / "file10.txt").write_text("#!/bin/sh\n")
     # REQ-META-004: the sparse probe needs a file whose holes make it far bigger than it
     # occupies. `truncate` creates one without writing a gigabyte of zeros.
+    # REQ-META-001: a name that is not valid UTF-8 must still render and keep its bytes.
+    if os.environ.get("HICS_FM_SMOKE_MALFORMED") == "1":
+        with open(os.path.join(str(home).encode(), b"bad\xffname.txt"), "wb") as handle:
+            handle.write(b"x")
     if os.environ.get("HICS_FM_SMOKE_SPARSE") == "1":
         with open(home / "sparse.img", "wb") as handle:
             handle.truncate(1024 * 1024 * 1024)
@@ -148,6 +152,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
             "103" if report_pages_probe else "123" if refresh_probe
             # The hardlink fixture adds `destination` to the usual three entries.
             else "4" if os.environ.get("HICS_FM_SMOKE_SPARSE") == "1"
+            or os.environ.get("HICS_FM_SMOKE_MALFORMED") == "1"
             else "5" if raw_clipboard else "4" if hardlink_move else "3"
         ),
         HICS_FM_TEST_MOVE_TARGET=(

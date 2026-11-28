@@ -326,3 +326,104 @@ mod class_tests {
         }
     }
 }
+
+/// How a name that is not valid UTF-8 is presented (REQ-META-001).
+///
+/// Two things must be true at once: the user must be able to *read* the name, and the
+/// exact bytes must remain available. A replacement character alone loses which byte it
+/// replaced, so each invalid byte carries its value; and the tooltip needs the whole name
+/// as a hex dump, because a name can be invalid in ways the marker makes ambiguous (a
+/// valid `[FF]` in the name looks the same as a marker).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MalformedName {
+    /// The readable form, with `U+FFFD[XX]` for each invalid byte.
+    pub display: String,
+    /// The whole name as space-separated upper-case hex byte pairs.
+    pub hex: String,
+}
+
+/// Present a name that may contain invalid UTF-8.
+///
+/// Returns `None` for a well-formed name, so callers do not show a hex dump for every
+/// ordinary file.
+#[must_use]
+pub fn malformed_name(bytes: &[u8]) -> Option<MalformedName> {
+    if std::str::from_utf8(bytes).is_ok() {
+        return None;
+    }
+    let mut display = String::new();
+    for chunk in bytes.utf8_chunks() {
+        for character in chunk.valid().chars() {
+            match character {
+                '\\' => display.push_str("\\\\"),
+                '\n' => display.push_str("\\n"),
+                '\r' => display.push_str("\\r"),
+                '\t' => display.push_str("\\t"),
+                other if (other as u32) < 0x20 || other == '\u{7F}' => {
+                    display.push_str(&format!("\\x{:02X}", other as u32));
+                },
+                other => display.push(other),
+            }
+        }
+        for byte in chunk.invalid() {
+            display.push_str(&format!("\u{FFFD}[{byte:02X}]"));
+        }
+    }
+    let hex = bytes.iter().map(|byte| format!("{byte:02X}")).collect::<Vec<_>>().join(" ");
+    Some(MalformedName { display, hex })
+}
+
+#[cfg(test)]
+mod malformed_tests {
+    use super::*;
+
+    /// A valid name is not "malformed": the caller must not show a hex dump for it.
+    #[test]
+    fn a_valid_name_is_not_malformed() {
+        assert!(malformed_name("photo.png".as_bytes()).is_none());
+        assert!(malformed_name("фото.png".as_bytes()).is_none());
+        assert!(malformed_name(b"\xff").is_some());
+    }
+
+    /// REQ-META-001: the display keeps every byte discoverable.
+    #[test]
+    fn an_invalid_byte_shows_a_replacement_and_its_value() -> Result<(), &'static str> {
+        let name = malformed_name(b"bad\xffname.txt".as_slice()).ok_or("malformed")?;
+        assert!(name.display.contains('\u{FFFD}'), "{:?}", name.display);
+        assert!(name.display.contains("[FF]"), "{:?}", name.display);
+        assert!(name.display.starts_with("bad"), "{:?}", name.display);
+        assert!(name.display.ends_with("name.txt"), "{:?}", name.display);
+        Ok(())
+    }
+
+    /// The hex dump covers the whole name, so it disambiguates a marker from a file whose
+    /// name genuinely contains `[FF]`.
+    #[test]
+    fn the_hex_dump_is_the_whole_name() -> Result<(), &'static str> {
+        let name = malformed_name(b"a\xffb").ok_or("malformed")?;
+        assert_eq!(name.hex, "61 FF 62");
+        // A valid name that merely looks like a marker has no hex dump at all.
+        assert!(malformed_name(b"a[FF]b").is_none());
+        Ok(())
+    }
+
+    /// Control characters become visible escapes, so a name cannot forge a new line in a
+    /// one-line list.
+    #[test]
+    fn control_characters_are_escaped() -> Result<(), &'static str> {
+        let name = malformed_name(b"a\nb\xff").ok_or("malformed")?;
+        assert!(name.display.contains("\\n"), "{:?}", name.display);
+        assert!(!name.display.contains('\n'), "a real newline must not survive");
+        Ok(())
+    }
+
+    /// A name that is invalid in several places reports each invalid byte.
+    #[test]
+    fn several_invalid_bytes_are_each_reported() -> Result<(), &'static str> {
+        let name = malformed_name(b"\xff\xfe").ok_or("malformed")?;
+        assert!(name.display.contains("[FF]"));
+        assert!(name.display.contains("[FE]"));
+        assert_eq!(name.hex, "FF FE");
+        Ok(())
+    }
+}
