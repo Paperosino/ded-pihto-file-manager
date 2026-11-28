@@ -1408,14 +1408,19 @@ void SmokeProbe::check() {
         if (!folder || !view) { QCoreApplication::exit(500); return; }
         if (m_moveStage == 0) {
             if (folder->property("busy").toBool() || folder->property("count").toInt() < 2) return;
-            int fileRow = 1;
+            // A directory row exercises the recursive cross-filesystem path; a file row
+            // the single rename/copy path.
+            const bool wantDirectory = qEnvironmentVariableIntValue("HICS_FM_TEST_MOVE_DIRECTORY") == 1;
+            int fileRow = -1;
             auto* projection = qobject_cast<QAbstractItemModel*>(folder);
             if (projection) {
                 const int dirRole = projection->roleNames().key("isDirectory");
                 for (int row = 0; row < projection->rowCount(); ++row) {
-                    if (!projection->data(projection->index(row, 0), dirRole).toBool()) { fileRow = row; break; }
+                    const bool isDir = projection->data(projection->index(row, 0), dirRole).toBool();
+                    if (wantDirectory ? isDir : !isDir) { fileRow = row; break; }
                 }
             }
+            if (fileRow < 0) { QCoreApplication::exit(513); return; }
             QMetaObject::invokeMethod(folder, "selectRow", Q_ARG(int, fileRow), Q_ARG(int, 0));
             view->forceActiveFocus();
             const auto destination = qEnvironmentVariable("HICS_FM_TEST_MOVE_TARGET");
@@ -1435,7 +1440,10 @@ void SmokeProbe::check() {
                 if (m_moveRetries++ < 300) { QTimer::singleShot(50, this, &SmokeProbe::check); return; }
             }
             const auto error = folder->property("trashError").toString();
-            if (!error.isEmpty()) { qWarning() << "move probe:" << error; QCoreApplication::exit(507); return; }
+            if (!error.isEmpty()) {
+                std::fprintf(stderr, "move probe error: %s\n", qPrintable(error));
+                QCoreApplication::exit(507); return;
+            }
             if (folder->property("count").toInt() != m_expected - 1) {
                 qWarning() << "move probe: count" << folder->property("count").toInt();
                 QCoreApplication::exit(508); return;

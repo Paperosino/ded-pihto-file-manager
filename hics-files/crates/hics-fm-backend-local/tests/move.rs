@@ -220,3 +220,41 @@ async fn target_created_after_the_precheck_is_never_overwritten() -> TestResult 
     assert_eq!(fs::read(&source)?, b"source", "the source must be kept");
     Ok(())
 }
+
+/// A non-empty directory across real filesystems: the backend refuses it (the tree
+/// executor lives one layer up), and the source must be untouched by that refusal.
+#[tokio::test]
+async fn move_of_non_empty_directory_across_filesystems_is_refused_without_changes() -> TestResult {
+    use std::os::unix::fs::MetadataExt;
+    let Some(second) = tempfile::Builder::new().prefix("dpfm-xdev3.").tempdir_in("/dev/shm").ok()
+    else {
+        return Ok(());
+    };
+    let dir = tempfile::tempdir()?;
+    if fs::metadata(dir.path())?.dev() == fs::metadata(second.path())?.dev() {
+        return Ok(());
+    }
+    let source = dir.path().join("tree");
+    fs::create_dir_all(source.join("nested/deeper"))?;
+    fs::write(source.join("a.txt"), b"a")?;
+    fs::write(source.join("nested/b.txt"), b"b")?;
+    fs::write(source.join("nested/deeper/c.bin"), vec![7u8; 4096])?;
+    let target = second.path().join("tree");
+    let backend = LocalBackend;
+
+    let error = backend
+        .move_entry(&uri(&source)?, &uri(&target)?, context())
+        .await
+        .err()
+        .ok_or("a non-empty directory across filesystems must be refused here")?;
+    assert!(
+        matches!(&error, hics_fm_vfs::VfsError::Unsupported { op, .. }
+            if *op == "move directory across filesystems"),
+        "the caller needs the exact code to fall back to a tree move, got {error:?}"
+    );
+    // Refusal must happen before anything is written: no partial destination, intact source.
+    assert!(!target.exists(), "the refusal must not create the destination");
+    assert_eq!(fs::read(source.join("nested/b.txt"))?, b"b");
+    assert_eq!(fs::read(source.join("nested/deeper/c.bin"))?.len(), 4096);
+    Ok(())
+}
