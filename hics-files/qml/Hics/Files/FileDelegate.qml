@@ -15,6 +15,9 @@ Rectangle {
     /// The name as a hex byte dump when it is not valid UTF-8; empty otherwise
     /// (REQ-META-001).
     required property string nameHex
+    /// MIME type by file name from the shared database (REQ-META-025); empty when the
+    /// database does not know this name.
+    required property string mime
     /// Logical size in bytes; -1 when the backend reported none (directories).
     required property var size
     /// Modification time in seconds since the epoch; 0 when unknown.
@@ -111,10 +114,13 @@ Rectangle {
             objectName: "fileType"
             // REQ-META-002: a symlink and a special file are named as what they are, not
             // folded into "File" — deleting a link does not delete its target.
+            // REQ-META-025: a regular file shows its MIME type, which says more than
+            // "File"; kinds that are not regular files keep their own names.
             text: row.kindId === "directory" ? qsTr("Folder")
                 : row.kindId === "symlink" ? qsTr("Link")
                 : row.kindId === "special" ? qsTr("Special file")
                 : row.kindId === "unknown" ? qsTr("Unknown")
+                : row.mime.length ? row.mime
                 : qsTr("File")
             color: Theme.mOnSurfaceVariant
             Layout.preferredWidth: row.controller.icons ? 0 : 90

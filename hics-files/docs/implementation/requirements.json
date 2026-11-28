@@ -3798,9 +3798,13 @@
    "source": "docs/spec/08-metadata.md",
    "line": 138,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[9c1d66e] mime::MimeCache parses the shared mime.cache (absolute big-endian offsets, reverse-suffix tree, glob list with weights) in the XDG search order and answers by name with no syscall; the row carries `mime` and the type column shows it."
+   ],
+   "verification_evidence": [
+    "[9c1d66e] mime::tests::the_system_cache_identifies_common_suffixes requires all five of png, tar.gz, txt, html and jpeg to resolve against the installed database; the test fails when the leaf read is inverted."
+   ]
   },
   {
    "id": "REQ-META-026",

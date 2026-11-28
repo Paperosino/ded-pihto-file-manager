@@ -24,6 +24,9 @@ mod qobject {
         /// The name as a hex byte dump when it is not valid UTF-8 (REQ-META-001), else
         /// empty. Shown in the tooltip so the exact bytes are never lost to the display.
         name_hex: String,
+        /// MIME type by file name from `mime.cache` (REQ-META-025), empty when the
+        /// database knows nothing about it or is unavailable.
+        mime: String,
         /// Bytes actually allocated on disk; -1 when the backend did not report it.
         ///
         /// Distinct from `size` for a sparse file, which can hold terabytes logically and
@@ -2373,6 +2376,8 @@ fn make_row(uri: &Uri, entry: &DirEntry) -> Result<qobject::UiRow, hics_fm_core:
         name_hex: hics_fm_core::malformed_name(entry.name.as_bytes())
             .map(|malformed| malformed.hex)
             .unwrap_or_default(),
+        // REQ-META-025: the type comes from the shared database by name, with no syscall.
+        mime: hics_fm_core::mime_by_name(&display).unwrap_or_default(),
         // REQ-META-002: the type column names symlinks and special files as what they
         // are, rather than folding them into "File".
         kind_id: match entry.kind {
