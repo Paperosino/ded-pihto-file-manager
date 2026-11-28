@@ -73,6 +73,11 @@ private:
     bool m_malformedChecked = false;
     bool m_escapeChecked = false;
     bool m_modalFocusDone = false;
+    bool m_viewKeepDone = false;
+    int m_viewKeepStage = 0;
+    int m_viewKeepSelected = 0;
+    int m_viewKeepCursor = 0;
+    int m_viewKeepCount = 0;
     int m_modalFocusStage = 0;
     bool m_focusChecked = false;
     int m_focusRowStage = 0;

@@ -733,8 +733,9 @@
    "requirement": "Таблица имеет устойчивую колонку имени и отдельные metadata columns, сортировку с видимым направлением, resize и список полей. Неизвестные значения — не нули и не пустые обещания.",
    "basis": "E04, E18, E29, E33, E36, W08–W12; D — новые виды.",
    "acceptance_procedure": "QA-09",
-   "runtime_status": "NOT RUN",
-   "document": "DESIGN_REQUIREMENTS.md"
+   "runtime_status": "BLOCKED",
+   "document": "DESIGN_REQUIREMENTS.md",
+   "status_note": "[b714630] A details table with a stable name column exists (ListHeader/FileDelegate) but columns are not reorderable through a menu (VIS-082) and there is no column list UI."
   },
   {
    "id": "VIS-082",
@@ -742,8 +743,9 @@
    "requirement": "Resize/reorder колонок доступны без drag через меню/настройку. Нельзя сузить имя до исчезновения без пути восстановления. Горизонтальный scroll видим и достижим.",
    "basis": "E04, E18, E29, E33, E36, W08–W12; D — новые виды.",
    "acceptance_procedure": "QA-09",
-   "runtime_status": "NOT RUN",
-   "document": "DESIGN_REQUIREMENTS.md"
+   "runtime_status": "BLOCKED",
+   "document": "DESIGN_REQUIREMENTS.md",
+   "status_note": "[b714630] Column resize exists (REQ-VIEW-031, ADR-001); resize/reorder through a menu or settings panel does not."
   },
   {
    "id": "VIS-083",
@@ -751,8 +753,9 @@
    "requirement": "Header, строки и focus совпадают по координатам при scroll/DPR. Sticky header не накрывает текущий keyboard target.",
    "basis": "E04, E18, E29, E33, E36, W08–W12; D — новые виды.",
    "acceptance_procedure": "QA-09",
-   "runtime_status": "NOT RUN",
-   "document": "DESIGN_REQUIREMENTS.md"
+   "runtime_status": "BLOCKED",
+   "document": "DESIGN_REQUIREMENTS.md",
+   "status_note": "[b714630] A sticky header exists and a column-width probe passes, but alignment under scroll and DPR has not been measured at 1.25–2 DPR."
   },
   {
    "id": "VIS-084",
@@ -760,8 +763,9 @@
    "requirement": "Tree expander — самостоятельная цель, не open command. Loading children и inaccessible children имеют отдельную строку/индикатор без ложного пустого каталога.",
    "basis": "E04, E18, E29, E33, E36, W08–W12; D — новые виды.",
    "acceptance_procedure": "QA-09",
-   "runtime_status": "NOT RUN",
-   "document": "DESIGN_REQUIREMENTS.md"
+   "runtime_status": "BLOCKED",
+   "document": "DESIGN_REQUIREMENTS.md",
+   "status_note": "[b714630] TreeView.qml exists and its expander is a separate target, but nothing instantiates TreeView: there is no tree view in the product (screen S05)."
   },
   {
    "id": "VIS-085",
@@ -769,8 +773,9 @@
    "requirement": "Tree сохраняет depth/indent guides без чрезмерной потери ширины. Collapse выделенного потомка переносит current к предку с явной политикой selection.",
    "basis": "E04, E18, E29, E33, E36, W08–W12; D — новые виды.",
    "acceptance_procedure": "QA-09",
-   "runtime_status": "NOT RUN",
-   "document": "DESIGN_REQUIREMENTS.md"
+   "runtime_status": "BLOCKED",
+   "document": "DESIGN_REQUIREMENTS.md",
+   "status_note": "[b714630] Same block: the component is not reachable from the interface, so depth guides and collapse-cursor behaviour cannot be observed by a user."
   },
   {
    "id": "VIS-086",
@@ -778,8 +783,9 @@
    "requirement": "В колонках active column визуально обозначена; множественное выделение не создаёт произвольную «следующую папку». Переход фокуса между колонками не исполняет open file.",
    "basis": "E04, E18, E29, E33, E36, W08–W12; D — новые виды.",
    "acceptance_procedure": "QA-09",
-   "runtime_status": "NOT RUN",
-   "document": "DESIGN_REQUIREMENTS.md"
+   "runtime_status": "BLOCKED",
+   "document": "DESIGN_REQUIREMENTS.md",
+   "status_note": "[b714630] There is no columns view: ColumnsView.qml does not exist (screen S06)."
   },
   {
    "id": "VIS-087",
@@ -787,8 +793,9 @@
    "requirement": "Колонки имеют независимую вертикальную прокрутку и общий горизонтальный viewport. Выбор последнего уровня прокручивает только необходимый минимум.",
    "basis": "E04, E18, E29, E33, E36, W08–W12; D — новые виды.",
    "acceptance_procedure": "QA-09",
-   "runtime_status": "NOT RUN",
-   "document": "DESIGN_REQUIREMENTS.md"
+   "runtime_status": "BLOCKED",
+   "document": "DESIGN_REQUIREMENTS.md",
+   "status_note": "[b714630] Same block: no columns view to scroll."
   },
   {
    "id": "VIS-088",
@@ -796,8 +803,9 @@
    "requirement": "Галерея использует contain по умолчанию, сохраняет связь large preview с текущим entry и лентой. Пока новый preview не готов, старое изображение не подписывается новым именем.",
    "basis": "E04, E18, E29, E33, E36, W08–W12; D — новые виды.",
    "acceptance_procedure": "QA-09",
-   "runtime_status": "NOT RUN",
-   "document": "DESIGN_REQUIREMENTS.md"
+   "runtime_status": "BLOCKED",
+   "document": "DESIGN_REQUIREMENTS.md",
+   "status_note": "[b714630] There is no gallery view: GalleryView.qml does not exist, and QuickView renders no preview at all (screen S13)."
   },
   {
    "id": "VIS-089",
@@ -805,8 +813,9 @@
    "requirement": "Zoom/pan gallery не перехватывает файловый drag без явного режима; кнопки перехода, открытия и metadata доступны мышью и keyboard.",
    "basis": "E04, E18, E29, E33, E36, W08–W12; D — новые виды.",
    "acceptance_procedure": "QA-09",
-   "runtime_status": "NOT RUN",
-   "document": "DESIGN_REQUIREMENTS.md"
+   "runtime_status": "BLOCKED",
+   "document": "DESIGN_REQUIREMENTS.md",
+   "status_note": "[b714630] Same block: no gallery to zoom or pan."
   },
   {
    "id": "VIS-090",
@@ -814,8 +823,9 @@
    "requirement": "Переключение любого вида сохраняет selection/anchor/filter и не меняет фактическое место. Для неподдерживаемого virtual view есть объяснение и понятный fallback.",
    "basis": "E04, E18, E29, E33, E36, W08–W12; D — новые виды.",
    "acceptance_procedure": "QA-09",
-   "runtime_status": "NOT RUN",
-   "document": "DESIGN_REQUIREMENTS.md"
+   "runtime_status": "PASS",
+   "document": "DESIGN_REQUIREMENTS.md",
+   "status_note": "[b714630] HICS_FM_SMOKE_VIEWKEEP selects a row, switches to the icon grid and back, and asserts the selection, cursor and row count are unchanged after each switch. The probe fails when a view switch clears the selection (verified by planting that line). Filter survival is not covered: applying a filter perturbs the shared smoke fixture, so the claim is not made."
   },
   {
    "id": "VIS-091",

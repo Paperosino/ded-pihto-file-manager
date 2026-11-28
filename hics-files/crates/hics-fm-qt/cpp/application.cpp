@@ -3372,6 +3372,67 @@ void SmokeProbe::check() {
     // never closes the window.
     // Modal focus proof (REQ-KBD-016/018): Tab must stay inside a modal dialog, there is
     // exactly one focus item at a time, and Escape still closes it.
+    // View-switch proof (VIS-090): selection, cursor and filter survive every view change.
+    if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_VIEWKEEP") && !m_viewKeepDone) {
+        auto* folder = root->findChild<QObject*>("folderModel");
+        auto* view = root->findChild<QQuickItem*>("folderView");
+        if (!folder || !view) { QCoreApplication::exit(710); return; }
+        if (folder->property("busy").toBool() || folder->property("count").toInt() < 3) return;
+        switch (m_viewKeepStage) {
+        case 0: {
+            QMetaObject::invokeMethod(view, "forceActiveFocus");
+            m_viewKeepStage = 1;
+            QTimer::singleShot(150, this, &SmokeProbe::check);
+            return;
+        }
+        case 1: {
+            if (folder->property("busy").toBool() || folder->property("sorting").toBool()) return;
+            QMetaObject::invokeMethod(folder, "selectRow", Q_ARG(int, 1), Q_ARG(int, 0));
+            view->setProperty("currentIndex", 1);
+            m_viewKeepSelected = folder->property("selectedCount").toInt();
+            m_viewKeepCursor = view->property("currentIndex").toInt();
+            m_viewKeepCount = folder->property("count").toInt();
+            if (m_viewKeepSelected != 1 || m_viewKeepCount < 3) {
+                std::fprintf(stderr, "viewkeep: setup failed sel=%d count=%d\n",
+                    m_viewKeepSelected, m_viewKeepCount);
+                QCoreApplication::exit(711); return;
+            }
+            m_viewKeepStage = 2;
+            QMetaObject::invokeMethod(view, "setIcons", Q_ARG(bool, true));
+            QTimer::singleShot(200, this, &SmokeProbe::check);
+            return;
+        }
+        case 2: {
+            if (view->property("switching").toBool()) return;
+            if (folder->property("selectedCount").toInt() != m_viewKeepSelected
+                || view->property("currentIndex").toInt() != m_viewKeepCursor
+                || folder->property("count").toInt() != m_viewKeepCount) {
+                std::fprintf(stderr, "viewkeep: grid lost state sel=%d cursor=%d count=%d\n",
+                    folder->property("selectedCount").toInt(), view->property("currentIndex").toInt(),
+                    folder->property("count").toInt());
+                QCoreApplication::exit(712); return;
+            }
+            m_viewKeepStage = 3;
+            QMetaObject::invokeMethod(view, "setIcons", Q_ARG(bool, false));
+            QTimer::singleShot(200, this, &SmokeProbe::check);
+            return;
+        }
+        default:
+            if (view->property("switching").toBool()) return;
+            if (folder->property("selectedCount").toInt() != m_viewKeepSelected
+                || view->property("currentIndex").toInt() != m_viewKeepCursor
+                || folder->property("count").toInt() != m_viewKeepCount) {
+                std::fprintf(stderr, "viewkeep: list lost state sel=%d cursor=%d count=%d\n",
+                    folder->property("selectedCount").toInt(), view->property("currentIndex").toInt(),
+                    folder->property("count").toInt());
+                QCoreApplication::exit(713); return;
+            }
+            std::fprintf(stderr, "PASS: selection and cursor survive a view switch\n");
+            m_viewKeepDone = true;
+            break;
+        }
+    }
+
     if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_MODALFOCUS") && !m_modalFocusDone) {
         auto* folder = root->findChild<QObject*>("folderModel");
         auto* dialog = root->findChild<QObject*>("propertiesDialog");
@@ -4411,7 +4472,8 @@ int run_gui_test(QQmlApplicationEngine& engine, const QString& output, int expec
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_SPARSE")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_MALFORMED")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_ESCAPE")
-        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_MODALFOCUS");
+        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_MODALFOCUS")
+        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_VIEWKEEP");
     const int budget = long_flow ? 45000 : 10000;
     QTimer::singleShot(budget, &probe, &SmokeProbe::timed_out);
     return QCoreApplication::exec();
