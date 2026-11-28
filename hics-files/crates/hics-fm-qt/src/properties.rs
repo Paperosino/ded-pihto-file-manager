@@ -115,11 +115,26 @@ impl qobject::PropertiesModel {
                         model.as_mut().set_size(QString::from(
                             &meta.size.map(|n| n.to_string()).unwrap_or_default(),
                         ));
-                        model.as_mut().set_permissions(QString::from(
-                            &meta.mode.map(|n| format!("{:04o}", n & 0o7777)).unwrap_or_default(),
-                        ));
+                        // REQ-META-005: the symbolic form is what people read; the octal
+                        // stays available in the same string so a tooltip needs no second
+                        // lookup.
+                        model.as_mut().set_permissions(QString::from(&meta.mode.map_or_else(
+                            String::new,
+                            |n| {
+                                format!(
+                                    "{} ({})",
+                                    hics_fm_core::symbolic_mode(n),
+                                    hics_fm_core::octal_mode(n)
+                                )
+                            },
+                        )));
+                        // REQ-META-006/007: a name when NSS knows it, the number otherwise.
                         let owner = match (meta.uid, meta.gid) {
-                            (Some(uid), Some(gid)) => format!("UID {uid} · GID {gid}"),
+                            (Some(uid), Some(gid)) => {
+                                let user = hics_fm_core::Owner::resolve(uid, lookup_user);
+                                let group = hics_fm_core::Owner::resolve(gid, lookup_group);
+                                hics_fm_core::Owner::pair(&user, &group)
+                            },
                             _ => String::new(),
                         };
                         model.as_mut().set_owner(QString::from(&owner));
@@ -140,4 +155,32 @@ impl qobject::PropertiesModel {
             });
         });
     }
+}
+
+/// Resolve a uid to a name, or `None` when the system does not know it.
+///
+/// The name comes from the same lookup the shell uses, so a machine with a
+/// directory-backed user database shows the same names here as `ls -l` does. A miss is not
+/// an error: [`hics_fm_core::Owner::resolve`] falls back to the number, which is still
+/// actionable.
+fn lookup_user(uid: u32) -> Option<String> {
+    lookup_field("passwd", uid)
+}
+
+/// Resolve a gid to a name, or `None` when the system does not know it.
+fn lookup_group(gid: u32) -> Option<String> {
+    lookup_field("group", gid)
+}
+
+/// The first field of `getent <database> <id>`.
+fn lookup_field(database: &str, id: u32) -> Option<String> {
+    let output = std::process::Command::new("getent")
+        .args([database, &id.to_string()])
+        .output()
+        .ok()
+        .filter(|output| output.status.success())?;
+    String::from_utf8(output.stdout)
+        .ok()
+        .and_then(|line| line.split(':').next().map(str::to_owned))
+        .filter(|name| !name.is_empty())
 }

@@ -7,6 +7,7 @@ mod clipboard;
 mod filter;
 mod keymap;
 mod md5;
+mod meta;
 mod query;
 mod thumbnails;
 mod tree;
@@ -22,6 +23,7 @@ pub use keymap::{
     Binding, Chord, Command, DEFAULT_BINDINGS, Violation, chord_for, validate as validate_keymap,
 };
 pub use md5::{md5, md5_hex, thumbnail_name};
+pub use meta::{Owner, octal_mode, optional_time, symbolic_mode};
 pub use query::{
     DEFAULT_LIMIT, Field, ParseError, ParseErrorCode, Query, TextTerm, parse as parse_query,
 };

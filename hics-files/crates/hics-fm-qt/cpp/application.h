@@ -134,6 +134,7 @@ private:
     int m_projectionResets = 0;
     bool m_selectionChecked = false;
     int m_propertiesStage = 0;
+    bool m_propertiesMetaChecked = false;
     bool m_propertiesWheelDone = false;
     bool m_inputReady = false;
     int m_clipboardStage = 0;

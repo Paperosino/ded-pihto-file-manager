@@ -3572,27 +3572,39 @@
    "source": "docs/spec/08-metadata.md",
    "line": 118,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[997d739] meta::symbolic_mode renders the nine-character form including the s/S and t/T special bits; octal_mode gives the four-digit octal; the properties dialog shows both."
+   ],
+   "verification_evidence": [
+    "[997d739] meta::tests::plain_permissions_render_as_three_triples, special_bits_are_visible and a_special_bit_without_execute_is_upper_case; real_file_tests checks modes read back from files on disk; the properties probe prints rw-r--r-- (0644)"
+   ]
   },
   {
    "id": "REQ-META-006",
    "source": "docs/spec/08-metadata.md",
    "line": 119,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[997d739] Owner::resolve falls back to the number when the lookup fails; properties.rs resolves a uid through getent passwd."
+   ],
+   "verification_evidence": [
+    "[997d739] meta::tests::an_unresolvable_owner_falls_back_to_the_number; the properties probe shows paperos, not a bare id"
+   ]
   },
   {
    "id": "REQ-META-007",
    "source": "docs/spec/08-metadata.md",
    "line": 120,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[997d739] The same for gid through getent group."
+   ],
+   "verification_evidence": [
+    "[997d739] properties probe prints owner=paperos:paperos"
+   ]
   },
   {
    "id": "REQ-META-008",
@@ -3626,9 +3638,13 @@
    "source": "docs/spec/08-metadata.md",
    "line": 124,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[997d739] optional_time keeps an absent btime absent so the row is hidden rather than dashed."
+   ],
+   "verification_evidence": [
+    "[997d739] meta::tests::an_absent_time_is_absent_not_a_dash"
+   ]
   },
   {
    "id": "REQ-META-012",

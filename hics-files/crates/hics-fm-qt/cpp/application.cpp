@@ -3900,6 +3900,25 @@ void SmokeProbe::check() {
             || metadata->property("displayName").toString() != "file2.txt"
             || metadata->property("size").toString() != "11"
             || metadata->property("kind").toInt() != 2) { QCoreApplication::exit(43); return; }
+        if (m_propertiesStage == 1 && !m_propertiesMetaChecked) {
+            m_propertiesMetaChecked = true;
+            // REQ-META-005/006: a symbolic mode with its octal, and a resolved owner name
+            // rather than a bare number.
+            const auto perms = metadata->property("permissions").toString();
+            const auto owner = metadata->property("owner").toString();
+            std::fprintf(stderr, "properties: perms=%s owner=%s\n", qPrintable(perms),
+                qPrintable(owner));
+            if (!perms.contains(QStringLiteral("rw")) || !perms.contains(QLatin1Char('('))) {
+                std::fprintf(stderr, "properties probe: the mode is not symbolic (%s)\n",
+                    qPrintable(perms));
+                QCoreApplication::exit(44); return;
+            }
+            if (!owner.contains(QLatin1Char(':')) || owner.startsWith(QStringLiteral("UID"))) {
+                std::fprintf(stderr, "properties probe: the owner is not resolved (%s)\n",
+                    qPrintable(owner));
+                QCoreApplication::exit(45); return;
+            }
+        }
         if (m_propertiesStage == 2) {
             m_propertiesStage = 3;
             QMetaObject::invokeMethod(dialog, "close");
