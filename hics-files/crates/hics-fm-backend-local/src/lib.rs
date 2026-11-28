@@ -281,6 +281,10 @@ fn list_directory(
                             entry.kind = meta.kind;
                         }
                         entry.size = meta.size;
+                        // REQ-META-004: the allocated size is what a sparse file actually
+                        // occupies; the logical size alone overstates it by the size of
+                        // every hole.
+                        entry.allocated = meta.blocks.and_then(|blocks| blocks.checked_mul(512));
                         entry.modified = meta.mtime;
                         entry.local_identity = meta.local_identity;
                     },

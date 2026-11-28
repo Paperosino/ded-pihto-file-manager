@@ -3289,6 +3289,36 @@ void SmokeProbe::check() {
         default: break;
         }
     }
+    // Sparse proof (REQ-META-004): a file whose holes make it far larger than it occupies
+    // must report both numbers, and they must differ.
+    if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_SPARSE") && !m_sparseChecked) {
+        auto* model = root->findChild<QObject*>("folderModel");
+        auto* projection = qobject_cast<QAbstractItemModel*>(model);
+        if (!model || !projection) { QCoreApplication::exit(650); return; }
+        if (model->property("busy").toBool() || model->property("count").toInt() < 3) return;
+        const int sizeRole = projection->roleNames().key("size");
+        const int allocatedRole = projection->roleNames().key("allocated");
+        if (sizeRole == 0 || allocatedRole == 0) {
+            std::fprintf(stderr, "sparse probe: the allocated role is missing\n");
+            QCoreApplication::exit(651); return;
+        }
+        // The fixture's sparse file is the last row.
+        const int row = model->property("count").toInt() - 1;
+        const auto logical = projection->data(projection->index(row, 0), sizeRole).toLongLong();
+        const auto allocated = projection->data(projection->index(row, 0), allocatedRole).toLongLong();
+        std::fprintf(stderr, "sparse: logical=%lld allocated=%lld\n", logical, allocated);
+        if (logical < 1000000000LL) {
+            std::fprintf(stderr, "sparse probe: the fixture is not a sparse file\n");
+            QCoreApplication::exit(652); return;
+        }
+        if (allocated < 0 || allocated > logical / 10) {
+            std::fprintf(stderr, "sparse probe: the allocated size was not reported (%lld)\n",
+                allocated);
+            QCoreApplication::exit(653); return;
+        }
+        std::fprintf(stderr, "PASS: a sparse file reports its size and its disk usage\n");
+        m_sparseChecked = true;
+    }
     if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEWS") == 1 && m_viewStage < 4) {
         auto* view = root->findChild<QObject*>("folderView");
         auto* projection = qobject_cast<QAbstractItemModel*>(model);
@@ -4070,7 +4100,8 @@ int run_gui_test(QQmlApplicationEngine& engine, const QString& output, int expec
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_GLOBALVIEW")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_KEYS")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_CAPTION")
-        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_SPLIT");
+        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_SPLIT")
+        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_SPARSE");
     const int budget = long_flow ? 45000 : 10000;
     QTimer::singleShot(budget, &probe, &SmokeProbe::timed_out);
     return QCoreApplication::exec();

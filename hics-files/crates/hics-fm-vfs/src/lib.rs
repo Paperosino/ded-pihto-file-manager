@@ -192,6 +192,11 @@ pub struct DirEntry {
     pub kind: EntryKind,
     /// Logical byte size, absent when not queried or unavailable.
     pub size: Option<u64>,
+    /// Bytes actually allocated, when the backend reports them.
+    ///
+    /// Distinct from `size` for a sparse file: a hole is logical but not allocated
+    /// (REQ-META-004).
+    pub allocated: Option<u64>,
     /// Modification time, preserving nanoseconds when available.
     pub modified: Option<Timestamp>,
     /// Local identity when requested and reported by the backend.
@@ -202,7 +207,7 @@ impl DirEntry {
     /// Construct an entry with lazily unknown metadata.
     #[must_use]
     pub fn new(id: EntryId, name: EntryName, kind: EntryKind) -> Self {
-        Self { id, name, kind, size: None, modified: None, local_identity: None }
+        Self { id, name, kind, size: None, allocated: None, modified: None, local_identity: None }
     }
 }
 

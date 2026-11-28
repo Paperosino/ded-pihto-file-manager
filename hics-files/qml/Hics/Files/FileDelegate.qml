@@ -62,6 +62,21 @@ Rectangle {
             color: Theme.mOnSurfaceVariant
             LayoutMirroring.enabled: false
             textFormat: Text.PlainText
+            HoverHandler { id: sizeHover }
+            // REQ-META-004: a sparse file holds far more than it occupies. The exact bytes
+            // are always in the tooltip (§13.1 rule 4), and the allocated size appears when
+            // the two numbers differ, so a copy is never mistaken for its size on disk.
+            ToolTip.visible: sizeHover.hovered && row.size >= 0
+            ToolTip.delay: 600
+            ToolTip.text: {
+                if (row.size < 0) return ""
+                const exact = Format.exactBytes(Number(row.size))
+                if (row.allocated >= 0 && row.allocated !== row.size) {
+                    return qsTr("%1 · on disk: %2").arg(exact)
+                        .arg(Format.dataSize(Number(row.allocated)))
+                }
+                return exact
+            }
         }
         // REQ-I18N-014: dates follow the current locale through the same helper the
         // properties dialog uses.

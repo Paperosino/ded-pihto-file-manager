@@ -3563,9 +3563,13 @@
    "source": "docs/spec/08-metadata.md",
    "line": 117,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[2eaea00] DirEntry carries allocated (blocks x 512) from statx; the row exposes it as a role and the size tooltip shows the on-disk figure whenever it differs from the logical size."
+   ],
+   "verification_evidence": [
+    "[2eaea00] HICS_FM_SMOKE_SPARSE on a 1 GiB hole: logical=1073741824, allocated=0; size_format tests include a real sparse file and an ordinary one"
+   ]
   },
   {
    "id": "REQ-META-005",
@@ -4577,9 +4581,13 @@
    "source": "docs/spec/08-metadata.md",
    "line": 1581,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[2eaea00] The size tooltip always shows exact bytes via Format.exactBytes, in every unit mode."
+   ],
+   "verification_evidence": [
+    "[2eaea00] qml/Hics/Files/FileDelegate.qml ToolTip.text; exactBytes is already covered by the format helper"
+   ]
   },
   {
    "id": "REQ-META-111",

@@ -40,6 +40,11 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
     home.mkdir()
     (home / "file2.txt").write_text("second file")
     (home / "file10.txt").write_text("#!/bin/sh\n")
+    # REQ-META-004: the sparse probe needs a file whose holes make it far bigger than it
+    # occupies. `truncate` creates one without writing a gigabyte of zeros.
+    if os.environ.get("HICS_FM_SMOKE_SPARSE") == "1":
+        with open(home / "sparse.img", "wb") as handle:
+            handle.truncate(1024 * 1024 * 1024)
     blob_probe = os.environ.get("HICS_FM_SMOKE_BLOB") == "1"
     trash_probe = os.environ.get("HICS_FM_SMOKE_TRASH") == "1"
     move_probe = os.environ.get("HICS_FM_SMOKE_MOVE") == "1"
@@ -142,6 +147,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         HICS_FM_EXPECTED_ROWS=(
             "103" if report_pages_probe else "123" if refresh_probe
             # The hardlink fixture adds `destination` to the usual three entries.
+            else "4" if os.environ.get("HICS_FM_SMOKE_SPARSE") == "1"
             else "5" if raw_clipboard else "4" if hardlink_move else "3"
         ),
         HICS_FM_TEST_MOVE_TARGET=(

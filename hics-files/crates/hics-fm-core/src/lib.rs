@@ -9,6 +9,7 @@ mod keymap;
 mod md5;
 mod meta;
 mod query;
+mod size_format;
 mod thumbnails;
 mod tree;
 pub use bidi::{
@@ -27,6 +28,7 @@ pub use meta::{Owner, octal_mode, optional_time, symbolic_mode};
 pub use query::{
     DEFAULT_LIMIT, Field, ParseError, ParseErrorCode, Query, TextTerm, parse as parse_query,
 };
+pub use size_format::{DiskUsage, SizeFormat, SizeUnit};
 pub use thumbnails::{
     CacheError, FailPolicy, IncidentLog, SizeClass, Skip, ThumbnailCache, ThumbnailMeta,
     WriteOutcome, is_stale, parse_metadata, should_write,

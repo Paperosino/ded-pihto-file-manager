@@ -18,6 +18,11 @@ mod qobject {
         size: i64,
         /// Modification time in seconds since the epoch; 0 when unknown.
         modified: i64,
+        /// Bytes actually allocated on disk; -1 when the backend did not report it.
+        ///
+        /// Distinct from `size` for a sparse file, which can hold terabytes logically and
+        /// megabytes on disk (REQ-META-004).
+        allocated: i64,
     }
     struct RowInsertion {
         row: i32,
@@ -2359,6 +2364,12 @@ fn make_row(uri: &Uri, entry: &DirEntry) -> Result<qobject::UiRow, hics_fm_core:
             _ => -1,
         },
         modified: entry.modified.map_or(0, |time| time.sec),
+        // REQ-META-004: how much the file really occupies, which differs from its logical
+        // size for a sparse file. -1 means the backend did not report it.
+        allocated: match (entry.allocated, entry.kind) {
+            (Some(bytes), EntryKind::File) => i64::try_from(bytes).unwrap_or(-1),
+            _ => -1,
+        },
     })
 }
 
