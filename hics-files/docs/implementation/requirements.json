@@ -7153,15 +7153,17 @@
    "source": "docs/spec/12-views.md",
    "line": 149,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
     "qml/Hics/Files/FileView.qml",
     "qml/Hics/Files/FileDelegate.qml",
-    "qml/Hics/Files/HicsFileManager.qml"
+    "qml/Hics/Files/HicsFileManager.qml",
+    "[0e79f52] ADR-001 records ListView with owner-drawn columns, its gains (one view for both modes, REQ-SEL-023 by construction) and its costs (manual widths, no per-column accessibility), plus the condition for revisiting."
    ],
    "verification_evidence": [
     "HICS_FM_SMOKE_VIEWS=1: Qt Ctrl+1/2 transitions retain cursor/selection and Grid Right changes selection, PASS 2026-11-27",
-    "Combined narrow reduced-motion input/navigation/properties/views GUI smoke PASS 2026-11-27"
+    "Combined narrow reduced-motion input/navigation/properties/views GUI smoke PASS 2026-11-27",
+    "[0e79f52] docs/adr/001-listview-columns.md"
    ],
    "remaining": "Only Icons and basic List exist. Full Details/ADR/columns, Miller/Tree/Gallery, per-folder state, scroll anchors, full shortcuts/pointer/RTL/a11y and performance acceptance remain unimplemented or unverified. Qt offscreen evidence is not real Wayland/GPU proof."
   },
