@@ -866,7 +866,9 @@ void SmokeProbe::check() {
         if(m_refreshStage==22) {if(watchProbe && m_watchApplied<m_watchExpected) return;frame(23);return;}
         if(m_refreshStage==23) {
             auto* field=root->findChild<QQuickItem*>("newFolderName");
-            if(!field || field->property("text").toString()!="draft-in-progress.txt" || !field->hasActiveFocus() || !view->property("newFolderEditing").toBool() || m_refreshResets) {QCoreApplication::exit(326);return;}
+            if(!field || field->property("text").toString()!="draft-in-progress.txt" || !field->hasActiveFocus() || !view->property("newFolderEditing").toBool() || m_refreshResets) {
+                QCoreApplication::exit(326);return;
+            }
             QFile temp(QDir::homePath()+"/replacement.tmp");
             if(!temp.open(QIODevice::WriteOnly|QIODevice::NewOnly) || temp.write("replacement")!=11) {QCoreApplication::exit(328);return;}temp.close();
             if(!QFile::rename(QDir::homePath()+"/item-0060.txt",QDir::homePath()+"/old.saved") || !QFile::rename(QDir::homePath()+"/replacement.tmp",QDir::homePath()+"/item-0060.txt") || !QFile::remove(QDir::homePath()+"/old.saved")) {QCoreApplication::exit(329);return;}
