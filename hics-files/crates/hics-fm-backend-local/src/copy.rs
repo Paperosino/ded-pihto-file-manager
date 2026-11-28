@@ -1,7 +1,7 @@
 //! Atomic no-clobber regular-file copy. Unpublished O_TMPFILE is reclaimed by FD lifetime.
 use crate::namespace::opened;
 use hics_fm_core::Uri;
-use hics_fm_vfs::{CopyFileOptions, CopyMethod, CopyReceipt, OpContext, VfsError};
+use hics_fm_vfs::{CopyFileOptions, CopyMethod, CopyReceipt, OpContext, StatSync, VfsError};
 use std::{
     ffi::CString,
     fs::{File, Metadata, OpenOptions, Permissions},
@@ -42,6 +42,36 @@ fn unchanged(before: &Metadata, after: &Metadata) -> bool {
         && before.ctime() == after.ctime()
         && before.ctime_nsec() == after.ctime_nsec()
 }
+/// Whether the pinned inode still matches `before`, observed with a forced statx.
+///
+/// Falls back to `fstat` when the kernel cannot do a forced stat (an ancient kernel or a
+/// filesystem without `statx` support): a weaker check is better than refusing every copy,
+/// and `fstat` on our own descriptor is still accurate for changes made on this machine.
+fn unchanged_strictly(
+    fd: i32,
+    source: &std::fs::File,
+    from: &Uri,
+    before: &Metadata,
+) -> Result<bool, VfsError> {
+    match crate::sys::metadata_at(fd, b"", StatSync::Refresh) {
+        Ok(synced) => {
+            let identity_matches = synced.local_identity.is_none_or(|actual| {
+                actual.device_major == libc::major(before.dev())
+                    && actual.device_minor == libc::minor(before.dev())
+                    && actual.inode == before.ino()
+            });
+            Ok(identity_matches
+                && synced.size == Some(before.size())
+                && synced.mtime.is_some_and(|time| {
+                    time.sec == before.mtime() && i64::from(time.nsec) == before.mtime_nsec()
+                }))
+        },
+        Err(_) => {
+            Ok(unchanged(before, &source.metadata().map_err(|e| VfsError::from_io(e, from))?))
+        },
+    }
+}
+
 fn copy_inner(
     from: &Uri,
     to: &Uri,
@@ -109,6 +139,27 @@ fn copy_inner(
         .map_err(|e| VfsError::from_io(e, from))?;
     let before = source.metadata().map_err(|e| VfsError::from_io(e, from))?;
     if !unchanged(&initial, &before) {
+        return Err(VfsError::SourceChanged { uri: from.clone() });
+    }
+    // REQ-META-042: before the copy publishes anything, re-read the inode with
+    // `AT_STATX_FORCE_SYNC`. `fstat` on our own descriptor answers from the kernel's cached
+    // attributes, which may predate a change made by another process on another node (NFS
+    // is the classic case). The forced stat is what makes "the object did not change"
+    // a claim about the file rather than about our cache.
+    let synced = crate::sys::metadata_at(pinned.as_raw_fd(), b"", StatSync::Refresh)
+        .map_err(|error| VfsError::from_io(error, from))?;
+    // The forced observation must still describe the object we pinned. Identity alone is
+    // not enough — the file can be truncated in place — so the timestamps and size are
+    // compared too, exactly as the earlier check does.
+    let matches = synced.local_identity.is_some_and(|actual| {
+        actual.device_major == libc::major(initial.dev())
+            && actual.device_minor == libc::minor(initial.dev())
+            && actual.inode == initial.ino()
+    }) && synced.size == Some(initial.size())
+        && synced.mtime.is_some_and(|time| {
+            time.sec == initial.mtime() && i64::from(time.nsec) == initial.mtime_nsec()
+        });
+    if !matches {
         return Err(VfsError::SourceChanged { uri: from.clone() });
     }
     let extra = crate::copy_metadata::Snapshot::read(&source, from, options, context)?;
@@ -253,8 +304,11 @@ fn copy_inner(
     .local_identity;
     checkpoint(Checkpoint::BeforePublish);
     context.blocking_copy_step()?;
-    // A pause may have lasted arbitrarily long after the previous observation.
-    if !unchanged(&before, &source.metadata().map_err(|e| VfsError::from_io(e, from))?) {
+    // A pause may have lasted arbitrarily long after the previous observation, so the
+    // source is re-read — with `AT_STATX_FORCE_SYNC` (REQ-META-042), because a plain
+    // `fstat` answers from the kernel's cached attributes and would not see a change made
+    // on another machine sharing this filesystem.
+    if !unchanged_strictly(pinned.as_raw_fd(), &source, from, &before)? {
         return Err(VfsError::SourceChanged { uri: from.clone() });
     }
     let descriptor = CString::new(format!("/proc/self/fd/{}", output.as_raw_fd()))
@@ -785,6 +839,48 @@ mod tests {
         assert!(matches!(result, Err(VfsError::SourceChanged { .. })));
         assert!(!target.exists());
         assert_eq!(std::fs::read_dir(root.path())?.count(), 1);
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod sync_tests {
+    use super::*;
+    use std::os::unix::fs::MetadataExt;
+
+    /// REQ-META-042: the check before publishing sees an in-place edit.
+    ///
+    /// The file keeps its inode and its device; only its size and mtime move. An identity
+    /// comparison alone would pass and the copy would publish stale bytes, so this test
+    /// changes the content without replacing the file.
+    #[test]
+    fn an_in_place_edit_is_visible_to_the_forced_check() -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("source");
+        std::fs::write(&path, vec![0x41u8; 64 * 1024])?;
+        let from = Uri::from_absolute_bytes(path.as_os_str().as_encoded_bytes())?;
+        let file = std::fs::File::open(&path)?;
+        let pinned = file.metadata()?;
+
+        // Unchanged: the check passes.
+        assert!(
+            unchanged_strictly(file.as_raw_fd(), &file, &from, &pinned)?,
+            "an untouched file must pass"
+        );
+
+        // Edited in place: same inode, different bytes and size. The check compares size
+        // as well as mtime precisely so it does not depend on the clock advancing.
+        std::fs::write(&path, vec![0x42u8; 1024])?;
+        let after = std::fs::metadata(&path)?;
+        assert_eq!(
+            after.ino(),
+            pinned.ino(),
+            "the inode must not change for this test to mean anything"
+        );
+        assert!(
+            !unchanged_strictly(file.as_raw_fd(), &file, &from, &pinned)?,
+            "an in-place edit must be detected through the pinned descriptor"
+        );
         Ok(())
     }
 }

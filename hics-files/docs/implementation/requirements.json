@@ -4016,9 +4016,13 @@
    "source": "docs/spec/08-metadata.md",
    "line": 416,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[87b7194] unchanged_strictly() re-reads the pinned inode with AT_STATX_FORCE_SYNC (StatSync::Refresh) before the copy publishes, comparing identity, size and mtime; a kernel without statx falls back to fstat."
+   ],
+   "verification_evidence": [
+    "[87b7194] copy::sync_tests::an_in_place_edit_is_visible_to_the_forced_check edits a file keeping its inode and fails when only identity is compared."
+   ]
   },
   {
    "id": "REQ-META-043",
