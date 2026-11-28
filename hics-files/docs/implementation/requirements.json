@@ -16702,11 +16702,13 @@
    "status": "partial",
    "implementation_evidence": [
     "[4a6733b] ['model.rs is 2750 lines and copy_job.rs 2387, both over the 1500-line review threshold.']",
-    "[f2ed290] model.rs was split: the cross-filesystem tree move moved to move_tree.rs and row construction with sorting to row.rs, each with a doc comment naming its responsibility. model.rs went from 2750 to 2430 lines."
+    "[f2ed290] model.rs was split: the cross-filesystem tree move moved to move_tree.rs and row construction with sorting to row.rs, each with a doc comment naming its responsibility. model.rs went from 2750 to 2430 lines.",
+    "[bf5f110] copy_job.rs was split from 2387 to 1306 lines by moving its 17 tests into copy_job_tests.rs; model.rs was split earlier (2750 to 2430) into move_tree.rs and row.rs. The test count was verified unchanged at 64 for the package before and after the copy_job split."
    ],
    "verification_evidence": [
     "[4a6733b] ['Measured and reported by the audit; not yet split.']",
-    "[f2ed290] The size audit still reports model.rs at 2430 and copy_job.rs at 2387, both above the 1500-line threshold, so the requirement stays partial. 536 tests and every probe pass after the split."
+    "[f2ed290] The size audit still reports model.rs at 2430 and copy_job.rs at 2387, both above the 1500-line threshold, so the requirement stays partial. 536 tests and every probe pass after the split.",
+    "[bf5f110] The size audit reports model.rs at 2430, still above the 1500-line threshold: it needs its private FolderModelRust state reshaped before its methods can move, which is a larger change than a file move."
    ]
   },
   {
