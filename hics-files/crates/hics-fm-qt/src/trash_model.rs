@@ -7,11 +7,11 @@
 use cxx_qt::Threading;
 use cxx_qt_lib::QString;
 use hics_fm_backend_local::trash;
+use std::pin::Pin;
 use std::{
     os::unix::ffi::OsStrExt,
     path::{Path, PathBuf},
 };
-use std::pin::Pin;
 
 #[cxx_qt::bridge(namespace = "hics")]
 mod qobject {
@@ -123,7 +123,9 @@ fn find_entry(name: &str) -> Result<trash::TrashEntry, String> {
     let wanted = name.as_bytes();
     for location in trash::discover_all() {
         let Ok((entries, _)) = trash::list(&location) else { continue };
-        if let Some(entry) = entries.into_iter().find(|entry| entry.name.as_os_str().as_bytes() == wanted) {
+        if let Some(entry) =
+            entries.into_iter().find(|entry| entry.name.as_os_str().as_bytes() == wanted)
+        {
             return Ok(entry);
         }
     }

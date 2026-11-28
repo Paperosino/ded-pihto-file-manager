@@ -254,7 +254,8 @@ pub fn usable_existing_trash(root: &Path, uid: u32) -> bool {
     }
     ["files", "info"].iter().all(|child| {
         let path = root.join(child);
-        fs::symlink_metadata(&path).is_ok_and(|meta| meta.is_dir() && !meta.file_type().is_symlink())
+        fs::symlink_metadata(&path)
+            .is_ok_and(|meta| meta.is_dir() && !meta.file_type().is_symlink())
     })
 }
 

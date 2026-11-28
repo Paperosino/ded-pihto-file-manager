@@ -401,8 +401,7 @@ impl qobject::FolderModel {
             return;
         }
         let Some(target) = self.rust().rename_target.clone() else {
-            self.as_mut()
-                .set_creation_error(message(codes::FOLDER_MOVED_OUT, &[""]));
+            self.as_mut().set_creation_error(message(codes::FOLDER_MOVED_OUT, &[""]));
             return;
         };
         if self.rust().uri.as_ref() != Some(&target.parent) {
@@ -589,9 +588,7 @@ impl qobject::FolderModel {
             .and_then(|home| Uri::from_absolute_bytes(home.as_bytes()).ok())
         {
             Some(uri) => self.start_listing(uri),
-            None => self
-                .as_mut()
-                .set_error(message(codes::HOME_NOT_ABSOLUTE, &[])),
+            None => self.as_mut().set_error(message(codes::HOME_NOT_ABSOLUTE, &[])),
         }
     }
     pub fn go_up(self: Pin<&mut Self>) {
@@ -932,15 +929,24 @@ impl qobject::FolderModel {
                 // No-clobber pre-check; the backend still refuses atomically on a race.
                 let target_path = local_path_of(&target);
                 if target_path.as_ref().is_some_and(|path| path.symlink_metadata().is_ok()) {
-                    failures.push(message(codes::DESTINATION_EXISTS, &[&source.to_string()]).to_string());
+                    failures.push(
+                        message(codes::DESTINATION_EXISTS, &[&source.to_string()]).to_string(),
+                    );
                     continue;
                 }
                 let context = OpContext::new(DirGeneration(generation));
                 match backend.move_entry(&source, &target, context.child()).await {
                     // REQ-OPS-041: a directory that cannot cross a filesystem by rename is
                     // copied as a whole tree, verified, and only then removed.
-                    Err(VfsError::Unsupported { op: "move directory across filesystems", .. }) => {
-                        match move_directory_across_filesystems(&source, &target, DirGeneration(generation)).await
+                    Err(VfsError::Unsupported {
+                        op: "move directory across filesystems", ..
+                    }) => {
+                        match move_directory_across_filesystems(
+                            &source,
+                            &target,
+                            DirGeneration(generation),
+                        )
+                        .await
                         {
                             Ok(()) => done += 1,
                             Err(error) => failures.push(format!("{source}: {error}")),
@@ -1567,7 +1573,12 @@ impl qobject::FolderModel {
                             .queue(move |mut model| {
                                 if model.rust().generation == generation {
                                     let offset = model.rust().entries.len();
-                                    let serial = batch.iter().map(|entry|entry.id.0).max().unwrap_or(0).max(model.rust().entry_serial);
+                                    let serial = batch
+                                        .iter()
+                                        .map(|entry| entry.id.0)
+                                        .max()
+                                        .unwrap_or(0)
+                                        .max(model.rust().entry_serial);
                                     model.as_mut().rust_mut().entry_serial = serial;
                                     let mut projected = Vec::new();
                                     for ((index, entry), row) in batch.iter().enumerate().zip(rows)
@@ -1587,11 +1598,15 @@ impl qobject::FolderModel {
                                             projected.push(row);
                                         }
                                     }
-                                    if let Some(entries) = Arc::get_mut(&mut model.as_mut().rust_mut().entries) {
+                                    if let Some(entries) =
+                                        Arc::get_mut(&mut model.as_mut().rust_mut().entries)
+                                    {
                                         entries.extend(batch);
                                         model.as_mut().append_rows(&projected);
                                     } else {
-                                        model.as_mut().set_error(internal_state("directory_snapshot_shared"));
+                                        model
+                                            .as_mut()
+                                            .set_error(internal_state("directory_snapshot_shared"));
                                         model.as_mut().set_busy(false);
                                     }
                                 }
@@ -1608,13 +1623,26 @@ impl qobject::FolderModel {
                     let _ = qt_thread.queue(move |mut model| {
                         if model.rust().generation == generation {
                             model.as_mut().set_busy(false);
-                            if model.rust().generation != generation { return; }
-                            if let Some((_, name, _)) = model.as_mut().rust_mut().pending_created.take_if(|(_, _, after)| generation > *after) {
-                                let row = model.rust().visible.iter().position(|&index| model.rust().entries[index].name == name)
+                            if model.rust().generation != generation {
+                                return;
+                            }
+                            if let Some((_, name, _)) = model
+                                .as_mut()
+                                .rust_mut()
+                                .pending_created
+                                .take_if(|(_, _, after)| generation > *after)
+                            {
+                                let row = model
+                                    .rust()
+                                    .visible
+                                    .iter()
+                                    .position(|&index| model.rust().entries[index].name == name)
                                     .and_then(|row| i32::try_from(row).ok());
                                 if let Some(row) = row {
                                     model.as_mut().select_row(row, 0);
-                                    if model.rust().generation == generation { model.as_mut().directory_created(row); }
+                                    if model.rust().generation == generation {
+                                        model.as_mut().directory_created(row);
+                                    }
                                 }
                             }
                         }
@@ -2009,7 +2037,8 @@ async fn move_directory_across_filesystems(
         .stat(source, Follow::NoFollow, StatSync::Refresh, context.child())
         .await
         .map_err(|error| error.to_string())?;
-    let identity = observed.local_identity.ok_or_else(|| "no identity for the source".to_owned())?;
+    let identity =
+        observed.local_identity.ok_or_else(|| "no identity for the source".to_owned())?;
     let plan = hics_fm_ops::plan_tree_ref(
         &backend,
         source.clone(),
@@ -2027,8 +2056,8 @@ async fn move_directory_across_filesystems(
         .rposition(|byte| *byte == b'/')
         .filter(|at| *at > 0)
         .ok_or_else(|| "the destination names no parent".to_owned())?;
-    let target_parent = Uri::from_absolute_bytes(&target_bytes[..split])
-        .map_err(|error| error.to_string())?;
+    let target_parent =
+        Uri::from_absolute_bytes(&target_bytes[..split]).map_err(|error| error.to_string())?;
     let parent_identity = backend
         .stat(&target_parent, Follow::NoFollow, StatSync::Refresh, context.child())
         .await
@@ -2069,13 +2098,13 @@ async fn move_directory_across_filesystems(
     // Every planned step must have a kept receipt; anything less is a partial copy and the
     // source stays untouched.
     if receipts.len() != plan.steps.len() {
-        return Err("the directory copy did not complete; the source was left in place"
-            .to_owned());
+        return Err("the directory copy did not complete; the source was left in place".to_owned());
     }
     // Only now is the source removed, and it must go bottom-up: the executor copied the
     // tree but deleted nothing. `remove_dir_all` walks the tree itself and refuses to
     // follow a symlink, so a link inside the source is unlinked rather than followed.
-    let source_path = local_path_of(source).ok_or_else(|| "the source is not a local path".to_owned())?;
+    let source_path =
+        local_path_of(source).ok_or_else(|| "the source is not a local path".to_owned())?;
     // Re-check the source is still the directory that was planned: a swap after the copy
     // must not delete whatever replaced it.
     let still_directory = std::fs::symlink_metadata(&source_path)
@@ -2083,9 +2112,8 @@ async fn move_directory_across_filesystems(
     if !still_directory {
         return Err("the source changed during the copy; it was left in place".to_owned());
     }
-    std::fs::remove_dir_all(&source_path).map_err(|error| {
-        format!("the copy completed but the source could not be removed: {error}")
-    })
+    std::fs::remove_dir_all(&source_path)
+        .map_err(|error| format!("the copy completed but the source could not be removed: {error}"))
 }
 
 /// Bytes the planned tree will occupy at the destination, rounded up to whole allocation
@@ -2095,18 +2123,18 @@ async fn move_directory_across_filesystems(
 /// size rounded to the unit. `None` means the estimate is unknown — a file whose size the
 /// planner could not read — and the caller must refuse rather than guess.
 fn required_bytes(plan: &hics_fm_ops::TreePlan, allocation_unit: u64) -> Option<u128> {
-    let units = plan
-        .entries
-        .iter()
-        .map(|node| (node.entry.kind, node.entry.size))
-        .collect::<Vec<_>>();
+    let units =
+        plan.entries.iter().map(|node| (node.entry.kind, node.entry.size)).collect::<Vec<_>>();
     required_units(&units, allocation_unit)
 }
 
 /// The estimator's arithmetic, separated so it can be tested without building a plan.
 ///
 /// `entries` pairs each planned item's kind with its logical size.
-fn required_units(entries: &[(hics_fm_vfs::EntryKind, Option<u64>)], allocation_unit: u64) -> Option<u128> {
+fn required_units(
+    entries: &[(hics_fm_vfs::EntryKind, Option<u64>)],
+    allocation_unit: u64,
+) -> Option<u128> {
     if allocation_unit == 0 {
         return None;
     }

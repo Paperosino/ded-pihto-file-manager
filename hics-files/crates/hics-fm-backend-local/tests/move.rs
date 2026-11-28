@@ -258,3 +258,40 @@ async fn move_of_non_empty_directory_across_filesystems_is_refused_without_chang
     assert_eq!(fs::read(source.join("nested/deeper/c.bin"))?.len(), 4096);
     Ok(())
 }
+
+/// A single file that cannot fit is refused before a byte is copied (REQ-OPS-027).
+///
+/// Needs a destination filesystem with a known small capacity; the test creates one by
+/// checking the free space and skipping when there is room to spare.
+#[tokio::test]
+async fn move_to_a_full_filesystem_is_refused_before_copying() -> TestResult {
+    use hics_fm_vfs::VfsBackend;
+    let Ok(second) = tempfile::Builder::new().prefix("dpfm-full.").tempdir_in("/dev/shm") else {
+        return Ok(());
+    };
+    let dir = tempfile::tempdir()?;
+    let backend = LocalBackend;
+    let space = backend
+        .filesystem_space(&uri(second.path())?, context())
+        .await
+        .map_err(|error| format!("space query failed: {error}"))?;
+    // Ask for more than the filesystem reports as available, without writing it: the
+    // check must refuse on the reported number alone.
+    let too_big = u64::try_from(space.available_bytes).unwrap_or(u64::MAX);
+    let source = dir.path().join("huge.bin");
+    let file = fs::File::create(&source)?;
+    file.set_len(too_big.saturating_add(1))?;
+    drop(file);
+
+    let target = second.path().join("huge.bin");
+    let error = backend
+        .move_entry(&uri(&source)?, &uri(&target)?, context())
+        .await
+        .err()
+        .ok_or("a file larger than the free space must be refused")?;
+    let message = error.to_string();
+    assert!(message.contains("недостаточно места"), "expected the space refusal, got: {message}");
+    assert!(source.exists(), "the source must be untouched");
+    assert!(!target.exists(), "nothing may be created at the destination");
+    Ok(())
+}

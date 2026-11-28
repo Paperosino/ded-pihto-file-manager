@@ -30,7 +30,7 @@ pub const RLM: char = '\u{200f}';
 /// can hide a suffix from a human reviewer.
 const BIDI_CONTROLS: &[char] = &[
     '\u{061c}', // ARABIC LETTER MARK
-    LRM, RLM,   '\u{200b}', // ZERO WIDTH SPACE
+    LRM, RLM, '\u{200b}', // ZERO WIDTH SPACE
     '\u{200c}', // ZERO WIDTH NON-JOINER
     '\u{200d}', // ZERO WIDTH JOINER
     '\u{200e}', '\u{200f}', '\u{202a}', // LRE

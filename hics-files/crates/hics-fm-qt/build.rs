@@ -116,7 +116,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .qobject_header("cpp/blobs/blobshape.h")
         .qobject_header("cpp/blobs/blobinvertedrect.h")
         .qobject_header("cpp/blob_raster.h")
-            .qobject_header("cpp/format.h")
+        .qobject_header("cpp/format.h")
         .cc_builder(|cc| {
             for path in &icu.include_paths {
                 cc.include(path);

@@ -60,12 +60,25 @@ pub struct MoveReceipt {
 struct SourceSnapshot {
     identity: LocalIdentity,
     kind: EntryKind,
+    /// Logical size, known only for regular files; used for the free-space check.
+    size: Option<u64>,
 }
 
 /// A source directory pinned for descriptor-relative entry removal.
 struct PinnedParent {
     directory: File,
     name: CString,
+}
+
+/// The parent directory of an absolute target URI.
+fn to_parent(target: &Uri) -> Result<Uri, VfsError> {
+    let bytes = target.local_bytes();
+    let split =
+        bytes.iter().rposition(|byte| *byte == b'/').filter(|at| *at > 0).ok_or_else(|| {
+            VfsError::InvalidInput("цель не указывает родительский каталог".into())
+        })?;
+    Uri::from_absolute_bytes(&bytes[..split])
+        .map_err(|error| VfsError::InvalidInput(error.to_string()))
 }
 
 /// Whether the native error means "different filesystem", which needs the copy path.
@@ -267,7 +280,7 @@ impl LocalBackend {
         let identity = observed.local_identity.ok_or_else(|| {
             VfsError::InvalidInput(format!("идентичность источника недоступна: {from}"))
         })?;
-        Ok(SourceSnapshot { identity, kind: observed.kind })
+        Ok(SourceSnapshot { identity, kind: observed.kind, size: observed.size })
     }
 
     /// Copy → verify → remove. Only regular files and empty directories are supported;
@@ -292,6 +305,31 @@ impl LocalBackend {
                 }
             },
             _ => return Err(unsupported("move special file")),
+        }
+
+        // REQ-OPS-027: a copy into another filesystem must know it fits before the first
+        // byte is written, otherwise the object is left partial in the destination.
+        if captured.kind == EntryKind::File {
+            let Some(size) = captured.size else {
+                return Err(VfsError::InvalidInput(
+                    "размер источника недоступен; свободное место не проверено".into(),
+                ));
+            };
+            let target_parent = to_parent(to)?;
+            let space = self.filesystem_space(&target_parent, context.child()).await?;
+            if space.read_only {
+                return Err(VfsError::InvalidInput(
+                    "файловая система назначения доступна только для чтения".into(),
+                ));
+            }
+            let unit = u128::from(space.allocation_unit.max(1));
+            let required = u128::from(size).div_ceil(unit) * unit;
+            if required > space.available_bytes {
+                return Err(VfsError::InvalidInput(format!(
+                    "недостаточно места в назначении: нужно {required} байт, доступно {}",
+                    space.available_bytes
+                )));
+            }
         }
 
         let warnings = match captured.kind {
@@ -384,7 +422,9 @@ mod tests {
             link if link.is_symlink() => EntryKind::Symlink,
             _ => EntryKind::Special,
         };
-        Ok(SourceSnapshot { identity: identity(path)?, kind })
+        let size =
+            fs::symlink_metadata(path).ok().filter(|meta| meta.is_file()).map(|meta| meta.len());
+        Ok(SourceSnapshot { identity: identity(path)?, kind, size })
     }
 
     /// Focused test for the source-removal step: the copy is already committed, and only

@@ -64,12 +64,7 @@ pub fn day_of_epoch(timestamp: i64, utc_offset_seconds: i64) -> DayOfEpoch {
 /// seconds, as the caller obtains them from `QLocale`/`QDateTime`. Passing them in keeps
 /// this function pure and lets a test pin a DST transition.
 #[must_use]
-pub fn bucket(
-    then: i64,
-    now: i64,
-    offset_then: i64,
-    offset_now: i64,
-) -> Bucket {
+pub fn bucket(then: i64, now: i64, offset_then: i64, offset_now: i64) -> Bucket {
     let delta = now.saturating_sub(then);
     let day_then = day_of_epoch(then, offset_then).0;
     let day_now = day_of_epoch(now, offset_now).0;
@@ -156,9 +151,7 @@ pub fn text(
         Bucket::WeekdayAgo | Bucket::WeekdayAhead => {
             crate::model::message(code, &[&weekday.to_string()])
         },
-        Bucket::DayAndMonth | Bucket::FullDate => {
-            crate::model::message(code, &[&date.to_string()])
-        },
+        Bucket::DayAndMonth | Bucket::FullDate => crate::model::message(code, &[&date.to_string()]),
         Bucket::JustNow => crate::model::message(code, &[]),
     }
 }
@@ -178,11 +171,7 @@ mod cxx_bridge {
     extern "Rust" {
         /// Byte length of the longest prefix that keeps whole clusters (REQ-I18N-031).
         #[cxx_name = "hics_cluster_cut"]
-        fn cluster_cut_bridged(
-            text: &QString,
-            prefix_widths: &[f32],
-            available_width: f32,
-        ) -> i32;
+        fn cluster_cut_bridged(text: &QString, prefix_widths: &[f32], available_width: f32) -> i32;
         /// Render `timestamp` relative to `now` with the §4.3 thresholds.
         #[cxx_name = "hics_relative_time"]
         fn render_bridged(
@@ -238,7 +227,6 @@ pub fn cluster_cut(text: &QString, prefix_widths: &[f32], available_width: f32) 
     .try_into()
     .unwrap_or(-1)
 }
-
 
 #[cfg(test)]
 mod tests {
@@ -304,6 +292,4 @@ mod tests {
         let then = now - DAY;
         assert_eq!(bucket(then, now, 3600, 7200), Bucket::Yesterday);
     }
-
-
 }

@@ -33,10 +33,8 @@ pub fn cluster_boundaries(text: &str) -> Vec<usize> {
             | 0xE0100..=0xE01EF);
         let is_zwj = value == 0x200D;
         let is_regional = (0x1F1E6..=0x1F1FF).contains(&value);
-        let continues = is_mark
-            || is_zwj
-            || previous_was_zwj
-            || (is_regional && regional_run % 2 == 1);
+        let continues =
+            is_mark || is_zwj || previous_was_zwj || (is_regional && regional_run % 2 == 1);
         if !continues {
             boundaries.push(position);
         }
@@ -195,10 +193,7 @@ mod tests {
         // A cut between the two indicators would render a stray letter instead of a flag.
         for width in [1.0_f64, 1.5, 2.0, 3.0] {
             let cut = truncate_to_width(&text, width, by_clusters);
-            assert!(
-                cut != flag.len() / 2,
-                "width {width} split the flag at byte {cut}"
-            );
+            assert!(cut != flag.len() / 2, "width {width} split the flag at byte {cut}");
         }
     }
 
