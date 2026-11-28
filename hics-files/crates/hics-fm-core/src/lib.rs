@@ -4,6 +4,7 @@
 
 mod bidi;
 mod clipboard;
+mod entry_meta;
 mod filter;
 mod keymap;
 mod md5;
@@ -22,6 +23,7 @@ pub use clipboard::{
     ClipboardEffect, EncodedFileClipboard, FILE_CLIPBOARD_BYTES, FILE_CLIPBOARD_ITEMS,
     FileClipboard, FileClipboardError, FileClipboardOffer, parse_file_clipboard,
 };
+pub use entry_meta::{EAGER, EntryMeta, MetaHave, Timestamp as MetaTimestamp};
 pub use filter::{DirFilter, EntryClass, FilterEntry, FilterError, MatchMode};
 pub use keymap::{
     Binding, Chord, Command, DEFAULT_BINDINGS, Violation, chord_for, validate as validate_keymap,

@@ -3884,45 +3884,65 @@
    "source": "docs/spec/08-metadata.md",
    "line": 220,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[7e0f816] ['EntryMeta holds only integers and options of integers; scripts/check-test-suite.py lints meta.rs and entry_meta.rs for std::fs::Metadata, PathBuf, Path, AsRawFd and File:: above the test module.']"
+   ],
+   "verification_evidence": [
+    "[7e0f816] ['The lint passes and fails when a PathBuf field is added, proven by planting one.']"
+   ]
   },
   {
    "id": "REQ-META-032",
    "source": "docs/spec/08-metadata.md",
    "line": 221,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[7e0f816] ['MetaHave carries BTIME (asked) separately from BTIME_PRESENT (the filesystem reported one), so an absent birth time is never rendered as the epoch.']"
+   ],
+   "verification_evidence": [
+    "[7e0f816] ['entry_meta::meta_tests::an_absent_birth_time_differs_from_an_unfetched_one — fails when the getter ignores the present flag.']"
+   ]
   },
   {
    "id": "REQ-META-033",
    "source": "docs/spec/08-metadata.md",
    "line": 222,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[7e0f816] ['merge() copies only fields the later pass fetched and never clears a value already known.']"
+   ],
+   "verification_evidence": [
+    "[7e0f816] ['meta_tests::merging_does_not_reset_already_loaded_fields and an_empty_merge_changes_nothing — both fail when merge overwrites unconditionally.']"
+   ]
   },
   {
    "id": "REQ-META-034",
    "source": "docs/spec/08-metadata.md",
    "line": 223,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[7e0f816] ['consistent() checks that every value has its flag, the identity is whole, and a merge debug-asserts it.']"
+   ],
+   "verification_evidence": [
+    "[7e0f816] ['meta_tests::the_flags_stay_consistent_with_the_values']"
+   ]
   },
   {
    "id": "REQ-META-035",
    "source": "docs/spec/08-metadata.md",
    "line": 224,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[7e0f816] ['Timestamps are stored unpacked with MetaHave recording validity, keeping the structure within the byte budget.']"
+   ],
+   "verification_evidence": [
+    "[7e0f816] ['meta_tests::the_structure_fits_the_size_budget asserts size_of::<EntryMeta>() <= 192; the first version measured 200.']"
+   ]
   },
   {
    "id": "REQ-META-036",

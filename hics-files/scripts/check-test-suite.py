@@ -148,6 +148,30 @@ def check_assertion_messages() -> list[str]:
     return problems
 
 
+def check_meta_types() -> list[str]:
+    """REQ-META-031: the metadata types must not own a handle, a path or a `Metadata`.
+
+    A `PathBuf` here would be a second source of truth beside the URI; a descriptor or
+    `std::fs::Metadata` would keep a file open behind a value the interface copies freely.
+    """
+    problems: list[str] = []
+    for name in ("meta.rs", "entry_meta.rs"):
+        path = CRATES / "hics-fm-core" / "src" / name
+        if not path.is_file():
+            continue
+        # Only the type definitions matter; test code below `#[cfg(test)]` builds fixtures
+        # and legitimately opens files.
+        body = path.read_text(encoding="utf-8").split("#[cfg(test)]")[0]
+        for number, line in enumerate(body.splitlines(), 1):
+            if line.strip().startswith("//"):
+                continue
+            for forbidden in ("std::fs::Metadata", "PathBuf", "std::path::Path", "AsRawFd", "File::"):
+                # `crate::EntryType` and the doc comments are fine; only real uses count.
+                if forbidden in line and "`" not in line:
+                    problems.append(f"{path.relative_to(ROOT)}:{number}: {forbidden}")
+    return problems
+
+
 def check_fixtures_generated() -> list[str]:
     """REQ-TEST-007: no test fixture larger than 64 KiB stored in the repository."""
     problems: list[str] = []
@@ -215,6 +239,7 @@ def main() -> int:
         ("REQ-TEST-007 generated fixtures", check_fixtures_generated),
         ("REQ-TEST-009 skips are counted", check_skip_reporting),
         ("REQ-TEST-006 assertion messages", check_assertion_messages),
+        ("REQ-META-031 no owned handles in metadata", check_meta_types),
     ]
     failed = False
     for name, check in checks:
