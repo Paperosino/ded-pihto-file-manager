@@ -62,13 +62,52 @@ Rectangle {
             Layout.alignment: Qt.AlignHCenter
             Layout.fillHeight: true
         }
+        // REQ-VIEW-021: an icon caption keeps the extension visible, cut at grapheme
+        // clusters using the real font's advance widths. `elide` stays as a fallback for
+        // the brief moment before the measurement settles.
         Label {
-            text: row.name
+            id: captionLabel
+            objectName: "fileNameCaption"
+            // The elided text is computed against the *available* width, which the layout
+            // fixes, so the label's own text never feeds back into the measurement.
+            text: caption.elided.length ? caption.elided : row.name
             textFormat: Text.PlainText
             color: Theme.mOnSurface
             elide: Text.ElideMiddle
             horizontalAlignment: Text.AlignHCenter
             Layout.fillWidth: true
+            TextMetrics {
+                id: captionMeasure
+                font: captionLabel.font
+            }
+            QtObject {
+                id: caption
+                // Widths for 0..n clusters of the stem, measured once per name change.
+                property var widths: []
+                property string elided: ""
+                readonly property string stem: {
+                    const name = row.name
+                    const dot = name.lastIndexOf(".")
+                    return dot > 0 ? name.substring(0, dot) : name
+                }
+                onStemChanged: {
+                    const measured = []
+                    for (let index = 0; index <= stem.length; ++index) {
+                        captionMeasure.text = stem.substring(0, index)
+                        measured.push(captionMeasure.advanceWidth)
+                    }
+                    widths = measured
+                }
+                function refresh() {
+                    // `Layout` fixes the width for this cell; using `captionLabel.width`
+                    // inside a binding on `text` would loop through the label's hint.
+                    if (!widths.length || row.width <= 0) return
+                    const cut = Format.elideName(row.name, widths, row.width - Theme.small * 2)
+                    // `Format.elideName` returns the whole name when nothing had to change.
+                    elided = cut === row.name ? "" : cut
+                }
+                onWidthsChanged: refresh()
+            }
         }
         Label {
             text: row.isDirectory ? qsTr("Folder") : qsTr("File")

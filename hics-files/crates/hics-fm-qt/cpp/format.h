@@ -33,6 +33,14 @@ public:
     Q_INVOKABLE QString elideToWidth(const QString& text, QVariantList prefixWidths,
                                      qreal availableWidth) const;
 
+    /// Elide a file name so its extension stays visible (REQ-VIEW-021).
+    ///
+    /// `stemWidths[i]` is the advance width of the first `i` clusters of the stem, so the
+    /// caller's font metrics decide what fits; the extension and the ellipsis are always
+    /// kept whole when they fit at all.
+    Q_INVOKABLE QString elideName(const QString& name, QVariantList stemWidths,
+                                  qreal availableWidth) const;
+
     /// Relative time for `timestamp` (Unix seconds) using the spec's §4.3 thresholds
     /// (REQ-I18N-014). `utcOffsetSeconds` is the caller's offset for that instant, so
     /// day boundaries follow the user's own calendar rather than a 24-hour window.

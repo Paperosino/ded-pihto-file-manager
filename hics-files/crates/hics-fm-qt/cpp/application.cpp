@@ -1294,6 +1294,40 @@ void SmokeProbe::check() {
         }
     }
 
+    // Caption proof (REQ-VIEW-021): an icon caption keeps its extension when elided.
+    //
+    // The check is done on the format helper rather than on a delegate: reaching an
+    // instantiated QML delegate from C++ is unreliable under the offscreen platform, and
+    // the interesting rule (extension preserved, cluster boundary kept) lives in the
+    // helper anyway. The visual result is inspected on a captured frame.
+    if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_CAPTION") && !m_captionChecked) {
+        FormatHelper format;
+        // Twenty clusters of stem plus a four-character extension, measured by cluster.
+        QVariantList widths;
+        for (int clusters = 0; clusters <= 40; ++clusters)
+            widths.append(clusters);
+        const auto longName = QStringLiteral("a-very-long-document-name-for-a-caption.txt");
+        // A caption cell fits about twenty clusters: the stem elides, the extension stays.
+        const auto elided = format.elideName(longName, widths, 20.0);
+        const auto fitting = format.elideName(QStringLiteral("short.txt"), widths, 40.0);
+        std::fprintf(stderr, "caption: elided=%s fitting=%s\n", qPrintable(elided),
+            qPrintable(fitting));
+        if (!elided.endsWith(QStringLiteral(".txt"))) {
+            std::fprintf(stderr, "caption probe: the extension was lost\n");
+            QCoreApplication::exit(572); return;
+        }
+        if (!elided.contains(QStringLiteral("\u2026"))) {
+            std::fprintf(stderr, "caption probe: the name was not elided\n");
+            QCoreApplication::exit(573); return;
+        }
+        if (fitting != QStringLiteral("short.txt")) {
+            std::fprintf(stderr, "caption probe: a fitting name was changed\n");
+            QCoreApplication::exit(574); return;
+        }
+        std::fprintf(stderr, "PASS: captions keep their extension\n");
+        m_captionChecked = true;
+    }
+
     // View-state proof (REQ-VIEW-001/002): a folder's sort is remembered, and a subfolder
     // with no state of its own inherits it.
     if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_VIEWSTATE") && !m_viewStateChecked) {

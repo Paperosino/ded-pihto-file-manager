@@ -34,3 +34,9 @@ QString hics_relative_time(std::int64_t timestamp,
 std::int32_t hics_cluster_cut(const QString& text,
                               rust::Slice<const float> prefixWidths,
                               float availableWidth) noexcept;
+
+/// `name` elided so its extension stays visible (REQ-VIEW-021). Implemented in
+/// `src/relative_time.rs`.
+QString hics_elide_name(const QString& name,
+                        rust::Slice<const float> stemWidths,
+                        float availableWidth) noexcept;

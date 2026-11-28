@@ -172,6 +172,10 @@ mod cxx_bridge {
         /// Byte length of the longest prefix that keeps whole clusters (REQ-I18N-031).
         #[cxx_name = "hics_cluster_cut"]
         fn cluster_cut_bridged(text: &QString, prefix_widths: &[f32], available_width: f32) -> i32;
+        /// A name elided with its extension kept (REQ-VIEW-021).
+        #[cxx_name = "hics_elide_name"]
+        fn elide_name_bridged(name: &QString, stem_widths: &[f32], available_width: f32)
+        -> QString;
         /// Render `timestamp` relative to `now` with the §4.3 thresholds.
         #[cxx_name = "hics_relative_time"]
         fn render_bridged(
@@ -183,6 +187,11 @@ mod cxx_bridge {
             weekday: &QString,
         ) -> QString;
     }
+}
+
+/// Bridge body for [`elide_name_length`].
+fn elide_name_bridged(name: &QString, stem_widths: &[f32], available_width: f32) -> QString {
+    elide_name(name, stem_widths, available_width)
 }
 
 /// Bridge body for [`cluster_cut`].
@@ -226,6 +235,43 @@ pub fn cluster_cut(text: &QString, prefix_widths: &[f32], available_width: f32) 
     })
     .try_into()
     .unwrap_or(-1)
+}
+
+/// `name` elided so its extension stays visible (REQ-VIEW-021); unchanged when it fits.
+///
+/// `stem_widths[i]` is the advance of the first `i` clusters of the *stem*, measured by
+/// the caller with `TextMetrics`. Everything else — the extension and the ellipsis — costs
+/// one cluster each in the same monospace-like estimate, which is what keeps this function
+/// free of font access while still honouring the caller's measurements for the part that
+/// actually varies in length.
+#[must_use]
+pub fn elide_name(name: &QString, stem_widths: &[f32], available_width: f32) -> QString {
+    let text = name.to_string();
+    let (stem, _) = hics_fm_core::split_extension(&text);
+    let stem_clusters = hics_fm_core::cluster_boundaries(stem).len().saturating_sub(1);
+    // One cluster of the stem, used as the price of a character in the suffix.
+    let cluster_width = if stem_clusters > 0 {
+        stem_widths.get(stem_clusters).copied().unwrap_or(0.0) / stem_clusters as f32
+    } else {
+        stem_widths.get(1).copied().unwrap_or(1.0)
+    };
+    let elided = hics_fm_core::elide_name(&text, f64::from(available_width), |prefix| {
+        // A prefix of the stem is measured from the caller's table; any other string (the
+        // ellipsis, the extension) is priced per cluster, and the full name is the stem
+        // plus the suffix.
+        let clusters = hics_fm_core::cluster_boundaries(prefix).len().saturating_sub(1);
+        if prefix != stem && !stem.starts_with(prefix) {
+            return f64::from(clusters as f32 * cluster_width);
+        }
+        if clusters <= stem_clusters {
+            return stem_widths.get(clusters).copied().map_or(f64::INFINITY, f64::from);
+        }
+        let stem_width = stem_widths.get(stem_clusters).copied().unwrap_or(0.0);
+        f64::from(stem_width) + f64::from((clusters - stem_clusters) as f32 * cluster_width)
+    });
+    // The elided text is returned whole: a byte length would slice the *original* name in
+    // C++, which loses the ellipsis and the extension both.
+    QString::from(&elided)
 }
 
 #[cfg(test)]

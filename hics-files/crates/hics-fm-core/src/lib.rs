@@ -17,7 +17,9 @@ pub use filter::{DirFilter, EntryClass, FilterEntry, FilterError, MatchMode};
 pub use query::{
     DEFAULT_LIMIT, Field, ParseError, ParseErrorCode, Query, TextTerm, parse as parse_query,
 };
-pub use truncate::{cluster_boundaries, elide_middle, truncate_to_width};
+pub use truncate::{
+    cluster_boundaries, elide_middle, elide_name, split_extension, truncate_to_width,
+};
 pub use view_state::{
     DEFAULT_LIMIT as DEFAULT_VIEW_LIMIT, FolderKey, ViewMode, ViewState, ViewStore,
 };

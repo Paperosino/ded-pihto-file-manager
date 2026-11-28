@@ -7106,15 +7106,17 @@
    "source": "docs/spec/12-views.md",
    "line": 113,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
     "qml/Hics/Files/FileView.qml",
     "qml/Hics/Files/FileDelegate.qml",
-    "qml/Hics/Files/HicsFileManager.qml"
+    "qml/Hics/Files/HicsFileManager.qml",
+    "[1d74318] The icon GridView sets reuseItems and cacheBuffer equal to one viewport height."
    ],
    "verification_evidence": [
     "HICS_FM_SMOKE_VIEWS=1: Qt Ctrl+1/2 transitions retain cursor/selection and Grid Right changes selection, PASS 2026-11-27",
-    "Combined narrow reduced-motion input/navigation/properties/views GUI smoke PASS 2026-11-27"
+    "Combined narrow reduced-motion input/navigation/properties/views GUI smoke PASS 2026-11-27",
+    "[1d74318] qml/Hics/Files/FileView.qml: reuseItems: true, cacheBuffer: height"
    ],
    "remaining": "Only Icons and basic List exist. Full Details/ADR/columns, Miller/Tree/Gallery, per-folder state, scroll anchors, full shortcuts/pointer/RTL/a11y and performance acceptance remain unimplemented or unverified. Qt offscreen evidence is not real Wayland/GPU proof."
   },
@@ -7123,9 +7125,13 @@
    "source": "docs/spec/12-views.md",
    "line": 114,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[1d74318] truncate::elide_name keeps the extension and cuts only at cluster boundaries; the icon caption uses it with TextMetrics widths."
+   ],
+   "verification_evidence": [
+    "[1d74318] Seven name tests including a cluster-boundary case; HICS_FM_SMOKE_CAPTION prints a-very-long-doc….txt"
+   ]
   },
   {
    "id": "REQ-VIEW-022",

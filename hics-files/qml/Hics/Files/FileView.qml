@@ -48,6 +48,8 @@ FocusScope {
         onCancelRequested: root.cancelNewFolder()
     }
     property bool icons: false
+    /// Whether the icon grid is the active component; the loader follows this.
+    readonly property bool iconsActive: icons
     property int zoomLevel: Theme.defaultZoom
     readonly property int iconSize: Theme.iconSizes[zoomLevel]
     readonly property int rowHeight: Theme.rowHeights[zoomLevel]
@@ -333,7 +335,7 @@ FocusScope {
         anchors.fill: parent
         anchors.topMargin: root.newFolderEditing ? creationEditor.height + Theme.small : 0
         enabled: !root.newFolderEditing
-        sourceComponent: root.icons ? grid : list
+        sourceComponent: root.iconsActive ? grid : list
         onLoaded: item.currentIndex = root.currentIndex
     }
     Component {

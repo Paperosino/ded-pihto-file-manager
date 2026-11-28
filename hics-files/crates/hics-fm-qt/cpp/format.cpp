@@ -65,6 +65,20 @@ QString FormatHelper::elideToWidth(const QString& text, QVariantList prefixWidth
     return QString::fromUtf8(utf8.constData(), cut) + QStringLiteral("\u2026");
 }
 
+QString FormatHelper::elideName(const QString& name, QVariantList stemWidths,
+                                qreal availableWidth) const
+{
+    if (availableWidth <= 0)
+        return {};
+    QVector<float> widths;
+    widths.reserve(stemWidths.size());
+    for (const auto& value : stemWidths)
+        widths.append(static_cast<float>(value.toDouble()));
+    return hics_elide_name(
+        name, rust::Slice<const float>(widths.constData(), static_cast<std::size_t>(widths.size())),
+        static_cast<float>(availableWidth));
+}
+
 QString FormatHelper::relativeTime(qint64 timestamp, int utcOffsetSeconds) const
 {
     // The bucket and its parameters come from the Rust layer, which owns the tested

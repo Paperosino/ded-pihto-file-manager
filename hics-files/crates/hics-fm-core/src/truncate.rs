@@ -137,6 +137,66 @@ where
     first.map_or_else(|| text.to_owned(), |head| format!("{head}{ELLIPSIS}"))
 }
 
+/// Split a name into stem and extension, respecting the convention that a leading dot is
+/// part of the stem.
+///
+/// `.bashrc` has no extension, `archive.tar.gz` has `.gz`, and `noext` has none.
+#[must_use]
+pub fn split_extension(name: &str) -> (&str, &str) {
+    match name.rfind('.') {
+        // A dot at position 0 is a hidden file, not an extension separator.
+        Some(dot) if dot > 0 => (&name[..dot], &name[dot..]),
+        _ => (name, ""),
+    }
+}
+
+/// Elide a file name to fit, keeping its extension visible (REQ-VIEW-021).
+///
+/// Spec §4.1: “Подпись усекается по центру для длинных имён с сохранением расширения”.
+/// The extension is what tells a person whether a file is a document, an image or an
+/// archive, so it survives even when the stem has to shrink to a single character.
+///
+/// Cuts happen only at grapheme-cluster boundaries, and the ellipsis is measured with the
+/// rest so the result always fits.
+#[must_use]
+pub fn elide_name<F>(name: &str, max_width: f64, mut width_of: F) -> String
+where
+    F: FnMut(&str) -> f64,
+{
+    const ELLIPSIS: &str = "…";
+    if max_width <= 0.0 {
+        return String::new();
+    }
+    if width_of(name) <= max_width {
+        return name.to_owned();
+    }
+    let (stem, extension) = split_extension(name);
+    let suffix = format!("{ELLIPSIS}{extension}");
+    let suffix_width = width_of(&suffix);
+    // The extension alone may not fit: then the name is elided as one piece, because
+    // keeping a suffix that overflows would be worse than losing it.
+    if suffix_width >= max_width {
+        return elide_middle(name, max_width, width_of);
+    }
+    let budget = max_width - suffix_width;
+    let boundaries = cluster_boundaries(stem);
+    let mut best = 0usize;
+    for boundary in boundaries.into_iter().skip(1) {
+        let candidate = stem.get(..boundary).unwrap_or_default();
+        if width_of(candidate) > budget {
+            break;
+        }
+        best = boundary;
+    }
+    let head = stem.get(..best).unwrap_or_default();
+    if head.is_empty() {
+        // Not even one cluster of the stem fits next to the extension: show the extension
+        // with an ellipsis in front rather than the full name.
+        return suffix;
+    }
+    format!("{head}{ELLIPSIS}{extension}")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -223,5 +283,78 @@ mod tests {
         // A lone `…` would hide that there is content; one cluster is better.
         let family = "\u{1F468}\u{200D}\u{1F469}";
         assert_eq!(elide_middle(family, 0.5, by_clusters), family);
+    }
+}
+
+#[cfg(test)]
+mod name_tests {
+    use super::*;
+
+    /// Width in clusters, the monospace analogue of font metrics.
+    fn by_chars(text: &str) -> f64 {
+        text.chars().count() as f64
+    }
+
+    #[test]
+    fn an_extension_is_split_only_when_it_is_one() {
+        assert_eq!(split_extension("archive.tar.gz"), ("archive.tar", ".gz"));
+        assert_eq!(split_extension("notes.txt"), ("notes", ".txt"));
+        // A leading dot is a hidden file, not an extension.
+        assert_eq!(split_extension(".bashrc"), (".bashrc", ""));
+        assert_eq!(split_extension("noext"), ("noext", ""));
+        // A trailing dot has an empty extension, which is still a split point.
+        assert_eq!(split_extension("name."), ("name", "."));
+    }
+
+    /// REQ-VIEW-021: the extension survives truncation.
+    #[test]
+    fn a_long_name_keeps_its_extension() {
+        let name = "a-very-long-document-name.txt";
+        let elided = elide_name(name, 12.0, by_chars);
+        assert!(elided.ends_with(".txt"), "the extension must survive: {elided}");
+        assert!(elided.contains('…'), "the middle must be elided: {elided}");
+        assert!(by_chars(&elided) <= 12.0, "{elided} is too wide");
+        assert!(elided.starts_with("a-very"), "the head is kept: {elided}");
+    }
+
+    #[test]
+    fn a_name_that_fits_is_untouched() {
+        assert_eq!(elide_name("short.txt", 100.0, by_chars), "short.txt");
+    }
+
+    #[test]
+    fn an_unfittable_extension_falls_back_to_middle_elision() {
+        // The suffix `….jpeg` alone is six characters; a four-character budget cannot hold
+        // it, so the whole name is elided instead of overflowing.
+        let elided = elide_name("photo.jpeg", 4.0, by_chars);
+        assert!(by_chars(&elided) <= 4.0, "{elided} is too wide");
+    }
+
+    #[test]
+    fn a_cluster_is_never_split_while_keeping_the_extension() {
+        // The stem starts with a skin-toned emoji: one cluster, several code points.
+        let name = "\u{1F44D}\u{1F3FD}report-final.txt";
+        let elided = elide_name(name, 10.0, by_chars);
+        assert!(elided.ends_with(".txt"), "{elided}");
+        // Either the emoji cluster is whole or it is gone; a stray tone modifier would mean
+        // the cut landed inside the cluster.
+        let head = elided.split('…').next().unwrap_or_default();
+        assert!(
+            !head.starts_with('\u{1F3FD}'),
+            "a cut inside the emoji cluster would start with the modifier: {elided}"
+        );
+    }
+
+    #[test]
+    fn zero_width_yields_nothing() {
+        assert_eq!(elide_name("a.txt", 0.0, by_chars), "");
+    }
+
+    #[test]
+    fn a_hidden_file_is_elided_without_inventing_an_extension() {
+        let elided = elide_name(".a-very-long-hidden-name", 10.0, by_chars);
+        assert!(by_chars(&elided) <= 10.0, "{elided} is too wide");
+        // No extension exists, so the result must not pretend the tail is one.
+        assert!(!elided.ends_with(".name"), "{elided}");
     }
 }
