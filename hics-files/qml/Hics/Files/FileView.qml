@@ -257,7 +257,14 @@ FocusScope {
             root.currentIndex = row
             if (loader.item) loader.item.positionViewAtIndex(row, ListView.Contain)
         }
-        function onCountChanged() { contextMenu.close(); if (!root.directoryModel.refreshing) { ++root.zoomGeneration; root.clearTypeAhead() } }
+        function onCountChanged() {
+            // A background refresh changes the row count, and closing a menu starts an exit
+            // transition whose completion hands the focus back to the row list — even if an
+            // editor took the keyboard meanwhile (REQ-KBD-021). Only a menu that is open
+            // needs closing.
+            if (contextMenu.opened) contextMenu.close()
+            if (!root.directoryModel.refreshing) { ++root.zoomGeneration; root.clearTypeAhead() }
+        }
         function onBusyChanged() { if (!root.directoryModel.busy) root.directoryModel.flushRefresh() }
         function onRefreshingChanged() { if (!root.directoryModel.refreshing) root.directoryModel.flushRefresh() }
         function onRefreshAboutToApply() { root.captureRefreshAnchor() }
