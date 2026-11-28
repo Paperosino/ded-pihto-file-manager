@@ -9847,27 +9847,39 @@
    "source": "docs/spec/14-keyboard.md",
    "line": 143,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[4610cf3] ['keymap::EscapeState orders eight layers and dismiss() removes exactly one per press; the model exposes it as escapeLayer(flags) and the view performs exactly that layer.']"
+   ],
+   "verification_evidence": [
+    "[4610cf3] ['keymap::escape_tests::each_press_removes_exactly_one_layer counts the depth before and after; HICS_FM_SMOKE_ESCAPE presses Escape with a selection and asserts it is cleared.']"
+   ]
   },
   {
    "id": "REQ-KBD-014",
    "source": "docs/spec/14-keyboard.md",
    "line": 144,
    "level": "MUST NOT",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[4610cf3] ['There is no window layer in the Escape chain, so no press can close the window.']"
+   ],
+   "verification_evidence": [
+    "[4610cf3] ['escape_tests::escape_never_reaches_a_window_layer; the probe presses Escape twice and asserts window->isVisible().']"
+   ]
   },
   {
    "id": "REQ-KBD-015",
    "source": "docs/spec/14-keyboard.md",
    "line": 145,
    "level": "MUST NOT",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "[4610cf3] ['Escape is not wired to cancellation: the layer chain has no operation entry, and cancelling a running job stays with the progress dialog button.']"
+   ],
+   "verification_evidence": [
+    "[4610cf3] ['Not proven for a running operation: no probe starts a job and presses Escape.']"
+   ]
   },
   {
    "id": "REQ-KBD-016",

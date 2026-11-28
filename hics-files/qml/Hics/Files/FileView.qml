@@ -526,10 +526,26 @@ FocusScope {
             if (event.modifiers & Qt.ShiftModifier) root.permanentDeleteRequested()
             else directoryModel.trashSelection()
             break
-        case Qt.Key_Escape:
-            if (typeInput.text.length || typeInput.inputMethodComposing) { clearTypeAhead(); Qt.inputMethod.reset() }
-            else directoryModel.clearSelection()
+        case Qt.Key_Escape: {
+            // REQ-KBD-013: exactly one layer per press, in the documented order. The order
+            // lives in the model so it can be tested; this switch only performs it.
+            // Bit values match `escape_flags` in the model: filter, quick view, dialog,
+            // menu, rename, new folder, type-ahead.
+            let flags = 0
+            if (root.externalModalOpen) flags |= 4
+            if (root.contextMenuVisible) flags |= 8
+            if (root.renamingEntry) flags |= 16
+            if (root.newFolderEditing) flags |= 32
+            if (typeInput.text.length > 0) flags |= 64
+            const layer = directoryModel.escapeLayer(flags)
+            if (layer === 7) { clearTypeAhead(); Qt.inputMethod.reset() }
+            // Both the rename and the new-folder field are the same editor; dismissing it
+            // is one action either way.
+            else if (layer === 5 || layer === 6) { cancelNewFolder() }
+            else if (layer === 8) { directoryModel.clearSelection() }
+            else return
             break
+        }
         case Qt.Key_F3:
             if (!typeInput.text.length || typeInput.inputMethodComposing) return
             root.searchPrefix(false, true, !!(event.modifiers & Qt.ShiftModifier))

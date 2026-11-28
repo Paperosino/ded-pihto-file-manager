@@ -26,7 +26,8 @@ pub use clipboard::{
 pub use entry_meta::{EAGER, EntryMeta, MetaHave, Timestamp as MetaTimestamp};
 pub use filter::{DirFilter, EntryClass, FilterEntry, FilterError, MatchMode};
 pub use keymap::{
-    Binding, Chord, Command, DEFAULT_BINDINGS, Violation, chord_for, validate as validate_keymap,
+    Binding, Chord, Command, DEFAULT_BINDINGS, EscapeLayer, EscapeState, Violation, chord_for,
+    validate as validate_keymap,
 };
 pub use md5::{md5, md5_hex, thumbnail_name};
 pub use meta::{

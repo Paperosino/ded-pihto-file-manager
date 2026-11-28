@@ -282,8 +282,10 @@ def measure_suite() -> tuple[int, float] | None:
         check=False,
     )
     started = __import__("time").monotonic()
+    # Not `--quiet`: that suppresses the per-binary result lines this reads, and the counts
+    # are the point of the measurement.
     result = subprocess.run(
-        ["cargo", "test", "--workspace", "--locked", "--offline", "--quiet"],
+        ["cargo", "test", "--workspace", "--locked", "--offline"],
         cwd=ROOT,
         capture_output=True,
         text=True,

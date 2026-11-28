@@ -71,6 +71,8 @@ private:
     bool m_splitChecked = false;
     bool m_sparseChecked = false;
     bool m_malformedChecked = false;
+    bool m_escapeChecked = false;
+    int m_escapeStage = 0;
     int m_splitStage = 0;
     int m_splitRetries = 0;
     int m_splitBefore = 0;

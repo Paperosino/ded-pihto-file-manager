@@ -3331,6 +3331,49 @@ void SmokeProbe::check() {
     }
     // Sparse proof (REQ-META-004): a file whose holes make it far larger than it occupies
     // must report both numbers, and they must differ.
+    // Escape proof (REQ-KBD-013/014): each press removes exactly one layer, and Escape
+    // never closes the window.
+    if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_ESCAPE") && !m_escapeChecked) {
+        auto* folder = root->findChild<QObject*>("folderModel");
+        auto* view = root->findChild<QQuickItem*>("folderView");
+        auto* window = qobject_cast<QQuickWindow*>(root);
+        if (!folder || !view || !window) { QCoreApplication::exit(670); return; }
+        if (folder->property("busy").toBool() || folder->property("count").toInt() < 2) return;
+        auto sendEscape = [&] {
+            QKeyEvent press(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
+            QCoreApplication::sendEvent(window, &press);
+            QKeyEvent release(QEvent::KeyRelease, Qt::Key_Escape, Qt::NoModifier);
+            QCoreApplication::sendEvent(window, &release);
+        };
+        switch (m_escapeStage) {
+        case 0:
+            view->forceActiveFocus();
+            QMetaObject::invokeMethod(folder, "selectRow", Q_ARG(int, 1), Q_ARG(int, 0));
+            m_escapeStage = 1;
+            sendEscape();
+            QTimer::singleShot(100, this, &SmokeProbe::check);
+            return;
+        case 1:
+            if (folder->property("selectedCount").toInt() != 0) {
+                std::fprintf(stderr, "escape probe: Escape did not clear the selection\n");
+                QCoreApplication::exit(672); return;
+            }
+            // A second press has nothing to dismiss and must leave the window open.
+            sendEscape();
+            m_escapeStage = 2;
+            QTimer::singleShot(100, this, &SmokeProbe::check);
+            return;
+        default:
+            break;
+        }
+        if (!window->isVisible()) {
+            std::fprintf(stderr, "escape probe: Escape closed the window\n");
+            QCoreApplication::exit(673); return;
+        }
+        std::fprintf(stderr, "PASS: Escape removes one layer and never closes the window\n");
+        m_escapeChecked = true;
+    }
+
     if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_SPARSE") && !m_sparseChecked) {
         auto* model = root->findChild<QObject*>("folderModel");
         auto* projection = qobject_cast<QAbstractItemModel*>(model);
@@ -4165,7 +4208,8 @@ int run_gui_test(QQmlApplicationEngine& engine, const QString& output, int expec
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_CAPTION")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_SPLIT")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_SPARSE")
-        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_MALFORMED");
+        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_MALFORMED")
+        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_ESCAPE");
     const int budget = long_flow ? 45000 : 10000;
     QTimer::singleShot(budget, &probe, &SmokeProbe::timed_out);
     return QCoreApplication::exec();

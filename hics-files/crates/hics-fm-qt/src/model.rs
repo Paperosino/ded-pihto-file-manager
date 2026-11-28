@@ -232,6 +232,14 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "rowName"]
         fn row_name(self: &FolderModel, row: i32) -> QString;
+        /// Which layer an Escape press dismisses (REQ-KBD-013), given the caller's state.
+        ///
+        /// The interface owns the flags — it knows which panel is open — and this answers
+        /// the ordering question in one place, so the rule is testable rather than spread
+        /// across an `if` chain.
+        #[qinvokable]
+        #[cxx_name = "escapeLayer"]
+        fn escape_layer(self: &FolderModel, flags: u32) -> i32;
         /// Names of the selected rows in display order, for confirmation dialogs.
         #[qinvokable]
         #[cxx_name = "selectedNamesJson"]
@@ -1098,6 +1106,32 @@ impl qobject::FolderModel {
             }
         }
         QString::from(&serde_json::to_string(&names).unwrap_or_else(|_| String::from("[]")))
+    }
+
+    pub fn escape_layer(&self, flags: u32) -> i32 {
+        // A bitmask rather than seven booleans: the layer order is the interesting part and
+        // seven positional flags make a call site unreadable and easy to mis-order.
+        let state = hics_fm_core::EscapeState {
+            filter: flags & escape_flags::FILTER != 0,
+            quick_view: flags & escape_flags::QUICK_VIEW != 0,
+            dialog: flags & escape_flags::DIALOG != 0,
+            menu: flags & escape_flags::MENU != 0,
+            rename: flags & escape_flags::RENAME != 0,
+            new_folder: flags & escape_flags::NEW_FOLDER != 0,
+            type_ahead: flags & escape_flags::TYPE_AHEAD != 0,
+            selection: !self.rust().selection.is_empty(),
+        };
+        match state.next_layer() {
+            hics_fm_core::EscapeLayer::Filter => 1,
+            hics_fm_core::EscapeLayer::QuickView => 2,
+            hics_fm_core::EscapeLayer::Dialog => 3,
+            hics_fm_core::EscapeLayer::Menu => 4,
+            hics_fm_core::EscapeLayer::Rename => 5,
+            hics_fm_core::EscapeLayer::NewFolder => 6,
+            hics_fm_core::EscapeLayer::TypeAhead => 7,
+            hics_fm_core::EscapeLayer::Selection => 8,
+            hics_fm_core::EscapeLayer::Nothing => 0,
+        }
     }
 
     pub fn row_name(&self, row: i32) -> QString {
@@ -2107,6 +2141,25 @@ impl qobject::FolderModel {
             }
         });
     }
+}
+
+/// Bit positions of the open layers for [`FolderModel::escape_layer`], mirroring the
+/// interface's own flags so a call site reads as a set rather than seven booleans.
+pub(crate) mod escape_flags {
+    /// The filter field has text.
+    pub(crate) const FILTER: u32 = 1;
+    /// The quick view is open.
+    pub(crate) const QUICK_VIEW: u32 = 2;
+    /// A modal dialog is open.
+    pub(crate) const DIALOG: u32 = 4;
+    /// A context menu is open.
+    pub(crate) const MENU: u32 = 8;
+    /// A rename field is active.
+    pub(crate) const RENAME: u32 = 16;
+    /// A new-folder field is active.
+    pub(crate) const NEW_FOLDER: u32 = 32;
+    /// The type-ahead buffer has text.
+    pub(crate) const TYPE_AHEAD: u32 = 64;
 }
 
 pub(crate) use crate::row::{
