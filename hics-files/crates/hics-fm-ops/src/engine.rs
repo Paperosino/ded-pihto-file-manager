@@ -563,6 +563,7 @@ impl OperationEngine {
                         step: 0,
                         created: (kind != MutationKind::DirectoryMetadata).then_some(begin_target),
                         tmp: None,
+                        unsafe_direct: false,
                     },
                 )?;
                 let size = serde_json::to_vec(&begin)
@@ -819,7 +820,9 @@ impl OperationEngine {
         let changed_identity = before.is_some()
             && match kind {
                 MutationKind::Rename | MutationKind::Hardlink => observed != before,
-                MutationKind::CopyFile | MutationKind::CopySymlink => {
+                MutationKind::CopyFile
+                | MutationKind::CopyFileUnsafe
+                | MutationKind::CopySymlink => {
                     before.zip(observed).is_some_and(|(source, target)| {
                         source.device_major == target.device_major
                             && source.device_minor == target.device_minor
@@ -839,6 +842,11 @@ impl OperationEngine {
                         step: 0,
                         created: (kind != MutationKind::DirectoryMetadata).then_some(logged_target),
                         tmp: None,
+                        // REQ-OPS-950: the backend is the only thing that knows whether the
+                        // file went through staging, so the journal records what it reported
+                        // rather than assuming the safe path.
+                        unsafe_direct: copied
+                            .is_some_and(|copy| copy.safety == hics_fm_vfs::CopySafety::Direct),
                     },
                 )?)?;
                 if needs_recovery {

@@ -13,8 +13,8 @@ mod pause;
 pub use pause::{CopyPause, PauseObservation, PauseStatus};
 mod copy;
 pub use copy::{
-    CopyFileOptions, CopyMethod, CopyProgress, CopyProgressSnapshot, CopyReceipt, CopyStage,
-    CopyWarnings,
+    CopyFileOptions, CopyMethod, CopyProgress, CopyProgressSnapshot, CopyReceipt, CopySafety,
+    CopyStage, CopyWarnings,
 };
 mod batch;
 pub use batch::stat_batch;

@@ -90,6 +90,40 @@ pub struct CopyReceipt {
     pub method: CopyMethod,
     /// Hole preservation was requested and supported (or whole-file cloning was used).
     pub sparse_preserved: bool,
+    /// Whether this copy ran without its staging file (REQ-OPS-947/955).
+    ///
+    /// Reported separately from `method`, which describes the transfer path: a buffered copy
+    /// is not the same risk as one written straight to its final name.
+    pub safety: CopySafety,
+}
+
+/// How safe the publication of a copy was.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum CopySafety {
+    /// Staged, verified and published atomically. An interruption cannot leave a partial
+    /// file under the final name.
+    #[default]
+    Staged,
+    /// Written straight to the final name because there was no room for a staging file. An
+    /// interruption can leave a truncated file that looks like a complete one.
+    Direct,
+}
+
+impl CopySafety {
+    /// The stable name used in operation reports (REQ-OPS-955).
+    #[must_use]
+    pub fn report_name(self) -> &'static str {
+        match self {
+            CopySafety::Staged => "safe",
+            CopySafety::Direct => "direct",
+        }
+    }
+
+    /// Whether the interface must warn before and report after (REQ-OPS-948/951).
+    #[must_use]
+    pub fn requires_warning(self) -> bool {
+        self == CopySafety::Direct
+    }
 }
 impl CopyReceipt {
     /// Assemble a successful backend receipt.
@@ -101,7 +135,17 @@ impl CopyReceipt {
             sparse_preserved,
             published_identity: None,
             warnings: CopyWarnings::default(),
+            // The default is the staged path, so every existing caller keeps promising what
+            // it always promised; only the backend that skips staging says otherwise.
+            safety: CopySafety::Staged,
         }
+    }
+
+    /// Mark how this copy was published (REQ-OPS-955).
+    #[must_use]
+    pub fn with_safety(mut self, safety: CopySafety) -> Self {
+        self.safety = safety;
+        self
     }
 }
 

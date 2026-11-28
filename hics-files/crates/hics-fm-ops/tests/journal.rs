@@ -47,6 +47,7 @@ fn boundaries_roundtrip_and_preserve_pending_and_aborted_operations()
             step: 7,
             created: Some("file:///tmp/new%20name.txt".into()),
             tmp: None,
+            unsafe_direct: false,
         },
     )?)?;
     journal.append(commit(done)?)?;
@@ -124,13 +125,25 @@ fn invalid_transitions_and_caps_never_write_partial_records()
     assert_eq!(fs::read(&path)?, before);
     journal.append(Event::new(
         id,
-        EventKind::StepDone { observed: None, step: 2, created: None, tmp: None },
+        EventKind::StepDone {
+            observed: None,
+            step: 2,
+            created: None,
+            tmp: None,
+            unsafe_direct: false,
+        },
     )?)?;
     let before = fs::read(&path)?;
     assert!(matches!(
         journal.append(Event::new(
             id,
-            EventKind::StepDone { observed: None, step: 2, created: None, tmp: None }
+            EventKind::StepDone {
+                observed: None,
+                step: 2,
+                created: None,
+                tmp: None,
+                unsafe_direct: false
+            }
         )?),
         Err(JournalError::Invalid(_))
     ));
@@ -236,6 +249,7 @@ fn reserved_terminal_budget_cannot_be_consumed_by_other_operations()
             step: 0,
             created: Some("file:///tmp/result".into()),
             tmp: None,
+            unsafe_direct: false,
         },
     )?)?;
     journal.append(commit(owner)?)?;

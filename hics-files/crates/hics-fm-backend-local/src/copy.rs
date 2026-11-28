@@ -100,7 +100,20 @@ fn direct_copy(
         if read == 0 {
             break;
         }
-        output.write_at(&buffer[..read], offset).map_err(|e| VfsError::from_io(e, to))?;
+        if let Err(error) = output.write_at(&buffer[..read], offset) {
+            // REQ-OPS-954: stop at the first refusal. Continuing would only write more into
+            // a filesystem that has already said no, and the partial file is removed by the
+            // caller. REQ-OPS-951: the message says how much had been written, because that
+            // is the part the user has to know about.
+            if error.raw_os_error() == Some(libc::ENOSPC) {
+                return Err(VfsError::InvalidInput(format!(
+                    "no space left while writing directly: {} of {size} bytes were written \
+                     and the partial file was removed; free space and retry",
+                    offset
+                )));
+            }
+            return Err(VfsError::from_io(error, to));
+        }
         offset = offset.saturating_add(read as u64);
         if let Some(progress) = &context.copy_progress {
             progress.advance_to(offset);
@@ -113,7 +126,9 @@ fn direct_copy(
     checkpoint(Checkpoint::Published);
     let _ = parent_path;
     let _ = options;
-    let mut receipt = CopyReceipt::new(size, CopyMethod::NoData, false);
+    let mut receipt = CopyReceipt::new(size, CopyMethod::Buffered, false)
+        // REQ-OPS-955: the report has to say this copy had no staging file.
+        .with_safety(hics_fm_vfs::CopySafety::Direct);
     receipt.warnings = hics_fm_vfs::CopyWarnings::default();
     Ok(receipt)
 }

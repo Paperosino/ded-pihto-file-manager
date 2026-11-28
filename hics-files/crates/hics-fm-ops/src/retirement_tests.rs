@@ -252,6 +252,7 @@ fn snapshot_history_is_read_only_preserves_torn_bytes_and_never_creates_missing_
                 step: 0,
                 created: Some(actual.to_owned()),
                 tmp: None,
+                unsafe_direct: false,
             },
         )?)?;
         journal.sync_for_recovery()?;
@@ -322,6 +323,7 @@ fn only_explicit_intent_is_retained_and_reverse_rename_cannot_claim_restore() ->
                 step: 0,
                 created: Some("file:///x/.hics-retained-lookalike/payload".into()),
                 tmp: None,
+                unsafe_direct: false,
             },
         )?)?;
         let prefix = fs::read(&path)?;
@@ -332,7 +334,13 @@ fn only_explicit_intent_is_retained_and_reverse_rename_cannot_claim_restore() ->
             journal.append(begin)?;
             journal.append(Event::new(
                 op,
-                EventKind::StepDone { observed: None, step: 0, created, tmp: None },
+                EventKind::StepDone {
+                    observed: None,
+                    step: 0,
+                    created,
+                    tmp: None,
+                    unsafe_direct: false,
+                },
             )?)?;
             journal.append(Event::new(op, EventKind::Reviewed)?)?;
         }

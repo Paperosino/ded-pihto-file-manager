@@ -224,8 +224,16 @@ impl RetirementReview {
         });
         self.engine
             .journal(move |journal| {
-                let mut event =
-                    Event::new(op, EventKind::StepDone { observed, step: 0, created, tmp: None })?;
+                let mut event = Event::new(
+                    op,
+                    EventKind::StepDone {
+                        observed,
+                        step: 0,
+                        created,
+                        tmp: None,
+                        unsafe_direct: false,
+                    },
+                )?;
                 if anchor.is_some() {
                     event.v = 2;
                     event.retained_anchor = anchor;
@@ -494,7 +502,13 @@ impl OperationEngine {
                                 };
                                 let mut done = Event::new(
                                     op,
-                                    EventKind::StepDone { step: 0, created, observed, tmp: None },
+                                    EventKind::StepDone {
+                                        step: 0,
+                                        created,
+                                        observed,
+                                        tmp: None,
+                                        unsafe_direct: false,
+                                    },
                                 )?;
                                 done.v = 2;
                                 done.restore_result = Some(stored);

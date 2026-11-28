@@ -41,6 +41,7 @@ fn review_is_append_only_preserves_objects_and_survives_reopen()
             step: 0,
             created: Some(target_uri.clone()),
             tmp: None,
+            unsafe_direct: false,
         },
     )?)?;
     let report = recovery_entries(&journal);
@@ -130,7 +131,13 @@ fn abort_with_steps_can_be_reviewed_and_releases_unused_terminal_reservation()
     journal.append(begin(id, "file:///tmp/no-filesystem-reads".into())?)?;
     journal.append(Event::new(
         id,
-        EventKind::StepDone { observed: None, step: 0, created: None, tmp: None },
+        EventKind::StepDone {
+            observed: None,
+            step: 0,
+            created: None,
+            tmp: None,
+            unsafe_direct: false,
+        },
     )?)?;
     journal.append(Event::new(
         id,

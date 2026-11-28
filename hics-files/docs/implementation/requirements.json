@@ -11357,18 +11357,26 @@
    "source": "docs/spec/07-file-operations.md",
    "line": 628,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[ops-950] CopyReceipt carries CopySafety, the backend sets Direct when it skipped staging, and engine.rs writes that into the journal as StepDone.unsafe_direct. A separate MutationKind::CopyFileUnsafe with is_unsafe() lets recovery refuse to assume such an object is whole."
+   ],
+   "verification_evidence": [
+    "[ops-950] journal::unsafe_direct_tests (2): a staged step omits the field, a direct step carries it, the marker survives serialisation, and a record written before the field existed still decodes as staged. The test fails when the serde attributes are removed."
+   ]
   },
   {
    "id": "REQ-OPS-951",
    "source": "docs/spec/07-file-operations.md",
    "line": 629,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "[ops-950] A failed direct write now reports how many bytes were written and that the partial file was removed, instead of a bare errno."
+   ],
+   "verification_evidence": [
+    "[ops-950] No GUI probe yet shows this text to a user, so the requirement stays partial."
+   ]
   },
   {
    "id": "REQ-OPS-952",
@@ -11397,18 +11405,26 @@
    "source": "docs/spec/07-file-operations.md",
    "line": 632,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[ops-950] direct_copy stops at the first ENOSPC instead of continuing to write into a filesystem that refused, and the caller removes the partial file it created."
+   ],
+   "verification_evidence": [
+    "[ops-950] the write loop returns before advancing on ENOSPC; tests/copy_space.rs asserts that a refusal leaves nothing under the final name."
+   ]
   },
   {
    "id": "REQ-OPS-955",
    "source": "docs/spec/07-file-operations.md",
    "line": 633,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[ops-950] CopySafety::report_name returns \"safe\"/\"direct\" and MutationKind::report_name returns \"copy\"/\"copy-unsafe\", so a report can name the mode without inventing it in the interface."
+   ],
+   "verification_evidence": [
+    "[ops-950] copy_space::tests assert the report names; journal::unsafe_direct_tests assert the kind names."
+   ]
   },
   {
    "id": "REQ-PERF-001",
