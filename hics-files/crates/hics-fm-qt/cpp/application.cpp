@@ -3999,6 +3999,9 @@ void SmokeProbe::check() {
                 std::fprintf(stderr, "properties probe: a date is missing\n");
                 QCoreApplication::exit(46); return;
             }
+            std::fprintf(stderr, "properties: device=%s ioBlockSize=%s\n",
+                qPrintable(metadata->property("device").toString()),
+                qPrintable(metadata->property("ioBlockSize").toString()));
             if (created.isEmpty() && metadata->property("created").isValid()
                 && metadata->property("created").toString().contains(QChar('\u2014'))) {
                 std::fprintf(stderr, "properties probe: created is a dash instead of absent\n");

@@ -930,6 +930,18 @@
             <translation>Modified</translation>
         </message>
         <message>
+            <source>Device</source>
+            <translation>Device</translation>
+        </message>
+        <message>
+            <source>Block size</source>
+            <translation>Block size</translation>
+        </message>
+        <message>
+            <source>%1 bytes</source>
+            <translation>%1 bytes</translation>
+        </message>
+        <message>
             <source>Created</source>
             <translation>Created</translation>
         </message>

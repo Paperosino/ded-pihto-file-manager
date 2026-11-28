@@ -89,6 +89,21 @@ Dialog {
                     return isNaN(date.getTime()) ? metadata.modified : date.toLocaleString(Qt.locale())
                 }
             }
+            // REQ-META-015: only a device node has a device number, so the row is hidden
+            // for ordinary files rather than shown empty.
+            PropertyField {
+                Layout.fillWidth: true
+                visible: !metadata.busy && !metadata.error.length && metadata.device.length > 0
+                label: qsTr("Device")
+                value: metadata.device
+            }
+            // REQ-META-016: the filesystem's preferred I/O size.
+            PropertyField {
+                Layout.fillWidth: true
+                visible: !metadata.busy && !metadata.error.length && metadata.ioBlockSize.length > 0
+                label: qsTr("Block size")
+                value: qsTr("%1 bytes").arg(metadata.ioBlockSize)
+            }
             // REQ-META-011: an absent creation time hides the row instead of showing a
             // dash, because the filesystem cannot answer at all.
             PropertyField {

@@ -25,7 +25,8 @@ pub use keymap::{
 };
 pub use md5::{md5, md5_hex, thumbnail_name};
 pub use meta::{
-    EntryType, MalformedName, Owner, malformed_name, octal_mode, optional_time, symbolic_mode,
+    EntryType, MalformedName, Owner, block_size_text, device_number, malformed_name, octal_mode,
+    optional_time, symbolic_mode,
 };
 pub use query::{
     DEFAULT_LIMIT, Field, ParseError, ParseErrorCode, Query, TextTerm, parse as parse_query,

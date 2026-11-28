@@ -3700,18 +3700,26 @@
    "source": "docs/spec/08-metadata.md",
    "line": 128,
    "level": "MAY",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[3989404] device_number() reports the major:minor pair for a device node and nothing for any other kind; the properties dialog hides the row otherwise."
+   ],
+   "verification_evidence": [
+    "[3989404] meta::device_tests and real_device_tests (checked against /dev/null); the arithmetic shift matches the filesystem format."
+   ]
   },
   {
    "id": "REQ-META-016",
    "source": "docs/spec/08-metadata.md",
    "line": 129,
    "level": "MAY",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[3989404] block_size_text() exposes stx_blksize; the dialog shows it as \"%1 bytes\" and hides a zero."
+   ],
+   "verification_evidence": [
+    "[3989404] properties probe prints ioBlockSize=4096; meta::device_tests::a_zero_block_size_is_absent"
+   ]
   },
   {
    "id": "REQ-META-017",

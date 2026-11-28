@@ -18,11 +18,10 @@ mod qobject {
         #[qproperty(QString, permissions)]
         #[qproperty(QString, owner)]
         #[qproperty(QString, modified)]
-        /// Creation time, empty when the filesystem does not record one
-        /// (REQ-META-011: the row is hidden, never shown as a dash).
-        #[qproperty(QString, created)]
-        /// Inode change time (REQ-META-010): "changed", distinct from "modified".
-        #[qproperty(QString, changed)]
+        #[qproperty(QString, created, cxx_name = "created")]
+        #[qproperty(QString, changed, cxx_name = "changed")]
+        #[qproperty(QString, device, cxx_name = "device")]
+        #[qproperty(QString, io_block_size, cxx_name = "ioBlockSize")]
         #[qproperty(i32, kind)]
         type PropertiesModel = super::PropertiesModelRust;
         #[qinvokable]
@@ -56,6 +55,8 @@ pub struct PropertiesModelRust {
     modified: QString,
     created: QString,
     changed: QString,
+    device: QString,
+    io_block_size: QString,
     kind: i32,
     generation: u64,
     cancellation: CancellationToken,
@@ -83,6 +84,8 @@ impl qobject::PropertiesModel {
         self.as_mut().set_modified(QString::default());
         self.as_mut().set_created(QString::default());
         self.as_mut().set_changed(QString::default());
+        self.as_mut().set_device(QString::default());
+        self.as_mut().set_io_block_size(QString::default());
         self.as_mut().set_kind(0);
         let parsed = match Uri::parse(&uri.to_string()) {
             Ok(uri) => uri,
@@ -159,6 +162,31 @@ impl qobject::PropertiesModel {
                         ));
                         model.as_mut().set_changed(QString::from(
                             &meta.ctime.map(|time| time.sec.to_string()).unwrap_or_default(),
+                        ));
+                        // REQ-META-015: only a device node has a device number; for an
+                        // ordinary file the row is empty and therefore hidden.
+                        model.as_mut().set_device(QString::from(
+                            &hics_fm_core::device_number(
+                                match meta.kind {
+                                    hics_fm_vfs::EntryKind::Special => {
+                                        hics_fm_core::EntryType::Special
+                                    },
+                                    hics_fm_vfs::EntryKind::Directory => {
+                                        hics_fm_core::EntryType::Directory
+                                    },
+                                    hics_fm_vfs::EntryKind::Symlink => {
+                                        hics_fm_core::EntryType::Symlink
+                                    },
+                                    hics_fm_vfs::EntryKind::File => hics_fm_core::EntryType::File,
+                                    _ => hics_fm_core::EntryType::Unknown,
+                                },
+                                meta.rdev,
+                            )
+                            .unwrap_or_default(),
+                        ));
+                        // REQ-META-016: the filesystem's preferred I/O size.
+                        model.as_mut().set_io_block_size(QString::from(
+                            &hics_fm_core::block_size_text(meta.blksize).unwrap_or_default(),
                         ));
                         model.as_mut().set_kind(match meta.kind {
                             EntryKind::Directory => 1,

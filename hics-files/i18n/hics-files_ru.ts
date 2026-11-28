@@ -934,6 +934,18 @@
             <translation>Изменён</translation>
         </message>
         <message>
+            <source>Device</source>
+            <translation>Устройство</translation>
+        </message>
+        <message>
+            <source>Block size</source>
+            <translation>Размер блока</translation>
+        </message>
+        <message>
+            <source>%1 bytes</source>
+            <translation>%1 байт</translation>
+        </message>
+        <message>
             <source>Created</source>
             <translation>Создан</translation>
         </message>

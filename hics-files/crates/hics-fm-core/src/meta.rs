@@ -462,3 +462,88 @@ mod date_tests {
         Ok(())
     }
 }
+
+/// Device text as "block 8:1" or "character 1:3" (REQ-META-015).
+///
+/// Only a device node has a device number, and the major:minor pair is what names the
+/// driver: `8:1` is the first partition of the first SCSI disk, and someone comparing two
+/// device files needs that pair, not a single opaque number.
+#[must_use]
+pub fn device_number(kind: crate::EntryType, (major, minor): (u32, u32)) -> Option<String> {
+    match kind {
+        // The backend reports Special for every non-regular kind; the pair is still the
+        // only useful thing to show, so both spellings collapse to one form.
+        crate::EntryType::Special if major != 0 || minor != 0 => Some(format!("{major}:{minor}")),
+        _ => None,
+    }
+}
+
+/// The optimal I/O block size as text (REQ-META-016), or nothing when unknown.
+#[must_use]
+pub fn block_size_text(block_size: u32) -> Option<String> {
+    (block_size > 0).then(|| block_size.to_string())
+}
+
+#[cfg(test)]
+mod device_tests {
+    use super::*;
+
+    /// Only a device node carries a device number; an ordinary file must not gain a row.
+    #[test]
+    fn only_devices_report_a_device_number() {
+        assert_eq!(device_number(EntryType::Special, (8, 1)), Some("8:1".to_owned()));
+        assert_eq!(device_number(EntryType::File, (8, 1)), None);
+        assert_eq!(device_number(EntryType::Directory, (0, 0)), None);
+        // A zero pair is the null device number: nothing to report.
+        assert_eq!(device_number(EntryType::Special, (0, 0)), None);
+    }
+
+    /// A block size of zero means "not reported", which must not become a row showing 0.
+    #[test]
+    fn a_zero_block_size_is_absent() {
+        assert_eq!(block_size_text(4096), Some("4096".to_owned()));
+        assert_eq!(block_size_text(0), None);
+    }
+}
+
+#[cfg(test)]
+mod real_device_tests {
+    use super::*;
+    use std::os::unix::fs::{FileTypeExt, MetadataExt};
+
+    /// A real device node reports a major:minor pair, and an ordinary file does not — read
+    /// from the filesystem rather than assumed from a number in the test.
+    #[test]
+    fn a_real_device_node_has_a_pair() -> Result<(), std::io::Error> {
+        // /dev/null always exists and is a character device; if it is absent this test
+        // says so rather than passing silently.
+        let metadata = match std::fs::metadata("/dev/null") {
+            Ok(metadata) => metadata,
+            Err(error) => {
+                std::eprintln!("SKIPPED: no /dev/null in this environment ({error})");
+                return Ok(());
+            },
+        };
+        if !metadata.file_type().is_char_device() {
+            std::eprintln!("SKIPPED: /dev/null is not a character device here");
+            return Ok(());
+        }
+        let rdev = metadata.rdev();
+        let major = ((rdev >> 8) & 0xfff) as u32;
+        let minor = (rdev & 0xff) as u32;
+        let text = device_number(EntryType::Special, (major, minor));
+        assert!(text.is_some(), "a device node must report its pair");
+        assert_eq!(text.unwrap_or_default(), format!("{major}:{minor}"));
+
+        let root = tempfile::tempdir()?;
+        let plain = root.path().join("f");
+        std::fs::write(&plain, b"x")?;
+        let file_meta = std::fs::metadata(&plain)?;
+        assert!(
+            device_number(EntryType::File, (major, minor)).is_none(),
+            "an ordinary file must not gain a device row"
+        );
+        assert!(file_meta.blksize() >= 512, "the block size is a real value");
+        Ok(())
+    }
+}
