@@ -377,8 +377,24 @@
     <context>
         <name>FileDelegate</name>
         <message>
+            <source>%1 · on disk: %2</source>
+            <translation>%1 · на диске: %2</translation>
+        </message>
+        <message>
             <source>Folder</source>
             <translation>Папка</translation>
+        </message>
+        <message>
+            <source>Link</source>
+            <translation>Ссылка</translation>
+        </message>
+        <message>
+            <source>Special file</source>
+            <translation>Особый файл</translation>
+        </message>
+        <message>
+            <source>Unknown</source>
+            <translation>Неизвестно</translation>
         </message>
         <message>
             <source>File</source>
@@ -887,7 +903,7 @@
         </message>
         <message>
             <source>Special file</source>
-            <translation>Специальный файл</translation>
+            <translation>Особый файл</translation>
         </message>
         <message>
             <source>Size</source>

@@ -19,7 +19,7 @@ Item {
     /// Which columns exist; the widths default to values that match the delegate.
     readonly property int sizeWidth: widths[1] > 0 ? widths[1] : 90
     readonly property int modifiedWidth: widths[2] > 0 ? widths[2] : 140
-    readonly property int typeWidth: widths[3] > 0 ? widths[3] : 60
+    readonly property int typeWidth: widths[3] > 0 ? widths[3] : 90
     /// The controller's arrow keys and the view's rows both read this for alignment.
     readonly property bool showColumns: true
     Rectangle {

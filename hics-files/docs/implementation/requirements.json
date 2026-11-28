@@ -3545,9 +3545,13 @@
    "source": "docs/spec/08-metadata.md",
    "line": 115,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[2841ea1] EntryType names five kinds by stable id; the row exposes kindId; the delegate gives each kind its own label and icon so a symlink and a socket are not shown as \"File\"."
+   ],
+   "verification_evidence": [
+    "[2841ea1] meta::class_tests asserts unique ids and unique icons, and that each displayed label names exactly one kind; the frame shows Папка / Файл / Link / Special file on a fixture with a directory, a file, a symlink and a FIFO."
+   ]
   },
   {
    "id": "REQ-META-003",

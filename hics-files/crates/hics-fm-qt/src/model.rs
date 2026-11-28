@@ -18,6 +18,9 @@ mod qobject {
         size: i64,
         /// Modification time in seconds since the epoch; 0 when unknown.
         modified: i64,
+        /// The entry's kind as a stable identifier (REQ-META-002): directory, file,
+        /// symlink, special or unknown. Named `kind_id` because `class` is a C++ keyword.
+        kind_id: String,
         /// Bytes actually allocated on disk; -1 when the backend did not report it.
         ///
         /// Distinct from `size` for a sparse file, which can hold terabytes logically and
@@ -2364,6 +2367,17 @@ fn make_row(uri: &Uri, entry: &DirEntry) -> Result<qobject::UiRow, hics_fm_core:
             _ => -1,
         },
         modified: entry.modified.map_or(0, |time| time.sec),
+        // REQ-META-002: the type column names symlinks and special files as what they
+        // are, rather than folding them into "File".
+        kind_id: match entry.kind {
+            EntryKind::Directory => hics_fm_core::EntryType::Directory,
+            EntryKind::File => hics_fm_core::EntryType::File,
+            EntryKind::Symlink => hics_fm_core::EntryType::Symlink,
+            EntryKind::Special => hics_fm_core::EntryType::Special,
+            _ => hics_fm_core::EntryType::Unknown,
+        }
+        .id()
+        .to_owned(),
         // REQ-META-004: how much the file really occupies, which differs from its logical
         // size for a sparse file. -1 means the backend did not report it.
         allocated: match (entry.allocated, entry.kind) {

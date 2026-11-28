@@ -377,8 +377,24 @@
     <context>
         <name>FileDelegate</name>
         <message>
+            <source>%1 · on disk: %2</source>
+            <translation>%1 · on disk: %2</translation>
+        </message>
+        <message>
             <source>Folder</source>
             <translation>Folder</translation>
+        </message>
+        <message>
+            <source>Link</source>
+            <translation>Link</translation>
+        </message>
+        <message>
+            <source>Special file</source>
+            <translation>Special file</translation>
+        </message>
+        <message>
+            <source>Unknown</source>
+            <translation>Unknown</translation>
         </message>
         <message>
             <source>File</source>

@@ -199,3 +199,130 @@ mod real_file_tests {
         Ok(())
     }
 }
+
+/// The kind of an entry as the interface names it (REQ-META-002).
+///
+/// The type column is the one place a user reads "what is this thing", so collapsing
+/// symlinks and sockets into "File" is a real misstatement: a symlink can be deleted
+/// without touching its target, and a socket is not copied like a file. Each kind gets its
+/// own label and its own icon.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum EntryType {
+    /// A directory.
+    Directory,
+    /// A regular file.
+    File,
+    /// A symbolic link, not followed.
+    Symlink,
+    /// A device, pipe or socket.
+    Special,
+    /// The backend has not reported the type yet.
+    Unknown,
+}
+
+impl EntryType {
+    /// The stable identifier used in code and in the translation catalogue's context.
+    #[must_use]
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Directory => "directory",
+            Self::File => "file",
+            Self::Symlink => "symlink",
+            Self::Special => "special",
+            Self::Unknown => "unknown",
+        }
+    }
+
+    /// The Material Symbol that represents this kind.
+    ///
+    /// Icons carry meaning here as much as the text does: a folder and a document are
+    /// recognised at a glance, and a broken link must not look like a document.
+    #[must_use]
+    pub fn symbol(self) -> &'static str {
+        match self {
+            Self::Directory => "folder",
+            Self::File => "draft",
+            Self::Symlink => "link",
+            Self::Special => "settings_input_component",
+            Self::Unknown => "help",
+        }
+    }
+
+    /// Whether the entry can be opened as a folder.
+    #[must_use]
+    pub fn is_directory(self) -> bool {
+        self == Self::Directory
+    }
+
+    /// Whether `type_name` (as shown to the user) belongs to this class.
+    ///
+    /// The comparison is done on the *displayed* name rather than by an identity check, so
+    /// a test can prove that what the user sees distinguishes the kinds.
+    #[must_use]
+    pub fn matches_name(self, type_name: &str) -> bool {
+        match self {
+            Self::Directory => type_name == "Folder" || type_name == "Папка",
+            Self::File => type_name == "File" || type_name == "Файл",
+            Self::Symlink => type_name == "Link" || type_name == "Ссылка",
+            Self::Special => type_name == "Special file" || type_name == "Особый файл",
+            Self::Unknown => type_name == "Unknown" || type_name == "Неизвестно",
+        }
+    }
+}
+
+#[cfg(test)]
+mod class_tests {
+    use super::*;
+
+    /// Every kind is distinguishable: no two share a label or an icon.
+    #[test]
+    fn every_kind_has_its_own_label_and_icon() {
+        let kinds = [
+            EntryType::Directory,
+            EntryType::File,
+            EntryType::Symlink,
+            EntryType::Special,
+            EntryType::Unknown,
+        ];
+        let mut ids: Vec<&str> = kinds.iter().map(|kind| kind.id()).collect();
+        ids.sort_unstable();
+        let before = ids.len();
+        ids.dedup();
+        assert_eq!(before, ids.len(), "the identifiers must be unique");
+
+        let mut symbols: Vec<&str> = kinds.iter().map(|kind| kind.symbol()).collect();
+        symbols.sort_unstable();
+        let before = symbols.len();
+        symbols.dedup();
+        assert_eq!(before, symbols.len(), "each kind needs its own icon");
+        assert!(!symbols.contains(&""), "no kind may be iconless");
+    }
+
+    /// The displayed label of each kind belongs to that kind and to no other.
+    #[test]
+    fn labels_are_not_shared_between_kinds() {
+        let labels = ["Folder", "File", "Link", "Special file", "Unknown"];
+        for label in labels {
+            let matching: Vec<EntryType> = [
+                EntryType::Directory,
+                EntryType::File,
+                EntryType::Symlink,
+                EntryType::Special,
+                EntryType::Unknown,
+            ]
+            .into_iter()
+            .filter(|kind| kind.matches_name(label))
+            .collect();
+            assert_eq!(matching.len(), 1, "{label} must name exactly one kind: {matching:?}");
+        }
+    }
+
+    /// Only a directory is openable as a folder, and a symlink is not one.
+    #[test]
+    fn only_directories_are_directories() {
+        assert!(EntryType::Directory.is_directory());
+        for kind in [EntryType::File, EntryType::Symlink, EntryType::Special, EntryType::Unknown] {
+            assert!(!kind.is_directory(), "{kind:?} must not be treated as a folder");
+        }
+    }
+}

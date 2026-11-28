@@ -10,6 +10,8 @@ Rectangle {
     required property bool isDirectory
     required property bool isSelected
     required property int index
+    /// The entry's kind: directory, file, symlink, special or unknown (REQ-META-002).
+    required property string kindId
     /// Logical size in bytes; -1 when the backend reported none (directories).
     required property var size
     /// Modification time in seconds since the epoch; 0 when unknown.
@@ -32,7 +34,17 @@ Rectangle {
         // mirrors through HicsFileManager (REQ-I18N-024).
         LayoutMirroring.enabled: false
         LayoutMirroring.childrenInherit: false
-        MaterialIcon { symbol: row.isDirectory ? "folder" : "draft"; color: Theme.primary; font.pixelSize: Math.min(24, row.controller.rowHeight - 6) }
+        // The icon teaches the same distinction the label states; a broken link must not
+        // look like a document.
+        MaterialIcon {
+            symbol: row.kindId === "directory" ? "folder"
+                : row.kindId === "symlink" ? "link"
+                : row.kindId === "special" ? "settings_input_component"
+                : row.kindId === "unknown" ? "help"
+                : "draft"
+            color: Theme.primary
+            font.pixelSize: Math.min(24, row.controller.rowHeight - 6)
+        }
         // REQ-I18N-031/032: the name is cut at a grapheme-cluster boundary using the real
         // font's advance widths, so an accent or emoji is never split and `WWWW` is not
         // treated as wide as `iiii`.
@@ -94,9 +106,15 @@ Rectangle {
         // The same width as the header's Type cell, so the column reads as one.
         Label {
             objectName: "fileType"
-            text: row.isDirectory ? qsTr("Folder") : qsTr("File")
+            // REQ-META-002: a symlink and a special file are named as what they are, not
+            // folded into "File" — deleting a link does not delete its target.
+            text: row.kindId === "directory" ? qsTr("Folder")
+                : row.kindId === "symlink" ? qsTr("Link")
+                : row.kindId === "special" ? qsTr("Special file")
+                : row.kindId === "unknown" ? qsTr("Unknown")
+                : qsTr("File")
             color: Theme.mOnSurfaceVariant
-            Layout.preferredWidth: row.controller.icons ? 0 : 60
+            Layout.preferredWidth: row.controller.icons ? 0 : 90
             horizontalAlignment: Text.AlignRight
             LayoutMirroring.enabled: false
             elide: Text.ElideRight
@@ -108,7 +126,11 @@ Rectangle {
         anchors.margins: Theme.small
         spacing: 4
         MaterialIcon {
-            symbol: row.isDirectory ? "folder" : "draft"
+            symbol: row.kindId === "directory" ? "folder"
+                : row.kindId === "symlink" ? "link"
+                : row.kindId === "special" ? "settings_input_component"
+                : row.kindId === "unknown" ? "help"
+                : "draft"
             color: Theme.primary
             font.pixelSize: row.controller.iconSize
             Layout.alignment: Qt.AlignHCenter
