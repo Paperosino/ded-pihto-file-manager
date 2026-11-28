@@ -63,6 +63,13 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         raise SystemExit("raw destination uses an existing directory; mkdir editing has its own fixture")
     folder_name = os.fsdecode(b"folder-\xff\n") if raw_destination else "folder"
     (home / folder_name).mkdir()
+    hardlink_move = os.environ.get("HICS_FM_MOVE_HARDLINKS") == "1"
+    if hardlink_move:
+        # A tree with a hardlink pair: the move must land it as one object, not two copies.
+        (home / folder_name / "sub").mkdir()
+        (home / folder_name / "original.txt").write_bytes(b"shared body")
+        os.link(home / folder_name / "original.txt", home / folder_name / "sub" / "alias.txt")
+        (home / "destination").mkdir()
     space_warning = os.environ.get("HICS_FM_SMOKE_SPACE_WARNING") == "1"
     if space_warning:
         if os.environ.get("HICS_FM_SMOKE_COPY_JOB") == "1" or args.journal_fixture:
@@ -124,10 +131,21 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         QT_FORCE_STDERR_LOGGING="1",
         DBUS_SESSION_BUS_ADDRESS="unix:path=/nonexistent-hics-fm-test-bus",
         HICS_FM_SMOKE_OUTPUT=str(output),
-        HICS_FM_EXPECTED_ROWS="103" if report_pages_probe else "123" if refresh_probe else "5" if raw_clipboard else "3",
-        HICS_FM_TEST_MOVE_TARGET="file://" + str(home / folder_name),
+        HICS_FM_EXPECTED_ROWS=(
+            "103" if report_pages_probe else "123" if refresh_probe
+            # The hardlink fixture adds `destination` to the usual three entries.
+            else "5" if raw_clipboard else "4" if hardlink_move else "3"
+        ),
+        HICS_FM_TEST_MOVE_TARGET=(
+            "file://" + home.joinpath("destination").as_posix()
+            if hardlink_move
+            else "file://" + str(home / folder_name)
+        ),
         HICS_FM_TEST_DESTINATION_URI=(home / folder_name).as_uri() if raw_destination else "",
     )
+    if hardlink_move:
+        environment["HICS_FM_TEST_MOVE_DIRECTORY"] = "1"
+        environment["HICS_FM_TEST_MOVE_SOURCE"] = folder_name
     if report_probe:
         environment["HICS_FM_TEST_REPORT_DIRECTORY"] = str(private / "state/hics-fm/reports")
     tree_probe = environment.get("HICS_FM_SMOKE_COPY_TREE") == "1"
@@ -455,9 +473,27 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
             print("PASS: external namespace/replacement and moved-directory detection via " + ("real polling fallback" if poll_probe else "real inotify") + ", without F5; automatic recovery after return")
     removed = 2 if trash_probe else 1 if move_probe else 0
     if move_probe:
-        moved = sorted(p.name for p in (home / folder_name).iterdir())
-        assert moved, f"the moved object must exist in the destination, found {moved}"
-        assert not (home / "file10.txt").exists() or not (home / "file2.txt").exists(), "one file must have left"
+        expected_links = os.environ.get("HICS_FM_TEST_MOVE_EXPECT_LINKS", "").strip()
+        if expected_links:
+            # The whole directory left the home: it must not be there any more.
+            assert not (home / folder_name).exists(), "the moved directory must leave the home"
+        else:
+            moved = sorted(p.name for p in (home / folder_name).iterdir())
+            assert moved, f"the moved object must exist in the destination, found {moved}"
+        if expected_links:
+            # REQ-OPS-042: a hardlink group reaches the destination as one object.
+            moved_tree = home / "destination" / folder_name
+            first = moved_tree / "original.txt"
+            second = moved_tree / "sub" / "alias.txt"
+            assert first.stat().st_ino == second.stat().st_ino, (
+                f"the two names must share one inode, got {first.stat().st_ino} and {second.stat().st_ino}"
+            )
+            assert first.stat().st_nlink == int(expected_links), (
+                f"expected {expected_links} links, got {first.stat().st_nlink}"
+            )
+        if not expected_links:
+            # The file-move fixture moves one of the two files out of the home.
+            assert not (home / "file10.txt").exists() or not (home / "file2.txt").exists(), "one file must have left"
     # The trash probe must leave the freedesktop trash exactly as the flow describes:
     # one file inside Trash/files with a matching .trashinfo, and nothing else removed.
     if trash_probe:

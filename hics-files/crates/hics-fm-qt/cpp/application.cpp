@@ -1411,16 +1411,33 @@ void SmokeProbe::check() {
             // A directory row exercises the recursive cross-filesystem path; a file row
             // the single rename/copy path.
             const bool wantDirectory = qEnvironmentVariableIntValue("HICS_FM_TEST_MOVE_DIRECTORY") == 1;
+            // The fixture may hold more than one directory; the probe names the one to move.
+            const auto wantedName = qEnvironmentVariable("HICS_FM_TEST_MOVE_SOURCE");
             int fileRow = -1;
             auto* projection = qobject_cast<QAbstractItemModel*>(folder);
             if (projection) {
                 const int dirRole = projection->roleNames().key("isDirectory");
+                const int nameRole = projection->roleNames().key("name");
                 for (int row = 0; row < projection->rowCount(); ++row) {
-                    const bool isDir = projection->data(projection->index(row, 0), dirRole).toBool();
-                    if (wantDirectory ? isDir : !isDir) { fileRow = row; break; }
+                    const auto index = projection->index(row, 0);
+                    const bool isDir = projection->data(index, dirRole).toBool();
+                    if (wantDirectory ? !isDir : isDir) continue;
+                    // Row names are wrapped in FSI…PDI for display (REQ-I18N-025), so the
+                    // probe compares the raw name with the isolates stripped.
+                    auto rowName = projection->data(index, nameRole).toString();
+                    rowName.remove(QChar(0x2068)).remove(QChar(0x2069));
+                    if (!wantedName.isEmpty() && rowName != wantedName)
+                        continue;
+                    fileRow = row;
+                    break;
                 }
             }
-            if (fileRow < 0) { QCoreApplication::exit(513); return; }
+            if (fileRow < 0) {
+                std::fprintf(stderr, "move probe: no row matched wantDirectory=%d name=%s rows=%d\n",
+                    static_cast<int>(wantDirectory), qPrintable(wantedName),
+                    projection ? projection->rowCount() : -1);
+                QCoreApplication::exit(513); return;
+            }
             QMetaObject::invokeMethod(folder, "selectRow", Q_ARG(int, fileRow), Q_ARG(int, 0));
             view->forceActiveFocus();
             const auto destination = qEnvironmentVariable("HICS_FM_TEST_MOVE_TARGET");
