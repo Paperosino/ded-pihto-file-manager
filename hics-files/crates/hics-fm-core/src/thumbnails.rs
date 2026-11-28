@@ -424,7 +424,7 @@ mod tests {
     #[test]
     fn a_changed_mtime_or_size_makes_a_thumbnail_stale() {
         let stored = meta("file:///a.png", 100, 50);
-        assert!(!is_stale(&stored, "file:///a.png", 100, 50));
+        assert!(!is_stale(&stored, "file:///a.png", 100, 50), "identical facts are not stale");
         assert!(is_stale(&stored, "file:///a.png", 101, 50), "an edit moved the mtime");
         assert!(is_stale(&stored, "file:///a.png", 100, 51), "a replacement changed the size");
         assert!(is_stale(&stored, "file:///b.png", 100, 50), "another file's picture");
@@ -433,9 +433,18 @@ mod tests {
     /// REQ-THM-005: a small picture is never blown up into a larger class.
     #[test]
     fn a_source_smaller_than_the_class_is_not_upscaled() {
-        assert!(!ThumbnailCache::may_write(SizeClass::Large, 64));
-        assert!(ThumbnailCache::may_write(SizeClass::Normal, 128));
-        assert!(ThumbnailCache::may_write(SizeClass::Large, 256));
+        assert!(
+            !ThumbnailCache::may_write(SizeClass::Large, 64),
+            "a 64 px source must not be upscaled into the large class"
+        );
+        assert!(
+            ThumbnailCache::may_write(SizeClass::Normal, 128),
+            "a 128 px source fills the normal class"
+        );
+        assert!(
+            ThumbnailCache::may_write(SizeClass::Large, 256),
+            "a 256 px source needs the large class"
+        );
     }
 
     /// REQ-THM-006: the directory is created private even under a permissive umask.
@@ -530,11 +539,14 @@ mod software_tests {
     /// REQ-THM-009: only our own thumbnails may be evicted.
     #[test]
     fn only_our_software_counts_as_ours() {
-        assert!(ThumbnailMeta::software_is_ours("HICS Files 1.0"));
-        assert!(ThumbnailMeta::software_is_ours(SOFTWARE));
-        assert!(!ThumbnailMeta::software_is_ours("GNOME Thumbnail Factory"));
-        assert!(!ThumbnailMeta::software_is_ours("HICS"));
-        assert!(!ThumbnailMeta::software_is_ours(""));
+        assert!(ThumbnailMeta::software_is_ours("HICS Files 1.0"), "an older own version is ours");
+        assert!(ThumbnailMeta::software_is_ours(SOFTWARE), "the current software tag is ours");
+        assert!(
+            !ThumbnailMeta::software_is_ours("GNOME Thumbnail Factory"),
+            "another program's thumbnails are not ours"
+        );
+        assert!(!ThumbnailMeta::software_is_ours("HICS"), "a bare prefix is not our tag");
+        assert!(!ThumbnailMeta::software_is_ours(""), "an empty tag is not ours");
     }
 }
 
@@ -842,7 +854,10 @@ mod fail_tests {
     fn a_clock_that_moved_backwards_expires_the_entry() {
         let policy = FailPolicy::default();
         assert!(policy.expired(1000, 500), "a Future-dated entry is treated as stale");
-        assert!(!policy.expired(1000, 1000 + policy.ttl_seconds() - 1));
+        assert!(
+            !policy.expired(1000, 1000 + policy.ttl_seconds() - 1),
+            "one second before the TTL the entry is still honoured"
+        );
     }
 
     /// REQ-THM-013: the two knobs are configurable, with the specified defaults.
@@ -850,7 +865,7 @@ mod fail_tests {
     fn the_policy_defaults_match_the_specification() {
         let policy = FailPolicy::default();
         assert_eq!(policy.ttl_days, 30);
-        assert!(policy.write_all_classes);
+        assert!(policy.write_all_classes, "the default writes every class");
         assert_eq!(FailPolicy { ttl_days: 7, write_all_classes: false }.ttl_seconds(), 7 * 86_400);
     }
 
@@ -859,12 +874,21 @@ mod fail_tests {
     fn the_normal_class_is_skipped_for_large_sources_when_configured() {
         let policy = FailPolicy { write_all_classes: false, ..FailPolicy::default() };
         // A 512 px source on both sides does not need a 128 px duplicate.
-        assert!(!should_write(policy, SizeClass::Normal, 512));
-        assert!(should_write(policy, SizeClass::Large, 512));
+        assert!(
+            !should_write(policy, SizeClass::Normal, 512),
+            "with the knob off a 512 px source skips the normal class"
+        );
+        assert!(should_write(policy, SizeClass::Large, 512), "the large class is still written");
         // With the knob on, every class is written.
-        assert!(should_write(FailPolicy::default(), SizeClass::Normal, 512));
+        assert!(
+            should_write(FailPolicy::default(), SizeClass::Normal, 512),
+            "the default policy writes the normal class for a large source"
+        );
         // A small source still needs its `normal` thumbnail.
-        assert!(should_write(policy, SizeClass::Normal, 128));
+        assert!(
+            should_write(policy, SizeClass::Normal, 128),
+            "a 128 px source needs the normal class even with the knob off"
+        );
     }
 }
 
@@ -951,10 +975,16 @@ mod space_tests {
     #[test]
     fn a_full_disk_is_recognised() {
         let error = CacheError::Io(io::Error::from_raw_os_error(libc_enospc()));
-        assert!(error.is_no_space());
+        assert!(error.is_no_space(), "ENOSPC must be recognised as a full disk: {error:?}");
         // Any other OS error is not a full disk and must still surface.
-        assert!(!CacheError::Io(io::Error::from(io::ErrorKind::PermissionDenied)).is_no_space());
-        assert!(!CacheError::Symlink { path: PathBuf::from("/x") }.is_no_space());
+        assert!(
+            !CacheError::Io(io::Error::from(io::ErrorKind::PermissionDenied)).is_no_space(),
+            "a permission error is not a full disk"
+        );
+        assert!(
+            !CacheError::Symlink { path: PathBuf::from("/x") }.is_no_space(),
+            "a symlink refusal is not a full disk"
+        );
     }
 
     /// REQ-THM-014: a full disk yields `NoSpace`, not an error the UI has to report.
@@ -1000,7 +1030,7 @@ mod space_tests {
         let mut log = IncidentLog::default();
         assert!(log.should_log("normal"), "the first incident is logged");
         assert!(!log.should_log("normal"), "a second one in the same directory is not");
-        assert!(!log.should_log("normal"));
+        assert!(!log.should_log("normal"), "a third failure in the same directory stays quiet");
         assert!(log.should_log("large"), "another directory has its own incident");
         assert_eq!(log.reported(), 2);
     }
@@ -1077,20 +1107,29 @@ mod hostile_cache_tests {
         for index in 0..129 {
             insert_text(&mut huge_metadata, format!("Field{index}\0value").as_bytes());
         }
-        assert!(parse_metadata(&huge_metadata).is_none());
+        assert!(parse_metadata(&huge_metadata).is_none(), "more than 128 text fields is refused");
         let mut wide = encode_fail_png(&facts, &|| 200);
         let mut header = vec![0, 0, 1, 0, 0, 0, 0, 1, 8, 6, 0, 0, 0];
         wide.splice(8..33, chunk(b"IHDR", &header));
-        assert!(parse_metadata(&wide).is_some());
+        assert!(parse_metadata(&wide).is_some(), "a legitimate 256 px image parses");
         let root = tempfile::tempdir()?;
         let cache = ThumbnailCache::new(root.path().join("thumbnails"));
-        assert!(cache.write(SizeClass::Normal, &facts.uri, &wide, &facts).is_err());
+        assert!(
+            cache.write(SizeClass::Normal, &facts.uri, &wide, &facts).is_err(),
+            "an image wider than the class must not be written"
+        );
         let class = cache.class_directory(SizeClass::Normal)?;
         fs::write(class.join(thumbnail_name(&facts.uri)), &wide)?;
-        assert!(cache.read(SizeClass::Normal, &facts.uri, &facts)?.is_none());
+        assert!(
+            cache.read(SizeClass::Normal, &facts.uri, &facts)?.is_none(),
+            "a planted oversized thumbnail must not be returned"
+        );
         header[..4].copy_from_slice(&1025u32.to_be_bytes());
         wide.splice(8..33, chunk(b"IHDR", &header));
-        assert!(parse_metadata(&wide).is_none());
+        assert!(
+            parse_metadata(&wide).is_none(),
+            "a 1025 px width exceeds the hard dimension limit"
+        );
         Ok(())
     }
 
@@ -1106,6 +1145,10 @@ mod hostile_cache_tests {
         let old_temp =
             directory.join(format!(".{}.tmp.{}", thumbnail_name(&facts.uri), std::process::id()));
         std::os::unix::fs::symlink(&victim, &old_temp)?;
+        assert!(
+            fs::symlink_metadata(&old_temp)?.file_type().is_symlink(),
+            "precondition: a stale temp symlink is planted before the store"
+        );
         let png = encode_fail_png(&facts, &|| 200);
         assert_eq!(cache.store(SizeClass::Normal, &facts.uri, &png, &facts)?, WriteOutcome::Stored);
         assert_eq!(
@@ -1113,7 +1156,10 @@ mod hostile_cache_tests {
             WriteOutcome::AlreadyExists
         );
         assert_eq!(fs::read(victim)?, b"secret");
-        assert!(fs::symlink_metadata(old_temp)?.file_type().is_symlink());
+        assert!(
+            fs::symlink_metadata(&old_temp)?.file_type().is_symlink(),
+            "a planted temp symlink must survive the store, not be followed or replaced"
+        );
         assert_eq!(fs::read(cache.path_for(SizeClass::Normal, &facts.uri))?, png);
         Ok(())
     }
@@ -1157,14 +1203,18 @@ mod hostile_cache_tests {
         create_private_directory(&cache.fail_root())?;
         std::os::unix::fs::symlink(&outside, cache.fail_root().join("foreign"))?;
         assert!(
-            cache.failed_before(&facts.uri, facts.mtime, FailPolicy::default(), 200)?.is_none()
+            cache.failed_before(&facts.uri, facts.mtime, FailPolicy::default(), 200)?.is_none(),
+            "a fail file behind a symlinked directory is not ours to trust"
         );
         let own = cache.fail_root().join(ThumbnailCache::FAIL_APP);
         create_private_directory(&own)?;
         std::os::unix::fs::symlink(&victim, cache.own_fail_path(&facts.uri))?;
         cache.clear_failure(&facts.uri)?;
         assert_eq!(fs::read(victim)?, png);
-        assert!(fs::symlink_metadata(cache.fail_root().join("foreign"))?.file_type().is_symlink());
+        assert!(
+            fs::symlink_metadata(cache.fail_root().join("foreign"))?.file_type().is_symlink(),
+            "clearing our own fail file must not delete a foreign symlink"
+        );
         Ok(())
     }
 }

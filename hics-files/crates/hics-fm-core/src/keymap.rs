@@ -410,12 +410,12 @@ mod tests {
 
     #[test]
     fn a_platform_specific_spelling_is_not_portable() {
-        assert!(!is_portable("Control+C"));
-        assert!(!is_portable("Cmd+C"));
-        assert!(!is_portable("Ctrl++A"));
-        assert!(is_portable("Ctrl+Shift+V"));
-        assert!(is_portable("Del"));
-        assert!(is_portable("Alt+Return"));
+        assert!(!is_portable("Control+C"), "the Qt spelling Control+ is not portable");
+        assert!(!is_portable("Cmd+C"), "the macOS spelling Cmd+ is not portable");
+        assert!(!is_portable("Ctrl++A"), "an empty key after a doubled + is not portable");
+        assert!(is_portable("Ctrl+Shift+V"), "Ctrl+Shift+V is the portable spelling");
+        assert!(is_portable("Del"), "a bare key name is portable");
+        assert!(is_portable("Alt+Return"), "Alt+Return is the portable spelling");
     }
 
     /// The modifiers are parsed from the portable text, so the rules cannot drift from the
@@ -423,9 +423,12 @@ mod tests {
     #[test]
     fn modifiers_are_derived_from_the_chord_text() {
         let chord = Chord::new("Ctrl+Shift+V");
-        assert!(chord.ctrl && chord.shift && !chord.alt && !chord.meta);
-        assert!(Chord::new("Ctrl+Alt+V").is_ctrl_alt());
-        assert!(!Chord::new("Ctrl+V").is_ctrl_alt());
+        assert!(
+            chord.ctrl && chord.shift && !chord.alt && !chord.meta,
+            "Ctrl+Shift+V must set exactly ctrl and shift: {chord:?}"
+        );
+        assert!(Chord::new("Ctrl+Alt+V").is_ctrl_alt(), "Ctrl+Alt+V is the Ctrl+Alt chord");
+        assert!(!Chord::new("Ctrl+V").is_ctrl_alt(), "Ctrl+V alone is not the Ctrl+Alt chord");
     }
 
     /// REQ-KBD-002: navigation and operations are bound to logical keys, so every chord
@@ -434,7 +437,7 @@ mod tests {
     fn every_binding_names_a_key() {
         for binding in DEFAULT_BINDINGS {
             let key = binding.primary.text.rsplit('+').next().unwrap_or_default();
-            assert!(!key.is_empty(), "{binding:?}");
+            assert!(!key.is_empty(), "every binding must name a key: {binding:?}");
             assert!(
                 key.chars().count() > 1
                     || key.chars().next().is_some_and(|c| c.is_ascii_alphabetic()),

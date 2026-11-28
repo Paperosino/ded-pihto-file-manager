@@ -226,8 +226,8 @@ fn purge_of_a_forged_dot_entry_cannot_escape_files() -> TestResult {
     // The guard is not a blanket refusal: a plain leaf name is still purged.
     let real = synthetic_entry(OsStr::new("payload"), &info_path, &layout.files().join("payload"));
     trash::purge(&real)?;
-    assert!(!layout.files().join("payload").exists());
-    assert!(!info_path.exists());
+    assert!(!layout.files().join("payload").exists(), "the plain leaf must be purged");
+    assert!(!info_path.exists(), "the plain leaf's sidecar must be purged too");
     Ok(())
 }
 
@@ -302,12 +302,15 @@ fn ensure_layout_refuses_a_symlinked_root() -> TestResult {
         .ok_or("a symlinked trash root must be refused")?;
     assert!(error.to_string().contains("symbolic link"), "unexpected error: {error}");
     // Creating the root through a symlink would publish a foreign directory as a trash.
-    assert!(trash::create_private_directory(&layout.root()).is_err());
+    assert!(
+        trash::create_private_directory(&layout.root()).is_err(),
+        "creating the root through a symlink must be refused"
+    );
     // `ensure_layout` refuses the children only when they are symlinks themselves; the
     // root it is handed is the caller's `verify_trash_root` precondition (checked above).
-    assert!(trash::ensure_layout(&layout.root()).is_ok());
-    assert!(!real.join("files/.probe").exists());
-    assert!(!real.join(".probe").exists());
+    assert!(trash::ensure_layout(&layout.root()).is_ok(), "the children are not links themselves");
+    assert!(!real.join("files/.probe").exists(), "nothing may be probed in the linked root");
+    assert!(!real.join(".probe").exists(), "nothing may be probed in the linked root");
     Ok(())
 }
 
@@ -349,7 +352,10 @@ fn ensure_layout_converges_on_a_valid_private_root() -> TestResult {
     let fresh = layout.data.path().join("Fresh");
     fs::create_dir(&fresh)?;
     trash::ensure_layout(&fresh)?;
-    assert!(fresh.join("files").is_dir() && fresh.join("info").is_dir());
+    assert!(
+        fresh.join("files").is_dir() && fresh.join("info").is_dir(),
+        "a valid root converges on files/ and info/: {fresh:?}"
+    );
     assert_eq!(perms(&fresh.join("files"))?, 0o700);
     Ok(())
 }
@@ -496,7 +502,10 @@ fn trash_info_must_be_a_single_hardlink() -> TestResult {
     assert!(entries.is_empty(), "a multiply-linked trashinfo must not be listed");
     assert_eq!(problems.len(), 1, "{problems:?}");
     assert!(problems[0].contains("link"), "{problems:?}");
-    assert!(layout.neighbour().join("elsewhere.txt").is_file());
+    assert!(
+        layout.neighbour().join("elsewhere.txt").is_file(),
+        "rejecting a hardlinked trashinfo must not delete the file outside the trash"
+    );
     Ok(())
 }
 
@@ -530,7 +539,7 @@ fn listing_never_yields_a_non_utf8_object_as_empty() -> TestResult {
     assert_eq!(entries[0].name.as_bytes(), raw.as_bytes());
     assert_eq!(entries[0].object_path.as_os_str().as_bytes(), object.as_os_str().as_bytes());
     trash::purge(&entries[0])?;
-    assert!(layout.files().read_dir()?.next().is_none());
+    assert!(layout.files().read_dir()?.next().is_none(), "purge must leave files/ empty");
     Ok(())
 }
 
@@ -562,7 +571,7 @@ fn end_to_end_trash_is_private_and_inside_files() -> TestResult {
         .ok_or("a trashed object must live in <root>/files")?
         .to_path_buf();
     let listed = (|| -> TestResult {
-        assert!(trashed.trashed.is_file());
+        assert!(trashed.trashed.is_file(), "the end-to-end trash must create a regular object");
         assert_eq!(
             perms(&trashed.info)? & 0o077,
             0,
@@ -636,7 +645,10 @@ fn only_a_usable_private_trash_is_ever_reused() -> TestResult {
 
     // Same rule through the ownership check: a different uid is "not ours".
     fs::create_dir(&private)?;
-    assert!(trash::verify_trash_root(&private, uid).is_ok());
-    assert!(trash::verify_trash_root(&private, uid + 1).is_err());
+    assert!(trash::verify_trash_root(&private, uid).is_ok(), "our own .Trash-$uid is accepted");
+    assert!(
+        trash::verify_trash_root(&private, uid + 1).is_err(),
+        "another uid's .Trash-$uid must be refused"
+    );
     Ok(())
 }

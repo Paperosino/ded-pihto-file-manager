@@ -320,7 +320,7 @@ mod class_tests {
     /// Only a directory is openable as a folder, and a symlink is not one.
     #[test]
     fn only_directories_are_directories() {
-        assert!(EntryType::Directory.is_directory());
+        assert!(EntryType::Directory.is_directory(), "a directory type is openable as a folder");
         for kind in [EntryType::File, EntryType::Symlink, EntryType::Special, EntryType::Unknown] {
             assert!(!kind.is_directory(), "{kind:?} must not be treated as a folder");
         }
@@ -380,9 +380,15 @@ mod malformed_tests {
     /// A valid name is not "malformed": the caller must not show a hex dump for it.
     #[test]
     fn a_valid_name_is_not_malformed() {
-        assert!(malformed_name("photo.png".as_bytes()).is_none());
-        assert!(malformed_name("фото.png".as_bytes()).is_none());
-        assert!(malformed_name(b"\xff").is_some());
+        assert!(malformed_name("photo.png".as_bytes()).is_none(), "ASCII text is a valid name");
+        assert!(
+            malformed_name("фото.png".as_bytes()).is_none(),
+            "valid UTF-8 Cyrillic is a valid name"
+        );
+        assert!(
+            malformed_name(b"\xff").is_some(),
+            "an invalid UTF-8 byte must be reported as malformed"
+        );
     }
 
     /// REQ-META-001: the display keeps every byte discoverable.
@@ -403,7 +409,10 @@ mod malformed_tests {
         let name = malformed_name(b"a\xffb").ok_or("malformed")?;
         assert_eq!(name.hex, "61 FF 62");
         // A valid name that merely looks like a marker has no hex dump at all.
-        assert!(malformed_name(b"a[FF]b").is_none());
+        assert!(
+            malformed_name(b"a[FF]b").is_none(),
+            "a literal [FF] in a valid name is text, not a hex dump"
+        );
         Ok(())
     }
 
@@ -421,8 +430,8 @@ mod malformed_tests {
     #[test]
     fn several_invalid_bytes_are_each_reported() -> Result<(), &'static str> {
         let name = malformed_name(b"\xff\xfe").ok_or("malformed")?;
-        assert!(name.display.contains("[FF]"));
-        assert!(name.display.contains("[FE]"));
+        assert!(name.display.contains("[FF]"), "0xFF must be shown as [FF]: {}", name.display);
+        assert!(name.display.contains("[FE]"), "0xFE must be shown as [FE]: {}", name.display);
         assert_eq!(name.hex, "FF FE");
         Ok(())
     }
@@ -438,7 +447,10 @@ mod date_tests {
     #[test]
     fn an_absent_creation_time_yields_an_empty_value() {
         assert_eq!(optional_time(None).unwrap_or_default(), "");
-        assert!(!optional_time(None).unwrap_or_default().contains('\u{2014}'));
+        assert!(
+            !optional_time(None).unwrap_or_default().contains('\u{2014}'),
+            "an absent time must not render as an em dash"
+        );
         assert_eq!(optional_time(Some(1700)).unwrap_or_default(), "1700");
     }
 
@@ -456,8 +468,18 @@ mod date_tests {
         let after = std::fs::metadata(&path)?;
         // Both are read independently; the change time moved, the modification time did
         // not (a second of slack in case the write and chmod straddle a second boundary).
-        assert!(after.ctime() >= before.ctime());
-        assert!(after.mtime() >= before.mtime());
+        assert!(
+            after.ctime() >= before.ctime(),
+            "chmod must move the change time: {:?} -> {:?}",
+            before.ctime(),
+            after.ctime()
+        );
+        assert!(
+            after.mtime() >= before.mtime(),
+            "time never runs backwards here: {:?} -> {:?}",
+            before.mtime(),
+            after.mtime()
+        );
         assert_eq!(after.mtime(), before.mtime(), "chmod must not look like an edit");
         Ok(())
     }
@@ -646,9 +668,9 @@ mod count_tests {
     #[test]
     fn an_exact_count_is_not_a_bound() {
         let count = EntryCount::Exact(12);
-        assert!(!count.is_lower_bound());
+        assert!(!count.is_lower_bound(), "an exact count is not a lower bound");
         assert_eq!(count.lower(), 12);
-        assert!(EntryCount::AtLeast(12).is_lower_bound());
+        assert!(EntryCount::AtLeast(12).is_lower_bound(), "an AtLeast count is a lower bound");
     }
 
     /// A count beats a bound; the bound is used only when counting did not happen.

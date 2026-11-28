@@ -2593,6 +2593,23 @@ pub(crate) fn prepare_blob_probe_graphics() {
     qobject::prepare_blob_probe_graphics();
 }
 
+/// Location keys, child URIs and source identity checks shared with the model.
+///
+/// These sit beside the controller rather than inside it because they are pure functions of
+/// a URI and an entry: keeping them out of the CXX-Qt bridge module keeps `model.rs` to the
+/// bridge plus its lifecycle, and lets `model_support_tests` exercise them directly.
+#[path = "model_support.rs"]
+mod support;
+pub(crate) use support::{canonical_location_uri, matching_visible_source_ids};
+
+/// The address-bar text for a folder: exact bytes when they are printable, else the URI.
+pub(crate) fn location_text(uri: &Uri) -> &str {
+    std::str::from_utf8(uri.local_bytes())
+        .ok()
+        .filter(|path| !hics_fm_core::needs_text_escaping(path))
+        .unwrap_or(uri.as_str())
+}
+
 /// Convert a local `file://` URI to a filesystem path without losing raw bytes.
 fn local_path_of(uri: &Uri) -> Option<std::path::PathBuf> {
     use std::os::unix::ffi::OsStringExt;
@@ -2786,51 +2803,6 @@ fn uri_child_is_directory(parent: &Uri, name: &str, state: &FolderModelRust) -> 
         .is_some_and(|entry| entry.kind == EntryKind::Directory)
 }
 
-/// A cache/navigation key, not a filesystem canonicalization or symlink resolution.
-fn canonical_location_uri(text: &str) -> Result<Uri, hics_fm_core::UriError> {
-    let parsed = if text.starts_with("file://") {
-        Uri::parse(text)?
-    } else {
-        Uri::from_absolute_bytes(text.as_bytes())?
-    };
-    let mut bytes = parsed.local_bytes();
-    if bytes.split(|b| *b == b'/').any(|part| part == b"." || part == b"..") {
-        return Err(hics_fm_core::UriError::Invalid);
-    }
-    while bytes.len() > 1 && bytes.ends_with(b"/") {
-        bytes = &bytes[..bytes.len() - 1];
-    }
-    Uri::from_absolute_bytes(bytes)
-}
-
-fn matching_visible_source_ids(
-    parent: &Uri,
-    entries: &[DirEntry],
-    visible: &[usize],
-    sources: &[crate::copy_sources::Source],
-) -> Vec<EntryId> {
-    let expected: BTreeMap<_, _> = sources
-        .iter()
-        .filter_map(|source| source.expected.map(|identity| (source.uri.as_str(), identity)))
-        .collect();
-    visible
-        .iter()
-        .filter_map(|index| {
-            let entry = entries.get(*index)?;
-            let actual = entry.local_identity?;
-            let uri = child_uri(parent, &entry.name).ok()?;
-            expected.get(uri.as_str()).filter(|id| id.matches_observation(actual)).map(|_| entry.id)
-        })
-        .collect()
-}
-
-pub(crate) fn location_text(uri: &Uri) -> &str {
-    std::str::from_utf8(uri.local_bytes())
-        .ok()
-        .filter(|path| !hics_fm_core::needs_text_escaping(path))
-        .unwrap_or(uri.as_str())
-}
-
 #[cfg(test)]
 mod tree_listing_tests {
     use super::*;
@@ -2902,99 +2874,6 @@ mod tree_listing_tests {
     }
 }
 
-#[cfg(test)]
-mod location_tests {
-    use super::*;
-    #[test]
-    fn reusable_locations_preserve_raw_bytes_and_escape_controls()
-    -> Result<(), Box<dyn std::error::Error>> {
-        for path in [b"/folder-\xff\n".as_slice(), b"/line\nbreak", b"/tab\tname"] {
-            let uri = Uri::from_absolute_bytes(path)?;
-            assert_eq!(location_text(&uri), uri.as_str());
-            assert_eq!(Uri::parse(location_text(&uri))?.local_bytes(), path);
-            assert!(!location_text(&uri).chars().any(char::is_control));
-        }
-        let normal = Uri::from_absolute_bytes("/Новая папка/100%".as_bytes())?;
-        assert_eq!(location_text(&normal), "/Новая папка/100%");
-        Ok(())
-    }
-    #[test]
-    fn canonical_locations_preserve_raw_bytes_spaces_and_reject_traversal()
-    -> Result<(), Box<dyn std::error::Error>> {
-        assert_eq!(canonical_location_uri("/tmp/name ///")?.as_str(), "file:///tmp/name%20");
-        assert_eq!(canonical_location_uri("file:///raw-%ff%0a///")?.as_str(), "file:///raw-%FF%0A");
-        assert_eq!(canonical_location_uri("////")?.as_str(), "file:///");
-        assert_eq!(canonical_location_uri("file:///a%20/")?.local_bytes(), b"/a ");
-        for invalid in [
-            "",
-            "relative",
-            " /tmp",
-            "/a/./b",
-            "/a/../b",
-            "file:///a/%2e%2e/b",
-            "file:///a/%2E",
-            "https://example.org/a", // audit: URI parser fixture, never dereferenced
-            "file://host/a",
-        ] {
-            assert!(canonical_location_uri(invalid).is_err(), "accepted unsafe path: {invalid}");
-        }
-        Ok(())
-    }
-
-    #[test]
-    fn restoring_sources_requires_uri_identity_and_visibility()
-    -> Result<(), Box<dyn std::error::Error>> {
-        use hics_fm_vfs::LocalIdentity;
-        let parent = Uri::from_absolute_bytes(b"/root")?;
-        let identity = LocalIdentity {
-            device_major: 8,
-            device_minor: 1,
-            inode: 55,
-            mount_id: Some(9),
-            birth: Some((100, 7)),
-        };
-        let mut original =
-            DirEntry::new(EntryId(1), EntryName::new(b"raw-\xff\n".to_vec())?, EntryKind::File);
-        assert!(entry_source_snapshot(&parent, &original).is_none());
-        original.local_identity = Some(identity);
-        let snapshot = entry_source_snapshot(&parent, &original).ok_or("source snapshot")?;
-        let decoded = crate::copy_sources::decode(&snapshot)?;
-        assert_eq!(decoded[0].uri.local_bytes(), b"/root/raw-\xff\n");
-        assert_eq!(decoded[0].expected, Some(identity));
-        let mut replaced =
-            DirEntry::new(EntryId(2), EntryName::new(b"replaced".to_vec())?, EntryKind::File);
-        replaced.local_identity = Some(LocalIdentity { inode: 99, ..identity });
-        let mut hidden =
-            DirEntry::new(EntryId(3), EntryName::new(b"filtered-out".to_vec())?, EntryKind::File);
-        hidden.local_identity = Some(identity);
-        let mut unknown =
-            DirEntry::new(EntryId(4), EntryName::new(b"no-stat".to_vec())?, EntryKind::File);
-        unknown.local_identity = None;
-        let entries = vec![original, replaced, hidden, unknown];
-        let mut sources = entries
-            .iter()
-            .map(|entry| {
-                Ok(crate::copy_sources::Source {
-                    uri: child_uri(&parent, &entry.name)?,
-                    expected: Some(identity),
-                })
-            })
-            .collect::<Result<Vec<_>, hics_fm_core::UriError>>()?;
-        assert_eq!(
-            matching_visible_source_ids(&parent, &entries, &[0, 1, 3], &sources),
-            vec![EntryId(1)]
-        );
-        sources[0].expected = None;
-        assert!(matching_visible_source_ids(&parent, &entries, &[0, 1, 3], &sources).is_empty());
-        sources[0].expected = Some(LocalIdentity { birth: Some((101, 7)), ..identity });
-        assert!(matching_visible_source_ids(&parent, &entries, &[0], &sources).is_empty());
-        sources[0].expected = Some(identity);
-        let another = Uri::from_absolute_bytes(b"/another-parent")?;
-        assert!(matching_visible_source_ids(&another, &entries, &[0], &sources).is_empty());
-        Ok(())
-    }
-}
-
 /// Stable message codes reported to the Qt layer.
 ///
 /// The Rust side never carries display text (REQ-I18N-002): a code plus positional
@@ -3035,6 +2914,40 @@ pub(crate) fn message(code: &str, arguments: &[&str]) -> QString {
 /// Localized text for an internal diagnostic, shown after a generic sentence.
 pub(crate) fn internal_state(key: &str) -> QString {
     message(codes::INTERNAL_STATE, &[key])
+}
+
+#[cfg(test)]
+mod location_tests {
+    use super::*;
+    #[test]
+    fn reusable_locations_preserve_raw_bytes_and_escape_controls()
+    -> Result<(), Box<dyn std::error::Error>> {
+        for path in [b"/folder-\xff\n".as_slice(), b"/line\nbreak", b"/tab\tname"] {
+            let uri = Uri::from_absolute_bytes(path)?;
+            assert_eq!(
+                location_text(&uri),
+                uri.as_str(),
+                "a path with control bytes must fall back to the URI form"
+            );
+            assert_eq!(
+                Uri::parse(location_text(&uri))?.local_bytes(),
+                path,
+                "the shown location must parse back to the exact path bytes"
+            );
+            assert!(
+                !location_text(&uri).chars().any(char::is_control),
+                "the address bar must never contain a raw control character: {:?}",
+                location_text(&uri)
+            );
+        }
+        let normal = Uri::from_absolute_bytes("/Новая папка/100%".as_bytes())?;
+        assert_eq!(
+            location_text(&normal),
+            "/Новая папка/100%",
+            "a printable path is shown as itself, not percent-encoded"
+        );
+        Ok(())
+    }
 }
 
 #[cfg(test)]

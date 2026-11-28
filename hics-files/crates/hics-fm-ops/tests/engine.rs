@@ -27,6 +27,17 @@ fn uri(path: &Path) -> Result<Uri, Box<dyn std::error::Error>> {
 fn context() -> OpContext {
     OpContext::new(DirGeneration(1))
 }
+/// REQ-TEST-006: a stalled drain says which wait timed out and why that matters.
+///
+/// `engine.drain(...)` returns a bare `bool`, so a bare assertion leaves a CI log reading
+/// "assertion failed" with no way to tell a real hang from a slow host.
+async fn assert_drain(engine: &OperationEngine) -> Result<(), Box<dyn std::error::Error>> {
+    assert!(
+        engine.drain(Duration::from_secs(2)).await,
+        "drain must finish the journal task within 2 s, otherwise the commit is not durable"
+    );
+    Ok(())
+}
 fn events(path: &Path) -> Result<Vec<Event>, Box<dyn std::error::Error>> {
     std::fs::read_to_string(path)?
         .lines()
@@ -45,17 +56,21 @@ async fn actual_mutations_have_durable_begin_steps_commit_and_conflict_abort()
     let receipt = engine
         .execute(Mutation::Mkdir { target: uri(&directory)?, mode: 0o700 }, context())
         .await?;
-    assert!(directory.is_dir());
+    assert!(directory.is_dir(), "an executed mkdir must exist on disk");
     let rows = events(&path)?;
-    assert_eq!(rows.len(), 3);
-    assert!(matches!(
-        rows[0].kind,
-        EventKind::Begin { kind: MutationKind::Mkdir, observed: None, .. }
-    ));
+    assert_eq!(rows.len(), 3, "mkdir journals exactly begin, step-done and commit: {rows:?}");
     assert!(
-        matches!(rows[1].kind, EventKind::StepDone { observed: Some(value), .. } if value == receipt.observed)
+        matches!(rows[0].kind, EventKind::Begin { kind: MutationKind::Mkdir, observed: None, .. }),
+        "the first durable row is the mkdir begin without an observation: {rows:?}"
     );
-    assert!(matches!(rows[2].kind, EventKind::Commit { .. }));
+    assert!(
+        matches!(rows[1].kind, EventKind::StepDone { observed: Some(value), .. } if value == receipt.observed),
+        "step-done records the receipt's observation: {rows:?} vs receipt {receipt:?}"
+    );
+    assert!(
+        matches!(rows[2].kind, EventKind::Commit { .. }),
+        "the last row of a completed mutation is the commit: {rows:?}"
+    );
     let renamed = root.path().join("renamed");
     engine
         .execute(
@@ -70,24 +85,39 @@ async fn actual_mutations_have_durable_begin_steps_commit_and_conflict_abort()
     let conflict =
         engine.execute(Mutation::Mkdir { target: uri(&renamed)?, mode: 0o700 }, context()).await;
     assert!(
-        matches!(conflict, Err(OperationError::Backend(VfsError::Io { source, .. })) if source.kind() == std::io::ErrorKind::AlreadyExists)
+        matches!(conflict, Err(OperationError::Backend(VfsError::Io { ref source, .. })) if source.kind() == std::io::ErrorKind::AlreadyExists),
+        "mkdir over an existing name must fail AlreadyExists, got {conflict:?}"
     );
-    assert!(renamed.is_dir());
-    assert!(!directory.exists());
-    assert!(engine.drain(Duration::from_secs(2)).await);
+    assert!(renamed.is_dir(), "the successful rename left its target in place");
+    assert!(!directory.exists(), "a rename must not leave the old name behind");
+    assert_drain(&engine).await?;
     drop(engine);
     let journal = Journal::open(&path, Limits::default())?;
-    assert_eq!(journal.events().len(), 8);
-    assert!(journal.unresolved().next().is_none());
+    assert_eq!(
+        journal.events().len(),
+        8,
+        "three mkdir rows, three rename rows and one abort: {:?}",
+        journal.events()
+    );
+    assert!(
+        journal.unresolved().next().is_none(),
+        "every operation committed or aborted: {:?}",
+        journal.events()
+    );
     assert_eq!(journal.state(receipt.op), Some(State::Committed));
-    assert!(journal.events().iter().any(|event| matches!(
-        event.kind,
-        EventKind::Begin { kind: MutationKind::Rename, observed: Some(_), .. }
-    )));
-    assert!(matches!(
-        journal.events().last().map(|event| &event.kind),
-        Some(EventKind::Abort { .. })
-    ));
+    assert!(
+        journal.events().iter().any(|event| matches!(
+            event.kind,
+            EventKind::Begin { kind: MutationKind::Rename, observed: Some(_), .. }
+        )),
+        "the rename begin carries the identity it observed: {:?}",
+        journal.events()
+    );
+    assert!(
+        matches!(journal.events().last().map(|event| &event.kind), Some(EventKind::Abort { .. })),
+        "the conflicting mkdir is closed by an abort: {:?}",
+        journal.events()
+    );
     Ok(())
 }
 
@@ -145,8 +175,11 @@ impl VfsBackend for ControlledBackend {
                 .await
                 .map_err(|error| VfsError::Worker(error.to_string()))?
                 .map_err(|error| VfsError::Worker(error.to_string()))?;
-            assert!(begin.contains("op.begin"));
-            assert!(!begin.contains("op.commit"));
+            assert!(
+                begin.contains("op.begin"),
+                "a mutation must be durable before its syscall: {begin}"
+            );
+            assert!(!begin.contains("op.commit"), "no commit row may precede the syscall: {begin}");
             operation.await?;
             committed.store(true, Ordering::Release);
             entered.add_permits(1);
@@ -191,16 +224,24 @@ async fn dropping_caller_after_commit_still_finishes_owned_journal_task()
     committed.await?;
     caller.abort();
     let _ = caller.await;
-    assert!(target.is_dir());
+    assert!(
+        target.is_dir(),
+        "the syscall already created the directory before the caller was aborted"
+    );
     release.add_permits(1);
-    assert!(engine.drain(Duration::from_secs(2)).await);
+    assert_drain(&engine).await?;
     drop(engine);
     let journal = Journal::open(&path, Limits::default())?;
-    assert!(journal.unresolved().next().is_none());
-    assert!(matches!(
-        journal.events().last().map(|event| &event.kind),
-        Some(EventKind::Commit { .. })
-    ));
+    assert!(
+        journal.unresolved().next().is_none(),
+        "the owned task finished the operation: {:?}",
+        journal.events()
+    );
+    assert!(
+        matches!(journal.events().last().map(|event| &event.kind), Some(EventKind::Commit { .. })),
+        "dropping the caller must not lose the commit: {:?}",
+        journal.events()
+    );
     Ok(())
 }
 #[tokio::test]
@@ -219,26 +260,37 @@ async fn post_commit_failure_is_uncertain_and_blocks_new_mutations_and_restart()
     });
     let engine = OperationEngine::open(path.clone(), backend, Limits::default()).await?;
     let target = root.path().join("created");
-    assert!(matches!(
-        engine.execute(Mutation::Mkdir { target: uri(&target)?, mode: 0o700 }, context()).await,
-        Err(OperationError::Uncertain { .. })
-    ));
-    assert!(target.is_dir());
+    assert!(
+        matches!(
+            engine.execute(Mutation::Mkdir { target: uri(&target)?, mode: 0o700 }, context()).await,
+            Err(OperationError::Uncertain { .. })
+        ),
+        "a post-commit stat failure means uncertain, never abort"
+    );
+    assert!(target.is_dir(), "the mkdir itself did happen and must be kept for review");
     let untouched = root.path().join("untouched");
-    assert!(matches!(
-        engine.execute(Mutation::Mkdir { target: uri(&untouched)?, mode: 0o700 }, context()).await,
-        Err(OperationError::RecoveryRequired)
-    ));
-    assert!(!untouched.exists());
-    assert!(engine.drain(Duration::from_secs(2)).await);
+    assert!(
+        matches!(
+            engine
+                .execute(Mutation::Mkdir { target: uri(&untouched)?, mode: 0o700 }, context())
+                .await,
+            Err(OperationError::RecoveryRequired)
+        ),
+        "an unreviewed uncertain operation must block new mutations"
+    );
+    assert!(!untouched.exists(), "a refused mutation must not reach the filesystem");
+    assert_drain(&engine).await?;
     drop(engine);
     let before = std::fs::read(&path)?;
-    assert!(matches!(
-        OperationEngine::open(path.clone(), Arc::new(LocalBackend), Limits::default()).await,
-        Err(OperationError::RecoveryRequired)
-    ));
-    assert_eq!(std::fs::read(&path)?, before);
-    assert!(target.is_dir());
+    assert!(
+        matches!(
+            OperationEngine::open(path.clone(), Arc::new(LocalBackend), Limits::default()).await,
+            Err(OperationError::RecoveryRequired)
+        ),
+        "a restart with an unresolved operation must refuse to open"
+    );
+    assert_eq!(std::fs::read(&path)?, before, "a refused restart must not rewrite the journal");
+    assert!(target.is_dir(), "review state never deletes the uncertain object");
     Ok(())
 }
 #[tokio::test]
@@ -255,22 +307,31 @@ async fn capacity_and_precancel_prevent_mutation_before_begin()
     let target = root.path().join("not-created");
     let cancelled = context();
     cancelled.cancellation.cancel();
-    assert!(matches!(
-        engine.execute(Mutation::Mkdir { target: uri(&target)?, mode: 0o700 }, cancelled).await,
-        Err(OperationError::Backend(VfsError::Cancelled))
-    ));
-    assert!(matches!(
-        engine.execute(Mutation::Mkdir { target: uri(&target)?, mode: 0o700 }, context()).await,
-        Err(OperationError::Journal(JournalError::Capacity))
-    ));
+    assert!(
+        matches!(
+            engine.execute(Mutation::Mkdir { target: uri(&target)?, mode: 0o700 }, cancelled).await,
+            Err(OperationError::Backend(VfsError::Cancelled))
+        ),
+        "a pre-cancelled context must stop before the mutation starts"
+    );
+    assert!(
+        matches!(
+            engine.execute(Mutation::Mkdir { target: uri(&target)?, mode: 0o700 }, context()).await,
+            Err(OperationError::Journal(JournalError::Capacity))
+        ),
+        "an over-capacity journal (limit 2 events) must refuse before the syscall"
+    );
     let mut expired = context();
     expired.deadline = Some(std::time::Instant::now());
-    assert!(matches!(
-        engine.execute(Mutation::Mkdir { target: uri(&target)?, mode: 0o700 }, expired).await,
-        Err(OperationError::Backend(VfsError::Timeout))
-    ));
-    assert!(!target.exists());
-    assert!(std::fs::read(path)?.is_empty());
+    assert!(
+        matches!(
+            engine.execute(Mutation::Mkdir { target: uri(&target)?, mode: 0o700 }, expired).await,
+            Err(OperationError::Backend(VfsError::Timeout))
+        ),
+        "an already expired deadline must report timeout, not proceed"
+    );
+    assert!(!target.exists(), "no refused mutation may create not-created");
+    assert!(std::fs::read(path)?.is_empty(), "no refused mutation may journal an event");
     Ok(())
 }
 
@@ -313,32 +374,46 @@ async fn four_running_jobs_and_sixty_waiters_bound_admission_without_losing_comm
         )));
     }
     std::future::poll_fn(|cx| {
-        for request in &mut queued {
-            assert!(request.as_mut().poll(cx).is_pending());
+        for (index, request) in queued.iter_mut().enumerate() {
+            assert!(
+                request.as_mut().poll(cx).is_pending(),
+                "queued request {index} must wait for admission, not run"
+            );
         }
         std::task::Poll::Ready(())
     })
     .await;
     let overflow = root.path().join("overflow");
-    assert!(matches!(
-        engine.execute(Mutation::Mkdir { target: uri(&overflow)?, mode: 0o700 }, context()).await,
-        Err(OperationError::Busy)
-    ));
-    assert!(!overflow.exists());
-    assert!(matches!(
-        engine.acknowledge_reviewed(hics_fm_ops::OpId::new()?, context()).await,
-        Err(OperationError::Busy)
-    ));
+    assert!(
+        matches!(
+            engine
+                .execute(Mutation::Mkdir { target: uri(&overflow)?, mode: 0o700 }, context())
+                .await,
+            Err(OperationError::Busy)
+        ),
+        "a 61st waiter must be refused as busy, not queued"
+    );
+    assert!(!overflow.exists(), "the refused overflow mutation must not touch the filesystem");
+    assert!(
+        matches!(
+            engine.acknowledge_reviewed(hics_fm_ops::OpId::new()?, context()).await,
+            Err(OperationError::Busy)
+        ),
+        "review acknowledgement shares the same admission bound and must report busy"
+    );
     drop(queued); // Dropping queued requests cancels admission without a begin or syscall.
     release.add_permits(4);
     for task in running {
         task.await??;
     }
-    assert!(engine.drain(Duration::from_secs(2)).await);
+    assert_drain(&engine).await?;
     drop(engine);
-    assert_eq!(events(&path)?.len(), 12);
+    assert_eq!(events(&path)?.len(), 12, "only the four admitted mkdirs are journaled");
     for index in 0..60 {
-        assert!(!root.path().join(format!("queued-{index}")).exists());
+        assert!(
+            !root.path().join(format!("queued-{index}")).exists(),
+            "a cancelled queued request must not reach the filesystem, saw queued-{index}"
+        );
     }
     Ok(())
 }
@@ -359,17 +434,29 @@ async fn backend_eio_after_actual_change_keeps_intent_pending_instead_of_false_a
     });
     let engine = OperationEngine::open(path.clone(), backend, Limits::default()).await?;
     let target = root.path().join("changed");
-    assert!(matches!(
-        engine.execute(Mutation::Mkdir { target: uri(&target)?, mode: 0o700 }, context()).await,
-        Err(OperationError::Uncertain { .. })
-    ));
-    assert!(target.is_dir());
-    assert!(engine.drain(Duration::from_secs(2)).await);
+    assert!(
+        matches!(
+            engine.execute(Mutation::Mkdir { target: uri(&target)?, mode: 0o700 }, context()).await,
+            Err(OperationError::Uncertain { .. })
+        ),
+        "EIO after the syscall succeeded is uncertain; a false abort would lose the object"
+    );
+    assert!(target.is_dir(), "the directory exists, so the intent must stay pending");
+    assert_drain(&engine).await?;
     drop(engine);
     let journal = Journal::open(&path, Limits::default())?;
-    assert_eq!(journal.events().len(), 1);
-    assert_eq!(journal.unresolved().count(), 1);
-    assert!(!journal.events().iter().any(|event| matches!(event.kind, EventKind::Abort { .. })));
+    assert_eq!(journal.events().len(), 1, "only the begin row is durable: {:?}", journal.events());
+    assert_eq!(
+        journal.unresolved().count(),
+        1,
+        "the uncertain intent stays unresolved: {:?}",
+        journal.events()
+    );
+    assert!(
+        !journal.events().iter().any(|event| matches!(event.kind, EventKind::Abort { .. })),
+        "an unverified change must never be closed by an abort: {:?}",
+        journal.events()
+    );
     Ok(())
 }
 
@@ -415,22 +502,36 @@ async fn explicit_review_preserves_uncertain_objects_and_resumes_only_after_all_
     let before = std::fs::read(&path)?;
     let cancelled = context();
     cancelled.cancellation.cancel();
-    assert!(matches!(
-        engine.acknowledge_reviewed(operations[0], cancelled).await,
-        Err(OperationError::Backend(VfsError::Cancelled))
-    ));
-    assert_eq!(std::fs::read(&path)?, before);
+    assert!(
+        matches!(
+            engine.acknowledge_reviewed(operations[0], cancelled).await,
+            Err(OperationError::Backend(VfsError::Cancelled))
+        ),
+        "a cancelled review acknowledgement must report cancellation"
+    );
+    assert_eq!(std::fs::read(&path)?, before, "a cancelled review must not write the journal");
     engine.acknowledge_reviewed(operations[0], context()).await?;
     assert_eq!(engine.recovery_entries().await?.len(), 1);
     let untouched = root.path().join("still-blocked");
-    assert!(matches!(
-        engine.execute(Mutation::Mkdir { target: uri(&untouched)?, mode: 0o700 }, context()).await,
-        Err(OperationError::RecoveryRequired)
-    ));
-    assert!(!untouched.exists());
+    assert!(
+        matches!(
+            engine
+                .execute(Mutation::Mkdir { target: uri(&untouched)?, mode: 0o700 }, context())
+                .await,
+            Err(OperationError::RecoveryRequired)
+        ),
+        "one unreviewed operation must still block new mutations"
+    );
+    assert!(!untouched.exists(), "the blocked mutation must not reach the filesystem");
     engine.acknowledge_reviewed(operations[1], context()).await?;
-    assert!(engine.recovery_entries().await?.is_empty());
-    assert!(targets.iter().all(|path| path.is_dir()));
+    assert!(
+        engine.recovery_entries().await?.is_empty(),
+        "reviewing the last operation unblocks the engine"
+    );
+    assert!(
+        targets.iter().all(|path| path.is_dir()),
+        "manual review must keep both created directories"
+    );
     assert_eq!(std::fs::read(targets[0].join("sentinel"))?, b"retain across manual review");
     let moved = root.path().join("a/renamed");
     engine
@@ -443,13 +544,17 @@ async fn explicit_review_preserves_uncertain_objects_and_resumes_only_after_all_
             context(),
         )
         .await?;
-    assert!(engine.drain(Duration::from_secs(2)).await);
+    assert_drain(&engine).await?;
     drop(engine);
     let journal = Journal::open_existing(&path, Limits::default())?;
     for op in operations {
-        assert_eq!(journal.state(op), Some(State::Reviewed));
+        assert_eq!(journal.state(op), Some(State::Reviewed), "operation {op:?} must be reviewed");
     }
-    assert!(journal.unresolved().next().is_none());
+    assert!(
+        journal.unresolved().next().is_none(),
+        "no operation stays unresolved: {:?}",
+        journal.events()
+    );
     assert_eq!(std::fs::read(moved.join("sentinel"))?, b"retain across manual review");
     Ok(())
 }
@@ -465,7 +570,10 @@ async fn recovery_query_rejects_torn_tail_instead_of_claiming_empty()
     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))?;
     let result =
         OperationEngine::open(path.clone(), Arc::new(LocalBackend), Limits::default()).await;
-    assert!(matches!(result, Err(OperationError::RecoveryRequired)));
+    assert!(
+        matches!(result, Err(OperationError::RecoveryRequired)),
+        "a torn journal tail must refuse to open rather than read as empty"
+    );
     let report = hics_fm_ops::inspect_recovery_file(&path, Limits::default())?;
     assert_eq!(report.torn_tail_offset, Some(0));
     assert_eq!(std::fs::read(path)?, original);

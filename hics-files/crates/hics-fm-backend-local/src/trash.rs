@@ -1649,19 +1649,25 @@ mod tests {
     fn recorded_paths_must_be_absolute_and_free_of_parent_components() {
         // “it MUST not include a “..” directory, and for files not “under” that
         // directory, absolute pathnames must be used.”
-        assert!(recorded_path(b"/home/u/x".to_vec()).is_ok());
-        assert!(recorded_path(b"relative/x".to_vec()).is_err());
-        assert!(recorded_path(b"/a/../etc/passwd".to_vec()).is_err());
-        assert!(recorded_path(Vec::new()).is_err());
+        assert!(recorded_path(b"/home/u/x".to_vec()).is_ok(), "an absolute path is recorded");
+        assert!(
+            recorded_path(b"relative/x".to_vec()).is_err(),
+            "a relative path outside the trash directory must be refused"
+        );
+        assert!(
+            recorded_path(b"/a/../etc/passwd".to_vec()).is_err(),
+            "a parent component must be refused, not resolved"
+        );
+        assert!(recorded_path(Vec::new()).is_err(), "an empty path must be refused");
     }
 
     #[test]
     fn the_shared_trash_permission_rule_needs_the_sticky_bit() {
         // “the implementation MUST, by default, check for the “sticky bit””.
-        assert!(usable_shared_directory(0o1777));
-        assert!(usable_shared_directory(0o755));
-        assert!(!usable_shared_directory(0o777));
-        assert!(!usable_shared_directory(0o775));
+        assert!(usable_shared_directory(0o1777), "the sticky shared trash is usable");
+        assert!(usable_shared_directory(0o755), "a private root-owned style mode is usable");
+        assert!(!usable_shared_directory(0o777), "a world-writable root without sticky is refused");
+        assert!(!usable_shared_directory(0o775), "a group-writable root is refused");
     }
 
     #[test]
@@ -1686,8 +1692,8 @@ mod tests {
         );
         let location = TrashLocation { root: root.to_path_buf(), mount_scoped: false };
         let Ok((entries, problems)) = list(&location) else { unreachable!("list") };
-        assert!(entries.is_empty());
-        assert_eq!(problems.len(), 1, "{problems:?}");
+        assert!(entries.is_empty(), "an info file without an object is not listed");
+        assert_eq!(problems.len(), 1, "an orphan trashinfo must be reported: {problems:?}");
     }
 }
 
@@ -1771,7 +1777,7 @@ mod copy_fallback_tests {
         let error = copy_into_trash(&source, &target, &info_path, &info_dir)
             .err()
             .ok_or_else(|| invalid("a copy into a missing parent must fail"))?;
-        assert!(!error.to_string().is_empty());
+        assert!(!error.to_string().is_empty(), "a refused copy must explain itself to the user");
         assert!(source.is_dir(), "the source directory must be untouched");
         assert!(!info_path.exists(), "the claimed trashinfo must be rolled back");
         assert!(!target.exists(), "nothing may be created at the destination");
@@ -1870,7 +1876,10 @@ mod partial_removal_tests {
         let error = copy_into_trash(&source, &target, &info_path, &info_dir)
             .err()
             .ok_or("copying into a missing directory must fail")?;
-        assert!(!error.to_string().is_empty());
+        assert!(
+            !error.to_string().is_empty(),
+            "a refused fallback copy must explain itself to the user"
+        );
         assert_eq!(std::fs::read(&source)?, b"payload", "the source is untouched");
         assert!(!target.exists(), "no partial copy is left behind");
         assert!(!info_path.exists(), "the trash info entry is rolled back");

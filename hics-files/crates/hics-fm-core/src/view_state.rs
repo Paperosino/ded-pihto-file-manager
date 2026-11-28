@@ -577,7 +577,10 @@ mod tests {
         assert!(store.remember_if_changed(&key("/a"), &state), "the first write counts");
         assert!(!store.remember_if_changed(&key("/a"), &state), "an identical state does not");
         let changed = ViewState { zoom: 48, ..state.clone() };
-        assert!(store.remember_if_changed(&key("/a"), &changed));
+        assert!(
+            store.remember_if_changed(&key("/a"), &changed),
+            "a changed zoom must count as a write"
+        );
     }
 
     /// REQ-VIEW-004: the store is bounded and evicts the least recently used folder.
@@ -592,7 +595,7 @@ mod tests {
         let paths = store.paths();
         assert_eq!(store.len(), 2);
         assert!(paths.contains(&"/a"), "a recently used folder survives: {paths:?}");
-        assert!(paths.contains(&"/c"));
+        assert!(paths.contains(&"/c"), "the newest folder survives: {paths:?}");
         assert!(!paths.contains(&"/b"), "the least recently used one goes: {paths:?}");
     }
 
@@ -608,8 +611,14 @@ mod tests {
         let mut store = ViewStore::new(10);
         store.remember(&key("/a/\"quoted\"\n"), &ViewState::default());
         let encoded = store.encode();
-        assert!(encoded.contains("\\\""), "{encoded}");
-        assert!(encoded.contains("\\n"), "{encoded}");
+        assert!(
+            encoded.contains("\\\""),
+            "a quote in a path must be escaped in the JSON: {encoded}"
+        );
+        assert!(
+            encoded.contains("\\n"),
+            "a newline in a path must be escaped in the JSON: {encoded}"
+        );
     }
 }
 
@@ -666,7 +675,10 @@ mod override_tests {
         let global = ViewState { mode: ViewMode::Tree, ..ViewState::default() };
         store.set_global(&global);
         store.remember(&key("/same"), &global);
-        assert!(store.overrides_of("/same").is_empty());
+        assert!(
+            store.overrides_of("/same").is_empty(),
+            "a folder that only repeats the global state has no overrides"
+        );
         assert_eq!(store.resolve(&key("/same")).mode, ViewMode::Tree);
     }
 
@@ -685,9 +697,9 @@ mod override_tests {
     #[test]
     fn an_override_set_reports_its_bits() {
         let bits = Overrides::MODE.union(Overrides::HIDDEN);
-        assert!(bits.contains(Overrides::MODE));
-        assert!(bits.contains(Overrides::HIDDEN));
-        assert!(!bits.contains(Overrides::ZOOM));
+        assert!(bits.contains(Overrides::MODE), "the union holds MODE: {bits:?}");
+        assert!(bits.contains(Overrides::HIDDEN), "the union holds HIDDEN: {bits:?}");
+        assert!(!bits.contains(Overrides::ZOOM), "an absent bit is not reported: {bits:?}");
         assert_eq!(Overrides::from_bits(bits.bits()), bits);
     }
 }
@@ -756,7 +768,10 @@ mod width_tests {
     fn auto_fit_handles_a_silly_measurement_without_wrapping() {
         // A NaN or an enormous value must not produce a tiny column through an overflow.
         assert_eq!(auto_fit_width(f64::NAN, 8.0), MIN_COLUMN_WIDTH);
-        assert!(auto_fit_width(1.0e9, 8.0) >= MIN_COLUMN_WIDTH);
+        assert!(
+            auto_fit_width(1.0e9, 8.0) >= MIN_COLUMN_WIDTH,
+            "an enormous measurement must clamp to at least the minimum width"
+        );
         assert_eq!(auto_fit_width(-50.0, 8.0), MIN_COLUMN_WIDTH);
     }
 }
@@ -798,8 +813,14 @@ mod bounded_lru_tests {
         }
         assert_eq!(store.len(), DEFAULT_LIMIT);
         let paths = store.paths();
-        assert!(paths.contains(&"file:///home/user") && paths.contains(&"file:///mnt/Documents"));
-        assert!(!paths.contains(&"file:///home/user/sub-0000"));
+        assert!(
+            paths.contains(&"file:///home/user") && paths.contains(&"file:///mnt/Documents"),
+            "important places must survive the LRU pressure: omitted from {paths:?}"
+        );
+        assert!(
+            !paths.contains(&"file:///home/user/sub-0000"),
+            "ordinary descendants are still evicted: present in {paths:?}"
+        );
     }
     #[test]
     fn export_import_preserves_age_and_does_not_visit_every_entry() {
@@ -810,31 +831,52 @@ mod bounded_lru_tests {
         let before = store.snapshot();
         assert_eq!(store.snapshot(), before);
         let mut restored = ViewStore::new(2);
-        assert!(restored.set_important_paths([]));
+        assert!(restored.set_important_paths([]), "an empty important list is valid");
         for (path, state, bits) in before {
             restored.import(path, state, Some(bits));
         }
         for candidate in [&mut store, &mut restored] {
             candidate.remember(&key("/new"), &ViewState::default());
-            assert!(candidate.paths().contains(&"/z"));
-            assert!(!candidate.paths().contains(&"/a"));
+            assert!(
+                candidate.paths().contains(&"/z"),
+                "the recently resolved folder survives the import: {:?}",
+                candidate.paths()
+            );
+            assert!(
+                !candidate.paths().contains(&"/a"),
+                "the least recently used folder is evicted: {:?}",
+                candidate.paths()
+            );
         }
     }
     #[test]
     fn import_protects_old_places_and_policy_can_change_without_touching_age() {
         let mut store = ViewStore::new(3);
-        assert!(store.set_important_paths(["/home".into(), "/external/Documents".into()]));
+        assert!(
+            store.set_important_paths(["/home".into(), "/external/Documents".into()]),
+            "two important places are accepted"
+        );
         for (path, used) in [("/home", 1), ("/external/Documents", 2), ("/a", 10), ("/b", 20)] {
             store.import(path.into(), ViewState { used, ..ViewState::default() }, None);
         }
         assert_eq!(store.paths(), vec!["/b", "/external/Documents", "/home"]);
         let ages = store.snapshot();
-        assert!(store.set_important_paths(["/home".into(), "/new/Documents".into()]));
+        assert!(
+            store.set_important_paths(["/home".into(), "/new/Documents".into()]),
+            "the policy can be replaced while the store is full"
+        );
         assert_eq!(store.snapshot(), ages);
         store.remember(&key("/new/Documents"), &ViewState::default());
-        assert!(!store.paths().contains(&"/external/Documents"));
-        assert!(store.paths().contains(&"/new/Documents"));
-        assert!(!store.set_important_paths((0..10).map(|i| format!("/{i}"))));
+        assert!(
+            !store.paths().contains(&"/external/Documents"),
+            "a replaced important place becomes evictable: {:?}",
+            store.paths()
+        );
+        assert!(store.paths().contains(&"/new/Documents"), "the new important place is kept");
+        assert!(
+            !store.set_important_paths((0..10).map(|i| format!("/{i}"))),
+            "more important places than the limit is refused"
+        );
         assert_eq!(store.len(), 3);
     }
     #[test]
@@ -844,7 +886,15 @@ mod bounded_lru_tests {
         store.import("/touched".into(), ViewState { used: 1, ..ViewState::default() }, None);
         let _ = store.resolve(&key("/touched"));
         store.remember(&key("/new"), &ViewState::default());
-        assert!(store.paths().contains(&"/touched"));
-        assert!(!store.paths().contains(&"/old"));
+        assert!(
+            store.paths().contains(&"/touched"),
+            "a rebased clock keeps the recently resolved folder: {:?}",
+            store.paths()
+        );
+        assert!(
+            !store.paths().contains(&"/old"),
+            "the oldest folder is still evicted after the rebase: {:?}",
+            store.paths()
+        );
     }
 }

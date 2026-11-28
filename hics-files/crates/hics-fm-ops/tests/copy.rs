@@ -35,6 +35,14 @@ fn copy(source: &Path, target: &Path) -> Result<Mutation, hics_fm_core::UriError
         options: CopyFileOptions::private_data(),
     })
 }
+/// REQ-TEST-006: a stalled drain must say what timed out and what that costs.
+async fn assert_drain(engine: &OperationEngine) -> TestResult {
+    assert!(
+        engine.drain(Duration::from_secs(2)).await,
+        "drain must finish the journal task within 2 s, otherwise the commit is not durable"
+    );
+    Ok(())
+}
 fn events(path: &Path) -> Result<Vec<Event>, Box<dyn std::error::Error>> {
     std::fs::read_to_string(path)?
         .lines()
@@ -71,25 +79,41 @@ async fn actual_copy_records_policy_distinct_inodes_bytes_and_conflict_abort() -
             assert_eq!(from, &uri(&source)?.to_string());
             assert_eq!(to, &uri(&target)?.to_string());
             assert_ne!(source_id.inode, receipt.observed.inode);
-            assert!(policy.reflink && policy.preserve_sparse);
-            assert!(!policy.preserve_xattrs && !policy.preserve_mode);
+            assert!(
+                policy.reflink && policy.preserve_sparse,
+                "same-filesystem copy keeps reflink and sparse holes: {policy:?}"
+            );
+            assert!(
+                !policy.preserve_xattrs && !policy.preserve_mode,
+                "a plain copy must not claim to preserve xattrs or mode: {policy:?}"
+            );
         },
         other => return Err(format!("unexpected begin: {other:?}").into()),
     }
     assert!(
-        matches!(rows[2].kind,EventKind::Commit { warnings: None,items:1,bytes: n} if n == u64::try_from(bytes.len())?)
+        matches!(rows[2].kind,EventKind::Commit { warnings: None,items:1,bytes: n} if n == u64::try_from(bytes.len())?),
+        "the commit reports one item and the exact byte count: {:?}",
+        rows[2]
     );
     assert!(
-        matches!(engine.execute(copy(&source,&target)?,context()).await,Err(OperationError::Backend(VfsError::Io {source,..})) if source.raw_os_error()==Some(libc::EEXIST))
+        matches!(engine.execute(copy(&source,&target)?,context()).await,Err(OperationError::Backend(VfsError::Io {source,..})) if source.raw_os_error()==Some(libc::EEXIST)),
+        "copying onto an existing target must fail EEXIST instead of replacing it"
     );
     assert_eq!(std::fs::read(&target)?, bytes);
     let rows = events(&path)?;
-    assert_eq!(rows.len(), 5);
-    assert!(matches!(rows[4].kind, EventKind::Abort { .. }));
+    assert_eq!(rows.len(), 5, "the EEXIST copy adds begin and abort rows: {rows:?}");
+    assert!(
+        matches!(rows[4].kind, EventKind::Abort { .. }),
+        "the refused copy is closed by an abort: {rows:?}"
+    );
     drop(engine);
     let journal = Journal::open_existing(&path, Limits::default())?;
     assert_eq!(journal.state(receipt.op), Some(State::Committed));
-    assert!(journal.unresolved().next().is_none());
+    assert!(
+        journal.unresolved().next().is_none(),
+        "the copy committed and the refused one aborted: {:?}",
+        journal.events()
+    );
     Ok(())
 }
 #[derive(Clone, Copy)]
@@ -152,10 +176,14 @@ impl VfsBackend for Backend {
                     .map_err(|e| VfsError::Worker(e.to_string()))?
                     .map_err(VfsError::Worker)?;
             assert_eq!(rows.len(), 1);
-            assert!(matches!(
-                rows[0].kind,
-                EventKind::Begin { kind: MutationKind::CopyFile, copy: Some(_), .. }
-            ));
+            assert!(
+                matches!(
+                    rows[0].kind,
+                    EventKind::Begin { kind: MutationKind::CopyFile, copy: Some(_), .. }
+                ),
+                "the begin row is durable before the copy syscall: {:?}",
+                rows[0]
+            );
             let source_for_link = source.clone();
             if matches!(fault, Fault::ReplaceSource) {
                 tokio::task::spawn_blocking(move || {
@@ -244,15 +272,21 @@ async fn source_replacement_after_begin_aborts_without_publication() -> TestResu
         Limits::default(),
     )
     .await?;
-    assert!(matches!(
-        engine.execute(copy(&source, &target)?, context()).await,
-        Err(OperationError::Backend(VfsError::SourceChanged { .. }))
-    ));
-    assert!(!target.exists());
+    assert!(
+        matches!(
+            engine.execute(copy(&source, &target)?, context()).await,
+            Err(OperationError::Backend(VfsError::SourceChanged { .. }))
+        ),
+        "a source replaced after begin must fail SourceChanged, not copy the substitute"
+    );
+    assert!(!target.exists(), "an aborted copy must not publish a target");
     assert_eq!(std::fs::read(source)?, b"substitute");
     let rows = events(&path)?;
-    assert_eq!(rows.len(), 2);
-    assert!(matches!(rows[1].kind, EventKind::Abort { .. }));
+    assert_eq!(rows.len(), 2, "a refused copy journals begin and abort only: {rows:?}");
+    assert!(
+        matches!(rows[1].kind, EventKind::Abort { .. }),
+        "the refused copy is aborted: {rows:?}"
+    );
     Ok(())
 }
 #[tokio::test]
@@ -277,19 +311,25 @@ async fn postpublication_sync_error_is_uncertain_even_for_usually_definite_errno
     assert_eq!(rows.len(), 1);
     let pending = engine.recovery_entries().await?;
     assert_eq!(pending[0].op, op);
-    assert!(pending[0].copy.is_some());
+    assert!(pending[0].copy.is_some(), "a pending copy keeps its policy for review: {pending:?}");
     assert_eq!(pending[0].kind, MutationKind::CopyFile);
     let untouched = root.path().join("untouched");
-    assert!(matches!(
-        engine.execute(copy(&source, &untouched)?, context()).await,
-        Err(OperationError::RecoveryRequired)
-    ));
-    assert!(!untouched.exists());
+    assert!(
+        matches!(
+            engine.execute(copy(&source, &untouched)?, context()).await,
+            Err(OperationError::RecoveryRequired)
+        ),
+        "an unresolved copy must block new mutations"
+    );
+    assert!(!untouched.exists(), "the blocked mutation must not publish");
     drop(engine);
-    assert!(matches!(
-        OperationEngine::open(path, Arc::new(LocalBackend), Limits::default()).await,
-        Err(OperationError::RecoveryRequired)
-    ));
+    assert!(
+        matches!(
+            OperationEngine::open(path, Arc::new(LocalBackend), Limits::default()).await,
+            Err(OperationError::RecoveryRequired)
+        ),
+        "a restart with an unresolved copy must refuse to open"
+    );
     Ok(())
 }
 #[tokio::test]
@@ -305,14 +345,20 @@ async fn replaced_copy_target_is_not_committed_as_our_inode() -> TestResult {
         Limits::default(),
     )
     .await?;
-    assert!(matches!(
-        engine.execute(copy(&source, &target)?, context()).await,
-        Err(OperationError::Uncertain { .. })
-    ));
-    assert_eq!(std::fs::read(target)?, b"different");
+    assert!(
+        matches!(
+            engine.execute(copy(&source, &target)?, context()).await,
+            Err(OperationError::Uncertain { .. })
+        ),
+        "a target replaced after publication is uncertain, never committed as ours"
+    );
+    assert_eq!(std::fs::read(target)?, b"different", "the foreign replacement must be left alone");
     let rows = events(&path)?;
-    assert_eq!(rows.len(), 2);
-    assert!(matches!(rows[1].kind, EventKind::StepDone { observed: None, .. }));
+    assert_eq!(rows.len(), 2, "uncertain copy journals begin and step-done: {rows:?}");
+    assert!(
+        matches!(rows[1].kind, EventKind::StepDone { observed: None, .. }),
+        "no identity is recorded for a target we no longer own: {rows:?}"
+    );
     Ok(())
 }
 #[tokio::test]
@@ -331,18 +377,29 @@ async fn dropped_copy_caller_still_gets_durable_terminal_after_publication() -> 
     let mutation = copy(&source, &target)?;
     let caller = tokio::spawn(async move { owned.execute(mutation, context()).await });
     let _permit = entered.acquire().await?;
-    assert!(published.load(Ordering::Acquire));
+    assert!(
+        published.load(Ordering::Acquire),
+        "the copy must be published before the caller drops"
+    );
     caller.abort();
-    assert!(caller.await.is_err());
+    assert!(caller.await.is_err(), "the gated copy caller must be aborted");
     release.add_permits(1);
-    assert!(engine.drain(Duration::from_secs(2)).await);
+    assert_drain(&engine).await?;
     drop(engine);
     let journal = Journal::open_existing(&path, Limits::default())?;
-    assert!(journal.unresolved().next().is_none());
-    assert!(matches!(
-        journal.events()[2].kind,
-        EventKind::Commit { warnings: None, items: 1, bytes: 8 }
-    ));
+    assert!(
+        journal.unresolved().next().is_none(),
+        "the owned task wrote the commit: {:?}",
+        journal.events()
+    );
+    assert!(
+        matches!(
+            journal.events()[2].kind,
+            EventKind::Commit { warnings: None, items: 1, bytes: 8 }
+        ),
+        "dropping the caller must still commit exactly 8 bytes: {:?}",
+        journal.events()
+    );
     assert_eq!(std::fs::read(target)?, b"original");
     Ok(())
 }
@@ -360,35 +417,44 @@ async fn copy_preconditions_capacity_and_cancel_do_not_publish() -> TestResult {
         OperationEngine::open(path.clone(), Arc::new(LocalBackend), Limits::default()).await?;
     let cancelled = context();
     cancelled.cancellation.cancel();
-    assert!(matches!(
-        engine.execute(copy(&source, &target)?, cancelled).await,
-        Err(OperationError::Backend(VfsError::Cancelled))
-    ));
+    assert!(
+        matches!(
+            engine.execute(copy(&source, &target)?, cancelled).await,
+            Err(OperationError::Backend(VfsError::Cancelled))
+        ),
+        "a pre-cancelled copy must stop before publishing"
+    );
     let mut options = CopyFileOptions::private_data();
     options.expected_source = LocalBackend
         .stat(&uri(&other)?, Follow::NoFollow, StatSync::Refresh, context())
         .await?
         .local_identity;
-    assert!(matches!(
-        engine
-            .execute(
-                Mutation::CopyFile { source: uri(&source)?, target: uri(&target)?, options },
-                context()
-            )
-            .await,
-        Err(OperationError::Backend(VfsError::SourceChanged { .. }))
-    ));
-    assert!(events(&path)?.is_empty());
-    assert!(!target.exists());
+    assert!(
+        matches!(
+            engine
+                .execute(
+                    Mutation::CopyFile { source: uri(&source)?, target: uri(&target)?, options },
+                    context()
+                )
+                .await,
+            Err(OperationError::Backend(VfsError::SourceChanged { .. }))
+        ),
+        "an expected_source from another inode must be refused before any write"
+    );
+    assert!(events(&path)?.is_empty(), "a refused copy must journal nothing");
+    assert!(!target.exists(), "a refused copy must not publish");
     drop(engine);
     let limits = Limits { events: 2, ..Limits::default() };
     let engine = OperationEngine::open(path.clone(), Arc::new(LocalBackend), limits).await?;
-    assert!(matches!(
-        engine.execute(copy(&source, &target)?, context()).await,
-        Err(OperationError::Journal(_))
-    ));
-    assert!(events(&path)?.is_empty());
-    assert!(!target.exists());
+    assert!(
+        matches!(
+            engine.execute(copy(&source, &target)?, context()).await,
+            Err(OperationError::Journal(_))
+        ),
+        "a two-event journal cannot hold begin, step-done and commit, so it must refuse"
+    );
+    assert!(events(&path)?.is_empty(), "the over-capacity copy must journal nothing");
+    assert!(!target.exists(), "the over-capacity copy must not publish");
     Ok(())
 }
 
@@ -415,15 +481,19 @@ fn copy_journal_requires_matching_source_and_complete_policy() -> TestResult {
                         hardlink: None,
                         mkdir: None,
                         kind,
-                        source,
+                        source: source.clone(),
                         target: target.clone(),
                         observed: None,
                         copy
                     }
                 )?)
-                .is_err()
+                .is_err(),
+            "an incomplete begin ({kind:?}, source {source:?}) must be rejected"
         );
-        assert!(journal.events().is_empty());
+        assert!(
+            journal.events().is_empty(),
+            "a rejected begin ({kind:?}) must not leave an event behind"
+        );
     }
     let valid = Event::new(
         op,
@@ -440,7 +510,10 @@ fn copy_journal_requires_matching_source_and_complete_policy() -> TestResult {
         },
     )?;
     let text = serde_json::to_string(&valid)?;
-    assert!(text.contains("\"kind\":\"copy\""));
+    assert!(
+        text.contains("\"kind\":\"copy\""),
+        "the journal kind string stays stable for older readers: {text}"
+    );
     journal.append(valid)?;
     drop(journal);
     assert_eq!(Journal::open_existing(&path, Limits::default())?.state(op), Some(State::Pending));
@@ -460,14 +533,20 @@ async fn backend_hardlink_is_not_accepted_as_an_independent_copy() -> TestResult
         Limits::default(),
     )
     .await?;
-    assert!(matches!(
-        engine.execute(copy(&source, &target)?, context()).await,
-        Err(OperationError::Uncertain { .. })
-    ));
+    assert!(
+        matches!(
+            engine.execute(copy(&source, &target)?, context()).await,
+            Err(OperationError::Uncertain { .. })
+        ),
+        "a backend that only hardlinked must not be reported as a copy"
+    );
     assert_eq!(std::fs::read(target)?, b"original");
     let rows = events(&path)?;
-    assert_eq!(rows.len(), 2);
-    assert!(matches!(rows[1].kind, EventKind::StepDone { .. }));
+    assert_eq!(rows.len(), 2, "the rejected hardlink journals begin and step-done: {rows:?}");
+    assert!(
+        matches!(rows[1].kind, EventKind::StepDone { .. }),
+        "step-done records the outcome: {rows:?}"
+    );
     assert_eq!(std::fs::read(source)?, b"original");
     Ok(())
 }
@@ -493,13 +572,17 @@ async fn acl_policy_is_journaled_and_old_copy_policy_remains_readable() -> TestR
         .await?;
     let rows = events(&path)?;
     assert!(
-        matches!(rows[0].kind,EventKind::Begin{copy:Some(policy),..} if policy.preserve_acl && policy.preserve_xattrs)
+        matches!(rows[0].kind,EventKind::Begin{copy:Some(policy),..} if policy.preserve_acl && policy.preserve_xattrs),
+        "the journal keeps the requested ACL/xattr policy: {:?}",
+        rows[0]
     );
     let mut legacy = serde_json::to_value(&rows[0])?;
     legacy["copy"].as_object_mut().ok_or("policy object missing")?.remove("preserve_acl");
     let restored: Event = serde_json::from_value(legacy)?;
     assert!(
-        matches!(restored.kind,EventKind::Begin{copy:Some(policy),..} if !policy.preserve_acl && policy.preserve_xattrs)
+        matches!(restored.kind,EventKind::Begin{copy:Some(policy),..} if !policy.preserve_acl && policy.preserve_xattrs),
+        "an older journal without preserve_acl reads as not preserving ACL: {:?}",
+        restored
     );
     assert_eq!(std::fs::read(target)?, b"metadata");
     Ok(())
@@ -530,20 +613,24 @@ async fn completed_metadata_warnings_are_durable_visible_and_do_not_require_revi
     assert!(
         receipt
             .copied
-            .is_some_and(|copy| copy.warnings.xattrs_unsupported && copy.warnings.selinux_denied)
+            .is_some_and(|copy| copy.warnings.xattrs_unsupported && copy.warnings.selinux_denied),
+        "with allow_metadata_warnings the copy completes and reports both warnings: {receipt:?}"
     );
     let report = engine.recovery_report().await?;
-    assert!(report.pending.is_empty());
+    assert!(report.pending.is_empty(), "a warned completion is committed, not pending: {report:?}");
     assert_eq!(report.warnings.len(), 1);
     assert_eq!(report.warnings[0].bytes, 12);
     assert_eq!(std::fs::read(&target)?, b"warning data");
     drop(engine);
     let report = hics_fm_ops::inspect_recovery_file(&path, Limits::default())?;
-    assert!(report.pending.is_empty());
+    assert!(report.pending.is_empty(), "warnings never require review after restart: {report:?}");
     assert_eq!(report.warnings[0].op, receipt.op);
     let mut journal = Journal::open_existing(&path, Limits::default())?;
     assert_eq!(journal.state(receipt.op), Some(State::Committed));
-    assert!(hics_fm_ops::acknowledge_reviewed(&mut journal, receipt.op).is_err());
+    assert!(
+        hics_fm_ops::acknowledge_reviewed(&mut journal, receipt.op).is_err(),
+        "a committed operation with warnings is not a review case"
+    );
     Ok(())
 }
 
@@ -560,11 +647,17 @@ async fn backend_cannot_hide_metadata_loss_under_a_strict_intent() -> TestResult
         Limits::default(),
     )
     .await?;
-    assert!(matches!(
-        engine.execute(copy(&source, &target)?, context()).await,
-        Err(OperationError::Uncertain { .. })
-    ));
-    assert!(events(&path)?.iter().all(|event| !matches!(event.kind, EventKind::Commit { .. })));
+    assert!(
+        matches!(
+            engine.execute(copy(&source, &target)?, context()).await,
+            Err(OperationError::Uncertain { .. })
+        ),
+        "warnings under a strict intent must surface as uncertain, not as success"
+    );
+    assert!(
+        events(&path)?.iter().all(|event| !matches!(event.kind, EventKind::Commit { .. })),
+        "a hidden metadata loss must not produce a commit row"
+    );
     assert_eq!(std::fs::read(target)?, b"warning data");
     Ok(())
 }
