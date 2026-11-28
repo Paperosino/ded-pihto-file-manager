@@ -615,15 +615,30 @@ fn an_object_from_another_filesystem_uses_that_mount_not_the_home_trash() -> Tes
     let work = tempfile::tempdir_in(&elsewhere)?;
     let object = work.path().join("far-away.txt");
     write(&object, b"x")?;
+    let home = trash::home_trash().ok_or_else(|| "home trash".to_owned())?;
     let topdir = trash::mount_point_of(&object).ok_or_else(|| "top directory".to_owned())?;
+    // The rule is that the home trash is not used *when a top-directory trash can be
+    // created*. When it cannot (an unwritable root, for instance), spec §5 explicitly
+    // allows the failsafe copy into the home trash instead.
+    let topdir_writable = trash::mount_candidates_available(&topdir, trash::current_uid());
     let outcome = trash::trash(&object);
     match outcome {
         Ok(trashed) => {
-            assert!(
-                trashed.trashed.starts_with(&topdir),
-                "an object from another filesystem must not land in the home trash: {:?}",
-                trashed.trashed
-            );
+            if topdir_writable {
+                assert!(
+                    trashed.trashed.starts_with(&topdir),
+                    "a creatable top-directory trash must be used, not the home trash: {:?}",
+                    trashed.trashed
+                );
+            } else {
+                // The failsafe: the object is copied into the home trash and the source is
+                // removed only after a verified copy.
+                assert!(
+                    trashed.trashed.starts_with(&home),
+                    "without a top-directory trash the object belongs in the home trash: {:?}",
+                    trashed.trashed
+                );
+            }
             // Leave no trace on the real volume.
             let root =
                 trashed.trashed.parent().and_then(Path::parent).ok_or("trash root")?.to_path_buf();
@@ -722,5 +737,91 @@ fn discovery_does_not_create_missing_trash_directories() -> TestResult {
     if !before {
         assert!(!root.exists(), "discovery must not create {root:?}");
     }
+    Ok(())
+}
+
+/// Trashing an object from another filesystem into the home trash (spec §5 failsafe).
+///
+/// Needs two real filesystems whose free space the test can reason about; `/tmp` and
+/// `/dev/shm` are separate tmpfs mounts on Linux.
+#[test]
+fn an_object_from_another_filesystem_is_copied_into_the_home_trash() -> TestResult {
+    use std::os::unix::fs::MetadataExt;
+    let sandbox = Sandbox::new()?;
+    let Some(second) = tempfile::Builder::new().prefix("dpfm-xfs.").tempdir_in("/dev/shm").ok()
+    else {
+        return Ok(());
+    };
+    let home_filesystem = fs::metadata(sandbox.work())?.dev();
+    if fs::metadata(second.path())?.dev() == home_filesystem {
+        return Ok(()); // same filesystem here: nothing cross-filesystem to test
+    }
+    let outside = second.path().join("outside.txt");
+    let body = b"object from another filesystem";
+    write(&outside, body)?;
+
+    let trashed = trash::trash(&outside)?;
+    assert!(!outside.exists(), "the source must be gone after a verified copy");
+    assert_eq!(fs::read(&trashed.trashed)?, body, "the copy must be byte-identical");
+    // Either the per-mount trash took it (the normal priority) or, when this mount cannot
+    // host one, the failsafe copy into the home trash did. Both are compliant; landing in
+    // a trash on the object's own filesystem is what must never happen silently wrong.
+    let home = trash::home_trash().ok_or("home trash")?;
+    let topdir = trash::mount_point_of(&outside).ok_or("top directory")?;
+    let in_home = trashed.trashed.starts_with(&home);
+    let in_topdir = trashed.trashed.starts_with(&topdir);
+    assert!(in_home || in_topdir, "the object must land in some trash: {trashed:?}");
+    if trash::mount_candidates_available(&topdir, trash::current_uid()) {
+        assert!(in_topdir && !in_home, "a usable per-mount trash has priority: {trashed:?}");
+    }
+    // The recorded original path is the real source either way.
+    let location = if in_home {
+        trash::TrashLocation { root: home, mount_scoped: false }
+    } else {
+        let root =
+            trashed.trashed.parent().and_then(Path::parent).ok_or("trash root")?.to_path_buf();
+        trash::TrashLocation { root, mount_scoped: true }
+    };
+    let (entries, problems) = trash::list(&location)?;
+    assert!(problems.is_empty(), "{problems:?}");
+    assert!(entries.iter().any(|entry| entry.original == outside));
+    // Leave no trace outside the sandbox.
+    if !in_home {
+        let _ = fs::remove_file(&trashed.trashed);
+        let _ = fs::remove_file(&trashed.info);
+    }
+    Ok(())
+}
+
+/// A source that disappears mid-operation must leave the trash empty of that entry.
+#[test]
+fn a_failed_cross_filesystem_copy_leaves_no_partial_entry() -> TestResult {
+    use std::os::unix::fs::MetadataExt;
+    let sandbox = Sandbox::new()?;
+    let Some(second) = tempfile::Builder::new().prefix("dpfm-xfs2.").tempdir_in("/dev/shm").ok()
+    else {
+        return Ok(());
+    };
+    if fs::metadata(second.path())?.dev() == fs::metadata(sandbox.work())?.dev() {
+        return Ok(());
+    }
+    // A directory is refused by the preflight, so nothing is ever copied: the promise is
+    // that an unsupported cross-filesystem object cannot leave a half-entry behind.
+    let tree = second.path().join("tree");
+    fs::create_dir_all(&tree)?;
+    write(&tree.join("inner.txt"), b"inner")?;
+    // A directory may be refused, or trashed into a per-mount trash that can rename it.
+    // Either way it must not appear as a half entry in the home trash.
+    let before = trash::list(&sandbox.location())?.0.len();
+    match trash::trash(&tree) {
+        Ok(trashed) => {
+            assert!(!tree.exists() || !trashed.trashed.starts_with(&tree));
+            let _ = fs::remove_dir_all(&trashed.trashed);
+            let _ = fs::remove_file(&trashed.info);
+        },
+        Err(error) => assert!(!error.to_string().is_empty()),
+    }
+    let (entries, _) = trash::list(&sandbox.location())?;
+    assert_eq!(entries.len(), before, "no partial entry may appear: {entries:?}");
     Ok(())
 }

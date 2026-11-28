@@ -506,6 +506,15 @@ fn topdir_trash_passes(path: &Path, expected_uid: u32) -> bool {
     fs::symlink_metadata(path).is_ok_and(|meta| usable_shared_directory(meta.mode()))
 }
 
+/// Whether a top-directory trash can be created or reused for `uid`.
+///
+/// Used by tests to tell the two spec outcomes apart: when this is true the per-mount
+/// trash must win, and when it is false the home-trash failsafe is the documented result.
+#[must_use]
+pub fn mount_candidates_available(topdir: &Path, uid: u32) -> bool {
+    matches!(mount_candidates(topdir, uid), MountTrashOutcome::Ready(_))
+}
+
 /// `$topdir/.Trash/$uid`: the per-user trash inside an administrator's shared `.Trash`.
 fn shared_trash_root(topdir: &Path, uid: u32) -> PathBuf {
     topdir.join(".Trash").join(uid.to_string())
@@ -613,15 +622,100 @@ fn choose_trash_root(original: &Path) -> Result<TrashLocation, VfsError> {
     if let MountTrashOutcome::Ready(root) = mount_candidates(&topdir, uid) {
         return Ok(TrashLocation { root, mount_scoped: true });
     }
-    // Both methods failed and the home trash is on another filesystem: refusing is the
-    // spec's second allowed outcome, and the only one that cannot lose the object.
+    // Both top-directory methods failed. Spec §5 permits the "failsafe" outcome here:
+    // trashing into the home trash by copying. That needs a filesystem that can hold the
+    // object, so it is offered only when the home trash is writable and the object is not
+    // larger than the free space — otherwise refusing is the only option that cannot lose
+    // the object.
+    if home_can_accept(&home, original) {
+        create_private_directory(&home)?;
+        return Ok(TrashLocation { root: home, mount_scoped: false });
+    }
     Err(invalid(format!(
         "no usable trash directory on this filesystem for {}: `{}` has neither a usable \
-         .Trash/$uid nor a creatable .Trash-$uid, and the home trash lives on another \
-         filesystem, so the object cannot be moved there",
+         .Trash/$uid nor a creatable .Trash-$uid, and the home trash cannot accept the \
+         object either (cross-filesystem copy refused)",
         original.display(),
         topdir.display()
     )))
+}
+
+/// Copy one object into the trash, then remove the source (spec §5 failsafe method).
+///
+/// The order matters: the copy is written and flushed first, its size checked against the
+/// source, and only then is the source unlinked. A failure at any earlier point removes
+/// the partial copy and leaves the source untouched.
+fn copy_into_trash(
+    original: &Path,
+    target: &Path,
+    info_path: &Path,
+    info_dir: &Path,
+) -> Result<(), VfsError> {
+    let meta = fs::symlink_metadata(original).map_err(|error| io_error(error, original))?;
+    if !meta.is_file() {
+        // Directories and special files are not copied here; `choose_trash_root` already
+        // refuses them, so reaching this is a bug rather than a user situation.
+        rollback_claim(info_dir, info_path);
+        return Err(invalid("only regular files can be moved into another filesystem's trash"));
+    }
+    let copied = fs::copy(original, target).map_err(|error| {
+        let _ = fs::remove_file(target);
+        rollback_claim(info_dir, info_path);
+        io_error(error, original)
+    })?;
+    if copied != meta.len() {
+        let _ = fs::remove_file(target);
+        rollback_claim(info_dir, info_path);
+        return Err(invalid("the copy into the trash is not the same size as the source"));
+    }
+    if let Err(error) = fs::remove_file(original) {
+        // The copy exists and the source remains: report it, never claim the object left.
+        rollback_claim(info_dir, info_path);
+        let _ = fs::remove_file(target);
+        return Err(io_error(error, original));
+    }
+    Ok(())
+}
+
+/// Whether the home trash can take an object from another filesystem by copying.
+///
+/// Spec §5: “The implementation MAY also support trashing files from the rest of the
+/// system … into the home trash. This is a ”failsafe“ method”. Copying is only safe when
+/// the destination has room for the object, so this checks free space (and reports a
+/// read-only home trash) before promising anything.
+fn home_can_accept(home: &Path, original: &Path) -> bool {
+    let Ok(meta) = fs::symlink_metadata(original) else { return false };
+    if meta.is_dir() {
+        // A directory tree can be larger than its own stat; estimating it is the tree
+        // copier's job, which this backend does not own. Refusing a directory here keeps
+        // the promise "trashing never loses data" without a partial copy.
+        return false;
+    }
+    let Ok(facts) = space_facts(home) else { return false };
+    if facts.1 {
+        // Read-only destination.
+        return false;
+    }
+    u128::from(meta.len()) <= facts.0
+}
+
+/// Free space of the filesystem holding `root`: available bytes and a read-only flag.
+///
+/// `statvfs` directly rather than the async backend query, because trashing is a
+/// synchronous operation here.
+fn space_facts(root: &Path) -> Result<(u128, bool), VfsError> {
+    let parent = root.parent().unwrap_or(root);
+    let name = CString::new(parent.as_os_str().as_bytes())
+        .map_err(|_| invalid("invalid path for a space query"))?;
+    // SAFETY: `name` is a valid NUL-terminated path and `native` is writable storage.
+    let mut native = std::mem::MaybeUninit::<libc::statvfs>::uninit();
+    if unsafe { libc::statvfs(name.as_ptr(), native.as_mut_ptr()) } != 0 {
+        return Err(io_error(std::io::Error::last_os_error(), parent));
+    }
+    // SAFETY: statvfs initialized the structure on success.
+    let native = unsafe { native.assume_init() };
+    let read_only = native.f_flag & libc::ST_RDONLY != 0;
+    Ok((u128::from(native.f_bavail) * u128::from(native.f_frsize), read_only))
 }
 
 fn home_unavailable_error() -> VfsError {
@@ -1185,6 +1279,15 @@ pub fn trash(original: &Path) -> Result<TrashedObject, VfsError> {
                 .map_err(|error| io_error(error, &original))
         })
     });
+    // `EXDEV` means the object lives on another filesystem and the chosen trash is the
+    // home trash (the spec's failsafe). Copy the data, then remove the source; the source
+    // is removed only after the copy is complete and the sizes agree.
+    let moved = match moved {
+        Err(VfsError::Io { source, .. }) if source.raw_os_error() == Some(libc::EXDEV) => {
+            copy_into_trash(&original, &target, &info_path, &info_dir)
+        },
+        other => other,
+    };
     match moved {
         Ok(()) => {},
         Err(error) => {
@@ -1484,5 +1587,56 @@ mod tests {
         let Ok((entries, problems)) = list(&location) else { unreachable!("list") };
         assert!(entries.is_empty());
         assert_eq!(problems.len(), 1, "{problems:?}");
+    }
+}
+
+#[cfg(test)]
+mod copy_fallback_tests {
+    use super::*;
+
+    /// The copy-then-remove step in isolation (spec §5 failsafe).
+    ///
+    /// Reaching it through `trash()` needs two filesystems where the source's own mount
+    /// refuses a trash; that depends on the machine. The step itself is deterministic, so
+    /// its contract is pinned here: the copy is byte-identical, the source is removed, and
+    /// a failure leaves nothing behind.
+    #[test]
+    fn copy_into_trash_copies_verifies_and_removes_the_source() -> Result<(), VfsError> {
+        let root = tempfile::tempdir().map_err(|error| invalid(error.to_string()))?;
+        let info_dir = root.path().join("info");
+        fs::create_dir_all(&info_dir).map_err(|error| io_error(error, &info_dir))?;
+        let source = root.path().join("source.bin");
+        let body = vec![7_u8; 40_000];
+        fs::write(&source, &body).map_err(|error| io_error(error, &source))?;
+        let target = root.path().join("trashed.bin");
+        let info_path = info_dir.join("trashed.bin.trashinfo");
+        fs::write(&info_path, b"[Trash Info]\n").map_err(|error| io_error(error, &info_path))?;
+
+        copy_into_trash(&source, &target, &info_path, &info_dir)?;
+        assert!(!source.exists(), "the source must be removed after the copy");
+        let copied = fs::read(&target).map_err(|error| io_error(error, &target))?;
+        assert_eq!(copied, body, "the copy must be byte-identical");
+        Ok(())
+    }
+
+    #[test]
+    fn a_directory_is_refused_and_the_claim_is_rolled_back() -> Result<(), VfsError> {
+        let root = tempfile::tempdir().map_err(|error| invalid(error.to_string()))?;
+        let info_dir = root.path().join("info");
+        fs::create_dir_all(&info_dir).map_err(|error| io_error(error, &info_dir))?;
+        let source = root.path().join("tree");
+        fs::create_dir(&source).map_err(|error| io_error(error, &source))?;
+        let target = root.path().join("trashed");
+        let info_path = info_dir.join("tree.trashinfo");
+        fs::write(&info_path, b"[Trash Info]\n").map_err(|error| io_error(error, &info_path))?;
+
+        let error = copy_into_trash(&source, &target, &info_path, &info_dir)
+            .err()
+            .ok_or_else(|| invalid("a directory must be refused"))?;
+        assert!(error.to_string().contains("only regular files"), "{error}");
+        assert!(source.is_dir(), "the source directory must be untouched");
+        assert!(!info_path.exists(), "the claimed trashinfo must be rolled back");
+        assert!(!target.exists(), "nothing may be created at the destination");
+        Ok(())
     }
 }
