@@ -47,7 +47,8 @@ FocusScope {
     property string pendingSelectionRestore: ""
     property int watchActivity: 0
     function focusContent() {
-        if ((root.treeActive || root.columnsActive || root.galleryActive) && loader.item) loader.item.forceActiveFocus()
+        if (root.treeActive) { if (root.readyTreeItem) root.readyTreeItem.forceActiveFocus() }
+        else if ((root.columnsActive || root.galleryActive) && loader.item) loader.item.forceActiveFocus()
         else typeInput.forceActiveFocus()
     }
     function navigateTo(location) {
@@ -294,34 +295,37 @@ FocusScope {
     signal activationRequested(int row)
     signal treeActivationRequested(string uri, string name)
     signal treeQuickViewRequested(string uri, string name, bool directory)
-    readonly property int treeSelectionCount: treeActive && loader.item ? loader.item.selectedCount : 0
-    readonly property string treeCurrentUri: treeActive && loader.item ? loader.item.currentUri : ""
-    function treeSelectedSourcesJson() { return treeActive && loader.item ? loader.item.selectedSourcesJson() : "[]" }
+    // A mode binding can update before Loader has replaced its previous component.
+    // Read the tree projection only after the loaded object is actually a FolderTree.
+    readonly property FolderTree readyTreeItem: treeActive && loader.status === Loader.Ready && loader.item instanceof FolderTree ? loader.item : null
+    readonly property int treeSelectionCount: readyTreeItem ? readyTreeItem.selectedCount : 0
+    readonly property string treeCurrentUri: readyTreeItem ? readyTreeItem.currentUri : ""
+    function treeSelectedSourcesJson() { return readyTreeItem ? readyTreeItem.selectedSourcesJson() : "[]" }
     readonly property int selectionCount: treeActive ? treeSelectionCount : activeDirectoryModel.selectedCount
-    readonly property int entryCount: treeActive && loader.item ? loader.item.count : activeDirectoryModel.count
-    readonly property string treeCurrentName: treeActive && loader.item ? loader.item.currentName : ""
-    function selectAllVisible() { if (treeActive && loader.item) loader.item.selectAll(); else activeDirectoryModel.selectAll() }
-    function invertVisibleSelection() { if (treeActive && loader.item) loader.item.invertSelection(); else activeDirectoryModel.invertSelection() }
-    function clearVisibleSelection() { if (treeActive && loader.item) loader.item.clearSelection(); else activeDirectoryModel.clearSelection() }
+    readonly property int entryCount: treeActive ? (readyTreeItem ? readyTreeItem.count : 0) : activeDirectoryModel.count
+    readonly property string treeCurrentName: readyTreeItem ? readyTreeItem.currentName : ""
+    function selectAllVisible() { if (treeActive) { if (readyTreeItem) readyTreeItem.selectAll() } else activeDirectoryModel.selectAll() }
+    function invertVisibleSelection() { if (treeActive) { if (readyTreeItem) readyTreeItem.invertSelection() } else activeDirectoryModel.invertSelection() }
+    function clearVisibleSelection() { if (treeActive) { if (readyTreeItem) readyTreeItem.clearSelection() } else activeDirectoryModel.clearSelection() }
 
     function selectionSourcesJson() { return treeActive ? treeSelectedSourcesJson() : activeDirectoryModel.selectedSourcesJson() }
     function copySelectedFiles() {
-        if (treeActive && loader.item) activeDirectoryModel.copyUris(loader.item.selectedUris, 2)
+        if (treeActive) { if (readyTreeItem) activeDirectoryModel.copyUris(readyTreeItem.selectedUris, 2) }
         else activeDirectoryModel.copySelectionFiles()
     }
     function cutSelectedFiles() {
-        if (treeActive && loader.item) activeDirectoryModel.copyUris(loader.item.selectedUris, 3)
+        if (treeActive) { if (readyTreeItem) activeDirectoryModel.copyUris(readyTreeItem.selectedUris, 3) }
         else activeDirectoryModel.cutSelectionFiles()
     }
     function copySelectedText(names) {
-        if (treeActive && loader.item) activeDirectoryModel.copyUris(loader.item.selectedUris, names ? 1 : 0)
+        if (treeActive) { if (readyTreeItem) activeDirectoryModel.copyUris(readyTreeItem.selectedUris, names ? 1 : 0) }
         else activeDirectoryModel.copySelectionText(names)
     }
     signal treeOpenWithRequested(string uri, string name)
     signal treePropertiesRequested(string uri, string name)
     function showTreeContext(index, sceneX, sceneY) {
-        if (!treeActive || !loader.item || !loader.item.rows[index]) return
-        const row = loader.item.rows[index]
+        if (!readyTreeItem || !readyTreeItem.rows[index]) return
+        const row = readyTreeItem.rows[index]
         contextMenu.close()
         backgroundContext.close()
         treeContext.targetUri = row.uri
@@ -610,6 +614,7 @@ FocusScope {
     Component {
         id: galleryViewComponent
         GalleryView {
+            pasteReadPending: root.pasteReadPending
             directoryModel: root.directoryModel
             currentIndex: root.currentIndex
             onCurrentIndexChanged: root.currentIndex = currentIndex
@@ -670,7 +675,7 @@ FocusScope {
     /// Rebuild the tree root from the current listing.
     function resetTree() {
         activeDirectoryModel.treeReset()
-        if (loader.item && loader.item.refresh) loader.item.refresh()
+        if (readyTreeItem) readyTreeItem.refresh()
     }
     /// List one folder for the tree. The model lists it and delivers the children itself;
     /// the tree re-reads its rows on the model's change signals.
@@ -720,7 +725,12 @@ FocusScope {
         enabled: !root.newFolderEditing && !root.columnsActive && !root.treeActive && !root.galleryActive
         onTapped: {
             const item = loader.item
-            if (!item || item.indexAt(point.position.x + item.contentX, point.position.y + item.contentY) >= 0) return
+            if (!item) return
+            // The header/editor offset belongs to FileView, not the scrolling viewport.
+            // Test only visible canvas coordinates before converting to content space.
+            const local = item.mapFromItem(root, point.position.x, point.position.y)
+            if (local.x < 0 || local.y < 0 || local.x >= item.width || local.y >= item.height) return
+            if (item.indexAt(local.x + item.contentX, local.y + item.contentY) >= 0) return
             if (point.modifiers & (Qt.AltModifier | Qt.MetaModifier)) return
             root.clearTypeAhead()
             if (point.modifiers & Qt.ShiftModifier)
@@ -732,8 +742,13 @@ FocusScope {
     Keys.onPressed: event => {
         if (newFolderEditing) { event.accepted = false; return }
         if (typeInput.inputMethodComposing && event.key !== Qt.Key_Escape) { event.accepted = false; return }
+        if (event.key === Qt.Key_Escape && root.pasteReadPending) {
+            root.cancelPasteRequested()
+            event.accepted = true
+            return
+        }
         if (root.galleryActive && loader.item && loader.item.handleKey(event)) { event.accepted = true; return }
-        if (root.treeActive && loader.item && loader.item.handleKey(event)) { event.accepted = true; return }
+        if (root.readyTreeItem && root.readyTreeItem.handleKey(event)) { event.accepted = true; return }
         // Modal returnFocusItem can put focus on this scope rather than the
         // Columns child. A key already consumed by that child must not run twice.
         if (root.columnsActive && loader.item && !event.accepted && loader.item.handleKey(event)) { event.accepted = true; return }
@@ -744,11 +759,6 @@ FocusScope {
                 event.accepted = true
                 return
             }
-        }
-        if (event.key === Qt.Key_Escape && root.pasteReadPending) {
-            root.cancelPasteRequested()
-            event.accepted = true
-            return
         }
         if (event.matches(StandardKey.Paste) || (event.key === Qt.Key_Insert && event.modifiers === Qt.ShiftModifier)) {
             if (!event.isAutoRepeat && root.pasteEnabled && !root.externalModalOpen) root.requestPaste()
@@ -870,7 +880,12 @@ FocusScope {
             // Both the rename and the new-folder field are the same editor; dismissing it
             // is one action either way.
             else if (layer === 5 || layer === 6) { cancelNewFolder() }
-            else if (layer === 8) { activeDirectoryModel.clearSelection() }
+            else if (layer === 8 || layer === 0) {
+                if (!cutLifecycle.cancelCut()) {
+                    if (root.treeActive) { if (root.readyTreeItem) root.readyTreeItem.clearSelection() }
+                    else if (layer === 8) activeDirectoryModel.clearSelection()
+                }
+            }
             else return
             break
         }
@@ -887,7 +902,7 @@ FocusScope {
         if (typeInput.inputMethodComposing) { event.accepted = false; return }
         if (event.isAutoRepeat) { event.accepted = true; return }
         if (event.modifiers & (Qt.ControlModifier | Qt.ShiftModifier | Qt.AltModifier | Qt.MetaModifier)) { event.accepted = false; return }
-        if (root.treeActive && loader.item) { loader.item.activateCurrent(); event.accepted = true; return }
+        if (root.readyTreeItem) { root.readyTreeItem.activateCurrent(); event.accepted = true; return }
         if (!typeAheadActivationReady) { event.accepted = true; return }
         activate(currentIndex)
     }
@@ -896,7 +911,7 @@ FocusScope {
         if (typeInput.inputMethodComposing) { event.accepted = false; return }
         if (event.isAutoRepeat) { event.accepted = true; return }
         if (event.modifiers & (Qt.ControlModifier | Qt.ShiftModifier | Qt.AltModifier | Qt.MetaModifier)) { event.accepted = false; return }
-        if (root.treeActive && loader.item) { loader.item.activateCurrent(); event.accepted = true; return }
+        if (root.readyTreeItem) { root.readyTreeItem.activateCurrent(); event.accepted = true; return }
         if (!typeAheadActivationReady) { event.accepted = true; return }
         activate(currentIndex)
     }

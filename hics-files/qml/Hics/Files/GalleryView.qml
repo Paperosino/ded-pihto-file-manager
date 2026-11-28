@@ -10,6 +10,8 @@ FocusScope {
     id: gallery
     objectName: "galleryView"
     required property var directoryModel
+    readonly property bool entryCutPending: { const revision = cutLifecycle.revision; return cutLifecycle.isCut(entryUri) }
+    property bool pasteReadPending: false
     property int currentIndex: -1
     property int publicationEpoch: 0
     property int thumbnailRevision: 0
@@ -111,7 +113,7 @@ FocusScope {
         case Qt.Key_Plus: case Qt.Key_Equal: changeZoom(1.25); return true
         case Qt.Key_Minus: changeZoom(0.8); return true
         case Qt.Key_0: zoom = 1; canvas.contentX = 0; canvas.contentY = 0; return true
-        case Qt.Key_Escape: if (panMode) { panMode = false; zoom = 1; return true }; return false
+        case Qt.Key_Escape: if (pasteReadPending) return false; if (panMode) { panMode = false; zoom = 1; return true }; return false
         default: return false
         }
     }
@@ -257,7 +259,8 @@ FocusScope {
                 ToolbarButton { Layout.alignment: Qt.AlignHCenter; text: qsTr("Retry"); visible: !preview.busy && (preview.kind === "error" || gallery.imageFailed); onClicked: gallery.syncPreview() }
             }
         }
-        Label { Layout.fillWidth: true; text: gallery.entryName; textFormat: Text.PlainText; elide: Text.ElideMiddle; color: Theme.mOnSurface; font.family: Theme.fontFamily; font.pixelSize: Theme.fontLarger }
+        Label { objectName: "cutVisualName"; Layout.fillWidth: true; opacity: gallery.entryCutPending ? 0.55 : 1; text: gallery.entryName; textFormat: Text.PlainText; elide: Text.ElideMiddle; color: Theme.mOnSurface; font.family: Theme.fontFamily; font.pixelSize: Theme.fontLarger }
+        Label { objectName: "cutVisualBadge"; visible: gallery.entryCutPending; text: qsTr("Cut"); textFormat: Text.PlainText; color: Theme.mOnSurfaceVariant; font.pixelSize: Theme.fontSmall }
         Label { Layout.fillWidth: true; visible: preview.kind === "text" && preview.truncated; text: qsTr("Only the first 256 KiB or 5,000 lines are shown."); wrapMode: Text.Wrap; color: Theme.mOnSurfaceVariant }
         Label {
             Layout.fillWidth: true
@@ -300,6 +303,7 @@ FocusScope {
                 required property int index
                 required property string name
                 required property string entryUri
+                readonly property bool cutPending: { const revision = cutLifecycle.revision; return cutLifecycle.isCut(entryUri) }
                 required property string iconSymbol
                 required property bool isSelected
                 required property string typeDescription
@@ -326,10 +330,11 @@ FocusScope {
                     anchors.fill: parent
                     anchors.margins: Theme.spaceS
                     MaterialIcon { Layout.alignment: Qt.AlignHCenter; symbol: card.iconSymbol; color: Theme.primary; font.pixelSize: 32 }
-                    Label { Layout.fillWidth: true; text: card.name; textFormat: Text.PlainText; elide: Text.ElideMiddle; horizontalAlignment: Text.AlignHCenter; color: Theme.mOnSurface }
+                    Label { objectName: "cutVisualName"; Layout.fillWidth: true; text: card.name; opacity: card.cutPending ? 0.55 : 1; textFormat: Text.PlainText; elide: Text.ElideMiddle; horizontalAlignment: Text.AlignHCenter; color: Theme.mOnSurface }
                 }
                 TapHandler { acceptedButtons: Qt.LeftButton; onTapped: (eventPoint, button) => gallery.choose(card.index, (point.modifiers & Qt.ControlModifier ? 1 : 0) | (point.modifiers & Qt.ShiftModifier ? 2 : 0)); onDoubleTapped: gallery.activationRequested(card.index) }
                 TapHandler { acceptedButtons: Qt.RightButton; onTapped: { if (!card.isSelected) gallery.choose(card.index, 0); const p = card.mapToItem(null, point.position.x, point.position.y); gallery.contextMenuRequested(card.index, p.x, p.y) } }
+                Label { objectName: "cutVisualBadge"; z: 1; anchors.top: parent.top; anchors.right: parent.right; anchors.margins: Theme.spaceS; visible: card.cutPending; text: qsTr("Cut"); textFormat: Text.PlainText; color: Theme.mOnSurface; font.pixelSize: Theme.fontSmall; background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusSmall } }
                 Loader {
                     anchors.fill: parent
                     anchors.margins: Theme.spaceS

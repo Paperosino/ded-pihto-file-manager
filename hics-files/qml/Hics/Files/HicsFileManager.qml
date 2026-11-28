@@ -103,6 +103,7 @@ ApplicationWindow {
         onReportRequested: { window.pendingCopyReport = true; copyDialog.close() }
         onClosed: window.openPendingCopyReport()
     }
+    property string pasteCutReceipt: ""
     property var pasteView: null
     property string pasteLocation: ""
     readonly property bool canPasteFiles: !pasteJob.busy && !fileClipboardReader.busy && !copyDialog.reportJob.busy && !window.anyModalOpen
@@ -118,6 +119,7 @@ ApplicationWindow {
         const model = sourceView.activeDirectoryModel
         if (!model || model.busy || model.trashing) return
         sourceView.closeContextMenus()
+        pasteCutReceipt = ""
         pasteView = sourceView
         pasteLocation = sourceView.activeLocation
         trashErrorBanner.visible = false
@@ -132,6 +134,10 @@ ApplicationWindow {
                 window.cancelPasteRead()
                 trashErrorBanner.show(qsTr("Could not read the clipboard. Try again."))
             }
+        }
+        onCutCompleted: {
+            fileClipboardReader.consumeCutReceipt(window.pasteCutReceipt)
+            window.pasteCutReceipt = ""
         }
         onCopyReady: (sources, target, targetSnapshot) => {
             if (!copyDialog.startPaste(sources, target, targetSnapshot))
@@ -148,6 +154,7 @@ ApplicationWindow {
         function onReady(uris, cut) {
             if (!window.pasteView) return
             if (window.pasteView.activeLocation !== window.pasteLocation) { window.cancelPasteRead(); return }
+            window.pasteCutReceipt = cut ? fileClipboardReader.lastReadReceipt : ""
             window.pasteView = null
             pasteJob.accept(JSON.stringify(uris), cut)
         }

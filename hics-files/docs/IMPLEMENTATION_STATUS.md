@@ -7,7 +7,7 @@
 Ниже сохранён исторический журнал этапов; старые числа `132 met` и проценты не
 являются текущей оценкой готовности. Независимый разбор всех 132 прежних `met`
 находится в `implementation/audits/met-shard-{1,2,3}.json`. После проверки
-нормативных формулировок реестр содержит **35 met, 228 partial, 1602 unassessed**.
+нормативных формулировок реестр содержит **35 met, 233 partial, 1597 unassessed**.
 Это учёт доказанности отдельных требований, а не процент завершённости продукта.
 
 Добавлены работающая галерея, ограниченные растровые миниатюры, превью колонок и
@@ -77,6 +77,31 @@ Qt 6.12 runtime теперь проходит stock-peer cut → own Copy → st
 внешние FM → реальные операции и другие ограничения остаются открытыми.
 Следующий обязательный раздел — lifecycle Cut и независимый внешний Paste.
 См. [PASTE.md](implementation/PASTE.md). Новых `met` этот срез не добавляет.
+
+## Завершённый проверочный проход Cut, 28.11.2026
+
+Добавлены общая подсветка/бейдж во всех пяти видах, Escape без сброса выделения,
+точное потребление собственного Cut после committed Move и снятие подсветки
+при настоящей смене владельца буфера. Исправлены lifetime опубликованного MIME
+при уничтожении проекции, reentrant reader callbacks, координаты blank-space
+клика и тип проекции Loader при переключении дерева.
+
+647 libtest ok results (6,4 с тестов; 9,4 с отдельной подготовки), strict workspace
+Clippy all-targets/all-features, fmt, motion, 978 переводов, contrast/glyph audits — PASS.
+Native five-view Cut/Escape и reentrant reader: `/tmp/hics-cut-visuals-final`.
+Четыре Own Cut → stock peer owner loss → GUI Copy/Cut Paste:
+`/tmp/hics-cut-ownerloss-{copy,cut}-{context,keyboard}-final` — PASS.
+Собственный завершённый Move + manager сохранённый URI без Cut:
+`/tmp/hics-own-cut-manager-final` — PASS. Дерево/ПКМ:
+`/tmp/hics-cut-tree-regression.log` — PASS. 10 runtime/staging и 5 parser-audit
+fixture checks — PASS. Ограничения SKIPPED/accounting и headless hardware scope
+не изменились; новые met по наличию кода не объявлены.
+
+[Протокол и границы](implementation/CUT_LIFECYCLE.md). Выбор вставленных объектов,
+полный конфликтный workflow, complete cross-FS Move/Undo, network/archives/index,
+HICS compositor и остальные требования остаются открытыми. Исследования
+[Yazi](implementation/YAZI_REUSE_REVIEW.md) и
+[COSMIC](implementation/COSMIC_REUSE_REVIEW.md) не означают замены ядра.
 
 ## Текущий этап
 

@@ -15,6 +15,7 @@
 #include <QJsonArray>
 #include <QJSValue>
 #include <QGuiApplication>
+#include <QtGui/qguiapplication_platform.h>
 #include <QDateTime>
 #include <QLocale>
 #include <QThread>
@@ -73,6 +74,7 @@ Q_IMPORT_PLUGIN(Hics_Files_plugin);
 #include <cstring>
 #include "smoke_native_peer.inc"
 #include "smoke_clipboard_snapshot.inc"
+#include "smoke_cut_contract.inc"
 namespace hics {
 namespace {
 class WatchInputObserver final : public QObject {
@@ -166,6 +168,7 @@ void load_ui(QQmlApplicationEngine& engine) {
         QGuiApplication::setLayoutDirection(Qt::RightToLeft);
     register_blob_types();
     install_translations(engine);
+    engine.rootContext()->setContextProperty("cutLifecycle", &ClipboardIntentTracker::instance());
     engine.rootContext()->setContextProperty("fileClipboardReader", new WaylandClipboardReader(&engine));
     engine.rootContext()->setContextProperty("hicsPalette", new HicsPalette(&engine));
     // Locale-aware numbers and sizes for QML (REQ-I18N-011/012/013).
@@ -542,6 +545,8 @@ void SmokeProbe::check() {
 #include "smoke_format.inc"
 #include "smoke_live_times.inc"
 #include "smoke_crossfs_move.inc"
+#include "smoke_cut_visuals.inc"
+#include "smoke_foreign_paste.inc"
 #include "smoke_paste.inc"
 #include "smoke_gallery.inc"
 #include "smoke_columns_stress.inc"
@@ -4816,6 +4821,14 @@ void SmokeProbe::cancel_reentrant_typeahead() {
     }
 }
 void SmokeProbe::timed_out() {
+    if (auto* owner = m_engine.rootObjects().value(0)) {
+        if (auto* peer = owner->findChild<QProcess*>("foreignPastePeer"); peer && peer->state() != QProcess::NotRunning) {
+            QObject::connect(peer, &QProcess::finished, this, [] { QCoreApplication::exit(6); });
+            peer->kill();
+            return;
+        }
+    }
+
     if(m_refreshStage) qWarning()<<"refresh timeout stage"<<m_refreshStage;
 
     auto* root=m_engine.rootObjects().value(0);
@@ -4849,13 +4862,19 @@ void SmokeProbe::timed_out() {
     QCoreApplication::exit(6);
 }
 int run_gui_test(QQmlApplicationEngine& engine, const QString& output, int expected) {
+    if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_CLIPBOARD_READER") == 1) {
+        if (!clipboard_cut_contract()) return 247;
+        std::fprintf(stderr, "PASS Cut receipt, Escape copy downgrade, owner replacement and exact consume contracts\n");
+    }
     if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_CLIPBOARD_READER") == 1
         && (!clipboard_intent_contract() || !clipboard_barrier_contract() || !clipboard_pipe_contract() || !clipboard_snapshot_contract())) return 245;
     SmokeProbe probe(engine, output, expected);
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreated, &probe, [&probe] { probe.check(); });
     QTimer::singleShot(0, &probe, &SmokeProbe::check);
     // Long multi-step flows (trash panel) need more headroom than a single capture.
-    const bool long_flow = qEnvironmentVariableIntValue("HICS_FM_SMOKE_TRASH") == 1
+    const bool long_flow = qEnvironmentVariableIntValue("HICS_FM_SMOKE_FOREIGN_PASTE") == 1
+        || qEnvironmentVariableIntValue("HICS_FM_SMOKE_CUT_VISUALS") == 1
+        || qEnvironmentVariableIntValue("HICS_FM_SMOKE_TRASH") == 1
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_MOVE") == 1
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_LANGUAGE")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_RTL")

@@ -10450,45 +10450,65 @@
    "source": "docs/spec/13-interaction.md",
    "line": 964,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "docs/implementation/CUT_LIFECYCLE.md: global exact own Cut receipt state; five-view 55% name + text badge; Escape preserves selection and downgrades flags; owner-loss clears highlight; intent is process-local. Full requirement-by-requirement promotion remains pending independent audit."
+   ],
+   "verification_evidence": [
+    "/tmp/hics-cut-visuals-final: actual five views, Cut/Escape, exact URI and selection; /tmp/hics-cut-ownerloss-{copy,cut}-{context,keyboard}-final: actual own Cut -> stock foreign owner -> user Paste -> bytes+Commit; /tmp/hics-own-cut-manager-final: exact own consume and retained manager offer decoded as Copy. Private Weston evidence, not host Hyprland or all clipboard-manager/window lifecycle acceptance."
+   ]
   },
   {
    "id": "REQ-SEL-913",
    "source": "docs/spec/13-interaction.md",
    "line": 965,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "docs/implementation/CUT_LIFECYCLE.md: global exact own Cut receipt state; five-view 55% name + text badge; Escape preserves selection and downgrades flags; owner-loss clears highlight; intent is process-local. Full requirement-by-requirement promotion remains pending independent audit."
+   ],
+   "verification_evidence": [
+    "/tmp/hics-cut-visuals-final: actual five views, Cut/Escape, exact URI and selection; /tmp/hics-cut-ownerloss-{copy,cut}-{context,keyboard}-final: actual own Cut -> stock foreign owner -> user Paste -> bytes+Commit; /tmp/hics-own-cut-manager-final: exact own consume and retained manager offer decoded as Copy. Private Weston evidence, not host Hyprland or all clipboard-manager/window lifecycle acceptance."
+   ]
   },
   {
    "id": "REQ-SEL-914",
    "source": "docs/spec/13-interaction.md",
    "line": 966,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "docs/implementation/CUT_LIFECYCLE.md: global exact own Cut receipt state; five-view 55% name + text badge; Escape preserves selection and downgrades flags; owner-loss clears highlight; intent is process-local. Full requirement-by-requirement promotion remains pending independent audit."
+   ],
+   "verification_evidence": [
+    "/tmp/hics-cut-visuals-final: actual five views, Cut/Escape, exact URI and selection; /tmp/hics-cut-ownerloss-{copy,cut}-{context,keyboard}-final: actual own Cut -> stock foreign owner -> user Paste -> bytes+Commit; /tmp/hics-own-cut-manager-final: exact own consume and retained manager offer decoded as Copy. Private Weston evidence, not host Hyprland or all clipboard-manager/window lifecycle acceptance."
+   ]
   },
   {
    "id": "REQ-SEL-915",
    "source": "docs/spec/13-interaction.md",
    "line": 967,
    "level": "MUST NOT",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "docs/implementation/CUT_LIFECYCLE.md: global exact own Cut receipt state; five-view 55% name + text badge; Escape preserves selection and downgrades flags; owner-loss clears highlight; intent is process-local. Full requirement-by-requirement promotion remains pending independent audit."
+   ],
+   "verification_evidence": [
+    "/tmp/hics-cut-visuals-final: actual five views, Cut/Escape, exact URI and selection; /tmp/hics-cut-ownerloss-{copy,cut}-{context,keyboard}-final: actual own Cut -> stock foreign owner -> user Paste -> bytes+Commit; /tmp/hics-own-cut-manager-final: exact own consume and retained manager offer decoded as Copy. Private Weston evidence, not host Hyprland or all clipboard-manager/window lifecycle acceptance."
+   ]
   },
   {
    "id": "REQ-SEL-916",
    "source": "docs/spec/13-interaction.md",
    "line": 984,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "docs/implementation/CUT_LIFECYCLE.md: global exact own Cut receipt state; five-view 55% name + text badge; Escape preserves selection and downgrades flags; owner-loss clears highlight; intent is process-local. Full requirement-by-requirement promotion remains pending independent audit."
+   ],
+   "verification_evidence": [
+    "/tmp/hics-cut-visuals-final: actual five views, Cut/Escape, exact URI and selection; /tmp/hics-cut-ownerloss-{copy,cut}-{context,keyboard}-final: actual own Cut -> stock foreign owner -> user Paste -> bytes+Commit; /tmp/hics-own-cut-manager-final: exact own consume and retained manager offer decoded as Copy. Private Weston evidence, not host Hyprland or all clipboard-manager/window lifecycle acceptance."
+   ]
   },
   {
    "id": "REQ-SEL-917",

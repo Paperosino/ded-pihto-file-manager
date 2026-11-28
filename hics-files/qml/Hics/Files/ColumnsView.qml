@@ -864,6 +864,7 @@ FocusScope {
                                 required property int index
                                 required property string name
                                 required property string entryUri
+                                readonly property bool cutPending: { const revision = cutLifecycle.revision; return cutLifecycle.isCut(entryUri) }
                                 required property bool isDirectory
                                 required property bool isSelected
                                 required property string iconSymbol
@@ -884,13 +885,16 @@ FocusScope {
                                     MaterialIcon { symbol: row.iconSymbol; color: Theme.primary; font.pixelSize: 18 }
                                     Label {
                                         Layout.fillWidth: true
+                                        objectName: "cutVisualName"
                                         text: row.name
+                                        opacity: row.cutPending ? 0.55 : 1
                                         textFormat: Text.PlainText
                                         elide: Text.ElideMiddle
                                         color: row.isSelected ? Theme.mOnPrimaryContainer : Theme.mOnSurface
                                         font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontNormal
                                     }
+                                    Label { objectName: "cutVisualBadge"; visible: row.cutPending; text: qsTr("Cut"); textFormat: Text.PlainText; color: Theme.mOnSurfaceVariant; font.pixelSize: Theme.fontSmall }
                                     MaterialIcon { visible: row.isDirectory; symbol: "chevron_right"; color: Theme.mOnSurfaceVariant; font.pixelSize: 18 }
                                 }
                                 HoverHandler { id: hover }

@@ -1,6 +1,6 @@
 // Included inside SmokeProbe::check. Only private driver-created fixtures are used.
 if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_PASTE") == 1) {
-    struct PasteSmoke { int stage = 0; QElapsedTimer elapsed; QSharedPointer<QQuickItemGrabResult> grab; };
+    struct PasteSmoke { bool clearSynced = false; bool retainedOfferRead = false; QPointer<hics::WaylandClipboardReader> retainedReader; QPointer<hics::ClipboardBarrier> clearBarrier; int stage = 0; QElapsedTimer elapsed; QSharedPointer<QQuickItemGrabResult> grab; };
     static PasteSmoke paste;
     if (!paste.elapsed.isValid()) paste.elapsed.start();
     const auto fail = [&](const char* why) { qWarning() << "FAIL actual GUI Paste stage" << paste.stage << why; QCoreApplication::exit(880); };
@@ -102,6 +102,52 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_PASTE") == 1) {
         auto* job = root->findChild<QObject*>("pasteJob");
         if ((copy && copy->property("busy").toBool()) || (job && job->property("busy").toBool())) { tick(); return; }
         if (!rowItem(qEnvironmentVariable("HICS_FM_TEST_PASTE_RESULT"))) { tick(); return; }
+        if (cut) {
+            if (hics::ClipboardIntentTracker::instance().active()) {
+                qWarning() << "Cut consume diagnostic" << root->property("pasteCutReceipt")
+                    << "reader receipt" << m_engine.rootContext()->contextProperty("fileClipboardReader").value<QObject*>()->property("lastReadReceipt")
+                    << "job" << (job ? job->property("snapshot") : QVariant());
+                fail("fully committed own Cut still active"); return;
+            }
+            // Qt drops its source synchronously but retains the old selected offer
+            // until compositor selection(null). A local MIME getter is not an ACK.
+            if (!paste.clearSynced) {
+                if (!paste.clearBarrier) {
+#if QT_CONFIG(wayland)
+                    auto* native = qGuiApp->nativeInterface<QNativeInterface::QWaylandApplication>();
+                    if (!native || !native->display()) { fail("no native clear acknowledgement"); return; }
+                    paste.clearBarrier = new hics::ClipboardBarrier(window);
+                    connect(paste.clearBarrier, &hics::ClipboardBarrier::finished, window, [](bool success) {
+                        if (!success) { QCoreApplication::exit(882); return; }
+                        paste.clearSynced = true;
+                    });
+                    if (!paste.clearBarrier->start(native->display())) { fail("clear barrier start"); return; }
+#else
+                    fail("native Cut gate requires Wayland"); return;
+#endif
+                }
+                tick(); return;
+            }
+            const auto* mime = QGuiApplication::clipboard()->mimeData();
+            if (mime && !mime->formats().isEmpty() && !paste.retainedOfferRead) {
+                // A clipboard manager may preserve URI bytes after clear. Verify
+                // through the real selected offer that its replacement is Copy.
+                if (!paste.retainedReader) {
+                    paste.retainedReader = new hics::WaylandClipboardReader(window);
+                    connect(paste.retainedReader, &hics::WaylandClipboardReader::ready, window, [source](const QStringList& uris, bool isCut) {
+                        if (isCut || uris != QStringList{source}) { QCoreApplication::exit(883); return; }
+                        paste.retainedOfferRead = true;
+                        std::fprintf(stderr, "PASS clipboard manager retained URI as Copy after own Cut clear\n");
+                    });
+                    connect(paste.retainedReader, &hics::WaylandClipboardReader::failed, window, [](const QString& error) {
+                        qWarning() << "FAIL retained clipboard offer" << error; QCoreApplication::exit(884);
+                    });
+                    if (!paste.retainedReader->read()) { fail("retained clipboard offer read start"); return; }
+                }
+                tick(); return;
+            }
+            std::fprintf(stderr, "PASS committed own Cut consumed exact clipboard receipt after native sync\n");
+        }
         if (!cut) {
             auto* dialog = root->findChild<QObject*>("copyDialog");
             // opened becomes true after the enter transition, so the actual Close

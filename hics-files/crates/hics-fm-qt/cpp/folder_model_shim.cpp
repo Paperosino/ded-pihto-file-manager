@@ -68,8 +68,17 @@ FolderModelShim::FolderModelShim(QObject* parent) : QAbstractListModel(parent) {
     });
 }
 FolderModelShim::~FolderModelShim() {
-    ClipboardIntentTracker::instance().fail(m_clipboardTicket);
-    if (m_pendingClipboard) ClipboardIntentTracker::instance().fail(m_pendingClipboard->ticket);
+    auto& tracker = ClipboardIntentTracker::instance();
+    auto cancelPreparing = [&tracker](quint64 ticket) {
+        const auto intent = tracker.latest();
+        // The eager published MIME belongs to the application, not this projection.
+        // During setMimeData the generation already advances, but the receipt remains
+        // Preparing until publication returns; deletion there still cancels the job.
+        if (intent && intent->ticket == ticket && intent->status == ClipboardIntent::Preparing)
+            tracker.fail(ticket);
+    };
+    cancelPreparing(m_clipboardTicket);
+    if (m_pendingClipboard) cancelPreparing(m_pendingClipboard->ticket);
 }
 void FolderModelShim::copySelectionText(bool names) {
     queueClipboard(names ? ClipboardKind::Names : ClipboardKind::Paths);
@@ -119,6 +128,7 @@ void FolderModelShim::queueClipboardSnapshot(const QVector<QString>& uris, Clipb
         snapshot.append(uri);
     }
     if (snapshot.isEmpty()) return;
+    if (kind == ClipboardKind::CutFiles) ClipboardIntentTracker::instance().setCutUris(ticket, snapshot);
     ClipboardJob job{std::move(snapshot),kind,ticket};
     if (m_clipboardBusy) { m_pendingClipboard = std::move(job);emit clipboardChanged(); }
     else startClipboard(std::move(job));

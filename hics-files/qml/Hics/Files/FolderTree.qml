@@ -239,7 +239,7 @@ ListView {
             }
             return true
         case Qt.Key_Escape:
-            if (selectedUris.length) { clearSelection(); return true }
+            // The owning FileView handles Escape layers, including cut before selection.
             return false
         case Qt.Key_Delete:
         case Qt.Key_F2:
@@ -263,6 +263,7 @@ ListView {
         id: treeRow
         required property var modelData
         required property int index
+        readonly property bool cutPending: { const revision = cutLifecycle.revision; return cutLifecycle.isCut(modelData.uri) }
         readonly property bool selected: treeView.selectedUris.indexOf(modelData.uri) >= 0
         readonly property bool current: treeView.currentUri === modelData.uri
         readonly property real indent: Math.min(Math.max(0, treeView.width * 0.35), (modelData.depth || 0) * Theme.spaceL)
@@ -343,7 +344,9 @@ ListView {
                         spacing: 0
                         Label {
                             Layout.fillWidth: true
+                            objectName: "cutVisualName"
                             text: treeRow.modelData.name
+                            opacity: treeRow.cutPending ? 0.55 : 1
                             textFormat: Text.PlainText
                             elide: Text.ElideMiddle
                             color: treeRow.selected ? Theme.mOnPrimaryContainer : Theme.mOnSurface
@@ -361,6 +364,7 @@ ListView {
                             elide: Text.ElideRight
                         }
                     }
+                    Label { objectName: "cutVisualBadge"; visible: treeRow.cutPending; text: qsTr("Cut"); textFormat: Text.PlainText; color: Theme.mOnSurfaceVariant; font.pixelSize: Theme.fontSmall }
                     Label { visible: treeRow.modelData.empty; text: qsTr("Empty"); color: Theme.mOnSurfaceVariant; font.pixelSize: Theme.fontSmall }
                 }
                 TapHandler {

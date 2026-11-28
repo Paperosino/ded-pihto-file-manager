@@ -240,14 +240,34 @@ void WaylandClipboardReader::finish(const QStringList& uris, bool cut, const QSt
         || (m_ownSnapshotRead && !ClipboardIntentTracker::instance().ownsPublished(m_copyBaseline))
         || (m_copyBaselineLive && m_copyBaseline->status == ClipboardIntent::Failed)
         || ClipboardIntentTracker::instance().latest() != m_copyBaseline) token->store(true);
+    const auto receipt = !token->load() && error.isEmpty() && cut && m_ownSnapshotRead
+        ? m_copyBaseline : std::shared_ptr<const ClipboardIntent>{};
     m_request.reset();
     m_copyIntent.reset();m_copyBaseline.reset();m_waitingCopy=false;m_ownSnapshotRead=false;m_copyBaselineLive=false;m_foreignRead=false;m_foreignMime.clear();m_copyTimeout.stop();
     QPointer<WaylandClipboardReader> guard(this);
     emit busyChanged();
-    if (!guard || m_request) return; // A handler may destroy us or begin a newer request.
+    if (!guard || m_readEpoch != token) return; // A handler may destroy us or begin a newer request.
     if (token->load()) emit failed(tr("Чтение буфера обмена отменено: данные или цель изменились."));
     else if (!error.isEmpty()) emit failed(error);
-    else emit ready(uris,cut);
+    else {
+        if (receipt) {
+            m_lastReadReceipt = QString::number(receipt->ticket);
+            // Only the current exact intent can ever be consumed. Historical receipts
+            // cannot become current again, even if a MIME allocation address is reused.
+            m_receipts.clear();
+            m_receipts.insert(m_lastReadReceipt, receipt);
+            emit readReceiptChanged();
+            if (!guard || m_readEpoch != token) return;
+        }
+        emit ready(uris,cut);
+    }
+}
+bool WaylandClipboardReader::consumeCutReceipt(const QString& receipt) {
+    const auto found = m_receipts.find(receipt);
+    if (found == m_receipts.end()) return false;
+    const auto intent = found.value();
+    m_receipts.erase(found);
+    return ClipboardIntentTracker::instance().consumeCut(intent);
 }
 bool WaylandClipboardReader::read() {
     Q_ASSERT(QThread::currentThread() == thread());
@@ -256,7 +276,9 @@ bool WaylandClipboardReader::read() {
     if (!m_state->display || !qGuiApp->focusWindow()) {
         emit failed(tr("Файловый буфер Wayland недоступен. Дайте окну фокус и повторите вставку."));return false;
     }
+    m_lastReadReceipt.clear();
     m_request = std::make_shared<std::atomic_bool>(false);
+    m_readEpoch = m_request;
     m_elapsed.start();
     m_copyBaseline = ClipboardIntentTracker::instance().latest();
     // A historical failed publication is not the content of a new foreign read.
@@ -268,6 +290,10 @@ bool WaylandClipboardReader::read() {
         const auto token = m_request;
         QMetaObject::invokeMethod(this,[this,token] { if (m_request == token) startBarrier(); },Qt::QueuedConnection);
     }
+    const auto token = m_request;
+    QPointer<WaylandClipboardReader> guard(this);
+    emit readReceiptChanged();
+    if (!guard || m_readEpoch != token) return true;
     emit busyChanged();
     return true;
 }

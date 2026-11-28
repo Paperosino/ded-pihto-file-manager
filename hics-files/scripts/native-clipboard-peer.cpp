@@ -89,6 +89,7 @@ int main(int argc, char** argv) {
     });
     QObject::connect(&window, &QWindow::activeChanged, &app, [&] { reply({{"active", window.isActive()}}); });
     reply({{"ready", true}, {"pid", static_cast<qint64>(::getpid())}, {"platform", app.platformName()},
+        {"nativePointerEnterEvents", true},
         {"hicsClipboardExtension", QGuiApplication::platformFunction("hics_wayland_clipboard_receive_v1") != nullptr}});
     return app.exec();
 }

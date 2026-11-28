@@ -32,6 +32,10 @@ mod qobject {
             target: &QString,
             target_snapshot: &QString,
         );
+        /// Emitted only after every cut entry has a known committed Rename.
+        #[qsignal]
+        #[cxx_name = "cutCompleted"]
+        fn cut_completed(self: Pin<&mut PasteJob>);
         #[qsignal]
         #[cxx_name = "directoryChanged"]
         fn directory_changed(self: Pin<&mut PasteJob>, directory: &QString);
@@ -86,6 +90,15 @@ fn parse_uris(text: &str) -> Result<Vec<Uri>, String> {
         .map(|uri| Uri::parse(&uri).map_err(|e| e.to_string()))
         .collect::<Result<Vec<_>, _>>()?;
     Ok(FileClipboard::from_uris(uris, ClipboardEffect::Copy).map_err(|e| e.to_string())?.uris)
+}
+fn cut_batch_completed(
+    total: usize,
+    committed: usize,
+    failed: usize,
+    warnings: usize,
+    cancelled: bool,
+) -> bool {
+    total > 0 && committed == total && failed == 0 && warnings == 0 && !cancelled
 }
 impl qobject::PasteJob {
     pub fn cancel(mut self: Pin<&mut Self>) {
@@ -178,7 +191,7 @@ impl qobject::PasteJob {
                     sources.push(captured);
                 }
                 if !cut {
-                    return Ok((Some(copy_sources::encode(&sources)?), String::new(), Vec::new()));
+                    return Ok((Some(copy_sources::encode(&sources)?), String::new(), Vec::new(), false));
                 }
                 let total = sources.len();
                 let mut rows = Vec::new();
@@ -265,23 +278,25 @@ impl qobject::PasteJob {
                     rows.push(json!({"name":display_name,"uri":source.uri.to_string(),"status":status,"detail":detail}));
                     if stop { break; }
                 }
+                let completed = cut_batch_completed(total, copied, failed, warnings, context.check().is_err());
                 let phase = if context.check().is_err() {4} else if failed > 0 {5} else {3};
-                Ok((None, json!({"phase":phase,"total":total,"processed":rows.len(),"copied":copied,"failed":failed,"warnings":warnings,"error":"","truncated":rows.len()>200,"rows":rows.into_iter().take(200).collect::<Vec<_>>()}).to_string(), changed))
+                Ok((None, json!({"phase":phase,"total":total,"processed":rows.len(),"copied":copied,"failed":failed,"warnings":warnings,"error":"","truncated":rows.len()>200,"rows":rows.into_iter().take(200).collect::<Vec<_>>()}).to_string(), changed, completed))
             }.await;
             let _ = qt.queue(move |mut job| {
                 if job.rust().serial != serial { return; }
                 job.as_mut().set_busy(false);
                 job.as_mut().rust_mut().target = None;
                 match result {
-                    Ok((Some(sources), _, _)) => {
+                    Ok((Some(sources), _, _, _)) => {
                         if job.rust().cancellation.is_cancelled() { return; }
                         match copy_sources::encode(std::slice::from_ref(&target)) {
                             Ok(snapshot) => job.copy_ready(&QString::from(&sources), &QString::from(target.uri.as_str()), &QString::from(&snapshot)),
                             Err(error) => job.as_mut().set_snapshot(QString::from(&failure(error))),
                         }
                     },
-                    Ok((None, snapshot, changed)) => {
+                    Ok((None, snapshot, changed, completed)) => {
                         job.as_mut().set_snapshot(QString::from(&snapshot));
+                        if completed { job.as_mut().cut_completed(); }
                         job.as_mut().directory_changed(&QString::from(target.uri.as_str()));
                         for source in changed {
                             let bytes = source.local_bytes();
@@ -301,6 +316,19 @@ impl qobject::PasteJob {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn only_fully_committed_cut_consumes_the_receipt() {
+        assert!(cut_batch_completed(2, 2, 0, 0, false));
+        for (total, committed, failed, warnings, cancelled) in [
+            (0, 0, 0, 0, false),
+            (2, 1, 1, 0, false),
+            (2, 1, 0, 1, false),
+            (2, 2, 0, 0, true),
+            (2, 2, 1, 0, false),
+        ] {
+            assert!(!cut_batch_completed(total, committed, failed, warnings, cancelled));
+        }
+    }
     #[test]
     fn external_lists_are_bounded_canonical_and_local() {
         assert!(parse_uris("[]").is_err());

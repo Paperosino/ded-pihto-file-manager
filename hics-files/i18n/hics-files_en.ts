@@ -445,6 +445,10 @@
             <source>%1 (%2 bytes) · on disk: %3 (%4 bytes)</source>
             <translation>%1 (%2 bytes) · on disk: %3 (%4 bytes)</translation>
         </message>
+        <message>
+            <source>Cut</source>
+            <translation>Cut</translation>
+        </message>
     </context>
     <context>
         <name>FileView</name>
@@ -1831,6 +1835,10 @@ Last observed location: %2
             <source>This text encoding is not supported by quick preview.</source>
             <translation>This text encoding is not supported by quick preview.</translation>
         </message>
+        <message>
+            <source>Cut</source>
+            <translation>Cut</translation>
+        </message>
     </context>
     <context>
         <name>FolderTree</name>
@@ -1853,6 +1861,10 @@ Last observed location: %2
         <message>
             <source>Unable to read this folder. Use the arrow to retry.</source>
             <translation>Unable to read this folder. Use the arrow to retry.</translation>
+        </message>
+        <message>
+            <source>Cut</source>
+            <translation>Cut</translation>
         </message>
     </context>
     <context>
@@ -1976,6 +1988,10 @@ Last observed location: %2
         <message>
             <source>File</source>
             <translation>File</translation>
+        </message>
+        <message>
+            <source>Cut</source>
+            <translation>Cut</translation>
         </message>
     </context>
     <context>

@@ -7,6 +7,7 @@ Rectangle {
     required property var controller
     required property string name
     required property string entryUri
+    readonly property bool cutPending: { const revision = cutLifecycle.revision; return cutLifecycle.isCut(entryUri) }
     required property bool isDirectory
     required property bool isSelected
     required property int index
@@ -68,20 +69,27 @@ Rectangle {
         // REQ-I18N-031/032: the name is cut at a grapheme-cluster boundary using the real
         // font's advance widths, so an accent or emoji is never split and `WWWW` is not
         // treated as wide as `iiii`.
-        Label {
-            id: nameLabel
-            objectName: "fileName"
-            text: row.name
-            textFormat: Text.PlainText
-            color: Theme.mOnSurface
+        RowLayout {
             Layout.fillWidth: true
-            elide: Text.ElideMiddle
-            TextMetrics {
-                id: nameMeasure
-                font: nameLabel.font
+            Layout.minimumWidth: 0
+            spacing: Theme.small
+            Label {
+                id: nameLabel
+                opacity: row.cutPending ? 0.55 : 1
+                objectName: "cutVisualName"
                 text: row.name
+                textFormat: Text.PlainText
+                color: Theme.mOnSurface
+                Layout.fillWidth: true
+                elide: Text.ElideMiddle
+                TextMetrics {
+                    id: nameMeasure
+                    font: nameLabel.font
+                    text: row.name
+                }
+                readonly property real measured: nameMeasure.advanceWidth
             }
-            readonly property real measured: nameMeasure.advanceWidth
+            Label { objectName: "cutVisualBadge"; visible: row.cutPending; text: qsTr("Cut"); textFormat: Text.PlainText; color: Theme.mOnSurfaceVariant; font.pixelSize: Theme.fontSmall }
         }
         // REQ-VIEW-035: a numeric column is right-aligned. A directory has no size of its
         // own, and `-1` from the model means "not reported", so both show a dash rather
@@ -173,7 +181,8 @@ Rectangle {
         // the brief moment before the measurement settles.
         Label {
             id: captionLabel
-            objectName: "fileNameCaption"
+            opacity: row.cutPending ? 0.55 : 1
+            objectName: "cutVisualName"
             // The elided text is computed against the *available* width, which the layout
             // fixes, so the label's own text never feeds back into the measurement.
             text: caption.elided.length ? caption.elided : row.name
@@ -216,7 +225,8 @@ Rectangle {
             }
         }
         Label {
-            text: row.isDirectory ? qsTr("Folder") : qsTr("File")
+            objectName: "cutVisualBadge"
+            text: row.cutPending ? qsTr("Cut") : row.isDirectory ? qsTr("Folder") : qsTr("File")
             color: Theme.mOnSurfaceVariant
             horizontalAlignment: Text.AlignHCenter
             Layout.fillWidth: true

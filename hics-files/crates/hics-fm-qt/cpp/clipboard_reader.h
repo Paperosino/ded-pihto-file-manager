@@ -4,6 +4,7 @@
 #include <QFutureWatcher>
 #include <QStringList>
 #include <QTimer>
+#include <QHash>
 #include <QElapsedTimer>
 #include <array>
 #include <atomic>
@@ -61,23 +62,31 @@ private:
 class WaylandClipboardReader final : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
+    Q_PROPERTY(QString lastReadReceipt READ lastReadReceipt NOTIFY readReceiptChanged)
 public:
     explicit WaylandClipboardReader(QObject* parent = nullptr);
     ~WaylandClipboardReader() override;
     bool busy() const { return bool(m_request); }
+    QString lastReadReceipt() const { return m_lastReadReceipt; }
+    Q_INVOKABLE bool consumeCutReceipt(const QString& receipt);
     Q_INVOKABLE bool read();
     Q_INVOKABLE void cancel();
 signals:
     void busyChanged();
+    void readReceiptChanged();
     void ready(const QStringList& uris, bool cut);
     void failed(const QString& error);
 private:
+    QString m_lastReadReceipt;
+    QHash<QString, std::shared_ptr<const ClipboardIntent>> m_receipts;
     struct State;
     std::unique_ptr<State> m_state;
     ClipboardPipeReader m_reader;
     ClipboardBarrier m_barrier;
     QElapsedTimer m_elapsed;
     std::shared_ptr<std::atomic_bool> m_request;
+    // Retain latest request identity through completion to reject nested deliveries.
+    std::shared_ptr<std::atomic_bool> m_readEpoch;
     std::shared_ptr<const ClipboardIntent> m_copyIntent;
     std::shared_ptr<const ClipboardIntent> m_copyBaseline;
     QTimer m_copyTimeout;
