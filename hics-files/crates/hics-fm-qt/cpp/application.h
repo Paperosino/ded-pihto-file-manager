@@ -68,6 +68,9 @@ private:
     bool m_headerChecked = false;
     bool m_columnwChecked = false;
     bool m_treeChecked = false;
+    bool m_splitChecked = false;
+    int m_splitStage = 0;
+    int m_splitRetries = 0;
     int m_treeStage = 0;
     int m_treeBaseline = 0;
     int m_headerStage = 0;

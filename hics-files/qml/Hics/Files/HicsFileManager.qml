@@ -6,6 +6,17 @@ import Hics.Files 1.0
 
 ApplicationWindow {
     id: window
+    /// Whether a second panel is open (REQ-VIEW-060).
+    property bool splitOpen: false
+    /// Whether the second panel owns the keyboard.
+    property bool secondaryActive: false
+    /// The folder the second panel opens on.
+    property string secondaryLocation: ""
+    /// Any modal anywhere in the window, for the panels' popup suppression.
+    readonly property bool anyModalOpen: properties.visible || riskDialog.visible
+        || recoveryDialog.visible || copyDialog.visible || copyReport.visible
+        || permanentDelete.visible || trashPanel.visible || moveDialog.visible
+        || quickView.visible
     readonly property bool fontsReady: Theme.bodyFont.status === FontLoader.Ready && Theme.symbolFont.status === FontLoader.Ready
     readonly property int motionDuration: Theme.effectsDuration
     visible: true
@@ -142,6 +153,30 @@ ApplicationWindow {
         target: folder
         function onSortAboutToApply() { window.sortCursorIdentity = folder.rowIdentity(view.currentIndex) }
         function onSortApplied() { view.currentIndex = folder.rowForIdentity(window.sortCursorIdentity) }
+    }
+    function toggleSplit() {
+        if (!splitOpen) {
+            secondaryLocation = folder.location
+            splitOpen = true
+            Qt.callLater(() => {
+                if (secondaryLoader.item) secondaryLoader.item.children[0].forceActiveFocus()
+            })
+        } else {
+            splitOpen = false
+            secondaryActive = false
+            view.forceActiveFocus()
+        }
+    }
+    /// Send the active panel's selection to the other panel (REQ-VIEW-062).
+    function sendToOtherPanel() {
+        if (!splitOpen || !secondaryLoader.item) return
+        const source = secondaryActive ? secondaryFolder : folder
+        const target = secondaryActive ? folder.location : secondaryFolder.location
+        if (target.length) source.moveSelectionTo(target)
+    }
+    function openFilterFor(primary) {
+        secondaryActive = !primary
+        filterBar.open()
     }
     function toggleHidden() {
         view.currentIndex = folder.toggleHidden(view.currentIndex)
@@ -385,6 +420,10 @@ ApplicationWindow {
             wrapMode: Text.Wrap
             Accessible.role: Accessible.AlertMessage
         }
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            spacing: 0
         FileView {
             id: view
             objectName: "folderView"
@@ -394,7 +433,7 @@ ApplicationWindow {
             externalModalOpen: properties.visible || riskDialog.visible || recoveryDialog.visible || copyDialog.visible || copyReport.visible || permanentDelete.visible || trashPanel.visible || moveDialog.visible || quickView.visible
             onCopyToRequested: window.showCopyDialog()
             onMoveToRequested: window.showMoveDialog()
-            onFilterRequested: filterBar.open()
+            onFilterRequested: window.openFilterFor(true)
             onQuickViewRequested: row => {
                 const uri = folder.rowUri(row)
                 if (uri.length && !folder.busy) quickView.showFor(folder.rowName(row), uri, folder.isDirectoryRow(row))
@@ -407,6 +446,41 @@ ApplicationWindow {
                 if (uri.length && !folder.busy) properties.showFor(uri, folder.rowName(row))
             }
             focus: true
+            }
+        // The second panel sits beside the first and exists only while the split is open
+        // (REQ-VIEW-060), so the single-panel path is unchanged.
+        Loader {
+            id: secondaryLoader
+            objectName: "secondaryPanelLoader"
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            active: window.splitOpen
+            sourceComponent: Item {
+                FileView {
+                    id: secondaryView
+                    objectName: "folderViewSecondary"
+                    anchors.fill: parent
+                    directoryModel: secondaryFolder
+                    externalModalOpen: window.anyModalOpen
+                    onActivated: window.secondaryActive = true
+                    onCopyToRequested: window.showCopyDialog()
+                    onMoveToRequested: window.showMoveDialog()
+                    onFilterRequested: window.openFilterFor(false)
+                    onQuickViewRequested: row => {
+                        const uri = secondaryFolder.rowUri(row)
+                        if (uri.length && !secondaryFolder.busy) quickView.showFor(
+                            secondaryFolder.rowName(row), uri, secondaryFolder.isDirectoryRow(row))
+                    }
+                }
+                FolderModel {
+                    id: secondaryFolder
+                    objectName: "folderModelSecondary"
+                    Component.onCompleted: {
+                        if (window.secondaryLocation.length) openDirectory("file://" + window.secondaryLocation)
+                    }
+                }
+            }
+        }
         }
         Rectangle {
             id: trashErrorBanner
@@ -459,6 +533,8 @@ ApplicationWindow {
     Shortcut { sequences: ["Ctrl+=", "Ctrl++"]; enabled: !view.newFolderEditing && !view.activeFocus && !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible; onActivated: view.changeZoom(1) }
     Shortcut { sequence: "Ctrl+-"; enabled: !view.newFolderEditing && !view.activeFocus && !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible; onActivated: view.changeZoom(-1) }
     Shortcut { sequence: "Ctrl+0"; enabled: !view.newFolderEditing && !view.activeFocus && !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible; onActivated: view.resetZoom() }
+    Shortcut { sequence: "Ctrl+Shift+E"; enabled: !view.newFolderEditing && !window.anyModalOpen; onActivated: window.toggleSplit() }
+    Shortcut { sequence: "Ctrl+Shift+M"; enabled: window.splitOpen && !view.newFolderEditing && !window.anyModalOpen; onActivated: window.sendToOtherPanel() }
     Shortcut { sequence: "Ctrl+H"; enabled: !view.newFolderEditing && !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible && !folder.sorting && !folder.refreshing; onActivated: window.toggleHidden() }
     Shortcut { sequence: "Ctrl+Shift+L"; enabled: !view.newFolderEditing && view.activeFocus && !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible && !folder.busy && !folder.sorting && !folder.refreshing; onActivated: sortMenu.popup() }
     Shortcut { sequence: "Ctrl+1"; enabled: !view.newFolderEditing && view.activeFocus && !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible; onActivated: view.setIcons(true) }

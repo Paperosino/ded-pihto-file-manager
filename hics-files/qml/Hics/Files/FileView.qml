@@ -131,7 +131,8 @@ FocusScope {
         inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
         Accessible.ignored: true
         Keys.forwardTo: [root]
-        Keys.onPressed: event => {
+        TapHandler { onTapped: root.activated() }
+    Keys.onPressed: event => {
             // Commands are forwarded first; never let this internal input own clipboard/undo shortcuts.
             if (!inputMethodComposing && (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) event.accepted = true
         }
@@ -168,6 +169,8 @@ FocusScope {
     signal quickViewRequested(int row)
     /// Ctrl+K: open the filter bar (REQ-KBD §7).
     signal filterRequested()
+    /// A pointer press landed inside; the window uses it to pick the active panel.
+    signal activated()
     signal contextOpenRequested(int row, bool ask)
     signal propertiesRequested(int row)
     function activate(row) { activationRequested(row) }

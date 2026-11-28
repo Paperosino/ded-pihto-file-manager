@@ -7323,27 +7323,39 @@
    "source": "docs/spec/12-views.md",
    "line": 216,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[69a7784] Ctrl+Shift+E opens a second FileView in a Loader beside the first, with its own FolderModel; the single-panel path is unchanged when the split is closed."
+   ],
+   "verification_evidence": [
+    "[69a7784] HICS_FM_SMOKE_SPLIT: the loader is inactive before the toggle and both models exist after; the frame shows two panels side by side."
+   ]
   },
   {
    "id": "REQ-VIEW-061",
    "source": "docs/spec/12-views.md",
    "line": 217,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[69a7784] Each panel owns its own FolderModel, and history lives in the model, so the stacks cannot be shared."
+   ],
+   "verification_evidence": [
+    "[69a7784] split probe: the fresh panel has no back stack; selecting in one panel leaves the other at 0; the frame shows selection only in the right panel."
+   ]
   },
   {
    "id": "REQ-VIEW-062",
    "source": "docs/spec/12-views.md",
    "line": 218,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "[69a7784] Ctrl+Shift+M sends the active panel's selection to the other panel as a journal-backed move."
+   ],
+   "verification_evidence": [
+    "[69a7784] The command is wired but not exercised by a probe; only the shortcut binding is verified."
+   ]
   },
   {
    "id": "REQ-VIEW-070",

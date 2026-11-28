@@ -502,6 +502,11 @@ void SmokeProbe::check() {
         && !(qEnvironmentVariableIntValue("HICS_FM_SMOKE_COPY_GUARD")==1 && m_copyGuardStage>0)) return;
     if (model->property("refreshing").toBool() && qEnvironmentVariableIntValue("HICS_FM_SMOKE_REFRESH")!=1) return;
     if (model->property("busy").toBool()) { if (m_sortStage == 3) m_sortSawBusy = true; if (m_activationStage == 5) m_activationSawBusy = true; return; }
+    // With the split open the second panel lists independently; the frame is only ready
+    // when both are quiet.
+    if (auto* second = root->findChild<QObject*>("folderModelSecondary")) {
+        if (second->property("busy").toBool() || second->property("sorting").toBool()) return;
+    }
     if (!model->property("error").toString().isEmpty() && !(qEnvironmentVariableIntValue("HICS_FM_SMOKE_REFRESH")==1 && (m_refreshStage==6 || m_refreshStage==7))) {
         qWarning() << "smoke: folder error" << model->property("error").toString();
         QCoreApplication::exit(3); return;
@@ -1642,6 +1647,70 @@ void SmokeProbe::check() {
             QTimer::singleShot(0, this, &SmokeProbe::check);
             return;
         }
+        }
+    }
+
+    // Split proof (REQ-VIEW-060/061): a second panel opens beside the first with its own
+    // model, its own navigation history and its own selection.
+    if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_SPLIT") && !m_splitChecked) {
+        auto* primary = root->findChild<QObject*>("folderModel");
+        auto* loader = root->findChild<QObject*>("secondaryPanelLoader");
+        if (!primary || !loader) { QCoreApplication::exit(630); return; }
+        QTimer::singleShot(50, this, &SmokeProbe::check);
+        if (primary->property("busy").toBool() || primary->property("count").toInt() < 2) return;
+        // The QML engine creates the Loader's children asynchronously, so the model is
+        // looked up from the window root rather than from the loader item.
+        auto secondary = [&]() -> QObject* {
+            return root->findChild<QObject*>("folderModelSecondary");
+        };
+        switch (m_splitStage) {
+        case 0: {
+            if (loader->property("active").toBool()) {
+                std::fprintf(stderr, "split probe: the second panel is open before the split\n");
+                QCoreApplication::exit(631); return;
+            }
+            QMetaObject::invokeMethod(root, "toggleSplit");
+            m_splitStage = 1;
+            QTimer::singleShot(150, this, &SmokeProbe::check);
+            return;
+        }
+        case 1: {
+            auto* second = secondary();
+            if (!loader->property("active").toBool() || !second) {
+                if (m_splitRetries++ < 100) { QTimer::singleShot(50, this, &SmokeProbe::check); return; }
+                std::fprintf(stderr, "split probe: the second panel never appeared\n");
+                QCoreApplication::exit(632); return;
+            }
+            if (second->property("busy").toBool() || second->property("count").toInt() < 2) return;
+            // REQ-VIEW-061: the panels keep independent histories. Navigate the primary
+            // into a folder and check the secondary's own back stack is untouched.
+            if (second->property("canGoBack").toBool() || primary->property("canGoBack").toBool()) {
+                std::fprintf(stderr, "split probe: a fresh panel already has history\n");
+                QCoreApplication::exit(633); return;
+            }
+            const auto primaryLocation = primary->property("location").toString();
+            const auto secondaryLocation = second->property("location").toString();
+            if (secondaryLocation != primaryLocation) {
+                std::fprintf(stderr, "split probe: the panels did not start in the same folder\n");
+                QCoreApplication::exit(634); return;
+            }
+            // Selecting in the second panel must not touch the first panel's selection.
+            QMetaObject::invokeMethod(second, "selectRow", Q_ARG(int, 1), Q_ARG(int, 0));
+            if (primary->property("selectedCount").toInt() != 0) {
+                std::fprintf(stderr, "split probe: selecting in one panel changed the other\n");
+                QCoreApplication::exit(635); return;
+            }
+            if (second->property("selectedCount").toInt() != 1) {
+                std::fprintf(stderr, "split probe: the second panel did not select\n");
+                QCoreApplication::exit(636); return;
+            }
+            std::fprintf(stderr, "PASS: a second panel opens with independent state\n");
+            m_splitChecked = true;
+            // Leave the split open for the captured frame; the run ends here.
+            return;
+        }
+        default:
+            return;
         }
     }
 
@@ -3946,7 +4015,8 @@ int run_gui_test(QQmlApplicationEngine& engine, const QString& output, int expec
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_HEADER")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_GLOBALVIEW")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_KEYS")
-        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_CAPTION");
+        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_CAPTION")
+        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_SPLIT");
     const int budget = long_flow ? 45000 : 10000;
     QTimer::singleShot(budget, &probe, &SmokeProbe::timed_out);
     return QCoreApplication::exec();

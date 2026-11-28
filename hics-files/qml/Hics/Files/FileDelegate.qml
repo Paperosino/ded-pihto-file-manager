@@ -76,7 +76,16 @@ Rectangle {
             textFormat: Text.PlainText
         }
         // Numbers and short type words never mirror (§4.6), so the column stays put.
-        Label { text: row.isDirectory ? qsTr("Folder") : qsTr("File"); color: Theme.mOnSurfaceVariant; LayoutMirroring.enabled: false }
+        // The same width as the header's Type cell, so the column reads as one.
+        Label {
+            objectName: "fileType"
+            text: row.isDirectory ? qsTr("Folder") : qsTr("File")
+            color: Theme.mOnSurfaceVariant
+            Layout.preferredWidth: row.controller.icons ? 0 : 60
+            horizontalAlignment: Text.AlignRight
+            LayoutMirroring.enabled: false
+            elide: Text.ElideRight
+        }
     }
     ColumnLayout {
         visible: row.controller.icons
