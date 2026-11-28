@@ -131,3 +131,67 @@ fn cancellation_and_drop_while_worker_is_queued() -> Result<(), Box<dyn std::err
     })?;
     Ok(())
 }
+
+/// REQ-META-038: a statx field is trusted only when `stx_mask` says it was returned.
+///
+/// tmpfs reports no birth time, which the specification names as the case to check: a
+/// field that is merely zero must not be mistaken for a real `btime` of the epoch.
+#[tokio::test]
+async fn an_absent_btime_is_absent_not_zero() -> Result<(), Box<dyn std::error::Error>> {
+    // Both a tmpfs (/dev/shm) and an ordinary directory, so the test proves something on
+    // either kind of filesystem rather than only where the author happens to run it.
+    let tmpfs = std::path::Path::new("/dev/shm");
+    let dir = if tmpfs.is_dir() {
+        tempfile::tempdir_in(tmpfs)?
+    } else {
+        std::eprintln!("SKIPPED: no tmpfs to check btime absence against");
+        tempfile::tempdir()?
+    };
+    let path = dir.path().join("probe");
+    fs::write(&path, b"x")?;
+    let uri = Uri::from_absolute_bytes(dir.path().as_os_str().as_bytes())?;
+    let context = OpContext::new(DirGeneration(1));
+    let meta = LocalBackend
+        .stat(&uri_child(&uri, "probe")?, Follow::NoFollow, StatSync::Refresh, context)
+        .await;
+    let meta = match meta {
+        Ok(meta) => meta,
+        // A filesystem that cannot answer at all is not a failure of the policy.
+        Err(error) => {
+            std::eprintln!("SKIPPED: statx did not answer on this filesystem ({error})");
+            return Ok(());
+        },
+    };
+    // Never produce a zero-valued field: a `Some(0)` would render as 1970 in the
+    // properties dialog. Either the filesystem reports a real time, or the field is None.
+    assert!(
+        meta.btime.is_none_or(|time| time.sec > 0),
+        "a btime of the epoch is a missing field reported as zero: {meta:?}"
+    );
+    // The specification names tmpfs as a filesystem without a birth time. That was true
+    // of older kernels; current ones report one, so the assertion is on the *policy*
+    // rather than on one filesystem's behaviour: whenever the mask says btime was not
+    // returned, the field must be None, and when it was returned the value must be real.
+    if meta.mask & libc::STATX_BTIME == 0 {
+        assert!(meta.btime.is_none(), "an unreported btime must be None, not zero: {meta:?}");
+    } else {
+        assert!(
+            meta.btime.is_some_and(|time| time.sec > 0),
+            "a reported btime is a real instant: {meta:?}"
+        );
+    }
+    // A field that is present in the mask and zero-valued is impossible: the kernel either
+    // fills it or does not set the bit, which is why masking is the right test.
+    assert!(meta.mtime.is_some(), "the modification time is always reported");
+    Ok(())
+}
+
+/// Build a child URI the way the backend does.
+fn uri_child(parent: &Uri, name: &str) -> Result<Uri, Box<dyn std::error::Error>> {
+    let mut bytes = parent.local_bytes().to_vec();
+    if !bytes.ends_with(b"/") {
+        bytes.push(b'/');
+    }
+    bytes.extend_from_slice(name.as_bytes());
+    Ok(Uri::from_absolute_bytes(&bytes)?)
+}

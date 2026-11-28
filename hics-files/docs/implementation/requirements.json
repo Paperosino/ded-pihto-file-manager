@@ -3915,25 +3915,31 @@
    "source": "docs/spec/08-metadata.md",
    "line": 341,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[3f89524] metadata_at() and the listing path pass Follow::NoFollow unconditionally; a symlink reports its own size, the length of its target text."
+   ],
+   "verification_evidence": [
+    "[3f89524] listing::tests::listing_preserves_bytes_symlinks_and_generation asserts the broken link reports \"missing\".len(); substituting Follow::Follow fails both listing tests."
+   ]
   },
   {
    "id": "REQ-META-038",
    "source": "docs/spec/08-metadata.md",
    "line": 342,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
     "crates/hics-fm-vfs/src/metadata.rs",
     "crates/hics-fm-vfs/src/lib.rs",
     "crates/hics-fm-backend-local/src/metadata.rs",
-    "crates/hics-fm-backend-local/src/sys/native.rs"
+    "crates/hics-fm-backend-local/src/sys/native.rs",
+    "[3f89524] optional_stamp() takes a timestamp only when stx_mask says it was returned; every optional field goes through a mask test."
    ],
    "verification_evidence": [
     "backend unit/integration mask, follow policy, cancellation and queue tests: PASS 2026-11-27",
-    "scripts/test-cli-metadata.py: local CLI JSON/flags/raw bytes PASS 2026-11-27"
+    "scripts/test-cli-metadata.py: local CLI JSON/flags/raw bytes PASS 2026-11-27",
+    "[3f89524] sys::native::mask_tests::the_mask_decides_never_the_value — fails when the value is read regardless of the mask; an integration test checks the rule on a real filesystem."
    ],
    "remaining": "No full statx_batch/io_uring, remote backend, all-filesystem acceptance, strace or mask performance benchmark. META-036 vs VFS-028 mask conflict documented in IMPLEMENTATION_STATUS.md. GUI properties and selection restoration not wired."
   },

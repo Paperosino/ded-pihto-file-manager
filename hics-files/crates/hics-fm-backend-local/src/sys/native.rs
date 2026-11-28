@@ -64,6 +64,14 @@ pub(crate) fn metadata_at(fd: RawFd, bytes: &[u8], sync: StatSync) -> io::Result
     }
 }
 
+/// A timestamp only when `mask` says it was returned (REQ-META-038).
+///
+/// Split out so the rule can be tested without a kernel: the mask decides, never whether
+/// the value happens to look like zero.
+const fn optional_stamp(mask: u32, flag: u32, sec: i64, nsec: u32) -> Option<Timestamp> {
+    if mask & flag != 0 { Some(Timestamp { sec, nsec }) } else { None }
+}
+
 pub(crate) fn stat_at(
     fd: RawFd,
     bytes: &[u8],
@@ -119,7 +127,10 @@ fn decode_metadata(value: &libc::statx) -> StatxLike {
         }
     };
     let stamp = |flag, time: libc::statx_timestamp| {
-        (value.stx_mask & flag != 0).then_some(Timestamp { sec: time.tv_sec, nsec: time.tv_nsec })
+        // REQ-META-038: a field is trusted only when the mask says it was returned. Reading
+        // it regardless would turn an unreported field into a zero timestamp — the epoch,
+        // rendered as 1970 in the properties dialog.
+        optional_stamp(value.stx_mask, flag, time.tv_sec, time.tv_nsec)
     };
     StatxLike {
         mask: value.stx_mask,
@@ -213,5 +224,29 @@ mod tests {
             assert!(decode_records(&data).is_err());
         }
         assert!(decode_records(&[]).is_ok());
+    }
+}
+
+#[cfg(test)]
+mod mask_tests {
+    use super::*;
+
+    /// REQ-META-038: an unreported field is absent, whatever its value looks like.
+    ///
+    /// The regression this guards against is reading the field instead of the mask: on a
+    /// kernel that does report btime, only a direct test of the rule catches it.
+    #[test]
+    fn the_mask_decides_never_the_value() {
+        // Bit not set: absent, even though the value is non-zero.
+        assert_eq!(optional_stamp(0, libc::STATX_BTIME, 1700, 5), None);
+        // Bit not set and the value is zero: still absent, not "the epoch".
+        assert_eq!(optional_stamp(0, libc::STATX_BTIME, 0, 0), None);
+        // Bit set: present, including a genuine zero.
+        assert_eq!(
+            optional_stamp(libc::STATX_BTIME, libc::STATX_BTIME, 1700, 5),
+            Some(Timestamp { sec: 1700, nsec: 5 })
+        );
+        // A different bit being set says nothing about this one.
+        assert_eq!(optional_stamp(libc::STATX_MTIME, libc::STATX_BTIME, 1700, 0), None);
     }
 }

@@ -41,6 +41,15 @@ async fn listing_preserves_bytes_symlinks_and_generation() -> Result<(), Box<dyn
     assert_eq!(names, BTreeSet::from([raw.as_bytes(), b"folder".as_slice(), b"broken".as_slice()]));
     assert!(entries.iter().any(|e| e.name.as_bytes() == b"broken" && e.kind == EntryKind::Symlink));
     assert!(entries.iter().any(|e| e.name.as_bytes() == raw.as_bytes() && e.size == Some(7)));
+    // REQ-META-037: `AT_SYMLINK_NOFOLLOW` for every listing entry. A followed stat would
+    // report the target's size — and there is no target here, so it would fail outright.
+    // The link's own size is the length of its target string ("original" and "missing").
+    assert!(
+        entries
+            .iter()
+            .any(|e| e.name.as_bytes() == b"broken" && e.size == Some("missing".len() as u64)),
+        "a symlink's size is the length of its target text, not the target's size"
+    );
     Ok(())
 }
 
