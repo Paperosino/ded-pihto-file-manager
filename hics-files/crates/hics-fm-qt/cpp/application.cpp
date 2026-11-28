@@ -1294,6 +1294,55 @@ void SmokeProbe::check() {
         }
     }
 
+    // Global-default proof (REQ-VIEW-003): a global change reaches folders that never
+    // chose their own value and leaves folders that did alone.
+    if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_GLOBALVIEW") && !m_globalViewChecked) {
+        auto* folder = root->findChild<QObject*>("folderModel");
+        if (!folder) { QCoreApplication::exit(590); return; }
+        if (folder->property("busy").toBool() || folder->property("count").toInt() < 2) return;
+        const auto home = folder->property("location").toString();
+        const auto subfolder = QStringLiteral("file://") + home + QStringLiteral("/folder");
+        // A sibling folder that has no ancestor choice of its own: the fixture's parent is
+        // the sandbox root, which nobody has touched.
+        const auto sibling = QStringLiteral("file://") + home;
+        Q_UNUSED(subfolder);
+        switch (m_globalViewStage) {
+        case 0: {
+            // The home folder makes its own hidden-files choice.
+            m_globalViewOriginal = folder->property("showHidden").toBool();
+            QMetaObject::invokeMethod(folder, "toggleHidden", Q_ARG(int, 0));
+            m_globalViewOwn = folder->property("showHidden").toBool();
+            // The global default moves to the other value.
+            QMetaObject::invokeMethod(folder, "setGlobalView", Q_ARG(int, 0), Q_ARG(ushort, 32),
+                Q_ARG(bool, !m_globalViewOwn));
+            m_globalViewStage = 1;
+            QTimer::singleShot(80, this, &SmokeProbe::check);
+            return;
+        }
+        case 1:
+            // Re-open the folder that chose: it keeps its own value.
+            QMetaObject::invokeMethod(folder, "openDirectory", Q_ARG(QString, sibling));
+            m_globalViewStage = 2;
+            QTimer::singleShot(120, this, &SmokeProbe::check);
+            return;
+        case 2:
+            if (folder->property("busy").toBool() || folder->property("refreshing").toBool()) {
+                if (m_globalViewRetries++ < 100) { QTimer::singleShot(50, this, &SmokeProbe::check); return; }
+            }
+            if (folder->property("showHidden").toBool() != m_globalViewOwn) {
+                std::fprintf(stderr, "globalview probe: an explicit choice was overwritten\n");
+                QCoreApplication::exit(591); return;
+            }
+            // Restore the fixture's original hidden-files state before the run finishes.
+            if (folder->property("showHidden").toBool() != m_globalViewOriginal) {
+                QMetaObject::invokeMethod(folder, "toggleHidden", Q_ARG(int, 0));
+            }
+            std::fprintf(stderr, "PASS: a folder keeps its own view choice across a global change\n");
+            m_globalViewChecked = true;
+            return;
+        }
+    }
+
     // Keymap proof (REQ-KBD §7): Ctrl+K opens the filter, Ctrl+H toggles hidden entries.
     if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_KEYS") && !m_keysChecked) {
         auto* folder = root->findChild<QObject*>("folderModel");

@@ -137,6 +137,10 @@ mod qobject {
             mode: i32,
             case_sensitive: bool,
         );
+        /// Set the global view default that untouched folders follow (REQ-VIEW-003).
+        #[qinvokable]
+        #[cxx_name = "setGlobalView"]
+        fn set_global_view(self: &FolderModel, mode: i32, zoom: u16, show_hidden: bool);
         /// Remove the filter and show every entry again.
         #[qinvokable]
         #[cxx_name = "clearFilter"]
@@ -1691,6 +1695,25 @@ impl qobject::FolderModel {
     /// Record the current view state for the folder being shown (REQ-VIEW-001/006).
     ///
     /// The write is debounced by the caller; this only updates the in-memory store.
+    /// Set the global view default that every untouched folder follows (REQ-VIEW-003).
+    ///
+    /// Folders that chose their own value keep it; the caller re-opens a folder to see the
+    /// new default take effect.
+    pub fn set_global_view(&self, mode: i32, zoom: u16, show_hidden: bool) {
+        let global = hics_fm_core::ViewState {
+            mode: match mode {
+                1 => hics_fm_core::ViewMode::Details,
+                2 => hics_fm_core::ViewMode::Tree,
+                _ => hics_fm_core::ViewMode::Icons,
+            },
+            zoom,
+            show_hidden,
+            ..hics_fm_core::ViewState::default()
+        };
+        crate::view_store::store(|store| store.set_global(&global));
+        crate::view_store::request_save();
+    }
+
     fn remember_view(self: Pin<&mut Self>) {
         let Some(uri) = self.rust().uri.clone() else { return };
         let path = String::from_utf8_lossy(uri.local_bytes()).into_owned();

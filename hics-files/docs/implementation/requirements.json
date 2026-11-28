@@ -7053,9 +7053,15 @@
    "source": "docs/spec/12-views.md",
    "line": 65,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[19b3fd0] A global ViewState applies to every folder; a folder stores only the fields it changed (Overrides bits).",
+    "[19b3fd0] resolve() replays a folder's overrides on the current global, so a global change reaches untouched folders."
+   ],
+   "verification_evidence": [
+    "[19b3fd0] Six override tests; two fail when a folder stores its whole state instead of its overrides.",
+    "[19b3fd0] HICS_FM_SMOKE_GLOBALVIEW: a folder keeps its own hidden-files choice across a global change."
+   ]
   },
   {
    "id": "REQ-VIEW-004",

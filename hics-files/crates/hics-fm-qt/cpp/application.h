@@ -64,6 +64,11 @@ private:
     bool m_viewStateChecked = false;
     bool m_captionChecked = false;
     bool m_keysChecked = false;
+    bool m_globalViewChecked = false;
+    int m_globalViewStage = 0;
+    int m_globalViewRetries = 0;
+    bool m_globalViewOwn = false;
+    bool m_globalViewOriginal = false;
     int m_keysStage = 0;
     int m_keysRetries = 0;
     int m_captionRetries = 0;

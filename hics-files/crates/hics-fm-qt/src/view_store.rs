@@ -34,7 +34,14 @@ pub fn views_path() -> Option<PathBuf> {
 /// A malformed file is **not** an error the user must see: the view state is a
 /// convenience, and losing it is better than refusing to start. The old file is left in
 /// place so it can be inspected.
+/// The stored global default, if the file has one.
 #[must_use]
+pub fn load_global() -> Option<ViewState> {
+    let path = views_path()?;
+    let body = fs::read_to_string(&path).ok()?;
+    parse_global(&body)
+}
+
 pub fn load() -> Vec<(String, ViewState)> {
     let Some(path) = views_path() else { return Vec::new() };
     let Ok(body) = fs::read_to_string(&path) else { return Vec::new() };
@@ -42,7 +49,12 @@ pub fn load() -> Vec<(String, ViewState)> {
 }
 
 /// Write the state atomically.
-pub fn save(entries: &[(String, ViewState)]) -> io::Result<()> {
+/// Write the file including the global default and the override bits.
+pub fn save_with(
+    entries: &[(String, ViewState)],
+    global: &ViewState,
+    overrides: &[(String, u16)],
+) -> io::Result<()> {
     let Some(path) = views_path() else {
         return Err(io::Error::new(io::ErrorKind::NotFound, "no configuration directory"));
     };
@@ -52,7 +64,7 @@ pub fn save(entries: &[(String, ViewState)]) -> io::Result<()> {
     let temporary = path.with_extension(format!("tmp.{}", std::process::id()));
     {
         let mut file = fs::File::create(&temporary)?;
-        file.write_all(encode(entries).as_bytes())?;
+        file.write_all(encode_with(entries, global, overrides).as_bytes())?;
         // Durability before the rename: a crash must leave either the old or the new file.
         file.sync_all()?;
     }
@@ -63,28 +75,55 @@ pub fn save(entries: &[(String, ViewState)]) -> io::Result<()> {
 
 /// Encode the entries as the file's JSON document.
 #[must_use]
+#[allow(dead_code)]
 pub fn encode(entries: &[(String, ViewState)]) -> String {
-    let mut out = String::from("{\"views\":{");
+    encode_with(entries, &ViewState::default(), &[])
+}
+
+/// Encode the file including the global default and each folder's override bits
+/// (REQ-VIEW-003).
+#[must_use]
+pub fn encode_with(
+    entries: &[(String, ViewState)],
+    global: &ViewState,
+    overrides: &[(String, u16)],
+) -> String {
+    let mut out = String::from("{\"global\":");
+    out.push_str(&state_body(global, None));
+    out.push_str(",\"views\":{");
     for (index, (path, state)) in entries.iter().enumerate() {
         if index > 0 {
             out.push(',');
         }
-        out.push_str(&format!(
-            "{}:{{\"mode\":\"{}\",\"zoom\":{},\"sortField\":{},\"sortDescending\":{},\"showHidden\":{},\"scroll\":{}}}",
-            quote(path),
-            mode_name(state.mode),
-            state.zoom,
-            state.sort_field,
-            state.sort_descending,
-            state.show_hidden,
-            match state.scroll {
-                Some((id, offset)) => format!("[{},{}]", id.0, offset),
-                None => "null".to_owned(),
-            }
-        ));
+        out.push_str(&quote(path));
+        out.push(':');
+        let bits = overrides.iter().find(|(entry, _)| entry == path).map(|(_, bits)| *bits);
+        out.push_str(&state_body(state, bits));
     }
     out.push_str("}}");
     out
+}
+
+/// One state object, optionally carrying its override bits.
+fn state_body(state: &ViewState, override_bits: Option<u16>) -> String {
+    let mut body = format!(
+        "{{\"mode\":\"{}\",\"zoom\":{},\"sortField\":{},\"sortDescending\":{},\"showHidden\":{},\"scroll\":{}}}",
+        mode_name(state.mode),
+        state.zoom,
+        state.sort_field,
+        state.sort_descending,
+        state.show_hidden,
+        match state.scroll {
+            Some((id, offset)) => format!("[{},{}]", id.0, offset),
+            None => "null".to_owned(),
+        }
+    );
+    if let Some(bits) = override_bits {
+        // Inserted before the closing brace so the object stays one line.
+        body.pop();
+        body.push_str(&format!(",\"overrides\":{bits}}}"));
+    }
+    body
 }
 
 /// Parse the document, skipping entries that do not parse.
@@ -94,6 +133,7 @@ pub fn encode(entries: &[(String, ViewState)]) -> String {
 #[must_use]
 pub fn parse(body: &str) -> Vec<(String, ViewState)> {
     let mut entries = Vec::new();
+    let mut overrides: Vec<(String, u16)> = Vec::new();
     let Some(rest) = body.split_once("\"views\":{").map(|(_, rest)| rest) else {
         return entries;
     };
@@ -106,10 +146,44 @@ pub fn parse(body: &str) -> Vec<(String, ViewState)> {
         let Some((object, tail)) = read_object(after.get(colon + 1..).unwrap_or_default()) else {
             break;
         };
+        let bits = override_bits(object);
+        overrides.push((path.clone(), bits));
         entries.push((path, parse_state(object)));
         cursor = tail;
     }
+    OVERRIDES.with(|cell| *cell.borrow_mut() = overrides);
     entries
+}
+
+/// Parse the global default (REQ-VIEW-003).
+///
+/// Absent when the file predates the global block, in which case the caller keeps its own
+/// default rather than inventing one.
+#[must_use]
+pub fn parse_global(body: &str) -> Option<ViewState> {
+    let start = body.find("\"global\":")? + "\"global\":".len();
+    let (object, _) = read_object(body.get(start..)?)?;
+    Some(parse_state(object))
+}
+
+thread_local! {
+    /// Override bits seen by the most recent [`parse`] call.
+    ///
+    /// `parse` predates the override block and is used by tests as a pure function; the
+    /// bits are parked here so its signature and every existing caller stay unchanged.
+    static OVERRIDES: std::cell::RefCell<Vec<(String, u16)>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Override bits recorded by the most recent [`parse`].
+#[must_use]
+#[allow(dead_code)]
+pub fn last_overrides() -> Vec<(String, u16)> {
+    OVERRIDES.with(|cell| cell.borrow().clone())
+}
+
+/// The override bits stored on one state object.
+fn override_bits(object: &str) -> u16 {
+    field(object, "overrides").and_then(|value| value.parse::<u16>().ok()).unwrap_or(0)
 }
 
 /// Read a JSON string literal, returning the decoded text and the remainder.
@@ -250,6 +324,11 @@ static STORE: std::sync::OnceLock<std::sync::Mutex<hics_fm_core::ViewStore>> =
 pub fn store<T>(with: impl FnOnce(&mut hics_fm_core::ViewStore) -> T) -> T {
     let cell = STORE.get_or_init(|| {
         let mut store = hics_fm_core::ViewStore::default();
+        // A stored global is applied before the per-folder entries, so the entries are
+        // classified against the same default the file was written with.
+        if let Some(global) = load_global() {
+            store.set_global(&global);
+        }
         for (path, state) in load() {
             let key = hics_fm_core::FolderKey { path: &path, important: false };
             store.remember(&key, &state);
@@ -288,7 +367,18 @@ pub fn request_save() {
                 })
                 .collect()
         });
-        let _ = tokio::task::spawn_blocking(move || save(&entries)).await;
+        let snapshot = store(|store| {
+            (
+                store.global().clone(),
+                store
+                    .paths()
+                    .into_iter()
+                    .map(|path| (path.to_owned(), store.overrides_of(path).bits()))
+                    .collect::<Vec<_>>(),
+            )
+        });
+        let _ = tokio::task::spawn_blocking(move || save_with(&entries, &snapshot.0, &snapshot.1))
+            .await;
     });
 }
 

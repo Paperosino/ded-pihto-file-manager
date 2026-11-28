@@ -65,7 +65,99 @@ impl Default for ViewState {
     }
 }
 
+/// The fields a folder can override individually (REQ-VIEW-003).
+///
+/// A global default applies to every folder; a folder that the user changed stores only
+/// the fields they touched, so changing the global mode still affects folders that never
+/// chose their own. Storing whole states per folder, as before, would freeze yesterday's
+/// default into every visited directory.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Overrides(u16);
+
+impl Overrides {
+    /// Nothing overridden: the folder follows the global default entirely.
+    pub const NONE: Self = Self(0);
+    /// The layout mode is this folder's own.
+    pub const MODE: Self = Self(1 << 0);
+    /// The zoom is this folder's own.
+    pub const ZOOM: Self = Self(1 << 1);
+    /// The sort field and direction are this folder's own.
+    pub const SORT: Self = Self(1 << 2);
+    /// The hidden-files toggle is this folder's own.
+    pub const HIDDEN: Self = Self(1 << 3);
+
+    /// Whether every bit of `other` is present here.
+    #[must_use]
+    pub fn contains(self, other: Self) -> bool {
+        self.0 & other.0 == other.0
+    }
+
+    /// The union of two sets.
+    #[must_use]
+    pub fn union(self, other: Self) -> Self {
+        Self(self.0 | other.0)
+    }
+
+    /// Whether anything is overridden.
+    #[must_use]
+    pub fn is_empty(self) -> bool {
+        self.0 == 0
+    }
+
+    /// The raw bits, for serialisation.
+    #[must_use]
+    pub fn bits(self) -> u16 {
+        self.0
+    }
+
+    /// Rebuild from raw bits read from the file.
+    #[must_use]
+    pub fn from_bits(bits: u16) -> Self {
+        Self(bits & 0b1111)
+    }
+}
+
 impl ViewState {
+    /// Apply `folder`'s overrides on top of `global`, which is what the view shows.
+    #[must_use]
+    pub fn apply_overrides(mut self, folder: &Self, overrides: Overrides) -> Self {
+        if overrides.contains(Overrides::MODE) {
+            self.mode = folder.mode;
+        }
+        if overrides.contains(Overrides::ZOOM) {
+            self.zoom = folder.zoom;
+        }
+        if overrides.contains(Overrides::SORT) {
+            self.sort_field = folder.sort_field;
+            self.sort_descending = folder.sort_descending;
+        }
+        if overrides.contains(Overrides::HIDDEN) {
+            self.show_hidden = folder.show_hidden;
+        }
+        // Scroll is always the folder's own: the global has no meaningful scroll.
+        self.scroll = folder.scroll;
+        self
+    }
+
+    /// Which fields of `self` differ from `global` and must therefore be overridden.
+    #[must_use]
+    pub fn overrides_against(&self, global: &Self) -> Overrides {
+        let mut bits = Overrides::NONE;
+        if self.mode != global.mode {
+            bits = bits.union(Overrides::MODE);
+        }
+        if self.zoom != global.zoom {
+            bits = bits.union(Overrides::ZOOM);
+        }
+        if self.sort_field != global.sort_field || self.sort_descending != global.sort_descending {
+            bits = bits.union(Overrides::SORT);
+        }
+        if self.show_hidden != global.show_hidden {
+            bits = bits.union(Overrides::HIDDEN);
+        }
+        bits
+    }
+
     /// Whether this state differs from `other` in anything a save would record.
     #[must_use]
     pub fn differs(&self, other: &Self) -> bool {
@@ -92,6 +184,10 @@ pub struct FolderKey<'a> {
 #[derive(Debug)]
 pub struct ViewStore {
     entries: BTreeMap<String, ViewState>,
+    /// Which fields each folder overrides; a folder absent here follows the global default.
+    overrides: BTreeMap<String, Overrides>,
+    /// The default every folder starts from (REQ-VIEW-003).
+    global: ViewState,
     /// Paths eviction must protect; recorded when the folder was remembered.
     important: std::collections::BTreeSet<String>,
     limit: usize,
@@ -110,6 +206,8 @@ impl ViewStore {
     pub fn new(limit: usize) -> Self {
         Self {
             entries: BTreeMap::new(),
+            overrides: BTreeMap::new(),
+            global: ViewState::default(),
             important: std::collections::BTreeSet::new(),
             limit: limit.max(1),
             clock: 0,
@@ -139,26 +237,59 @@ impl ViewStore {
         let now = self.clock;
         if let Some(state) = self.entries.get_mut(folder.path) {
             state.used = now;
-            return state.clone();
+            // A folder that stored a non-overridden field copied the *old* global value;
+            // replaying only its overrides on today's global keeps it current.
+            let bits = self.overrides.get(folder.path).copied().unwrap_or(Overrides::NONE);
+            let stored = state.clone();
+            return self.global.clone().apply_overrides(&stored, bits);
         }
-        // Nearest ancestor wins: walk up one component at a time.
-        let mut path = folder.path;
-        let mut inherited = None;
-        while let Some(cut) = path.rfind('/') {
-            if cut == 0 {
-                break;
-            }
-            path = path.get(..cut).unwrap_or("/");
-            if let Some(state) = self.entries.get(path) {
-                inherited = Some(state.clone());
-                break;
-            }
+        // No entry of its own: the folder shows the global default with the nearest
+        // ancestor's overrides applied on top (REQ-VIEW-002/003).
+        let mut state = self.global.clone();
+        if let Some((ancestor_path, ancestor)) = self.nearest_ancestor(folder.path) {
+            let bits = self.overrides.get(ancestor_path).copied().unwrap_or(Overrides::NONE);
+            state = state.apply_overrides(ancestor, bits);
         }
-        let mut state = inherited.unwrap_or_default();
         // A different folder: the remembered scroll does not apply.
         state.scroll = None;
         state.used = now;
         state
+    }
+
+    /// The closest remembered ancestor of `path`, with its path.
+    fn nearest_ancestor(&self, path: &str) -> Option<(&String, &ViewState)> {
+        let mut current = path;
+        while let Some(cut) = current.rfind('/') {
+            if cut == 0 {
+                break;
+            }
+            current = current.get(..cut).unwrap_or("/");
+            if let Some((key, state)) = self.entries.get_key_value(current) {
+                return Some((key, state));
+            }
+        }
+        None
+    }
+
+    /// The global default every folder starts from.
+    #[must_use]
+    pub fn global(&self) -> &ViewState {
+        &self.global
+    }
+
+    /// Which fields `path` overrides.
+    #[must_use]
+    pub fn overrides_of(&self, path: &str) -> Overrides {
+        self.overrides.get(path).copied().unwrap_or(Overrides::NONE)
+    }
+
+    /// Change the global default (REQ-VIEW-003).
+    ///
+    /// Folders that never chose their own value follow it immediately; folders that did
+    /// keep theirs.
+    pub fn set_global(&mut self, global: &ViewState) {
+        self.global = global.clone();
+        self.global.scroll = None;
     }
 
     /// Record `state` for `folder` and evict if the store grew past its limit.
@@ -166,6 +297,13 @@ impl ViewStore {
         self.clock = self.clock.saturating_add(1);
         let mut stored = state.clone();
         stored.used = self.clock;
+        // Only the fields that differ from the global default are this folder's own.
+        let bits = state.overrides_against(&self.global);
+        if bits.is_empty() {
+            self.overrides.remove(folder.path);
+        } else {
+            self.overrides.insert(folder.path.to_owned(), bits);
+        }
         if folder.important {
             self.important.insert(folder.path.to_owned());
         } else {
@@ -202,6 +340,7 @@ impl ViewStore {
                 .map(|(path, _)| path.clone());
             let Some(path) = victim else { break };
             self.entries.remove(&path);
+            self.overrides.remove(&path);
         }
     }
 
@@ -359,5 +498,84 @@ mod tests {
         let encoded = store.encode();
         assert!(encoded.contains("\\\""), "{encoded}");
         assert!(encoded.contains("\\n"), "{encoded}");
+    }
+}
+
+#[cfg(test)]
+mod override_tests {
+    use super::*;
+
+    fn key(path: &str) -> FolderKey<'_> {
+        FolderKey { path, important: false }
+    }
+
+    /// REQ-VIEW-003: a folder that never chose its own mode follows the global one.
+    #[test]
+    fn the_global_default_applies_to_untouched_folders() {
+        let mut store = ViewStore::new(10);
+        store.set_global(&ViewState { mode: ViewMode::Details, zoom: 32, ..ViewState::default() });
+        let state = store.resolve(&key("/home/anna/work"));
+        assert_eq!(state.mode, ViewMode::Details);
+        assert_eq!(state.zoom, 32);
+    }
+
+    /// A folder that changed one field overrides only that field.
+    #[test]
+    fn a_folder_overrides_one_field_and_inherits_the_rest() {
+        let mut store = ViewStore::new(10);
+        store.set_global(&ViewState { mode: ViewMode::Details, zoom: 32, ..ViewState::default() });
+        // This folder switches to icons but leaves the zoom alone.
+        store.remember(
+            &key("/a"),
+            &ViewState { mode: ViewMode::Icons, zoom: 32, ..ViewState::default() },
+        );
+        assert_eq!(store.overrides_of("/a"), Overrides::MODE);
+        assert_eq!(store.resolve(&key("/a")).mode, ViewMode::Icons);
+        assert_eq!(store.resolve(&key("/a")).zoom, 32);
+    }
+
+    /// Changing the global must not disturb folders that chose their own value, but must
+    /// move the ones that did not.
+    #[test]
+    fn changing_the_global_updates_untouched_folders_only() {
+        let mut store = ViewStore::new(10);
+        store.set_global(&ViewState { zoom: 32, ..ViewState::default() });
+        store.remember(&key("/own"), &ViewState { zoom: 64, ..ViewState::default() });
+        // A folder with no entry of its own follows the global.
+        store.set_global(&ViewState { zoom: 48, ..ViewState::default() });
+        assert_eq!(store.resolve(&key("/own")).zoom, 64, "an explicit choice survives");
+        assert_eq!(store.resolve(&key("/other")).zoom, 48, "the default moved");
+    }
+
+    /// A folder that matches the global exactly stores no overrides at all.
+    #[test]
+    fn a_folder_matching_the_global_has_no_overrides() {
+        let mut store = ViewStore::new(10);
+        let global = ViewState { mode: ViewMode::Tree, ..ViewState::default() };
+        store.set_global(&global);
+        store.remember(&key("/same"), &global);
+        assert!(store.overrides_of("/same").is_empty());
+        assert_eq!(store.resolve(&key("/same")).mode, ViewMode::Tree);
+    }
+
+    /// A descendant with no entry inherits the ancestor's overrides, not its whole state.
+    #[test]
+    fn a_descendant_inherits_the_ancestors_overrides() {
+        let mut store = ViewStore::new(10);
+        store.set_global(&ViewState { zoom: 32, sort_field: 1, ..ViewState::default() });
+        // The ancestor overrides the zoom only.
+        store.remember(&key("/a"), &ViewState { zoom: 64, sort_field: 1, ..ViewState::default() });
+        let inherited = store.resolve(&key("/a/b/c"));
+        assert_eq!(inherited.zoom, 64, "the ancestor's choice comes through");
+        assert_eq!(inherited.sort_field, 1, "the global sort still applies");
+    }
+
+    #[test]
+    fn an_override_set_reports_its_bits() {
+        let bits = Overrides::MODE.union(Overrides::HIDDEN);
+        assert!(bits.contains(Overrides::MODE));
+        assert!(bits.contains(Overrides::HIDDEN));
+        assert!(!bits.contains(Overrides::ZOOM));
+        assert_eq!(Overrides::from_bits(bits.bits()), bits);
     }
 }
