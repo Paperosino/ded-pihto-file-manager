@@ -4,6 +4,7 @@
 
 mod bidi;
 mod clipboard;
+mod copy_space;
 mod entry_meta;
 mod filter;
 mod keymap;
@@ -23,6 +24,9 @@ pub use bidi::{
 pub use clipboard::{
     ClipboardEffect, EncodedFileClipboard, FILE_CLIPBOARD_BYTES, FILE_CLIPBOARD_ITEMS,
     FileClipboard, FileClipboardError, FileClipboardOffer, parse_file_clipboard,
+};
+pub use copy_space::{
+    CopyMode, ModeDecision, ModeReason, choose_mode, direct_mode_allows, headroom, needed_bytes,
 };
 pub use entry_meta::{EAGER, EntryMeta, MetaHave, Timestamp as MetaTimestamp};
 pub use filter::{DirFilter, EntryClass, FilterEntry, FilterError, MatchMode};

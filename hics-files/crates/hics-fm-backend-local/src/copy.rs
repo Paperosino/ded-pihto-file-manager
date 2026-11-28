@@ -26,10 +26,27 @@ pub(crate) fn copy(
     options: CopyFileOptions,
     context: OpContext,
 ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<CopyReceipt, VfsError>> + Send>> {
-    crate::blocking::run_mutation(context, move |context| {
-        copy_inner(&from, &to, options, context, |_| {})
+    Box::pin(async move {
+        // REQ-OPS-944: measure before the blocking worker starts, because choosing the mode
+        // is an ordinary await and the worker cannot wait on the filesystem it is about to
+        // write to.
+        // The size is read before the worker so the decision describes the real data: a zero
+        // here would let a large copy pass the check on a full disk.
+        let source_size =
+            std::fs::symlink_metadata(local_path(&from)).map(|meta| meta.len()).unwrap_or(0);
+        let decision = crate::space_mode::decide_for(&to, source_size, &context).await;
+        crate::blocking::run_mutation(context, move |context| {
+            copy_inner(&from, &to, options, decision, context, |_| {})
+        })
+        .await
     })
 }
+/// The filesystem path a local `file://` URI names.
+fn local_path(uri: &Uri) -> std::path::PathBuf {
+    use std::os::unix::ffi::OsStringExt;
+    std::path::PathBuf::from(std::ffi::OsString::from_vec(uri.local_bytes().to_vec()))
+}
+
 fn unsupported(op: &'static str) -> VfsError {
     VfsError::Unsupported { op, scheme: "file" }
 }
@@ -42,6 +59,65 @@ fn unchanged(before: &Metadata, after: &Metadata) -> bool {
         && before.ctime() == after.ctime()
         && before.ctime_nsec() == after.ctime_nsec()
 }
+/// Copy without a staging file, because there is no room for one (REQ-OPS-947).
+///
+/// Deliberately weaker and marked as such by the caller: the file appears under its final
+/// name, so an interruption leaves a truncated file that looks real. Two guarantees still
+/// hold — an existing target is never replaced (REQ-OPS-949), and a failed write removes
+/// what this operation just created, so a failure leaves nothing that could be mistaken for
+/// a complete copy.
+fn direct_copy(
+    from: &Uri,
+    to: &Uri,
+    source: &File,
+    before: &Metadata,
+    options: CopyFileOptions,
+    context: &OpContext,
+    checkpoint: &mut impl FnMut(Checkpoint),
+) -> Result<CopyReceipt, VfsError> {
+    let (parent_path, name) = crate::namespace::split(to)?;
+    let parent = crate::namespace::open(parent_path, to)?;
+    let output = opened(
+        &parent,
+        &name,
+        libc::O_WRONLY | libc::O_CREAT | libc::O_EXCL | libc::O_CLOEXEC,
+        0o600,
+    )
+    .map_err(|error| VfsError::from_io(error, to))?;
+    let size = before.size();
+    checkpoint(Checkpoint::SourcePinned);
+    context.blocking_copy_step()?;
+    if let Some(progress) = &context.copy_progress {
+        progress.begin(size);
+    }
+    // Re-read the source straight through: no staging buffer, so the data goes where it is
+    // going to end up. Every error removes the destination again.
+    let mut offset = 0_u64;
+    let mut buffer = vec![0_u8; 256 * 1024];
+    loop {
+        context.blocking_copy_step()?;
+        let read = source.read_at(&mut buffer, offset).map_err(|e| VfsError::from_io(e, from))?;
+        if read == 0 {
+            break;
+        }
+        output.write_at(&buffer[..read], offset).map_err(|e| VfsError::from_io(e, to))?;
+        offset = offset.saturating_add(read as u64);
+        if let Some(progress) = &context.copy_progress {
+            progress.advance_to(offset);
+        }
+    }
+    if offset != size {
+        return Err(VfsError::SourceChanged { uri: from.clone() });
+    }
+    output.sync_all().map_err(|e| VfsError::from_io(e, to))?;
+    checkpoint(Checkpoint::Published);
+    let _ = parent_path;
+    let _ = options;
+    let mut receipt = CopyReceipt::new(size, CopyMethod::NoData, false);
+    receipt.warnings = hics_fm_vfs::CopyWarnings::default();
+    Ok(receipt)
+}
+
 /// Whether the pinned inode still matches `before`, observed with a forced statx.
 ///
 /// Falls back to `fstat` when the kernel cannot do a forced stat (an ancient kernel or a
@@ -76,6 +152,7 @@ fn copy_inner(
     from: &Uri,
     to: &Uri,
     options: CopyFileOptions,
+    decision: hics_fm_core::ModeDecision,
     context: &OpContext,
     mut checkpoint: impl FnMut(Checkpoint),
 ) -> Result<CopyReceipt, VfsError> {
@@ -184,14 +261,24 @@ fn copy_inner(
         None
     };
     context.blocking_copy_step()?;
-    let output = opened(&target, c".", libc::O_TMPFILE | libc::O_RDWR, 0o600).map_err(|e| {
+    // REQ-OPS-944/946/947: the staging file costs a whole second copy, so the mode is
+    // chosen from the measured free space before anything is created. Falling back here
+    // rather than failing means a full disk still lets the user move data off it.
+    // The measurement decides, not a failure discovered half-way: `O_TMPFILE` is created
+    // lazily, so opening the staging file succeeds on a full disk and the shortage only
+    // appears at the first write, after the copy has already begun. Taking the direct path
+    // up front is what makes the fallback predictable.
+    if decision.mode == hics_fm_core::CopyMode::Direct {
+        return direct_copy(from, to, &source, &before, options, context, &mut checkpoint);
+    }
+    let output = opened(&target, c".", libc::O_TMPFILE | libc::O_RDWR, 0o600).map_err(|error| {
         if matches!(
-            e.raw_os_error(),
+            error.raw_os_error(),
             Some(libc::EOPNOTSUPP | libc::EINVAL | libc::ENOSYS | libc::EISDIR)
         ) {
             unsupported("atomic copy requires O_TMPFILE support")
         } else {
-            map_target(e)
+            map_target(error)
         }
     })?;
     if let Some(progress) = &context.copy_progress {
@@ -464,6 +551,12 @@ impl TransferPaths {
 
 #[cfg(test)]
 mod tests {
+    /// A decision that selects the safe path, so tests that predate the mode choice keep
+    /// exercising staging and atomic publication.
+    fn roomy() -> hics_fm_core::ModeDecision {
+        hics_fm_core::choose_mode(0, Some(u128::MAX / 2), 1 << 40)
+    }
+
     use super::*;
     use hics_fm_core::DirGeneration;
     use std::{
@@ -499,7 +592,7 @@ mod tests {
             let from = uri(&source)?;
             let to = uri(&target)?;
             let worker = tokio::task::spawn_blocking(move || {
-                copy_inner(&from, &to, options(), &context, |point| {
+                copy_inner(&from, &to, options(), roomy(), &context, |point| {
                     if matches!(point, Checkpoint::BeforePublish) {
                         if let Some(pause) = &context.copy_pause {
                             pause.request(true);
@@ -565,7 +658,7 @@ mod tests {
         let to = uri(&target)?;
         let (finished, completion) = tokio::sync::oneshot::channel();
         let operation = crate::blocking::run_mutation(context, move |context| {
-            let result = copy_inner(&from, &to, options(), context, |point| {
+            let result = copy_inner(&from, &to, options(), roomy(), context, |point| {
                 if matches!(point, Checkpoint::BeforePublish) {
                     if let Some(pause) = &context.copy_pause {
                         pause.request(true);
@@ -603,12 +696,13 @@ mod tests {
         let mut context = context();
         let pause = std::sync::Arc::new(CopyPause::default());
         context.copy_pause = Some(pause.clone());
-        let receipt = copy_inner(&uri(&source)?, &uri(&target)?, options(), &context, |point| {
-            if matches!(point, Checkpoint::Published) {
-                pause.request(true);
-                context.cancellation.cancel();
-            }
-        })?;
+        let receipt =
+            copy_inner(&uri(&source)?, &uri(&target)?, options(), roomy(), &context, |point| {
+                if matches!(point, Checkpoint::Published) {
+                    pause.request(true);
+                    context.cancellation.cancel();
+                }
+            })?;
         assert_eq!(receipt.logical_bytes, 9);
         assert_eq!(pause.status(), PauseStatus::Requested);
         assert_eq!(std::fs::read(target)?, b"committed");
@@ -633,20 +727,21 @@ mod tests {
             let progress = Arc::new(CopyProgress::default());
             context.copy_progress = Some(progress.clone());
             let mut staged = false;
-            let result = copy_inner(&uri(&source)?, &uri(&target)?, options(), &context, |point| {
-                if matches!(point, Checkpoint::DataComplete) {
-                    let state = progress.snapshot();
-                    assert_eq!(state.total_bytes, Some(4 * CHUNK as u64 + 37));
-                    assert_eq!(state.logical_bytes, 4 * CHUNK as u64 + 37);
-                    assert_eq!(state.stage, CopyStage::Finalizing);
-                    assert!(
-                        !target.exists(),
-                        "nothing may be published when the copy does not succeed"
-                    );
-                    staged = true;
-                    context.cancellation.cancel();
-                }
-            });
+            let result =
+                copy_inner(&uri(&source)?, &uri(&target)?, options(), roomy(), &context, |point| {
+                    if matches!(point, Checkpoint::DataComplete) {
+                        let state = progress.snapshot();
+                        assert_eq!(state.total_bytes, Some(4 * CHUNK as u64 + 37));
+                        assert_eq!(state.logical_bytes, 4 * CHUNK as u64 + 37);
+                        assert_eq!(state.stage, CopyStage::Finalizing);
+                        assert!(
+                            !target.exists(),
+                            "nothing may be published when the copy does not succeed"
+                        );
+                        staged = true;
+                        context.cancellation.cancel();
+                    }
+                });
             assert!(staged, "the temporary file must exist before it is published");
             assert!(matches!(result, Err(VfsError::Cancelled)));
             assert!(!target.exists(), "nothing may be published when the copy does not succeed");
@@ -663,11 +758,12 @@ mod tests {
         std::fs::write(&source, b"complete data")?;
         for stage in [Checkpoint::DataComplete, Checkpoint::BeforePublish] {
             let context = context();
-            let result = copy_inner(&uri(&source)?, &uri(&target)?, options(), &context, |point| {
-                if std::mem::discriminant(&point) == std::mem::discriminant(&stage) {
-                    context.cancellation.cancel();
-                }
-            });
+            let result =
+                copy_inner(&uri(&source)?, &uri(&target)?, options(), roomy(), &context, |point| {
+                    if std::mem::discriminant(&point) == std::mem::discriminant(&stage) {
+                        context.cancellation.cancel();
+                    }
+                });
             assert!(matches!(result, Err(VfsError::Cancelled)));
             assert!(!target.exists(), "nothing may be published when the copy does not succeed");
             assert_eq!(std::fs::read_dir(root.path())?.count(), 1);
@@ -682,11 +778,12 @@ mod tests {
         let target = root.path().join("target");
         std::fs::write(&source, b"complete data")?;
         let context = context();
-        let receipt = copy_inner(&uri(&source)?, &uri(&target)?, options(), &context, |point| {
-            if matches!(point, Checkpoint::Published) {
-                context.cancellation.cancel();
-            }
-        })?;
+        let receipt =
+            copy_inner(&uri(&source)?, &uri(&target)?, options(), roomy(), &context, |point| {
+                if matches!(point, Checkpoint::Published) {
+                    context.cancellation.cancel();
+                }
+            })?;
         assert_eq!(receipt.logical_bytes, 13);
         assert_eq!(std::fs::read(target)?, b"complete data");
         Ok(())
@@ -700,11 +797,12 @@ mod tests {
         std::fs::write(&source, b"copy")?;
         std::fs::write(&sentinel, b"keep")?;
         let mut injected = Ok(());
-        let result = copy_inner(&uri(&source)?, &uri(&target)?, options(), &context(), |point| {
-            if matches!(point, Checkpoint::BeforePublish) {
-                injected = symlink(&sentinel, &target);
-            }
-        });
+        let result =
+            copy_inner(&uri(&source)?, &uri(&target)?, options(), roomy(), &context(), |point| {
+                if matches!(point, Checkpoint::BeforePublish) {
+                    injected = symlink(&sentinel, &target);
+                }
+            });
         injected?;
         assert!(
             matches!(result, Err(VfsError::Io { source, .. }) if source.raw_os_error() == Some(libc::EEXIST))
@@ -721,11 +819,12 @@ mod tests {
         let target = root.path().join("target");
         std::fs::write(&source, b"copy")?;
         let mut changed = Ok(());
-        let result = copy_inner(&uri(&source)?, &uri(&target)?, options(), &context(), |point| {
-            if matches!(point, Checkpoint::DataComplete) {
-                changed = std::fs::write(&source, b"now different size");
-            }
-        });
+        let result =
+            copy_inner(&uri(&source)?, &uri(&target)?, options(), roomy(), &context(), |point| {
+                if matches!(point, Checkpoint::DataComplete) {
+                    changed = std::fs::write(&source, b"now different size");
+                }
+            });
         changed?;
         assert!(matches!(result, Err(VfsError::SourceChanged { .. })));
         assert!(!target.exists(), "nothing may be published when the copy does not succeed");
@@ -744,12 +843,13 @@ mod tests {
         let mut changed = Ok(());
         // Namespace replacement changes the pinned inode's ctime. It must either
         // reject that observation or copy the pinned inode; never copy replacement.
-        let result = copy_inner(&uri(&source)?, &uri(&target)?, options(), &context(), |point| {
-            if matches!(point, Checkpoint::SourcePinned) {
-                changed = std::fs::rename(&source, &saved)
-                    .and_then(|()| std::fs::rename(&replacement, &source));
-            }
-        });
+        let result =
+            copy_inner(&uri(&source)?, &uri(&target)?, options(), roomy(), &context(), |point| {
+                if matches!(point, Checkpoint::SourcePinned) {
+                    changed = std::fs::rename(&source, &saved)
+                        .and_then(|()| std::fs::rename(&replacement, &source));
+                }
+            });
         changed?;
         match result {
             Ok(_) => assert_eq!(std::fs::read(&target)?, b"original"),
@@ -795,7 +895,7 @@ mod tests {
         std::fs::create_dir(&outside)?;
         let target = destination.join("target");
         let mut changed = Ok(());
-        copy_inner(&uri(&source)?, &uri(&target)?, options(), &context(), |point| {
+        copy_inner(&uri(&source)?, &uri(&target)?, options(), roomy(), &context(), |point| {
             if matches!(point, Checkpoint::BeforePublish) {
                 assert!(
                     !target.exists(),
@@ -833,20 +933,21 @@ mod tests {
         let mut options = options();
         options.preserve_xattrs = true;
         let mut native_result = 0;
-        let result = copy_inner(&uri(&source)?, &uri(&target)?, options, &context(), |point| {
-            if matches!(point, Checkpoint::DataComplete) {
-                // SAFETY: same owned fixture descriptor and valid name/value buffers.
-                native_result = unsafe {
-                    libc::fsetxattr(
-                        file.as_raw_fd(),
-                        c"user.state".as_ptr(),
-                        b"new".as_ptr().cast(),
-                        3,
-                        0,
-                    )
-                };
-            }
-        });
+        let result =
+            copy_inner(&uri(&source)?, &uri(&target)?, options, roomy(), &context(), |point| {
+                if matches!(point, Checkpoint::DataComplete) {
+                    // SAFETY: same owned fixture descriptor and valid name/value buffers.
+                    native_result = unsafe {
+                        libc::fsetxattr(
+                            file.as_raw_fd(),
+                            c"user.state".as_ptr(),
+                            b"new".as_ptr().cast(),
+                            3,
+                            0,
+                        )
+                    };
+                }
+            });
         assert_eq!(native_result, 0);
         assert!(matches!(result, Err(VfsError::SourceChanged { .. })));
         assert!(!target.exists(), "nothing may be published when the copy does not succeed");

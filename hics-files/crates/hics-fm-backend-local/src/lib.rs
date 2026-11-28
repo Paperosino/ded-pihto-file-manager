@@ -21,6 +21,7 @@ pub use retirement::{
     RetirementDisposition, RetirementNode,
 };
 mod space;
+mod space_mode;
 mod symlink_copy;
 pub mod trash;
 pub mod trash_sizes;

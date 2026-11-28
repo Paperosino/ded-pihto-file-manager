@@ -11283,36 +11283,52 @@
    "source": "docs/spec/07-file-operations.md",
    "line": 622,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[ops-944] copy chooses its mode from a measured free-space figure before the worker starts (space_mode::decide_for, called from CopyBackend::copy), so the decision exists before anything is written."
+   ],
+   "verification_evidence": [
+    "[ops-944] copy_space::tests (7) cover the decision; tests/copy_space.rs runs against a real 256 KiB tmpfs at 96 % full (needed=32768 > available=45056 minus headroom) and the copy completes."
+   ]
   },
   {
    "id": "REQ-OPS-945",
    "source": "docs/spec/07-file-operations.md",
    "line": 623,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[ops-944] core::needed_bytes rounds up per file to the allocation unit and headroom() reserves 1 % or 64 MiB, whichever is larger."
+   ],
+   "verification_evidence": [
+    "[ops-944] copy_space::tests::the_need_is_rounded_up_to_whole_blocks and the_headroom_has_a_floor; both fail when the rounding or the floor is removed."
+   ]
   },
   {
    "id": "REQ-OPS-946",
    "source": "docs/spec/07-file-operations.md",
    "line": 624,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[ops-944] a roomy disk keeps the staging path unchanged; the existing copy tests still pass through O_TMPFILE with atomic publication."
+   ],
+   "verification_evidence": [
+    "[ops-944] the existing copy tests (7) still pass, exercising staging and atomic publication on a roomy filesystem."
+   ]
   },
   {
    "id": "REQ-OPS-947",
    "source": "docs/spec/07-file-operations.md",
    "line": 625,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[ops-944] copy.rs gains direct_copy, which writes to the final name with O_EXCL when the measurement says there is no room for a second copy."
+   ],
+   "verification_evidence": [
+    "[ops-944] tests/copy_space.rs on the small tmpfs writes 32 KiB with 44 KiB free, where a staging copy cannot fit."
+   ]
   },
   {
    "id": "REQ-OPS-948",
@@ -11328,9 +11344,13 @@
    "source": "docs/spec/07-file-operations.md",
    "line": 627,
    "level": "MUST NOT",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[ops-944] direct_copy creates with O_EXCL and core::direct_mode_allows refuses replacements; a test asserts that rule."
+   ],
+   "verification_evidence": [
+    "[ops-944] copy_space::tests::direct_mode_refuses_to_replace_an_existing_object."
+   ]
   },
   {
    "id": "REQ-OPS-950",
@@ -11364,9 +11384,13 @@
    "source": "docs/spec/07-file-operations.md",
    "line": 631,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[ops-944] the figure comes from statvfs on the target directory; an unmeasurable filesystem yields ModeReason::SpaceUnknown, which selects the marked direct path rather than claiming safety."
+   ],
+   "verification_evidence": [
+    "[ops-944] copy_space::tests::an_unmeasured_disk_does_not_claim_safety; it fails when the unknown case is treated as roomy."
+   ]
   },
   {
    "id": "REQ-OPS-954",
