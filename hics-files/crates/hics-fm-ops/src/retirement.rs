@@ -10,6 +10,72 @@ use std::sync::{
 };
 use tokio::sync::OwnedSemaphorePermit;
 
+/// Persisted identities omit session-local mount IDs: those are not stable across reboot.
+/// Birth time, when available, strengthens device/inode checks but cannot grant ownership.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct RetainedSourceAnchor {
+    /// Original source parent.
+    pub source_parent: ObjectIdentity,
+    /// Private quarantine directory.
+    pub quarantine: ObjectIdentity,
+    /// Actual retained payload.
+    pub payload: ObjectIdentity,
+}
+impl RetainedSourceAnchor {
+    pub(crate) fn valid(self) -> bool {
+        [self.source_parent, self.quarantine, self.payload]
+            .into_iter()
+            .all(|id| id.birth.is_none_or(|(_, ns)| ns < 1_000_000_000))
+    }
+}
+/// Explicit anchored restore outcome. Unknown requires review and never claims rollback.
+#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(tag = "status", rename_all = "snake_case")]
+pub enum RetainedSourceRestore {
+    /// Backend observed the selected inode at its original URI after directory sync.
+    Restored {
+        /// Confirmed original source URI.
+        source: String,
+        /// Post-publication selected identity observation.
+        observed: ObjectIdentity,
+    },
+    /// Data is preserved; current locations may be unconfirmed after an external race.
+    Unknown {
+        /// Intended claim location, never a confirmed-path fallback.
+        claim: String,
+        /// Confirmed selected payload location, if known.
+        confirmed: Option<String>,
+        /// Bounded reason requiring explicit review.
+        detail: String,
+    },
+}
+impl RetainedSourceRestore {
+    pub(crate) fn valid(&self) -> bool {
+        match self {
+            Self::Restored { source, observed } => {
+                Uri::parse(source).is_ok()
+                    && observed.birth.is_none_or(|(_, ns)| ns < 1_000_000_000)
+            },
+            Self::Unknown { claim, confirmed, detail } => {
+                Uri::parse(claim).is_ok()
+                    && confirmed.as_ref().is_none_or(|s| Uri::parse(s).is_ok())
+                    && detail.len() <= 4096
+            },
+        }
+    }
+}
+/// Journal-derived restore inputs. Exact URI encoding preserves arbitrary filename bytes.
+#[derive(Clone, Debug)]
+pub struct RetainedSourceRestoreRequest {
+    /// Selected original URI, not proof of its current occupant.
+    pub source: Uri,
+    /// Previously confirmed retained payload location.
+    pub payload: Uri,
+    /// Persisted identities; backend must reopen and validate all of them.
+    pub anchor: RetainedSourceAnchor,
+    /// Fresh no-clobber private claim component; its full URI is journalled before work.
+    pub claim_name: Vec<u8>,
+}
 /// Durable intent guard. Dropping/cancelling it always requires explicit recovery review.
 /// This does not auto-undo, auto-delete or assert that the source was actually claimed.
 pub struct RetirementReview {
@@ -58,7 +124,7 @@ impl<T: std::fmt::Debug> std::fmt::Display for RetirementExecutionError<T> {
 impl RetirementReview {
     /// Own the admitted work until its actual result is journalled, even if the GUI
     /// awaiter is dropped. The guard retains engine permits, so drain also waits for it.
-    pub async fn run_retirement<T, F, Fut>(
+    async fn run_retirement_recorded<T, F, Fut>(
         self,
         context: OpContext,
         work: F,
@@ -67,7 +133,10 @@ impl RetirementReview {
         T: Send + 'static,
         F: FnOnce(OpContext) -> Fut + Send + 'static,
         Fut: std::future::Future<
-                Output = Result<(T, Option<(Uri, LocalIdentity)>), hics_fm_vfs::VfsError>,
+                Output = Result<
+                    (T, Option<(Uri, LocalIdentity)>, Option<RetainedSourceAnchor>),
+                    hics_fm_vfs::VfsError,
+                >,
             > + Send
             + 'static,
     {
@@ -76,7 +145,8 @@ impl RetirementReview {
         let (sender, receiver) = tokio::sync::oneshot::channel();
         tokio::spawn(async move {
             let result = match work(context).await {
-                Ok((outcome, actual)) => match self.retained(actual).await {
+                Ok((outcome, actual, anchor)) => match self.retained_recorded(actual, anchor).await
+                {
                     Ok(_) => Ok(outcome),
                     Err(error) => Err(RetirementExecutionError::Journal { outcome, error }),
                 },
@@ -92,6 +162,44 @@ impl RetirementReview {
         drop(cancellation);
         result?
     }
+    /// Retain historical compatibility without fabricating missing anchors.
+    pub async fn run_retirement<T, F, Fut>(
+        self,
+        context: OpContext,
+        work: F,
+    ) -> Result<T, RetirementExecutionError<T>>
+    where
+        T: Send + 'static,
+        F: FnOnce(OpContext) -> Fut + Send + 'static,
+        Fut: std::future::Future<
+                Output = Result<(T, Option<(Uri, LocalIdentity)>), hics_fm_vfs::VfsError>,
+            > + Send
+            + 'static,
+    {
+        self.run_retirement_recorded(context, move |ctx| async move {
+            work(ctx).await.map(|(outcome, actual)| (outcome, actual, None))
+        })
+        .await
+    }
+    /// Persist backend descriptor anchors alongside its actual observation.
+    pub async fn run_retirement_anchored<T, F, Fut>(
+        self,
+        context: OpContext,
+        work: F,
+    ) -> Result<T, RetirementExecutionError<T>>
+    where
+        T: Send + 'static,
+        F: FnOnce(OpContext) -> Fut + Send + 'static,
+        Fut: std::future::Future<
+                Output = Result<
+                    (T, Option<(Uri, LocalIdentity)>, Option<RetainedSourceAnchor>),
+                    hics_fm_vfs::VfsError,
+                >,
+            > + Send
+            + 'static,
+    {
+        self.run_retirement_recorded(context, work).await
+    }
     /// Existing RecoveryDialog identifies this marker by the persisted operation ID.
     #[must_use]
     pub fn op(&self) -> OpId {
@@ -103,16 +211,26 @@ impl RetirementReview {
         self,
         actual: Option<(Uri, LocalIdentity)>,
     ) -> Result<OpId, OperationError> {
+        self.retained_recorded(actual, None).await
+    }
+    async fn retained_recorded(
+        self,
+        actual: Option<(Uri, LocalIdentity)>,
+        anchor: Option<RetainedSourceAnchor>,
+    ) -> Result<OpId, OperationError> {
         let op = self.op;
         let (created, observed) = actual.map_or((None, None), |(uri, identity)| {
             (Some(uri.to_string()), Some(ObjectIdentity::from(identity)))
         });
         self.engine
             .journal(move |journal| {
-                journal.append(Event::new(
-                    op,
-                    EventKind::StepDone { observed, step: 0, created, tmp: None },
-                )?)?;
+                let mut event =
+                    Event::new(op, EventKind::StepDone { observed, step: 0, created, tmp: None })?;
+                if anchor.is_some() {
+                    event.v = 2;
+                    event.retained_anchor = anchor;
+                }
+                journal.append(event)?;
                 journal.sync_for_recovery()?;
                 Ok(())
             })
@@ -134,9 +252,13 @@ pub struct RetainedSourceReview {
     pub payload: Option<String>,
     /// Whether the user acknowledged review; acknowledgement never purges retained data.
     pub reviewed: bool,
-    /// Reserved for an explicitly correlated, anchored restore protocol.
-    /// Always false until that protocol exists; an ordinary inverse rename is insufficient.
+    /// True only for an explicitly correlated, anchored confirmed restore commit.
+    /// An ordinary inverse rename is insufficient.
     pub restored: bool,
+    /// Journal evidence permits an explicit attempt; backend still validates live descriptors.
+    pub can_restore: bool,
+    /// Capability boundary explanation; review/manual navigation remain available.
+    pub restore_unavailable_reason: Option<String>,
 }
 /// Bounded history transport; total includes records outside this page.
 #[derive(Clone, Debug, serde::Serialize)]
@@ -167,9 +289,32 @@ fn retained_source_page(
 ) -> RetainedSourcePage {
     // Index the last observation once. Borrow payloads and clone only returned rows.
     let mut payloads = std::collections::BTreeMap::new();
+    let mut anchors = std::collections::BTreeMap::new();
+    let mut correlations = std::collections::BTreeMap::new();
+    let mut known_restores = std::collections::BTreeSet::new();
     for event in journal.events() {
+        if let Some(original) = event.restore_of {
+            correlations.insert(event.op, original);
+        }
         if let EventKind::StepDone { created, .. } = &event.kind {
             payloads.insert(event.op, created.as_ref());
+            if let Some(anchor) = event.retained_anchor {
+                anchors.insert(event.op, anchor);
+            }
+            if matches!(event.restore_result, Some(RetainedSourceRestore::Restored { .. })) {
+                known_restores.insert(event.op);
+            }
+        }
+    }
+    let mut restored = std::collections::BTreeSet::new();
+    let mut attempted = std::collections::BTreeSet::new();
+    for (restore, original) in correlations {
+        let state = journal.state(restore);
+        if state == Some(crate::State::Committed) && known_restores.contains(&restore) {
+            restored.insert(original);
+        }
+        if state != Some(crate::State::Reviewed) {
+            attempted.insert(original);
         }
     }
     let mut total = 0usize;
@@ -188,13 +333,36 @@ fn retained_source_page(
         if index < offset || items.len() >= limit.min(200) {
             continue;
         }
+        let payload = payloads.get(&event.op).copied().flatten().cloned();
+        let restore_unavailable_reason = if restored.contains(&event.op) {
+            Some("source already restored")
+        } else if attempted.contains(&event.op) {
+            Some("previous restore requires review")
+        } else if payload.is_none() {
+            Some("retained payload location is unconfirmed")
+        } else if !anchors.get(&event.op).is_some_and(|anchor| {
+            let selected = match &event.kind {
+                EventKind::Begin { observed, .. } => *observed,
+                _ => None,
+            };
+            selected == Some(anchor.payload)
+                && [anchor.source_parent, anchor.quarantine, anchor.payload]
+                    .into_iter()
+                    .all(|id| id.birth.is_some())
+        }) {
+            Some("persisted source parent, quarantine and payload birth identities are required")
+        } else {
+            None
+        };
         items.push(RetainedSourceReview {
             op: event.op,
             source: source.clone(),
             intended_payload: target.clone(),
-            payload: payloads.get(&event.op).copied().flatten().cloned(),
+            payload,
             reviewed: journal.state(event.op) == Some(crate::State::Reviewed),
-            restored: false,
+            restored: restored.contains(&event.op),
+            can_restore: restore_unavailable_reason.is_none(),
+            restore_unavailable_reason: restore_unavailable_reason.map(str::to_owned),
         });
     }
     let truncated = offset.saturating_add(items.len()) < total;
@@ -223,6 +391,147 @@ impl OperationEngine {
         Err(hics_fm_vfs::VfsError::InvalidInput(
             "automatic restore unavailable: parent identities and an anchored no-clobber restore primitive are required; inspect retained data manually".into(),
         ).into())
+    }
+    /// Explicit correlated restore with an owned backend worker. Recovery remains
+    /// available while ordinary admission is paused. Never uses generic VFS rename.
+    pub async fn restore_retained_source_with<F, Fut>(
+        &self,
+        original: OpId,
+        context: OpContext,
+        work: F,
+    ) -> Result<RetainedSourceRestore, RetirementExecutionError<RetainedSourceRestore>>
+    where
+        F: FnOnce(RetainedSourceRestoreRequest, OpContext) -> Fut + Send + 'static,
+        Fut: std::future::Future<Output = Result<RetainedSourceRestore, hics_fm_vfs::VfsError>>
+            + Send
+            + 'static,
+    {
+        let admit = async {
+            context.check()?;
+            if self.0.closing.load(Ordering::Acquire) { return Err(OperationError::Backend(hics_fm_vfs::VfsError::Cancelled)); }
+            let admission = self.0.queue.clone().try_acquire_owned().map_err(|_| OperationError::Busy)?;
+            let running = wait(&context, self.0.running.clone().acquire_many_owned(super::RUNNING)).await?
+                .map_err(|error| OperationError::Worker(error.to_string()))?;
+            let op = OpId::new()?;
+            let armed = Arc::new(AtomicBool::new(false));
+            let dropped = Arc::new(AtomicBool::new(false));
+            let guard = RetirementReview { engine: self.clone(), op, armed: armed.clone(), dropped: dropped.clone(), _admission: admission, _running: running };
+            let shared = self.0.clone();
+            let ctx = context.clone();
+            let request = self.journal(move |journal| {
+                ctx.check()?;
+                if shared.closing.load(Ordering::Acquire) { return Err(hics_fm_vfs::VfsError::Cancelled.into()); }
+                let refuse = || OperationError::Backend(hics_fm_vfs::VfsError::InvalidInput("retained source lacks confirmed identity anchors, or restore already exists".into()));
+                let original_begin = journal.events().iter().find(|e| e.op == original && e.retirement == Some(RetirementIntent::RetainedSource)).ok_or_else(refuse)?;
+                let EventKind::Begin { source: Some(source), observed: Some(selected), .. } = &original_begin.kind else { return Err(refuse()); };
+                if journal.events().iter().any(|e| e.restore_of == Some(original)
+                    && journal.state(e.op) != Some(crate::State::Reviewed)) { return Err(refuse()); }
+                let done = journal.events().iter().rev().find(|e| e.op == original && e.retained_anchor.is_some()).ok_or_else(refuse)?;
+                let anchor = done.retained_anchor.ok_or_else(refuse)?;
+                if [anchor.source_parent, anchor.quarantine, anchor.payload].into_iter().any(|id| id.birth.is_none()) { return Err(refuse()); }
+                if *selected != anchor.payload { return Err(refuse()); }
+                let EventKind::StepDone { created: Some(payload), observed: Some(observed), .. } = &done.kind else { return Err(refuse()); };
+                if *observed != anchor.payload { return Err(refuse()); }
+                let source = Uri::parse(source).map_err(|_| refuse())?;
+                let payload = Uri::parse(payload).map_err(|_| refuse())?;
+                let claim_name = format!(".hics-restore-{op}").into_bytes();
+                let parent = payload.local_bytes().iter().rposition(|b| *b == b'/').ok_or_else(refuse)?;
+                let mut raw = payload.local_bytes()[..=parent].to_vec(); raw.extend_from_slice(&claim_name); raw.extend_from_slice(b"/payload");
+                let claim = Uri::from_absolute_bytes(&raw).map_err(|_| refuse())?;
+                let mut begin = Event::new(op, EventKind::Begin {
+                    source: Some(payload.to_string()), target: source.to_string(), kind: MutationKind::Rename,
+                    observed: Some(anchor.payload), copy: None, mkdir: None, hardlink: None, directory_metadata: None, symlink: None,
+                })?;
+                begin.v = 2; begin.retirement = Some(RetirementIntent::RestoreSource);
+                begin.restore_of = Some(original); begin.restore_claim = Some(claim.to_string());
+                let length = serde_json::to_vec(&begin).map_err(|e| OperationError::Worker(e.to_string()))?.len();
+                journal.reserve(op, 3, length.saturating_mul(3).saturating_add(16384))?;
+                armed.store(true, Ordering::SeqCst);
+                if dropped.load(Ordering::SeqCst) { shared.paused.store(true, Ordering::Release); }
+                journal.append(begin)?; journal.sync_for_recovery()?;
+                Ok(RetainedSourceRestoreRequest { source, payload, anchor, claim_name })
+            }).await?;
+            Ok::<_, OperationError>((guard, request))
+        }.await.map_err(|error| RetirementExecutionError::Worker(error.to_string()))?;
+        let (guard, request) = admit;
+        let context = context.child();
+        let cancellation = super::CancelOnDrop(context.clone());
+        let (sender, receiver) = tokio::sync::oneshot::channel();
+        tokio::spawn(async move {
+            let expected_source = request.source.to_string();
+            let expected = request.anchor.payload;
+            let result = match work(request, context).await {
+                Err(error) => Err(RetirementExecutionError::Backend(error)),
+                Ok(outcome) => {
+                    let valid = outcome.valid()
+                        && match &outcome {
+                            RetainedSourceRestore::Restored { source, observed } => {
+                                *source == expected_source && *observed == expected
+                            },
+                            RetainedSourceRestore::Unknown { .. } => true,
+                        };
+                    if !valid {
+                        Err(RetirementExecutionError::Worker(
+                            "backend returned invalid restore evidence".into(),
+                        ))
+                    } else {
+                        let stored = outcome.clone();
+                        let op = guard.op;
+                        let armed = guard.armed.clone();
+                        let shared = guard.engine.0.clone();
+                        let persisted = guard
+                            .engine
+                            .journal(move |journal| {
+                                let known =
+                                    matches!(stored, RetainedSourceRestore::Restored { .. });
+                                let (created, observed) = match &stored {
+                                    RetainedSourceRestore::Restored { source, observed } => {
+                                        (Some(source.clone()), Some(*observed))
+                                    },
+                                    RetainedSourceRestore::Unknown { confirmed, .. } => {
+                                        (confirmed.clone(), None)
+                                    },
+                                };
+                                let mut done = Event::new(
+                                    op,
+                                    EventKind::StepDone { step: 0, created, observed, tmp: None },
+                                )?;
+                                done.v = 2;
+                                done.restore_result = Some(stored);
+                                journal.append(done)?;
+                                if known {
+                                    journal.append(Event::new(
+                                        op,
+                                        EventKind::Commit { items: 1, bytes: 0, warnings: None },
+                                    )?)?;
+                                }
+                                journal.sync_for_recovery()?;
+                                // Still under serialized journal access and the exclusive
+                                // running permit: publish healthy admission only after sync.
+                                if known
+                                    && journal.tail_offset().is_none()
+                                    && journal.unresolved().next().is_none()
+                                {
+                                    armed.store(false, Ordering::SeqCst);
+                                    shared.paused.store(false, Ordering::Release);
+                                }
+                                Ok(())
+                            })
+                            .await;
+                        match persisted {
+                            Ok(()) => Ok(outcome),
+                            Err(error) => Err(RetirementExecutionError::Journal { outcome, error }),
+                        }
+                    }
+                },
+            };
+            // Unknown or remaining pending history keeps the guard armed for review.
+            drop(guard);
+            let _ = sender.send(result);
+        });
+        let result = receiver.await.map_err(|e| RetirementExecutionError::Worker(e.to_string()));
+        drop(cancellation);
+        result?
     }
     /// Admit a durable source→quarantine review marker before any source claim.
     /// Caller must use a descriptor-anchored backend, then call retained(). A successful

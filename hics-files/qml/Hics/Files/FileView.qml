@@ -89,10 +89,25 @@ FocusScope {
 
     /// Whether a context menu is logically open. `visible` stays true while the close
     // transition plays, so a caller deciding whether to take focus must ask `opened`.
-    readonly property bool contextMenuVisible: contextMenu.opened || treeContext.opened
+    readonly property bool contextMenuVisible: contextMenu.opened || treeContext.opened || backgroundContext.opened
     property bool newFolderEditing: false
     property bool renamingEntry: false
     property bool externalModalOpen: false
+    signal disposing()
+    Component.onDestruction: disposing()
+    signal pasteRequested()
+    function closeContextMenus() {
+        contextMenu.close()
+        treeContext.close()
+        backgroundContext.close()
+    }
+    function requestPaste() {
+        closeContextMenus()
+        pasteRequested()
+    }
+    signal cancelPasteRequested()
+    property bool pasteReadPending: false
+    property bool pasteEnabled: true
     signal copyToRequested()
     /// Move the selection to a destination chosen by the user (REQ-OPS-040/041).
     signal moveToRequested()
@@ -104,6 +119,7 @@ FocusScope {
         // The menu that offered "Rename" is a focus-taking popup. It must close before the
         // editor asks for focus, or a refresh arriving while both are open re-grabs the
         // focus for the view and the next keystroke leaves the field (REQ-KBD-021).
+        backgroundContext.close()
         contextMenu.close()
         renamingEntry = true
         newFolderEditing = true
@@ -293,6 +309,10 @@ FocusScope {
         if (treeActive && loader.item) activeDirectoryModel.copyUris(loader.item.selectedUris, 2)
         else activeDirectoryModel.copySelectionFiles()
     }
+    function cutSelectedFiles() {
+        if (treeActive && loader.item) activeDirectoryModel.copyUris(loader.item.selectedUris, 3)
+        else activeDirectoryModel.cutSelectionFiles()
+    }
     function copySelectedText(names) {
         if (treeActive && loader.item) activeDirectoryModel.copyUris(loader.item.selectedUris, names ? 1 : 0)
         else activeDirectoryModel.copySelectionText(names)
@@ -302,6 +322,8 @@ FocusScope {
     function showTreeContext(index, sceneX, sceneY) {
         if (!treeActive || !loader.item || !loader.item.rows[index]) return
         const row = loader.item.rows[index]
+        contextMenu.close()
+        backgroundContext.close()
         treeContext.targetUri = row.uri
         treeContext.targetName = row.name
         treeContext.targetDirectory = row.directory
@@ -320,6 +342,8 @@ FocusScope {
         MenuItem { text: qsTr("Quick preview"); onTriggered: root.treeQuickViewRequested(treeContext.targetUri, treeContext.targetName, treeContext.targetDirectory) }
         MenuSeparator {}
         MenuItem { text: qsTr("Copy"); enabled: root.selectionCount > 0; onTriggered: root.copySelectedFiles() }
+        MenuItem { objectName: "treeCutFilesAction"; text: qsTr("Cut"); enabled: root.selectionCount > 0 && !root.activeDirectoryModel.busy; onTriggered: root.cutSelectedFiles() }
+        MenuItem { objectName: "treePasteFilesAction"; text: qsTr("Paste"); enabled: root.pasteEnabled; onTriggered: root.requestPaste() }
         MenuItem { text: qsTr("Copy to…"); enabled: root.selectionCount > 0; onTriggered: root.copyToRequested() }
         MenuItem { text: qsTr("Copy path"); enabled: root.selectionCount > 0; onTriggered: root.copySelectedText(false) }
         MenuItem { text: qsTr("Copy name"); enabled: root.selectionCount > 0; onTriggered: root.copySelectedText(true) }
@@ -344,13 +368,44 @@ FocusScope {
     signal propertiesRequested(int row)
     function activate(row) { activationRequested(row) }
     function showContext(row, selected, x, y) {
-        if (activeDirectoryModel.busy || switching || row < 0 || row >= activeDirectoryModel.count) return
+        if (activeDirectoryModel.busy || switching) return
+        if (row < 0 || row >= activeDirectoryModel.count) {
+            clearTypeAhead()
+            forceActiveFocus()
+            contextMenu.close()
+            treeContext.close()
+            backgroundContext.popup(x, y)
+            return
+        }
         clearTypeAhead()
         forceActiveFocus()
         currentIndex = row
         if (!selected) activeDirectoryModel.selectRow(row, 0)
+        backgroundContext.close()
+        treeContext.close()
         contextMenu.targetIdentity = activeDirectoryModel.rowIdentity(row)
         contextMenu.popup(x, y)
+    }
+    HicsMenu {
+        id: backgroundContext
+        objectName: "backgroundContextMenu"
+        MenuItem { objectName: "backgroundPasteFilesAction"; text: qsTr("Paste"); enabled: root.pasteEnabled; onTriggered: root.requestPaste() }
+        MenuItem { text: qsTr("Create folder"); enabled: !root.activeDirectoryModel.busy && !root.activeDirectoryModel.creatingDirectory; onTriggered: root.beginNewFolder() }
+        onClosed: if (!root.externalModalOpen && !root.newFolderEditing) root.forceActiveFocus()
+    }
+    TapHandler {
+        acceptedButtons: Qt.RightButton
+        enabled: !root.newFolderEditing && !root.externalModalOpen
+        onTapped: point => {
+            const item = loader.item
+            if (!item) return
+            if (!root.treeActive && !root.columnsActive && !root.galleryActive) {
+                const local = item.mapFromItem(root, point.position.x, point.position.y)
+                if (local.x < 0 || local.y < 0 || local.x >= item.width || local.y >= item.height) return
+                if (item.indexAt(local.x + item.contentX, local.y + item.contentY) >= 0) return
+            } else if (root.entryCount > 0) return
+            root.showContext(-1, false, point.position.x, point.position.y)
+        }
     }
     HicsMenu {
         id: contextMenu
@@ -382,6 +437,8 @@ FocusScope {
         MenuItem { text: qsTr("Open with…"); enabled: contextMenu.singleTarget; onTriggered: root.contextOpenRequested(contextMenu.targetRow, true) }
         MenuSeparator {}
         MenuItem { objectName: "copyFilesAction"; text: qsTr("Copy"); enabled: root.activeDirectoryModel.selectedCount > 0 && !root.activeDirectoryModel.busy; onTriggered: root.activeDirectoryModel.copySelectionFiles() }
+        MenuItem { objectName: "cutFilesAction"; text: qsTr("Cut"); enabled: root.selectionCount > 0 && !root.activeDirectoryModel.busy; onTriggered: root.cutSelectedFiles() }
+        MenuItem { objectName: "pasteFilesAction"; text: qsTr("Paste"); enabled: root.pasteEnabled; onTriggered: root.requestPaste() }
         MenuItem { objectName: "copyToAction"; text: qsTr("Copy to…"); enabled: root.activeDirectoryModel.selectedCount > 0 && !root.activeDirectoryModel.busy; onTriggered: root.copyToRequested() }
         MenuItem { objectName: "moveToAction"; text: qsTr("Move to…"); enabled: root.activeDirectoryModel.selectedCount > 0 && !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing; onTriggered: root.moveToRequested() }
         MenuItem { text: qsTr("Copy path"); enabled: root.activeDirectoryModel.selectedCount > 0 && !root.activeDirectoryModel.busy; onTriggered: root.activeDirectoryModel.copySelectionText(false) }
@@ -410,7 +467,7 @@ FocusScope {
     }
     Connections {
         target: root.activeDirectoryModel
-        function onLocationChanged() { contextMenu.close(); ++root.zoomGeneration; root.clearTypeAhead(); if (!root.activeDirectoryModel.creatingDirectory) root.newFolderEditing = false }
+        function onLocationChanged() { backgroundContext.close(); contextMenu.close(); ++root.zoomGeneration; root.clearTypeAhead(); if (!root.activeDirectoryModel.creatingDirectory) root.newFolderEditing = false }
         function onCreatingDirectoryChanged() {
             if (!root.activeDirectoryModel.creatingDirectory) Qt.callLater(() => root.activeDirectoryModel.flushRefresh())
             if (!root.activeDirectoryModel.creatingDirectory && !root.activeDirectoryModel.creationError.length) {
@@ -688,6 +745,21 @@ FocusScope {
                 return
             }
         }
+        if (event.key === Qt.Key_Escape && root.pasteReadPending) {
+            root.cancelPasteRequested()
+            event.accepted = true
+            return
+        }
+        if (event.matches(StandardKey.Paste) || (event.key === Qt.Key_Insert && event.modifiers === Qt.ShiftModifier)) {
+            if (!event.isAutoRepeat && root.pasteEnabled && !root.externalModalOpen) root.requestPaste()
+            event.accepted = true
+            return
+        }
+        if (event.matches(StandardKey.Cut)) {
+            if (!event.isAutoRepeat && !activeDirectoryModel.busy && root.selectionCount > 0) root.cutSelectedFiles()
+            event.accepted = true
+            return
+        }
         if (event.matches(StandardKey.Copy)) {
             if (!event.isAutoRepeat && !activeDirectoryModel.busy && root.selectionCount > 0) root.copySelectedFiles()
             event.accepted = true
@@ -771,12 +843,6 @@ FocusScope {
                 if (event.modifiers & Qt.ControlModifier) activeDirectoryModel.anchorRange(currentIndex)
                 activeDirectoryModel.selectRow(currentIndex, (event.modifiers & Qt.ControlModifier) ? 1 : 2)
             }
-            break
-        case Qt.Key_X:
-            if (!(event.modifiers & Qt.ControlModifier) || (event.modifiers & (Qt.ShiftModifier | Qt.AltModifier | Qt.MetaModifier))) return
-            if (event.isAutoRepeat) { event.accepted = true; return }
-            if (activeDirectoryModel.selectedCount === 0) return
-            root.moveToRequested()
             break
         case Qt.Key_Delete:
             // Delete means "move to the trash" (REQ-OPS-060). Shift+Delete is

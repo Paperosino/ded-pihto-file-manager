@@ -1,4 +1,5 @@
-<?xml version='1.0' encoding='utf-8'?>
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE TS>
 <TS version="2.1" language="en_US" sourcelanguage="en_US">
     <context>
         <name>CopyDialog</name>
@@ -535,6 +536,14 @@
             <source>Quick preview</source>
             <translation>Quick preview</translation>
         </message>
+        <message>
+            <source>Cut</source>
+            <translation>Cut</translation>
+        </message>
+        <message>
+            <source>Paste</source>
+            <translation>Paste</translation>
+        </message>
     </context>
     <context>
         <name>FilterBar</name>
@@ -789,6 +798,26 @@
             <source>Close</source>
             <translation>Close</translation>
         </message>
+        <message>
+            <source>Could not read the clipboard. Try again.</source>
+            <translation>Could not read the clipboard. Try again.</translation>
+        </message>
+        <message>
+            <source>Another copy operation is already running.</source>
+            <translation>Another copy operation is already running.</translation>
+        </message>
+        <message>
+            <source>Paste</source>
+            <translation>Paste</translation>
+        </message>
+        <message>
+            <source>Reading clipboard…</source>
+            <translation>Reading clipboard…</translation>
+        </message>
+        <message>
+            <source>Paste: %1 of %2</source>
+            <translation>Paste: %1 of %2</translation>
+        </message>
     </context>
     <context>
         <name>ListHeader</name>
@@ -826,6 +855,14 @@
         <message>
             <source>Move here</source>
             <translation>Move here</translation>
+        </message>
+        <message>
+            <source>Destination folder</source>
+            <translation>Destination folder</translation>
+        </message>
+        <message>
+            <source>Go</source>
+            <translation>Go</translation>
         </message>
     </context>
     <context>
@@ -1271,6 +1308,58 @@
             <source>Shown: %1 of %2</source>
             <translation>Shown: %1 of %2</translation>
         </message>
+        <message>
+            <source>The source has already been restored.</source>
+            <translation>The source has already been restored.</translation>
+        </message>
+        <message>
+            <source>Review the previous restore attempt before trying again.</source>
+            <translation>Review the previous restore attempt before trying again.</translation>
+        </message>
+        <message>
+            <source>The retained location is unknown; automatic restore is unavailable.</source>
+            <translation>The retained location is unknown; automatic restore is unavailable.</translation>
+        </message>
+        <message>
+            <source>This record lacks the verified identities required for automatic restore.</source>
+            <translation>This record lacks the verified identities required for automatic restore.</translation>
+        </message>
+        <message>
+            <source>Source restoration</source>
+            <translation>Source restoration</translation>
+        </message>
+        <message>
+            <source>Recovery claim recorded before restore: %1</source>
+            <translation>Recovery claim recorded before restore: %1</translation>
+        </message>
+        <message>
+            <source>Last observed location: %1</source>
+            <translation>Last observed location: %1</translation>
+        </message>
+        <message>
+            <source>The restore outcome is unknown. Check the original, retained and recorded claim locations; no rollback is assumed.</source>
+            <translation>The restore outcome is unknown. Check the original, retained and recorded claim locations; no rollback is assumed.</translation>
+        </message>
+        <message>
+            <source>Review keeps the retained data. Restore is available only for records with verified identities and never replaces an existing source. Permanent cleanup is not available here.</source>
+            <translation>Review keeps the retained data. Restore is available only for records with verified identities and never replaces an existing source. Permanent cleanup is not available here.</translation>
+        </message>
+        <message>
+            <source>Source restored; destination copy kept</source>
+            <translation>Source restored; destination copy kept</translation>
+        </message>
+        <message>
+            <source>Confirm source restore</source>
+            <translation>Confirm source restore</translation>
+        </message>
+        <message>
+            <source>Restore source…</source>
+            <translation>Restore source…</translation>
+        </message>
+        <message>
+            <source>Show restored source folder</source>
+            <translation>Show restored source folder</translation>
+        </message>
     </context>
     <context>
         <name>RiskDialog</name>
@@ -1589,6 +1678,44 @@ Source: %1
 Destination: %2
 %3</translation>
         </message>
+        <message>
+            <source>Could not paste this item.
+%1</source>
+            <translation>Could not paste this item.
+%1</translation>
+        </message>
+        <message>
+            <source>Moved.</source>
+            <translation>Moved.</translation>
+        </message>
+        <message>
+            <source>The copy was created, but the move was not completed. The source was kept. Operation: %1</source>
+            <translation>The copy was created, but the move was not completed. The source was kept. Operation: %1</translation>
+        </message>
+        <message>
+            <source>The source was restored to %1. The destination copy was kept.</source>
+            <translation>The source was restored to %1. The destination copy was kept.</translation>
+        </message>
+        <message>
+            <source>The source restore was not confirmed. Check the operation journal before retrying.
+%1</source>
+            <translation>The source restore was not confirmed. Check the operation journal before retrying.
+%1</translation>
+        </message>
+        <message>
+            <source>The restore outcome is unknown; no rollback is assumed. Check these locations before reviewing the operation.
+Recorded claim: %1
+Last observed location: %2
+%3</source>
+            <translation>The restore outcome is unknown; no rollback is assumed. Check these locations before reviewing the operation.
+Recorded claim: %1
+Last observed location: %2
+%3</translation>
+        </message>
+        <message>
+            <source>The source is unavailable or its identity could not be confirmed. This item was skipped.</source>
+            <translation>The source is unavailable or its identity could not be confirmed. This item was skipped.</translation>
+        </message>
     </context>
     <context>
         <name>ColumnsView</name>
@@ -1846,6 +1973,10 @@ Destination: %2
             <source>Zoom out</source>
             <translation>Zoom out</translation>
         </message>
+        <message>
+            <source>File</source>
+            <translation>File</translation>
+        </message>
     </context>
     <context>
         <name>FormatHelper</name>
@@ -1856,6 +1987,91 @@ Destination: %2
         <message>
             <source>B</source>
             <translation>B</translation>
+        </message>
+    </context>
+    <context>
+        <name>hics::ClipboardPipeReader</name>
+        <message>
+            <source>Чтение буфера обмена отменено: данные или цель изменились.</source>
+            <translation>Clipboard reading was cancelled: the data or destination changed.</translation>
+        </message>
+    </context>
+    <context>
+        <name>hics::FolderModelShim</name>
+        <message>
+            <source>Подготовка отменена: буфер изменился или начато другое копирование.</source>
+            <translation>Preparation was cancelled: the clipboard changed or another copy was started.</translation>
+        </message>
+        <message>
+            <source>Выделение слишком велико для копирования текста (лимит 4 МиБ).</source>
+            <translation>The selection is too large to copy as text (4 MiB limit).</translation>
+        </message>
+        <message>
+            <source>Счётчик буфера обмена исчерпан. Перезапустите приложение.</source>
+            <translation>The clipboard counter is exhausted. Restart the application.</translation>
+        </message>
+        <message>
+            <source>Выделение слишком велико для файлового буфера (лимит 4 МиБ или 10000 элементов).</source>
+            <translation>The selection is too large for the file clipboard (4 MiB or 10000 items limit).</translation>
+        </message>
+        <message>
+            <source>Не удалось подготовить файловый буфер: %1</source>
+            <translation>Could not prepare the file clipboard: %1</translation>
+        </message>
+    </context>
+    <context>
+        <name>hics::WaylandClipboardReader</name>
+        <message>
+            <source>Подготовка буфера обмена не завершилась за 5 секунд. Повторите вставку.</source>
+            <translation>Clipboard preparation did not finish within 5 seconds. Try pasting again.</translation>
+        </message>
+        <message>
+            <source>Ожидание буфера обмена отменено или источник не ответил.</source>
+            <translation>Waiting for the clipboard was cancelled or the source did not respond.</translation>
+        </message>
+        <message>
+            <source>Источник буфера обмена не ответил вовремя.</source>
+            <translation>The clipboard source did not respond in time.</translation>
+        </message>
+        <message>
+            <source>Ожидание копирования отменено.</source>
+            <translation>Waiting for copying was cancelled.</translation>
+        </message>
+        <message>
+            <source>Чтение буфера обмена отменено: данные или цель изменились.</source>
+            <translation>Clipboard reading was cancelled: the data or destination changed.</translation>
+        </message>
+        <message>
+            <source>Файловый буфер Wayland недоступен. Дайте окну фокус и повторите вставку.</source>
+            <translation>The Wayland file clipboard is unavailable. Focus this window and try pasting again.</translation>
+        </message>
+        <message>
+            <source>Ожидание буфера обмена отменено.</source>
+            <translation>Waiting for the clipboard was cancelled.</translation>
+        </message>
+        <message>
+            <source>Не удалось запросить актуальный буфер обмена.</source>
+            <translation>Could not request the current clipboard.</translation>
+        </message>
+        <message>
+            <source>Не удалось начать чтение буфера обмена.</source>
+            <translation>Could not start reading the clipboard.</translation>
+        </message>
+        <message>
+            <source>External file paste requires a runtime with native clipboard support.</source>
+            <translation>External file paste requires a runtime with native clipboard support.</translation>
+        </message>
+        <message>
+            <source>Дайте окну фокус и повторите вставку.</source>
+            <translation>Focus this window and try pasting again.</translation>
+        </message>
+        <message>
+            <source>Буфер обмена пуст или изменился.</source>
+            <translation>The clipboard is empty or has changed.</translation>
+        </message>
+        <message>
+            <source>Не удалось создать канал буфера обмена.</source>
+            <translation>Could not create the clipboard transport.</translation>
         </message>
     </context>
 </TS>

@@ -162,6 +162,8 @@ pub enum EventKind {
 pub enum RetirementIntent {
     /// Source retirement requiring human review, regardless of its eventual outcome.
     RetainedSource,
+    /// Explicit correlated no-clobber restoration, never a generic inverse rename.
+    RestoreSource,
 }
 /// One readable JSONL record. Unknown versions are rejected before any append.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -171,6 +173,18 @@ pub struct Event {
     /// Explicit retirement intent, valid only on a version-two rename Begin.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub retirement: Option<RetirementIntent>,
+    /// Persisted descriptor observations, never a path-based mutation capability.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub retained_anchor: Option<crate::RetainedSourceAnchor>,
+    /// Original retirement correlated to this explicit restore Begin.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub restore_of: Option<OpId>,
+    /// Durable intended claim URI before the first restore mutation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub restore_claim: Option<String>,
+    /// Typed backend outcome; only a committed confirmed observation proves restore.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub restore_result: Option<crate::RetainedSourceRestore>,
     /// Operation identity.
     pub op: OpId,
     /// RFC3339 UTC timestamp with milliseconds.
@@ -182,7 +196,17 @@ pub struct Event {
 impl Event {
     /// Construct an ordinary version-one record, using wall time for diagnostics only.
     pub fn new(op: OpId, kind: EventKind) -> Result<Self, JournalError> {
-        Ok(Self { v: 1, retirement: None, op, ts: timestamp()?, kind })
+        Ok(Self {
+            v: 1,
+            retirement: None,
+            retained_anchor: None,
+            restore_of: None,
+            restore_claim: None,
+            restore_result: None,
+            op,
+            ts: timestamp()?,
+            kind,
+        })
     }
 }
 /// Persisted operation status, reconstructed without touching user files.
@@ -548,13 +572,73 @@ impl Journal {
         let supported = matches!(
             (event.v, event.retirement, &event.kind),
             (1, None, _)
+                | (2, None, EventKind::StepDone { .. })
                 | (
                     2,
-                    Some(RetirementIntent::RetainedSource),
+                    Some(RetirementIntent::RetainedSource | RetirementIntent::RestoreSource),
                     EventKind::Begin { kind: MutationKind::Rename, .. },
                 )
         );
-        if !supported || event.op.0.is_nil() {
+        let anchor_valid = event.retained_anchor.is_none_or(|anchor| anchor.valid())
+            && (event.retained_anchor.is_none()
+                || (event.v == 2 && matches!(event.kind, EventKind::StepDone { .. })));
+        let restore_begin = event.retirement == Some(RetirementIntent::RestoreSource);
+        let restore_valid = if restore_begin {
+            event.restore_of.is_some_and(|op| {
+                self.events
+                    .iter()
+                    .any(|e| e.op == op && e.retirement == Some(RetirementIntent::RetainedSource))
+            }) && event.restore_claim.as_ref().is_some_and(|uri| Uri::parse(uri).is_ok())
+                && event.restore_result.is_none()
+        } else {
+            event.restore_of.is_none() && event.restore_claim.is_none()
+        };
+        let restore_begin_event = self
+            .events
+            .iter()
+            .find(|e| e.op == event.op && e.retirement == Some(RetirementIntent::RestoreSource));
+        let result_valid = event.restore_result.as_ref().is_none_or(|result| {
+            event.v == 2
+                && matches!(event.kind, EventKind::StepDone { .. })
+                && result.valid()
+                && restore_begin_event.is_some_and(|begin| {
+                    match (&begin.kind, result, &event.kind) {
+                        (
+                            EventKind::Begin { target, observed: Some(expected), .. },
+                            crate::RetainedSourceRestore::Restored { source, observed },
+                            EventKind::StepDone {
+                                created: Some(created),
+                                observed: Some(done),
+                                ..
+                            },
+                        ) => {
+                            source == target
+                                && observed == expected
+                                && done == expected
+                                && created == source
+                        },
+                        (_, crate::RetainedSourceRestore::Unknown { .. }, _) => true,
+                        _ => false,
+                    }
+                })
+        });
+        let commit_valid = !matches!(event.kind, EventKind::Commit { .. })
+            || restore_begin_event.is_none()
+            || self
+                .events
+                .iter()
+                .rev()
+                .find(|e| e.op == event.op && matches!(e.kind, EventKind::StepDone { .. }))
+                .is_some_and(|e| {
+                    matches!(e.restore_result, Some(crate::RetainedSourceRestore::Restored { .. }))
+                });
+        if !supported
+            || !anchor_valid
+            || !restore_valid
+            || !result_valid
+            || !commit_valid
+            || event.op.0.is_nil()
+        {
             return Err(JournalError::Invalid(
                 "unknown version, invalid retirement intent or nil ID",
             ));

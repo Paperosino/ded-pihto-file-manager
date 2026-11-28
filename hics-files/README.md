@@ -59,11 +59,25 @@ Cargo требует закреплённый Rust 1.85.0, ICU ≥70 (`icu-uc` d
 
 Для предпросмотра сборка создаёт отдельный `hics-fm-preview` рядом с приложением. `bubblewrap` используется при доступности; фактическая изоляция и ограничения описаны в [описании среза](docs/implementation/VIEWS_AND_PREVIEW.md).
 
+Для проверенного асинхронного чтения внешнего файлового clipboard на Qt 6.12.0
+есть отдельная приватная сборка Wayland runtime; системный Qt не заменяется:
+
+```sh
+python3 tooling/qt-wayland-runtime/build.py --work /tmp/hics-qt-wayland --jobs 2
+python3 tooling/qt-wayland-runtime/run.py --runtime /tmp/hics-qt-wayland/runtime --binary target/debug/hics-fm-app
+```
+
+[Контракт, зависимости и ограничения](tooling/qt-wayland-runtime/README.md).
+Транспорт проходит native cut/copy сценарий. Пользовательская [вставка файлов](docs/implementation/PASTE.md)
+подключена к операциям Copy/Move; полный lifecycle Cut и остальные перечисленные ограничения ещё открыты.
+Общий Undo также не завершён; доступно ограниченное
+[восстановление сохранённого источника](docs/implementation/RESTORE_SOURCE.md).
+
 Альтернативный драйвер: `cmake -S . -B build -G Ninja`, затем `cmake --build build`.
 
 [Текущий статус, проверки и незавершённые требования](docs/IMPLEMENTATION_STATUS.md).
 
-Для настоящего Qt Wayland clipboard добавлен изолированный Weston harness; текущий прогон выявляет незакрытую несовместимость второго data_device с Weston 15.0.1 и возвращает ошибку. [Воспроизведение и границы проверки](docs/implementation/NATIVE_CLIPBOARD.md). Реализация только начата; описание ТЗ выше не является перечнем уже работающих функций.
+Для настоящего Qt Wayland clipboard добавлен изолированный Weston harness; текущий транспорт использует точный Qt-owned offer через приватный runtime. Историческая несовместимость второго data_device устранена удалением второго устройства. [Воспроизведение и границы проверки](docs/implementation/NATIVE_CLIPBOARD.md). Реализация только начата; описание ТЗ выше не является перечнем уже работающих функций.
 
 Локальные метаданные через тот же VFS backend:
 

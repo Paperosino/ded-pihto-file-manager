@@ -103,6 +103,68 @@ ApplicationWindow {
         onReportRequested: { window.pendingCopyReport = true; copyDialog.close() }
         onClosed: window.openPendingCopyReport()
     }
+    property var pasteView: null
+    property string pasteLocation: ""
+    readonly property bool canPasteFiles: !pasteJob.busy && !fileClipboardReader.busy && !copyDialog.reportJob.busy && !window.anyModalOpen
+    readonly property var pasteReport: pasteJob.snapshot.length ? JSON.parse(pasteJob.snapshot) : ({processed: 0, total: 0, error: "", rows: []})
+    function cancelPasteRead() {
+        if (!pasteView) return
+        pasteView = null
+        fileClipboardReader.cancel()
+        pasteJob.cancel()
+    }
+    function pasteFiles(sourceView) {
+        if (!canPasteFiles || !sourceView || sourceView.newFolderEditing) return
+        const model = sourceView.activeDirectoryModel
+        if (!model || model.busy || model.trashing) return
+        sourceView.closeContextMenus()
+        pasteView = sourceView
+        pasteLocation = sourceView.activeLocation
+        trashErrorBanner.visible = false
+        pasteJob.begin(model.canonicalLocation(pasteLocation))
+    }
+    PasteJob {
+        id: pasteJob
+        objectName: "pasteJob"
+        onPreparedForRead: {
+            if (!window.pasteView || window.pasteView.activeLocation !== window.pasteLocation) { window.cancelPasteRead(); return }
+            if (!fileClipboardReader.read()) {
+                window.cancelPasteRead()
+                trashErrorBanner.show(qsTr("Could not read the clipboard. Try again."))
+            }
+        }
+        onCopyReady: (sources, target, targetSnapshot) => {
+            if (!copyDialog.startPaste(sources, target, targetSnapshot))
+                trashErrorBanner.show(qsTr("Another copy operation is already running."))
+        }
+        onDirectoryChanged: directory => {
+            primaryFolder.refreshDirectory(directory)
+            if (view.activeDirectoryModel !== primaryFolder) view.activeDirectoryModel.refreshDirectory(directory)
+            if (secondaryLoader.item) secondaryLoader.item.fileView.activeDirectoryModel.refreshDirectory(directory)
+        }
+    }
+    Connections {
+        target: fileClipboardReader
+        function onReady(uris, cut) {
+            if (!window.pasteView) return
+            if (window.pasteView.activeLocation !== window.pasteLocation) { window.cancelPasteRead(); return }
+            window.pasteView = null
+            pasteJob.accept(JSON.stringify(uris), cut)
+        }
+        function onFailed(error) {
+            if (!window.pasteView) return
+            window.cancelPasteRead()
+            trashErrorBanner.show(error)
+        }
+    }
+    Connections {
+        target: window.pasteView
+        function onActiveLocationChanged() { window.cancelPasteRead() }
+        function onModeChanged() { window.cancelPasteRead() }
+        function onDisposing() { window.cancelPasteRead() }
+        function onActiveDirectoryModelChanged() { window.cancelPasteRead() }
+    }
+    onClosing: { fileClipboardReader.cancel(); pasteJob.cancel() }
     function syncWatchActivity() {
         const state = !window.visible || window.visibility === Window.Minimized ? 2 : window.active ? 0 : 1
         if (folder) folder.setWatchActivity(state)
@@ -447,6 +509,7 @@ ApplicationWindow {
                 }
                 ToolbarButton { objectName: "copyFilesButton"; text: qsTr("Copy"); symbol: "content_copy"; compact: true; enabled: view.selectionCount > 0 && !folder.busy; onClicked: view.copySelectedFiles() }
                 ToolbarButton { objectName: "copyToButton"; text: qsTr("Copy to…"); symbol: "file_copy"; compact: true; enabled: view.selectionCount > 0 && !folder.busy; onClicked: window.showCopyDialog() }
+                ToolbarButton { objectName: "pasteFilesButton"; text: qsTr("Paste"); symbol: "content_paste"; compact: true; enabled: window.canPasteFiles && !folder.busy && !folder.trashing; onClicked: window.pasteFiles(window.secondaryActive && secondaryLoader.item ? secondaryLoader.item.fileView : view) }
                 ToolbarButton { objectName: "moveToButton"; text: qsTr("Move to…"); symbol: "drive_file_move"; compact: true; enabled: folder.selectedCount > 0 && !folder.busy && !folder.trashing; onClicked: window.showMoveDialog() }
                 ToolbarButton { objectName: "renameButton"; text: qsTr("Rename"); symbol: "edit"; compact: true; enabled: !folder.busy && !folder.creatingDirectory && folder.selectedCount === 1; onClicked: view.beginRename() }
                 ToolbarButton { objectName: "newFolderButton"; text: qsTr("Create folder"); symbol: "create_new_folder"; compact: true; enabled: !folder.busy && !folder.creatingDirectory; onClicked: view.beginNewFolder() }
@@ -492,6 +555,10 @@ ApplicationWindow {
             onTreeQuickViewRequested: (uri, name, directory) => quickView.showFor(name, uri, directory)
             onTreeOpenWithRequested: (uri, name) => window.activateUri(folder, uri, name, true)
             onTreePropertiesRequested: (uri, name) => properties.showFor(uri, name)
+            pasteEnabled: window.canPasteFiles && !activeDirectoryModel.busy && !activeDirectoryModel.trashing
+            pasteReadPending: window.pasteView === view
+            onCancelPasteRequested: window.cancelPasteRead()
+            onPasteRequested: window.pasteFiles(view)
             onCopyToRequested: window.showCopyDialog()
             onMoveToRequested: window.showMoveDialog()
             onFilterRequested: window.openFilterFor(true)
@@ -519,6 +586,7 @@ ApplicationWindow {
             // An inactive Loader still participates in RowLayout unless hidden.
             visible: window.splitOpen
             sourceComponent: Item {
+                property alias fileView: secondaryView
                 FileView {
                     id: secondaryView
                     objectName: "folderViewSecondary"
@@ -532,6 +600,10 @@ ApplicationWindow {
                     onTreePropertiesRequested: (uri, name) => properties.showFor(uri, name)
                     onActivationRequested: row => window.activateUri(secondaryFolder, secondaryFolder.rowUri(row), secondaryFolder.rowName(row), false)
                     onContextOpenRequested: (row, ask) => window.activateUri(secondaryFolder, secondaryFolder.rowUri(row), secondaryFolder.rowName(row), ask)
+                    pasteEnabled: window.canPasteFiles && !activeDirectoryModel.busy && !activeDirectoryModel.trashing
+                    pasteReadPending: window.pasteView === secondaryView
+                    onCancelPasteRequested: window.cancelPasteRead()
+                    onPasteRequested: window.pasteFiles(secondaryView)
                     onCopyToRequested: window.showCopyDialog()
                     onMoveToRequested: window.showMoveDialog()
                     onFilterRequested: window.openFilterFor(false)
@@ -583,6 +655,56 @@ ApplicationWindow {
                     ToolbarButton { objectName: "closeOperationError"; text: qsTr("Close"); symbol: "close"; compact: true; onClicked: trashErrorBanner.visible = false }
                 }
             }
+        }
+        ColumnLayout {
+            Layout.fillWidth: true
+            visible: fileClipboardReader.busy || pasteJob.busy || window.pasteReport.total > 0 || (window.pasteReport.error || "").length > 0
+            Label {
+                objectName: "pasteStatusLabel"
+                Layout.fillWidth: true
+                text: window.pasteView ? qsTr("Reading clipboard…") : qsTr("Paste: %1 of %2").arg(window.pasteReport.processed || 0).arg(window.pasteReport.total || 0)
+                color: Theme.mOnSurfaceVariant
+                wrapMode: Text.Wrap
+            }
+            Label {
+                objectName: "pasteErrorLabel"
+                Layout.fillWidth: true
+                visible: text.length > 0
+                text: window.pasteReport.error || ""
+                maximumLineCount: 3
+                elide: Text.ElideRight
+                HoverHandler { id: pasteErrorHover }
+                ToolTip.visible: pasteErrorHover.hovered
+                ToolTip.text: text
+                color: Theme.error
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+            }
+            ScrollView {
+                Layout.fillWidth: true
+                Layout.preferredHeight: Math.min(120, pasteRows.implicitHeight)
+                visible: (window.pasteReport.rows || []).length > 0
+                clip: true
+                contentWidth: availableWidth
+                ColumnLayout {
+                    id: pasteRows
+                    width: parent.width
+                    Repeater {
+                        model: (window.pasteReport.rows || []).slice(0, 200)
+                        Label {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            text: (modelData.name || "") + ": " + (modelData.detail || modelData.status || "")
+                            textFormat: Text.PlainText
+                            wrapMode: Text.Wrap
+                            maximumLineCount: 3
+                            elide: Text.ElideRight
+                            color: Theme.mOnSurfaceVariant
+                        }
+                    }
+                }
+            }
+            ToolbarButton { objectName: "cancelPasteButton"; visible: pasteJob.busy || fileClipboardReader.busy; text: qsTr("Cancel"); compact: true; onClicked: { if (window.pasteView) window.cancelPasteRead(); else pasteJob.cancel() } }
         }
         Label {
             Layout.fillWidth: true

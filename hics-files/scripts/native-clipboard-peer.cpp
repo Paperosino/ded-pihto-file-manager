@@ -21,6 +21,12 @@ static void reply(const QJsonObject& value) {
 }
 class PeerWindow final : public QRasterWindow {
 protected:
+    bool event(QEvent* event) override {
+        // Delivered by Qt's native Wayland pointer-enter path. Do not fabricate
+        // protocol serials or publish merely because keyboard focus arrived.
+        if (event->type() == QEvent::Enter) reply({{"pointerEntered", true}});
+        return QRasterWindow::event(event);
+    }
     void paintEvent(QPaintEvent*) override {
         QPainter painter(this);
         painter.fillRect(QRect(QPoint(), size()), QColor(36, 42, 54));
@@ -82,6 +88,7 @@ int main(int argc, char** argv) {
         reply({{"changed", true}, {"owns", app.clipboard()->ownsClipboard()}});
     });
     QObject::connect(&window, &QWindow::activeChanged, &app, [&] { reply({{"active", window.isActive()}}); });
-    reply({{"ready", true}, {"pid", static_cast<qint64>(::getpid())}, {"platform", app.platformName()}});
+    reply({{"ready", true}, {"pid", static_cast<qint64>(::getpid())}, {"platform", app.platformName()},
+        {"hicsClipboardExtension", QGuiApplication::platformFunction("hics_wayland_clipboard_receive_v1") != nullptr}});
     return app.exec();
 }

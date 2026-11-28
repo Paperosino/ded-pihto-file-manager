@@ -162,6 +162,16 @@ pub(crate) async fn move_directory_across_filesystems(
                 "destination parent identity missing".to_owned(),
             )
         })?;
+    if context.destination_guard.as_ref().is_some_and(|(uri, captured)| {
+        uri != &target_parent || !captured.matches_observation(expected_parent)
+    }) {
+        return Err(failed(
+            "destination_precondition",
+            false,
+            None,
+            "destination parent changed since paste began".to_owned(),
+        ));
+    }
     let space = backend
         .filesystem_space(&target_parent, context.child())
         .await
@@ -231,12 +241,17 @@ pub(crate) async fn move_directory_across_filesystems(
         disposition: None,
     };
     let claim = review
-        .run_retirement(context.child(), move |context| async move {
+        .run_retirement_anchored(context.child(), move |context| async move {
             let claim = hics_fm_backend_local::LocalBackend
                 .claim_retirement(prepared, name, context)
                 .await?;
             let actual = claim.payload.clone().zip(claim.observed);
-            Ok((claim, actual))
+            let anchor = claim.anchor.map(|anchor| hics_fm_ops::RetainedSourceAnchor {
+                source_parent: anchor.source_parent.into(),
+                quarantine: anchor.quarantine.into(),
+                payload: anchor.payload.into(),
+            });
+            Ok((claim, actual, anchor))
         })
         .await
         .map_err(|error| retirement_failure(source, target, recovery.clone(), error))?;
@@ -338,6 +353,7 @@ mod retirement_failure_tests {
         };
         let error = hics_fm_ops::RetirementExecutionError::Journal {
             outcome: RetirementClaim {
+                anchor: None,
                 quarantine: recovery.quarantine.clone(),
                 intended_payload: intended.clone(),
                 payload: Some(actual.clone()),

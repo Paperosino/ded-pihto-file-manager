@@ -8,7 +8,8 @@ pub use journal::{
 
 mod engine;
 pub use engine::{
-    Mutation, OperationEngine, OperationError, Receipt, RetainedSourcePage, RetainedSourceReview,
+    Mutation, OperationEngine, OperationError, Receipt, RetainedSourceAnchor, RetainedSourcePage,
+    RetainedSourceRestore, RetainedSourceRestoreRequest, RetainedSourceReview,
     RetirementExecutionError, RetirementReview, inspect_retained_source_file,
 };
 

@@ -3383,20 +3383,13 @@
    "level": "SHOULD",
    "status": "partial",
    "implementation_evidence": [
-    "crates/hics-fm-ops/src/journal.rs: bounded append-only JSONL, fsync operation boundaries, replay and poisoned/torn-tail states; not wired to app mutations",
-    "hics-fm-ops/engine.rs: actual journaled mkdir/rename, reservations, bounded admission, owned completion and uncertain outcome",
-    "hics-fm-qt/operations.rs and FolderModel: shared lazy XDG-state engine used by real UI mutations",
-    "hics-fm-app main: normal Qt exit drains owned namespace jobs with a bounded grace period",
-    "Recovery slice: recovery.rs read-only report and explicit durable Reviewed; CLI journal query/ack; engine pause resumes only after all unresolved IDs reviewed. Basic graphical manual review now available; no Undo or automatic reconciliation; see docs/implementation/JOURNAL.md.",
-    "crates/hics-fm-qt/src/recovery.rs, operations.rs and qml/Hics/Files/RecoveryDialog.qml: async manual review; exact-ID two-step acknowledgment; Theme visuals, modal shortcut guard and focus return. No automatic content/identity reconciliation.",
-    "OperationEngine Mutation::CopyFile now records durable begin(kind copy, source/target/observation, explicit CopyPolicy), step and commit(logical bytes). Pinned source expected-identity check and actual published FD identity receipt guard against namespace substitution; post-publication errors remain Uncertain, no false Abort. No user copy/paste UI yet; see COPY.md."
+    "crates/hics-fm-ops/src/engine.rs::open_for_recovery and retirement.rs::restore_retained_source_with: existing journal reopening and correlated anchored source restore",
+    "crates/hics-fm-qt/src/operations.rs + recovery.rs and RecoveryDialog.qml connect explicit asynchronous two-step retained-source restore",
+    "docs/implementation/RESTORE_SOURCE.md: limited retained-tree restoration; general persistent Undo, copy undo and complete conflict handling remain incomplete"
    ],
    "verification_evidence": [
-    "cargo test -p hics-fm-ops --locked: 7 focused tests PASS, reopen, torn commit prefixes, corruption, lock/perms, write and sync failure injection",
-    "Ops engine integration tests + GUI persisted-record checks; pending/corrupt GUI fixtures reject namespace writes and preserve journal bytes",
-    "73 workspace tests PASS; recovery/CLI/engine tests and actual CLI-reviewed journal → GUI restart/mutations PASS; pending/corrupt GUI fixtures preserve original bytes.",
-    "74 workspace tests PASS; combined 12-probe GUI normal/narrow PASS; additional synthetic pointer + Space + Escape review with actual subsequent mkdir/rename PASS. Corrupt fixture had one parallel 20s timeout, isolated repeat PASS; see IMPLEMENTATION_STATUS.md.",
-    "95 workspace tests PASS; copy engine tests cover policy/bytes, source/target substitution, hardlink refusal, Published EINVAL uncertainty, Drop terminal, cancel/preconditions/capacity, journal validation. GUI copy-review fixture plus 12 normal/narrow probes PASS; pending/corrupt bytes preserved. No copy/paste UI or native SLA acceptance."
+    "641-result workspace audit includes actual backend claim -> engine restart -> anchored restore and clean/pending admission tests",
+    "scripts/gui-crossfs-move.py --kind directory --restore passed real pointer move/restore on distinct filesystems with exact bytes, raw names, hardlinks and source return; GUI crash/restart not covered"
    ],
    "remaining": "Only mkdir/rename and single regular-file copy are journaled. Explicit limited xattr/SELinux-capability warning policy and durable CLI/GUI warning history now work; full user metadata default/security semantics, ACL degradation, owner/special bits/hardlinks, directory ACLs, copy/paste UI/clipboard, recursion, named-temp fallback, batch/priority/byte credits, live progress/conflicts/resume/Undo, rotation/retention, automatic recovery, large-history UI and native FS/power-loss/performance acceptance remain incomplete."
   },
@@ -3414,9 +3407,16 @@
    "source": "docs/spec/07-file-operations.md",
    "line": 200,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "Descriptor-anchored retained-source restore returns the selected tree to its original no-clobber name; typed Unknown preserves evidence after races",
+    "RecoveryDialog offers two-step restore only with persisted identities and shows known/unknown state; no overwrite or implicit purge",
+    "General move Undo (same-FS and single files), occupied-path conflict dialog and alternate-name restore remain incomplete"
+   ],
+   "verification_evidence": [
+    "Backend adversarial no-clobber/source replacement/parent pivot/cancellation/process-stop tests passed in workspace audit",
+    "Actual offscreen pointer cross-FS directory move and two-step restore passed; preserves source inode and both trees data, including hardlinks/raw child/symlink"
+   ]
   },
   {
    "id": "REQ-OPS-084",
@@ -10325,11 +10325,10 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "docs/implementation/FILE_CLIPBOARD.md: bounded local export, pure codec and Wayland FD reader API; Cut/Move, Paste wiring, native acceptance and delayed rendering remain open. REQ-SEL-905: native text Copy verified, paste not yet accepted."
+    "docs/implementation/PASTE.md and NATIVE_CLIPBOARD.md: user Cut publishes interoperable GNOME and KDE flags through bounded worker formatter; Paste reads decoded cut and executes journaled move. Full Cut lifecycle/interoperability remains open."
    ],
    "verification_evidence": [
-    "crates/hics-fm-core/src/clipboard.rs: four codec tests; scripts/gui-smoke.py file clipboard/reader: offscreen MIME, nine publication lifecycle scenarios, real bounded Unix pipes, eight private libwayland sync wire scenarios; no native cross-app/Paste acceptance.",
-    "docs/implementation/NATIVE_CLIPBOARD.md: native gate remains FAIL on stock Weston 15.0.1; own-MIME ownership notification regression fixed, second offer EOF unresolved."
+    "Private native Weston GUI Copy/Cut -> Paste via context and keyboard: /tmp/hics-paste-{copy,cut}-{context,keyboard}2; raw URI payload flags, source intact before Paste, bytes and journal commit verified. Separate stock-peer transport gate passed. Not actual Dolphin/Nautilus acceptance."
    ]
   },
   {
@@ -10393,9 +10392,13 @@
    "source": "docs/spec/13-interaction.md",
    "line": 921,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "crates/hics-fm-qt/src/paste_job.rs, qml/Hics/Files/{HicsFileManager,FileView}.qml: Cut uses journaled Move. Resetting Cut flag after successful paste and full highlighting/owner lifecycle not yet implemented."
+   ],
+   "verification_evidence": [
+    "scripts/gui-paste-smoke.py --cut: actual context Paste and CtrlV created committed same-FS Rename; source absent afterward, destination retained source inode and exact bytes."
+   ]
   },
   {
    "id": "REQ-SEL-907",
@@ -10501,9 +10504,13 @@
    "source": "docs/spec/13-interaction.md",
    "line": 986,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "PasteJob captures unavailable sources as per-item failures and continues other sources; CopyJob preflight records missing source separately. Native GUI missing-source batch scenario remains to be exercised."
+   ],
+   "verification_evidence": [
+    "crates/hics-fm-qt/src/copy_job_tests.rs: paste_missing_first_source_records_error_and_copies_next; final full workspace result recorded in IMPLEMENTATION_STATUS."
+   ]
   },
   {
    "id": "REQ-SEL-919",
@@ -16596,13 +16603,13 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "crates/hics-fm-qt/src/relative_time.rs + cpp/format.cpp: separate instant offsets, locale day/month formatting, bounded shared UI clock",
-    "FileDelegate.qml uses modifiedAvailable/modifiedText and exact local tooltip; Gallery/Properties use exactTimeText with nanoseconds",
-    "docs/implementation/FILE_TIMES.md: full golden/native timezone/timer-resume matrix remains incomplete"
+    "crates/hics-fm-qt/src/relative_time.rs + cpp/format.cpp: independent instant offsets, locale date/month, signed decimal seconds/ns and bounded shared UI clock",
+    "FileDelegate shows exact timestamp tooltip and reacts to shared clock; Gallery/Properties use exact local time without JS rounding",
+    "docs/implementation/FILE_TIMES.md: normative full golden/timezone/suspend matrix remains incomplete"
    ],
    "verification_evidence": [
-    "620-result workspace audit includes Rust threshold/calendar/DST-shaped tests; actual Qt FORMAT GUI time/epoch/ns/DST assertions and metadata-role update passed in narrow ru window",
-    "Live timer/resume acceptance and full normative golden matrix remain unproven; see docs/implementation/FILE_TIMES.md"
+    "641-result workspace audit includes threshold/calendar/DST tests; FORMAT Qt GUI assertions passed",
+    "Native Weston live-times gate passed actual hover/30s timer/inactive-active refresh, preserving selection/focus/persistent index/nonzero scroll without modelReset/dataChanged; not a filesystem syscall trace"
    ],
    "previous_evidence": {
     "status": "met",

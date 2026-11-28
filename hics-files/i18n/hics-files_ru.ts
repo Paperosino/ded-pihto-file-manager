@@ -1,4 +1,5 @@
-<?xml version='1.0' encoding='utf-8'?>
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE TS>
 <TS version="2.1" language="ru_RU" sourcelanguage="en_US">
     <context>
         <name>CopyDialog</name>
@@ -535,6 +536,14 @@
             <source>Quick preview</source>
             <translation>Быстрый предпросмотр</translation>
         </message>
+        <message>
+            <source>Cut</source>
+            <translation>Вырезать</translation>
+        </message>
+        <message>
+            <source>Paste</source>
+            <translation>Вставить</translation>
+        </message>
     </context>
     <context>
         <name>FilterBar</name>
@@ -789,6 +798,26 @@
             <source>Close</source>
             <translation>Закрыть</translation>
         </message>
+        <message>
+            <source>Could not read the clipboard. Try again.</source>
+            <translation>Не удалось прочитать буфер обмена. Повторите попытку.</translation>
+        </message>
+        <message>
+            <source>Another copy operation is already running.</source>
+            <translation>Уже выполняется другое копирование.</translation>
+        </message>
+        <message>
+            <source>Paste</source>
+            <translation>Вставить</translation>
+        </message>
+        <message>
+            <source>Reading clipboard…</source>
+            <translation>Чтение буфера обмена…</translation>
+        </message>
+        <message>
+            <source>Paste: %1 of %2</source>
+            <translation>Вставка: %1 из %2</translation>
+        </message>
     </context>
     <context>
         <name>ListHeader</name>
@@ -826,6 +855,14 @@
         <message>
             <source>Move here</source>
             <translation>Переместить сюда</translation>
+        </message>
+        <message>
+            <source>Destination folder</source>
+            <translation>Папка назначения</translation>
+        </message>
+        <message>
+            <source>Go</source>
+            <translation>Перейти</translation>
         </message>
     </context>
     <context>
@@ -1275,6 +1312,58 @@
             <source>Shown: %1 of %2</source>
             <translation>Показано: %1 из %2</translation>
         </message>
+        <message>
+            <source>The source has already been restored.</source>
+            <translation>Источник уже восстановлен.</translation>
+        </message>
+        <message>
+            <source>Review the previous restore attempt before trying again.</source>
+            <translation>Проверьте предыдущую попытку восстановления перед повторной попыткой.</translation>
+        </message>
+        <message>
+            <source>The retained location is unknown; automatic restore is unavailable.</source>
+            <translation>Расположение сохранённых данных неизвестно; автоматическое восстановление недоступно.</translation>
+        </message>
+        <message>
+            <source>This record lacks the verified identities required for automatic restore.</source>
+            <translation>В этой записи нет проверенных идентификаторов, необходимых для автоматического восстановления.</translation>
+        </message>
+        <message>
+            <source>Source restoration</source>
+            <translation>Восстановление источника</translation>
+        </message>
+        <message>
+            <source>Recovery claim recorded before restore: %1</source>
+            <translation>Промежуточное расположение, записанное до восстановления: %1</translation>
+        </message>
+        <message>
+            <source>Last observed location: %1</source>
+            <translation>Последнее подтверждённое расположение: %1</translation>
+        </message>
+        <message>
+            <source>The restore outcome is unknown. Check the original, retained and recorded claim locations; no rollback is assumed.</source>
+            <translation>Результат восстановления неизвестен. Проверьте исходное, сохранённое и записанное промежуточное расположения; откат не подтверждён.</translation>
+        </message>
+        <message>
+            <source>Review keeps the retained data. Restore is available only for records with verified identities and never replaces an existing source. Permanent cleanup is not available here.</source>
+            <translation>Проверка сохраняет данные. Восстановление доступно только для записей с проверенными идентификаторами и не заменяет существующий источник. Безвозвратная очистка здесь недоступна.</translation>
+        </message>
+        <message>
+            <source>Source restored; destination copy kept</source>
+            <translation>Источник восстановлен; копия в назначении сохранена</translation>
+        </message>
+        <message>
+            <source>Confirm source restore</source>
+            <translation>Подтвердить восстановление источника</translation>
+        </message>
+        <message>
+            <source>Restore source…</source>
+            <translation>Восстановить источник…</translation>
+        </message>
+        <message>
+            <source>Show restored source folder</source>
+            <translation>Показать папку восстановленного источника</translation>
+        </message>
     </context>
     <context>
         <name>RiskDialog</name>
@@ -1603,6 +1692,44 @@ Destination: %2
 Назначение: %2
 %3</translation>
         </message>
+        <message>
+            <source>Could not paste this item.
+%1</source>
+            <translation>Не удалось вставить этот объект.
+%1</translation>
+        </message>
+        <message>
+            <source>Moved.</source>
+            <translation>Перемещено.</translation>
+        </message>
+        <message>
+            <source>The copy was created, but the move was not completed. The source was kept. Operation: %1</source>
+            <translation>Копия создана, но перемещение не завершено. Источник сохранён. Операция: %1</translation>
+        </message>
+        <message>
+            <source>The source was restored to %1. The destination copy was kept.</source>
+            <translation>Источник восстановлен в %1. Копия в назначении сохранена.</translation>
+        </message>
+        <message>
+            <source>The source restore was not confirmed. Check the operation journal before retrying.
+%1</source>
+            <translation>Восстановление источника не подтверждено. Проверьте журнал операций перед повторной попыткой.
+%1</translation>
+        </message>
+        <message>
+            <source>The restore outcome is unknown; no rollback is assumed. Check these locations before reviewing the operation.
+Recorded claim: %1
+Last observed location: %2
+%3</source>
+            <translation>Результат восстановления неизвестен; откат не подтверждён. Проверьте эти расположения перед подтверждением проверки.
+Записанное промежуточное расположение: %1
+Последнее подтверждённое расположение: %2
+%3</translation>
+        </message>
+        <message>
+            <source>The source is unavailable or its identity could not be confirmed. This item was skipped.</source>
+            <translation>Источник недоступен или его идентичность не подтверждена. Объект пропущен.</translation>
+        </message>
     </context>
     <context>
         <name>ColumnsView</name>
@@ -1860,6 +1987,10 @@ Destination: %2
             <source>Zoom out</source>
             <translation>Уменьшить</translation>
         </message>
+        <message>
+            <source>File</source>
+            <translation>Файл</translation>
+        </message>
     </context>
     <context>
         <name>FormatHelper</name>
@@ -1870,6 +2001,91 @@ Destination: %2
         <message>
             <source>B</source>
             <translation>Б</translation>
+        </message>
+    </context>
+    <context>
+        <name>hics::ClipboardPipeReader</name>
+        <message>
+            <source>Чтение буфера обмена отменено: данные или цель изменились.</source>
+            <translation>Чтение буфера обмена отменено: данные или цель изменились.</translation>
+        </message>
+    </context>
+    <context>
+        <name>hics::FolderModelShim</name>
+        <message>
+            <source>Подготовка отменена: буфер изменился или начато другое копирование.</source>
+            <translation>Подготовка отменена: буфер изменился или начато другое копирование.</translation>
+        </message>
+        <message>
+            <source>Выделение слишком велико для копирования текста (лимит 4 МиБ).</source>
+            <translation>Выделение слишком велико для копирования текста (лимит 4 МиБ).</translation>
+        </message>
+        <message>
+            <source>Счётчик буфера обмена исчерпан. Перезапустите приложение.</source>
+            <translation>Счётчик буфера обмена исчерпан. Перезапустите приложение.</translation>
+        </message>
+        <message>
+            <source>Выделение слишком велико для файлового буфера (лимит 4 МиБ или 10000 элементов).</source>
+            <translation>Выделение слишком велико для файлового буфера (лимит 4 МиБ или 10000 элементов).</translation>
+        </message>
+        <message>
+            <source>Не удалось подготовить файловый буфер: %1</source>
+            <translation>Не удалось подготовить файловый буфер: %1</translation>
+        </message>
+    </context>
+    <context>
+        <name>hics::WaylandClipboardReader</name>
+        <message>
+            <source>Подготовка буфера обмена не завершилась за 5 секунд. Повторите вставку.</source>
+            <translation>Подготовка буфера обмена не завершилась за 5 секунд. Повторите вставку.</translation>
+        </message>
+        <message>
+            <source>Ожидание буфера обмена отменено или источник не ответил.</source>
+            <translation>Ожидание буфера обмена отменено или источник не ответил.</translation>
+        </message>
+        <message>
+            <source>Источник буфера обмена не ответил вовремя.</source>
+            <translation>Источник буфера обмена не ответил вовремя.</translation>
+        </message>
+        <message>
+            <source>Ожидание копирования отменено.</source>
+            <translation>Ожидание копирования отменено.</translation>
+        </message>
+        <message>
+            <source>Чтение буфера обмена отменено: данные или цель изменились.</source>
+            <translation>Чтение буфера обмена отменено: данные или цель изменились.</translation>
+        </message>
+        <message>
+            <source>Файловый буфер Wayland недоступен. Дайте окну фокус и повторите вставку.</source>
+            <translation>Файловый буфер Wayland недоступен. Дайте окну фокус и повторите вставку.</translation>
+        </message>
+        <message>
+            <source>Ожидание буфера обмена отменено.</source>
+            <translation>Ожидание буфера обмена отменено.</translation>
+        </message>
+        <message>
+            <source>Не удалось запросить актуальный буфер обмена.</source>
+            <translation>Не удалось запросить актуальный буфер обмена.</translation>
+        </message>
+        <message>
+            <source>Не удалось начать чтение буфера обмена.</source>
+            <translation>Не удалось начать чтение буфера обмена.</translation>
+        </message>
+        <message>
+            <source>External file paste requires a runtime with native clipboard support.</source>
+            <translation>Для вставки файлов из других приложений нужна среда выполнения с поддержкой системного буфера обмена.</translation>
+        </message>
+        <message>
+            <source>Дайте окну фокус и повторите вставку.</source>
+            <translation>Дайте окну фокус и повторите вставку.</translation>
+        </message>
+        <message>
+            <source>Буфер обмена пуст или изменился.</source>
+            <translation>Буфер обмена пуст или изменился.</translation>
+        </message>
+        <message>
+            <source>Не удалось создать канал буфера обмена.</source>
+            <translation>Не удалось создать канал буфера обмена.</translation>
         </message>
     </context>
 </TS>

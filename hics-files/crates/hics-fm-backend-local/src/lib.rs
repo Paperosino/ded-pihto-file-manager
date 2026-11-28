@@ -16,7 +16,10 @@ mod poll;
 mod prepare;
 mod rename;
 mod retirement;
-pub use retirement::{PreparedRetirement, RetirementClaim, RetirementDisposition, RetirementNode};
+pub use retirement::{
+    PreparedRetirement, RetainedSourceAnchor, RetainedSourceRestore, RetirementClaim,
+    RetirementDisposition, RetirementNode,
+};
 mod space;
 mod symlink_copy;
 pub mod trash;

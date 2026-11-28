@@ -57,5 +57,35 @@ FORMAT GUI-проба в узком русском окне прошла Qt time
 обновление всех time roles без потери выбора и вывод Properties через настоящий QML.
 Gallery с обновлёнными metadata roles также прошла pixel/navigation/Properties
 регрессию. Синтетические смены QLocale внутри FORMAT не являются переключением
-языка приложения во время работы. Проверка живого 30-секундного tick/resume и
-полная нормативная golden matrix остаются открытыми.
+языка приложения во время работы. Полная нормативная golden matrix остаётся открытой; живой tick/resume
+проверен отдельным native сценарием ниже.
+
+Отдельная acceptance-проба `scripts/gui-smoke.py --live-times --output /tmp/live-times.png`
+(`HICS_FM_SMOKE_LIVE_TIMES=1`) создаёт настоящие файлы до старта приложения.
+Два неизменяемых mtime пересекают границу 60 секунд примерно через 15 и 40 секунд.
+Проба ждёт настоящего 30-секундного Qt timer, затем скрывает окно и возвращает
+его после второго порога, до следующего timer. Успех resume требует наблюдаемой
+смены `QGuiApplication::applicationState` inactive → active, а не ручного вызова
+сигнала. QPA без такой смены считается неподходящим и завершает пробу ошибкой.
+Дополнительно реальное указательное событие должно показать видимую подсказку
+с точными наносекундами и offset. Выбор, persistent index, курсор, keyboard focus
+и ненулевой scroll проверяются на сохранение; modelReset/dataChanged после
+подготовки запрещены. Проба опрашивает только UI/часы, не читает файлы повторно
+и не меняет metadata после старта. Это проверка одного живого порога и resume,
+не полная threshold golden matrix и не трассировка всех системных read/stat.
+Изоляция HOME/XDG/TZ относится только к дочернему процессу; системные часы и зона
+не меняются. Лимит готовности и сценария 55 секунд, внешний timeout 65 секунд.
+
+Для native activation используется тот же сценарий с
+`--live-times --weston-prefix /path/to/private/weston --output /tmp/live-native.png`.
+Runner поднимает отдельный headless/pixman Weston с fake seat и kiosk shell,
+закрытым runtime-каталогом и собственным HOME/XDG; host DISPLAY/Wayland/bus и
+настройки loader не наследуются. Готовность обеспечивает встроенный launcher
+Weston. Успех требует exit code приложения из отдельного result JSON, трёх
+маркерoв hover/timer/resume и нового PNG; один exit code Weston недостаточен.
+Native headless Weston не означает проверку suspend системы или Hyprland.
+
+Интегратор: `/tmp/hics-live-times-native-final.log` и отдельный app-result JSON
+подтвердили exit0, новый PNG и все три hover/timer/resume PASS в stock Weston15.0.1.
+Offscreen QPA подтвердил hover/tick, но не давал inactive state; этот ограниченный
+прогон закончился ошибкой и не подменяет native resume. Системные часы/зона не менялись.

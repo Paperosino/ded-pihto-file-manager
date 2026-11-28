@@ -373,3 +373,509 @@ fn only_explicit_intent_is_retained_and_reverse_rename_cannot_claim_restore() ->
     assert_eq!(fs::read(path)?, bytes);
     Ok(())
 }
+
+async fn anchored_review(
+    engine: &OperationEngine,
+    source: &Uri,
+    payload: &Uri,
+    selected: LocalIdentity,
+) -> Result<OpId, Box<dyn std::error::Error>> {
+    // Controlled journal fixture: the actual backend restore tests cover descriptor mutations.
+    let anchor = RetainedSourceAnchor {
+        source_parent: selected.into(),
+        quarantine: selected.into(),
+        payload: selected.into(),
+    };
+    let review = engine
+        .begin_retirement_review(source.clone(), payload.clone(), selected, context())
+        .await?;
+    let op = review.op();
+    review
+        .run_retirement_anchored(context(), {
+            let payload = payload.clone();
+            move |_| async move { Ok(((), Some((payload, selected)), Some(anchor))) }
+        })
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(op)
+}
+#[tokio::test]
+async fn correlated_restore_persists_begin_before_worker_and_only_known_commit_marks_restored()
+-> TestResult {
+    let root = tempfile::tempdir()?;
+    let path = root.path().join("state/journal.jsonl");
+    let source = uri(&root.path().join("source"))?;
+    fs::create_dir(root.path().join("source"))?;
+    let backend = Arc::new(LocalBackend);
+    let selected = backend
+        .stat(&source, Follow::NoFollow, StatSync::Refresh, context())
+        .await?
+        .local_identity
+        .ok_or("identity")?;
+    let engine = OperationEngine::open(path.clone(), backend, Limits::default()).await?;
+    let payload = uri(&root.path().join(".hics-retained-test/payload"))?;
+    let original = anchored_review(&engine, &source, &payload, selected).await?;
+    let bytes_before = fs::read(&path)?;
+    let expected_source = source.to_string();
+    let result = engine
+        .restore_retained_source_with(original, context(), move |request, _| async move {
+            let persisted = fs::read_to_string(path)
+                .map_err(|e| hics_fm_vfs::VfsError::InvalidInput(e.to_string()))?;
+            assert!(persisted.contains("restore_source"));
+            assert!(persisted.contains("restore_claim"));
+            assert_eq!(request.source.to_string(), expected_source);
+            assert!(request.claim_name.starts_with(b".hics-restore-"));
+            Ok(RetainedSourceRestore::Restored {
+                source: request.source.to_string(),
+                observed: selected.into(),
+            })
+        })
+        .await
+        .map_err(|e| e.to_string())?;
+    assert!(matches!(result, RetainedSourceRestore::Restored { .. }));
+    let page = engine.retained_source_reviews(0, 200).await?;
+    assert!(page.items[0].restored);
+    assert!(!page.items[0].reviewed);
+    assert!(fs::read(root.path().join("state/journal.jsonl"))?.starts_with(&bytes_before));
+    Ok(())
+}
+#[tokio::test]
+async fn correlated_unknown_restore_survives_reopen_and_blocks_duplicate_attempt() -> TestResult {
+    let root = tempfile::tempdir()?;
+    let path = root.path().join("state/journal.jsonl");
+    fs::create_dir(root.path().join("source"))?;
+    let source = uri(&root.path().join("source"))?;
+    let backend = Arc::new(LocalBackend);
+    let selected = backend
+        .stat(&source, Follow::NoFollow, StatSync::Refresh, context())
+        .await?
+        .local_identity
+        .ok_or("identity")?;
+    let engine = OperationEngine::open(path.clone(), backend.clone(), Limits::default()).await?;
+    let payload = uri(&root.path().join(".hics-retained-test/payload"))?;
+    let original = anchored_review(&engine, &source, &payload, selected).await?;
+    engine
+        .restore_retained_source_with(original, context(), |request, _| async move {
+            Ok(RetainedSourceRestore::Unknown {
+                claim: request.payload.to_string(),
+                confirmed: None,
+                detail: "injected cancellation after claim".into(),
+            })
+        })
+        .await
+        .map_err(|e| e.to_string())?;
+    assert!(!engine.retained_source_reviews(0, 200).await?.items[0].restored);
+    let report = engine.recovery_report().await?;
+    assert!(
+        report.pending.iter().any(|row| row.retirement == Some(RetirementIntent::RestoreSource))
+    );
+    let called = Arc::new(AtomicBool::new(false));
+    let observed_call = called.clone();
+    assert!(
+        engine
+            .restore_retained_source_with(original, context(), move |_, _| async move {
+                observed_call.store(true, Ordering::SeqCst);
+                Err(hics_fm_vfs::VfsError::InvalidInput("duplicate reached backend".into()))
+            })
+            .await
+            .is_err()
+    );
+    assert!(!called.load(Ordering::SeqCst), "duplicate must not reach backend");
+    assert!(matches!(
+        engine
+            .execute(
+                Mutation::Mkdir {
+                    target: uri(&root.path().join("unknown-must-not-unpause"))?,
+                    mode: 0o700
+                },
+                context()
+            )
+            .await,
+        Err(OperationError::RecoveryRequired)
+    ));
+    assert!(!root.path().join("unknown-must-not-unpause").exists());
+    assert!(engine.drain(std::time::Duration::from_secs(2)).await);
+    drop(engine);
+    // Existing open contract deliberately refuses pending history after restart.
+    // Read-only recovery must preserve both intents and the unknown outcome.
+    assert!(matches!(
+        OperationEngine::open(path.clone(), backend, Limits::default()).await,
+        Err(OperationError::RecoveryRequired)
+    ));
+    let history = inspect_retained_source_file(&path, Limits::default(), 0, 200)?;
+    assert!(!history.items[0].restored && !history.items[0].can_restore);
+    let reopened = crate::inspect_recovery_file(&path, Limits::default())?;
+    assert_eq!(reopened.pending.len(), 2);
+    let restore = reopened
+        .pending
+        .iter()
+        .find(|row| row.retirement == Some(RetirementIntent::RestoreSource))
+        .ok_or("missing reopened restore")?;
+    assert_eq!(restore.restore_of, Some(original));
+    assert!(restore.restore_claim.is_some());
+    assert!(matches!(restore.restore_result, Some(RetainedSourceRestore::Unknown { .. })));
+    Ok(())
+}
+#[tokio::test]
+async fn dropped_restore_awaiter_cancels_but_supervisor_persists_unknown() -> TestResult {
+    let root = tempfile::tempdir()?;
+    let source = uri(&root.path().join("source"))?;
+    fs::create_dir(root.path().join("source"))?;
+    let backend = Arc::new(LocalBackend);
+    let selected = backend
+        .stat(&source, Follow::NoFollow, StatSync::Refresh, context())
+        .await?
+        .local_identity
+        .ok_or("identity")?;
+    let engine =
+        OperationEngine::open(root.path().join("state/journal.jsonl"), backend, Limits::default())
+            .await?;
+    let original = anchored_review(
+        &engine,
+        &source,
+        &uri(&root.path().join(".hics-retained-test/payload"))?,
+        selected,
+    )
+    .await?;
+    let (started, entered) = tokio::sync::oneshot::channel();
+    let (release, wait) = tokio::sync::oneshot::channel();
+    let owned = engine.clone();
+    let caller = tokio::spawn(async move {
+        owned
+            .restore_retained_source_with(original, context(), move |request, ctx| async move {
+                let _ = started.send(());
+                let _ = wait.await;
+                assert!(ctx.cancellation.is_cancelled());
+                Ok(RetainedSourceRestore::Unknown {
+                    claim: request.payload.to_string(),
+                    confirmed: None,
+                    detail: "cancelled".into(),
+                })
+            })
+            .await
+    });
+    entered.await?;
+    caller.abort();
+    assert!(caller.await.is_err());
+    assert_eq!(engine.0.running.available_permits(), 0);
+    release.send(()).map_err(|_| "supervisor disappeared")?;
+    tokio::time::timeout(std::time::Duration::from_secs(3), async {
+        while engine.0.running.available_permits() == 0 {
+            tokio::task::yield_now().await;
+        }
+    })
+    .await?;
+    assert!(!engine.retained_source_reviews(0, 200).await?.items[0].restored);
+    assert!(
+        engine
+            .recovery_report()
+            .await?
+            .pending
+            .iter()
+            .any(|row| row.retirement == Some(RetirementIntent::RestoreSource)
+                && row.completed_steps == 1)
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn correlated_restore_backend_wrong_identity_cannot_mark_history_restored() -> TestResult {
+    let root = tempfile::tempdir()?;
+    let source = uri(&root.path().join("source"))?;
+    fs::create_dir(root.path().join("source"))?;
+    let backend = Arc::new(LocalBackend);
+    let selected = backend
+        .stat(&source, Follow::NoFollow, StatSync::Refresh, context())
+        .await?
+        .local_identity
+        .ok_or("identity")?;
+    let engine =
+        OperationEngine::open(root.path().join("state/journal.jsonl"), backend, Limits::default())
+            .await?;
+    let original = anchored_review(
+        &engine,
+        &source,
+        &uri(&root.path().join(".hics-retained-test/payload"))?,
+        selected,
+    )
+    .await?;
+    let result = engine
+        .restore_retained_source_with(original, context(), |request, _| async move {
+            let mut wrong = request.anchor.payload;
+            wrong.inode += 1;
+            Ok(RetainedSourceRestore::Restored {
+                source: request.source.to_string(),
+                observed: wrong,
+            })
+        })
+        .await;
+    assert!(result.is_err());
+    let history = engine.retained_source_reviews(0, 200).await?;
+    assert!(!history.items[0].restored && !history.items[0].can_restore);
+    let report = engine.recovery_report().await?;
+    let pending = report
+        .pending
+        .iter()
+        .find(|row| row.retirement == Some(RetirementIntent::RestoreSource))
+        .ok_or("missing pending restore")?;
+    assert_eq!(pending.restore_of, Some(original));
+    assert!(pending.restore_claim.as_ref().is_some_and(|uri| uri.ends_with("/payload")));
+    assert!(pending.restore_result.is_none());
+    Ok(())
+}
+
+#[tokio::test]
+async fn explicit_recovery_open_restores_real_retained_tree_after_restart_and_blocks_execute()
+-> TestResult {
+    use hics_fm_backend_local::{
+        RetainedSourceAnchor as NativeAnchor, RetainedSourceRestore as NativeRestore,
+        RetirementNode,
+    };
+    use hics_fm_vfs::EntryKind;
+    let root = tempfile::tempdir()?;
+    let source_path = root.path().join("source");
+    let target_path = root.path().join("target");
+    fs::create_dir(&source_path)?;
+    fs::create_dir(&target_path)?;
+    fs::write(source_path.join("file"), b"real restart restore bytes")?;
+    fs::write(target_path.join("file"), b"real restart restore bytes")?;
+    let source = uri(&source_path)?;
+    let target = uri(&target_path)?;
+    let backend = Arc::new(LocalBackend);
+    let identity = |uri: Uri| {
+        let backend = backend.clone();
+        async move {
+            backend
+                .stat(&uri, Follow::NoFollow, StatSync::Refresh, context())
+                .await?
+                .local_identity
+                .ok_or_else(|| hics_fm_vfs::VfsError::InvalidInput("identity unavailable".into()))
+        }
+    };
+    let selected = identity(source.clone()).await?;
+    let nodes = vec![
+        RetirementNode {
+            relative: vec![],
+            kind: EntryKind::Directory,
+            source: selected,
+            target: identity(target.clone()).await?,
+        },
+        RetirementNode {
+            relative: b"file".to_vec(),
+            kind: EntryKind::File,
+            source: identity(uri(&source_path.join("file"))?).await?,
+            target: identity(uri(&target_path.join("file"))?).await?,
+        },
+    ];
+    let prepared = backend.prepare_retirement(source.clone(), target, nodes, context()).await?;
+    let path = root.path().join("state/journal.jsonl");
+    let engine = OperationEngine::open(path.clone(), backend.clone(), Limits::default()).await?;
+    let review = engine
+        .begin_retirement_review(
+            source.clone(),
+            uri(&root.path().join(".hics-retained-restart/payload"))?,
+            selected,
+            context(),
+        )
+        .await?;
+    let original = review.op();
+    review
+        .run_retirement_anchored(context(), move |ctx| async move {
+            let claim = LocalBackend
+                .claim_retirement(prepared, b".hics-retained-restart".to_vec(), ctx)
+                .await?;
+            let actual = claim.payload.clone().zip(claim.observed);
+            let anchor = claim.anchor.map(|a| RetainedSourceAnchor {
+                source_parent: a.source_parent.into(),
+                quarantine: a.quarantine.into(),
+                payload: a.payload.into(),
+            });
+            Ok((claim, actual, anchor))
+        })
+        .await
+        .map_err(|e| e.to_string())?;
+    assert!(!source_path.exists());
+    engine.acknowledge_reviewed(original, context()).await?;
+    assert!(engine.drain(std::time::Duration::from_secs(2)).await);
+    drop(engine);
+    let recovered = OperationEngine::open_for_recovery(path, backend, Limits::default()).await?;
+    recovered
+        .execute(
+            Mutation::Mkdir {
+                target: uri(&root.path().join("ordinary-before-restore"))?,
+                mode: 0o700,
+            },
+            context(),
+        )
+        .await?;
+    assert!(root.path().join("ordinary-before-restore").is_dir());
+    let outcome = recovered
+        .restore_retained_source_with(original, context(), |request, ctx| async move {
+            let local = |id: ObjectIdentity| LocalIdentity {
+                device_major: id.device_major,
+                device_minor: id.device_minor,
+                inode: id.inode,
+                birth: id.birth,
+                mount_id: None,
+            };
+            let anchor = NativeAnchor {
+                source_parent: local(request.anchor.source_parent),
+                quarantine: local(request.anchor.quarantine),
+                payload: local(request.anchor.payload),
+            };
+            Ok(
+                match LocalBackend
+                    .restore_retained_source(
+                        request.source,
+                        request.payload,
+                        anchor,
+                        request.claim_name,
+                        ctx,
+                    )
+                    .await?
+                {
+                    NativeRestore::Restored { source, observed } => {
+                        RetainedSourceRestore::Restored {
+                            source: source.to_string(),
+                            observed: observed.into(),
+                        }
+                    },
+                    NativeRestore::Unknown { claim, confirmed, detail } => {
+                        RetainedSourceRestore::Unknown {
+                            claim: claim.to_string(),
+                            confirmed: confirmed.map(|uri| uri.to_string()),
+                            detail,
+                        }
+                    },
+                },
+            )
+        })
+        .await
+        .map_err(|e| e.to_string())?;
+    assert!(matches!(outcome, RetainedSourceRestore::Restored { .. }));
+    assert_eq!(fs::read(source_path.join("file"))?, b"real restart restore bytes");
+    assert_eq!(fs::read(target_path.join("file"))?, b"real restart restore bytes");
+    assert!(recovered.retained_source_reviews(0, 200).await?.items[0].restored);
+    recovered
+        .execute(
+            Mutation::Mkdir {
+                target: uri(&root.path().join("ordinary-after-restore"))?,
+                mode: 0o700,
+            },
+            context(),
+        )
+        .await?;
+    assert!(root.path().join("ordinary-after-restore").is_dir());
+
+    Ok(())
+}
+#[tokio::test]
+async fn explicit_recovery_open_never_creates_missing_paths_or_repairs_torn_tail() -> TestResult {
+    use std::io::Write;
+    let root = tempfile::tempdir()?;
+    let missing = root.path().join("missing-parent/journal.jsonl");
+    assert!(
+        OperationEngine::open_for_recovery(missing, Arc::new(LocalBackend), Limits::default())
+            .await
+            .is_err()
+    );
+    assert!(!root.path().join("missing-parent").exists());
+    let path = root.path().join("journal.jsonl");
+    drop(crate::Journal::open(&path, Limits::default())?);
+    fs::OpenOptions::new().append(true).open(&path)?.write_all(b"{\"torn\":")?;
+    let before = fs::read(&path)?;
+    assert!(matches!(
+        OperationEngine::open_for_recovery(path.clone(), Arc::new(LocalBackend), Limits::default())
+            .await,
+        Err(OperationError::Journal(crate::JournalError::TornTail))
+    ));
+    assert_eq!(fs::read(path)?, before);
+    Ok(())
+}
+
+#[tokio::test]
+async fn clean_recovery_open_refused_restore_before_begin_does_not_pause_ordinary_work()
+-> TestResult {
+    let root = tempfile::tempdir()?;
+    fs::create_dir(root.path().join("source"))?;
+    let source = uri(&root.path().join("source"))?;
+    let backend = Arc::new(LocalBackend);
+    let selected = backend
+        .stat(&source, Follow::NoFollow, StatSync::Refresh, context())
+        .await?
+        .local_identity
+        .ok_or("identity")?;
+    let path = root.path().join("state/journal.jsonl");
+    let engine = OperationEngine::open(path.clone(), backend.clone(), Limits::default()).await?;
+    let original = anchored_review(
+        &engine,
+        &source,
+        &uri(&root.path().join(".hics-retained-test/payload"))?,
+        selected,
+    )
+    .await?;
+    engine.acknowledge_reviewed(original, context()).await?;
+    assert!(engine.drain(std::time::Duration::from_secs(2)).await);
+    drop(engine);
+    let recovered = OperationEngine::open_for_recovery(path, backend, Limits::default()).await?;
+    let called = Arc::new(AtomicBool::new(false));
+    let observed = called.clone();
+    assert!(
+        recovered
+            .restore_retained_source_with(OpId::new()?, context(), move |_, _| async move {
+                observed.store(true, Ordering::SeqCst);
+                Err(hics_fm_vfs::VfsError::InvalidInput("stale restore reached backend".into()))
+            })
+            .await
+            .is_err()
+    );
+    assert!(!called.load(Ordering::SeqCst));
+    assert!(recovered.recovery_report().await?.pending.is_empty());
+    recovered
+        .execute(
+            Mutation::Mkdir {
+                target: uri(&root.path().join("ordinary-after-refusal"))?,
+                mode: 0o700,
+            },
+            context(),
+        )
+        .await?;
+    assert!(root.path().join("ordinary-after-refusal").is_dir());
+    Ok(())
+}
+#[tokio::test]
+async fn pending_recovery_open_keeps_ordinary_work_blocked() -> TestResult {
+    let root = tempfile::tempdir()?;
+    fs::create_dir(root.path().join("source"))?;
+    let source = uri(&root.path().join("source"))?;
+    let backend = Arc::new(LocalBackend);
+    let selected = backend
+        .stat(&source, Follow::NoFollow, StatSync::Refresh, context())
+        .await?
+        .local_identity
+        .ok_or("identity")?;
+    let path = root.path().join("state/journal.jsonl");
+    let engine = OperationEngine::open(path.clone(), backend.clone(), Limits::default()).await?;
+    anchored_review(
+        &engine,
+        &source,
+        &uri(&root.path().join(".hics-retained-test/payload"))?,
+        selected,
+    )
+    .await?;
+    assert!(engine.drain(std::time::Duration::from_secs(2)).await);
+    drop(engine);
+    let recovered = OperationEngine::open_for_recovery(path, backend, Limits::default()).await?;
+    assert!(matches!(
+        recovered
+            .execute(
+                Mutation::Mkdir { target: uri(&root.path().join("must-not-create"))?, mode: 0o700 },
+                context()
+            )
+            .await,
+        Err(OperationError::RecoveryRequired)
+    ));
+    assert!(!root.path().join("must-not-create").exists());
+    assert_eq!(recovered.recovery_report().await?.pending.len(), 1);
+    Ok(())
+}

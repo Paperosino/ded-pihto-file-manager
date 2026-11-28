@@ -32,6 +32,16 @@ mod qobject {
             keep_both: bool,
         );
         #[qinvokable]
+        #[cxx_name = "startFrozen"]
+        fn start_frozen(
+            self: Pin<&mut CopyJob>,
+            sources: &QString,
+            target: &QString,
+            target_snapshot: &QString,
+            allow_low_space: bool,
+            keep_both: bool,
+        );
+        #[qinvokable]
         #[cxx_name = "requestPause"]
         fn request_pause(self: Pin<&mut CopyJob>, paused: bool);
         #[qinvokable]
@@ -288,12 +298,54 @@ impl qobject::CopyJob {
     pub fn cancel(self: Pin<&mut Self>) {
         self.rust().cancellation.cancel();
     }
+    pub fn start_frozen(
+        mut self: Pin<&mut Self>,
+        sources: &QString,
+        target: &QString,
+        target_snapshot: &QString,
+        allow_low_space: bool,
+        keep_both: bool,
+    ) {
+        if *self.busy() {
+            return;
+        }
+        let guard =
+            crate::copy_sources::decode(&target_snapshot.to_string()).and_then(|mut sources| {
+                if sources.len() != 1 {
+                    return Err("Некорректный снимок назначения.".into());
+                }
+                let source = sources.remove(0);
+                let identity = source.expected.ok_or("Нет идентичности назначения.")?;
+                if source.uri.to_string() != target.to_string() {
+                    return Err("Назначение изменилось.".into());
+                }
+                Ok((source.uri, identity))
+            });
+        match guard {
+            Ok(guard) => {
+                self.as_mut().start_inner(sources, target, allow_low_space, keep_both, Some(guard))
+            },
+            Err(error) => {
+                self.as_mut().set_snapshot(QString::from(&Report::failure(error).encode(true)))
+            },
+        }
+    }
     pub fn start(
+        self: Pin<&mut Self>,
+        sources: &QString,
+        target: &QString,
+        allow_low_space: bool,
+        keep_both: bool,
+    ) {
+        self.start_inner(sources, target, allow_low_space, keep_both, None);
+    }
+    fn start_inner(
         mut self: Pin<&mut Self>,
         sources: &QString,
         target: &QString,
         allow_low_space: bool,
         keep_both: bool,
+        guard: Option<(Uri, hics_fm_vfs::LocalIdentity)>,
     ) {
         if *self.busy() {
             return;
@@ -320,6 +372,7 @@ impl qobject::CopyJob {
         let sources = sources.to_string();
         let target = target.to_string();
         let mut context = OpContext::new(DirGeneration(serial));
+        context.destination_guard = guard;
         let pause = Arc::new(CopyPause::default());
         context.copy_pause = Some(pause.clone());
         self.as_mut().rust_mut().pause_control = pause;
@@ -622,6 +675,11 @@ async fn run_batch(
             return report;
         },
     };
+    if context.destination_guard.as_ref().is_some_and(|(uri, expected)| {
+        uri != &target || !expected.matches_observation(target_identity)
+    }) {
+        return Report::failure("Каталог назначения изменился. Вставка остановлена.".into());
+    }
     let mut preflight = Vec::with_capacity(sources.len());
     let mut identities = BTreeMap::new();
     let mut trees = BTreeMap::new();

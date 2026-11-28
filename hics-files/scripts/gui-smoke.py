@@ -8,6 +8,9 @@ import zlib
 from pathlib import Path
 import subprocess
 import tempfile
+import time
+import signal
+import sys
 
 root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
@@ -15,7 +18,11 @@ parser.add_argument("--binary", type=Path, default=root / "target/debug/hics-fm-
 parser.add_argument("--output", type=Path, required=True)
 parser.add_argument("--journal-fixture", choices=("pending", "corrupt", "reviewed", "gui-reviewed", "gui-copy-reviewed", "warnings"))
 parser.add_argument("--cli-binary", type=Path, default=root / "target/debug/hics-fm-cli")
+parser.add_argument("--live-times", action="store_true", help="separate real 30s clock/activation acceptance (up to 60s)")
+parser.add_argument("--weston-prefix", type=Path, help="Private native Weston prefix; only with --live-times")
 args = parser.parse_args()
+if args.weston_prefix and not (args.live_times or os.environ.get("HICS_FM_SMOKE_LIVE_TIMES") == "1"):
+    parser.error("--weston-prefix requires --live-times")
 output = args.output.resolve()
 output.parent.mkdir(parents=True, exist_ok=True)
 def object_identity(metadata):
@@ -160,6 +167,24 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         with open(os.fsencode(home) + b"/raw-\xff.txt", "wb") as source:
             source.write(b"raw rename contents")
     environment = dict(os.environ)
+    live_times = args.live_times or environment.get("HICS_FM_SMOKE_LIVE_TIMES") == "1"
+    if live_times:
+        incompatible = [key for key, value in environment.items()
+            if key.startswith("HICS_FM_SMOKE_") and value == "1"
+            and key not in ("HICS_FM_SMOKE_LIVE_TIMES", "HICS_FM_SMOKE_VERBOSE", "HICS_FM_SMOKE_NARROW")]
+        if incompatible or args.journal_fixture:
+            raise SystemExit("live times requires a separate fixture: " + str(incompatible))
+        for index in range(100):
+            (home / f"time-{index:04}.txt").write_text("clock acceptance")
+        # Two real immutable mtimes cross the 60s boundary at +15s/+40s.
+        # File metadata is created once, before the application starts.
+        now = time.time_ns() // 1_000_000_000
+        for index, age in ((40, 45), (41, 20)):
+            stamp = (now - age) * 1_000_000_000 + 123456789
+            os.utime(home / f"time-{index:04}.txt", ns=(stamp, stamp))
+        environment["HICS_FM_SMOKE_LIVE_TIMES"] = "1"
+        environment["HICS_FM_TEST_TIME_START"] = str(now)
+        environment["TZ"] = "UTC"
     # Pointer/keyboard input assertions extend the selection scenario. Running only
     # INPUT used to skip setup and wait forever at the clipboard stage.
     if environment.get("HICS_FM_SMOKE_INPUT") == "1":
@@ -204,7 +229,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         DBUS_SESSION_BUS_ADDRESS="unix:path=/nonexistent-hics-fm-test-bus",
         HICS_FM_SMOKE_OUTPUT=str(output),
         HICS_FM_EXPECTED_ROWS=(
-            "5" if gallery_probe else "4" if tree_copy_probe else "103" if report_pages_probe else "123" if refresh_probe
+            "103" if live_times else "5" if gallery_probe else "4" if tree_copy_probe else "103" if report_pages_probe else "123" if refresh_probe
             # The hardlink fixture adds `destination` to the usual three entries.
             else "4" if os.environ.get("HICS_FM_SMOKE_SPARSE") == "1"
             or os.environ.get("HICS_FM_SMOKE_MALFORMED") == "1"
@@ -404,11 +429,69 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
     if broken_views:
         broken_views_path.parent.mkdir(parents=True, exist_ok=True)
         broken_views_path.write_bytes(broken_views_body)
-    result = subprocess.run(
-        [str(args.binary.resolve()), "--smoke-test"], env=environment,
-        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-        timeout=60 if (trash_probe or move_probe or language_probe or keys_probe or structure_probe or view_probes) else 20,
-    )
+    if args.weston_prefix:
+        prefix = args.weston_prefix.resolve(strict=True)
+        weston = (prefix / "bin/weston").resolve(strict=True)
+        runtime = private / "run"
+        runtime.mkdir(mode=0o700)
+        # No host display, sockets, plugin paths, loader paths or desktop session.
+        native_environment = {key: value for key, value in environment.items()
+            if key.startswith("HICS_FM_") or key in ("HOME", "LANG", "LANGUAGE", "LC_ALL", "TZ",
+                "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME")}
+        native_environment.update(
+            PATH="/usr/bin:/bin", XDG_RUNTIME_DIR=str(runtime),
+            WAYLAND_DISPLAY="hics-fm-private-live-times", QT_QPA_PLATFORM="wayland",
+            QT_QPA_PLATFORMTHEME="", QT_QUICK_BACKEND="software",
+            QT_WAYLAND_DISABLE_WINDOWDECORATION="1", QT_FORCE_STDERR_LOGGING="1",
+            DBUS_SESSION_BUS_ADDRESS="unix:path=" + str(private / "absent-session-bus"),
+            DBUS_SYSTEM_BUS_ADDRESS="unix:path=" + str(private / "absent-system-bus"),
+            LD_LIBRARY_PATH=str(prefix / "lib") + ":" + str(prefix / "lib/weston"),
+        )
+        modules = sorted((prefix / "lib").glob("libweston-*/*.so")) + sorted((prefix / "lib/weston").glob("*.so"))
+        native_environment["WESTON_MODULE_MAP"] = ";".join(path.name + "=" + str(path) for path in modules)
+        app_result = Path(str(output) + ".app-result.json")
+        app_result.unlink(missing_ok=True)
+        output.unlink(missing_ok=True)
+        launcher = private / "launch-app.py"
+        launcher.write_text("import json, subprocess, pathlib\n"
+            + "result = subprocess.run(" + repr([str(args.binary.resolve()), "--smoke-test"]) + ")\n"
+            + "pathlib.Path(" + repr(str(app_result)) + ").write_text(json.dumps({'returncode': result.returncode}))\n"
+            + "raise SystemExit(result.returncode)\n")
+        session_log = Path(str(output) + ".weston.log")
+        process = None
+        try:
+            with session_log.open("w") as log:
+                # Weston's launcher supplies compositor readiness; no sleep/socket polling.
+                process = subprocess.Popen([str(weston), "--backend=headless", "--renderer=pixman", "--fake-seat",
+                    "--shell=kiosk-shell.so", "--width=1100", "--height=760", "--idle-time=0", "--no-config",
+                    "--socket=hics-fm-private-live-times", "--", sys.executable, str(launcher)],
+                    env=native_environment, stdout=log, stderr=log, start_new_session=True)
+                status = process.wait(timeout=65)
+        finally:
+            if process is not None:
+                try:
+                    os.killpg(process.pid, signal.SIGTERM)
+                except ProcessLookupError:
+                    pass
+                try:
+                    process.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    os.killpg(process.pid, signal.SIGKILL)
+                    process.wait(timeout=5)
+        native_log = session_log.read_text()
+        assert status == 0, f"Weston failed ({status}): {native_log[-4000:]}"
+        assert app_result.exists() and json.loads(app_result.read_text())["returncode"] == 0, native_log[-4000:]
+        for marker in ("PASS real pointer hover:", "PASS live timer:", "PASS live resume:"):
+            assert marker in native_log, native_log[-4000:]
+        assert "hics-fm-qml:" not in native_log and "hics-fm-app: GUI exited" not in native_log, native_log[-4000:]
+        assert output.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"), "native app did not save PNG"
+        result = subprocess.CompletedProcess([], 0, "", native_log)
+    else:
+        result = subprocess.run(
+            [str(args.binary.resolve()), "--smoke-test"], env=environment,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            timeout=65 if live_times else 60 if (trash_probe or move_probe or language_probe or keys_probe or structure_probe or view_probes) else 20,
+        )
     if os.environ.get("HICS_FM_SMOKE_VERBOSE") == "1":
         # Debug aid for the long trash/panel flows: show the app log first.
         print(f"--- app stderr (rc={result.returncode}) ---\n{result.stderr}")

@@ -35,6 +35,12 @@ Dialog {
         }
         open()
     }
+    function startPaste(sources, target, targetSnapshot) {
+        if (job.busy || destination.creatingDirectory) return false
+        showFor(sources, target)
+        job.startFrozen(sources, target, targetSnapshot, false, false)
+        return true
+    }
     onOpened: path.forceActiveFocus()
     onClosed: { creatingTarget = false; destination.stopWatching(); job.cancel(); if (returnFocusItem) returnFocusItem.forceActiveFocus() }
     CopyJob { id: job; objectName: "copyJob"; onDirectoryChanged: directory => dialog.directoryChanged(directory) }

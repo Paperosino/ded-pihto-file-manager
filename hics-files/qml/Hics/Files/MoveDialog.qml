@@ -7,13 +7,14 @@ import Hics.Files 1.0
 // Destination picker for "move to…" (REQ-OPS-040/041).
 //
 // The folder list reuses FolderModel with its own object name so it never disturbs the
-// main view. The move itself is a single backend call per object: same-filesystem moves
-// are one rename, cross-filesystem moves copy, verify and then remove the source.
+// main view. The engine journals namespace changes and explicitly reports retained
+// cross-filesystem results; closing the picker never means that the move completed.
 Dialog {
     id: dialog
     objectName: "moveDialog"
     property Item returnFocusItem
     property string startDirectory: ""
+    property bool pathEdited: false
     readonly property alias destination: picker
     /// Emitted with the chosen absolute directory when the user confirms.
     signal moveRequested(string directory)
@@ -22,14 +23,16 @@ Dialog {
     anchors.centerIn: parent
     width: Math.min(560, parent ? parent.width - 32 : 560)
     height: Math.min(520, parent ? parent.height - 32 : 520)
-    padding: 0
+    padding: Theme.space2XL
     modal: true
-    closePolicy: Popup.CloseOnEscape
+    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     onOpened: {
+        pathEdited = false
+        destinationInput.text = picker.location
         if (startDirectory.length) picker.openDirectory(startDirectory)
         cancelButton.forceActiveFocus()
     }
-    onClosed: picker.stopWatching()
+    onClosed: { picker.stopWatching(); if (returnFocusItem) returnFocusItem.forceActiveFocus() }
 
     font.family: Theme.fontFamily
     background: Rectangle {
@@ -47,13 +50,38 @@ Dialog {
     }
     contentItem: ColumnLayout {
         spacing: Theme.spaceM
-        anchors.leftMargin: Theme.space2XL
-        anchors.rightMargin: Theme.space2XL
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Theme.spaceS
+            TextField {
+                id: destinationInput
+                objectName: "moveDestinationInput"
+                Layout.fillWidth: true
+                placeholderText: qsTr("Destination folder")
+                Accessible.name: qsTr("Destination folder")
+                selectByMouse: true
+                color: Theme.mOnSurface
+                selectedTextColor: Theme.mOnPrimaryContainer
+                selectionColor: Theme.primaryContainer
+                font.family: Theme.fontFamily
+                background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusSmall; border.color: destinationInput.activeFocus ? Theme.primary : Theme.outlineVariant; border.width: destinationInput.activeFocus ? 2 : 1 }
+                onTextEdited: dialog.pathEdited = true
+                onAccepted: if (!inputMethodComposing) { dialog.pathEdited = false; picker.openDirectory(text) }
+            }
+            ToolbarButton {
+                objectName: "moveOpenDestination"
+                text: qsTr("Go")
+                symbol: "arrow_forward"
+                compact: true
+                enabled: !picker.busy && destinationInput.text.length > 0
+                onClicked: { dialog.pathEdited = false; picker.openDirectory(destinationInput.text) }
+            }
+        }
 
         RowLayout {
             Layout.fillWidth: true
             spacing: Theme.spaceS
-            ToolbarButton { objectName: "moveUpButton"; text: qsTr("Up"); symbol: "arrow_upward"; compact: true; enabled: picker.canBack || picker.location !== "/"; onClicked: picker.goUp() }
+            ToolbarButton { objectName: "moveUpButton"; text: qsTr("Up"); symbol: "arrow_upward"; compact: true; enabled: !picker.busy && picker.location !== "/"; onClicked: { dialog.pathEdited = false; picker.goUp() } }
             Label {
                 objectName: "moveDestinationPath"
                 Layout.fillWidth: true
@@ -104,8 +132,8 @@ Dialog {
                         }
                     }
                     TapHandler {
-                        onTapped: picker.openRow(folderRow.index)
-                        onDoubleTapped: picker.openRow(folderRow.index)
+                        onTapped: { dialog.pathEdited = false; picker.openRow(folderRow.index) }
+                        onDoubleTapped: { dialog.pathEdited = false; picker.openRow(folderRow.index) }
                     }
                 }
             }
@@ -128,15 +156,16 @@ Dialog {
             ToolbarButton {
                 objectName: "moveConfirm"
                 text: qsTr("Move here")
-                enabled: !picker.busy
-                // `location` is a decoded path; the move API takes URIs.
-                onClicked: { dialog.close(); dialog.moveRequested("file://" + picker.location.replace(/^\/+/, "/")) }
+                enabled: !picker.busy && !picker.error.length && !dialog.pathEdited && picker.canonicalLocation(picker.location).length > 0
+                // location may itself be a lossless URI for a non-UTF-8 directory.
+                onClicked: { const uri = picker.canonicalLocation(picker.location); if (uri.length) { dialog.close(); dialog.moveRequested(uri) } }
             }
         }
     }
     FolderModel {
         id: picker
         objectName: "moveDestinationModel"
+        onLocationChanged: if (!dialog.pathEdited) destinationInput.text = location
     }
     enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Motion.popupEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.popupEffectsCurve } }
     exit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Motion.popupEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.popupEffectsCurve } }

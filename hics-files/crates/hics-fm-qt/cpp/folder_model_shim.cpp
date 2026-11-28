@@ -75,15 +75,16 @@ void FolderModelShim::copySelectionText(bool names) {
     queueClipboard(names ? ClipboardKind::Names : ClipboardKind::Paths);
 }
 void FolderModelShim::copySelectionFiles() { queueClipboard(ClipboardKind::Files); }
+void FolderModelShim::cutSelectionFiles() { queueClipboard(ClipboardKind::CutFiles); }
 void FolderModelShim::copyUris(const QStringList& uris, int kind) {
-    if (kind < 0 || kind > 2) return;
-    queueClipboardSnapshot(uris, kind == 2 ? ClipboardKind::Files : kind == 1 ? ClipboardKind::Names : ClipboardKind::Paths);
+    if (kind < 0 || kind > 3) return;
+    queueClipboardSnapshot(uris, kind == 3 ? ClipboardKind::CutFiles : kind == 2 ? ClipboardKind::Files : kind == 1 ? ClipboardKind::Names : ClipboardKind::Paths);
 }
 void FolderModelShim::queueClipboard(ClipboardKind kind) {
     QVector<QString> uris;
     qsizetype bytes = 0;
     for (const auto& row : m_rows) if (row.selected) {
-        const bool files = kind == ClipboardKind::Files;
+        const bool files = kind == ClipboardKind::Files || kind == ClipboardKind::CutFiles;
         const qsizetype multiplier = files ? 3 : 2;
         const bool overflowing = (files && uris.size() >= 10000)
             || row.uri.size() > (4 * 1024 * 1024 - bytes - 8) / multiplier;
@@ -107,7 +108,7 @@ void FolderModelShim::queueClipboardSnapshot(const QVector<QString>& uris, Clipb
             m_pendingClipboard.reset();m_clipboardError.clear();
             if (!ticket) { m_clipboardError = tr("Счётчик буфера обмена исчерпан. Перезапустите приложение.");emit clipboardChanged();return; }
         }
-        const bool files = kind == ClipboardKind::Files;
+        const bool files = kind == ClipboardKind::Files || kind == ClipboardKind::CutFiles;
         const qsizetype multiplier = files ? 3 : 2;
         if ((files && snapshot.size() >= 10000) || uri.size() > (limit - size - 8) / multiplier) {
             m_clipboardError = files ? tr("Выделение слишком велико для файлового буфера (лимит 4 МиБ или 10000 элементов).") : tr("Выделение слишком велико для копирования текста (лимит 4 МиБ).");
@@ -132,7 +133,7 @@ void FolderModelShim::finishClipboard() {
 }
 void FolderModelShim::startClipboard(ClipboardJob job) {
     m_clipboardTicket = job.ticket;m_clipboardBusy = true;
-    if (job.kind != ClipboardKind::Files) {
+    if (job.kind != ClipboardKind::Files && job.kind != ClipboardKind::CutFiles) {
         const bool names = job.kind == ClipboardKind::Names;
         m_clipboard.setFuture(QtConcurrent::run([snapshot = std::move(job.uris), names] {
             QStringList lines;
@@ -148,19 +149,19 @@ void FolderModelShim::startClipboard(ClipboardJob job) {
         emit clipboardChanged();
         return;
     }
-    m_fileClipboard.setFuture(QtConcurrent::run([snapshot = std::move(job.uris)] {
+    m_fileClipboard.setFuture(QtConcurrent::run([snapshot = std::move(job.uris), cut = job.kind == ClipboardKind::CutFiles] {
         FilePayload result;
         try {
             ::rust::Vec<::rust::String> uris;
             uris.reserve(static_cast<size_t>(snapshot.size()));
             for (const auto& uri : snapshot) uris.push_back(::rust::String(uri.toStdString()));
-            const auto payload = encode_file_clipboard(std::move(uris), false);
+            const auto payload = encode_file_clipboard(std::move(uris), cut);
             result.uriList = QByteArray(reinterpret_cast<const char*>(payload.uri_list.data()), static_cast<qsizetype>(payload.uri_list.size()));
             result.gnome = QByteArray(reinterpret_cast<const char*>(payload.gnome.data()), static_cast<qsizetype>(payload.gnome.size()));
             result.kde = QByteArray(reinterpret_cast<const char*>(payload.kde.data()), static_cast<qsizetype>(payload.kde.size()));
             result.text = QString::fromUtf8(payload.text.data(), static_cast<qsizetype>(payload.text.size()));
         } catch (const std::exception& error) {
-            result.error = tr("Не удалось подготовить файловый буфер: ") + QString::fromUtf8(error.what());
+            result.error = tr("Не удалось подготовить файловый буфер: %1").arg(QString::fromUtf8(error.what()));
         }
         return result;
     }));

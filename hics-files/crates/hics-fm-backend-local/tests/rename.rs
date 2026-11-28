@@ -271,3 +271,33 @@ async fn guarded_symlink_checks_link_object_without_following_its_target()
     assert_eq!(fs::read(&outside)?, b"outside data");
     Ok(())
 }
+
+#[tokio::test]
+async fn captured_destination_parent_replacement_is_rejected_before_rename()
+-> Result<(), Box<dyn std::error::Error>> {
+    use hics_fm_vfs::{Follow, StatSync};
+    let directory = tempfile::tempdir()?;
+    let source = directory.path().join("source");
+    let destination = directory.path().join("destination");
+    let old = directory.path().join("old-destination");
+    fs::write(&source, b"source")?;
+    fs::create_dir(&destination)?;
+    let destination_uri = uri(&destination)?;
+    let identity = LocalBackend
+        .stat(&destination_uri, Follow::NoFollow, StatSync::Refresh, context())
+        .await?
+        .local_identity
+        .ok_or("missing directory identity")?;
+    fs::rename(&destination, &old)?;
+    fs::create_dir(&destination)?;
+    let mut request = context();
+    request.destination_guard = Some((destination_uri, identity));
+    let result = LocalBackend
+        .rename(&uri(&source)?, &uri(&destination.join("source"))?, RenameFlags::NoReplace, request)
+        .await;
+    assert!(matches!(result, Err(VfsError::DestinationChanged { .. })));
+    assert_eq!(fs::read(&source)?, b"source");
+    assert!(!destination.join("source").exists());
+    assert!(!old.join("source").exists());
+    Ok(())
+}

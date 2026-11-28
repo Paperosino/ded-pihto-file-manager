@@ -1,0 +1,80 @@
+--- a/src/plugins/platforms/wayland/qwaylandnativeinterface.cpp
++++ b/src/plugins/platforms/wayland/qwaylandnativeinterface.cpp
+@@ -15,6 +15,11 @@
+ #include <QtCore/private/qnativeinterface_p.h>
+ #include <QtGui/private/qguiapplication_p.h>
+ #include <QtGui/QScreen>
++#include <QtGui/QClipboard>
++#include <QtCore/QThread>
++#include "qwaylanddatadevice_p.h"
++#include "qwaylanddatacontrolv1_p.h"
++#include "qwaylanddataoffer_p.h"
+ #include <QtWaylandClient/private/qwaylandclientbufferintegration_p.h>
+ #if QT_CONFIG(vulkan)
+ #include <QtWaylandClient/private/qwaylandvulkanwindow_p.h>
+@@ -27,6 +32,55 @@
+ QWaylandNativeInterface::QWaylandNativeInterface(QWaylandIntegration *integration)
+     : m_integration(integration)
+ {
++}
++
++// HICS private runtime extension v1. No offer pointer escapes Qt. The caller
++// owns fd, must call on the GUI thread and must drain its read end concurrently.
++// This only queues receive; it never reads a payload or dispatches an event loop.
++static bool hicsClipboardReceiveV1(const QMimeData *expected, const char *mime, int fd)
++{
++#if QT_CONFIG(clipboard) && QT_CONFIG(wayland_datadevice)
++    if (!qGuiApp || QThread::currentThread() != qGuiApp->thread()
++        || !QGuiApplication::focusWindow() || !expected || !mime || fd < 0)
++        return false;
++    auto *integration = static_cast<QWaylandIntegration *>(QGuiApplicationPrivate::platformIntegration());
++    auto *seat = integration->display()->currentInputDevice();
++    if (!seat)
++        return false;
++    // Mirror QWaylandClipboard::mimeData() priority, using only devices Qt owns.
++    QWaylandAbstractDataOffer *offer = nullptr;
++    if (auto *device = seat->dataControlDevice()) {
++        if (device->selectionSource())
++            return false;
++        offer = device->selectionOffer();
++    }
++    if (!offer) {
++        if (auto *device = seat->dataDevice()) {
++            if (device->selectionSource())
++                return false;
++            offer = device->selectionOffer();
++        }
++    }
++    const auto type = QString::fromUtf8(mime);
++    if (!offer || offer->mimeData() != expected
++        || QGuiApplication::clipboard()->mimeData() != expected
++        || !expected->hasFormat(type))
++        return false;
++    offer->startReceiving(type, fd);
++    return true;
++#else
++    Q_UNUSED(expected);
++    Q_UNUSED(mime);
++    Q_UNUSED(fd);
++    return false;
++#endif
++}
++
++QFunctionPointer QWaylandNativeInterface::platformFunction(const QByteArray &function) const
++{
++    if (function == "hics_wayland_clipboard_receive_v1")
++        return reinterpret_cast<QFunctionPointer>(hicsClipboardReceiveV1);
++    return QPlatformNativeInterface::platformFunction(function);
+ }
+ 
+ void *QWaylandNativeInterface::nativeResourceForIntegration(const QByteArray &resourceString)
+--- a/src/plugins/platforms/wayland/qwaylandnativeinterface_p.h
++++ b/src/plugins/platforms/wayland/qwaylandnativeinterface_p.h
+@@ -38,6 +38,7 @@
+ {
+ public:
+     QWaylandNativeInterface(QWaylandIntegration *integration);
++    QFunctionPointer platformFunction(const QByteArray &function) const override;
+     void *nativeResourceForIntegration(const QByteArray &resource) override;
+     void *nativeResourceForWindow(const QByteArray &resourceString,
+                                   QWindow *window) override;

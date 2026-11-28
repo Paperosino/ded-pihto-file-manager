@@ -12,6 +12,15 @@ pub struct RecoveryEntry {
     /// This distinction is evidence for presentation, never mutation authority.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub retirement: Option<crate::RetirementIntent>,
+    /// Correlated retained-source operation, absent for ordinary operations.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub restore_of: Option<OpId>,
+    /// Intended claim persisted before restore mutation; never a confirmed URI fallback.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub restore_claim: Option<String>,
+    /// Last typed restore result, absent across a crash before outcome persistence.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub restore_result: Option<crate::RetainedSourceRestore>,
     /// Original mutation category.
     pub kind: MutationKind,
     /// Source URI, if any.
@@ -49,9 +58,13 @@ pub struct RecoveryEntry {
 pub fn recovery_entries(journal: &Journal) -> Vec<RecoveryEntry> {
     let pending: BTreeSet<_> = journal.unresolved().collect();
     let mut steps: BTreeMap<OpId, (usize, Option<ObjectIdentity>)> = BTreeMap::new();
+    let mut restore_results = BTreeMap::new();
     for event in journal.events() {
         if !pending.contains(&event.op) {
             continue;
+        }
+        if let Some(result) = &event.restore_result {
+            restore_results.insert(event.op, result);
         }
         if let EventKind::StepDone { observed, .. } = event.kind {
             let entry = steps.entry(event.op).or_default();
@@ -85,6 +98,9 @@ pub fn recovery_entries(journal: &Journal) -> Vec<RecoveryEntry> {
                 op: event.op,
                 kind: *kind,
                 retirement: event.retirement,
+                restore_of: event.restore_of,
+                restore_claim: event.restore_claim.clone(),
+                restore_result: restore_results.get(&event.op).map(|result| (*result).clone()),
                 source: source.clone(),
                 target: target.clone(),
                 started: event.ts.clone(),

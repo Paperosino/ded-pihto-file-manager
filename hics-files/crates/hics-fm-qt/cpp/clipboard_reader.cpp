@@ -14,8 +14,6 @@
 #include <cerrno>
 #include <cstring>
 #include <fcntl.h>
-#include <map>
-#include <set>
 #include <poll.h>
 #include <unistd.h>
 
@@ -169,87 +167,15 @@ bool ClipboardPipeReader::startSnapshot(const std::shared_ptr<const ClipboardInt
 }
 
 struct WaylandClipboardReader::State {
-    struct Offer {
-        wl_data_offer* proxy;
-        QStringList types;
-        ~Offer() { wl_data_offer_destroy(proxy); }
-    };
     WaylandClipboardReader& owner;
-    wl_display* display = nullptr; // borrowed; Qt dispatches the default queue
-    wl_registry* registry = nullptr;
-    wl_data_device_manager* manager = nullptr;
-    uint32_t managerName = 0;
-    wl_data_device* device = nullptr;
-    wl_seat* seat = nullptr; // identity only; never dereferenced after device creation
-    wl_data_offer* selected = nullptr;
-    wl_data_offer* drag = nullptr;
-    std::map<wl_data_offer*, std::shared_ptr<Offer>> offers;
-    std::set<uint32_t> seats;
+    wl_display* display = nullptr; // borrowed; only Qt owns/dispatches selection devices
+    wl_seat* seat = nullptr; // identity only, never dereferenced
     explicit State(WaylandClipboardReader& owner) : owner(owner) {}
-    ~State() {
-        resetDevice();
-        if (manager) wl_data_device_manager_destroy(manager);
-        if (registry) wl_registry_destroy(registry);
-    }
-    void resetDevice() {
-        owner.cancel();selected = nullptr;drag = nullptr;offers.clear();
-        if (device) {
-            if (wl_data_device_get_version(device) >= 2) wl_data_device_release(device);
-            else wl_data_device_destroy(device);
-        }
-        device = nullptr;seat = nullptr;
-    }
-    void clearDrag() {
-        if (drag != selected) offers.erase(drag);
-        drag = nullptr;
-    }
     void updateSeat() {
 #if QT_CONFIG(wayland)
         auto* native = qGuiApp->nativeInterface<QNativeInterface::QWaylandApplication>();
-        auto* current = native ? native->lastInputSeat() : nullptr;
-        if (!current && native) current = native->seat();
-        if (current == seat && device) return;
-        resetDevice();
-        if (!manager || !current) return;
-        seat = current;
-        device = wl_data_device_manager_get_data_device(manager, current);
-        static const wl_data_device_listener listener = {
-            [](void* data, wl_data_device*, wl_data_offer* proxy) {
-                auto& state = *static_cast<State*>(data);
-                if (state.offers.size() >= 8) { wl_data_offer_destroy(proxy);return; }
-                auto offer = std::make_shared<Offer>();offer->proxy = proxy;
-                static const wl_data_offer_listener listener = {
-                    [](void* data, wl_data_offer*, const char* type) {
-                        auto& offer = *static_cast<Offer*>(data);
-                        // Retain only supported MIME names, never arbitrary server strings.
-                        for (const auto* allowed : formats) {
-                            if (!std::strcmp(type, allowed) && !offer.types.contains(QString::fromLatin1(allowed)))
-                                offer.types.append(QString::fromLatin1(allowed));
-                        }
-                        if (!std::strcmp(type, "text/plain;charset=utf-8") && !offer.types.contains(QStringLiteral("text/plain;charset=utf-8")))
-                            offer.types.append(QStringLiteral("text/plain;charset=utf-8"));
-                    },
-                    [](void*, wl_data_offer*, uint32_t) {},
-                    [](void*, wl_data_offer*, uint32_t) {}
-                };
-                wl_data_offer_add_listener(proxy, &listener, offer.get());
-                state.offers.emplace(proxy, std::move(offer));
-            },
-            [](void* data, wl_data_device*, uint32_t, wl_surface*, wl_fixed_t, wl_fixed_t, wl_data_offer* offer) {
-                auto& state = *static_cast<State*>(data);state.drag = offer;
-                // Observe lifetime only. Sending accept(nullptr) here could override Qt's DnD target.
-            },
-            [](void* data, wl_data_device*) { static_cast<State*>(data)->clearDrag(); },
-            [](void*, wl_data_device*, uint32_t, wl_fixed_t, wl_fixed_t) {},
-            [](void* data, wl_data_device*) { static_cast<State*>(data)->clearDrag(); },
-            [](void* data, wl_data_device*, wl_data_offer* offer) {
-                auto& state = *static_cast<State*>(data);state.owner.clipboardChanged();
-                if (state.selected != offer && state.selected != state.drag) state.offers.erase(state.selected);
-                state.selected = (state.offers.find(offer) != state.offers.end()) ? offer : nullptr;
-            }
-        };
-        wl_data_device_add_listener(device, &listener, this);
-        wl_display_flush(display); // nonblocking; Qt also flushes on its event dispatcher
+        auto* current = native ? native->seat() : nullptr;
+        if (current != seat) { owner.cancel();seat = current; }
 #endif
     }
 };
@@ -274,34 +200,10 @@ WaylandClipboardReader::WaylandClipboardReader(QObject* parent) : QObject(parent
     auto* native = qGuiApp->nativeInterface<QNativeInterface::QWaylandApplication>();
     if (!native) return;
     m_state->display = native->display();
-    m_state->registry = wl_display_get_registry(m_state->display);
-    static const wl_registry_listener listener = {
-        [](void* data, wl_registry* registry, uint32_t name, const char* interface, uint32_t version) {
-            auto& state = *static_cast<State*>(data);
-            if (!std::strcmp(interface, "wl_seat")) {
-                state.seats.insert(name);
-                QTimer::singleShot(0, &state.owner, [&state] { state.updateSeat(); });
-            }
-            if (!state.manager && !std::strcmp(interface, "wl_data_device_manager")) {
-                state.manager = static_cast<wl_data_device_manager*>(wl_registry_bind(registry, name, &wl_data_device_manager_interface, std::min(version, 3u)));
-                state.managerName = name;state.updateSeat();
-            }
-        },
-        [](void* data, wl_registry*, uint32_t name) {
-            auto& state = *static_cast<State*>(data);
-            if (state.seats.erase(name)) {
-                state.resetDevice();
-                QTimer::singleShot(0, &state.owner, [&state] { state.updateSeat(); });
-            }
-            if (name != state.managerName) return;
-            state.resetDevice();wl_data_device_manager_destroy(state.manager);state.manager = nullptr;state.managerName = 0;
-        }
-    };
-    wl_registry_add_listener(m_state->registry, &listener, m_state.get());
-    wl_display_flush(m_state->display);
+    m_state->updateSeat();
 #endif
 }
-WaylandClipboardReader::~WaylandClipboardReader() { m_state.reset(); }
+WaylandClipboardReader::~WaylandClipboardReader() { cancel();m_state.reset(); }
 void WaylandClipboardReader::cancel() {
     if (m_request) m_request->store(true);
     if (m_waitingCopy) {
@@ -333,11 +235,13 @@ void WaylandClipboardReader::clipboardChanged() {
 void WaylandClipboardReader::finish(const QStringList& uris, bool cut, const QString& error) {
     if (!m_request) return;
     const auto token = m_request;
-    if ((m_ownSnapshotRead && !ClipboardIntentTracker::instance().ownsPublished(m_copyBaseline))
-        || (m_copyBaseline && m_copyBaseline->status == ClipboardIntent::Failed)
+    if ((!m_foreignMime.isNull() && QGuiApplication::clipboard()->mimeData() != m_foreignMime.data())
+        || (m_foreignRead && m_foreignMime.isNull())
+        || (m_ownSnapshotRead && !ClipboardIntentTracker::instance().ownsPublished(m_copyBaseline))
+        || (m_copyBaselineLive && m_copyBaseline->status == ClipboardIntent::Failed)
         || ClipboardIntentTracker::instance().latest() != m_copyBaseline) token->store(true);
     m_request.reset();
-    m_copyIntent.reset();m_copyBaseline.reset();m_waitingCopy=false;m_ownSnapshotRead=false;m_copyTimeout.stop();
+    m_copyIntent.reset();m_copyBaseline.reset();m_waitingCopy=false;m_ownSnapshotRead=false;m_copyBaselineLive=false;m_foreignRead=false;m_foreignMime.clear();m_copyTimeout.stop();
     QPointer<WaylandClipboardReader> guard(this);
     emit busyChanged();
     if (!guard || m_request) return; // A handler may destroy us or begin a newer request.
@@ -355,6 +259,9 @@ bool WaylandClipboardReader::read() {
     m_request = std::make_shared<std::atomic_bool>(false);
     m_elapsed.start();
     m_copyBaseline = ClipboardIntentTracker::instance().latest();
+    // A historical failed publication is not the content of a new foreign read.
+    // Only a transition from a live baseline to Failed invalidates this request.
+    m_copyBaselineLive = m_copyBaseline && m_copyBaseline->status != ClipboardIntent::Failed;
     m_copyIntent = ClipboardIntentTracker::instance().pending();
     if (m_copyIntent) { m_waitingCopy=true;m_copyTimeout.start(5000); }
     else {
@@ -371,26 +278,33 @@ void WaylandClipboardReader::startBarrier() {
     if (m_request->load() || !qGuiApp->focusWindow()) { finish({},false,tr("Ожидание буфера обмена отменено."));return; }
     const auto remaining = 5000 - m_elapsed.elapsed();
     if (remaining <= 0) { finish({},false,tr("Источник буфера обмена не ответил вовремя."));return; }
-    // Requests preceding sync include Qt's set_selection and our new data_device, if any.
+    // Collect Qt selection notifications before capturing the exact foreign MIME identity.
     if (!m_barrier.start(m_state->display,static_cast<int>(remaining))) finish({},false,tr("Не удалось запросить актуальный буфер обмена."));
 }
 void WaylandClipboardReader::receiveOffer(int timeoutMs) {
-    // Self-paste has an immutable eager snapshot. Do not receive our own stale second
-    // data-device offer, and never substitute this for a foreign transfer.
+    // Self-paste has an immutable eager snapshot; this never substitutes for
+    // a transfer from a foreign owner.
     if (ClipboardIntentTracker::instance().ownsPublished(m_copyBaseline) && m_copyBaseline->snapshot) {
         m_ownSnapshotRead = true;
         if (!m_reader.startSnapshot(m_copyBaseline)) finish({},false,tr("Не удалось начать чтение буфера обмена."));
         return;
     }
-    if (!qGuiApp->focusWindow() || !m_state->selected) {
-        finish({},false,tr("Буфер обмена пуст или недоступен этому окну."));return;
+    // This function is provided by the versioned private Qt runtime patch. Stock
+    // Qt cannot expose its selected offer safely; never create a competing device.
+    using Receive = bool (*)(const QMimeData*, const char*, int);
+    const auto receive = reinterpret_cast<Receive>(QGuiApplication::platformFunction(
+        QByteArrayLiteral("hics_wayland_clipboard_receive_v1")));
+    if (!receive) {
+        finish({},false,tr("External file paste requires a runtime with native clipboard support."));return;
     }
-    const auto found = m_state->offers.find(m_state->selected);
-    if (found == m_state->offers.end()) { finish({},false,tr("Буфер обмена изменился. Повторите вставку."));return; }
-    // Keep this exact resource alive across reentrant busyChanged handlers. An address alone
-    // is insufficient: a destroyed offer's allocation could be reused for a newer selection.
-    const auto offer = found->second;
-    const auto types = offer->types;
+    if (!qGuiApp->focusWindow()) {
+        finish({},false,tr("Дайте окну фокус и повторите вставку."));return;
+    }
+    m_foreignRead = true;
+    m_foreignMime = QGuiApplication::clipboard()->mimeData();
+    if (!m_foreignMime) { finish({},false,tr("Буфер обмена пуст или изменился."));return; }
+    // Metadata only. No QMimeData::data()/retrieveData in the GUI thread.
+    const auto types = m_foreignMime->formats();
     std::array<int, 4> readFds{-1,-1,-1,-1}, writeFds{-1,-1,-1,-1};
     const bool structured = types.contains(QString::fromLatin1(formats[0])) || types.contains(QString::fromLatin1(formats[1]));
     for (size_t i = 0; i < readFds.size(); ++i) {
@@ -413,13 +327,19 @@ void WaylandClipboardReader::receiveOffer(int timeoutMs) {
         return;
     }
     if (!m_reader.isCurrent(token)) { for (int fd : writeFds) if (fd >= 0) ::close(fd);return; }
-    if (offer->proxy != m_state->selected || !qGuiApp->focusWindow()) {
+    if (!m_foreignMime || QGuiApplication::clipboard()->mimeData() != m_foreignMime.data() || !qGuiApp->focusWindow()) {
         cancel();for (int fd : writeFds) if (fd >= 0) ::close(fd);return;
     }
     for (size_t i = 0; i < writeFds.size(); ++i) {
         if (writeFds[i] < 0) continue;
         const auto* type = i == 3 && types.contains(QStringLiteral("text/plain;charset=utf-8")) ? "text/plain;charset=utf-8" : formats[i];
-        wl_data_offer_receive(m_state->selected, type, writeFds[i]);::close(writeFds[i]);
+        const bool accepted = receive(m_foreignMime.data(), type, writeFds[i]);
+        ::close(writeFds[i]);writeFds[i] = -1;
+        if (!accepted) {
+            cancel();
+            for (int fd : writeFds) if (fd >= 0) ::close(fd);
+            return;
+        }
     }
     wl_display_flush(m_state->display);
 

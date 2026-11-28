@@ -1048,3 +1048,117 @@ async fn recursive_partial_failure_is_explicit_and_refreshes_destination()
     );
     Ok(())
 }
+
+#[tokio::test]
+async fn paste_guard_rejects_replacement_before_copy_preflight() -> Result<(), Box<dyn Error>> {
+    let temp = tempfile::tempdir()?;
+    let target = temp.path().join("target");
+    let saved = temp.path().join("saved");
+    let source = temp.path().join("source");
+    std::fs::create_dir(&target)?;
+    std::fs::write(&source, b"unchanged")?;
+    let target_uri = uri(&target)?;
+    let expected = LocalBackend
+        .stat(&target_uri, Follow::NoFollow, StatSync::Refresh, OpContext::new(DirGeneration(1)))
+        .await?
+        .local_identity
+        .ok_or("missing identity")?;
+    std::fs::rename(&target, &saved)?;
+    std::fs::create_dir(&target)?;
+    let engine = engine(temp.path()).await?;
+    let mut context = OpContext::new(DirGeneration(1));
+    context.destination_guard = Some((target_uri.clone(), expected));
+    let report = run_batch(
+        &engine,
+        &LocalBackend,
+        capture_sources(vec![uri(&source)?]).await,
+        target_uri,
+        context,
+        BatchOptions::default(),
+        &mut |_| {},
+    )
+    .await;
+    assert_eq!(report.phase, 5);
+    assert_eq!(report.copied, 0);
+    assert_eq!(std::fs::read_dir(&target)?.count(), 0);
+    assert_eq!(std::fs::read_dir(&saved)?.count(), 0);
+    assert_eq!(std::fs::read(&source)?, b"unchanged");
+    Ok(())
+}
+
+#[tokio::test]
+async fn paste_missing_first_source_records_error_and_copies_next() -> Result<(), Box<dyn Error>> {
+    let temp = tempfile::tempdir()?;
+    let missing = temp.path().join("missing");
+    let existing = temp.path().join("existing");
+    let target = temp.path().join("target");
+    std::fs::write(&existing, b"available source")?;
+    std::fs::create_dir(&target)?;
+    let sources = capture_sources(vec![uri(&missing)?, uri(&existing)?]).await;
+    assert!(sources[0].expected.is_none());
+    assert!(sources[1].expected.is_some());
+    let engine = engine(temp.path()).await?;
+    let report = run_batch(
+        &engine,
+        &LocalBackend,
+        sources,
+        uri(&target)?,
+        OpContext::new(DirGeneration(1)),
+        BatchOptions::default(),
+        &mut |_| {},
+    )
+    .await;
+    assert_eq!((report.total, report.processed, report.failed, report.copied), (2, 2, 1, 1));
+    assert_eq!(report.rows.len(), 2);
+    assert_eq!(report.rows[0]["uri"], uri(&missing)?.as_str());
+    assert_eq!(report.rows[0]["status"], "error");
+    assert!(!report.rows[0]["detail"].as_str().ok_or("missing error detail")?.is_empty());
+    assert_eq!(report.rows[1]["uri"], uri(&existing)?.as_str());
+    assert_eq!(report.rows[1]["status"], "ok");
+    assert_eq!(std::fs::read(target.join("existing"))?, b"available source");
+    assert_eq!(std::fs::read(&existing)?, b"available source");
+    assert!(!missing.exists());
+    assert!(!target.join("missing").exists());
+    Ok(())
+}
+
+#[tokio::test]
+async fn paste_cancelled_before_mutation_preserves_sources_and_destination()
+-> Result<(), Box<dyn Error>> {
+    let temp = tempfile::tempdir()?;
+    let first = temp.path().join("first");
+    let second = temp.path().join("second");
+    let target = temp.path().join("target");
+    std::fs::write(&first, b"first source")?;
+    std::fs::write(&second, b"second source")?;
+    std::fs::create_dir(&target)?;
+    let sources = capture_sources(vec![uri(&first)?, uri(&second)?]).await;
+    let engine = engine(temp.path()).await?;
+    let context = OpContext::new(DirGeneration(1));
+    let cancellation = context.cancellation.clone();
+    let mut cancelled = false;
+    let report = run_batch(
+        &engine,
+        &LocalBackend,
+        sources,
+        uri(&target)?,
+        context,
+        BatchOptions::default(),
+        &mut |report| {
+            if report.phase == 2 {
+                cancellation.cancel();
+                cancelled = true;
+            }
+        },
+    )
+    .await;
+    assert!(cancelled, "fixture must reach the mutation boundary after preflight");
+    assert_eq!((report.phase, report.processed, report.copied), (4, 0, 0));
+    assert_eq!(std::fs::read_dir(&target)?.count(), 0);
+    assert_eq!(std::fs::read(&first)?, b"first source");
+    assert_eq!(std::fs::read(&second)?, b"second source");
+    assert!(engine.recovery_report().await?.pending.is_empty());
+    let records = std::fs::read_to_string(temp.path().join("state/undo.jsonl"))?;
+    assert!(!records.contains("op.begin"));
+    Ok(())
+}

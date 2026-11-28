@@ -337,3 +337,337 @@ async fn failed_barrier_aborts_before_claim_instead_of_testing_an_unperformed_sw
     assert!(!f._root.path().join(".hics-retained-test/payload").exists());
     Ok(())
 }
+
+async fn retained_fixture() -> Result<(Fixture, RetirementClaim), Box<dyn std::error::Error>> {
+    let f = Fixture::new()?;
+    let claim =
+        claim(f.prepare().await?, b".hics-retained-restore".to_vec(), &context(), |_| Ok(()))?;
+    Ok((f, claim))
+}
+fn restore_fixture(
+    f: &Fixture,
+    claim: &RetirementClaim,
+    barrier: impl FnMut(RestoreStage) -> io::Result<()>,
+) -> Result<RetainedSourceRestore, VfsError> {
+    restore(
+        uri(&f.source).map_err(|e| invalid(e.to_string()))?,
+        claim.payload.clone().ok_or_else(|| invalid("no payload"))?,
+        claim.anchor.ok_or_else(|| invalid("no anchor"))?,
+        b".hics-restore-test".to_vec(),
+        &context(),
+        barrier,
+    )
+}
+#[tokio::test]
+async fn explicit_restore_is_no_clobber_and_preserves_retained_and_destination() -> TestResult {
+    let (f, claim) = retained_fixture().await?;
+    fs::create_dir(&f.source)?;
+    fs::write(f.source.join("occupant"), b"never replace")?;
+    let result = restore_fixture(&f, &claim, |_| Ok(()))?;
+    assert!(matches!(result, RetainedSourceRestore::Unknown { .. }));
+    assert_eq!(fs::read(f.source.join("occupant"))?, b"never replace");
+    assert_eq!(
+        fs::read(f._root.path().join(".hics-retained-restore/.hics-restore-test/payload/file"))?,
+        b"verified bytes"
+    );
+    assert_eq!(fs::read(f.target.join("file"))?, b"verified bytes");
+    Ok(())
+}
+#[tokio::test]
+async fn explicit_restore_claim_detects_preclaim_payload_swap_and_retains_both() -> TestResult {
+    let (f, claim) = retained_fixture().await?;
+    let private = f._root.path().join(".hics-retained-restore");
+    let result = restore_fixture(&f, &claim, |stage| {
+        if matches!(stage, RestoreStage::BeforeClaim) {
+            fs::rename(private.join("payload"), private.join("selected-saved"))?;
+            fs::create_dir(private.join("payload"))?;
+            fs::write(private.join("payload/foreign"), b"foreign bytes")?;
+        }
+        Ok(())
+    })?;
+    assert!(matches!(result, RetainedSourceRestore::Unknown { .. }));
+    assert!(!f.source.exists());
+    assert_eq!(fs::read(private.join("selected-saved/file"))?, b"verified bytes");
+    assert_eq!(fs::read(private.join(".hics-restore-test/payload/foreign"))?, b"foreign bytes");
+    Ok(())
+}
+#[tokio::test]
+async fn explicit_restore_final_claim_swap_is_unknown_and_drops_no_data() -> TestResult {
+    let (f, claim) = retained_fixture().await?;
+    let stage_dir = f._root.path().join(".hics-retained-restore/.hics-restore-test");
+    let result = restore_fixture(&f, &claim, |stage| {
+        if matches!(stage, RestoreStage::BeforePublish) {
+            fs::rename(stage_dir.join("payload"), stage_dir.join("selected-saved"))?;
+            fs::create_dir(stage_dir.join("payload"))?;
+            fs::write(stage_dir.join("payload/foreign"), b"foreign bytes")?;
+        }
+        Ok(())
+    })?;
+    assert!(matches!(result, RetainedSourceRestore::Unknown { .. }));
+    assert_eq!(fs::read(stage_dir.join("selected-saved/file"))?, b"verified bytes");
+    assert_eq!(fs::read(f.source.join("foreign"))?, b"foreign bytes");
+    Ok(())
+}
+#[tokio::test]
+async fn explicit_restore_confirms_selected_inode_and_raw_name() -> TestResult {
+    use std::ffi::OsStr;
+    let f = Fixture::new()?;
+    let source = f.source.with_file_name(OsStr::from_bytes(b"source-\xff%#"));
+    fs::rename(&f.source, &source)?;
+    let prepared = crate::LocalBackend
+        .prepare_retirement(uri(&source)?, uri(&f.target)?, f.nodes.clone(), context())
+        .await?;
+    let claim = claim(prepared, b".hics-retained-restore".to_vec(), &context(), |_| Ok(()))?;
+    let result = restore(
+        uri(&source)?,
+        claim.payload.ok_or("missing payload")?,
+        claim.anchor.ok_or("missing anchor")?,
+        b".hics-restore-test".to_vec(),
+        &context(),
+        |_| Ok(()),
+    )?;
+    assert!(matches!(result, RetainedSourceRestore::Restored { .. }));
+    assert_eq!(observed(&source)?, f.nodes[0].source);
+    assert_eq!(fs::read(source.join("file"))?, b"verified bytes");
+    Ok(())
+}
+#[tokio::test]
+async fn explicit_restore_cancellation_after_claim_retains_data_for_review() -> TestResult {
+    let (f, claim) = retained_fixture().await?;
+    let ctx = context();
+    let result = restore(
+        uri(&f.source)?,
+        claim.payload.ok_or("missing payload")?,
+        claim.anchor.ok_or("missing anchor")?,
+        b".hics-restore-test".to_vec(),
+        &ctx,
+        |stage| {
+            if matches!(stage, RestoreStage::AfterClaim) {
+                ctx.cancellation.cancel();
+            }
+            Ok(())
+        },
+    )?;
+    assert!(matches!(result, RetainedSourceRestore::Unknown { .. }));
+    assert!(!f.source.exists());
+    assert_eq!(
+        fs::read(f._root.path().join(".hics-retained-restore/.hics-restore-test/payload/file"))?,
+        b"verified bytes"
+    );
+    Ok(())
+}
+#[tokio::test]
+async fn explicit_restore_crash_boundary_reports_claim_and_preserves_data() -> TestResult {
+    let (f, claim) = retained_fixture().await?;
+    let result = restore_fixture(&f, &claim, |stage| {
+        if matches!(stage, RestoreStage::AfterClaim) {
+            return Err(io::Error::other("simulated stop after claim"));
+        }
+        Ok(())
+    })?;
+    assert!(matches!(result, RetainedSourceRestore::Unknown { confirmed: Some(_), .. }));
+    assert_eq!(
+        fs::read(f._root.path().join(".hics-retained-restore/.hics-restore-test/payload/file"))?,
+        b"verified bytes"
+    );
+    Ok(())
+}
+#[tokio::test]
+async fn explicit_restore_rejects_replaced_parent_quarantine_and_payload_before_mutation()
+-> TestResult {
+    for changed in 0..3 {
+        let (f, mut claim) = retained_fixture().await?;
+        let anchor = claim.anchor.as_mut().ok_or("missing anchor")?;
+        match changed {
+            0 => anchor.source_parent.inode += 1,
+            1 => anchor.quarantine.inode += 1,
+            _ => anchor.payload.inode += 1,
+        }
+        assert!(restore_fixture(&f, &claim, |_| Ok(())).is_err());
+        assert!(!f.source.exists());
+        assert_eq!(
+            fs::read(f._root.path().join(".hics-retained-restore/payload/file"))?,
+            b"verified bytes"
+        );
+        assert!(!f._root.path().join(".hics-retained-restore/.hics-restore-test").exists());
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn explicit_restore_parent_pivot_never_touches_replacement_namespace() -> TestResult {
+    let container = tempfile::tempdir()?;
+    let parent = container.path().join("parent");
+    let moved = container.path().join("moved-parent");
+    fs::create_dir(&parent)?;
+    let f = Fixture::new()?;
+    let source = parent.join("source");
+    fs::create_dir(&source)?;
+    fs::write(source.join("file"), b"verified bytes")?;
+    let mut nodes = f.nodes.clone();
+    nodes[0].source = observed(&source)?;
+    nodes[1].source = observed(&source.join("file"))?;
+    let prepared = crate::LocalBackend
+        .prepare_retirement(uri(&source)?, uri(&f.target)?, nodes, context())
+        .await?;
+    let retained = claim(prepared, b".hics-retained-restore".to_vec(), &context(), |_| Ok(()))?;
+    let result = restore(
+        uri(&source)?,
+        retained.payload.ok_or("missing payload")?,
+        retained.anchor.ok_or("missing anchor")?,
+        b".hics-restore-test".to_vec(),
+        &context(),
+        |stage| {
+            if matches!(stage, RestoreStage::BeforePublish) {
+                fs::rename(&parent, &moved)?;
+                fs::create_dir(&parent)?;
+                fs::create_dir(parent.join("source"))?;
+                fs::write(parent.join("source/sentinel"), b"replacement bytes")?;
+            }
+            Ok(())
+        },
+    )?;
+    assert!(matches!(result, RetainedSourceRestore::Unknown { .. }));
+    assert_eq!(fs::read(parent.join("source/sentinel"))?, b"replacement bytes");
+    assert_eq!(fs::read(moved.join("source/file"))?, b"verified bytes");
+    Ok(())
+}
+
+#[test]
+fn explicit_restore_process_stop_child() -> TestResult {
+    let Some(root) = std::env::var_os("HICS_RESTORE_CRASH_FIXTURE") else {
+        return Ok(());
+    };
+    let root = PathBuf::from(root);
+    let source = root.join("source");
+    let target = root.join("target");
+    fs::create_dir(&source)?;
+    fs::create_dir(&target)?;
+    fs::write(source.join("file"), b"crash retained bytes")?;
+    fs::write(target.join("file"), b"crash retained bytes")?;
+    let nodes = vec![
+        RetirementNode {
+            relative: vec![],
+            kind: EntryKind::Directory,
+            source: observed(&source)?,
+            target: observed(&target)?,
+        },
+        RetirementNode {
+            relative: b"file".to_vec(),
+            kind: EntryKind::File,
+            source: observed(&source.join("file"))?,
+            target: observed(&target.join("file"))?,
+        },
+    ];
+    let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
+    let prepared = runtime.block_on(crate::LocalBackend.prepare_retirement(
+        uri(&source)?,
+        uri(&target)?,
+        nodes,
+        context(),
+    ))?;
+    let claim = claim(prepared, b".hics-retained-crash".to_vec(), &context(), |_| Ok(()))?;
+    let _ = restore(
+        uri(&source)?,
+        claim.payload.ok_or("missing payload")?,
+        claim.anchor.ok_or("missing anchor")?,
+        b".hics-restore-crash".to_vec(),
+        &context(),
+        |stage| {
+            if matches!(stage, RestoreStage::AfterClaim) {
+                // Real process termination: skips the restore result and every Rust destructor.
+                std::process::exit(93);
+            }
+            Ok(())
+        },
+    )?;
+    Err("child did not reach crash boundary".into())
+}
+#[test]
+fn explicit_restore_process_stop_preserves_all_data_at_durable_intended_claim() -> TestResult {
+    let root = tempfile::tempdir()?;
+    // The child deliberately exits before its libtest summary. Capture that partial
+    // harness output instead of interleaving it with the parent's complete results.
+    let output = std::process::Command::new(std::env::current_exe()?)
+        .args(["--exact", "retirement::tests::explicit_restore_process_stop_child"])
+        .env("HICS_RESTORE_CRASH_FIXTURE", root.path())
+        .output()?;
+    assert_eq!(
+        output.status.code(),
+        Some(93),
+        "child stdout={}; stderr={}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(!root.path().join("source").exists());
+    assert_eq!(
+        fs::read(root.path().join(".hics-retained-crash/.hics-restore-crash/payload/file"))?,
+        b"crash retained bytes"
+    );
+    assert_eq!(fs::read(root.path().join("target/file"))?, b"crash retained bytes");
+    Ok(())
+}
+
+#[tokio::test]
+async fn explicit_restore_without_persisted_birth_never_mutates_namespace() -> TestResult {
+    for missing in 0..3 {
+        let (f, mut claim) = retained_fixture().await?;
+        let anchor = claim.anchor.as_mut().ok_or("missing anchor")?;
+        match missing {
+            0 => anchor.source_parent.birth = None,
+            1 => anchor.quarantine.birth = None,
+            _ => anchor.payload.birth = None,
+        }
+        assert!(restore_fixture(&f, &claim, |_| Ok(())).is_err());
+        assert!(!f.source.exists());
+        assert!(!f._root.path().join(".hics-retained-restore/.hics-restore-test").exists());
+        assert_eq!(
+            fs::read(f._root.path().join(".hics-retained-restore/payload/file"))?,
+            b"verified bytes"
+        );
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn explicit_restore_external_replacement_after_publish_is_unknown() -> TestResult {
+    let (f, claim) = retained_fixture().await?;
+    let saved = f._root.path().join("published-selected-saved");
+    let result = restore_fixture(&f, &claim, |stage| {
+        if matches!(stage, RestoreStage::AfterPublish) {
+            fs::rename(&f.source, &saved)?;
+            fs::create_dir(&f.source)?;
+            fs::write(f.source.join("foreign"), b"replacement survives")?;
+        }
+        Ok(())
+    })?;
+    assert!(matches!(result, RetainedSourceRestore::Unknown { .. }));
+    assert_eq!(fs::read(saved.join("file"))?, b"verified bytes");
+    assert_eq!(fs::read(f.source.join("foreign"))?, b"replacement survives");
+    assert_eq!(fs::read(f.target.join("file"))?, b"verified bytes");
+    Ok(())
+}
+
+#[tokio::test]
+async fn explicit_restore_claim_rename_error_is_unknown_and_retains_both_names() -> TestResult {
+    let (f, claim) = retained_fixture().await?;
+    let private = f._root.path().join(".hics-retained-restore");
+    let result = restore_fixture(&f, &claim, |stage| {
+        if matches!(stage, RestoreStage::BeforeClaim) {
+            fs::create_dir(private.join(".hics-restore-test/payload"))?;
+            fs::write(
+                private.join(".hics-restore-test/payload/foreign"),
+                b"foreign claim occupant",
+            )?;
+        }
+        Ok(())
+    })?;
+    assert!(matches!(result, RetainedSourceRestore::Unknown { confirmed: Some(_), .. }));
+    assert!(!f.source.exists());
+    assert_eq!(fs::read(private.join("payload/file"))?, b"verified bytes");
+    assert_eq!(
+        fs::read(private.join(".hics-restore-test/payload/foreign"))?,
+        b"foreign claim occupant"
+    );
+    Ok(())
+}

@@ -287,6 +287,9 @@ pub struct OpContext {
     pub generation: DirGeneration,
     /// Optional latest-value observation for a single copy attempt.
     pub copy_progress: Option<std::sync::Arc<CopyProgress>>,
+    /// Immutable destination-directory observation for guarded GUI transfers.
+    /// Rename backends must compare the pinned target parent before mutation.
+    pub destination_guard: Option<(Uri, LocalIdentity)>,
     /// Cooperative pause shared by one copy job and its child scopes.
     pub copy_pause: Option<std::sync::Arc<CopyPause>>,
 }
@@ -300,6 +303,7 @@ impl OpContext {
             deadline: None,
             generation,
             copy_progress: None,
+            destination_guard: None,
             copy_pause: None,
         }
     }
@@ -312,6 +316,7 @@ impl OpContext {
             deadline: self.deadline,
             generation: self.generation,
             copy_progress: self.copy_progress.clone(),
+            destination_guard: self.destination_guard.clone(),
             copy_pause: self.copy_pause.clone(),
         }
     }

@@ -1,6 +1,55 @@
 # Нативный clipboard: изолированная проверка и открытый gate
 
-27.11.2026. Полная native interoperability **не принята**. Offscreen probes проверяют codec/lifetime; этот fixture запускает настоящий Qt Wayland platform plugin и независимый headless Weston.
+Исторический checkpoint 27.11.2026: полная native interoperability **не была принята**. Offscreen probes проверяют codec/lifetime; этот fixture запускает настоящий Qt Wayland platform plugin и независимый headless Weston.
+
+## Текущий проверенный backend, 28.11.2026
+
+`/tmp/hics-native-transport-passed/result.json` — **passed**. Stock Qt peer
+(отдельный PID, отсутствие HICS extension проверено) передаёт cut, приложение
+выполняет настоящий FolderModel Copy, затем тот же peer передаёт copy с другим
+raw URI. Проверяются exact URI/cut flags, потеря собственного ownership и
+повторное чтение после исторического Failed intent. Наконец проходит собственная
+pending Copy/snapshot вставка. Это проверка транспорта. Следующий срез подключил пользовательский Paste
+к журналируемой операции; его отдельные проверки и оставшиеся требования описаны
+в [PASTE.md](PASTE.md). Full clipboard interoperability этим не доказана.
+
+Используется приватный Qt 6.12.0 runtime: matching WaylandClient + QPA plugin,
+собранные против установленного Core/Gui/GuiPrivate. Версия, владельцы/права,
+строгая структура runtime и SHA библиотек/plugin/host проверяются перед загрузкой.
+Расширение `hics_wayland_clipboard_receive_v1` получает точный выбранный Qt offer,
+маршалит receive в переданный FD и не читает payload в GUI-потоке. Второй
+`wl_data_device` удалён. QPointer MIME + intent generation/cancellation проверяются
+до выдачи результата; неизменяемый собственный snapshot остаётся отдельным путём.
+
+Сборка/запуск: [tooling README](../../tooling/qt-wayland-runtime/README.md).
+Ничего не установлено и системный Qt не заменён. Stock runtime без extension
+быстро возвращает понятную ошибку; negative capability gate это подтвердил.
+Поддержка этой extension на Qt 6.9 и полный релизный packaging ещё не реализованы.
+
+```sh
+python3 scripts/native-clipboard-smoke.py \
+  --weston-prefix /path/to/private/weston/usr \
+  --peer-binary /path/to/native-clipboard-peer \
+  --qt-wayland-runtime /path/to/qt-runtime/runtime \
+  --output /tmp/FRESH-evidence
+```
+
+Producer очищает private LD/QPA/plugin paths и подтверждает, что extension у него
+отсутствует. Публикация ждёт настоящего pointer Enter на каждом отправителе:
+stock Weston fake seat иначе оставляет Qt старый serial и корректно отвергает
+set_selection. Временное hide/show создаёт настоящий repick, никакие serial не
+подделываются. Private protocol log подтвердил принятие обеих публикаций и отмену
+предыдущего source. Первая локальная Copy без нового Enter была лишь snapshot
+успехом; исправленный fixture доказывает и смену владельца композитором.
+
+GUI-free runtime/staging — 10 tests PASS, два независимых standalone build и повторный
+no-work build прошли. Native own/worker и старые codec/lifetime проверки также
+сохраняются. Clipboard managers, реальные Nautilus/Dolphin/Thunar, внешний user Paste/
+полный cut highlighting/lifecycle, delayed rendering всех крупных payload, native text-field paste,
+все seat/owner-loss сценарии и HICS/Hyprland матрица остаются открытыми.
+
+## История диагностики
+
 
 ## Воспроизведение
 

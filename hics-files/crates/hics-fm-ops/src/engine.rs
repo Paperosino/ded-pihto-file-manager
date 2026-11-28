@@ -20,8 +20,8 @@ use tokio::sync::{Mutex, Semaphore};
 #[path = "retirement.rs"]
 mod retirement;
 pub use retirement::{
-    RetainedSourcePage, RetainedSourceReview, RetirementExecutionError, RetirementReview,
-    inspect_retained_source_file,
+    RetainedSourceAnchor, RetainedSourcePage, RetainedSourceRestore, RetainedSourceRestoreRequest,
+    RetainedSourceReview, RetirementExecutionError, RetirementReview, inspect_retained_source_file,
 };
 const RUNNING: u32 = 4;
 
@@ -207,6 +207,32 @@ impl OperationEngine {
             running: Arc::new(Semaphore::new(RUNNING as usize)),
             directories: StdMutex::new(BTreeMap::new()),
             paused: AtomicBool::new(false),
+            closing: AtomicBool::new(false),
+        })))
+    }
+    /// Explicit recovery admission for an existing private journal only.
+    /// Never creates a missing file/parent or repairs a torn tail. Ordinary execute
+    /// stays paused while unresolved history exists; clean journals admit ordinary
+    /// work. Correlated restore acquires the exclusive running permit in either case.
+    pub async fn open_for_recovery(
+        path: PathBuf,
+        backend: Arc<dyn VfsBackend>,
+        limits: Limits,
+    ) -> Result<Self, OperationError> {
+        let journal = tokio::task::spawn_blocking(move || Journal::open_existing(&path, limits))
+            .await
+            .map_err(|error| OperationError::Worker(error.to_string()))??;
+        if journal.tail_offset().is_some() {
+            return Err(JournalError::TornTail.into());
+        }
+        let paused = journal.unresolved().next().is_some();
+        Ok(Self(Arc::new(Inner {
+            backend,
+            journal: Arc::new(Mutex::new(journal)),
+            queue: Arc::new(Semaphore::new(64)),
+            running: Arc::new(Semaphore::new(RUNNING as usize)),
+            directories: StdMutex::new(BTreeMap::new()),
+            paused: AtomicBool::new(paused),
             closing: AtomicBool::new(false),
         })))
     }

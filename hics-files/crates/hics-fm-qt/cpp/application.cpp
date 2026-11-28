@@ -225,15 +225,19 @@ bool clipboard_intent_contract() {
     if (nested->status != ClipboardIntent::Failed || QGuiApplication::clipboard()->text() != "nested replacement") return false;
     const UiRow row = smokeRow("file", "file:///publication-probe", 1);
     const SelectionChange selected{0,true};
-    {
+    for (const bool cut : {false, true}) {
         FolderModelShim source;source.append_rows({&row,1});source.update_selection({&selected,1});
         QEventLoop loop;
         QObject::connect(&source,&FolderModelShim::clipboardChanged,&loop,[&] { if (!source.clipboardBusy()) loop.quit(); });
-        source.copySelectionFiles();auto intent=tracker.pending();
+        if (cut) source.cutSelectionFiles(); else source.copySelectionFiles();
+        auto intent=tracker.pending();
         if (!source.clipboardBusy() || !intent || intent->status != ClipboardIntent::Preparing) return false;
         QTimer::singleShot(2000,&loop,&QEventLoop::quit);loop.exec();
+        const auto* mime = QGuiApplication::clipboard()->mimeData();
         if (source.clipboardBusy() || !source.clipboardError().isEmpty() || intent->status != ClipboardIntent::Published
-            || QGuiApplication::clipboard()->mimeData()->data("text/uri-list") != "file:///publication-probe\r\n") return false;
+            || mime->data("text/uri-list") != "file:///publication-probe\r\n"
+            || mime->data("application/x-kde-cutselection") != (cut ? "1" : "0")
+            || mime->data("x-special/gnome-copied-files") != (cut ? "cut\nfile:///publication-probe" : "copy\nfile:///publication-probe")) return false;
     }
     auto* source=new FolderModelShim();source->append_rows({&row,1});source->update_selection({&selected,1});
     source->copySelectionFiles();auto destroyed=tracker.pending();delete source;
@@ -536,6 +540,9 @@ void SmokeProbe::check() {
 #include "smoke_retained_history.inc"
 #include "smoke_recovery_navigation.inc"
 #include "smoke_format.inc"
+#include "smoke_live_times.inc"
+#include "smoke_crossfs_move.inc"
+#include "smoke_paste.inc"
 #include "smoke_gallery.inc"
 #include "smoke_columns_stress.inc"
     // Separate process probe: load the explicitly saved snapshot through actual UI controls.
@@ -4874,8 +4881,9 @@ int run_gui_test(QQmlApplicationEngine& engine, const QString& output, int expec
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_COLUMNS_STRESS")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_TREE_COPY")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_RETAINED_HISTORY")
-        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_RECOVERY_NAV");
-    const int budget = long_flow ? 45000 : 10000;
+        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_RECOVERY_NAV")
+        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_CROSSFS_MOVE");
+    const int budget = qEnvironmentVariableIntValue("HICS_FM_SMOKE_LIVE_TIMES") == 1 ? 60000 : long_flow ? 45000 : 10000;
     QTimer::singleShot(budget, &probe, &SmokeProbe::timed_out);
     return QCoreApplication::exec();
 }

@@ -25,6 +25,24 @@ pub(crate) fn rename(
             Some(crate::namespace::open(target_parent, &to)?)
         };
         let target_fd = target.as_ref().unwrap_or(&source).as_raw_fd();
+        if let Some((guarded_parent, expected)) = &context.destination_guard {
+            let actual_parent = Uri::from_absolute_bytes(target_parent)
+                .map_err(|error| VfsError::InvalidInput(error.to_string()))?;
+            let observed = crate::sys::stat_at(
+                target_fd,
+                b"",
+                hics_fm_vfs::Follow::NoFollow,
+                hics_fm_vfs::StatSync::Refresh,
+            )
+            .map_err(|error| VfsError::from_io(error, &to))?;
+            if &actual_parent != guarded_parent
+                || !observed
+                    .local_identity
+                    .is_some_and(|actual| expected.matches_observation(actual))
+            {
+                return Err(VfsError::DestinationChanged { uri: to.clone() });
+            }
+        }
         // Keep the checked inode alive, including symlinks/FIFOs/devices, without opening
         // content. Holding this fd does not make renameat2 conditional on its inode.
         let _pin = if let RenameFlags::NoReplaceChecked { expected_source } = flags {

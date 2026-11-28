@@ -12,6 +12,74 @@ pub(crate) async fn engine() -> Result<&'static OperationEngine, OperationError>
         })
         .await
 }
+async fn recovery_engine() -> Result<&'static OperationEngine, OperationError> {
+    ENGINE
+        .get_or_try_init(|| async {
+            OperationEngine::open_for_recovery(
+                journal_path()?,
+                Arc::new(LocalBackend),
+                Limits::default(),
+            )
+            .await
+        })
+        .await
+}
+
+/// Explicit restore only; backend receives persisted observations, never a generic rename.
+pub(crate) async fn restore_retained(
+    op: hics_fm_ops::OpId,
+) -> Result<hics_fm_ops::RetainedSourceRestore, String> {
+    fn local(id: hics_fm_ops::ObjectIdentity) -> hics_fm_vfs::LocalIdentity {
+        hics_fm_vfs::LocalIdentity {
+            device_major: id.device_major,
+            device_minor: id.device_minor,
+            inode: id.inode,
+            birth: id.birth,
+            mount_id: None,
+        }
+    }
+    let engine = recovery_engine().await.map_err(|error| error.to_string())?;
+    engine
+        .restore_retained_source_with(
+            op,
+            OpContext::new(hics_fm_core::DirGeneration(0)),
+            |request, context| async move {
+                let anchor = hics_fm_backend_local::RetainedSourceAnchor {
+                    source_parent: local(request.anchor.source_parent),
+                    quarantine: local(request.anchor.quarantine),
+                    payload: local(request.anchor.payload),
+                };
+                let outcome = LocalBackend
+                    .restore_retained_source(
+                        request.source,
+                        request.payload,
+                        anchor,
+                        request.claim_name,
+                        context,
+                    )
+                    .await?;
+                Ok(match outcome {
+                    hics_fm_backend_local::RetainedSourceRestore::Restored { source, observed } => {
+                        hics_fm_ops::RetainedSourceRestore::Restored {
+                            source: source.to_string(),
+                            observed: observed.into(),
+                        }
+                    },
+                    hics_fm_backend_local::RetainedSourceRestore::Unknown {
+                        claim,
+                        confirmed,
+                        detail,
+                    } => hics_fm_ops::RetainedSourceRestore::Unknown {
+                        claim: claim.to_string(),
+                        confirmed: confirmed.map(|uri| uri.to_string()),
+                        detail,
+                    },
+                })
+            },
+        )
+        .await
+        .map_err(|error| error.to_string())
+}
 pub(crate) async fn execute(
     source: Option<(Uri, hics_fm_vfs::LocalIdentity)>,
     target: Uri,
@@ -106,6 +174,12 @@ async fn move_entry_with_engine(
     }
     let mut options = hics_fm_vfs::CopyFileOptions::private_data();
     options.expected_source = Some(expected);
+    if let Some((guarded_parent, identity)) = &context.destination_guard {
+        if guarded_parent != &parent {
+            return Err(VfsError::DestinationChanged { uri: target }.into());
+        }
+        options.expected_target_parent = Some(*identity);
+    }
     options.preserve_mode = true;
     options.preserve_times = true;
     options.preserve_xattrs = true;

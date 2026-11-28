@@ -1,0 +1,133 @@
+// Included inside SmokeProbe::check. Only private driver-created fixtures are used.
+if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_PASTE") == 1) {
+    struct PasteSmoke { int stage = 0; QElapsedTimer elapsed; QSharedPointer<QQuickItemGrabResult> grab; };
+    static PasteSmoke paste;
+    if (!paste.elapsed.isValid()) paste.elapsed.start();
+    const auto fail = [&](const char* why) { qWarning() << "FAIL actual GUI Paste stage" << paste.stage << why; QCoreApplication::exit(880); };
+    const auto tick = [&] { QTimer::singleShot(30, this, &SmokeProbe::check); };
+    if (paste.elapsed.elapsed() > 20000) { fail("bounded clipboard/operation readiness"); return; }
+    if (!window->property("pasteInputObserver").toBool()) {
+        window->setProperty("pasteInputObserver", true);
+        auto* observer = new NativeClipboardEnterObserver(window);
+        observer->entered = [window] { window->setProperty("pasteNativeEntered", true); };
+        window->installEventFilter(observer);
+        // Force a genuine compositor leave/enter after installing the observer.
+        window->hide();
+        QMetaObject::invokeMethod(window, [window] { window->show(); window->requestActivate(); }, Qt::QueuedConnection);
+        tick(); return;
+    }
+    if (!window->isActive() || !window->property("pasteNativeEntered").toBool()) { tick(); return; }
+    auto* view = root->findChild<QQuickItem*>("folderView");
+    auto* viewport = root->findChild<QQuickItem*>("listViewport");
+    auto* projection = qobject_cast<QAbstractItemModel*>(model);
+    if (!view || !viewport || !projection) { fail("missing product list"); return; }
+    std::function<QQuickItem*(QQuickItem*, const QString&)> findVisual;
+    findVisual = [&](QQuickItem* parent, const QString& name) -> QQuickItem* {
+        if (!parent) return nullptr;
+        if (parent->objectName() == name) return parent;
+        for (auto* child : parent->childItems()) if (auto* found = findVisual(child, name)) return found;
+        return nullptr;
+    };
+    const auto clickItem = [&](QQuickItem* item, Qt::MouseButton button = Qt::LeftButton) {
+        if (!item || !item->isVisible() || !item->isEnabled() || item->width() <= 0 || item->height() <= 0) return false;
+        const auto point = item->mapRectToScene(item->boundingRect()).center();
+        if (!QRectF(0, 0, window->width(), window->height()).contains(point)) return false;
+        QMouseEvent move(QEvent::MouseMove, point, point, Qt::NoButton, Qt::NoButton, Qt::NoModifier); QCoreApplication::sendEvent(window, &move);
+        QMouseEvent press(QEvent::MouseButtonPress, point, point, button, button, Qt::NoModifier); QCoreApplication::sendEvent(window, &press);
+        QMouseEvent release(QEvent::MouseButtonRelease, point, point, button, Qt::NoButton, Qt::NoModifier); QCoreApplication::sendEvent(window, &release);
+        return true;
+    };
+    const auto click = [&](const QString& name) { return clickItem(findVisual(window->contentItem(), name)); };
+    const auto key = [&](int code, Qt::KeyboardModifiers modifiers = Qt::NoModifier) {
+        QKeyEvent press(QEvent::KeyPress, code, modifiers); QCoreApplication::sendEvent(window, &press);
+        QKeyEvent release(QEvent::KeyRelease, code, modifiers); QCoreApplication::sendEvent(window, &release);
+    };
+    const auto rowItem = [&](const QString& uri) -> QQuickItem* {
+        for (int row = 0; row < projection->rowCount(); ++row) {
+            if (projection->data(projection->index(row, 0), FolderModelShim::UriRole).toString() != uri) continue;
+            QQuickItem* item = nullptr;
+            QMetaObject::invokeMethod(viewport, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, item), Q_ARG(int, row));
+            return item;
+        }
+        return nullptr;
+    };
+    const bool cut = qEnvironmentVariableIntValue("HICS_FM_TEST_PASTE_CUT") == 1;
+    const auto source = qEnvironmentVariable("HICS_FM_TEST_PASTE_SOURCE");
+    const auto target = qEnvironmentVariable("HICS_FM_TEST_PASTE_TARGET");
+    if (source.isEmpty() || target.isEmpty()) { fail("missing private fixture URI"); return; }
+    if (paste.stage == 0) {
+        auto* item = rowItem(source);
+        if (!item) { tick(); return; }
+        if (!clickItem(item) || !clickItem(item, Qt::RightButton)) { fail("source actual pointer/context"); return; }
+        paste.stage = 1; tick(); return;
+    }
+    if (paste.stage == 1) {
+        if (!click(cut ? QStringLiteral("cutFilesAction") : QStringLiteral("copyFilesAction"))) { tick(); return; }
+        paste.stage = 2; tick(); return;
+    }
+    if (paste.stage == 2) {
+        if (model->property("clipboardBusy").toBool()) { tick(); return; }
+        const auto receipt = hics::ClipboardIntentTracker::instance().latest();
+        if (!receipt || !hics::ClipboardIntentTracker::instance().ownsPublished(receipt)) { tick(); return; }
+        const auto sourceBytes = QByteArray::fromPercentEncoding(QUrl(source).path(QUrl::FullyEncoded).toLatin1());
+        if (::access(sourceBytes.constData(), F_OK) != 0) { fail("Copy/Cut removed source before Paste"); return; }
+        const auto expectedPayload = (cut ? QByteArray("cut\n") : QByteArray("copy\n")) + source.toUtf8();
+        if (receipt->payload[1] != expectedPayload) { fail("published raw URI/cut flag mismatch"); return; }
+        if (!click("addressField")) { fail("actual address click"); return; }
+        key(Qt::Key_A, Qt::ControlModifier);
+        QInputMethodEvent text; text.setCommitString(target); QCoreApplication::sendEvent(window, &text);
+        key(Qt::Key_Return);
+        paste.stage = 3; tick(); return;
+    }
+    if (paste.stage == 3) {
+        QString canonical;
+        QMetaObject::invokeMethod(model, "canonicalLocation", Q_RETURN_ARG(QString, canonical), Q_ARG(QString, model->property("location").toString()));
+        if (canonical != target || model->property("busy").toBool() || model->property("refreshing").toBool()) { tick(); return; }
+        auto* item = rowItem(qEnvironmentVariable("HICS_FM_TEST_PASTE_DECOY"));
+        if (!clickItem(item)) { tick(); return; }
+        if (qEnvironmentVariable("HICS_FM_TEST_PASTE_TRIGGER") == QStringLiteral("context")) {
+            if (!clickItem(item, Qt::RightButton)) { fail("destination context click"); return; }
+            paste.stage = 4;
+        } else { key(Qt::Key_V, Qt::ControlModifier); paste.stage = 5; }
+        tick(); return;
+    }
+    if (paste.stage == 4) {
+        if (!click("pasteFilesAction")) { tick(); return; }
+        paste.stage = 5; tick(); return;
+    }
+    if (paste.stage == 5) {
+        // The driver independently checks committed disk/journal results. This gate
+        // waits for the actual destination projection, never a success toast.
+        auto* copy = root->findChild<QObject*>("copyJob");
+        auto* job = root->findChild<QObject*>("pasteJob");
+        if ((copy && copy->property("busy").toBool()) || (job && job->property("busy").toBool())) { tick(); return; }
+        if (!rowItem(qEnvironmentVariable("HICS_FM_TEST_PASTE_RESULT"))) { tick(); return; }
+        if (!cut) {
+            auto* dialog = root->findChild<QObject*>("copyDialog");
+            // opened becomes true after the enter transition, so the actual Close
+            // click cannot land on a half-transparent moving popup.
+            if (!dialog || !dialog->property("opened").toBool()) { tick(); return; }
+            if (!click("copyCancel")) { fail("completed Copy Close action"); return; }
+        }
+        paste.stage = 7; tick(); return;
+    }
+    if (paste.stage == 7) {
+        auto* dialog = root->findChild<QObject*>("copyDialog");
+        // visible stays true through the exit transition. Capture the settled
+        // destination only after Qt has completed closing the popup.
+        if (dialog && dialog->property("visible").toBool()) { tick(); return; }
+        for (const auto* name : {"fileContextMenu", "treeContextMenu", "backgroundContextMenu"}) {
+            const auto* menu = root->findChild<QObject*>(name);
+            if (menu && menu->property("visible").toBool()) { tick(); return; }
+        }
+        paste.grab = window->contentItem()->grabToImage();
+        if (!paste.grab) { fail("visual capture"); return; }
+        connect(paste.grab.data(), &QQuickItemGrabResult::ready, this, [this] {
+            if (!paste.grab->image().save(m_output)) { QCoreApplication::exit(881); return; }
+            std::fprintf(stderr, "PASS actual GUI Paste pointer publication, native reader, destination action and projection\n");
+            QCoreApplication::exit(0);
+        });
+        paste.stage = 6; return;
+    }
+    return;
+}

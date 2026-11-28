@@ -44,6 +44,8 @@ pub struct PreparedRetirement {
 /// Retained data location and explicit post-claim outcome. Never means physical deletion.
 #[derive(Debug)]
 pub struct RetirementClaim {
+    /// Descriptor observations persisted before a later explicit restore is admitted.
+    pub anchor: Option<RetainedSourceAnchor>,
     /// Intended quarantine path; use payload only when its location is confirmed.
     pub quarantine: Uri,
     /// Exact canonical path of the retained payload (may be absent after safe restoration).
@@ -305,10 +307,13 @@ fn confirmed_directory(file: &File) -> Option<Uri> {
     expected.matches_observation(actual).then_some(uri)
 }
 fn confirmed_payload(private: &File, expected: Option<LocalIdentity>) -> Option<Uri> {
+    confirmed_entry(private, b"payload", expected)
+}
+fn confirmed_entry(private: &File, name: &[u8], expected: Option<LocalIdentity>) -> Option<Uri> {
     let directory = confirmed_directory(private)?;
     let mut raw = directory.local_bytes().to_vec();
     raw.push(b'/');
-    raw.extend_from_slice(b"payload");
+    raw.extend_from_slice(name);
     let uri = Uri::from_absolute_bytes(&raw).ok()?;
     let (parent, name) = crate::namespace::split(&uri).ok()?;
     let reopened = crate::namespace::open(parent, &uri).ok()?;
@@ -477,7 +482,18 @@ fn claim(
         "{detail}; intended payload={payload}; confirmed current payload={}",
         confirmed.as_ref().map_or_else(|| "unknown or restored".to_owned(), ToString::to_string)
     );
+    let anchor = stat(&prepared.parent)
+        .ok()
+        .and_then(|m| m.local_identity)
+        .zip(stat(&private).ok().and_then(|m| m.local_identity))
+        .zip(observed)
+        .map(|((source_parent, quarantine), payload)| RetainedSourceAnchor {
+            source_parent,
+            quarantine,
+            payload,
+        });
     Ok(RetirementClaim {
+        anchor,
         quarantine,
         payload: confirmed,
         intended_payload: payload,
@@ -493,3 +509,183 @@ fn claim(
 #[cfg(test)]
 #[path = "retirement_tests.rs"]
 mod tests;
+
+/// Persisted identities strengthen a later restore; paths alone never authorize it.
+#[derive(Clone, Copy, Debug)]
+pub struct RetainedSourceAnchor {
+    /// Original directory containing the selected source.
+    pub source_parent: LocalIdentity,
+    /// Owner-only quarantine directory.
+    pub quarantine: LocalIdentity,
+    /// Actual retained root, not a freshly accepted replacement.
+    pub payload: LocalIdentity,
+}
+/// Explicit restore result. Unknown never means rollback or verified restoration.
+#[derive(Debug)]
+pub enum RetainedSourceRestore {
+    /// Selected inode was observed at its original name after durable directory sync.
+    Restored {
+        /// Confirmed original source URI.
+        source: Uri,
+        /// Post-publication selected identity observation.
+        observed: LocalIdentity,
+    },
+    /// Data is preserved; these are observations and intended recovery locations only.
+    Unknown {
+        /// Intended claim location, never a confirmed-path fallback.
+        claim: Uri,
+        /// Confirmed selected payload location, if known.
+        confirmed: Option<Uri>,
+        /// Reason requiring explicit review.
+        detail: String,
+    },
+}
+#[derive(Clone, Copy)]
+enum RestoreStage {
+    BeforeClaim,
+    AfterClaim,
+    BeforePublish,
+    AfterPublish,
+}
+impl crate::LocalBackend {
+    /// Caller must persist a correlated restore intent with `claim_name` BEFORE invoking.
+    /// Every rename is no-clobber. No remove, unlink, purge or automatic rollback exists.
+    pub fn restore_retained_source(
+        &self,
+        source: Uri,
+        payload: Uri,
+        anchor: RetainedSourceAnchor,
+        claim_name: Vec<u8>,
+        context: OpContext,
+    ) -> Pin<Box<dyn Future<Output = Result<RetainedSourceRestore, VfsError>> + Send>> {
+        crate::blocking::run_mutation(context, move |context| {
+            restore(source, payload, anchor, claim_name, context, |_| Ok(()))
+        })
+    }
+}
+fn restore(
+    source: Uri,
+    payload: Uri,
+    anchor: RetainedSourceAnchor,
+    claim_name: Vec<u8>,
+    context: &OpContext,
+    mut barrier: impl FnMut(RestoreStage) -> io::Result<()>,
+) -> Result<RetainedSourceRestore, VfsError> {
+    context.check()?;
+    // Persisted dev/inode without birth cannot distinguish inode reuse after restart.
+    // Do not strengthen missing historical evidence with a fresh replacement's birth.
+    if [anchor.source_parent, anchor.quarantine, anchor.payload]
+        .into_iter()
+        .any(|id| id.birth.is_none())
+    {
+        return Err(invalid("safe restore unavailable: persisted birth identity is missing"));
+    }
+
+    let (parent_path, source_name) = crate::namespace::split(&source)?;
+    let parent = reopen(&crate::namespace::open(parent_path, &source)?)?;
+    if !stat(&parent)?.local_identity.is_some_and(|id| anchor.source_parent.matches_observation(id))
+    {
+        return Err(invalid("restore source parent identity changed"));
+    }
+    let (private_path, payload_name) = crate::namespace::split(&payload)?;
+    if payload_name.as_bytes() != b"payload" {
+        return Err(invalid("invalid retained payload name"));
+    }
+    let private = reopen(&crate::namespace::open(private_path, &payload)?)?;
+    let meta = private.metadata().map_err(|e| failure(e, &payload))?;
+    if meta.mode() & 0o777 != 0o700
+        || meta.uid() != native::uid()
+        || !stat(&private)?
+            .local_identity
+            .is_some_and(|id| anchor.quarantine.matches_observation(id))
+    {
+        return Err(invalid("restore quarantine identity/permissions changed"));
+    }
+    // Pin the persisted payload; a replacement between this observation and rename
+    // is detected *after claim*. This check is not atomic expected-inode rename.
+    let selected = opened(&private, b"payload", libc::O_RDONLY | libc::O_DIRECTORY)?;
+    if !stat(&selected)?.local_identity.is_some_and(|id| anchor.payload.matches_observation(id)) {
+        return Err(invalid("restore payload identity changed"));
+    }
+    let claim_component = component(&claim_name)?;
+    if !claim_name.starts_with(b".hics-restore-") {
+        return Err(invalid("invalid restore claim name"));
+    }
+    let mut raw = private_path.to_vec();
+    raw.push(b'/');
+    raw.extend_from_slice(&claim_name);
+    let claim_dir_uri = Uri::from_absolute_bytes(&raw).map_err(|e| invalid(e.to_string()))?;
+    raw.extend_from_slice(b"/payload");
+    let claim_uri = Uri::from_absolute_bytes(&raw).map_err(|e| invalid(e.to_string()))?;
+    context.check()?;
+    crate::sys::mkdir_at(private.as_raw_fd(), &claim_component, 0o700)
+        .map_err(|e| failure(e, &payload))?;
+    let claimed = opened(&private, &claim_name, libc::O_RDONLY | libc::O_DIRECTORY)?;
+    private.sync_all().map_err(|e| failure(e, &claim_dir_uri))?;
+    context.check()?;
+    barrier(RestoreStage::BeforeClaim).map_err(|e| invalid(e.to_string()))?;
+    if let Err(error) = native::rename(&private, &payload_name, &claimed, c"payload") {
+        // A mounted filesystem may report an error after a remote side effect.
+        // An attempted rename is not evidence of rollback or an unchanged namespace.
+        return Ok(RetainedSourceRestore::Unknown {
+            claim: claim_uri,
+            confirmed: confirmed_payload(&claimed, Some(anchor.payload))
+                .or_else(|| confirmed_payload(&private, Some(anchor.payload))),
+            detail: format!("payload claim rename failed; side effects require review: {error}"),
+        });
+    }
+    // From the first payload mutation attempt onward errors are typed Unknown.
+    let unknown = |detail: String| RetainedSourceRestore::Unknown {
+        claim: claim_uri.clone(),
+        confirmed: confirmed_payload(&claimed, Some(anchor.payload))
+            .or_else(|| confirmed_entry(&parent, source_name.as_bytes(), Some(anchor.payload))),
+        detail,
+    };
+    let mut finish = || -> Result<(Uri, LocalIdentity), String> {
+        barrier(RestoreStage::AfterClaim).map_err(|e| e.to_string())?;
+        claimed.sync_all().and_then(|()| private.sync_all()).map_err(|e| e.to_string())?;
+        let actual = crate::sys::stat_at(
+            claimed.as_raw_fd(),
+            b"payload",
+            Follow::NoFollow,
+            StatSync::Refresh,
+        )
+        .map_err(|e| e.to_string())?
+        .local_identity
+        .ok_or("claimed identity unavailable")?;
+        if !anchor.payload.matches_observation(actual) {
+            return Err("payload replaced during claim; every object retained".into());
+        }
+        context.check().map_err(|e| e.to_string())?;
+        barrier(RestoreStage::BeforePublish).map_err(|e| e.to_string())?;
+        native::rename(&claimed, c"payload", &parent, &source_name).map_err(|e| e.to_string())?;
+        barrier(RestoreStage::AfterPublish).map_err(|e| e.to_string())?;
+        parent.sync_all().and_then(|()| claimed.sync_all()).map_err(|e| e.to_string())?;
+        let actual = crate::sys::stat_at(
+            parent.as_raw_fd(),
+            source_name.as_bytes(),
+            Follow::NoFollow,
+            StatSync::Refresh,
+        )
+        .map_err(|e| e.to_string())?
+        .local_identity
+        .ok_or("restored identity unavailable")?;
+        if !anchor.payload.matches_observation(actual) {
+            return Err("publish raced with external replacement; restoration unconfirmed".into());
+        }
+        let visible_parent =
+            crate::namespace::open(parent_path, &source).map_err(|e| e.to_string())?;
+        if !stat(&visible_parent)
+            .map_err(|e| e.to_string())?
+            .local_identity
+            .is_some_and(|id| anchor.source_parent.matches_observation(id))
+        {
+            return Err("source parent namespace pivoted; original URI unconfirmed".into());
+        }
+        Ok((source.clone(), actual))
+    };
+    match finish() {
+        Ok((source, observed)) => Ok(RetainedSourceRestore::Restored { source, observed }),
+        Err(detail) => Ok(unknown(detail)),
+    }
+}

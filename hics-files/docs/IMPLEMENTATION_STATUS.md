@@ -7,7 +7,7 @@
 Ниже сохранён исторический журнал этапов; старые числа `132 met` и проценты не
 являются текущей оценкой готовности. Независимый разбор всех 132 прежних `met`
 находится в `implementation/audits/met-shard-{1,2,3}.json`. После проверки
-нормативных формулировок реестр содержит **35 met, 225 partial, 1605 unassessed**.
+нормативных формулировок реестр содержит **35 met, 228 partial, 1602 unassessed**.
 Это учёт доказанности отдельных требований, а не процент завершённости продукта.
 
 Добавлены работающая галерея, ограниченные растровые миниатюры, превью колонок и
@@ -40,6 +40,43 @@ navigation прошли. Полноценный native foreign clipboard по-п
 Native own snapshot paste — PASS; эти сценарии не объединены в ложный общий PASS.
 Подробности: FILE_TIMES.md, RETAINED_JOURNAL.md, MOVE_ENTRY_SAFETY.md и
 NATIVE_CLIPBOARD.md в implementation/. Приложение в систему не устанавливалось.
+
+Предыдущий checkpoint восстановления/транспорта: **641 libtest result PASS**, 6,5 с
+тестовой фазы, strict Clippy и 10 проверок runtime/staging — PASS. Реальный pointer
+сценарий на разных ФС подтвердил partial move дерева и двухэтапное явное восстановление,
+сохраняя destination copy, hardlinks, symlink и raw имена. Отдельный native Weston
+сценарий подтвердил живой clock/hover/resume без сброса модели и выбора. Приватный
+Qt 6.12 runtime теперь проходит stock-peer cut → own Copy → stock-peer copy;
+системный Qt не менялся. Это было transport acceptance; пользовательский Paste
+добавлен следующим срезом, описанным ниже. Ограниченный restore
+не означает общий Undo и не закрывает REQ-OPS-041/083 целиком. Подробности —
+[RESTORE_SOURCE.md](implementation/RESTORE_SOURCE.md),
+[NATIVE_CLIPBOARD.md](implementation/NATIVE_CLIPBOARD.md),
+[FILE_TIMES.md](implementation/FILE_TIMES.md).
+
+## Пользовательский Paste, 28.11.2026
+
+Подключены Paste на панели и в меню, Ctrl+V/Shift+Insert и Cut через Ctrl+X/меню.
+`PasteJob` фиксирует назначение до чтения clipboard, проверяет его идентичность
+при мутации и передаёт Copy/Move в общий журналируемый engine. Ошибки источника
+разделяются по элементам. Реальные native GUI сценарии Copy/Cut × меню/клавиатура
+проверили raw URI, содержимое, source lifetime и committed journal.
+
+Полный workspace audit: **646 libtest ok results**, 6,7 с тестовой фазы и 0,2 с
+подготовки; 0 ignored, два наблюдаемых SKIPPED сообщения включают self-test
+счётчика и не равны точному числу условных пропусков. Предыдущий прогон также
+получил 646 успешных результатов, но не прошёл бюджет из-за повторной C++ сборки
+после изменения пробы; лимит не ослаблялся. Итоговый лог:
+`/tmp/hics-paste-workspace-audit4.log`. Строгий workspace Clippy `--all-targets
+--all-features -- -D warnings` прошёл, финальная app-сборка прошла. Проверки
+970 сообщений перевода, motion, контраста, глифов, fmt и runtime/staging — PASS.
+Финальные native GUI результаты: `/tmp/hics-paste-{copy,cut}-{context,keyboard}-final`;
+контекст дерева/округления — `/tmp/hics-paste-tree-context.log`.
+
+Сброс/подсветка Cut, выбор вставленных объектов, полный конфликтный сценарий,
+внешние FM → реальные операции и другие ограничения остаются открытыми.
+Следующий обязательный раздел — lifecycle Cut и независимый внешний Paste.
+См. [PASTE.md](implementation/PASTE.md). Новых `met` этот срез не добавляет.
 
 ## Текущий этап
 

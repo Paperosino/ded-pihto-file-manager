@@ -1,5 +1,6 @@
 #pragma once
 #include <QObject>
+#include <QPointer>
 #include <QFutureWatcher>
 #include <QStringList>
 #include <QTimer>
@@ -7,6 +8,7 @@
 #include <array>
 #include <atomic>
 #include <memory>
+class QMimeData;
 struct wl_display;
 struct wl_callback;
 
@@ -55,7 +57,7 @@ private:
     bool m_busy = false;
 };
 
-// Read-only wl_data_device on Qt's connection. No data-control/global clipboard access.
+// Async FD receive through Qt's exact selected offer. No competing data device.
 class WaylandClipboardReader final : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
@@ -81,6 +83,9 @@ private:
     QTimer m_copyTimeout;
     bool m_waitingCopy = false;
     bool m_ownSnapshotRead = false;
+    bool m_copyBaselineLive = false;
+    bool m_foreignRead = false;
+    QPointer<const QMimeData> m_foreignMime;
     void checkCopy();
     void startBarrier();
     void receiveOffer(int timeoutMs);

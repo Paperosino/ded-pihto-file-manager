@@ -1,0 +1,316 @@
+//! External clipboard transfers: immutable destination, bounded sources, durable mutations.
+#[cxx_qt::bridge(namespace = "hics")]
+mod qobject {
+    #[namespace = ""]
+    unsafe extern "C++" {
+        include!("cxx-qt-lib/qstring.h");
+        type QString = cxx_qt_lib::QString;
+    }
+    extern "RustQt" {
+        #[qobject]
+        #[qml_element]
+        #[qproperty(bool, busy)]
+        #[qproperty(bool, prepared)]
+        #[qproperty(QString, snapshot)]
+        type PasteJob = super::PasteJobRust;
+        #[qinvokable]
+        fn begin(self: Pin<&mut PasteJob>, target: &QString);
+        #[qinvokable]
+        fn accept(self: Pin<&mut PasteJob>, uris: &QString, cut: bool);
+        #[qinvokable]
+        fn cancel(self: Pin<&mut PasteJob>);
+    }
+    unsafe extern "RustQt" {
+        #[qsignal]
+        #[cxx_name = "preparedForRead"]
+        fn prepared_for_read(self: Pin<&mut PasteJob>);
+        #[qsignal]
+        #[cxx_name = "copyReady"]
+        fn copy_ready(
+            self: Pin<&mut PasteJob>,
+            sources: &QString,
+            target: &QString,
+            target_snapshot: &QString,
+        );
+        #[qsignal]
+        #[cxx_name = "directoryChanged"]
+        fn directory_changed(self: Pin<&mut PasteJob>, directory: &QString);
+    }
+    impl cxx_qt::Threading for PasteJob {}
+}
+use crate::copy_sources::{self, Source};
+use cxx_qt::{CxxQtType, Threading};
+use cxx_qt_lib::QString;
+use hics_fm_backend_local::LocalBackend;
+use hics_fm_core::{ClipboardEffect, DirGeneration, FileClipboard, Uri};
+use hics_fm_vfs::{EntryKind, Follow, OpContext, StatSync, VfsBackend, VfsError};
+use serde_json::json;
+use std::pin::Pin;
+use tokio_util::sync::CancellationToken;
+
+#[derive(Default)]
+pub struct PasteJobRust {
+    busy: bool,
+    prepared: bool,
+    snapshot: QString,
+    serial: u64,
+    target: Option<Source>,
+    cancellation: CancellationToken,
+}
+impl Drop for PasteJobRust {
+    fn drop(&mut self) {
+        self.cancellation.cancel();
+    }
+}
+fn failure(error: impl ToString) -> String {
+    json!({"phase":5,"total":0,"processed":0,"copied":0,"failed":0,"warnings":0,"error":crate::model::message("paste_failed", &[&error.to_string()]).to_string(),"rows":[]}).to_string()
+}
+async fn observe(uri: Uri, context: &OpContext, directory: bool) -> Result<Source, String> {
+    let metadata = LocalBackend
+        .stat(&uri, Follow::NoFollow, StatSync::Refresh, context.child())
+        .await
+        .map_err(|e| e.to_string())?;
+    if directory && metadata.kind != EntryKind::Directory {
+        return Err("Назначение должно быть папкой, а не ссылкой или файлом.".into());
+    }
+    let expected = metadata.local_identity.ok_or("Не удалось подтвердить идентичность объекта.")?;
+    Ok(Source { uri, expected: Some(expected) })
+}
+fn parse_uris(text: &str) -> Result<Vec<Uri>, String> {
+    if text.len() > copy_sources::MAX_BYTES {
+        return Err("Список файлов слишком велик.".into());
+    }
+    let raw: Vec<String> = serde_json::from_str(text).map_err(|_| "Некорректный список файлов.")?;
+    let uris = raw
+        .into_iter()
+        .map(|uri| Uri::parse(&uri).map_err(|e| e.to_string()))
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(FileClipboard::from_uris(uris, ClipboardEffect::Copy).map_err(|e| e.to_string())?.uris)
+}
+impl qobject::PasteJob {
+    pub fn cancel(mut self: Pin<&mut Self>) {
+        self.rust().cancellation.cancel();
+        self.as_mut().set_prepared(false);
+        self.as_mut().rust_mut().target = None;
+        // Busy remains set until the owned mutation returns its actual outcome.
+    }
+    pub fn begin(mut self: Pin<&mut Self>, target: &QString) {
+        if *self.busy() || *self.prepared() {
+            return;
+        }
+        let Some(runtime) = crate::RUNTIME.get() else {
+            self.as_mut().set_snapshot(QString::from(&failure("Среда выполнения недоступна.")));
+            return;
+        };
+        let Some(serial) = self.rust().serial.checked_add(1) else {
+            return;
+        };
+        let context = OpContext::new(DirGeneration(serial));
+        self.as_mut().rust_mut().serial = serial;
+        self.as_mut().rust_mut().cancellation = context.cancellation.clone();
+        self.as_mut().set_busy(true);
+        self.as_mut().set_snapshot(QString::default());
+        let target = target.to_string();
+        let qt = self.qt_thread();
+        runtime.spawn(async move {
+            let result = async {
+                if target.len() > 12_288 {
+                    return Err("Путь назначения слишком велик.".into());
+                }
+                let uri = Uri::parse(&target).map_err(|e| e.to_string())?;
+                observe(uri, &context, true).await
+            }
+            .await;
+            let cancelled = context.check().is_err();
+            let _ = qt.queue(move |mut job| {
+                if job.rust().serial != serial {
+                    return;
+                }
+                job.as_mut().set_busy(false);
+                if cancelled {
+                    return;
+                }
+                match result {
+                    Ok(target) => {
+                        job.as_mut().rust_mut().target = Some(target);
+                        job.as_mut().set_prepared(true);
+                        job.prepared_for_read();
+                    },
+                    Err(error) => job.as_mut().set_snapshot(QString::from(&failure(error))),
+                }
+            });
+        });
+    }
+    pub fn accept(mut self: Pin<&mut Self>, uris: &QString, cut: bool) {
+        if *self.busy() || !*self.prepared() {
+            return;
+        }
+        let Some(target) = self.rust().target.clone() else {
+            return;
+        };
+        let Some(runtime) = crate::RUNTIME.get() else {
+            return;
+        };
+        let serial = self.rust().serial;
+        let mut context = OpContext::new(DirGeneration(serial));
+        context.cancellation = self.rust().cancellation.child_token();
+        context.destination_guard = target.expected.map(|id| (target.uri.clone(), id));
+        self.as_mut().set_prepared(false);
+        self.as_mut().set_busy(true);
+        let uris = uris.to_string();
+        let qt = self.qt_thread();
+        let progress_qt = self.qt_thread();
+        runtime.spawn(async move {
+            let result = async {
+                let uris = parse_uris(&uris)?;
+                let fresh_target = observe(target.uri.clone(), &context, true).await?;
+                if !target.expected.zip(fresh_target.expected).is_some_and(|(expected, actual)|expected.matches_observation(actual)) {
+                    return Err("Каталог назначения изменился. Вставка остановлена.".into());
+                }
+                let mut sources = Vec::with_capacity(uris.len());
+                // Freeze every source before the first namespace mutation.
+                for uri in uris {
+                    let captured = match observe(uri.clone(), &context, false).await {
+                        Ok(source) => source,
+                        Err(_) if context.check().is_ok() => Source { uri, expected: None },
+                        Err(error) => return Err(error),
+                    };
+                    sources.push(captured);
+                }
+                if !cut {
+                    return Ok((Some(copy_sources::encode(&sources)?), String::new(), Vec::new()));
+                }
+                let total = sources.len();
+                let mut rows = Vec::new();
+                let mut copied = 0;
+                let mut failed = 0;
+                let mut warnings = 0;
+                let mut changed = Vec::new();
+                let mut last_update = std::time::Instant::now();
+                let progress = |processed: usize, copied: usize, failed: usize, warnings: usize| {
+                    let snapshot = json!({"phase":2,"total":total,"processed":processed,"copied":copied,"failed":failed,"warnings":warnings,"error":"","rows":[]}).to_string();
+                    let _ = progress_qt.queue(move |mut job| {
+                        if job.rust().serial == serial && *job.busy() {
+                            job.as_mut().set_snapshot(QString::from(&snapshot));
+                        }
+                    });
+                };
+                progress(0, 0, 0, 0);
+                for source in sources {
+                    if last_update.elapsed() >= std::time::Duration::from_millis(100) {
+                        progress(rows.len(), copied, failed, warnings);
+                        last_update = std::time::Instant::now();
+                    }
+                    if context.check().is_err() { break; }
+                    let name = source.uri.local_bytes().rsplit(|byte|*byte == b'/').next().unwrap_or_default();
+                    let display_name = hics_fm_core::EntryName::new(name.to_vec()).map(|name| name.display_one_line().into_owned()).unwrap_or_else(|_| source.uri.to_string());
+                    let mut bytes = target.uri.local_bytes().to_vec();
+                    if !bytes.ends_with(b"/") { bytes.push(b'/'); }
+                    bytes.extend_from_slice(name);
+                    let destination = Uri::from_absolute_bytes(&bytes).map_err(|e|e.to_string())?;
+                    let Some(expected) = source.expected else {
+                        failed += 1;
+                        rows.push(json!({"name":display_name,"uri":source.uri.to_string(),"status":"error","detail":crate::model::message("paste_source_unavailable", &[]).to_string()}));
+                        continue;
+                    };
+                    let result = crate::operations::move_entry(source.uri.clone(), destination.clone(), expected, context.child()).await;
+                    let result = match result {
+                        Err(hics_fm_ops::OperationError::Backend(VfsError::Unsupported { op: "move directory across filesystems", .. })) => {
+                            let outcome = crate::move_tree::move_directory_across_filesystems(
+                                &source.uri, &destination, expected, context.child()).await;
+                            let (status, detail) = match outcome {
+                                Ok(outcome) => {
+                                    warnings += 1;
+                                    changed.push(source.uri.clone());
+                                    let retained = outcome.recovery.payload.as_ref().map(ToString::to_string)
+                                        .unwrap_or_else(|| crate::model::message("move_retained_unknown", &[]).to_string());
+                                    ("warning", crate::model::message("move_retained_review", &[
+                                        &outcome.source.to_string(), &outcome.target.to_string(), &retained,
+                                        &format!("op={}; state={:?}; intended={}; quarantine={}; observation={:?}; {}", outcome.recovery.op, outcome.disposition, outcome.recovery.intended_payload, outcome.recovery.quarantine, outcome.recovery.disposition, outcome.detail),
+                                    ]).to_string())
+                                },
+                                Err(error) => {
+                                    failed += 1;
+                                    if error.destination_may_exist { changed.push(source.uri.clone()); }
+                                    ("error", crate::model::message("move_tree_incomplete", &[&error.to_string()]).to_string())
+                                },
+                            };
+                            rows.push(json!({"name":display_name,"uri":source.uri.to_string(),"status":status,"detail":detail}));
+                            // Retained/review-required outcomes never count as a completed move.
+                            break;
+                        },
+                        result => result,
+                    };
+                    let (status, detail, stop) = match result {
+                        Ok(crate::operations::MoveResult::Renamed) => {
+                            copied += 1;
+                            changed.push(source.uri.clone());
+                            ("ok", crate::model::message("paste_moved", &[]).to_string(), false)
+                        },
+                        Ok(crate::operations::MoveResult::SourceRetained(receipt)) => {
+                            warnings += 1;
+                            ("warning", crate::model::message("paste_retained", &[&receipt.op.to_string()]).to_string(), true)
+                        },
+                        Err(error) => {
+                            failed += 1;
+                            let stop = matches!(&error,
+                                hics_fm_ops::OperationError::Backend(VfsError::DestinationChanged { .. } | VfsError::Cancelled | VfsError::Timeout)
+                                | hics_fm_ops::OperationError::Uncertain { .. }
+                                | hics_fm_ops::OperationError::Worker(_)
+                                | hics_fm_ops::OperationError::Journal(_)
+                                | hics_fm_ops::OperationError::RecoveryRequired);
+                            ("error", error.to_string(), stop)
+                        },
+                    };
+                    rows.push(json!({"name":display_name,"uri":source.uri.to_string(),"status":status,"detail":detail}));
+                    if stop { break; }
+                }
+                let phase = if context.check().is_err() {4} else if failed > 0 {5} else {3};
+                Ok((None, json!({"phase":phase,"total":total,"processed":rows.len(),"copied":copied,"failed":failed,"warnings":warnings,"error":"","truncated":rows.len()>200,"rows":rows.into_iter().take(200).collect::<Vec<_>>()}).to_string(), changed))
+            }.await;
+            let _ = qt.queue(move |mut job| {
+                if job.rust().serial != serial { return; }
+                job.as_mut().set_busy(false);
+                job.as_mut().rust_mut().target = None;
+                match result {
+                    Ok((Some(sources), _, _)) => {
+                        if job.rust().cancellation.is_cancelled() { return; }
+                        match copy_sources::encode(std::slice::from_ref(&target)) {
+                            Ok(snapshot) => job.copy_ready(&QString::from(&sources), &QString::from(target.uri.as_str()), &QString::from(&snapshot)),
+                            Err(error) => job.as_mut().set_snapshot(QString::from(&failure(error))),
+                        }
+                    },
+                    Ok((None, snapshot, changed)) => {
+                        job.as_mut().set_snapshot(QString::from(&snapshot));
+                        job.as_mut().directory_changed(&QString::from(target.uri.as_str()));
+                        for source in changed {
+                            let bytes = source.local_bytes();
+                            if let Some(split) = bytes.iter().rposition(|b|*b == b'/') {
+                                if let Ok(parent) = Uri::from_absolute_bytes(if split == 0 {b"/"} else {&bytes[..split]}) {
+                                    job.as_mut().directory_changed(&QString::from(parent.as_str()));
+                                }
+                            }
+                        }
+                    },
+                    Err(error) => job.as_mut().set_snapshot(QString::from(&failure(error))),
+                }
+            });
+        });
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn external_lists_are_bounded_canonical_and_local() {
+        assert!(parse_uris("[]").is_err());
+        let unsupported = [
+            "https://example.com/a", // audit: URI parser fixture, never dereferenced
+        ];
+        assert!(parse_uris(&serde_json::json!(unsupported).to_string()).is_err());
+        assert!(parse_uris("[\"file:///../a\"]").is_err());
+        assert!(parse_uris(&"x".repeat(copy_sources::MAX_BYTES + 1)).is_err());
+        let result = parse_uris("[\"file:///raw-%FF\",\"file:///raw-%FF\"]");
+        assert_eq!(result.map(|uris| uris.len()), Ok(1));
+    }
+}

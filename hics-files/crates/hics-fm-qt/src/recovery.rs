@@ -14,6 +14,7 @@ mod qobject {
         #[qproperty(QString, warnings)]
         #[qproperty(QString, entries)]
         #[qproperty(QString, error)]
+        #[qproperty(QString, restore_status, cxx_name = "restoreStatus")]
         #[qproperty(bool, busy)]
         type RecoveryModel = super::RecoveryModelRust;
         #[qinvokable]
@@ -23,6 +24,9 @@ mod qobject {
         fn load_retained_page(self: Pin<&mut RecoveryModel>, offset: i32);
         #[qinvokable]
         fn acknowledge(self: Pin<&mut RecoveryModel>, id: &QString);
+        #[qinvokable]
+        #[cxx_name = "restoreRetained"]
+        fn restore_retained(self: Pin<&mut RecoveryModel>, id: &QString);
     }
     impl cxx_qt::Threading for RecoveryModel {}
 }
@@ -36,29 +40,45 @@ pub struct RecoveryModelRust {
     retained_offset: i32,
     warnings: QString,
     error: QString,
+    restore_status: QString,
     busy: bool,
 }
 impl qobject::RecoveryModel {
     pub fn refresh(self: Pin<&mut Self>) {
-        self.request(None);
+        self.request(None, None);
     }
     pub fn load_retained_page(mut self: Pin<&mut Self>, offset: i32) {
         if *self.busy() || !(0..=100_000).contains(&offset) {
             return;
         }
         self.as_mut().set_retained_offset(offset);
-        self.request(None);
+        self.request(None, None);
     }
     pub fn acknowledge(mut self: Pin<&mut Self>, id: &QString) {
         if *self.busy() {
             return;
         }
         match hics_fm_ops::OpId::try_from(id.to_string()) {
-            Ok(op) => self.request(Some(op)),
+            Ok(op) => self.request(Some(op), None),
             Err(_) => self.as_mut().set_error(QString::from("Некорректный ID операции")),
         }
     }
-    fn request(mut self: Pin<&mut Self>, ack: Option<hics_fm_ops::OpId>) {
+    pub fn restore_retained(mut self: Pin<&mut Self>, id: &QString) {
+        if *self.busy() {
+            return;
+        }
+        match hics_fm_ops::OpId::try_from(id.to_string()) {
+            Ok(op) => self.request(None, Some(op)),
+            Err(error) => self
+                .as_mut()
+                .set_error(crate::model::message("restore_source_failed", &[&error.to_string()])),
+        }
+    }
+    fn request(
+        mut self: Pin<&mut Self>,
+        ack: Option<hics_fm_ops::OpId>,
+        restore: Option<hics_fm_ops::OpId>,
+    ) {
         if *self.busy() {
             return;
         }
@@ -66,10 +86,16 @@ impl qobject::RecoveryModel {
             return;
         };
         self.as_mut().set_error(QString::default());
+        self.as_mut().set_restore_status(QString::default());
         self.as_mut().set_busy(true);
         let offset = usize::try_from(*self.retained_offset()).unwrap_or(0);
         let qt = self.qt_thread();
         runtime.spawn(async move {
+            let restored = if let Some(op) = restore {
+                Some(crate::operations::restore_retained(op).await)
+            } else {
+                None
+            };
             let report = crate::operations::review(ack).await.and_then(|report| {
                 let pending =
                     serde_json::to_string(&report.pending).map_err(|error| error.to_string())?;
@@ -84,6 +110,30 @@ impl qobject::RecoveryModel {
                 .and_then(|page| serde_json::to_string(&page).map_err(|error| error.to_string()));
             let _ = qt.queue(move |mut model| {
                 let mut errors = Vec::new();
+                if let Some(restored) = restored {
+                    match restored {
+                        Ok(hics_fm_ops::RetainedSourceRestore::Restored { source, .. }) => {
+                            model.as_mut().set_restore_status(crate::model::message(
+                                "restore_source_done",
+                                &[&source],
+                            ))
+                        },
+                        Ok(hics_fm_ops::RetainedSourceRestore::Unknown {
+                            claim,
+                            confirmed,
+                            detail,
+                        }) => errors.push(
+                            crate::model::message(
+                                "restore_source_unknown",
+                                &[&claim, confirmed.as_deref().unwrap_or("—"), &detail],
+                            )
+                            .to_string(),
+                        ),
+                        Err(error) => errors.push(
+                            crate::model::message("restore_source_failed", &[&error]).to_string(),
+                        ),
+                    }
+                }
                 match report {
                     Ok((rows, warnings)) => {
                         model.as_mut().set_entries(QString::from(&rows));

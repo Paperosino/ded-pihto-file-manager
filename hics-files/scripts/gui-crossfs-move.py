@@ -1,0 +1,118 @@
+#!/usr/bin/env python3
+"""Drive the real Move picker across filesystems; only private synthetic files are touched."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import signal
+import subprocess
+import tempfile
+from urllib.parse import unquote_to_bytes
+
+root = Path(__file__).resolve().parents[1]
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--binary', type=Path, default=root / 'target/debug/hics-fm-app')
+parser.add_argument('--kind', choices=['file', 'directory', 'empty'], required=True)
+parser.add_argument('--restore', action='store_true', help='Use the real two-step retained source restore after the partial directory move')
+parser.add_argument('--output', type=Path, required=True, help='Fresh evidence directory')
+args = parser.parse_args()
+if args.restore and args.kind == 'file': parser.error('file retirement/restore is not implemented; this gate must not substitute it')
+output = args.output.resolve()
+if output.exists(): parser.error('output must be fresh')
+output.mkdir(parents=True, mode=0o700)
+private = Path(tempfile.mkdtemp(prefix='hics-crossfs-gui-'))
+destination_root = None
+process = None
+passed = False
+record = {'status': 'running', 'kind': args.kind, 'restoreRequested': args.restore, 'scope': 'Actual offscreen pointer picker; distinct real filesystems; partial retained move, not full OPS-041'}
+try:
+    if not Path('/dev/shm').is_dir() or private.stat().st_dev == Path('/dev/shm').stat().st_dev:
+        raise RuntimeError('distinct writable /dev/shm is required; no synthetic EXDEV substitution')
+    destination_root = Path(tempfile.mkdtemp(prefix='hics-crossfs-target-', dir='/dev/shm'))
+    # Invalid UTF-8 + literal percent/hash exercise the exact URI passed by the picker.
+    destination = Path(os.fsdecode(os.fsencode(destination_root) + b'/target-\xff%#'))
+    destination.mkdir(mode=0o700)
+    home = private / 'home'; home.mkdir(mode=0o700)
+    source = home / ('source.bin' if args.kind == 'file' else 'source-tree')
+    expected = b'crossfs synthetic source: preserve all bytes\x00\xff\n'
+    if args.kind == 'file': source.write_bytes(expected)
+    else:
+        source.mkdir(mode=0o700)
+        if args.kind == 'directory':
+            (source / 'body').write_bytes(expected)
+            os.link(source / 'body', source / 'alias')
+            (source / 'sub').mkdir()
+            Path(os.fsdecode(os.fsencode(source) + b'/sub/raw-\xff')).write_bytes(b'raw child')
+            os.symlink('body', source / 'link')
+    before = source.stat()
+    decoy = home / 'zzz-decoy.txt'; decoy.write_bytes(b'decoy must stay')
+    binary = args.binary.resolve(strict=True)
+    with binary.open('rb') as stream: record['appSha256'] = hashlib.file_digest(stream, 'sha256').hexdigest()
+    record.update(sourceUri=source.as_uri(), targetDirectoryUri=destination.as_uri(), sourceDevice=before.st_dev, targetDevice=destination.stat().st_dev)
+    (output / 'result.json').write_text(json.dumps(record, indent=2))
+    env = dict(PATH='/usr/bin:/bin', HOME=str(home), LANG='ru_RU.UTF-8', LC_ALL='ru_RU.UTF-8', LANGUAGE='ru_RU',
+        XDG_CONFIG_HOME=str(private/'config'), XDG_CACHE_HOME=str(private/'cache'), XDG_DATA_HOME=str(private/'data'), XDG_STATE_HOME=str(private/'state'),
+        QT_QPA_PLATFORM='offscreen', QT_QPA_PLATFORMTHEME='', QT_QUICK_BACKEND='software',
+        DBUS_SESSION_BUS_ADDRESS='unix:path='+str(private/'absent-session-bus'), DBUS_SYSTEM_BUS_ADDRESS='unix:path='+str(private/'absent-system-bus'),
+        HICS_FM_SMOKE_CROSSFS_MOVE='1', HICS_FM_SMOKE_VERBOSE='1', HICS_FM_SMOKE_OUTPUT=str(output/'frame.png'), HICS_FM_EXPECTED_ROWS='2',
+        HICS_FM_TEST_CROSSFS_SOURCE=source.as_uri(), HICS_FM_TEST_CROSSFS_TARGET=destination.as_uri(), HICS_FM_TEST_CROSSFS_KIND=args.kind,
+        HICS_FM_TEST_CROSSFS_RESTORE='1' if args.restore else '0')
+    with (output/'session.log').open('w') as log:
+        process = subprocess.Popen([str(binary),'--smoke-test'], env=env, stdout=log, stderr=log, start_new_session=True)
+        status = process.wait(timeout=40)
+    log = (output/'session.log').read_text()
+    assert status == 0 and 'PASS crossfs actual pointer' in log, log[-5000:]
+    assert (output/'frame.png.partial.png').read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
+    assert decoy.read_bytes() == b'decoy must stay'
+    target = destination/source.name
+    events = [json.loads(line) for line in (private/'state/hics-fm/undo.jsonl').read_text().splitlines()]
+    if args.kind == 'file':
+        assert source.read_bytes() == expected == target.read_bytes()
+        assert (source.stat().st_dev, source.stat().st_ino) == (before.st_dev, before.st_ino)
+        copies = [e for e in events if e['k']=='op.begin' and e.get('kind')=='copy']
+        assert copies and any(e['k']=='op.commit' and e['op']==copies[-1]['op'] for e in events)
+        assert not any(e.get('retirement')=='retained_source' for e in events)
+    else:
+        assert source.exists() == args.restore, 'source claim/restore did not match the explicit request'
+        begins = [e for e in events if e.get('retirement')=='retained_source']
+        assert len(begins)==1
+        observations = [e for e in events if e['op']==begins[0]['op'] and e['k']=='step.done']
+        assert len(observations)==1 and observations[0].get('retained_anchor')
+        retained = Path(os.fsdecode(unquote_to_bytes(observations[0]['created'][7:])))
+        assert retained.is_relative_to(home)
+        data = source if args.restore else retained
+        assert data.is_dir()
+        assert (data.stat().st_dev, data.stat().st_ino)==(before.st_dev,before.st_ino)
+        if args.restore:
+            record['restoredSourceUri'] = source.as_uri()
+            assert not retained.exists()
+            restores = [event for event in events if event.get('retirement')=='restore_source']
+            assert len(restores)==1 and restores[0]['restore_of']==begins[0]['op']
+            assert any(event['op']==restores[0]['op'] and event.get('restore_result',{}).get('status')=='restored' for event in events)
+            assert any(event['op']==restores[0]['op'] and event['k']=='op.commit' for event in events)
+            assert 'explicit two-step source restore' in log
+        if args.kind=='directory':
+            assert (data/'body').read_bytes()==expected==(target/'body').read_bytes()
+            assert (data/'body').stat().st_ino==(data/'alias').stat().st_ino
+            assert (target/'body').stat().st_ino==(target/'alias').stat().st_ino
+            for folder in (data,target):
+                assert os.readlink(folder/'link')=='body'
+                assert Path(os.fsdecode(os.fsencode(folder)+b'/sub/raw-\xff')).read_bytes()==b'raw child'
+        else: assert not list(data.iterdir()) and not list(target.iterdir())
+        record['retainedUri']=retained.as_uri()
+    passed=True; record['status']='passed'
+    print('PASS actual pointer crossfs',args.kind,': lossless picker, journal, zero completed moves, all synthetic data kept')
+finally:
+    if process is not None and process.poll() is None:
+        os.killpg(process.pid,signal.SIGTERM)
+        try: process.wait(timeout=3)
+        except subprocess.TimeoutExpired:
+            os.killpg(process.pid,signal.SIGKILL); process.wait(timeout=3)
+    if not passed:
+        record.update(status='failed', fixture=str(private), destinationFixture=str(destination_root))
+    (output/'result.json').write_text(json.dumps(record,indent=2)+'\n')
+    if passed:
+        shutil.rmtree(private)
+        if destination_root is not None: shutil.rmtree(destination_root)
