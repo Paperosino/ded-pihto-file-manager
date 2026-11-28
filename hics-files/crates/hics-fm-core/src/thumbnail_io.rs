@@ -1,0 +1,413 @@
+//! Descriptor-relative cache I/O. No pathname check authorizes a later pathname open.
+use rustix::{
+    fd::OwnedFd,
+    fs::{self, AtFlags, Mode, OFlags, RenameFlags},
+    io::Errno,
+};
+use std::{
+    ffi::{OsStr, OsString},
+    fs::File,
+    io::{self, Read, Write},
+    os::unix::{ffi::OsStrExt, fs::MetadataExt},
+    path::{Component, Path},
+};
+
+pub(super) const MAX_PNG_BYTES: usize = 8 * 1024 * 1024;
+pub(super) const MAX_FAIL_BYTES: usize = 64 * 1024;
+pub(super) const MAX_FAIL_APPS: usize = 1024;
+const DIR_FLAGS: OFlags =
+    OFlags::RDONLY.union(OFlags::DIRECTORY).union(OFlags::NOFOLLOW).union(OFlags::CLOEXEC);
+
+fn invalid(reason: &'static str) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidInput, reason)
+}
+fn leaf(name: &OsStr) -> io::Result<()> {
+    let mut parts = Path::new(name).components();
+    if !matches!(parts.next(), Some(Component::Normal(_))) || parts.next().is_some() {
+        return Err(invalid("cache name must be one path component"));
+    }
+    Ok(())
+}
+fn owned(fd: &OwnedFd) -> io::Result<()> {
+    let stat = fs::fstat(fd)?;
+    if stat.st_uid != rustix::process::geteuid().as_raw() {
+        return Err(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            "cache directory belongs to another user",
+        ));
+    }
+    Ok(())
+}
+fn directory_at(parent: &OwnedFd, name: &OsStr, create: bool) -> io::Result<OwnedFd> {
+    leaf(name)?;
+    match fs::openat(parent, name, DIR_FLAGS, Mode::empty()) {
+        Ok(fd) => Ok(fd),
+        Err(Errno::NOENT) if create => {
+            match fs::mkdirat(parent, name, Mode::from_raw_mode(0o700)) {
+                Ok(()) | Err(Errno::EXIST) => {},
+                Err(error) => return Err(error.into()),
+            }
+            // A concurrent substitution is rejected by NOFOLLOW, including after mkdir.
+            fs::openat(parent, name, DIR_FLAGS, Mode::empty()).map_err(Into::into)
+        },
+        Err(error) => Err(error.into()),
+    }
+}
+
+pub(super) struct CacheDir {
+    fd: OwnedFd,
+}
+impl CacheDir {
+    /// Reject every symlink in the path, including ancestors. Only the cache root
+    /// itself and requested child directories are chmod'ed; never HOME or /tmp.
+    pub(super) fn open(base: &Path, children: &[&OsStr], create: bool) -> io::Result<Option<Self>> {
+        let components: Vec<_> = base.components().collect();
+        if !components.iter().any(|part| matches!(part, Component::Normal(_))) {
+            return Err(invalid("empty cache root"));
+        }
+        let mut fd =
+            fs::open(if base.is_absolute() { "/" } else { "." }, DIR_FLAGS, Mode::empty())?;
+        for component in components {
+            match component {
+                Component::RootDir | Component::CurDir => {},
+                Component::Normal(name) => match directory_at(&fd, name, create) {
+                    Ok(next) => fd = next,
+                    Err(error) if !create && error.kind() == io::ErrorKind::NotFound => {
+                        return Ok(None);
+                    },
+                    Err(error) => return Err(error),
+                },
+                _ => return Err(invalid("cache path must not contain parent traversal")),
+            }
+        }
+        owned(&fd)?;
+        if create {
+            fs::fchmod(&fd, Mode::from_raw_mode(0o700))?;
+        }
+        for &name in children {
+            fd = match directory_at(&fd, name, create) {
+                Ok(next) => next,
+                Err(error) if !create && error.kind() == io::ErrorKind::NotFound => {
+                    return Ok(None);
+                },
+                Err(error) => return Err(error),
+            };
+            owned(&fd)?;
+            if create {
+                fs::fchmod(&fd, Mode::from_raw_mode(0o700))?;
+            }
+        }
+        Ok(Some(Self { fd }))
+    }
+    pub(super) fn child(&self, name: &OsStr) -> io::Result<Self> {
+        let fd = directory_at(&self.fd, name, false)?;
+        owned(&fd)?;
+        Ok(Self { fd })
+    }
+    pub(super) fn names(&self) -> io::Result<Vec<OsString>> {
+        let mut directory = fs::Dir::read_from(&self.fd)?;
+        let mut names = Vec::new();
+        while let Some(entry) = directory.read() {
+            let entry = entry?;
+            let name = OsStr::from_bytes(entry.file_name().to_bytes());
+            if name == "." || name == ".." {
+                continue;
+            }
+            if names.len() >= MAX_FAIL_APPS {
+                return Err(invalid("thumbnail fail application budget exceeded"));
+            }
+            names.push(name.to_owned());
+        }
+        Ok(names)
+    }
+    pub(super) fn read(&self, name: &OsStr, limit: usize) -> io::Result<Option<Vec<u8>>> {
+        self.read_observed(name, limit, || {})
+    }
+    fn read_observed(
+        &self,
+        name: &OsStr,
+        limit: usize,
+        opened: impl FnOnce(),
+    ) -> io::Result<Option<Vec<u8>>> {
+        leaf(name)?;
+        let fd = match fs::openat(
+            &self.fd,
+            name,
+            OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NOFOLLOW | OFlags::NONBLOCK,
+            Mode::empty(),
+        ) {
+            Ok(fd) => fd,
+            Err(Errno::NOENT) => return Ok(None),
+            Err(error) => return Err(error.into()),
+        };
+        let mut file = File::from(fd);
+        let before = file.metadata()?;
+        if !before.is_file() {
+            return Err(invalid("thumbnail cache leaf is not a regular file"));
+        }
+        if before.mode() & 0o022 != 0 {
+            return Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "cache file is group/world writable",
+            ));
+        }
+        if before.uid() != rustix::process::geteuid().as_raw() {
+            return Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "cache file belongs to another user",
+            ));
+        }
+        if before.len() > u64::try_from(limit).map_err(|_| invalid("cache size limit"))? {
+            return Err(invalid("thumbnail cache read budget exceeded"));
+        }
+        opened();
+        let mut bytes = Vec::new();
+        (&mut file)
+            .take(u64::try_from(limit).map_err(|_| invalid("cache size limit"))? + 1)
+            .read_to_end(&mut bytes)?;
+        if bytes.len() > limit {
+            return Err(invalid("thumbnail cache read budget exceeded"));
+        }
+        let after = file.metadata()?;
+        let stamp = |m: &std::fs::Metadata| {
+            (
+                m.dev(),
+                m.ino(),
+                m.len(),
+                m.mode(),
+                m.nlink(),
+                m.mtime(),
+                m.mtime_nsec(),
+                m.ctime(),
+                m.ctime_nsec(),
+            )
+        };
+        if stamp(&before) != stamp(&after) {
+            return Err(io::Error::other("thumbnail cache changed while reading"));
+        }
+        Ok(Some(bytes))
+    }
+    pub(super) fn write(&self, name: &OsStr, bytes: &[u8]) -> io::Result<()> {
+        self.write_observed(name, bytes, |_| Ok(()))
+    }
+    fn write_observed(
+        &self,
+        name: &OsStr,
+        bytes: &[u8],
+        prepared: impl FnOnce(&OsStr) -> io::Result<()>,
+    ) -> io::Result<()> {
+        leaf(name)?;
+        if bytes.len() > MAX_PNG_BYTES {
+            return Err(invalid("thumbnail cache write budget exceeded"));
+        }
+        let mut nonce = [0u8; 16];
+        let mut filled = 0;
+        while filled < nonce.len() {
+            match rustix::rand::getrandom(
+                &mut nonce[filled..],
+                rustix::rand::GetRandomFlags::empty(),
+            ) {
+                Ok(0) => return Err(io::Error::other("empty random cache nonce")),
+                Ok(count) => filled += count,
+                Err(Errno::INTR) => {},
+                Err(error) => return Err(error.into()),
+            }
+        }
+        const HEX: &[u8; 16] = b"0123456789abcdef";
+        let nonce: String = nonce
+            .iter()
+            .flat_map(|byte| {
+                [char::from(HEX[usize::from(byte >> 4)]), char::from(HEX[usize::from(byte & 15)])]
+            })
+            .collect();
+        let temporary = OsString::from(format!(".hics-{nonce}.tmp"));
+        let fd = fs::openat(
+            &self.fd,
+            &temporary,
+            OFlags::WRONLY | OFlags::CLOEXEC | OFlags::NOFOLLOW | OFlags::CREATE | OFlags::EXCL,
+            Mode::from_raw_mode(0o600),
+        )?;
+        struct Temporary<'a> {
+            directory: &'a OwnedFd,
+            name: &'a OsStr,
+        }
+        impl Drop for Temporary<'_> {
+            fn drop(&mut self) {
+                let _ = fs::unlinkat(self.directory, self.name, AtFlags::empty());
+            }
+        }
+        let _cleanup = Temporary { directory: &self.fd, name: &temporary };
+        let mut file = File::from(fd);
+        // Creation with EXCL never truncates an existing regular file, hardlink or
+        // symlink. fchmod also defeats a restrictive/nonstandard inherited umask.
+        fs::fchmod(&file, Mode::from_raw_mode(0o600))?;
+        file.write_all(bytes)?;
+        file.sync_all()?;
+        prepared(&temporary)?;
+        // Detect a replacement already present at this boundary. A malicious process
+        // with the same UID can still race between statat and renameat; POSIX offers
+        // no conditional rename by inode. NOREPLACE always protects the destination.
+        let expected = fs::fstat(&file)?;
+        let named = fs::statat(&self.fd, &temporary, AtFlags::SYMLINK_NOFOLLOW)?;
+        if (named.st_dev, named.st_ino, named.st_mode)
+            != (expected.st_dev, expected.st_ino, expected.st_mode)
+        {
+            return Err(io::Error::other("cache temporary was replaced"));
+        }
+        fs::renameat_with(&self.fd, &temporary, &self.fd, name, RenameFlags::NOREPLACE)?;
+        fs::fsync(&self.fd)?;
+        Ok(())
+    }
+    pub(super) fn remove(&self, name: &OsStr) -> io::Result<()> {
+        leaf(name)?;
+        // unlinkat removes this directory entry, never the target of a symlink.
+        match fs::unlinkat(&self.fd, name, AtFlags::empty()) {
+            Ok(()) | Err(Errno::NOENT) => Ok(()),
+            Err(error) => Err(error.into()),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::symlink;
+    use std::{
+        fs as stdfs,
+        sync::{Arc, Barrier},
+        thread,
+    };
+
+    fn directory(root: &Path) -> io::Result<CacheDir> {
+        CacheDir::open(root, &[], true)?.ok_or_else(|| io::Error::other("missing directory"))
+    }
+
+    #[test]
+    fn pinned_parent_survives_path_substitution() -> io::Result<()> {
+        let root = tempfile::tempdir()?;
+        let base = root.path().join("cache");
+        let dir = directory(&base)?;
+        let outside = root.path().join("outside");
+        stdfs::create_dir(&outside)?;
+        let pinned = root.path().join("pinned");
+        stdfs::rename(&base, &pinned)?;
+        symlink(&outside, &base)?;
+        dir.write(OsStr::new("entry"), b"original")?;
+        assert_eq!(stdfs::read(pinned.join("entry"))?, b"original");
+        assert!(!outside.join("entry").exists());
+        assert!(CacheDir::open(&base, &[], true).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn opened_leaf_is_pinned_when_name_becomes_symlink() -> io::Result<()> {
+        let root = tempfile::tempdir()?;
+        let dir = directory(root.path())?;
+        let entry = root.path().join("entry");
+        let victim = root.path().join("victim");
+        stdfs::write(&entry, b"cached")?;
+        stdfs::write(&victim, b"secret")?;
+        // The rendezvous occurs after open/fstat and before reading.
+        let rendezvous = Arc::new(Barrier::new(2));
+        thread::scope(|scope| -> io::Result<()> {
+            let gate = Arc::clone(&rendezvous);
+            let entry = &entry;
+            let victim = &victim;
+            let root = &root;
+            let writer = scope.spawn(move || -> io::Result<()> {
+                gate.wait();
+                stdfs::rename(entry, root.path().join("old"))?;
+                symlink(victim, entry)?;
+                gate.wait();
+                Ok(())
+            });
+            let result = dir.read_observed(OsStr::new("entry"), 1024, || {
+                rendezvous.wait();
+                rendezvous.wait();
+            });
+            writer.join().map_err(|_| io::Error::other("writer panic"))??;
+            // Rename may change ctime; either reject or return the pinned bytes.
+            if let Ok(Some(bytes)) = result {
+                assert_eq!(bytes, b"cached");
+            }
+            Ok(())
+        })?;
+        assert_eq!(stdfs::read(victim)?, b"secret");
+        assert!(dir.read(OsStr::new("entry"), 1024).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn substituted_temporary_and_existing_destination_do_not_touch_victim() -> io::Result<()> {
+        let root = tempfile::tempdir()?;
+        let dir = directory(root.path())?;
+        let victim = root.path().join("victim");
+        stdfs::write(&victim, b"secret")?;
+        let result = dir.write_observed(OsStr::new("entry"), b"cached", |temporary| {
+            stdfs::remove_file(root.path().join(temporary))?;
+            symlink(&victim, root.path().join(temporary))?;
+            Ok(())
+        });
+        assert!(result.is_err());
+        assert!(!root.path().join("entry").exists());
+        symlink(&victim, root.path().join("entry"))?;
+        assert!(
+            dir.write(OsStr::new("entry"), b"cached")
+                .is_err_and(|error| error.kind() == io::ErrorKind::AlreadyExists)
+        );
+        assert_eq!(stdfs::read(victim)?, b"secret");
+        Ok(())
+    }
+
+    #[test]
+    fn concurrent_publish_has_exactly_one_winner() -> io::Result<()> {
+        let root = tempfile::tempdir()?;
+        let gate = Arc::new(Barrier::new(2));
+        let results = thread::scope(|scope| -> io::Result<Vec<io::Result<()>>> {
+            let handles: Vec<_> = [b"first".as_slice(), b"second".as_slice()]
+                .into_iter()
+                .map(|bytes| {
+                    let gate = Arc::clone(&gate);
+                    let path = root.path();
+                    scope.spawn(move || -> io::Result<()> {
+                        directory(path)?.write_observed(OsStr::new("entry"), bytes, |_| {
+                            gate.wait();
+                            Ok(())
+                        })
+                    })
+                })
+                .collect();
+            handles
+                .into_iter()
+                .map(|handle| handle.join().map_err(|_| io::Error::other("publisher panic")))
+                .collect()
+        })?;
+        assert_eq!(results.iter().filter(|result| result.is_ok()).count(), 1);
+        assert_eq!(
+            results
+                .iter()
+                .filter(|result| result
+                    .as_ref()
+                    .is_err_and(|error| error.kind() == io::ErrorKind::AlreadyExists))
+                .count(),
+            1
+        );
+        let bytes = stdfs::read(root.path().join("entry"))?;
+        assert!(bytes == b"first" || bytes == b"second");
+        assert_eq!(stdfs::read_dir(root.path())?.count(), 1, "temporary files cleaned up");
+        Ok(())
+    }
+
+    #[test]
+    fn fifo_directory_symlinks_and_oversized_leaf_are_refused() -> io::Result<()> {
+        let root = tempfile::tempdir()?;
+        let dir = directory(root.path())?;
+        fs::mknodat(&dir.fd, "pipe", fs::FileType::Fifo, Mode::from_raw_mode(0o600), 0)?;
+        assert!(dir.read(OsStr::new("pipe"), 1024).is_err());
+        symlink(root.path(), root.path().join("app"))?;
+        assert!(dir.child(OsStr::new("app")).is_err());
+        stdfs::write(root.path().join("large"), b"12345")?;
+        assert!(dir.read(OsStr::new("large"), 4).is_err());
+        Ok(())
+    }
+}

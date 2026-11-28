@@ -6,6 +6,7 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
+rustix = { version = "=1.1.2", features = ["fs", "process", "rand"] }
 hics-fm-unicode = { path = "../hics-fm-unicode" }
 libc.workspace = true
 thiserror.workspace = true

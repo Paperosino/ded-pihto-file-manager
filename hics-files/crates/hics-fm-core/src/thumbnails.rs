@@ -13,14 +13,13 @@
 //! * a thumbnail is never larger than its source (REQ-THM-005);
 //! * writes are atomic and never follow a symlink planted in the cache directory
 //!   (REQ-THM-007/008) — otherwise another local user could redirect the write anywhere.
-use std::{
-    fs,
-    io::{self, Write},
-    os::unix::fs::{OpenOptionsExt, PermissionsExt},
-    path::{Path, PathBuf},
+use crate::{
+    md5::thumbnail_name,
+    thumbnail_io::{CacheDir, MAX_FAIL_BYTES, MAX_PNG_BYTES},
 };
-
-use crate::md5::thumbnail_name;
+use std::{ffi::OsStr, io, path::PathBuf};
+#[cfg(test)]
+use std::{fs, os::unix::fs::PermissionsExt, path::Path};
 
 /// The four thumbnail classes the specification defines, with their pixel sizes.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -108,7 +107,8 @@ pub struct ThumbnailCache {
 /// Errors the cache reports instead of silently doing nothing.
 #[derive(Debug)]
 pub enum CacheError {
-    /// The cache directory or a file inside it is a symbolic link (REQ-THM-008).
+    /// Legacy explicit symlink error. Descriptor operations may instead return
+    /// `Io` with ELOOP/ENOTDIR; callers should treat both as refused cache input.
     Symlink {
         /// The path that was refused.
         path: PathBuf,
@@ -150,7 +150,7 @@ impl ThumbnailCache {
     /// The directory for one class, created with mode `0700` if needed (REQ-THM-006).
     pub fn class_directory(&self, class: SizeClass) -> Result<PathBuf, CacheError> {
         let directory = self.base.join(class.directory());
-        create_private_directory(&directory)?;
+        CacheDir::open(&self.base, &[OsStr::new(class.directory())], true)?;
         Ok(directory)
     }
 
@@ -169,20 +169,17 @@ impl ThumbnailCache {
         uri: &str,
         now: &ThumbnailMeta,
     ) -> Result<Option<Vec<u8>>, CacheError> {
-        let directory = self.class_directory(class)?;
-        refuse_symlink(&directory)?;
-        let path = directory.join(thumbnail_name(uri));
-        let metadata = match fs::symlink_metadata(&path) {
-            Ok(metadata) => metadata,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
-            Err(error) => return Err(CacheError::Io(error)),
+        let Some(directory) = CacheDir::open(&self.base, &[OsStr::new(class.directory())], false)?
+        else {
+            return Ok(None);
         };
-        if metadata.file_type().is_symlink() {
-            return Err(CacheError::Symlink { path });
-        }
-        let bytes = fs::read(&path)?;
+        let Some(bytes) = directory.read(OsStr::new(&thumbnail_name(uri)), MAX_PNG_BYTES)? else {
+            return Ok(None);
+        };
         match parse_metadata(&bytes) {
-            Some(stored) if stored.matches(now) => Ok(Some(bytes)),
+            Some(stored) if uri == now.uri && stored.matches(now) && fits_class(&bytes, class) => {
+                Ok(Some(bytes))
+            },
             // Stale or unreadable metadata: report a miss, leave the file alone.
             _ => Ok(None),
         }
@@ -191,9 +188,9 @@ impl ThumbnailCache {
     /// Write a thumbnail atomically.
     ///
     /// The bytes go to a temporary file in the same directory, are given mode `0600` before
-    /// any data is written, and are then renamed into place (REQ-THM-006/007). The rename
-    /// must not follow a symlink planted at the destination, which `symlink_metadata` on the
-    /// final path checks before the rename.
+    /// any data is written, synced, and published with descriptor-relative
+    /// RENAME_NOREPLACE. Existing entries (including stale ones and symlinks) are
+    /// never replaced; AlreadyExists means this call did not store anything.
     pub fn write(
         &self,
         class: SizeClass,
@@ -201,17 +198,19 @@ impl ThumbnailCache {
         png: &[u8],
         meta: &ThumbnailMeta,
     ) -> Result<PathBuf, CacheError> {
-        let directory = self.class_directory(class)?;
-        refuse_symlink(&directory)?;
-        let path = directory.join(thumbnail_name(uri));
-        if fs::symlink_metadata(&path).is_ok_and(|metadata| metadata.file_type().is_symlink()) {
-            return Err(CacheError::Symlink { path });
+        let directory = CacheDir::open(&self.base, &[OsStr::new(class.directory())], true)?
+            .ok_or_else(|| io::Error::other("cache directory missing"))?;
+        let path = self.path_for(class, uri);
+        if uri != meta.uri {
+            return Err(
+                io::Error::new(io::ErrorKind::InvalidInput, "thumbnail URI mismatch").into()
+            );
         }
         // The caller supplies the PNG; the metadata must already be inside it. Checking
         // here means a thumbnail that would read back as stale is never written at all —
         // far better than writing it and regenerating it forever.
         match parse_metadata(png) {
-            Some(stored) if stored.matches(meta) => {},
+            Some(stored) if stored.matches(meta) && fits_class(png, class) => {},
             _ => {
                 return Err(CacheError::Io(io::Error::new(
                     io::ErrorKind::InvalidData,
@@ -219,23 +218,7 @@ impl ThumbnailCache {
                 )));
             },
         }
-        let temporary =
-            directory.join(format!(".{}.tmp.{}", thumbnail_name(uri), std::process::id()));
-        {
-            let mut file = fs::OpenOptions::new()
-                .write(true)
-                .create(true)
-                .truncate(true)
-                .mode(0o600)
-                .open(&temporary)?;
-            file.write_all(png)?;
-            file.sync_all()?;
-        }
-        // `rename` replaces an existing regular file; a hard link or a directory would make
-        // it fail, which is the safe outcome.
-        fs::rename(&temporary, &path).inspect_err(|_| {
-            let _ = fs::remove_file(&temporary);
-        })?;
+        directory.write(OsStr::new(&thumbnail_name(uri)), png)?;
         Ok(path)
     }
 
@@ -247,62 +230,139 @@ impl ThumbnailCache {
     }
 }
 
-/// Create `directory` and its parents with mode `0700`, whatever the umask says.
+#[cfg(test)]
 fn create_private_directory(directory: &Path) -> Result<(), CacheError> {
-    if let Ok(metadata) = fs::symlink_metadata(directory) {
-        if metadata.file_type().is_symlink() {
-            return Err(CacheError::Symlink { path: directory.to_path_buf() });
-        }
-    }
-    fs::create_dir_all(directory)?;
-    // `create_dir_all` honours the umask, so the mode is set explicitly afterwards.
-    let metadata = fs::symlink_metadata(directory)?;
-    if metadata.permissions().mode() & 0o777 != 0o700 {
-        fs::set_permissions(directory, fs::Permissions::from_mode(0o700))?;
-    }
+    CacheDir::open(directory, &[], true)?;
     Ok(())
 }
 
-/// Refuse a directory that a symlink has replaced.
-fn refuse_symlink(path: &Path) -> Result<(), CacheError> {
-    match fs::symlink_metadata(path) {
-        Ok(metadata) if metadata.file_type().is_symlink() => {
-            Err(CacheError::Symlink { path: path.to_path_buf() })
-        },
-        _ => Ok(()),
-    }
+fn text_field(bytes: &[u8], key: &str) -> Option<i64> {
+    png_fields(bytes)?.into_iter().find(|(name, _)| *name == key)?.1.parse().ok()
 }
 
-/// Read one `tEXt` value by its key.
-fn text_field(bytes: &[u8], key: &str) -> Option<i64> {
-    const SIGNATURE: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
-    if !bytes.starts_with(&SIGNATURE) {
+fn fits_class(bytes: &[u8], class: SizeClass) -> bool {
+    let edge = |range: std::ops::Range<usize>| {
+        bytes.get(range).and_then(|value| value.try_into().ok()).map(u32::from_be_bytes)
+    };
+    edge(16..20).is_some_and(|value| value <= class.pixels())
+        && edge(20..24).is_some_and(|value| value <= class.pixels())
+}
+
+fn crc32(bytes: &[u8]) -> u32 {
+    let mut crc = !0u32;
+    for byte in bytes {
+        crc ^= u32::from(*byte);
+        for _ in 0..8 {
+            crc = (crc >> 1) ^ (0xedb88320 & 0u32.wrapping_sub(crc & 1));
+        }
+    }
+    !crc
+}
+
+// Structural validation only. IDAT raster data must still be decoded by the sandbox helper.
+fn png_fields(bytes: &[u8]) -> Option<Vec<(&str, &str)>> {
+    if bytes.len() > MAX_PNG_BYTES || !bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
         return None;
     }
-    let mut offset = SIGNATURE.len();
-    while offset + 8 <= bytes.len() {
-        let length = u32::from_be_bytes([
-            *bytes.get(offset)?,
-            *bytes.get(offset + 1)?,
-            *bytes.get(offset + 2)?,
-            *bytes.get(offset + 3)?,
-        ]) as usize;
-        let kind = bytes.get(offset + 4..offset + 8)?;
-        let start = offset + 8;
+    let mut offset = 8usize;
+    let mut ihdr = false;
+    let mut idat = false;
+    let mut idat_ended = false;
+    let mut image_bytes = 0usize;
+    let mut palette = false;
+    let mut color = 0;
+    let mut fields = Vec::new();
+    while offset < bytes.len() {
+        let length = u32::from_be_bytes(bytes.get(offset..offset.checked_add(4)?)?.try_into().ok()?)
+            as usize;
+        let start = offset.checked_add(8)?;
         let end = start.checked_add(length)?;
+        let kind = bytes.get(offset + 4..start)?;
         let data = bytes.get(start..end)?;
-        if kind == b"tEXt" {
-            if let Some(split) = data.iter().position(|byte| *byte == 0) {
-                if &data[..split] == key.as_bytes() {
-                    let value = std::str::from_utf8(data.get(split + 1..)?).ok()?;
-                    return value.parse().ok();
+        let next = end.checked_add(4)?;
+        let expected = u32::from_be_bytes(bytes.get(end..next)?.try_into().ok()?);
+        if crc32(bytes.get(offset + 4..end)?) != expected
+            || !kind.iter().all(u8::is_ascii_alphabetic)
+        {
+            return None;
+        }
+        if !ihdr && kind != b"IHDR" {
+            return None;
+        }
+        match kind {
+            b"IHDR" => {
+                if ihdr || length != 13 {
+                    return None;
                 }
-            }
+                let width = u32::from_be_bytes(data[0..4].try_into().ok()?);
+                let height = u32::from_be_bytes(data[4..8].try_into().ok()?);
+                if width == 0
+                    || height == 0
+                    || width > 1024
+                    || height > 1024
+                    || data[10] != 0
+                    || data[11] != 0
+                    || data[12] > 1
+                {
+                    return None;
+                }
+                let valid = match data[9] {
+                    0 => matches!(data[8], 1 | 2 | 4 | 8 | 16),
+                    2 | 4 | 6 => matches!(data[8], 8 | 16),
+                    3 => matches!(data[8], 1 | 2 | 4 | 8),
+                    _ => false,
+                };
+                if !valid {
+                    return None;
+                }
+                color = data[9];
+                ihdr = true;
+            },
+            b"IDAT" => {
+                if idat_ended || (color == 3 && !palette) {
+                    return None;
+                }
+                idat = true;
+                image_bytes = image_bytes.checked_add(length)?;
+            },
+            b"IEND" => {
+                return (length == 0 && idat && image_bytes > 0 && next == bytes.len())
+                    .then_some(fields);
+            },
+            b"tEXt" => {
+                let split = data.iter().position(|byte| *byte == 0)?;
+                if split == 0 || split > 79 || fields.len() >= 128 {
+                    return None;
+                }
+                let key = std::str::from_utf8(&data[..split]).ok()?;
+                let value = std::str::from_utf8(&data[split + 1..]).ok()?;
+                if value.contains('\0') || fields.iter().any(|(old, _)| old == &key) {
+                    return None;
+                }
+                fields.push((key, value));
+            },
+            b"PLTE" => {
+                if palette
+                    || idat
+                    || matches!(color, 0 | 4)
+                    || length == 0
+                    || length % 3 != 0
+                    || length > 768
+                {
+                    return None;
+                }
+                palette = true;
+            },
+            _ => {
+                if kind[0].is_ascii_uppercase() {
+                    return None;
+                }
+            },
         }
-        offset = end.checked_add(4)?;
-        if kind == b"IEND" {
-            break;
+        if idat && kind != b"IDAT" {
+            idat_ended = true;
         }
+        offset = next;
     }
     None
 }
@@ -320,52 +380,23 @@ pub fn is_stale(meta: &ThumbnailMeta, uri: &str, mtime: i64, size: u64) -> bool 
 /// instead of a full PNG decoder keeps the reader honest about what it actually verifies.
 #[must_use]
 pub fn parse_metadata(bytes: &[u8]) -> Option<ThumbnailMeta> {
-    const SIGNATURE: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
-    if !bytes.starts_with(&SIGNATURE) {
+    let fields = png_fields(bytes)?;
+    let field = |key| fields.iter().find(|(name, _)| *name == key).map(|(_, value)| *value);
+    let number = |value: &str| {
+        !value.is_empty()
+            && value.bytes().all(|b| b.is_ascii_digit())
+            && (value == "0" || !value.starts_with('0'))
+    };
+    let mtime = field("Thumb::MTime")?;
+    let size = field("Thumb::Size")?;
+    if !number(mtime) || !number(size) {
         return None;
     }
-    let mut offset = SIGNATURE.len();
-    let mut uri = None;
-    let mut mtime = None;
-    let mut size = None;
-    let mut mimetype = None;
-    while offset + 8 <= bytes.len() {
-        let length = u32::from_be_bytes([
-            *bytes.get(offset)?,
-            *bytes.get(offset + 1)?,
-            *bytes.get(offset + 2)?,
-            *bytes.get(offset + 3)?,
-        ]) as usize;
-        let kind = bytes.get(offset + 4..offset + 8)?;
-        let data_start = offset + 8;
-        let data_end = data_start.checked_add(length)?;
-        let data = bytes.get(data_start..data_end)?;
-        if kind == b"tEXt" {
-            if let Some(split) = data.iter().position(|byte| *byte == 0) {
-                let key = &data[..split];
-                let value =
-                    String::from_utf8_lossy(data.get(split + 1..).unwrap_or_default()).into_owned();
-                match key {
-                    b"Thumb::URI" => uri = Some(value),
-                    b"Thumb::MTime" => mtime = value.parse::<i64>().ok(),
-                    b"Thumb::Size" => size = value.parse::<u64>().ok(),
-                    b"Thumb::Mimetype" => mimetype = Some(value),
-                    _ => {},
-                }
-            }
-        }
-        // The chunk is followed by a four-byte CRC that is skipped, not verified: the file
-        // name already binds the content to one source, and the fields below decide use.
-        offset = data_end.checked_add(4)?;
-        if kind == b"IEND" {
-            break;
-        }
-    }
     Some(ThumbnailMeta {
-        uri: uri?,
-        mtime: mtime?,
-        size: size?,
-        mimetype: mimetype.unwrap_or_default(),
+        uri: field("Thumb::URI")?.to_owned(),
+        mtime: mtime.parse().ok()?,
+        size: size.parse().ok()?,
+        mimetype: field("Thumb::Mimetype").unwrap_or_default().to_owned(),
     })
 }
 
@@ -428,10 +459,10 @@ mod tests {
         std::os::unix::fs::symlink(&victim, &path)?;
 
         let read = cache.read(SizeClass::Normal, "file:///a.png", &meta("file:///a.png", 1, 1));
-        assert!(matches!(read, Err(CacheError::Symlink { .. })), "reading must refuse: {read:?}");
+        assert!(read.is_err(), "reading must refuse: {read:?}");
         let write =
             cache.write(SizeClass::Normal, "file:///a.png", b"png", &meta("file:///a.png", 1, 1));
-        assert!(matches!(write, Err(CacheError::Symlink { .. })), "writing must refuse: {write:?}");
+        assert!(write.is_err(), "writing must refuse: {write:?}");
         // The victim is untouched, which is the point of refusing.
         assert_eq!(fs::read(&victim)?, b"not a thumbnail");
         Ok(())
@@ -487,20 +518,7 @@ mod tests {
 
     /// Build a minimal PNG carrying the four `tEXt` chunks a reader needs.
     fn png_with_metadata(meta: &ThumbnailMeta) -> Vec<u8> {
-        let mut out = vec![0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
-        let mut chunk = |kind: &[u8; 4], body: &[u8]| {
-            let length = u32::try_from(body.len()).unwrap_or(u32::MAX);
-            out.extend_from_slice(&length.to_be_bytes());
-            out.extend_from_slice(kind);
-            out.extend_from_slice(body);
-            out.extend_from_slice(&[0, 0, 0, 0]);
-        };
-        chunk(b"tEXt", format!("Thumb::URI\0{}", meta.uri).as_bytes());
-        chunk(b"tEXt", format!("Thumb::MTime\0{}", meta.mtime).as_bytes());
-        chunk(b"tEXt", format!("Thumb::Size\0{}", meta.size).as_bytes());
-        chunk(b"tEXt", format!("Thumb::Mimetype\0{}", meta.mimetype).as_bytes());
-        chunk(b"IEND", &[]);
-        out
+        encode_fail_png(meta, &|| 0)
     }
 }
 #[cfg(test)]
@@ -612,36 +630,43 @@ impl ThumbnailCache {
         policy: FailPolicy,
         now: i64,
     ) -> Result<Option<Skip>, CacheError> {
-        let root = self.fail_root();
-        match fs::symlink_metadata(&root) {
-            Ok(metadata) if metadata.file_type().is_symlink() => {
-                return Err(CacheError::Symlink { path: root });
-            },
-            Ok(_) => {},
-            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
-            Err(error) => return Err(CacheError::Io(error)),
-        }
-        let name = thumbnail_name(uri);
-        let apps = match fs::read_dir(&root) {
-            Ok(entries) => entries,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
-            Err(error) => return Err(CacheError::Io(error)),
+        let Some(root) = CacheDir::open(&self.base, &[OsStr::new("fail")], false)? else {
+            return Ok(None);
         };
-        for app in apps.flatten() {
-            let path = app.path().join(&name);
-            let Ok(bytes) = fs::read(&path) else { continue };
+        let name = thumbnail_name(uri);
+        let mut total = 0usize;
+        for app in root.names()? {
+            let directory = match root.child(&app) {
+                Ok(directory) => directory,
+                Err(error) if matches!(error.raw_os_error(), Some(20 | 40)) => continue,
+                Err(error) => return Err(error.into()),
+            };
+            let bytes = match directory
+                .read(OsStr::new(&name), MAX_FAIL_BYTES.min(MAX_PNG_BYTES - total))?
+            {
+                Some(bytes) => bytes,
+                None => continue,
+            };
+            total = total
+                .checked_add(bytes.len())
+                .ok_or_else(|| io::Error::other("fail scan budget exceeded"))?;
+            if total > MAX_PNG_BYTES {
+                return Err(io::Error::other("fail scan budget exceeded").into());
+            }
             let Some(stored) = parse_metadata(&bytes) else { continue };
             if stored.uri != uri || stored.mtime != mtime {
                 // A different file, or the source changed since: this failure is void.
                 continue;
             }
-            let app_name = app.file_name().to_string_lossy().into_owned();
+            let app_name = app.to_string_lossy().into_owned();
             if app_name == Self::FAIL_APP {
                 // The TTL ages from when the failure was recorded, not from the source's
                 // mtime: the source may not have changed at all since.
                 let failed_at = text_field(&bytes, "Thumb::Failed").unwrap_or(stored.mtime);
                 if policy.expired(failed_at, now) {
-                    // Expired: generation may be retried, so nothing blocks.
+                    // Only our namespace is eligible for TTL cleanup. unlinkat never
+                    // follows a substituted leaf; same-UID replacement is not atomic.
+                    directory.remove(OsStr::new(&name))?;
                     continue;
                 }
                 return Ok(Some(Skip::FailedRecently));
@@ -667,36 +692,34 @@ impl ThumbnailCache {
         meta: &ThumbnailMeta,
         clock: &dyn Fn() -> i64,
     ) -> Result<PathBuf, CacheError> {
-        let directory = self.fail_root().join(Self::FAIL_APP);
-        create_private_directory(&directory)?;
-        let path = directory.join(thumbnail_name(uri));
-        let png = encode_fail_png(meta, clock);
-        let temporary =
-            directory.join(format!(".{}.tmp.{}", thumbnail_name(uri), std::process::id()));
-        {
-            let mut file = fs::OpenOptions::new()
-                .write(true)
-                .create(true)
-                .truncate(true)
-                .mode(0o600)
-                .open(&temporary)?;
-            file.write_all(&png)?;
-            file.sync_all()?;
+        if uri != meta.uri {
+            return Err(io::Error::new(io::ErrorKind::InvalidInput, "failure URI mismatch").into());
         }
-        fs::rename(&temporary, &path).inspect_err(|_| {
-            let _ = fs::remove_file(&temporary);
-        })?;
+        let directory =
+            CacheDir::open(&self.base, &[OsStr::new("fail"), OsStr::new(Self::FAIL_APP)], true)?
+                .ok_or_else(|| io::Error::other("cache directory missing"))?;
+        let path = self.own_fail_path(uri);
+        let png = encode_fail_png(meta, clock);
+        if png.len() > MAX_FAIL_BYTES || parse_metadata(&png).is_none() {
+            return Err(
+                io::Error::new(io::ErrorKind::InvalidInput, "invalid failure metadata").into()
+            );
+        }
+        directory.write(OsStr::new(&thumbnail_name(uri)), &png)?;
         Ok(path)
     }
 
-    /// Remove our own fail file after a successful generation (REQ-THM-011).
+    /// Remove the entry in our own fail namespace after success (REQ-THM-011).
+    /// This never follows a symlink or removes a foreign application's entry. Another
+    /// process with the same UID can replace our entry before unlink; no conditional
+    /// inode-unlink guarantee is made.
     pub fn clear_failure(&self, uri: &str) -> Result<(), CacheError> {
-        let path = self.own_fail_path(uri);
-        match fs::remove_file(&path) {
-            Ok(()) => Ok(()),
-            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
-            Err(error) => Err(CacheError::Io(error)),
+        if let Some(directory) =
+            CacheDir::open(&self.base, &[OsStr::new("fail"), OsStr::new(Self::FAIL_APP)], false)?
+        {
+            directory.remove(OsStr::new(&thumbnail_name(uri)))?;
         }
+        Ok(())
     }
 }
 
@@ -711,9 +734,8 @@ fn encode_fail_png(meta: &ThumbnailMeta, clock: &dyn Fn() -> i64) -> Vec<u8> {
         out.extend_from_slice(&length.to_be_bytes());
         out.extend_from_slice(kind);
         out.extend_from_slice(body);
-        // The CRC is not verified by this code; a zero placeholder is still a well-formed
-        // chunk walk, and every field a reader needs lives in `tEXt`.
-        out.extend_from_slice(&[0, 0, 0, 0]);
+        let crc = crc32(&out[out.len() - body.len() - 4..]);
+        out.extend_from_slice(&crc.to_be_bytes());
     };
     // IHDR: 1×1, 8-bit RGBA.
     chunk(b"IHDR", &[0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0], &mut out);
@@ -722,6 +744,9 @@ fn encode_fail_png(meta: &ThumbnailMeta, clock: &dyn Fn() -> i64) -> Vec<u8> {
     chunk(b"tEXt", format!("Thumb::Size\0{}", meta.size).as_bytes(), &mut out);
     chunk(b"tEXt", format!("Software\0{}", SOFTWARE).as_bytes(), &mut out);
     chunk(b"tEXt", format!("Thumb::Failed\0{}", clock()).as_bytes(), &mut out);
+    chunk(b"tEXt", format!("Thumb::Mimetype\0{}", meta.mimetype).as_bytes(), &mut out);
+    // zlib stream: uncompressed scanline (filter 0 + one transparent RGBA pixel).
+    chunk(b"IDAT", &[120, 1, 1, 5, 0, 250, 255, 0, 0, 0, 0, 0, 0, 5, 0, 1], &mut out);
     chunk(b"IEND", &[], &mut out);
     out
 }
@@ -788,6 +813,7 @@ mod fail_tests {
             None,
             "after the TTL generation may be retried"
         );
+        assert!(!cache.own_fail_path(uri).exists(), "expired own entry is removed");
         Ok(())
     }
 
@@ -847,6 +873,8 @@ pub enum WriteOutcome {
     Stored,
     /// The disk was full; the caller shows the type icon and carries on.
     NoSpace,
+    /// Another writer already owns the destination; it was not replaced.
+    AlreadyExists,
 }
 
 /// Counts incidents so a full disk is logged once per directory.
@@ -887,6 +915,9 @@ impl ThumbnailCache {
     ) -> Result<WriteOutcome, CacheError> {
         match self.write(class, uri, png, meta) {
             Ok(_) => Ok(WriteOutcome::Stored),
+            Err(CacheError::Io(error)) if error.kind() == io::ErrorKind::AlreadyExists => {
+                Ok(WriteOutcome::AlreadyExists)
+            },
             Err(error) if error.is_no_space() => Ok(WriteOutcome::NoSpace),
             Err(error) => Err(error),
         }
@@ -942,21 +973,7 @@ mod space_tests {
         };
         let cache = ThumbnailCache::new(full.join("thumbnails"));
         let facts = meta("file:///a.png");
-        let png = {
-            let mut out = vec![0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
-            let chunk = |kind: &[u8; 4], body: &[u8], out: &mut Vec<u8>| {
-                out.extend_from_slice(&u32::try_from(body.len()).unwrap_or(0).to_be_bytes());
-                out.extend_from_slice(kind);
-                out.extend_from_slice(body);
-                out.extend_from_slice(&[0, 0, 0, 0]);
-            };
-            chunk(b"tEXt", format!("Thumb::URI\0{}", facts.uri).as_bytes(), &mut out);
-            chunk(b"tEXt", format!("Thumb::MTime\0{}", facts.mtime).as_bytes(), &mut out);
-            chunk(b"tEXt", format!("Thumb::Size\0{}", facts.size).as_bytes(), &mut out);
-            chunk(b"tEXt", format!("Thumb::Mimetype\0{}", facts.mimetype).as_bytes(), &mut out);
-            chunk(b"IEND", &[], &mut out);
-            out
-        };
+        let png = encode_fail_png(&facts, &|| 0);
         let outcome = cache.store(SizeClass::Normal, "file:///a.png", &png, &facts);
         assert_eq!(
             outcome?,
@@ -984,5 +1001,168 @@ mod space_tests {
         assert!(!log.should_log("normal"));
         assert!(log.should_log("large"), "another directory has its own incident");
         assert_eq!(log.reported(), 2);
+    }
+}
+
+#[cfg(test)]
+mod hostile_cache_tests {
+    use super::*;
+
+    fn meta() -> ThumbnailMeta {
+        ThumbnailMeta {
+            uri: "file:///image.png".into(),
+            mtime: 100,
+            size: 200,
+            mimetype: "image/png".into(),
+        }
+    }
+
+    fn chunk(kind: &[u8; 4], data: &[u8]) -> Vec<u8> {
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(&u32::try_from(data.len()).unwrap_or(0).to_be_bytes());
+        bytes.extend_from_slice(kind);
+        bytes.extend_from_slice(data);
+        bytes.extend_from_slice(&crc32(&bytes[4..]).to_be_bytes());
+        bytes
+    }
+
+    fn insert_text(png: &mut Vec<u8>, text: &[u8]) {
+        let position = png.len() - 12;
+        png.splice(position..position, chunk(b"tEXt", text));
+    }
+
+    #[test]
+    fn png_crc_structure_duplicates_and_utf8_are_required() {
+        assert_eq!(crc32(b"123456789"), 0xcbf43926);
+        let good = encode_fail_png(&meta(), &|| 200);
+        assert_eq!(parse_metadata(&good), Some(meta()));
+        for end in 0..good.len() {
+            assert!(parse_metadata(&good[..end]).is_none(), "truncated PNG at {end}");
+        }
+        let mut corrupted = good.clone();
+        corrupted[20] ^= 1;
+        assert!(parse_metadata(&corrupted).is_none(), "CRC mismatch");
+        for text in [
+            b"Thumb::URI\0file:///other".as_slice(),
+            b"Thumb::MTime\x00100",
+            b"Thumb::Size\x00200",
+            b"Unknown\0\xff",
+        ] {
+            let mut invalid = good.clone();
+            insert_text(&mut invalid, text);
+            assert!(parse_metadata(&invalid).is_none(), "duplicate metadata or malformed UTF8");
+        }
+        let mut metadata_only = b"\x89PNG\r\n\x1a\n".to_vec();
+        metadata_only.extend(chunk(b"tEXt", b"Thumb::URI\0file:///image.png"));
+        metadata_only.extend(chunk(b"tEXt", b"Thumb::MTime\x00100"));
+        metadata_only.extend(chunk(b"tEXt", b"Thumb::Size\x00200"));
+        metadata_only.extend(chunk(b"IEND", &[]));
+        assert!(parse_metadata(&metadata_only).is_none(), "text-only PNG is not an image");
+        let mut no_idat = good.clone();
+        let position = no_idat.windows(4).position(|window| window == b"IDAT").unwrap_or(0) - 4;
+        let length = 16 + 12;
+        no_idat.drain(position..position + length);
+        assert!(parse_metadata(&no_idat).is_none(), "IDAT is required");
+        let mut trailing = good;
+        trailing.push(0);
+        assert!(parse_metadata(&trailing).is_none(), "data after IEND");
+    }
+
+    #[test]
+    fn metadata_count_and_class_dimensions_are_bounded() -> Result<(), CacheError> {
+        let facts = meta();
+        let mut huge_metadata = encode_fail_png(&facts, &|| 200);
+        for index in 0..129 {
+            insert_text(&mut huge_metadata, format!("Field{index}\0value").as_bytes());
+        }
+        assert!(parse_metadata(&huge_metadata).is_none());
+        let mut wide = encode_fail_png(&facts, &|| 200);
+        let mut header = vec![0, 0, 1, 0, 0, 0, 0, 1, 8, 6, 0, 0, 0];
+        wide.splice(8..33, chunk(b"IHDR", &header));
+        assert!(parse_metadata(&wide).is_some());
+        let root = tempfile::tempdir()?;
+        let cache = ThumbnailCache::new(root.path().join("thumbnails"));
+        assert!(cache.write(SizeClass::Normal, &facts.uri, &wide, &facts).is_err());
+        let class = cache.class_directory(SizeClass::Normal)?;
+        fs::write(class.join(thumbnail_name(&facts.uri)), &wide)?;
+        assert!(cache.read(SizeClass::Normal, &facts.uri, &facts)?.is_none());
+        header[..4].copy_from_slice(&1025u32.to_be_bytes());
+        wide.splice(8..33, chunk(b"IHDR", &header));
+        assert!(parse_metadata(&wide).is_none());
+        Ok(())
+    }
+
+    #[test]
+    fn existing_entries_and_old_predictable_temporary_are_never_truncated() -> Result<(), CacheError>
+    {
+        let root = tempfile::tempdir()?;
+        let cache = ThumbnailCache::new(root.path().join("thumbnails"));
+        let facts = meta();
+        let directory = cache.class_directory(SizeClass::Normal)?;
+        let victim = root.path().join("victim");
+        fs::write(&victim, b"secret")?;
+        let old_temp =
+            directory.join(format!(".{}.tmp.{}", thumbnail_name(&facts.uri), std::process::id()));
+        std::os::unix::fs::symlink(&victim, &old_temp)?;
+        let png = encode_fail_png(&facts, &|| 200);
+        assert_eq!(cache.store(SizeClass::Normal, &facts.uri, &png, &facts)?, WriteOutcome::Stored);
+        assert_eq!(
+            cache.store(SizeClass::Normal, &facts.uri, &png, &facts)?,
+            WriteOutcome::AlreadyExists
+        );
+        assert_eq!(fs::read(victim)?, b"secret");
+        assert!(fs::symlink_metadata(old_temp)?.file_type().is_symlink());
+        assert_eq!(fs::read(cache.path_for(SizeClass::Normal, &facts.uri))?, png);
+        Ok(())
+    }
+
+    #[test]
+    fn fail_directory_and_total_byte_limits_are_explicit() -> Result<(), CacheError> {
+        let root = tempfile::tempdir()?;
+        let cache = ThumbnailCache::new(root.path().join("thumbnails"));
+        let facts = meta();
+        let payload = vec![0; MAX_FAIL_BYTES];
+        for index in 0..129 {
+            let app = cache.fail_root().join(format!("app{index}"));
+            create_private_directory(&app)?;
+            fs::write(app.join(thumbnail_name(&facts.uri)), &payload)?;
+        }
+        assert!(
+            cache.failed_before(&facts.uri, facts.mtime, FailPolicy::default(), 200).is_err(),
+            "aggregate read budget"
+        );
+        fs::remove_dir_all(cache.fail_root())?;
+        for index in 0..1025 {
+            create_private_directory(&cache.fail_root().join(format!("app{index}")))?;
+        }
+        assert!(
+            cache.failed_before(&facts.uri, facts.mtime, FailPolicy::default(), 200).is_err(),
+            "application count budget"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn fail_symlinks_never_read_or_remove_external_files() -> Result<(), CacheError> {
+        let root = tempfile::tempdir()?;
+        let cache = ThumbnailCache::new(root.path().join("thumbnails"));
+        let facts = meta();
+        let outside = root.path().join("outside");
+        fs::create_dir(&outside)?;
+        let victim = outside.join(thumbnail_name(&facts.uri));
+        let png = encode_fail_png(&facts, &|| 0);
+        fs::write(&victim, &png)?;
+        create_private_directory(&cache.fail_root())?;
+        std::os::unix::fs::symlink(&outside, cache.fail_root().join("foreign"))?;
+        assert!(
+            cache.failed_before(&facts.uri, facts.mtime, FailPolicy::default(), 200)?.is_none()
+        );
+        let own = cache.fail_root().join(ThumbnailCache::FAIL_APP);
+        create_private_directory(&own)?;
+        std::os::unix::fs::symlink(&victim, cache.own_fail_path(&facts.uri))?;
+        cache.clear_failure(&facts.uri)?;
+        assert_eq!(fs::read(victim)?, png);
+        assert!(fs::symlink_metadata(cache.fail_root().join("foreign"))?.file_type().is_symlink());
+        Ok(())
     }
 }

@@ -1,4 +1,4 @@
-//! File manager domain types. This crate performs no I/O and has no runtime dependency.
+//! File manager domain types and bounded filesystem helpers for MIME and thumbnail caches.
 #![forbid(unsafe_code)]
 #![deny(rustdoc::broken_intra_doc_links)]
 
@@ -14,6 +14,7 @@ mod mime_icon;
 mod query;
 mod size_format;
 pub mod test_support;
+mod thumbnail_io;
 mod thumbnails;
 mod tree;
 pub use bidi::{
