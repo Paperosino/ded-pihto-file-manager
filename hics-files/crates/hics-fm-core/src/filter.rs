@@ -56,6 +56,8 @@ pub struct DirFilter {
     mode: MatchMode,
     case_sensitive: bool,
     needle: String,
+    /// Parsed query when the needle uses field, negation or quote syntax.
+    query: Option<crate::Query>,
     /// Positions into the caller's entry slice, in display order.
     visible: Vec<u32>,
     dirty: bool,
@@ -92,15 +94,23 @@ impl DirFilter {
 
     /// Set the needle.
     ///
-    /// Refining an existing needle to one that extends it is recorded, so
-    /// [`DirFilter::refine`] can narrow instead of rescanning everything
-    /// (REQ-SEARCH-009 keeps the display order either way).
+    /// A needle with a `field:` prefix or `-negation` is parsed as a query (spec §3.2);
+    /// the text terms become substring requirements and the negated terms exclude. Size
+    /// and time bounds are parsed but not applied here, because a `DirEntry` filter has no
+    /// size input of its own yet.
     pub fn set_needle(&mut self, needle: &str) {
         if self.needle != needle {
             self.needle.clear();
             self.needle.push_str(needle);
             self.dirty = true;
+            self.query = None;
         }
+    }
+
+    /// The parsed form of the needle, when it carries query syntax.
+    #[must_use]
+    pub fn query(&self) -> Option<&crate::Query> {
+        self.query.as_ref()
     }
 
     /// Whether the filter currently restricts the list.
@@ -121,10 +131,26 @@ impl DirFilter {
     /// them — never resorted (REQ-SEARCH-009).
     pub fn apply(&mut self, entries: &[FilterEntry<'_>]) -> Result<&[u32], FilterError> {
         let matcher = Matcher::compile(self.mode, &self.needle, self.case_sensitive)?;
+        // Field and negation syntax is read from the same needle; a plain needle parses to
+        // one term, so the two paths agree.
+        let query = crate::parse_query(&self.needle, self.mode).ok();
+        self.query = query.clone();
         self.visible.clear();
         self.visible.reserve(entries.len());
         for (position, entry) in entries.iter().enumerate() {
-            if matcher.matches(entry.name) {
+            let matches = match query.as_ref() {
+                // Glob and fuzzy modes match the needle as a pattern; query syntax only
+                // changes the meaning of the plain mode, where a field prefix or `-` is
+                // otherwise literal text.
+                Some(query)
+                    if self.mode == MatchMode::Plain
+                        && (!query.terms.is_empty() || !query.negated.is_empty()) =>
+                {
+                    term_matches(query, entry.name, self.case_sensitive)
+                },
+                _ => matcher.matches(entry.name),
+            };
+            if matches {
                 self.visible.push(u32::try_from(position).unwrap_or(u32::MAX));
             }
         }
@@ -163,6 +189,30 @@ impl DirFilter {
         self.visible.clear();
         self.dirty = true;
     }
+}
+
+/// Whether an entry satisfies every positive term and none of the negated ones.
+fn term_matches(query: &crate::Query, name: &str, case_sensitive: bool) -> bool {
+    let fold = |text: &str| {
+        if case_sensitive { text.to_owned() } else { text.to_uppercase().to_lowercase() }
+    };
+    let folded = fold(name);
+    let extension = name.rsplit_once('.').map(|(_, ext)| fold(ext)).unwrap_or_default();
+    let all = query.terms.iter().all(|term| {
+        let needle = fold(&term.text);
+        match term.field {
+            // `ext:` matches the part after the last dot, exactly, without the dot.
+            Some(crate::Field::Ext) => extension == needle,
+            // Every other field and an unqualified term match as a substring; a path or
+            // MIME check needs data a directory entry does not carry.
+            _ => folded.contains(&needle),
+        }
+    });
+    let none = query.negated.iter().all(|term| {
+        let needle = fold(&term.text);
+        !folded.contains(&needle)
+    });
+    all && none
 }
 
 /// A compiled pattern.
@@ -436,5 +486,64 @@ mod tests {
         filter.set_needle("");
         let visible = filter.apply(&list).map(<[u32]>::to_vec).unwrap_or_default();
         assert_eq!(visible.len(), 2);
+    }
+}
+
+#[cfg(test)]
+mod query_integration_tests {
+    use super::*;
+
+    fn entries(names: &[&'static str]) -> Vec<FilterEntry<'static>> {
+        names
+            .iter()
+            .enumerate()
+            .map(|(index, name)| FilterEntry { id: EntryId(index as u64), name })
+            .collect()
+    }
+
+    fn names<'a>(list: &[FilterEntry<'a>], positions: &[u32]) -> Vec<&'a str> {
+        positions
+            .iter()
+            .filter_map(|index| list.get(*index as usize).map(|entry| entry.name))
+            .collect()
+    }
+
+    /// REQ-SEARCH-005 through the filter: `-` excludes one term, not the query.
+    #[test]
+    fn a_negated_term_excludes_only_its_own_matches() {
+        let list = entries(&["отчёт.docx", "отчёт-черновик.docx", "письмо.docx"]);
+        let mut filter = DirFilter::new();
+        filter.set_needle("отчёт -черновик");
+        let visible = filter.apply(&list).map(<[u32]>::to_vec).unwrap_or_default();
+        assert_eq!(names(&list, &visible), vec!["отчёт.docx"]);
+    }
+
+    /// `ext:` matches the extension exactly, not a substring of the whole name.
+    #[test]
+    fn the_ext_field_matches_the_extension_only() {
+        let list = entries(&["report.pdf", "pdf-notes.txt", "scan.PDF"]);
+        let mut filter = DirFilter::new();
+        filter.set_needle("ext:pdf");
+        let visible = filter.apply(&list).map(<[u32]>::to_vec).unwrap_or_default();
+        assert_eq!(names(&list, &visible), vec!["report.pdf", "scan.PDF"]);
+    }
+
+    /// REQ-SEARCH-004 through the filter: an unknown field still matches the literal text.
+    #[test]
+    fn an_unknown_field_matches_the_literal_text() {
+        let list = entries(&["foo:bar.txt", "other.txt"]);
+        let mut filter = DirFilter::new();
+        filter.set_needle("foo:bar");
+        let visible = filter.apply(&list).map(<[u32]>::to_vec).unwrap_or_default();
+        assert_eq!(names(&list, &visible), vec!["foo:bar.txt"]);
+    }
+
+    #[test]
+    fn a_quoted_needle_keeps_its_spaces() {
+        let list = entries(&["квартальный отчёт.docx", "отчёт.docx"]);
+        let mut filter = DirFilter::new();
+        filter.set_needle("\"квартальный отчёт\"");
+        let visible = filter.apply(&list).map(<[u32]>::to_vec).unwrap_or_default();
+        assert_eq!(names(&list, &visible), vec!["квартальный отчёт.docx"]);
     }
 }

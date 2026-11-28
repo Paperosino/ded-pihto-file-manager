@@ -4799,9 +4799,13 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 266,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[b5e717f] ParseError carries a byte span; every error site fills it."
+   ],
+   "verification_evidence": [
+    "[b5e717f] query::tests::a_bad_size_reports_the_span_of_the_value asserts &input[span] == \">10QQ\""
+   ]
   },
   {
    "id": "REQ-SEARCH-003",
@@ -4810,10 +4814,12 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "[63f778d] The glob matcher is iterative with backtracking, so no input can recurse; there is no depth limit because there is no recursion."
+    "[63f778d] The glob matcher is iterative with backtracking, so no input can recurse; there is no depth limit because there is no recursion.",
+    "[b5e717f] Nesting is capped at MAX_DEPTH=32, and every atom is forced to consume a byte so no input can hang the loop."
    ],
    "verification_evidence": [
-    "[63f778d] filter::tests::pathological_patterns_do_not_panic_or_recurse covers 200 wildcards on a 4 KiB name; no fuzz run yet."
+    "[63f778d] filter::tests::pathological_patterns_do_not_panic_or_recurse covers 200 wildcards on a 4 KiB name; no fuzz run yet.",
+    "[b5e717f] query::tests::deep_nesting_is_refused_rather_than_recursed and query::tests::no_input_panics (brute force over a 3-byte alphabet). Both were proven by removing the guard: the second hangs."
    ]
   },
   {
@@ -4821,27 +4827,39 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 268,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[b5e717f] An unrecognised field prefix stays a plain term carrying the whole `foo:bar` text."
+   ],
+   "verification_evidence": [
+    "[b5e717f] query::tests::an_unknown_field_is_a_plain_term — fails when unknown keys are rejected; filter::query_integration_tests::an_unknown_field_matches_the_literal_text"
+   ]
   },
   {
    "id": "REQ-SEARCH-005",
    "source": "docs/spec/09-search-and-index.md",
    "line": 269,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[b5e717f] A leading `-` negates one term; a dash inside a word is part of the word."
+   ],
+   "verification_evidence": [
+    "[b5e717f] query::tests::negation_applies_to_one_term, filter::query_integration_tests::a_negated_term_excludes_only_its_own_matches"
+   ]
   },
   {
    "id": "REQ-SEARCH-006",
    "source": "docs/spec/09-search-and-index.md",
    "line": 270,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[b5e717f] DEFAULT_LIMIT is 10_000 and a query without an explicit limit keeps it."
+   ],
+   "verification_evidence": [
+    "[b5e717f] query::tests::an_empty_query_is_valid_and_empty asserts the default limit"
+   ]
   },
   {
    "id": "REQ-SEARCH-007",
