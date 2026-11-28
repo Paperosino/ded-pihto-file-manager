@@ -1,5 +1,6 @@
 [workspace]
 resolver = "3"
+exclude = ["vendor/qt-build-utils"]
 members = ["crates/hics-fm-unicode", "crates/hics-fm-core", "crates/hics-fm-vfs", "crates/hics-fm-backend-local", "crates/hics-fm-cli", "crates/hics-fm-qt", "crates/hics-fm-app", "crates/hics-fm-ops"]
 
 [workspace.package]
@@ -42,3 +43,6 @@ cast_sign_loss = "deny"
 [profile.release]
 lto = "thin"
 codegen-units = 1
+
+[patch.crates-io]
+qt-build-utils = { path = "vendor/qt-build-utils" }

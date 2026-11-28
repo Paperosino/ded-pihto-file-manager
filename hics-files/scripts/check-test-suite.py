@@ -18,6 +18,7 @@ import pathlib
 import re
 import subprocess
 import sys
+import time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CRATES = ROOT / "crates"
@@ -381,47 +382,70 @@ def check_single_command() -> list[str]:
     return problems
 
 
-def measure_suite() -> tuple[int, float] | None:
-    """Run the whole suite once and report test count and wall time (REQ-TEST-002/009).
+def parse_test_results(output: str) -> tuple[int, int, int]:
+    """Count outer libtest summaries, not watchdog subprocesses inside a test.
 
-    The suite is built first and the build excluded from the measurement: compiling is not
-    what the budget in the specification describes, and counting it made an earlier run
-    report 24 seconds for a suite that runs in five.
+    Successful test output is visible with --show-output. Child harness blocks can
+    therefore appear inside the parent block; only its final summary counts.
     """
-    subprocess.run(
-        ["cargo", "test", "--workspace", "--locked", "--offline", "--no-run", "--quiet"],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        timeout=1800,
-        check=False,
-    )
-    started = __import__("time").monotonic()
-    # Not `--quiet`: that suppresses the per-binary result lines this reads, and the counts
-    # are the point of the measurement.
-    result = subprocess.run(
-        ["cargo", "test", "--workspace", "--locked", "--offline"],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        timeout=1200,
-        check=False,
-    )
-    elapsed = __import__("time").monotonic() - started
-    passed = failed = 0
-    for line in result.stdout.splitlines():
-        match = re.match(r"test result: \w+\. (\d+) passed; (\d+) failed", line)
+    depth = passed = failed = ignored = 0
+    summaries = 0
+    for line in output.splitlines():
+        if re.search(r"\brunning \d+ tests?\s*$", line):
+            depth += 1
+        match = re.match(
+            r"test result: \w+\. (\d+) passed; (\d+) failed; (\d+) ignored", line
+        )
         if match:
-            passed += int(match.group(1))
-            failed += int(match.group(2))
+            if depth == 0:
+                raise ValueError("test summary without a harness start")
+            depth -= 1
+            if depth == 0:
+                summaries += 1
+                passed += int(match[1])
+                failed += int(match[2])
+                ignored += int(match[3])
+    if depth or not summaries:
+        raise ValueError("missing or unfinished test harness results")
+    return passed, failed, ignored
+
+
+def measure_suite() -> tuple[int, float] | None:
+    """Measure prebuild separately; retain all cargo-test wall time in the budget."""
+    command = ["cargo", "test", "--workspace", "--locked", "--offline"]
+    started = time.monotonic()
+    build = subprocess.run(
+        [*command, "--no-run", "--quiet"], cwd=ROOT, capture_output=True,
+        text=True, timeout=1800, check=False,
+    )
+    print(f"INFO REQ-TEST-002 prebuild wall time {time.monotonic() - started:.1f} s")
+    if build.returncode:
+        print(f"FAIL REQ-TEST-002 prebuild rc={build.returncode}: {build.stderr[-2000:]}")
+        return None
+    started = time.monotonic()
+    result = subprocess.run(
+        [*command, "--", "--show-output"], cwd=ROOT, capture_output=True,
+        text=True, timeout=1200, check=False,
+    )
+    elapsed = time.monotonic() - started
+    print(f"INFO REQ-TEST-002 cargo test wall time {elapsed:.1f} s (includes any rebuild)")
+    if result.returncode:
+        print(f"FAIL REQ-TEST-002 cargo test rc={result.returncode}: {result.stderr[-2000:]}")
+        print(result.stdout[-2000:])
+        return None
+    try:
+        passed, failed, ignored = parse_test_results(result.stdout)
+    except ValueError as error:
+        print(f"FAIL REQ-TEST-002 {error}")
+        return None
+    # These are observed helper messages, not a reliable count of skipped tests:
+    # one test may emit several, and the helper's own unit test emits one too.
+    skips = len(re.findall(r"^SKIPPED ", result.stdout, re.MULTILINE))
+    print(f"INFO REQ-TEST-009 libtest ignored={ignored}; observed SKIPPED messages={skips}")
+    if skips:
+        print("INFO REQ-TEST-009 helper messages include its self-test; exact conditional skip count unavailable")
     if failed or passed == 0:
-        # Zero tests is not "the suite failed": it is usually a build-lock collision from
-        # another `cargo test` running at the same time. Say which it is.
-        detail = result.stderr[-400:] if passed == 0 else ""
-        if passed == 0 and "Blocking" in result.stderr or "lock" in result.stderr.lower():
-            print("INFO REQ-TEST-002 the suite could not be measured: cargo is busy")
-            return (0, elapsed)
-        print(f"INFO REQ-TEST-002 no results parsed (rc={result.returncode}) {detail}")
+        print(f"FAIL REQ-TEST-002 passed={passed}, failed={failed}")
         return None
     return passed, elapsed
 
@@ -461,6 +485,8 @@ def main() -> int:
             print(f"FAIL {name}")
             for problem in problems:
                 print(f"  {problem}")
+        elif name.startswith("REQ-TEST-009"):
+            print(f"INFO {name}: raw messages checked; helper counters have no automatic exit report")
         else:
             print(f"PASS {name}")
     if failed:
@@ -473,7 +499,7 @@ def main() -> int:
     # REQ-TEST-002: 20 s on reference CI hardware. This machine is slower than CI is
     # assumed to be, so the budget here is deliberately loose and reported, not asserted
     # against a claim the specification makes about different hardware.
-    print(f"INFO REQ-TEST-002 {passed} tests in {elapsed:.1f} s (budget 20 s on CI hardware)")
+    print(f"INFO REQ-TEST-002 {passed} libtest ok results in {elapsed:.1f} s (budget 20 s on CI hardware)")
     if elapsed > 60:
         print("FAIL REQ-TEST-002 the suite is far outside the fast-level budget")
         return 1
