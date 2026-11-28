@@ -72,6 +72,8 @@ private:
     bool m_sparseChecked = false;
     bool m_malformedChecked = false;
     bool m_escapeChecked = false;
+    bool m_focusChecked = false;
+    int m_focusRowStage = 0;
     int m_escapeStage = 0;
     int m_splitStage = 0;
     int m_splitRetries = 0;

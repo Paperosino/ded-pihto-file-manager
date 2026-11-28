@@ -125,6 +125,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         "HICS_FM_SMOKE_HEADER", "HICS_FM_SMOKE_COLUMNW", "HICS_FM_SMOKE_GLOBALVIEW",
         "HICS_FM_SMOKE_CAPTION", "HICS_FM_SMOKE_VIEWSTATE", "HICS_FM_SMOKE_QUICKVIEW",
         "HICS_FM_SMOKE_SPLIT", "HICS_FM_SMOKE_TREE", "HICS_FM_SMOKE_ESCAPE",
+        "HICS_FM_SMOKE_ROW_FOCUS",
     ))
     ui_language = os.environ.get("HICS_FM_UI_LANGUAGE", "").strip()
     if ui_language:

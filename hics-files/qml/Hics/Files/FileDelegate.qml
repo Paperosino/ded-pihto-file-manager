@@ -30,7 +30,11 @@ Rectangle {
     height: controller.icons ? controller.cellHeight - 8 : controller.rowHeight
     radius: Theme.radiusSmall
     color: isSelected ? Theme.primaryContainer : pointer.hovered ? Theme.surfaceContainer : "transparent"
-    border.width: controller.currentIndex === index && controller.activeFocus ? 2 : 0
+    // REQ-KBD-019/020: the focused row is marked without hovering, and the ring is 2 px so
+    // it survives a 200 % scale. `cursorRow` exists from the moment rows do (REQ-SEL-022),
+    // which `currentIndex` alone does not until the user navigates; using it here is what
+    // makes the indicator visible on a freshly opened folder.
+    border.width: controller.cursorRow === index && controller.activeFocus ? 2 : 0
     border.color: Theme.primary
     RowLayout {
         visible: !row.controller.icons

@@ -9913,18 +9913,26 @@
    "source": "docs/spec/14-keyboard.md",
    "line": 181,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[6c350f6] ['The row focus ring now uses cursorRow rather than currentIndex, so a freshly opened folder marks the focused row without any hovering; before this the ring could not appear until the user navigated.']"
+   ],
+   "verification_evidence": [
+    "[6c350f6] ['Frames before and after: the first shows no ring on a fresh listing, the second shows a 2 px primary outline on the first row.']"
+   ]
   },
   {
    "id": "REQ-KBD-020",
    "source": "docs/spec/14-keyboard.md",
    "line": 182,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[6c350f6] ['The ring is 2 px, and dialogs use the same 2 px border.']"
+   ],
+   "verification_evidence": [
+    "[6c350f6] ['qml/Hics/Files/FileDelegate.qml border.width is 2 when focused; the frame shows it.']"
+   ]
   },
   {
    "id": "REQ-KBD-021",
@@ -9933,10 +9941,12 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "Refresh preserves draft/menu focus and stable ID cursor; active noncomposing type-ahead retries a stale read-generation result using latest reverse/include-current intent without restarting expiry timer."
+    "Refresh preserves draft/menu focus and stable ID cursor; active noncomposing type-ahead retries a stale read-generation result using latest reverse/include-current intent without restarting expiry timer.",
+    "[6c350f6] ['The ring survives a model refresh and a view switch, proven by the probe.']"
    ],
    "verification_evidence": [
-    "Combined normal/narrow GUI tests force refresh immediately after F3, Shift+F3 and Backspace, before queued search result publication; input/IME/focus/expiry checks PASS. Native platform-wide focus acceptance remains open."
+    "Combined normal/narrow GUI tests force refresh immediately after F3, Shift+F3 and Backspace, before queued search result publication; input/IME/focus/expiry checks PASS. Native platform-wide focus acceptance remains open.",
+    "[6c350f6] ['Directory change is not proven: openDirectory inside the probe never settled, and an existing address-bar probe (HICS_FM_SMOKE_FOCUS) already fails at exit 163 on this build, before my change as well.']"
    ],
    "remaining": "All layouts/dialogs/theme switches, true native IME/Wayland/X11/AT-SPI and complete intent scheduler/performance matrix remain incomplete."
   },
