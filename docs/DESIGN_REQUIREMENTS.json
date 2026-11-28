@@ -1,1989 +1,1991 @@
 {
-  "schema": 1,
-  "version": "0.2",
-  "date": "2026-11-27",
-  "product": "Дед Пихто File Manager",
-  "status": "proposed; not implemented or runtime-validated",
-  "requirements": [
-    {
-      "id": "VIS-001",
-      "section": "2. Измерения и общая геометрия",
-      "requirement": "Различать базовые design units, пользовательский UI scale, text scale и Qt DPR. Геометрия рассчитывается в логических координатах; DPR используется для raster assets и низкоуровневого render, а не повторного увеличения layout.",
-      "basis": "E01–E03, E16–E20, E37–E40, W08.",
-      "acceptance_procedure": "QA-01",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-002",
-      "section": "2. Измерения и общая геометрия",
-      "requirement": "Использовать семантические токены размеров, radius, spacing и typography с сохранением исходных значений. Не сохранять вычисленные масштабированные значения обратно как defaults.",
-      "basis": "E01–E03, E16–E20, E37–E40, W08.",
-      "acceptance_procedure": "QA-01",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-003",
-      "section": "2. Измерения и общая геометрия",
-      "requirement": "Для viewport ширины W вычислять доступную ширину после chrome, splitter и боковых областей; нельзя выбирать responsive режим только по физическому размеру монитора.",
-      "basis": "E01–E03, E16–E20, E37–E40, W08.",
-      "acceptance_procedure": "QA-01",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-004",
-      "section": "2. Измерения и общая геометрия",
-      "requirement": "Базовый ритм отступов наследует шкалу HICS 4/8/12/16/20/28/32/48. Исключения 1–2 для границ и соединений документируются; произвольные интервалы не добавляются независимо каждым экраном.",
-      "basis": "E01–E03, E16–E20, E37–E40, W08.",
-      "acceptance_procedure": "QA-01",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-005",
-      "section": "2. Измерения и общая геометрия",
-      "requirement": "Размер строки определяется максимумом line box текста, значка и независимого контрола плюс padding. Увеличение шрифта не обрезает baseline и не оставляет фиксированную слишком низкую строку.",
-      "basis": "E01–E03, E16–E20, E37–E40, W08.",
-      "acceptance_procedure": "QA-01",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-006",
-      "section": "2. Измерения и общая геометрия",
-      "requirement": "Все области допускают ширину ноль в промежуточных lifecycle/layout состояниях без отрицательных размеров, NaN и bindings к уничтоженному item.",
-      "basis": "E01–E03, E16–E20, E37–E40, W08.",
-      "acceptance_procedure": "QA-01",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-007",
-      "section": "2. Измерения и общая геометрия",
-      "requirement": "Не допускать пересечения активных hit targets соседних команд. Расширенный target мелкой иконки не отбирает ввод соседней строки или пустой области выделения.",
-      "basis": "E01–E03, E16–E20, E37–E40, W08.",
-      "acceptance_procedure": "QA-01",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-008",
-      "section": "2. Измерения и общая геометрия",
-      "requirement": "Полотно и края pane имеют согласованную clipping policy. Тень может выходить за chrome, но текст, drag ghost и click handling используют явно определённые области.",
-      "basis": "E01–E03, E16–E20, E37–E40, W08.",
-      "acceptance_procedure": "QA-01",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-009",
-      "section": "2. Измерения и общая геометрия",
-      "requirement": "Resize окна не сбрасывает selection, введённый запрос, раскрытия, позицию preview и scroll anchor; изменение числа колонок сетки сохраняет целевой объект в видимой области.",
-      "basis": "E01–E03, E16–E20, E37–E40, W08.",
-      "acceptance_procedure": "QA-01",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-010",
-      "section": "2. Измерения и общая геометрия",
-      "requirement": "Предоставить два профиля плотности: обычный и компактный. Плотность меняет padding и размеры элементов, а не масштабирует весь текст ниже пользовательского размера.",
-      "basis": "E01–E03, E16–E20, E37–E40, W08.",
-      "acceptance_procedure": "QA-01",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-011",
-      "section": "3. Окно, chrome и пространственная иерархия",
-      "requirement": "Основное окно — обычный управляемый top-level, доступный в task switching, resize, stacking и tiling. Layer-shell PanelWindow не используется для имитации desktop-приложения.",
-      "basis": "E18, E22, E34, E37–E38, W08, W10.",
-      "acceptance_procedure": "QA-02",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-012",
-      "section": "3. Окно, chrome и пространственная иерархия",
-      "requirement": "Одна согласованная зона заголовка; CSD/SSD следует политике compositor. Не рисовать второй набор системных кнопок поверх согласованной рамки.",
-      "basis": "E18, E22, E34, E37–E38, W08, W10.",
-      "acceptance_procedure": "QA-02",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-013",
-      "section": "3. Окно, chrome и пространственная иерархия",
-      "requirement": "Контролы окна и drag region разделены: toolbar, tabs, path field и пустое полотно файлов не перехватываются как titlebar.",
-      "basis": "E18, E22, E34, E37–E38, W08, W10.",
-      "acceptance_procedure": "QA-02",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-014",
-      "section": "3. Окно, chrome и пространственная иерархия",
-      "requirement": "Минимальное рабочее окно проверять при 640×480 logical units, дополнительный стресс — 480×360. Функции, не помещающиеся одновременно, доступны через drawer/последовательный экран, без потери контекста.",
-      "basis": "E18, E22, E34, E37–E38, W08, W10.",
-      "acceptance_procedure": "QA-02",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-015",
-      "section": "3. Окно, chrome и пространственная иерархия",
-      "requirement": "Toolbar имеет устойчивый порядок: навигация, путь, поиск, вид/области, задания, меню. Переходы в overflow не меняют назначение оставшейся кнопки под курсором во время press.",
-      "basis": "E18, E22, E34, E37–E38, W08, W10.",
-      "acceptance_procedure": "QA-02",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-016",
-      "section": "3. Окно, chrome и пространственная иерархия",
-      "requirement": "Вкладки принадлежат окну, панели — вкладке. Заголовок активной панели и выделение активной вкладки визуально различаются, чтобы источник будущей команды не был двусмысленен.",
-      "basis": "E18, E22, E34, E37–E38, W08, W10.",
-      "acceptance_procedure": "QA-02",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-017",
-      "section": "3. Окно, chrome и пространственная иерархия",
-      "requirement": "Chrome, файловое полотно и инспектор различаются поверхностями и отступами; не разделять каждую строку тяжёлой карточкой или самостоятельной тенью.",
-      "basis": "E18, E22, E34, E37–E38, W08, W10.",
-      "acceptance_procedure": "QA-02",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-018",
-      "section": "3. Окно, chrome и пространственная иерархия",
-      "requirement": "Максимизация и fullscreen используют реальную work area/режим compositor. Собственные offsets дока HICS в приложение не хардкодятся.",
-      "basis": "E18, E22, E34, E37–E38, W08, W10.",
-      "acceptance_procedure": "QA-02",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-019",
-      "section": "3. Окно, chrome и пространственная иерархия",
-      "requirement": "Системное закрытие окна с jobs вызывает определённый сценарий lifecycle; визуальный fade-out не опережает решение пользователя продолжить/отменить.",
-      "basis": "E18, E22, E34, E37–E38, W08, W10.",
-      "acceptance_procedure": "QA-02",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-020",
-      "section": "3. Окно, chrome и пространственная иерархия",
-      "requirement": "Заголовок и task-switcher label содержат имя проекта/текущего места по понятной политике; секреты URI, пароли и токены туда не попадают.",
-      "basis": "E18, E22, E34, E37–E38, W08, W10.",
-      "acceptance_procedure": "QA-02",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-021",
-      "section": "4. Поверхности, палитра и контраст",
-      "requirement": "Цвета связывать с semantic role, а не номером конкретного hex. Новый accent не требует ручного изменения десятка контролов.",
-      "basis": "E03, E06–E07, E15–E16, E21, W01–W03.",
-      "acceptance_procedure": "QA-03",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-022",
-      "section": "4. Поверхности, палитра и контраст",
-      "requirement": "Пары foreground/background определяются вместе: primary/onPrimary, container/onContainer и error/onErrorContainer. Нельзя выбирать текст по одному только имени поверхности.",
-      "basis": "E03, E06–E07, E15–E16, E21, W01–W03.",
-      "acceptance_procedure": "QA-03",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-023",
-      "section": "4. Поверхности, палитра и контраст",
-      "requirement": "Файловое полотно по умолчанию непрозрачно; изображение обоев не меняет видимость имён и линий таблицы. Прозрачный chrome имеет непрозрачный fallback.",
-      "basis": "E03, E06–E07, E15–E16, E21, W01–W03.",
-      "acceptance_procedure": "QA-03",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-024",
-      "section": "4. Поверхности, палитра и контраст",
-      "requirement": "Тема меняется без пересоздания окна/страницы и потери focus. Если palette transition временно снижает контраст, foreground/background переключаются согласованно либо без анимации.",
-      "basis": "E03, E06–E07, E15–E16, E21, W01–W03.",
-      "acceptance_procedure": "QA-03",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-025",
-      "section": "4. Поверхности, палитра и контраст",
-      "requirement": "Значимые контуры, focus, checkbox и drop indication проверяются на контраст ≥3:1 к соседним цветам. Порог не округляется вверх; декоративная граница не считается обязательной информацией.",
-      "basis": "E03, E06–E07, E15–E16, E21, W01–W03.",
-      "acceptance_procedure": "QA-03",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-026",
-      "section": "4. Поверхности, палитра и контраст",
-      "requirement": "Обычный текст проверять ≥4.5:1; крупный ≥3:1 по принятому определению размера/веса. Продукт применяет ориентиры WCAG2ICT к desktop, не заявляет сертификацию по одному замеру.",
-      "basis": "E03, E06–E07, E15–E16, E21, W01–W03.",
-      "acceptance_procedure": "QA-03",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-027",
-      "section": "4. Поверхности, палитра и контраст",
-      "requirement": "Активное и неактивное выделение различимы без hover; disabled, offline, cut и error — разные состояния, не один серый alpha-профиль.",
-      "basis": "E03, E06–E07, E15–E16, E21, W01–W03.",
-      "acceptance_procedure": "QA-03",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-028",
-      "section": "4. Поверхности, палитра и контраст",
-      "requirement": "В high contrast выключать декоративную прозрачность/fade/membrane при необходимости; сохранять границы компонентов и различимость checked/mixed/focused. Цвет не единственный канал.",
-      "basis": "E03, E06–E07, E15–E16, E21, W01–W03.",
-      "acceptance_procedure": "QA-03",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-029",
-      "section": "4. Поверхности, палитра и контраст",
-      "requirement": "Размер и насыщенность теней наследуют общую систему elevations. Отключение shadow renderer не скрывает содержимое меню и не меняет его доступность для ввода.",
-      "basis": "E03, E06–E07, E15–E16, E21, W01–W03.",
-      "acceptance_procedure": "QA-03",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-030",
-      "section": "4. Поверхности, палитра и контраст",
-      "requirement": "Шахматная подложка прозрачных изображений — специальная поверхность preview, не имитация файлового selection. Её контраст и плотность не создают мерцание при zoom.",
-      "basis": "E03, E06–E07, E15–E16, E21, W01–W03.",
-      "acceptance_procedure": "QA-03",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-031",
-      "section": "5. Шрифт, имена и иконография",
-      "requirement": "Основные файлы/каталоги используют body role, команды label, диалог title, большие приветствия headline. Путь/checksum допускает mono; широкие имена не обязаны становиться моноширинными.",
-      "basis": "E02, E04–E05, E08, E11, E39–E40, W08, W13.",
-      "acceptance_procedure": "QA-04",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-032",
-      "section": "5. Шрифт, имена и иконография",
-      "requirement": "Все пользовательские имена и backend messages выводятся PlainText либо безопасно экранированным документированным formatter. Визуальное `<b>` в имени не становится markup.",
-      "basis": "E02, E04–E05, E08, E11, E39–E40, W08, W13.",
-      "acceptance_procedure": "QA-04",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-033",
-      "section": "5. Шрифт, имена и иконография",
-      "requirement": "Фактическое имя family определяется зарегистрированным шрифтом. Наличие TTF в репозитории само по себе не доказывает правильность family alias, покрытия кириллицы и лицензии распространения.",
-      "basis": "E02, E04–E05, E08, E11, E39–E40, W08, W13.",
-      "acceptance_procedure": "QA-04",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-034",
-      "section": "5. Шрифт, имена и иконография",
-      "requirement": "Font fallback проверять на кириллице, emoji, CJK, Arabic, combining marks и mixed script. Отсутствующий символ не заменяется пустым кликабельным местом без имени.",
-      "basis": "E02, E04–E05, E08, E11, E39–E40, W08, W13.",
-      "acceptance_procedure": "QA-04",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-035",
-      "section": "5. Шрифт, имена и иконография",
-      "requirement": "Ellipsis имени сохраняет узнаваемое начало и расширение, если это возможно; полное имя доступно в инспекторе, tooltip и копировании. Операции всегда используют исходное имя, не elided label.",
-      "basis": "E02, E04–E05, E08, E11, E39–E40, W08, W13.",
-      "acceptance_procedure": "QA-04",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-036",
-      "section": "5. Шрифт, имена и иконография",
-      "requirement": "В сетке поддерживать заданное число строк имени по профилю; выбранный объект может показывать полное имя в overlay без раздвижения всей сетки. Overlay не перекрывает соседнюю команду скрыто.",
-      "basis": "E02, E04–E05, E08, E11, E39–E40, W08, W13.",
-      "acceptance_procedure": "QA-04",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-037",
-      "section": "5. Шрифт, имена и иконография",
-      "requirement": "Опасные невидимые/управляющие символы и bidi в имени имеют безопасное обозначение в свойствах. Визуальный порядок текста не меняет порядок bytes при rename/copy path.",
-      "basis": "E02, E04–E05, E08, E11, E39–E40, W08, W13.",
-      "acceptance_procedure": "QA-04",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-038",
-      "section": "5. Шрифт, имена и иконография",
-      "requirement": "Даты, размеры и счётчики используют locale-aware formatting. Табличные числовые колонки выровнены по правому краю; моноширинные цифры допускаются без смены всего font family.",
-      "basis": "E02, E04–E05, E08, E11, E39–E40, W08, W13.",
-      "acceptance_procedure": "QA-04",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-039",
-      "section": "5. Шрифт, имена и иконография",
-      "requirement": "UI glyph берётся из реального Material Symbols набора с проверенным fallback. Имена приложений и MIME icons используют системную тему; строка `folder_open` не должна появляться вместо иконки.",
-      "basis": "E02, E04–E05, E08, E11, E39–E40, W08, W13.",
-      "acceptance_procedure": "QA-04",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-040",
-      "section": "5. Шрифт, имена и иконография",
-      "requirement": "Нельзя переносить pixelSize-wrapper NText и pointSize-конфигурацию StyledText как взаимозаменяемые. Единый font adapter сохраняет policy hinting/antialias и отдельный контракт symbol rendering.",
-      "basis": "E02, E04–E05, E08, E11, E39–E40, W08, W13.",
-      "acceptance_procedure": "QA-04",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-041",
-      "section": "6. Общая модель состояний и контролы",
-      "requirement": "Каждый интерактивный компонент специфицирует rest, hover, pressed, focused, disabled, checked и busy, если применимо. Mixed state checkbox не кодируется как checked.",
-      "basis": "E06–E13, E19, E21, W03–W05.",
-      "acceptance_procedure": "QA-05",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-042",
-      "section": "6. Общая модель состояний и контролы",
-      "requirement": "Приоритеты состояний определены: error не стирается hover, focus остаётся виден при selection, disabled не получает press. Поверхности не суммируют alpha до нечитаемого результата.",
-      "basis": "E06–E13, E19, E21, W03–W05.",
-      "acceptance_procedure": "QA-05",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-043",
-      "section": "6. Общая модель состояний и контролы",
-      "requirement": "Смена checked после команды, требующей backend, отражает confirmed state; pending отображается отдельно. Нельзя выдавать optimistic toggle за сохранённую настройку без rollback/error.",
-      "basis": "E06–E13, E19, E21, W03–W05.",
-      "acceptance_procedure": "QA-05",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-044",
-      "section": "6. Общая модель состояний и контролы",
-      "requirement": "Radius morph кнопок сохраняет исходный layout rect и hit target. Визуальный overshoot не закрывает label и не превращает gap соседней кнопки в активную область.",
-      "basis": "E06–E13, E19, E21, W03–W05.",
-      "acceptance_procedure": "QA-05",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-045",
-      "section": "6. Общая модель состояний и контролы",
-      "requirement": "Основное действие выделено смыслом, подписью и hierarchy, а не одним ярким цветом. На одном подтверждающем диалоге не конкурируют несколько равнозначных Filled CTA.",
-      "basis": "E06–E13, E19, E21, W03–W05.",
-      "acceptance_procedure": "QA-05",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-046",
-      "section": "6. Общая модель состояний и контролы",
-      "requirement": "Кнопка с destructive action имеет точный глагол и объект/количество. «ОК» не заменяет «Удалить навсегда» или «Заменить файлы».",
-      "basis": "E06–E13, E19, E21, W03–W05.",
-      "acceptance_procedure": "QA-05",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-047",
-      "section": "6. Общая модель состояний и контролы",
-      "requirement": "Причина disabled action доступна без попытки исполнения: контекстная справка или рядом текст, достижимый клавиатурой. Tooltip не является единственным каналом.",
-      "basis": "E06–E13, E19, E21, W03–W05.",
-      "acceptance_procedure": "QA-05",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-048",
-      "section": "6. Общая модель состояний и контролы",
-      "requirement": "Split button имеет две самостоятельные цели: основное действие и список вариантов. Состояние текущего выбора и раскрытия списка различаются, варианты доступны без попадания в узкий seam.",
-      "basis": "E06–E13, E19, E21, W03–W05.",
-      "acceptance_procedure": "QA-05",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-049",
-      "section": "6. Общая модель состояний и контролы",
-      "requirement": "Inline validation не прыгает по высоте при каждом символе; место/переход supporting text не закрывает соседнюю кнопку. Серверная ошибка не исчезает как «исправленная» лишь от первого изменения поля.",
-      "basis": "E06–E13, E19, E21, W03–W05.",
-      "acceptance_procedure": "QA-05",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-050",
-      "section": "6. Общая модель состояний и контролы",
-      "requirement": "Любая icon-only команда имеет конкретное accessible name на языке интерфейса. Автоматический fallback из glyph name не считается достаточным для финальной версии.",
-      "basis": "E06–E13, E19, E21, W03–W05.",
-      "acceptance_procedure": "QA-05",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-051",
-      "section": "7. Навигация, адрес и вкладки",
-      "requirement": "Breadcrumb сохраняет текущий сегмент и корень; длинные промежуточные сегменты сворачиваются в явное overflow с полным путём и переходами. Корень сервера/тома не подменяется одинаковым «Home».",
-      "basis": "E12, E18, E34–E36; D — файловые сценарии ТЗ.",
-      "acceptance_procedure": "QA-06",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-052",
-      "section": "7. Навигация, адрес и вкладки",
-      "requirement": "Адресная строка получает текстовый режим мышью и Ctrl+L. Возврат из режима без подтверждения не выполняет навигацию и не теряет предыдущий URL.",
-      "basis": "E12, E18, E34–E36; D — файловые сценарии ТЗ.",
-      "acceptance_procedure": "QA-06",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-053",
-      "section": "7. Навигация, адрес и вкладки",
-      "requirement": "Ввод пути не исполняет shell; раскрываемые suggestions показывают тип и место. Выбор существующей папки и подтверждение введённой недоступной имеют разные состояния.",
-      "basis": "E12, E18, E34–E36; D — файловые сценарии ТЗ.",
-      "acceptance_procedure": "QA-06",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-054",
-      "section": "7. Навигация, адрес и вкладки",
-      "requirement": "Поиск, breadcrumb и remote credentials не занимают одновременно одно поле с неразличимым режимом. Область и режим поиска явно обозначены.",
-      "basis": "E12, E18, E34–E36; D — файловые сценарии ТЗ.",
-      "acceptance_procedure": "QA-06",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-055",
-      "section": "7. Навигация, адрес и вкладки",
-      "requirement": "Back/forward/downloading состояние не скрывают кнопку отмены и текущий путь. Индикатор loading не меняет ширину адресной строки каждым tick.",
-      "basis": "E12, E18, E34–E36; D — файловые сценарии ТЗ.",
-      "acceptance_procedure": "QA-06",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-056",
-      "section": "7. Навигация, адрес и вкладки",
-      "requirement": "Tab содержит icon/label и явную close command; close target не активирует соседнюю вкладку во время reflow. Закрытие последней имеет согласованный window lifecycle.",
-      "basis": "E12, E18, E34–E36; D — файловые сценарии ТЗ.",
-      "acceptance_procedure": "QA-06",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-057",
-      "section": "7. Навигация, адрес и вкладки",
-      "requirement": "Overflow вкладок доступен списком с полными заголовками/путями и указанием active. Горизонтальная прокрутка без альтернативы мышью не единственный доступ к скрытой вкладке.",
-      "basis": "E12, E18, E34–E36; D — файловые сценарии ТЗ.",
-      "acceptance_procedure": "QA-06",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-058",
-      "section": "7. Навигация, адрес и вкладки",
-      "requirement": "Несохранённое поле rename/query не теряется при смене вкладки; при закрытии подтверждение относится к реально введённым данным, а не к обычной навигации.",
-      "basis": "E12, E18, E34–E36; D — файловые сценарии ТЗ.",
-      "acceptance_procedure": "QA-06",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-059",
-      "section": "7. Навигация, адрес и вкладки",
-      "requirement": "Закладки показывают пользовательское имя и полный target по запросу. Текущее место определяется location identity, не совпадением последнего имени папки.",
-      "basis": "E12, E18, E34–E36; D — файловые сценарии ТЗ.",
-      "acceptance_procedure": "QA-06",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-060",
-      "section": "7. Навигация, адрес и вкладки",
-      "requirement": "Навигация сохраняет пользовательскую ориентировку: вверх выделяет покинутую папку; назад возвращает scroll anchor; обновление папки не прокручивает список к началу.",
-      "basis": "E12, E18, E34–E36; D — файловые сценарии ТЗ.",
-      "acceptance_procedure": "QA-06",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-061",
-      "section": "8. Боковая область, устройства и split",
-      "requirement": "Места, устройства, сеть и виртуальные подборки образуют различимые сворачиваемые секции, без дублирования одной папки как нескольких независимых источников state.",
-      "basis": "E16, E18–E20, E35–E38; D — ТЗ навигации и устройств.",
-      "acceptance_procedure": "QA-07",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-062",
-      "section": "8. Боковая область, устройства и split",
-      "requirement": "Selected place, клавиатурный focus и hover отображаются раздельно. Удалённая ошибка относится к конкретному месту, а не красит весь sidebar.",
-      "basis": "E16, E18–E20, E35–E38; D — ТЗ навигации и устройств.",
-      "acceptance_procedure": "QA-07",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-063",
-      "section": "8. Боковая область, устройства и split",
-      "requirement": "Eject/unmount/remove bookmark — отдельные targets с отдельными именами; щелчок по eject не открывает папку и не отбрасывает selection текущей панели.",
-      "basis": "E16, E18–E20, E35–E38; D — ТЗ навигации и устройств.",
-      "acceptance_procedure": "QA-07",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-064",
-      "section": "8. Боковая область, устройства и split",
-      "requirement": "Подключение/разблокировка устройства показывают pending непосредственно у устройства. Список не прыгает по порядку на каждом промежуточном статусе.",
-      "basis": "E16, E18–E20, E35–E38; D — ТЗ навигации и устройств.",
-      "acceptance_procedure": "QA-07",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-065",
-      "section": "8. Боковая область, устройства и split",
-      "requirement": "Закрепление и порядок мест меняются drag и командами «Выше/Ниже». Свёрнутая секция не делает выбранную закладку невосстановимой.",
-      "basis": "E16, E18–E20, E35–E38; D — ТЗ навигации и устройств.",
-      "acceptance_procedure": "QA-07",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-066",
-      "section": "8. Боковая область, устройства и split",
-      "requirement": "Активная половина split определяется focus/явным кликом; заметна даже при отсутствии selection. Контекст «Копировать в другую панель» содержит фактическое назначение.",
-      "basis": "E16, E18–E20, E35–E38; D — ТЗ навигации и устройств.",
-      "acceptance_procedure": "QA-07",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-067",
-      "section": "8. Боковая область, устройства и split",
-      "requirement": "Каждая панель имеет свою загрузку/ошибку, filter и selection count. Offline справа не блокирует left pane и не заменяет её глобальной error page.",
-      "basis": "E16, E18–E20, E35–E38; D — ТЗ навигации и устройств.",
-      "acceptance_procedure": "QA-07",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-068",
-      "section": "8. Боковая область, устройства и split",
-      "requirement": "Splitter доступен мышью и keyboard command с шагами/сбросом. Во время resize геометрия pointer mapping соответствует текущему viewport, без отложенного hit rect.",
-      "basis": "E16, E18–E20, E35–E38; D — ТЗ навигации и устройств.",
-      "acceptance_procedure": "QA-07",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-069",
-      "section": "8. Боковая область, устройства и split",
-      "requirement": "При недостатке ширины split переключается в явно обозначаемый последовательный режим двух мест либо остаётся с ограничениями; скрытая половина не получает keyboard commands.",
-      "basis": "E16, E18–E20, E35–E38; D — ТЗ навигации и устройств.",
-      "acceptance_procedure": "QA-07",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-070",
-      "section": "8. Боковая область, устройства и split",
-      "requirement": "Закрытие split сохраняет намеренно выбранную панель; command menu поясняет, какая половина будет закрыта. Job ownership не зависит от исчезновения панели.",
-      "basis": "E16, E18–E20, E35–E38; D — ТЗ навигации и устройств.",
-      "acceptance_procedure": "QA-07",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-071",
-      "section": "9. Сетка и компактный вид",
-      "requirement": "Размер ячейки определяется icon box, line boxes имени, metadata line и padding. Картинки разного aspect ratio не меняют baseline соседних ячеек.",
-      "basis": "E04–E06, E33, E36, W11–W12.",
-      "acceptance_procedure": "QA-08",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-072",
-      "section": "9. Сетка и компактный вид",
-      "requirement": "Hover не увеличивает layout width/height ячейки. Выделение и focus рисуются внутри закреплённой geometry, без доковой волны в рабочем списке.",
-      "basis": "E04–E06, E33, E36, W11–W12.",
-      "acceptance_procedure": "QA-08",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-073",
-      "section": "9. Сетка и компактный вид",
-      "requirement": "Thumbnail сохраняет aspect ratio; crop допустим только в явно выбранном режиме. Документы и фото не обрезаются по-разному без видимого основания.",
-      "basis": "E04–E06, E33, E36, W11–W12.",
-      "acceptance_procedure": "QA-08",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-074",
-      "section": "9. Сетка и компактный вид",
-      "requirement": "Overlay link/sync/readonly ограничены по числу и положению. Важная ошибка не перекрывается badge количества; полный статус доступен инспектором.",
-      "basis": "E04–E06, E33, E36, W11–W12.",
-      "acceptance_procedure": "QA-08",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-075",
-      "section": "9. Сетка и компактный вид",
-      "requirement": "Checkbox или режим выделения позволяют выбрать несмежные объекты только мышью. Появление маркера не сдвигает имя; target не конкурирует с double click.",
-      "basis": "E04–E06, E33, E36, W11–W12.",
-      "acceptance_procedure": "QA-08",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-076",
-      "section": "9. Сетка и компактный вид",
-      "requirement": "Пустая область между объектами участвует в rubber-band selection по определённой политике. Drag с файла начинает transfer после threshold, с пустоты — рамку; не два действия одновременно.",
-      "basis": "E04–E06, E33, E36, W11–W12.",
-      "acceptance_procedure": "QA-08",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-077",
-      "section": "9. Сетка и компактный вид",
-      "requirement": "Zoom меняет размер иконок и число колонок с сохранением anchor выбранного объекта. Ползунок, пресеты и клавиши управляют одним значением.",
-      "basis": "E04–E06, E33, E36, W11–W12.",
-      "acceptance_procedure": "QA-08",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-078",
-      "section": "9. Сетка и компактный вид",
-      "requirement": "Compact view имеет понятное направление чтения/навигации; arrow keys и wheel следуют фактическому layout. Во всех колонках одинаковая политика имени и metadata.",
-      "basis": "E04–E06, E33, E36, W11–W12.",
-      "acceptance_procedure": "QA-08",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-079",
-      "section": "9. Сетка и компактный вид",
-      "requirement": "Сортировка поступающих batches не вызывает непрерывного перелёта тысяч items. Если порядок ещё устанавливается, это видно; команда привязана к entry identity.",
-      "basis": "E04–E06, E33, E36, W11–W12.",
-      "acceptance_procedure": "QA-08",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-080",
-      "section": "9. Сетка и компактный вид",
-      "requirement": "Recycler/delegate lifecycle не является источником selection state. При повторном использовании ячейки предыдущие hover, cut, preview и error не переходят новому объекту.",
-      "basis": "E04–E06, E33, E36, W11–W12.",
-      "acceptance_procedure": "QA-08",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-081",
-      "section": "10. Таблица, дерево, колонки и галерея",
-      "requirement": "Таблица имеет устойчивую колонку имени и отдельные metadata columns, сортировку с видимым направлением, resize и список полей. Неизвестные значения — не нули и не пустые обещания.",
-      "basis": "E04, E18, E29, E33, E36, W08–W12; D — новые виды.",
-      "acceptance_procedure": "QA-09",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-082",
-      "section": "10. Таблица, дерево, колонки и галерея",
-      "requirement": "Resize/reorder колонок доступны без drag через меню/настройку. Нельзя сузить имя до исчезновения без пути восстановления. Горизонтальный scroll видим и достижим.",
-      "basis": "E04, E18, E29, E33, E36, W08–W12; D — новые виды.",
-      "acceptance_procedure": "QA-09",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-083",
-      "section": "10. Таблица, дерево, колонки и галерея",
-      "requirement": "Header, строки и focus совпадают по координатам при scroll/DPR. Sticky header не накрывает текущий keyboard target.",
-      "basis": "E04, E18, E29, E33, E36, W08–W12; D — новые виды.",
-      "acceptance_procedure": "QA-09",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-084",
-      "section": "10. Таблица, дерево, колонки и галерея",
-      "requirement": "Tree expander — самостоятельная цель, не open command. Loading children и inaccessible children имеют отдельную строку/индикатор без ложного пустого каталога.",
-      "basis": "E04, E18, E29, E33, E36, W08–W12; D — новые виды.",
-      "acceptance_procedure": "QA-09",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-085",
-      "section": "10. Таблица, дерево, колонки и галерея",
-      "requirement": "Tree сохраняет depth/indent guides без чрезмерной потери ширины. Collapse выделенного потомка переносит current к предку с явной политикой selection.",
-      "basis": "E04, E18, E29, E33, E36, W08–W12; D — новые виды.",
-      "acceptance_procedure": "QA-09",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-086",
-      "section": "10. Таблица, дерево, колонки и галерея",
-      "requirement": "В колонках active column визуально обозначена; множественное выделение не создаёт произвольную «следующую папку». Переход фокуса между колонками не исполняет open file.",
-      "basis": "E04, E18, E29, E33, E36, W08–W12; D — новые виды.",
-      "acceptance_procedure": "QA-09",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-087",
-      "section": "10. Таблица, дерево, колонки и галерея",
-      "requirement": "Колонки имеют независимую вертикальную прокрутку и общий горизонтальный viewport. Выбор последнего уровня прокручивает только необходимый минимум.",
-      "basis": "E04, E18, E29, E33, E36, W08–W12; D — новые виды.",
-      "acceptance_procedure": "QA-09",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-088",
-      "section": "10. Таблица, дерево, колонки и галерея",
-      "requirement": "Галерея использует contain по умолчанию, сохраняет связь large preview с текущим entry и лентой. Пока новый preview не готов, старое изображение не подписывается новым именем.",
-      "basis": "E04, E18, E29, E33, E36, W08–W12; D — новые виды.",
-      "acceptance_procedure": "QA-09",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-089",
-      "section": "10. Таблица, дерево, колонки и галерея",
-      "requirement": "Zoom/pan gallery не перехватывает файловый drag без явного режима; кнопки перехода, открытия и metadata доступны мышью и keyboard.",
-      "basis": "E04, E18, E29, E33, E36, W08–W12; D — новые виды.",
-      "acceptance_procedure": "QA-09",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-090",
-      "section": "10. Таблица, дерево, колонки и галерея",
-      "requirement": "Переключение любого вида сохраняет selection/anchor/filter и не меняет фактическое место. Для неподдерживаемого virtual view есть объяснение и понятный fallback.",
-      "basis": "E04, E18, E29, E33, E36, W08–W12; D — новые виды.",
-      "acceptance_procedure": "QA-09",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-091",
-      "section": "11. Выделение, фокус и маршрутизация ввода",
-      "requirement": "Хранить раздельно current entry, selected set, keyboard focus, hover target, drag source и preview target. GridView.currentIndex не заменяет всю модель выделения.",
-      "basis": "E06, E11, E14, E36, E41, W04–W06, W11, W13.",
-      "acceptance_procedure": "QA-10",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-092",
-      "section": "11. Выделение, фокус и маршрутизация ввода",
-      "requirement": "Shift range использует устойчивую опорную запись и определённый порядок; внешнее добавление файла не переназначает начало диапазона случайному row index.",
-      "basis": "E06, E11, E14, E36, E41, W04–W06, W11, W13.",
-      "acceptance_procedure": "QA-10",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-093",
-      "section": "11. Выделение, фокус и маршрутизация ввода",
-      "requirement": "Невыбранный объект под ПКМ становится контекстом; выбранный сохраняет группу. Открытое меню показывает количество/тип группы, когда команда массовая.",
-      "basis": "E06, E11, E14, E36, E41, W04–W06, W11, W13.",
-      "acceptance_procedure": "QA-10",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-094",
-      "section": "11. Выделение, фокус и маршрутизация ввода",
-      "requirement": "Press/release закрепляют semantic target. Перемещение layout или появление соседнего файла не приводит к исполнению release на другом entry.",
-      "basis": "E06, E11, E14, E36, E41, W04–W06, W11, W13.",
-      "acceptance_procedure": "QA-10",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-095",
-      "section": "11. Выделение, фокус и маршрутизация ввода",
-      "requirement": "Скрытая/закрывающаяся поверхность не перехватывает ввод после окончания своего интерактивного lifecycle. Opacity=0 отдельно не считается достаточным отключением.",
-      "basis": "E06, E11, E14, E36, E41, W04–W06, W11, W13.",
-      "acceptance_procedure": "QA-10",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-096",
-      "section": "11. Выделение, фокус и маршрутизация ввода",
-      "requirement": "Escape обрабатывается верхним transient/focused editor, не глобальной destructive командой. Закрытие popup не отменяет фоновое копирование.",
-      "basis": "E06, E11, E14, E36, E41, W04–W06, W11, W13.",
-      "acceptance_procedure": "QA-10",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-097",
-      "section": "11. Выделение, фокус и маршрутизация ввода",
-      "requirement": "Ctrl+Z/clipboard/стрелки в текстовом поле принадлежат редактированию текста. Файловые shortcuts не срабатывают во время IME composition и ввода пароля.",
-      "basis": "E06, E11, E14, E36, E41, W04–W06, W11, W13.",
-      "acceptance_procedure": "QA-10",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-098",
-      "section": "11. Выделение, фокус и маршрутизация ввода",
-      "requirement": "Focus после закрытия диалога возвращается инициатору; если он уничтожен — к определённому ближайшему контексту. Не перемещать focus в другую панель без причины.",
-      "basis": "E06, E11, E14, E36, E41, W04–W06, W11, W13.",
-      "acceptance_procedure": "QA-10",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-099",
-      "section": "11. Выделение, фокус и маршрутизация ввода",
-      "requirement": "Keyboard focus полностью виден, когда layout это позволяет; overlay и sticky chrome учитываются при reveal. Прокрутка для reveal минимальна и не меняет selection.",
-      "basis": "E06, E11, E14, E36, E41, W04–W06, W11, W13.",
-      "acceptance_procedure": "QA-10",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-100",
-      "section": "11. Выделение, фокус и маршрутизация ввода",
-      "requirement": "Полный сценарий мышью не требует Ctrl/Shift, double click неизвестного назначения или знания контекстного меню. Меню «Действия» и режим множественного выбора видимы.",
-      "basis": "E06, E11, E14, E36, E41, W04–W06, W11, W13.",
-      "acceptance_procedure": "QA-10",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-101",
-      "section": "12. Меню, tooltip и popup",
-      "requirement": "Существуют разные семантики: command menu, choice menu, tooltip, nonmodal inspector и modal dialog. Их close/focus/activation policies не смешиваются ради общего внешнего контейнера.",
-      "basis": "E13–E15, E22–E23, E42, W04–W05, W10.",
-      "acceptance_procedure": "QA-11",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-102",
-      "section": "12. Меню, tooltip и popup",
-      "requirement": "Открытие menu фиксирует command context по ID; live file updates могут сделать команду недоступной, но не изменить её предмет.",
-      "basis": "E13–E15, E22–E23, E42, W04–W05, W10.",
-      "acceptance_procedure": "QA-11",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-103",
-      "section": "12. Меню, tooltip и popup",
-      "requirement": "Меню позиционируется по anchor/cursor в доступной work area с flip/clamp и максимальной высотой. Содержимое прокручивается, pointer не попадает на невидимый пункт вне clip.",
-      "basis": "E13–E15, E22–E23, E42, W04–W05, W10.",
-      "acceptance_procedure": "QA-11",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-104",
-      "section": "12. Меню, tooltip и popup",
-      "requirement": "Клик снаружи закрывает popup по явной press/release policy. Событие, открывшее меню, не выбирает сразу пункт и не закрывает его в тот же gesture.",
-      "basis": "E13–E15, E22–E23, E42, W04–W05, W10.",
-      "acceptance_procedure": "QA-11",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-105",
-      "section": "12. Меню, tooltip и popup",
-      "requirement": "Вложенное подменю сохраняет маршрут pointer по коридору без мгновенного закрытия; стрелки/Escape управляют иерархией. Disabled и checked объявляются accessibility API.",
-      "basis": "E13–E15, E22–E23, E42, W04–W05, W10.",
-      "acceptance_procedure": "QA-11",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-106",
-      "section": "12. Меню, tooltip и popup",
-      "requirement": "Пункт destructive action отделён семантически, не только красным. Частые команды не скрыты в неограниченной глубине «Ещё». Есть поиск/каталог действий для сложных наборов.",
-      "basis": "E13–E15, E22–E23, E42, W04–W05, W10.",
-      "acceptance_procedure": "QA-11",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-107",
-      "section": "12. Меню, tooltip и popup",
-      "requirement": "Tooltip появляется при hover и keyboard focus с определённым delay, не перекрывает активный контрол, не получает focus и закрывается при input/context change. Tooltip не заменяет полный экран ошибки.",
-      "basis": "E13–E15, E22–E23, E42, W04–W05, W10.",
-      "acceptance_procedure": "QA-11",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-108",
-      "section": "12. Меню, tooltip и popup",
-      "requirement": "Длинные labels/hotkeys/context metadata имеют устойчивые колонки. Текст может переноситься; хоткей не вытесняет название действия за край popup.",
-      "basis": "E13–E15, E22–E23, E42, W04–W05, W10.",
-      "acceptance_procedure": "QA-11",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-109",
-      "section": "12. Меню, tooltip и popup",
-      "requirement": "Любая popup сохраняет font/scale/theme своего владельца, включая вынесенное окно. Переезд между мониторами не берёт scale первичного монитора.",
-      "basis": "E13–E15, E22–E23, E42, W04–W05, W10.",
-      "acceptance_procedure": "QA-11",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-110",
-      "section": "12. Меню, tooltip и popup",
-      "requirement": "Отключение effects удаляет тень/деформацию, сохраняя содержимое, правильный z-order и outside-click dismissal. Popup корректен и без blob bridge.",
-      "basis": "E13–E15, E22–E23, E42, W04–W05, W10.",
-      "acceptance_procedure": "QA-11",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-111",
-      "section": "13. Ввод, формы и inline rename",
-      "requirement": "Label поля остаётся доступным после ввода; floating label может менять положение, но не исчезает вместо обязательного описания. Placeholder не служит единственным accessible name.",
-      "basis": "E10–E12, E19–E21, E39, W13.",
-      "acceptance_procedure": "QA-12",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-112",
-      "section": "13. Ввод, формы и inline rename",
-      "requirement": "Каретка соответствует актуальному cursorRectangle сразу после клавиши/клика/IME. Декоративная интерполяция каретки допускается только если не создаёт визуального отставания от реальной точки вставки; по умолчанию для путей/rename выключена.",
-      "basis": "E10–E12, E19–E21, E39, W13.",
-      "acceptance_procedure": "QA-12",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-113",
-      "section": "13. Ввод, формы и inline rename",
-      "requirement": "Selection текста остаётся читаемым во всех темах; selection color alpha проверяется на итоговом фоне. Password reveal доступен явно и не меняет строку в обычный loggable label.",
-      "basis": "E10–E12, E19–E21, E39, W13.",
-      "acceptance_procedure": "QA-12",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-114",
-      "section": "13. Ввод, формы и inline rename",
-      "requirement": "Поддерживать IME/preedit, compose, clipboard и grapheme-aware movement штатным toolkit, не заменять редактирование своим посимвольным обработчиком.",
-      "basis": "E10–E12, E19–E21, E39, W13.",
-      "acceptance_procedure": "QA-12",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-115",
-      "section": "13. Ввод, формы и inline rename",
-      "requirement": "Inline rename закрепляет исходный entry. Watcher/sort не уничтожает поле и не переносит введённое имя другому объекту. Ошибка backend сохраняет текст и даёт повтор/отмену.",
-      "basis": "E10–E12, E19–E21, E39, W13.",
-      "acceptance_procedure": "QA-12",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-116",
-      "section": "13. Ввод, формы и inline rename",
-      "requirement": "При rename выделяется stem согласно политике имён; полное имя/расширение можно выбрать мышью. Нельзя скрыть изменяемое расширение вне поля без способа показать его.",
-      "basis": "E10–E12, E19–E21, E39, W13.",
-      "acceptance_procedure": "QA-12",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-117",
-      "section": "13. Ввод, формы и inline rename",
-      "requirement": "Ошибка имени объясняет причину и запрещённый фрагмент, а не только рисует красную рамку. Проверка завершается до запуска команды, но race ошибки backend обрабатываются отдельно.",
-      "basis": "E10–E12, E19–E21, E39, W13.",
-      "acceptance_procedure": "QA-12",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-118",
-      "section": "13. Ввод, формы и inline rename",
-      "requirement": "Tab order формы следует визуальному чтению. Кнопки подтверждения доступны при scroll и не накрываются виртуальной клавиатурой/IME candidate panel насколько toolkit предоставляет данные.",
-      "basis": "E10–E12, E19–E21, E39, W13.",
-      "acceptance_procedure": "QA-12",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-119",
-      "section": "13. Ввод, формы и inline rename",
-      "requirement": "Pending submit блокирует повторную мутацию, но сохраняет безопасную отмену и возможность прочесть значения. Нельзя стереть форму до подтверждения backend.",
-      "basis": "E10–E12, E19–E21, E39, W13.",
-      "acceptance_procedure": "QA-12",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-120",
-      "section": "13. Ввод, формы и inline rename",
-      "requirement": "Технические детали ошибки раскрываются отдельно и копируются с redaction. Текст message не выдаётся за перевод путём попытки переводить произвольный backend traceback целиком.",
-      "basis": "E10–E12, E19–E21, E39, W13.",
-      "acceptance_procedure": "QA-12",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-121",
-      "section": "14. Поиск, фильтры и состояния содержимого",
-      "requirement": "Scope поиска виден рядом с запросом; переход «Эта папка → Везде» явный. Индексированный и обходной режим не различаются только скрытой технической настройкой.",
-      "basis": "E12, E18, E21, E36; D — search contract ТЗ.",
-      "acceptance_procedure": "QA-13",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-122",
-      "section": "14. Поиск, фильтры и состояния содержимого",
-      "requirement": "Фильтры представлены chips/конструктором, удаляются отдельной командой и все вместе. Цвет chip не единственное обозначение включения.",
-      "basis": "E12, E18, E21, E36; D — search contract ТЗ.",
-      "acceptance_procedure": "QA-13",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-123",
-      "section": "14. Поиск, фильтры и состояния содержимого",
-      "requirement": "Частичные результаты, ещё выполняющийся поиск, отсутствие совпадений и ошибка доступа — четыре разных состояния. «Ничего не найдено» не появляется до окончания или без указания неполноты.",
-      "basis": "E12, E18, E21, E36; D — search contract ТЗ.",
-      "acceptance_procedure": "QA-13",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-124",
-      "section": "14. Поиск, фильтры и состояния содержимого",
-      "requirement": "Контекст результатов содержит исходный путь и признак virtual collection. Команды «Убрать из подборки» и «В корзину» визуально и текстово различаются.",
-      "basis": "E12, E18, E21, E36; D — search contract ТЗ.",
-      "acceptance_procedure": "QA-13",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-125",
-      "section": "14. Поиск, фильтры и состояния содержимого",
-      "requirement": "Empty folder сообщает, что папка пуста; empty filter предлагает сбросить фильтр; disconnected place предлагает подключиться. Универсальный улыбающийся empty state не заменяет ошибку.",
-      "basis": "E12, E18, E21, E36; D — search contract ТЗ.",
-      "acceptance_procedure": "QA-13",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-126",
-      "section": "14. Поиск, фильтры и состояния содержимого",
-      "requirement": "Состояние начальной загрузки не рисует фиктивные имена файлов. Skeleton не запускает бесконечную shimmer-анимацию и отключается reduced motion.",
-      "basis": "E12, E18, E21, E36; D — search contract ТЗ.",
-      "acceptance_procedure": "QA-13",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-127",
-      "section": "14. Поиск, фильтры и состояния содержимого",
-      "requirement": "Refresh с уже показанными файлами сохраняет контент и помечает актуальность; не заменяет всё полотно spinner на каждый watcher burst.",
-      "basis": "E12, E18, E21, E36; D — search contract ТЗ.",
-      "acceptance_procedure": "QA-13",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-128",
-      "section": "14. Поиск, фильтры и состояния содержимого",
-      "requirement": "Ошибка отдельной записи/thumbnail локализована; частичная ошибка каталога показывает неполноту и retry. Ошибка права доступа не сопровождается призывом всегда запустить GUI root.",
-      "basis": "E12, E18, E21, E36; D — search contract ТЗ.",
-      "acceptance_procedure": "QA-13",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-129",
-      "section": "14. Поиск, фильтры и состояния содержимого",
-      "requirement": "Search reveal настройки/объекта раскрывает нужный контекст и кратко отмечает цель; это не file selection и не keyboard focus без явного перехода.",
-      "basis": "E12, E18, E21, E36; D — search contract ТЗ.",
-      "acceptance_procedure": "QA-13",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-130",
-      "section": "14. Поиск, фильтры и состояния содержимого",
-      "requirement": "Сохранённый запрос допускает просмотр и изменение условий мышью. Некорректный advanced expression подсвечивается и объясняется, не превращаясь в нулевой результат.",
-      "basis": "E12, E18, E21, E36; D — search contract ТЗ.",
-      "acceptance_procedure": "QA-13",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-131",
-      "section": "15. Инспектор, миниатюры и быстрый просмотр",
-      "requirement": "Инспектор показывает один объект, группу или пустое состояние с явным заголовком. Mixed metadata не превращается в значение первого выбранного файла.",
-      "basis": "E04, E20, E32–E33, W09, W12.",
-      "acceptance_procedure": "QA-14",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-132",
-      "section": "15. Инспектор, миниатюры и быстрый просмотр",
-      "requirement": "При смене selection немедленно меняется identity/context; старый preview остаётся только как явно обозначенный прежний либо заменяется placeholder. Старый кадр не присваивается новому имени.",
-      "basis": "E04, E20, E32–E33, W09, W12.",
-      "acceptance_procedure": "QA-14",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-133",
-      "section": "15. Инспектор, миниатюры и быстрый просмотр",
-      "requirement": "Late thumbnail/metadata сверяется по generation и target ID. Рециклинг delegate и быстрая навигация не показывают содержимое соседнего файла.",
-      "basis": "E04, E20, E32–E33, W09, W12.",
-      "acceptance_procedure": "QA-14",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-134",
-      "section": "15. Инспектор, миниатюры и быстрый просмотр",
-      "requirement": "PreserveAspectFit/contain — default для большого preview. Crop, zoom-to-fill и EXIF orientation отдельны; metadata обновляется согласованно с преобразованием.",
-      "basis": "E04, E20, E32–E33, W09, W12.",
-      "acceptance_procedure": "QA-14",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-135",
-      "section": "15. Инспектор, миниатюры и быстрый просмотр",
-      "requirement": "Preview имеет состояния unsupported, loading, ready, failed, timeout, offline и limit exceeded. Полезный fallback — тип/размер/«Открыть», не пустая тёмная карточка.",
-      "basis": "E04, E20, E32–E33, W09, W12.",
-      "acceptance_procedure": "QA-14",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-136",
-      "section": "15. Инспектор, миниатюры и быстрый просмотр",
-      "requirement": "Audio/video не autoplay; видимы play/pause, timeline, volume и stop/close. При скрытии по политике прекращается decode и playback; политика объявлена.",
-      "basis": "E04, E20, E32–E33, W09, W12.",
-      "acceptance_procedure": "QA-14",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-137",
-      "section": "15. Инспектор, миниатюры и быстрый просмотр",
-      "requirement": "Zoom/pan сбрасывается или восстанавливается по документированной политике при переходе между файлами; пользователь не получает невидимую картинку из-за pan предыдущего файла.",
-      "basis": "E04, E20, E32–E33, W09, W12.",
-      "acceptance_procedure": "QA-14",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-138",
-      "section": "15. Инспектор, миниатюры и быстрый просмотр",
-      "requirement": "Properties раскрывает полные имена/пути/контрольные суммы и позволяет копировать значения. Длинное значение переносится либо прокручивается в отдельной области без ухода кнопок.",
-      "basis": "E04, E20, E32–E33, W09, W12.",
-      "acceptance_procedure": "QA-14",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-139",
-      "section": "15. Инспектор, миниатюры и быстрый просмотр",
-      "requirement": "Рекурсивный расчёт размеров/metadata имеет явный старт/отмену и intermediate state. Дефолтное выделение не запускает тяжёлый обход и не меняет layout каждую найденную папку.",
-      "basis": "E04, E20, E32–E33, W09, W12.",
-      "acceptance_procedure": "QA-14",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-140",
-      "section": "15. Инспектор, миниатюры и быстрый просмотр",
-      "requirement": "Preview worker failure не закрывает окно и не стирает selection. Повторная попытка адресована конкретному файлу; автоматический crash-loop ограничен.",
-      "basis": "E04, E20, E32–E33, W09, W12.",
-      "acceptance_procedure": "QA-14",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-141",
-      "section": "16. Операции, конфликты и диалоги",
-      "requirement": "Toolbar jobs badge показывает активное количество/ошибку, а раскрытый список — реальные фазы и результаты. Счётчик не мерцает при каждом progress callback.",
-      "basis": "E19–E23, E29; D — state machine операций ТЗ.",
-      "acceptance_procedure": "QA-15",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-142",
-      "section": "16. Операции, конфликты и диалоги",
-      "requirement": "Progress различает preparing, transfer, finalizing, waiting и finished; unknown total не рисуется как ноль выполненной работы или 100%.",
-      "basis": "E19–E23, E29; D — state machine операций ТЗ.",
-      "acceptance_procedure": "QA-15",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-143",
-      "section": "16. Операции, конфликты и диалоги",
-      "requirement": "В каждой job card читаемы источник, назначение, текущий объект и действие. Кнопка отмены не исчезает из-за длинного имени; paused и pausing различаются.",
-      "basis": "E19–E23, E29; D — state machine операций ТЗ.",
-      "acceptance_procedure": "QA-15",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-144",
-      "section": "16. Операции, конфликты и диалоги",
-      "requirement": "Ошибка и частичный успех остаются доступными после завершения. Toast не является единственным хранилищем отчёта; есть «Показать результат/ошибки».",
-      "basis": "E19–E23, E29; D — state machine операций ТЗ.",
-      "acceptance_procedure": "QA-15",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-145",
-      "section": "16. Операции, конфликты и диалоги",
-      "requirement": "Conflict dialog имеет явные колонки «Источник» и «Уже существует», размер/время/тип и одинаковый масштаб preview. Не менять их местами при RTL без сохранения смысла.",
-      "basis": "E19–E23, E29; D — state machine операций ТЗ.",
-      "acceptance_procedure": "QA-15",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-146",
-      "section": "16. Операции, конфликты и диалоги",
-      "requirement": "«Заменить», «Пропустить», «Сохранить оба», «Другое имя» — разные действия. «Для остальных» указывает область/тип конфликтов и не включается скрыто.",
-      "basis": "E19–E23, E29; D — state machine операций ТЗ.",
-      "acceptance_procedure": "QA-15",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-147",
-      "section": "16. Операции, конфликты и диалоги",
-      "requirement": "На узком окне сравнение становится вертикальным с сохранением подписей; primary/destructive кнопки не выходят за viewport. Полный путь раскрывается по запросу.",
-      "basis": "E19–E23, E29; D — state machine операций ТЗ.",
-      "acceptance_procedure": "QA-15",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-148",
-      "section": "16. Операции, конфликты и диалоги",
-      "requirement": "Batch rename показывает old→new по каждой записи, визуально выделяет изменяемую часть и конфликты. Виртуализация не ограничивает валидацию только видимыми строками.",
-      "basis": "E19–E23, E29; D — state machine операций ТЗ.",
-      "acceptance_procedure": "QA-15",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-149",
-      "section": "16. Операции, конфликты и диалоги",
-      "requirement": "Подтверждение permanent delete не имеет случайно активного destructive default по Enter после появления. Focus и безопасное действие определены; пользователь явно выбирает разрушительную команду.",
-      "basis": "E19–E23, E29; D — state machine операций ТЗ.",
-      "acceptance_procedure": "QA-15",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-150",
-      "section": "16. Операции, конфликты и диалоги",
-      "requirement": "Модальный диалог имеет заголовок, явный cancel, разумный initial focus, focus containment и возврат. Outside click в форме с изменениями не стирает их без согласованной политики.",
-      "basis": "E19–E23, E29; D — state machine операций ТЗ.",
-      "acceptance_procedure": "QA-15",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-151",
-      "section": "17. Настройки и соединённые поверхности",
-      "requirement": "Settings организованы по задачам, с понятными группами, breadcrumbs и локальным поиском. Одна настройка имеет один owner и одинаковый state в quick control и detail page.",
-      "basis": "E16–E22; D — settings ТЗ.",
-      "acceptance_procedure": "QA-16",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-152",
-      "section": "17. Настройки и соединённые поверхности",
-      "requirement": "Соединённые строки используют outer radius для первой/последней и малый inner radius; при фильтрации крайние строки пересчитываются по видимому набору.",
-      "basis": "E16–E22; D — settings ТЗ.",
-      "acceptance_procedure": "QA-16",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-153",
-      "section": "17. Настройки и соединённые поверхности",
-      "requirement": "Разделяемые поверхности сохраняют щель/контур и не создают оптического провала при раскрытии. High contrast добавляет читаемый outline.",
-      "basis": "E16–E22; D — settings ТЗ.",
-      "acceptance_procedure": "QA-16",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-154",
-      "section": "17. Настройки и соединённые поверхности",
-      "requirement": "Строка настройки переходит в вертикальную компоновку по доступной ширине и метрикам текста. Порог 440×scale из SelectRow — локальный референс, не универсальное правило каждого поля.",
-      "basis": "E16–E22; D — settings ТЗ.",
-      "acceptance_procedure": "QA-16",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-155",
-      "section": "17. Настройки и соединённые поверхности",
-      "requirement": "Сворачивание секции анимирует реальную высоту, не произведение меняющейся natural height на reveal. Во время обновления содержимого цель корректно пересчитывается.",
-      "basis": "E16–E22; D — settings ТЗ.",
-      "acceptance_procedure": "QA-16",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-156",
-      "section": "17. Настройки и соединённые поверхности",
-      "requirement": "Прокрутка при раскрытии сохраняет пользовательский anchor. Вложенная секция не учитывается дважды в суммарной компенсации layout.",
-      "basis": "E16–E22; D — settings ТЗ.",
-      "acceptance_procedure": "QA-16",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-157",
-      "section": "17. Настройки и соединённые поверхности",
-      "requirement": "Скрытое тело секции не принимает Tab/pointer. Если focus внутри закрываемой секции, он переходит заголовку до отключения descendants.",
-      "basis": "E16–E22; D — settings ТЗ.",
-      "acceptance_procedure": "QA-16",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-158",
-      "section": "17. Настройки и соединённые поверхности",
-      "requirement": "Ошибка применения настройки остаётся рядом с контролом и в accessible message. Статус «сохранено, применится позже» отличается от «применено».",
-      "basis": "E16–E22; D — settings ТЗ.",
-      "acceptance_procedure": "QA-16",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-159",
-      "section": "17. Настройки и соединённые поверхности",
-      "requirement": "Reset имеет scope и не возвращает отменённое значение поздним debounce callback. Изменённые shortcuts имеют конфликтный отчёт и индивидуальный сброс.",
-      "basis": "E16–E22; D — settings ТЗ.",
-      "acceptance_procedure": "QA-16",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-160",
-      "section": "17. Настройки и соединённые поверхности",
-      "requirement": "Приложение не требует перенастроить всю тему HICS ради своего окна. Переносимый theme adapter имеет defaults вне оболочки и версионированный контракт.",
-      "basis": "E16–E22; D — settings ТЗ.",
-      "acceptance_procedure": "QA-16",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-161",
-      "section": "18. Drag-and-drop: изображение действия",
-      "requirement": "Drag ghost показывает один/несколько объектов и количество; исходный набор фиксирован, изменение selection снаружи не меняет transfer.",
-      "basis": "E06, E41, W06; D — DnD ТЗ.",
-      "acceptance_procedure": "QA-17",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-162",
-      "section": "18. Drag-and-drop: изображение действия",
-      "requirement": "Target имеет ясную boundary и подпись copy/move/link/unsupported. Иконка курсора не единственный способ понять будущую операцию.",
-      "basis": "E06, E41, W06; D — DnD ТЗ.",
-      "acceptance_procedure": "QA-17",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-163",
-      "section": "18. Drag-and-drop: изображение действия",
-      "requirement": "При drop в файловое место доступен выбор действия согласно ТЗ без keyboard modifier. Вариант по умолчанию не скрывает риск source deletion.",
-      "basis": "E06, E41, W06; D — DnD ТЗ.",
-      "acceptance_procedure": "QA-17",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-164",
-      "section": "18. Drag-and-drop: изображение действия",
-      "requirement": "Hover раскрытие папки при drag имеет ограниченный delay и отменяется при уходе; временная навигация откатывается при cancel согласно принятой политике.",
-      "basis": "E06, E41, W06; D — DnD ТЗ.",
-      "acceptance_procedure": "QA-17",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-165",
-      "section": "18. Drag-and-drop: изображение действия",
-      "requirement": "Edge autoscroll имеет зону, предел скорости и остановку при выходе/cancel. На scrollbar/toolbar не начинается файловая операция из-за совпавшего pointer.",
-      "basis": "E06, E41, W06; D — DnD ТЗ.",
-      "acceptance_procedure": "QA-17",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-166",
-      "section": "18. Drag-and-drop: изображение действия",
-      "requirement": "Во время drag preview image не запускает тяжёлый decode по каждому movement. Ghost не масштабирует реальный layout ряда.",
-      "basis": "E06, E41, W06; D — DnD ТЗ.",
-      "acceptance_procedure": "QA-17",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-167",
-      "section": "18. Drag-and-drop: изображение действия",
-      "requirement": "Drop highlight исчезает после commit/cancel/error, в том числе при уничтожении окна назначения. Невидимый overlay не блокирует последующую работу.",
-      "basis": "E06, E41, W06; D — DnD ТЗ.",
-      "acceptance_procedure": "QA-17",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-168",
-      "section": "18. Drag-and-drop: изображение действия",
-      "requirement": "Каждому drag-сценарию есть click-only альтернатива: перенос, reorder вкладок/закладок/колонок, resize pane и добавление в подборку. Keyboard alternative — отдельное требование.",
-      "basis": "E06, E41, W06; D — DnD ТЗ.",
-      "acceptance_procedure": "QA-17",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-169",
-      "section": "18. Drag-and-drop: изображение действия",
-      "requirement": "Путь через вкладку/sidebar сохраняет текущую задачу и показывает target; нельзя принять drop на вкладку, которая уже закрыта или сменила location.",
-      "basis": "E06, E41, W06; D — DnD ТЗ.",
-      "acceptance_procedure": "QA-17",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-170",
-      "section": "18. Drag-and-drop: изображение действия",
-      "requirement": "Feedback фактического завершения отделён от принятия drop. Не проигрывать успешное «поглощение» до подтверждённой фазы backend; failure возвращает понятный статус.",
-      "basis": "E06, E41, W06; D — DnD ТЗ.",
-      "acceptance_procedure": "QA-17",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-171",
-      "section": "19. Motion grammar и временной контракт",
-      "requirement": "У каждой анимации есть semantic purpose, property set, trigger, initial/final state, interrupt policy, reduced-motion variant и остановка без потребителя. Не добавлять animation только ради живости.",
-      "basis": "E01, E06–E07, E17–E18, E22–E28, E41–E45, W07, W09.",
-      "acceptance_procedure": "QA-18",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-172",
-      "section": "19. Motion grammar и временной контракт",
-      "requirement": "Логический результат selection/press/navigation не ждёт duration декоративного эффекта. Ввод принимается с первого допустимого кадра, без таймера «чтобы красиво закончить».",
-      "basis": "E01, E06–E07, E17–E18, E22–E28, E41–E45, W07, W09.",
-      "acceptance_procedure": "QA-18",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-173",
-      "section": "19. Motion grammar и временной контракт",
-      "requirement": "Spatial curves применяются к позиции/размеру/форме, effects curves — цвету/opacity. Значения bounded properties clamp, overshoot не создаёт отрицательные размеры и alpha.",
-      "basis": "E01, E06–E07, E17–E18, E22–E28, E41–E45, W07, W09.",
-      "acceptance_procedure": "QA-18",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-174",
-      "section": "19. Motion grammar и временной контракт",
-      "requirement": "При смене цели transition продолжается от текущего видимого значения, не прыгает в старт и не ставит старые команды в очередь. Последний запрос определяет конечное состояние.",
-      "basis": "E01, E06–E07, E17–E18, E22–E28, E41–E45, W07, W09.",
-      "acceptance_procedure": "QA-18",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-175",
-      "section": "19. Motion grammar и временной контракт",
-      "requirement": "Прерывание open→close→open проверяется при 0/25/50/75/100% прогресса. Semantic state/focus/lifecycle не определяется одним running animation.",
-      "basis": "E01, E06–E07, E17–E18, E22–E28, E41–E45, W07, W09.",
-      "acceptance_procedure": "QA-18",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-176",
-      "section": "19. Motion grammar и временной контракт",
-      "requirement": "Morphing popup не меняет hit target текущего press. При reparent сохраняются scene position, scale, z-order и identity содержимого; focus не уходит в закрытую исходную кнопку.",
-      "basis": "E01, E06–E07, E17–E18, E22–E28, E41–E45, W07, W09.",
-      "acceptance_procedure": "QA-18",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-177",
-      "section": "19. Motion grammar и временной контракт",
-      "requirement": "Пружина использует время кадра, имеет settle threshold и прекращает frame requests. Пауза/долгий кадр не запускают неконтролируемое накопление энергии или взрыв scale.",
-      "basis": "E01, E06–E07, E17–E18, E22–E28, E41–E45, W07, W09.",
-      "acceptance_procedure": "QA-18",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-178",
-      "section": "19. Motion grammar и временной контракт",
-      "requirement": "В файловом списке нет общего каскада entrance на весь каталог. Анимируется только ограниченный видимый набор и только там, где не страдают позиционная память и скорость работы.",
-      "basis": "E01, E06–E07, E17–E18, E22–E28, E41–E45, W07, W09.",
-      "acceptance_procedure": "QA-18",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-179",
-      "section": "19. Motion grammar и временной контракт",
-      "requirement": "Сортировка/пакетное обновление не перемещает target во время press. При необходимости reflow задерживается для gesture либо команда держит semantic target.",
-      "basis": "E01, E06–E07, E17–E18, E22–E28, E41–E45, W07, W09.",
-      "acceptance_procedure": "QA-18",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-180",
-      "section": "19. Motion grammar и временной контракт",
-      "requirement": "Иконки и текст остаются чёткими на конечном состоянии. Transform animation не запускает повторный decode/sourceSize каждый кадр и не сохраняет случайную дробную позицию текста после settle.",
-      "basis": "E01, E06–E07, E17–E18, E22–E28, E41–E45, W07, W09.",
-      "acceptance_procedure": "QA-18",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-181",
-      "section": "20. Reduced motion, эффекты и нагрузка",
-      "requirement": "При включении reduced motion во время transition система немедленно переходит в согласованное конечное состояние без незавершённой геометрии, pending script actions и утраченного focus.",
-      "basis": "E15, E24–E31, E39, E41, W07, W09.",
-      "acceptance_procedure": "QA-19",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-182",
-      "section": "20. Reduced motion, эффекты и нагрузка",
-      "requirement": "Reduced motion охватывает AnchorAnimation, Number/ColorAnimation, spring, list displacement, cursor motion, shader deformation, ripple и looping indicators. Наличие guard в Anim.qml не считается покрытием остальных путей.",
-      "basis": "E15, E24–E31, E39, E41, W07, W09.",
-      "acceptance_procedure": "QA-19",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-183",
-      "section": "20. Reduced motion, эффекты и нагрузка",
-      "requirement": "Необязательная инерция/overscroll/rebound может быть выключена независимо от полезной прокрутки. Настройка не отключает scroll/drag и не меняет sensitivity под видом оптимизации.",
-      "basis": "E15, E24–E31, E39, E41, W07, W09.",
-      "acceptance_procedure": "QA-19",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-184",
-      "section": "20. Reduced motion, эффекты и нагрузка",
-      "requirement": "В high contrast/reduced effects доступны простые поверхности без blur/shadow/deformation. Контролы и топология навигации сохраняются.",
-      "basis": "E15, E24–E31, E39, E41, W07, W09.",
-      "acceptance_procedure": "QA-19",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-185",
-      "section": "20. Reduced motion, эффекты и нагрузка",
-      "requirement": "После скрытия/минимизации/потери потребителя декоративные frame drivers останавливаются. Background job progress не требует рисовать невидимое окно 60 раз в секунду.",
-      "basis": "E15, E24–E31, E39, E41, W07, W09.",
-      "acceptance_procedure": "QA-19",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-186",
-      "section": "20. Reduced motion, эффекты и нагрузка",
-      "requirement": "Один SDF group имеет проверенный geometry/uniform budget; превышение не приводит к отсутствующим формам. Файловые строки не добавляются безлимитно в одну BlobGroup.",
-      "basis": "E15, E24–E31, E39, E41, W07, W09.",
-      "acceptance_procedure": "QA-19",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-187",
-      "section": "20. Reduced motion, эффекты и нагрузка",
-      "requirement": "Blob bridge визуально связан с реальными формами; input region определяется интерактивным содержимым и согласованной политикой, не bounding box всего размывания.",
-      "basis": "E15, E24–E31, E39, E41, W07, W09.",
-      "acceptance_procedure": "QA-19",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-188",
-      "section": "20. Reduced motion, эффекты и нагрузка",
-      "requirement": "Без GPU effects интерфейс имеет функциональный fallback. Снижение разрешения/FP16/caching допускается только после проверки цвета/качества, не как скрытая деградация.",
-      "basis": "E15, E24–E31, E39, E41, W07, W09.",
-      "acceptance_procedure": "QA-19",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-189",
-      "section": "20. Reduced motion, эффекты и нагрузка",
-      "requirement": "UI не понижает refresh rate дисплея ради попадания в budget и не создаёт постоянный render loop ради «плавности». Профилирование отделяет idle, input, media и jobs.",
-      "basis": "E15, E24–E31, E39, E41, W07, W09.",
-      "acceptance_procedure": "QA-19",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-190",
-      "section": "20. Reduced motion, эффекты и нагрузка",
-      "requirement": "Результаты производительности привязаны к hardware, DPR, версии Qt, renderer, dataset и профилю. Число из чужого benchmark не становится свойством дизайна приложения.",
-      "basis": "E15, E24–E31, E39, E41, W07, W09.",
-      "acceptance_procedure": "QA-19",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-191",
-      "section": "21. Прокрутка и устойчивость layout",
-      "requirement": "Scroll position задаётся одной системой координат с учётом content height, viewport, margins и normalized bar size. Wheel/drag/keyboard не используют несовместимые диапазоны.",
-      "basis": "E17–E18, E29–E31, W04, W08–W09.",
-      "acceptance_procedure": "QA-20",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-192",
-      "section": "21. Прокрутка и устойчивость layout",
-      "requirement": "Thumb имеет удобную зону ввода независимо от узкой визуальной полосы. Появление scrollbar не меняет ширину всего списка каждую секунду.",
-      "basis": "E17–E18, E29–E31, W04, W08–W09.",
-      "acceptance_procedure": "QA-20",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-193",
-      "section": "21. Прокрутка и устойчивость layout",
-      "requirement": "Scrollbar не исчезает во время press/drag/keyboard focus. Уход pointer запускает hide только после освобождения взаимодействия.",
-      "basis": "E17–E18, E29–E31, W04, W08–W09.",
-      "acceptance_procedure": "QA-20",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-194",
-      "section": "21. Прокрутка и устойчивость layout",
-      "requirement": "У wheel/trackpad поддерживаются pixel и angle deltas, горизонтальный scroll, native direction и cancel momentum при явной новой команде.",
-      "basis": "E17–E18, E29–E31, W04, W08–W09.",
-      "acceptance_procedure": "QA-20",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-195",
-      "section": "21. Прокрутка и устойчивость layout",
-      "requirement": "Не переносить fake-flick workaround StyledFlickable автоматически. Его необходимость и влияние на edges/input доказываются на целевой Qt; без доказательства использовать штатное поведение.",
-      "basis": "E17–E18, E29–E31, W04, W08–W09.",
-      "acceptance_procedure": "QA-20",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-196",
-      "section": "21. Прокрутка и устойчивость layout",
-      "requirement": "Fade края не скрывает имя текущего файла, focus и доступные действия. В подробной таблице/контрастном режиме предпочесть чёткий viewport без opacity mask.",
-      "basis": "E17–E18, E29–E31, W04, W08–W09.",
-      "acceptance_procedure": "QA-20",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-197",
-      "section": "21. Прокрутка и устойчивость layout",
-      "requirement": "При batch update не clamp scroll по промежуточной пустой модели. Применяется anchor/reconciliation, а не задержка на произвольное количество ms как основная гарантия.",
-      "basis": "E17–E18, E29–E31, W04, W08–W09.",
-      "acceptance_procedure": "QA-20",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-198",
-      "section": "21. Прокрутка и устойчивость layout",
-      "requirement": "Пользовательское скроллирование имеет приоритет над автоматическим reveal; приход late metadata не возвращает viewport на старую позицию.",
-      "basis": "E17–E18, E29–E31, W04, W08–W09.",
-      "acceptance_procedure": "QA-20",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-199",
-      "section": "21. Прокрутка и устойчивость layout",
-      "requirement": "Вложенные scroll areas передают wheel родителю только по определённой edge policy. Popup не прокручивает лежащие под ним файлы.",
-      "basis": "E17–E18, E29–E31, W04, W08–W09.",
-      "acceptance_procedure": "QA-20",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-200",
-      "section": "21. Прокрутка и устойчивость layout",
-      "requirement": "Размеры виртуализированного списка не получают постоянный full scan измерения всех имён. Column auto-fit имеет бюджет/явную команду и не повторяется на каждый callback.",
-      "basis": "E17–E18, E29–E31, W04, W08–W09.",
-      "acceptance_procedure": "QA-20",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-201",
-      "section": "22. Адаптация, локали и доступность",
-      "requirement": "100/125/150/175/200% DPR проверяются отдельно от UI scale и text scale. Перенос между экранами не накапливает размер шрифта и не оставляет старые hit rects.",
-      "basis": "E18–E20, E34, E37–E40, W01–W08, W13.",
-      "acceptance_procedure": "QA-21",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-202",
-      "section": "22. Адаптация, локали и доступность",
-      "requirement": "При text 200% весь контент доступен, диалоги прокручиваются, действия остаются достижимы. Не уменьшать шрифт автоматически, чтобы скрыть overflow.",
-      "basis": "E18–E20, E34, E37–E40, W01–W08, W13.",
-      "acceptance_procedure": "QA-21",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-203",
-      "section": "22. Адаптация, локали и доступность",
-      "requirement": "RTL отражает chrome/порядок чтения по toolkit, но файловые пути, имена и направление конкретных операций сохраняют корректную семантику. Source/destination всегда подписаны.",
-      "basis": "E18–E20, E34, E37–E40, W01–W08, W13.",
-      "acceptance_procedure": "QA-21",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-204",
-      "section": "22. Адаптация, локали и доступность",
-      "requirement": "Псевдолокаль с удлинением на 40–60% проверяет кнопки, меню, tags, breadcrumbs и ошибки; это стресс-профиль, не универсальная оценка длины переводов.",
-      "basis": "E18–E20, E34, E37–E40, W01–W08, W13.",
-      "acceptance_procedure": "QA-21",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-205",
-      "section": "22. Адаптация, локали и доступность",
-      "requirement": "Screen reader получает роли списка/таблицы/дерева, текущую строку, selected count, expanded/mixed/disabled и заголовки колонок. Виртуализация не делает конец списка недоступным.",
-      "basis": "E18–E20, E34, E37–E40, W01–W08, W13.",
-      "acceptance_procedure": "QA-21",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-206",
-      "section": "22. Адаптация, локали и доступность",
-      "requirement": "Announcements поиска/jobs объединяются и не читают каждый процент/найденный файл. Ошибки объявляются без утечки паролей и с возможностью вернуться к деталям.",
-      "basis": "E18–E20, E34, E37–E40, W01–W08, W13.",
-      "acceptance_procedure": "QA-21",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-207",
-      "section": "22. Адаптация, локали и доступность",
-      "requirement": "Focus order следует задачам; быстрый переход между toolbar/sidebar/pane/inspector доступен. Trap внутри модального окна корректен и снимается при закрытии/ошибке.",
-      "basis": "E18–E20, E34, E37–E40, W01–W08, W13.",
-      "acceptance_procedure": "QA-21",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-208",
-      "section": "22. Адаптация, локали и доступность",
-      "requirement": "Все функции работают keyboard-only и pointer-only без drag/modifiers, включая dialogs/conflicts/settings и выбор несмежных объектов. Это два отдельных прогона.",
-      "basis": "E18–E20, E34, E37–E40, W01–W08, W13.",
-      "acceptance_procedure": "QA-21",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-209",
-      "section": "22. Адаптация, локали и доступность",
-      "requirement": "Формы поддерживают русский/английский, несколько раскладок и IME с первого запуска; смена раскладки не меняет назначение уже удержанного shortcut.",
-      "basis": "E18–E20, E34, E37–E40, W01–W08, W13.",
-      "acceptance_procedure": "QA-21",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-210",
-      "section": "22. Адаптация, локали и доступность",
-      "requirement": "Accessibility preferences сохраняются при theme/profile change; пользовательский reduced motion/high contrast не сбрасывается запуском вне HICS или восстановлением сеанса.",
-      "basis": "E18–E20, E34, E37–E40, W01–W08, W13.",
-      "acceptance_procedure": "QA-21",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-211",
-      "section": "23. Артефакты дизайна и критерии завершения",
-      "requirement": "Каждый заявленный экран имеет normal/loading/empty/error/partial/offline состояния по применимости; макет счастливого пути не считается полным дизайном.",
-      "basis": "D — требования процесса, W09.",
-      "acceptance_procedure": "QA-22",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-212",
-      "section": "23. Артефакты дизайна и критерии завершения",
-      "requirement": "Для каждого reusable control есть anatomy, размеры, состояния, keyboard/pointer contract, accessibility contract, token roles и ограничения.",
-      "basis": "D — требования процесса, W09.",
-      "acceptance_procedure": "QA-22",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-213",
-      "section": "23. Артефакты дизайна и критерии завершения",
-      "requirement": "Макеты и runtime snapshots подписаны типом доказательства. Статический/синтетический прототип не выдаётся за работающую оболочку или проверенный input.",
-      "basis": "D — требования процесса, W09.",
-      "acceptance_procedure": "QA-22",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-214",
-      "section": "23. Артефакты дизайна и критерии завершения",
-      "requirement": "Visual regression хранит semantic assertions отдельно от pixel diff. Изменение rasterizer/AA не скрывает сломанные hit targets и focus через широкое обновление baseline.",
-      "basis": "D — требования процесса, W09.",
-      "acceptance_procedure": "QA-22",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-215",
-      "section": "23. Артефакты дизайна и критерии завершения",
-      "requirement": "Любой exception по geometry/motion/a11y содержит конкретную причину, scope, owner и test; «не успели» не становится молчаливым новым стандартом.",
-      "basis": "D — требования процесса, W09.",
-      "acceptance_procedure": "QA-22",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-216",
-      "section": "23. Артефакты дизайна и критерии завершения",
-      "requirement": "Приёмка предоставляет реальные screenshots, input traces, accessibility notes и профиль frames/resources по матрице. Статусы PASS/FAIL/NOT RUN/BLOCKED не подменяют друг друга.",
-      "basis": "D — требования процесса, W09.",
-      "acceptance_procedure": "QA-22",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-217",
-      "section": "23. Артефакты дизайна и критерии завершения",
-      "requirement": "Token change сопровождается проверкой всех затронутых surfaces, а не одной toolbar button. Тема и тестовые fixtures имеют версию.",
-      "basis": "D — требования процесса, W09.",
-      "acceptance_procedure": "QA-22",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-218",
-      "section": "23. Артефакты дизайна и критерии завершения",
-      "requirement": "Слияние большого ТЗ сохраняет traceability ID и основания. Повторяющийся текст можно объединять, несовместимые требования требуют решения, а не механического удаления.",
-      "basis": "D — требования процесса, W09.",
-      "acceptance_procedure": "QA-22",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-219",
-      "section": "23. Артефакты дизайна и критерии завершения",
-      "requirement": "Финальная дизайн-спецификация имеет утверждённые макеты критических экранов и interaction review. Чтение исходников без визуального стенда не закрывает эту часть acceptance.",
-      "basis": "D — требования процесса, W09.",
-      "acceptance_procedure": "QA-22",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    },
-    {
-      "id": "VIS-220",
-      "section": "23. Артефакты дизайна и критерии завершения",
-      "requirement": "Выпуск блокируется потерей контекста destructive actions, недостижимым подтверждением/отменой, невидимым focus, неверным preview identity и перехватом ввода скрытым overlay. Косметическое соответствие палитре не снимает эти блокеры.",
-      "basis": "D — требования процесса, W09.",
-      "acceptance_procedure": "QA-22",
-      "runtime_status": "NOT RUN",
-      "document": "DESIGN_REQUIREMENTS.md"
-    }
-  ]
+ "schema": 1,
+ "version": "0.2",
+ "date": "2026-11-27",
+ "product": "Дед Пихто File Manager",
+ "status": "proposed; not implemented or runtime-validated",
+ "requirements": [
+  {
+   "id": "VIS-001",
+   "section": "2. Измерения и общая геометрия",
+   "requirement": "Различать базовые design units, пользовательский UI scale, text scale и Qt DPR. Геометрия рассчитывается в логических координатах; DPR используется для raster assets и низкоуровневого render, а не повторного увеличения layout.",
+   "basis": "E01–E03, E16–E20, E37–E40, W08.",
+   "acceptance_procedure": "QA-01",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-002",
+   "section": "2. Измерения и общая геометрия",
+   "requirement": "Использовать семантические токены размеров, radius, spacing и typography с сохранением исходных значений. Не сохранять вычисленные масштабированные значения обратно как defaults.",
+   "basis": "E01–E03, E16–E20, E37–E40, W08.",
+   "acceptance_procedure": "QA-01",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-003",
+   "section": "2. Измерения и общая геометрия",
+   "requirement": "Для viewport ширины W вычислять доступную ширину после chrome, splitter и боковых областей; нельзя выбирать responsive режим только по физическому размеру монитора.",
+   "basis": "E01–E03, E16–E20, E37–E40, W08.",
+   "acceptance_procedure": "QA-01",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-004",
+   "section": "2. Измерения и общая геометрия",
+   "requirement": "Базовый ритм отступов наследует шкалу HICS 4/8/12/16/20/28/32/48. Исключения 1–2 для границ и соединений документируются; произвольные интервалы не добавляются независимо каждым экраном.",
+   "basis": "E01–E03, E16–E20, E37–E40, W08.",
+   "acceptance_procedure": "QA-01",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-005",
+   "section": "2. Измерения и общая геометрия",
+   "requirement": "Размер строки определяется максимумом line box текста, значка и независимого контрола плюс padding. Увеличение шрифта не обрезает baseline и не оставляет фиксированную слишком низкую строку.",
+   "basis": "E01–E03, E16–E20, E37–E40, W08.",
+   "acceptance_procedure": "QA-01",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-006",
+   "section": "2. Измерения и общая геометрия",
+   "requirement": "Все области допускают ширину ноль в промежуточных lifecycle/layout состояниях без отрицательных размеров, NaN и bindings к уничтоженному item.",
+   "basis": "E01–E03, E16–E20, E37–E40, W08.",
+   "acceptance_procedure": "QA-01",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-007",
+   "section": "2. Измерения и общая геометрия",
+   "requirement": "Не допускать пересечения активных hit targets соседних команд. Расширенный target мелкой иконки не отбирает ввод соседней строки или пустой области выделения.",
+   "basis": "E01–E03, E16–E20, E37–E40, W08.",
+   "acceptance_procedure": "QA-01",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-008",
+   "section": "2. Измерения и общая геометрия",
+   "requirement": "Полотно и края pane имеют согласованную clipping policy. Тень может выходить за chrome, но текст, drag ghost и click handling используют явно определённые области.",
+   "basis": "E01–E03, E16–E20, E37–E40, W08.",
+   "acceptance_procedure": "QA-01",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-009",
+   "section": "2. Измерения и общая геометрия",
+   "requirement": "Resize окна не сбрасывает selection, введённый запрос, раскрытия, позицию preview и scroll anchor; изменение числа колонок сетки сохраняет целевой объект в видимой области.",
+   "basis": "E01–E03, E16–E20, E37–E40, W08.",
+   "acceptance_procedure": "QA-01",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-010",
+   "section": "2. Измерения и общая геометрия",
+   "requirement": "Предоставить два профиля плотности: обычный и компактный. Плотность меняет padding и размеры элементов, а не масштабирует весь текст ниже пользовательского размера.",
+   "basis": "E01–E03, E16–E20, E37–E40, W08.",
+   "acceptance_procedure": "QA-01",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-011",
+   "section": "3. Окно, chrome и пространственная иерархия",
+   "requirement": "Основное окно — обычный управляемый top-level, доступный в task switching, resize, stacking и tiling. Layer-shell PanelWindow не используется для имитации desktop-приложения.",
+   "basis": "E18, E22, E34, E37–E38, W08, W10.",
+   "acceptance_procedure": "QA-02",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-012",
+   "section": "3. Окно, chrome и пространственная иерархия",
+   "requirement": "Одна согласованная зона заголовка; CSD/SSD следует политике compositor. Не рисовать второй набор системных кнопок поверх согласованной рамки.",
+   "basis": "E18, E22, E34, E37–E38, W08, W10.",
+   "acceptance_procedure": "QA-02",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-013",
+   "section": "3. Окно, chrome и пространственная иерархия",
+   "requirement": "Контролы окна и drag region разделены: toolbar, tabs, path field и пустое полотно файлов не перехватываются как titlebar.",
+   "basis": "E18, E22, E34, E37–E38, W08, W10.",
+   "acceptance_procedure": "QA-02",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-014",
+   "section": "3. Окно, chrome и пространственная иерархия",
+   "requirement": "Минимальное рабочее окно проверять при 640×480 logical units, дополнительный стресс — 480×360. Функции, не помещающиеся одновременно, доступны через drawer/последовательный экран, без потери контекста.",
+   "basis": "E18, E22, E34, E37–E38, W08, W10.",
+   "acceptance_procedure": "QA-02",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-015",
+   "section": "3. Окно, chrome и пространственная иерархия",
+   "requirement": "Toolbar имеет устойчивый порядок: навигация, путь, поиск, вид/области, задания, меню. Переходы в overflow не меняют назначение оставшейся кнопки под курсором во время press.",
+   "basis": "E18, E22, E34, E37–E38, W08, W10.",
+   "acceptance_procedure": "QA-02",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-016",
+   "section": "3. Окно, chrome и пространственная иерархия",
+   "requirement": "Вкладки принадлежат окну, панели — вкладке. Заголовок активной панели и выделение активной вкладки визуально различаются, чтобы источник будущей команды не был двусмысленен.",
+   "basis": "E18, E22, E34, E37–E38, W08, W10.",
+   "acceptance_procedure": "QA-02",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-017",
+   "section": "3. Окно, chrome и пространственная иерархия",
+   "requirement": "Chrome, файловое полотно и инспектор различаются поверхностями и отступами; не разделять каждую строку тяжёлой карточкой или самостоятельной тенью.",
+   "basis": "E18, E22, E34, E37–E38, W08, W10.",
+   "acceptance_procedure": "QA-02",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-018",
+   "section": "3. Окно, chrome и пространственная иерархия",
+   "requirement": "Максимизация и fullscreen используют реальную work area/режим compositor. Собственные offsets дока HICS в приложение не хардкодятся.",
+   "basis": "E18, E22, E34, E37–E38, W08, W10.",
+   "acceptance_procedure": "QA-02",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-019",
+   "section": "3. Окно, chrome и пространственная иерархия",
+   "requirement": "Системное закрытие окна с jobs вызывает определённый сценарий lifecycle; визуальный fade-out не опережает решение пользователя продолжить/отменить.",
+   "basis": "E18, E22, E34, E37–E38, W08, W10.",
+   "acceptance_procedure": "QA-02",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-020",
+   "section": "3. Окно, chrome и пространственная иерархия",
+   "requirement": "Заголовок и task-switcher label содержат имя проекта/текущего места по понятной политике; секреты URI, пароли и токены туда не попадают.",
+   "basis": "E18, E22, E34, E37–E38, W08, W10.",
+   "acceptance_procedure": "QA-02",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-021",
+   "section": "4. Поверхности, палитра и контраст",
+   "requirement": "Цвета связывать с semantic role, а не номером конкретного hex. Новый accent не требует ручного изменения десятка контролов.",
+   "basis": "E03, E06–E07, E15–E16, E21, W01–W03.",
+   "acceptance_procedure": "QA-03",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-022",
+   "section": "4. Поверхности, палитра и контраст",
+   "requirement": "Пары foreground/background определяются вместе: primary/onPrimary, container/onContainer и error/onErrorContainer. Нельзя выбирать текст по одному только имени поверхности.",
+   "basis": "E03, E06–E07, E15–E16, E21, W01–W03.",
+   "acceptance_procedure": "QA-03",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-023",
+   "section": "4. Поверхности, палитра и контраст",
+   "requirement": "Файловое полотно по умолчанию непрозрачно; изображение обоев не меняет видимость имён и линий таблицы. Прозрачный chrome имеет непрозрачный fallback.",
+   "basis": "E03, E06–E07, E15–E16, E21, W01–W03.",
+   "acceptance_procedure": "QA-03",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-024",
+   "section": "4. Поверхности, палитра и контраст",
+   "requirement": "Тема меняется без пересоздания окна/страницы и потери focus. Если palette transition временно снижает контраст, foreground/background переключаются согласованно либо без анимации.",
+   "basis": "E03, E06–E07, E15–E16, E21, W01–W03.",
+   "acceptance_procedure": "QA-03",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-025",
+   "section": "4. Поверхности, палитра и контраст",
+   "requirement": "Значимые контуры, focus, checkbox и drop indication проверяются на контраст ≥3:1 к соседним цветам. Порог не округляется вверх; декоративная граница не считается обязательной информацией.",
+   "basis": "E03, E06–E07, E15–E16, E21, W01–W03.",
+   "acceptance_procedure": "QA-03",
+   "runtime_status": "PASS",
+   "document": "DESIGN_REQUIREMENTS.md",
+   "status_note": "[2f77920] check-contrast.py verifies the 3:1 threshold for outlines, focus rings and error marks against the canvas: primary 10.88:1, outline 5.84:1, error 10.93:1. The check is part of scripts/check-test-suite.py and fails when a role's luminance drops below the threshold."
+  },
+  {
+   "id": "VIS-026",
+   "section": "4. Поверхности, палитра и контраст",
+   "requirement": "Обычный текст проверять ≥4.5:1; крупный ≥3:1 по принятому определению размера/веса. Продукт применяет ориентиры WCAG2ICT к desktop, не заявляет сертификацию по одному замеру.",
+   "basis": "E03, E06–E07, E15–E16, E21, W01–W03.",
+   "acceptance_procedure": "QA-03",
+   "runtime_status": "PASS",
+   "document": "DESIGN_REQUIREMENTS.md",
+   "status_note": "[2f77920] check-contrast.py verifies 4.5:1 for body text and 3:1 for large text from the palette values: onSurface 14.42:1, onSurfaceVariant 10.92:1, onPrimary 7.69:1. Large-text pairs are covered by the same measurements. The check is part of scripts/check-test-suite.py and fails when a role's luminance drops below the threshold."
+  },
+  {
+   "id": "VIS-027",
+   "section": "4. Поверхности, палитра и контраст",
+   "requirement": "Активное и неактивное выделение различимы без hover; disabled, offline, cut и error — разные состояния, не один серый alpha-профиль.",
+   "basis": "E03, E06–E07, E15–E16, E21, W01–W03.",
+   "acceptance_procedure": "QA-03",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-028",
+   "section": "4. Поверхности, палитра и контраст",
+   "requirement": "В high contrast выключать декоративную прозрачность/fade/membrane при необходимости; сохранять границы компонентов и различимость checked/mixed/focused. Цвет не единственный канал.",
+   "basis": "E03, E06–E07, E15–E16, E21, W01–W03.",
+   "acceptance_procedure": "QA-03",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-029",
+   "section": "4. Поверхности, палитра и контраст",
+   "requirement": "Размер и насыщенность теней наследуют общую систему elevations. Отключение shadow renderer не скрывает содержимое меню и не меняет его доступность для ввода.",
+   "basis": "E03, E06–E07, E15–E16, E21, W01–W03.",
+   "acceptance_procedure": "QA-03",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-030",
+   "section": "4. Поверхности, палитра и контраст",
+   "requirement": "Шахматная подложка прозрачных изображений — специальная поверхность preview, не имитация файлового selection. Её контраст и плотность не создают мерцание при zoom.",
+   "basis": "E03, E06–E07, E15–E16, E21, W01–W03.",
+   "acceptance_procedure": "QA-03",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-031",
+   "section": "5. Шрифт, имена и иконография",
+   "requirement": "Основные файлы/каталоги используют body role, команды label, диалог title, большие приветствия headline. Путь/checksum допускает mono; широкие имена не обязаны становиться моноширинными.",
+   "basis": "E02, E04–E05, E08, E11, E39–E40, W08, W13.",
+   "acceptance_procedure": "QA-04",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-032",
+   "section": "5. Шрифт, имена и иконография",
+   "requirement": "Все пользовательские имена и backend messages выводятся PlainText либо безопасно экранированным документированным formatter. Визуальное `<b>` в имени не становится markup.",
+   "basis": "E02, E04–E05, E08, E11, E39–E40, W08, W13.",
+   "acceptance_procedure": "QA-04",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-033",
+   "section": "5. Шрифт, имена и иконография",
+   "requirement": "Фактическое имя family определяется зарегистрированным шрифтом. Наличие TTF в репозитории само по себе не доказывает правильность family alias, покрытия кириллицы и лицензии распространения.",
+   "basis": "E02, E04–E05, E08, E11, E39–E40, W08, W13.",
+   "acceptance_procedure": "QA-04",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-034",
+   "section": "5. Шрифт, имена и иконография",
+   "requirement": "Font fallback проверять на кириллице, emoji, CJK, Arabic, combining marks и mixed script. Отсутствующий символ не заменяется пустым кликабельным местом без имени.",
+   "basis": "E02, E04–E05, E08, E11, E39–E40, W08, W13.",
+   "acceptance_procedure": "QA-04",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-035",
+   "section": "5. Шрифт, имена и иконография",
+   "requirement": "Ellipsis имени сохраняет узнаваемое начало и расширение, если это возможно; полное имя доступно в инспекторе, tooltip и копировании. Операции всегда используют исходное имя, не elided label.",
+   "basis": "E02, E04–E05, E08, E11, E39–E40, W08, W13.",
+   "acceptance_procedure": "QA-04",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-036",
+   "section": "5. Шрифт, имена и иконография",
+   "requirement": "В сетке поддерживать заданное число строк имени по профилю; выбранный объект может показывать полное имя в overlay без раздвижения всей сетки. Overlay не перекрывает соседнюю команду скрыто.",
+   "basis": "E02, E04–E05, E08, E11, E39–E40, W08, W13.",
+   "acceptance_procedure": "QA-04",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-037",
+   "section": "5. Шрифт, имена и иконография",
+   "requirement": "Опасные невидимые/управляющие символы и bidi в имени имеют безопасное обозначение в свойствах. Визуальный порядок текста не меняет порядок bytes при rename/copy path.",
+   "basis": "E02, E04–E05, E08, E11, E39–E40, W08, W13.",
+   "acceptance_procedure": "QA-04",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-038",
+   "section": "5. Шрифт, имена и иконография",
+   "requirement": "Даты, размеры и счётчики используют locale-aware formatting. Табличные числовые колонки выровнены по правому краю; моноширинные цифры допускаются без смены всего font family.",
+   "basis": "E02, E04–E05, E08, E11, E39–E40, W08, W13.",
+   "acceptance_procedure": "QA-04",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-039",
+   "section": "5. Шрифт, имена и иконография",
+   "requirement": "UI glyph берётся из реального Material Symbols набора с проверенным fallback. Имена приложений и MIME icons используют системную тему; строка `folder_open` не должна появляться вместо иконки.",
+   "basis": "E02, E04–E05, E08, E11, E39–E40, W08, W13.",
+   "acceptance_procedure": "QA-04",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-040",
+   "section": "5. Шрифт, имена и иконография",
+   "requirement": "Нельзя переносить pixelSize-wrapper NText и pointSize-конфигурацию StyledText как взаимозаменяемые. Единый font adapter сохраняет policy hinting/antialias и отдельный контракт symbol rendering.",
+   "basis": "E02, E04–E05, E08, E11, E39–E40, W08, W13.",
+   "acceptance_procedure": "QA-04",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-041",
+   "section": "6. Общая модель состояний и контролы",
+   "requirement": "Каждый интерактивный компонент специфицирует rest, hover, pressed, focused, disabled, checked и busy, если применимо. Mixed state checkbox не кодируется как checked.",
+   "basis": "E06–E13, E19, E21, W03–W05.",
+   "acceptance_procedure": "QA-05",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-042",
+   "section": "6. Общая модель состояний и контролы",
+   "requirement": "Приоритеты состояний определены: error не стирается hover, focus остаётся виден при selection, disabled не получает press. Поверхности не суммируют alpha до нечитаемого результата.",
+   "basis": "E06–E13, E19, E21, W03–W05.",
+   "acceptance_procedure": "QA-05",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-043",
+   "section": "6. Общая модель состояний и контролы",
+   "requirement": "Смена checked после команды, требующей backend, отражает confirmed state; pending отображается отдельно. Нельзя выдавать optimistic toggle за сохранённую настройку без rollback/error.",
+   "basis": "E06–E13, E19, E21, W03–W05.",
+   "acceptance_procedure": "QA-05",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-044",
+   "section": "6. Общая модель состояний и контролы",
+   "requirement": "Radius morph кнопок сохраняет исходный layout rect и hit target. Визуальный overshoot не закрывает label и не превращает gap соседней кнопки в активную область.",
+   "basis": "E06–E13, E19, E21, W03–W05.",
+   "acceptance_procedure": "QA-05",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-045",
+   "section": "6. Общая модель состояний и контролы",
+   "requirement": "Основное действие выделено смыслом, подписью и hierarchy, а не одним ярким цветом. На одном подтверждающем диалоге не конкурируют несколько равнозначных Filled CTA.",
+   "basis": "E06–E13, E19, E21, W03–W05.",
+   "acceptance_procedure": "QA-05",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-046",
+   "section": "6. Общая модель состояний и контролы",
+   "requirement": "Кнопка с destructive action имеет точный глагол и объект/количество. «ОК» не заменяет «Удалить навсегда» или «Заменить файлы».",
+   "basis": "E06–E13, E19, E21, W03–W05.",
+   "acceptance_procedure": "QA-05",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-047",
+   "section": "6. Общая модель состояний и контролы",
+   "requirement": "Причина disabled action доступна без попытки исполнения: контекстная справка или рядом текст, достижимый клавиатурой. Tooltip не является единственным каналом.",
+   "basis": "E06–E13, E19, E21, W03–W05.",
+   "acceptance_procedure": "QA-05",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-048",
+   "section": "6. Общая модель состояний и контролы",
+   "requirement": "Split button имеет две самостоятельные цели: основное действие и список вариантов. Состояние текущего выбора и раскрытия списка различаются, варианты доступны без попадания в узкий seam.",
+   "basis": "E06–E13, E19, E21, W03–W05.",
+   "acceptance_procedure": "QA-05",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-049",
+   "section": "6. Общая модель состояний и контролы",
+   "requirement": "Inline validation не прыгает по высоте при каждом символе; место/переход supporting text не закрывает соседнюю кнопку. Серверная ошибка не исчезает как «исправленная» лишь от первого изменения поля.",
+   "basis": "E06–E13, E19, E21, W03–W05.",
+   "acceptance_procedure": "QA-05",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-050",
+   "section": "6. Общая модель состояний и контролы",
+   "requirement": "Любая icon-only команда имеет конкретное accessible name на языке интерфейса. Автоматический fallback из glyph name не считается достаточным для финальной версии.",
+   "basis": "E06–E13, E19, E21, W03–W05.",
+   "acceptance_procedure": "QA-05",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-051",
+   "section": "7. Навигация, адрес и вкладки",
+   "requirement": "Breadcrumb сохраняет текущий сегмент и корень; длинные промежуточные сегменты сворачиваются в явное overflow с полным путём и переходами. Корень сервера/тома не подменяется одинаковым «Home».",
+   "basis": "E12, E18, E34–E36; D — файловые сценарии ТЗ.",
+   "acceptance_procedure": "QA-06",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-052",
+   "section": "7. Навигация, адрес и вкладки",
+   "requirement": "Адресная строка получает текстовый режим мышью и Ctrl+L. Возврат из режима без подтверждения не выполняет навигацию и не теряет предыдущий URL.",
+   "basis": "E12, E18, E34–E36; D — файловые сценарии ТЗ.",
+   "acceptance_procedure": "QA-06",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-053",
+   "section": "7. Навигация, адрес и вкладки",
+   "requirement": "Ввод пути не исполняет shell; раскрываемые suggestions показывают тип и место. Выбор существующей папки и подтверждение введённой недоступной имеют разные состояния.",
+   "basis": "E12, E18, E34–E36; D — файловые сценарии ТЗ.",
+   "acceptance_procedure": "QA-06",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-054",
+   "section": "7. Навигация, адрес и вкладки",
+   "requirement": "Поиск, breadcrumb и remote credentials не занимают одновременно одно поле с неразличимым режимом. Область и режим поиска явно обозначены.",
+   "basis": "E12, E18, E34–E36; D — файловые сценарии ТЗ.",
+   "acceptance_procedure": "QA-06",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-055",
+   "section": "7. Навигация, адрес и вкладки",
+   "requirement": "Back/forward/downloading состояние не скрывают кнопку отмены и текущий путь. Индикатор loading не меняет ширину адресной строки каждым tick.",
+   "basis": "E12, E18, E34–E36; D — файловые сценарии ТЗ.",
+   "acceptance_procedure": "QA-06",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-056",
+   "section": "7. Навигация, адрес и вкладки",
+   "requirement": "Tab содержит icon/label и явную close command; close target не активирует соседнюю вкладку во время reflow. Закрытие последней имеет согласованный window lifecycle.",
+   "basis": "E12, E18, E34–E36; D — файловые сценарии ТЗ.",
+   "acceptance_procedure": "QA-06",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-057",
+   "section": "7. Навигация, адрес и вкладки",
+   "requirement": "Overflow вкладок доступен списком с полными заголовками/путями и указанием active. Горизонтальная прокрутка без альтернативы мышью не единственный доступ к скрытой вкладке.",
+   "basis": "E12, E18, E34–E36; D — файловые сценарии ТЗ.",
+   "acceptance_procedure": "QA-06",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-058",
+   "section": "7. Навигация, адрес и вкладки",
+   "requirement": "Несохранённое поле rename/query не теряется при смене вкладки; при закрытии подтверждение относится к реально введённым данным, а не к обычной навигации.",
+   "basis": "E12, E18, E34–E36; D — файловые сценарии ТЗ.",
+   "acceptance_procedure": "QA-06",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-059",
+   "section": "7. Навигация, адрес и вкладки",
+   "requirement": "Закладки показывают пользовательское имя и полный target по запросу. Текущее место определяется location identity, не совпадением последнего имени папки.",
+   "basis": "E12, E18, E34–E36; D — файловые сценарии ТЗ.",
+   "acceptance_procedure": "QA-06",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-060",
+   "section": "7. Навигация, адрес и вкладки",
+   "requirement": "Навигация сохраняет пользовательскую ориентировку: вверх выделяет покинутую папку; назад возвращает scroll anchor; обновление папки не прокручивает список к началу.",
+   "basis": "E12, E18, E34–E36; D — файловые сценарии ТЗ.",
+   "acceptance_procedure": "QA-06",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-061",
+   "section": "8. Боковая область, устройства и split",
+   "requirement": "Места, устройства, сеть и виртуальные подборки образуют различимые сворачиваемые секции, без дублирования одной папки как нескольких независимых источников state.",
+   "basis": "E16, E18–E20, E35–E38; D — ТЗ навигации и устройств.",
+   "acceptance_procedure": "QA-07",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-062",
+   "section": "8. Боковая область, устройства и split",
+   "requirement": "Selected place, клавиатурный focus и hover отображаются раздельно. Удалённая ошибка относится к конкретному месту, а не красит весь sidebar.",
+   "basis": "E16, E18–E20, E35–E38; D — ТЗ навигации и устройств.",
+   "acceptance_procedure": "QA-07",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-063",
+   "section": "8. Боковая область, устройства и split",
+   "requirement": "Eject/unmount/remove bookmark — отдельные targets с отдельными именами; щелчок по eject не открывает папку и не отбрасывает selection текущей панели.",
+   "basis": "E16, E18–E20, E35–E38; D — ТЗ навигации и устройств.",
+   "acceptance_procedure": "QA-07",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-064",
+   "section": "8. Боковая область, устройства и split",
+   "requirement": "Подключение/разблокировка устройства показывают pending непосредственно у устройства. Список не прыгает по порядку на каждом промежуточном статусе.",
+   "basis": "E16, E18–E20, E35–E38; D — ТЗ навигации и устройств.",
+   "acceptance_procedure": "QA-07",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-065",
+   "section": "8. Боковая область, устройства и split",
+   "requirement": "Закрепление и порядок мест меняются drag и командами «Выше/Ниже». Свёрнутая секция не делает выбранную закладку невосстановимой.",
+   "basis": "E16, E18–E20, E35–E38; D — ТЗ навигации и устройств.",
+   "acceptance_procedure": "QA-07",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-066",
+   "section": "8. Боковая область, устройства и split",
+   "requirement": "Активная половина split определяется focus/явным кликом; заметна даже при отсутствии selection. Контекст «Копировать в другую панель» содержит фактическое назначение.",
+   "basis": "E16, E18–E20, E35–E38; D — ТЗ навигации и устройств.",
+   "acceptance_procedure": "QA-07",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-067",
+   "section": "8. Боковая область, устройства и split",
+   "requirement": "Каждая панель имеет свою загрузку/ошибку, filter и selection count. Offline справа не блокирует left pane и не заменяет её глобальной error page.",
+   "basis": "E16, E18–E20, E35–E38; D — ТЗ навигации и устройств.",
+   "acceptance_procedure": "QA-07",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-068",
+   "section": "8. Боковая область, устройства и split",
+   "requirement": "Splitter доступен мышью и keyboard command с шагами/сбросом. Во время resize геометрия pointer mapping соответствует текущему viewport, без отложенного hit rect.",
+   "basis": "E16, E18–E20, E35–E38; D — ТЗ навигации и устройств.",
+   "acceptance_procedure": "QA-07",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-069",
+   "section": "8. Боковая область, устройства и split",
+   "requirement": "При недостатке ширины split переключается в явно обозначаемый последовательный режим двух мест либо остаётся с ограничениями; скрытая половина не получает keyboard commands.",
+   "basis": "E16, E18–E20, E35–E38; D — ТЗ навигации и устройств.",
+   "acceptance_procedure": "QA-07",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-070",
+   "section": "8. Боковая область, устройства и split",
+   "requirement": "Закрытие split сохраняет намеренно выбранную панель; command menu поясняет, какая половина будет закрыта. Job ownership не зависит от исчезновения панели.",
+   "basis": "E16, E18–E20, E35–E38; D — ТЗ навигации и устройств.",
+   "acceptance_procedure": "QA-07",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-071",
+   "section": "9. Сетка и компактный вид",
+   "requirement": "Размер ячейки определяется icon box, line boxes имени, metadata line и padding. Картинки разного aspect ratio не меняют baseline соседних ячеек.",
+   "basis": "E04–E06, E33, E36, W11–W12.",
+   "acceptance_procedure": "QA-08",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-072",
+   "section": "9. Сетка и компактный вид",
+   "requirement": "Hover не увеличивает layout width/height ячейки. Выделение и focus рисуются внутри закреплённой geometry, без доковой волны в рабочем списке.",
+   "basis": "E04–E06, E33, E36, W11–W12.",
+   "acceptance_procedure": "QA-08",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-073",
+   "section": "9. Сетка и компактный вид",
+   "requirement": "Thumbnail сохраняет aspect ratio; crop допустим только в явно выбранном режиме. Документы и фото не обрезаются по-разному без видимого основания.",
+   "basis": "E04–E06, E33, E36, W11–W12.",
+   "acceptance_procedure": "QA-08",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-074",
+   "section": "9. Сетка и компактный вид",
+   "requirement": "Overlay link/sync/readonly ограничены по числу и положению. Важная ошибка не перекрывается badge количества; полный статус доступен инспектором.",
+   "basis": "E04–E06, E33, E36, W11–W12.",
+   "acceptance_procedure": "QA-08",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-075",
+   "section": "9. Сетка и компактный вид",
+   "requirement": "Checkbox или режим выделения позволяют выбрать несмежные объекты только мышью. Появление маркера не сдвигает имя; target не конкурирует с double click.",
+   "basis": "E04–E06, E33, E36, W11–W12.",
+   "acceptance_procedure": "QA-08",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-076",
+   "section": "9. Сетка и компактный вид",
+   "requirement": "Пустая область между объектами участвует в rubber-band selection по определённой политике. Drag с файла начинает transfer после threshold, с пустоты — рамку; не два действия одновременно.",
+   "basis": "E04–E06, E33, E36, W11–W12.",
+   "acceptance_procedure": "QA-08",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-077",
+   "section": "9. Сетка и компактный вид",
+   "requirement": "Zoom меняет размер иконок и число колонок с сохранением anchor выбранного объекта. Ползунок, пресеты и клавиши управляют одним значением.",
+   "basis": "E04–E06, E33, E36, W11–W12.",
+   "acceptance_procedure": "QA-08",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-078",
+   "section": "9. Сетка и компактный вид",
+   "requirement": "Compact view имеет понятное направление чтения/навигации; arrow keys и wheel следуют фактическому layout. Во всех колонках одинаковая политика имени и metadata.",
+   "basis": "E04–E06, E33, E36, W11–W12.",
+   "acceptance_procedure": "QA-08",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-079",
+   "section": "9. Сетка и компактный вид",
+   "requirement": "Сортировка поступающих batches не вызывает непрерывного перелёта тысяч items. Если порядок ещё устанавливается, это видно; команда привязана к entry identity.",
+   "basis": "E04–E06, E33, E36, W11–W12.",
+   "acceptance_procedure": "QA-08",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-080",
+   "section": "9. Сетка и компактный вид",
+   "requirement": "Recycler/delegate lifecycle не является источником selection state. При повторном использовании ячейки предыдущие hover, cut, preview и error не переходят новому объекту.",
+   "basis": "E04–E06, E33, E36, W11–W12.",
+   "acceptance_procedure": "QA-08",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-081",
+   "section": "10. Таблица, дерево, колонки и галерея",
+   "requirement": "Таблица имеет устойчивую колонку имени и отдельные metadata columns, сортировку с видимым направлением, resize и список полей. Неизвестные значения — не нули и не пустые обещания.",
+   "basis": "E04, E18, E29, E33, E36, W08–W12; D — новые виды.",
+   "acceptance_procedure": "QA-09",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-082",
+   "section": "10. Таблица, дерево, колонки и галерея",
+   "requirement": "Resize/reorder колонок доступны без drag через меню/настройку. Нельзя сузить имя до исчезновения без пути восстановления. Горизонтальный scroll видим и достижим.",
+   "basis": "E04, E18, E29, E33, E36, W08–W12; D — новые виды.",
+   "acceptance_procedure": "QA-09",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-083",
+   "section": "10. Таблица, дерево, колонки и галерея",
+   "requirement": "Header, строки и focus совпадают по координатам при scroll/DPR. Sticky header не накрывает текущий keyboard target.",
+   "basis": "E04, E18, E29, E33, E36, W08–W12; D — новые виды.",
+   "acceptance_procedure": "QA-09",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-084",
+   "section": "10. Таблица, дерево, колонки и галерея",
+   "requirement": "Tree expander — самостоятельная цель, не open command. Loading children и inaccessible children имеют отдельную строку/индикатор без ложного пустого каталога.",
+   "basis": "E04, E18, E29, E33, E36, W08–W12; D — новые виды.",
+   "acceptance_procedure": "QA-09",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-085",
+   "section": "10. Таблица, дерево, колонки и галерея",
+   "requirement": "Tree сохраняет depth/indent guides без чрезмерной потери ширины. Collapse выделенного потомка переносит current к предку с явной политикой selection.",
+   "basis": "E04, E18, E29, E33, E36, W08–W12; D — новые виды.",
+   "acceptance_procedure": "QA-09",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-086",
+   "section": "10. Таблица, дерево, колонки и галерея",
+   "requirement": "В колонках active column визуально обозначена; множественное выделение не создаёт произвольную «следующую папку». Переход фокуса между колонками не исполняет open file.",
+   "basis": "E04, E18, E29, E33, E36, W08–W12; D — новые виды.",
+   "acceptance_procedure": "QA-09",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-087",
+   "section": "10. Таблица, дерево, колонки и галерея",
+   "requirement": "Колонки имеют независимую вертикальную прокрутку и общий горизонтальный viewport. Выбор последнего уровня прокручивает только необходимый минимум.",
+   "basis": "E04, E18, E29, E33, E36, W08–W12; D — новые виды.",
+   "acceptance_procedure": "QA-09",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-088",
+   "section": "10. Таблица, дерево, колонки и галерея",
+   "requirement": "Галерея использует contain по умолчанию, сохраняет связь large preview с текущим entry и лентой. Пока новый preview не готов, старое изображение не подписывается новым именем.",
+   "basis": "E04, E18, E29, E33, E36, W08–W12; D — новые виды.",
+   "acceptance_procedure": "QA-09",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-089",
+   "section": "10. Таблица, дерево, колонки и галерея",
+   "requirement": "Zoom/pan gallery не перехватывает файловый drag без явного режима; кнопки перехода, открытия и metadata доступны мышью и keyboard.",
+   "basis": "E04, E18, E29, E33, E36, W08–W12; D — новые виды.",
+   "acceptance_procedure": "QA-09",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-090",
+   "section": "10. Таблица, дерево, колонки и галерея",
+   "requirement": "Переключение любого вида сохраняет selection/anchor/filter и не меняет фактическое место. Для неподдерживаемого virtual view есть объяснение и понятный fallback.",
+   "basis": "E04, E18, E29, E33, E36, W08–W12; D — новые виды.",
+   "acceptance_procedure": "QA-09",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-091",
+   "section": "11. Выделение, фокус и маршрутизация ввода",
+   "requirement": "Хранить раздельно current entry, selected set, keyboard focus, hover target, drag source и preview target. GridView.currentIndex не заменяет всю модель выделения.",
+   "basis": "E06, E11, E14, E36, E41, W04–W06, W11, W13.",
+   "acceptance_procedure": "QA-10",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-092",
+   "section": "11. Выделение, фокус и маршрутизация ввода",
+   "requirement": "Shift range использует устойчивую опорную запись и определённый порядок; внешнее добавление файла не переназначает начало диапазона случайному row index.",
+   "basis": "E06, E11, E14, E36, E41, W04–W06, W11, W13.",
+   "acceptance_procedure": "QA-10",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-093",
+   "section": "11. Выделение, фокус и маршрутизация ввода",
+   "requirement": "Невыбранный объект под ПКМ становится контекстом; выбранный сохраняет группу. Открытое меню показывает количество/тип группы, когда команда массовая.",
+   "basis": "E06, E11, E14, E36, E41, W04–W06, W11, W13.",
+   "acceptance_procedure": "QA-10",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-094",
+   "section": "11. Выделение, фокус и маршрутизация ввода",
+   "requirement": "Press/release закрепляют semantic target. Перемещение layout или появление соседнего файла не приводит к исполнению release на другом entry.",
+   "basis": "E06, E11, E14, E36, E41, W04–W06, W11, W13.",
+   "acceptance_procedure": "QA-10",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-095",
+   "section": "11. Выделение, фокус и маршрутизация ввода",
+   "requirement": "Скрытая/закрывающаяся поверхность не перехватывает ввод после окончания своего интерактивного lifecycle. Opacity=0 отдельно не считается достаточным отключением.",
+   "basis": "E06, E11, E14, E36, E41, W04–W06, W11, W13.",
+   "acceptance_procedure": "QA-10",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-096",
+   "section": "11. Выделение, фокус и маршрутизация ввода",
+   "requirement": "Escape обрабатывается верхним transient/focused editor, не глобальной destructive командой. Закрытие popup не отменяет фоновое копирование.",
+   "basis": "E06, E11, E14, E36, E41, W04–W06, W11, W13.",
+   "acceptance_procedure": "QA-10",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-097",
+   "section": "11. Выделение, фокус и маршрутизация ввода",
+   "requirement": "Ctrl+Z/clipboard/стрелки в текстовом поле принадлежат редактированию текста. Файловые shortcuts не срабатывают во время IME composition и ввода пароля.",
+   "basis": "E06, E11, E14, E36, E41, W04–W06, W11, W13.",
+   "acceptance_procedure": "QA-10",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-098",
+   "section": "11. Выделение, фокус и маршрутизация ввода",
+   "requirement": "Focus после закрытия диалога возвращается инициатору; если он уничтожен — к определённому ближайшему контексту. Не перемещать focus в другую панель без причины.",
+   "basis": "E06, E11, E14, E36, E41, W04–W06, W11, W13.",
+   "acceptance_procedure": "QA-10",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-099",
+   "section": "11. Выделение, фокус и маршрутизация ввода",
+   "requirement": "Keyboard focus полностью виден, когда layout это позволяет; overlay и sticky chrome учитываются при reveal. Прокрутка для reveal минимальна и не меняет selection.",
+   "basis": "E06, E11, E14, E36, E41, W04–W06, W11, W13.",
+   "acceptance_procedure": "QA-10",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-100",
+   "section": "11. Выделение, фокус и маршрутизация ввода",
+   "requirement": "Полный сценарий мышью не требует Ctrl/Shift, double click неизвестного назначения или знания контекстного меню. Меню «Действия» и режим множественного выбора видимы.",
+   "basis": "E06, E11, E14, E36, E41, W04–W06, W11, W13.",
+   "acceptance_procedure": "QA-10",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-101",
+   "section": "12. Меню, tooltip и popup",
+   "requirement": "Существуют разные семантики: command menu, choice menu, tooltip, nonmodal inspector и modal dialog. Их close/focus/activation policies не смешиваются ради общего внешнего контейнера.",
+   "basis": "E13–E15, E22–E23, E42, W04–W05, W10.",
+   "acceptance_procedure": "QA-11",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-102",
+   "section": "12. Меню, tooltip и popup",
+   "requirement": "Открытие menu фиксирует command context по ID; live file updates могут сделать команду недоступной, но не изменить её предмет.",
+   "basis": "E13–E15, E22–E23, E42, W04–W05, W10.",
+   "acceptance_procedure": "QA-11",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-103",
+   "section": "12. Меню, tooltip и popup",
+   "requirement": "Меню позиционируется по anchor/cursor в доступной work area с flip/clamp и максимальной высотой. Содержимое прокручивается, pointer не попадает на невидимый пункт вне clip.",
+   "basis": "E13–E15, E22–E23, E42, W04–W05, W10.",
+   "acceptance_procedure": "QA-11",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-104",
+   "section": "12. Меню, tooltip и popup",
+   "requirement": "Клик снаружи закрывает popup по явной press/release policy. Событие, открывшее меню, не выбирает сразу пункт и не закрывает его в тот же gesture.",
+   "basis": "E13–E15, E22–E23, E42, W04–W05, W10.",
+   "acceptance_procedure": "QA-11",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-105",
+   "section": "12. Меню, tooltip и popup",
+   "requirement": "Вложенное подменю сохраняет маршрут pointer по коридору без мгновенного закрытия; стрелки/Escape управляют иерархией. Disabled и checked объявляются accessibility API.",
+   "basis": "E13–E15, E22–E23, E42, W04–W05, W10.",
+   "acceptance_procedure": "QA-11",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-106",
+   "section": "12. Меню, tooltip и popup",
+   "requirement": "Пункт destructive action отделён семантически, не только красным. Частые команды не скрыты в неограниченной глубине «Ещё». Есть поиск/каталог действий для сложных наборов.",
+   "basis": "E13–E15, E22–E23, E42, W04–W05, W10.",
+   "acceptance_procedure": "QA-11",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-107",
+   "section": "12. Меню, tooltip и popup",
+   "requirement": "Tooltip появляется при hover и keyboard focus с определённым delay, не перекрывает активный контрол, не получает focus и закрывается при input/context change. Tooltip не заменяет полный экран ошибки.",
+   "basis": "E13–E15, E22–E23, E42, W04–W05, W10.",
+   "acceptance_procedure": "QA-11",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-108",
+   "section": "12. Меню, tooltip и popup",
+   "requirement": "Длинные labels/hotkeys/context metadata имеют устойчивые колонки. Текст может переноситься; хоткей не вытесняет название действия за край popup.",
+   "basis": "E13–E15, E22–E23, E42, W04–W05, W10.",
+   "acceptance_procedure": "QA-11",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-109",
+   "section": "12. Меню, tooltip и popup",
+   "requirement": "Любая popup сохраняет font/scale/theme своего владельца, включая вынесенное окно. Переезд между мониторами не берёт scale первичного монитора.",
+   "basis": "E13–E15, E22–E23, E42, W04–W05, W10.",
+   "acceptance_procedure": "QA-11",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-110",
+   "section": "12. Меню, tooltip и popup",
+   "requirement": "Отключение effects удаляет тень/деформацию, сохраняя содержимое, правильный z-order и outside-click dismissal. Popup корректен и без blob bridge.",
+   "basis": "E13–E15, E22–E23, E42, W04–W05, W10.",
+   "acceptance_procedure": "QA-11",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-111",
+   "section": "13. Ввод, формы и inline rename",
+   "requirement": "Label поля остаётся доступным после ввода; floating label может менять положение, но не исчезает вместо обязательного описания. Placeholder не служит единственным accessible name.",
+   "basis": "E10–E12, E19–E21, E39, W13.",
+   "acceptance_procedure": "QA-12",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-112",
+   "section": "13. Ввод, формы и inline rename",
+   "requirement": "Каретка соответствует актуальному cursorRectangle сразу после клавиши/клика/IME. Декоративная интерполяция каретки допускается только если не создаёт визуального отставания от реальной точки вставки; по умолчанию для путей/rename выключена.",
+   "basis": "E10–E12, E19–E21, E39, W13.",
+   "acceptance_procedure": "QA-12",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-113",
+   "section": "13. Ввод, формы и inline rename",
+   "requirement": "Selection текста остаётся читаемым во всех темах; selection color alpha проверяется на итоговом фоне. Password reveal доступен явно и не меняет строку в обычный loggable label.",
+   "basis": "E10–E12, E19–E21, E39, W13.",
+   "acceptance_procedure": "QA-12",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-114",
+   "section": "13. Ввод, формы и inline rename",
+   "requirement": "Поддерживать IME/preedit, compose, clipboard и grapheme-aware movement штатным toolkit, не заменять редактирование своим посимвольным обработчиком.",
+   "basis": "E10–E12, E19–E21, E39, W13.",
+   "acceptance_procedure": "QA-12",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-115",
+   "section": "13. Ввод, формы и inline rename",
+   "requirement": "Inline rename закрепляет исходный entry. Watcher/sort не уничтожает поле и не переносит введённое имя другому объекту. Ошибка backend сохраняет текст и даёт повтор/отмену.",
+   "basis": "E10–E12, E19–E21, E39, W13.",
+   "acceptance_procedure": "QA-12",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-116",
+   "section": "13. Ввод, формы и inline rename",
+   "requirement": "При rename выделяется stem согласно политике имён; полное имя/расширение можно выбрать мышью. Нельзя скрыть изменяемое расширение вне поля без способа показать его.",
+   "basis": "E10–E12, E19–E21, E39, W13.",
+   "acceptance_procedure": "QA-12",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-117",
+   "section": "13. Ввод, формы и inline rename",
+   "requirement": "Ошибка имени объясняет причину и запрещённый фрагмент, а не только рисует красную рамку. Проверка завершается до запуска команды, но race ошибки backend обрабатываются отдельно.",
+   "basis": "E10–E12, E19–E21, E39, W13.",
+   "acceptance_procedure": "QA-12",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-118",
+   "section": "13. Ввод, формы и inline rename",
+   "requirement": "Tab order формы следует визуальному чтению. Кнопки подтверждения доступны при scroll и не накрываются виртуальной клавиатурой/IME candidate panel насколько toolkit предоставляет данные.",
+   "basis": "E10–E12, E19–E21, E39, W13.",
+   "acceptance_procedure": "QA-12",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-119",
+   "section": "13. Ввод, формы и inline rename",
+   "requirement": "Pending submit блокирует повторную мутацию, но сохраняет безопасную отмену и возможность прочесть значения. Нельзя стереть форму до подтверждения backend.",
+   "basis": "E10–E12, E19–E21, E39, W13.",
+   "acceptance_procedure": "QA-12",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-120",
+   "section": "13. Ввод, формы и inline rename",
+   "requirement": "Технические детали ошибки раскрываются отдельно и копируются с redaction. Текст message не выдаётся за перевод путём попытки переводить произвольный backend traceback целиком.",
+   "basis": "E10–E12, E19–E21, E39, W13.",
+   "acceptance_procedure": "QA-12",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-121",
+   "section": "14. Поиск, фильтры и состояния содержимого",
+   "requirement": "Scope поиска виден рядом с запросом; переход «Эта папка → Везде» явный. Индексированный и обходной режим не различаются только скрытой технической настройкой.",
+   "basis": "E12, E18, E21, E36; D — search contract ТЗ.",
+   "acceptance_procedure": "QA-13",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-122",
+   "section": "14. Поиск, фильтры и состояния содержимого",
+   "requirement": "Фильтры представлены chips/конструктором, удаляются отдельной командой и все вместе. Цвет chip не единственное обозначение включения.",
+   "basis": "E12, E18, E21, E36; D — search contract ТЗ.",
+   "acceptance_procedure": "QA-13",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-123",
+   "section": "14. Поиск, фильтры и состояния содержимого",
+   "requirement": "Частичные результаты, ещё выполняющийся поиск, отсутствие совпадений и ошибка доступа — четыре разных состояния. «Ничего не найдено» не появляется до окончания или без указания неполноты.",
+   "basis": "E12, E18, E21, E36; D — search contract ТЗ.",
+   "acceptance_procedure": "QA-13",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-124",
+   "section": "14. Поиск, фильтры и состояния содержимого",
+   "requirement": "Контекст результатов содержит исходный путь и признак virtual collection. Команды «Убрать из подборки» и «В корзину» визуально и текстово различаются.",
+   "basis": "E12, E18, E21, E36; D — search contract ТЗ.",
+   "acceptance_procedure": "QA-13",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-125",
+   "section": "14. Поиск, фильтры и состояния содержимого",
+   "requirement": "Empty folder сообщает, что папка пуста; empty filter предлагает сбросить фильтр; disconnected place предлагает подключиться. Универсальный улыбающийся empty state не заменяет ошибку.",
+   "basis": "E12, E18, E21, E36; D — search contract ТЗ.",
+   "acceptance_procedure": "QA-13",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-126",
+   "section": "14. Поиск, фильтры и состояния содержимого",
+   "requirement": "Состояние начальной загрузки не рисует фиктивные имена файлов. Skeleton не запускает бесконечную shimmer-анимацию и отключается reduced motion.",
+   "basis": "E12, E18, E21, E36; D — search contract ТЗ.",
+   "acceptance_procedure": "QA-13",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-127",
+   "section": "14. Поиск, фильтры и состояния содержимого",
+   "requirement": "Refresh с уже показанными файлами сохраняет контент и помечает актуальность; не заменяет всё полотно spinner на каждый watcher burst.",
+   "basis": "E12, E18, E21, E36; D — search contract ТЗ.",
+   "acceptance_procedure": "QA-13",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-128",
+   "section": "14. Поиск, фильтры и состояния содержимого",
+   "requirement": "Ошибка отдельной записи/thumbnail локализована; частичная ошибка каталога показывает неполноту и retry. Ошибка права доступа не сопровождается призывом всегда запустить GUI root.",
+   "basis": "E12, E18, E21, E36; D — search contract ТЗ.",
+   "acceptance_procedure": "QA-13",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-129",
+   "section": "14. Поиск, фильтры и состояния содержимого",
+   "requirement": "Search reveal настройки/объекта раскрывает нужный контекст и кратко отмечает цель; это не file selection и не keyboard focus без явного перехода.",
+   "basis": "E12, E18, E21, E36; D — search contract ТЗ.",
+   "acceptance_procedure": "QA-13",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-130",
+   "section": "14. Поиск, фильтры и состояния содержимого",
+   "requirement": "Сохранённый запрос допускает просмотр и изменение условий мышью. Некорректный advanced expression подсвечивается и объясняется, не превращаясь в нулевой результат.",
+   "basis": "E12, E18, E21, E36; D — search contract ТЗ.",
+   "acceptance_procedure": "QA-13",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-131",
+   "section": "15. Инспектор, миниатюры и быстрый просмотр",
+   "requirement": "Инспектор показывает один объект, группу или пустое состояние с явным заголовком. Mixed metadata не превращается в значение первого выбранного файла.",
+   "basis": "E04, E20, E32–E33, W09, W12.",
+   "acceptance_procedure": "QA-14",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-132",
+   "section": "15. Инспектор, миниатюры и быстрый просмотр",
+   "requirement": "При смене selection немедленно меняется identity/context; старый preview остаётся только как явно обозначенный прежний либо заменяется placeholder. Старый кадр не присваивается новому имени.",
+   "basis": "E04, E20, E32–E33, W09, W12.",
+   "acceptance_procedure": "QA-14",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-133",
+   "section": "15. Инспектор, миниатюры и быстрый просмотр",
+   "requirement": "Late thumbnail/metadata сверяется по generation и target ID. Рециклинг delegate и быстрая навигация не показывают содержимое соседнего файла.",
+   "basis": "E04, E20, E32–E33, W09, W12.",
+   "acceptance_procedure": "QA-14",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-134",
+   "section": "15. Инспектор, миниатюры и быстрый просмотр",
+   "requirement": "PreserveAspectFit/contain — default для большого preview. Crop, zoom-to-fill и EXIF orientation отдельны; metadata обновляется согласованно с преобразованием.",
+   "basis": "E04, E20, E32–E33, W09, W12.",
+   "acceptance_procedure": "QA-14",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-135",
+   "section": "15. Инспектор, миниатюры и быстрый просмотр",
+   "requirement": "Preview имеет состояния unsupported, loading, ready, failed, timeout, offline и limit exceeded. Полезный fallback — тип/размер/«Открыть», не пустая тёмная карточка.",
+   "basis": "E04, E20, E32–E33, W09, W12.",
+   "acceptance_procedure": "QA-14",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-136",
+   "section": "15. Инспектор, миниатюры и быстрый просмотр",
+   "requirement": "Audio/video не autoplay; видимы play/pause, timeline, volume и stop/close. При скрытии по политике прекращается decode и playback; политика объявлена.",
+   "basis": "E04, E20, E32–E33, W09, W12.",
+   "acceptance_procedure": "QA-14",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-137",
+   "section": "15. Инспектор, миниатюры и быстрый просмотр",
+   "requirement": "Zoom/pan сбрасывается или восстанавливается по документированной политике при переходе между файлами; пользователь не получает невидимую картинку из-за pan предыдущего файла.",
+   "basis": "E04, E20, E32–E33, W09, W12.",
+   "acceptance_procedure": "QA-14",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-138",
+   "section": "15. Инспектор, миниатюры и быстрый просмотр",
+   "requirement": "Properties раскрывает полные имена/пути/контрольные суммы и позволяет копировать значения. Длинное значение переносится либо прокручивается в отдельной области без ухода кнопок.",
+   "basis": "E04, E20, E32–E33, W09, W12.",
+   "acceptance_procedure": "QA-14",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-139",
+   "section": "15. Инспектор, миниатюры и быстрый просмотр",
+   "requirement": "Рекурсивный расчёт размеров/metadata имеет явный старт/отмену и intermediate state. Дефолтное выделение не запускает тяжёлый обход и не меняет layout каждую найденную папку.",
+   "basis": "E04, E20, E32–E33, W09, W12.",
+   "acceptance_procedure": "QA-14",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-140",
+   "section": "15. Инспектор, миниатюры и быстрый просмотр",
+   "requirement": "Preview worker failure не закрывает окно и не стирает selection. Повторная попытка адресована конкретному файлу; автоматический crash-loop ограничен.",
+   "basis": "E04, E20, E32–E33, W09, W12.",
+   "acceptance_procedure": "QA-14",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-141",
+   "section": "16. Операции, конфликты и диалоги",
+   "requirement": "Toolbar jobs badge показывает активное количество/ошибку, а раскрытый список — реальные фазы и результаты. Счётчик не мерцает при каждом progress callback.",
+   "basis": "E19–E23, E29; D — state machine операций ТЗ.",
+   "acceptance_procedure": "QA-15",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-142",
+   "section": "16. Операции, конфликты и диалоги",
+   "requirement": "Progress различает preparing, transfer, finalizing, waiting и finished; unknown total не рисуется как ноль выполненной работы или 100%.",
+   "basis": "E19–E23, E29; D — state machine операций ТЗ.",
+   "acceptance_procedure": "QA-15",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-143",
+   "section": "16. Операции, конфликты и диалоги",
+   "requirement": "В каждой job card читаемы источник, назначение, текущий объект и действие. Кнопка отмены не исчезает из-за длинного имени; paused и pausing различаются.",
+   "basis": "E19–E23, E29; D — state machine операций ТЗ.",
+   "acceptance_procedure": "QA-15",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-144",
+   "section": "16. Операции, конфликты и диалоги",
+   "requirement": "Ошибка и частичный успех остаются доступными после завершения. Toast не является единственным хранилищем отчёта; есть «Показать результат/ошибки».",
+   "basis": "E19–E23, E29; D — state machine операций ТЗ.",
+   "acceptance_procedure": "QA-15",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-145",
+   "section": "16. Операции, конфликты и диалоги",
+   "requirement": "Conflict dialog имеет явные колонки «Источник» и «Уже существует», размер/время/тип и одинаковый масштаб preview. Не менять их местами при RTL без сохранения смысла.",
+   "basis": "E19–E23, E29; D — state machine операций ТЗ.",
+   "acceptance_procedure": "QA-15",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-146",
+   "section": "16. Операции, конфликты и диалоги",
+   "requirement": "«Заменить», «Пропустить», «Сохранить оба», «Другое имя» — разные действия. «Для остальных» указывает область/тип конфликтов и не включается скрыто.",
+   "basis": "E19–E23, E29; D — state machine операций ТЗ.",
+   "acceptance_procedure": "QA-15",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-147",
+   "section": "16. Операции, конфликты и диалоги",
+   "requirement": "На узком окне сравнение становится вертикальным с сохранением подписей; primary/destructive кнопки не выходят за viewport. Полный путь раскрывается по запросу.",
+   "basis": "E19–E23, E29; D — state machine операций ТЗ.",
+   "acceptance_procedure": "QA-15",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-148",
+   "section": "16. Операции, конфликты и диалоги",
+   "requirement": "Batch rename показывает old→new по каждой записи, визуально выделяет изменяемую часть и конфликты. Виртуализация не ограничивает валидацию только видимыми строками.",
+   "basis": "E19–E23, E29; D — state machine операций ТЗ.",
+   "acceptance_procedure": "QA-15",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-149",
+   "section": "16. Операции, конфликты и диалоги",
+   "requirement": "Подтверждение permanent delete не имеет случайно активного destructive default по Enter после появления. Focus и безопасное действие определены; пользователь явно выбирает разрушительную команду.",
+   "basis": "E19–E23, E29; D — state machine операций ТЗ.",
+   "acceptance_procedure": "QA-15",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-150",
+   "section": "16. Операции, конфликты и диалоги",
+   "requirement": "Модальный диалог имеет заголовок, явный cancel, разумный initial focus, focus containment и возврат. Outside click в форме с изменениями не стирает их без согласованной политики.",
+   "basis": "E19–E23, E29; D — state machine операций ТЗ.",
+   "acceptance_procedure": "QA-15",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-151",
+   "section": "17. Настройки и соединённые поверхности",
+   "requirement": "Settings организованы по задачам, с понятными группами, breadcrumbs и локальным поиском. Одна настройка имеет один owner и одинаковый state в quick control и detail page.",
+   "basis": "E16–E22; D — settings ТЗ.",
+   "acceptance_procedure": "QA-16",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-152",
+   "section": "17. Настройки и соединённые поверхности",
+   "requirement": "Соединённые строки используют outer radius для первой/последней и малый inner radius; при фильтрации крайние строки пересчитываются по видимому набору.",
+   "basis": "E16–E22; D — settings ТЗ.",
+   "acceptance_procedure": "QA-16",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-153",
+   "section": "17. Настройки и соединённые поверхности",
+   "requirement": "Разделяемые поверхности сохраняют щель/контур и не создают оптического провала при раскрытии. High contrast добавляет читаемый outline.",
+   "basis": "E16–E22; D — settings ТЗ.",
+   "acceptance_procedure": "QA-16",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-154",
+   "section": "17. Настройки и соединённые поверхности",
+   "requirement": "Строка настройки переходит в вертикальную компоновку по доступной ширине и метрикам текста. Порог 440×scale из SelectRow — локальный референс, не универсальное правило каждого поля.",
+   "basis": "E16–E22; D — settings ТЗ.",
+   "acceptance_procedure": "QA-16",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-155",
+   "section": "17. Настройки и соединённые поверхности",
+   "requirement": "Сворачивание секции анимирует реальную высоту, не произведение меняющейся natural height на reveal. Во время обновления содержимого цель корректно пересчитывается.",
+   "basis": "E16–E22; D — settings ТЗ.",
+   "acceptance_procedure": "QA-16",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-156",
+   "section": "17. Настройки и соединённые поверхности",
+   "requirement": "Прокрутка при раскрытии сохраняет пользовательский anchor. Вложенная секция не учитывается дважды в суммарной компенсации layout.",
+   "basis": "E16–E22; D — settings ТЗ.",
+   "acceptance_procedure": "QA-16",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-157",
+   "section": "17. Настройки и соединённые поверхности",
+   "requirement": "Скрытое тело секции не принимает Tab/pointer. Если focus внутри закрываемой секции, он переходит заголовку до отключения descendants.",
+   "basis": "E16–E22; D — settings ТЗ.",
+   "acceptance_procedure": "QA-16",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-158",
+   "section": "17. Настройки и соединённые поверхности",
+   "requirement": "Ошибка применения настройки остаётся рядом с контролом и в accessible message. Статус «сохранено, применится позже» отличается от «применено».",
+   "basis": "E16–E22; D — settings ТЗ.",
+   "acceptance_procedure": "QA-16",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-159",
+   "section": "17. Настройки и соединённые поверхности",
+   "requirement": "Reset имеет scope и не возвращает отменённое значение поздним debounce callback. Изменённые shortcuts имеют конфликтный отчёт и индивидуальный сброс.",
+   "basis": "E16–E22; D — settings ТЗ.",
+   "acceptance_procedure": "QA-16",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-160",
+   "section": "17. Настройки и соединённые поверхности",
+   "requirement": "Приложение не требует перенастроить всю тему HICS ради своего окна. Переносимый theme adapter имеет defaults вне оболочки и версионированный контракт.",
+   "basis": "E16–E22; D — settings ТЗ.",
+   "acceptance_procedure": "QA-16",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-161",
+   "section": "18. Drag-and-drop: изображение действия",
+   "requirement": "Drag ghost показывает один/несколько объектов и количество; исходный набор фиксирован, изменение selection снаружи не меняет transfer.",
+   "basis": "E06, E41, W06; D — DnD ТЗ.",
+   "acceptance_procedure": "QA-17",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-162",
+   "section": "18. Drag-and-drop: изображение действия",
+   "requirement": "Target имеет ясную boundary и подпись copy/move/link/unsupported. Иконка курсора не единственный способ понять будущую операцию.",
+   "basis": "E06, E41, W06; D — DnD ТЗ.",
+   "acceptance_procedure": "QA-17",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-163",
+   "section": "18. Drag-and-drop: изображение действия",
+   "requirement": "При drop в файловое место доступен выбор действия согласно ТЗ без keyboard modifier. Вариант по умолчанию не скрывает риск source deletion.",
+   "basis": "E06, E41, W06; D — DnD ТЗ.",
+   "acceptance_procedure": "QA-17",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-164",
+   "section": "18. Drag-and-drop: изображение действия",
+   "requirement": "Hover раскрытие папки при drag имеет ограниченный delay и отменяется при уходе; временная навигация откатывается при cancel согласно принятой политике.",
+   "basis": "E06, E41, W06; D — DnD ТЗ.",
+   "acceptance_procedure": "QA-17",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-165",
+   "section": "18. Drag-and-drop: изображение действия",
+   "requirement": "Edge autoscroll имеет зону, предел скорости и остановку при выходе/cancel. На scrollbar/toolbar не начинается файловая операция из-за совпавшего pointer.",
+   "basis": "E06, E41, W06; D — DnD ТЗ.",
+   "acceptance_procedure": "QA-17",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-166",
+   "section": "18. Drag-and-drop: изображение действия",
+   "requirement": "Во время drag preview image не запускает тяжёлый decode по каждому movement. Ghost не масштабирует реальный layout ряда.",
+   "basis": "E06, E41, W06; D — DnD ТЗ.",
+   "acceptance_procedure": "QA-17",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-167",
+   "section": "18. Drag-and-drop: изображение действия",
+   "requirement": "Drop highlight исчезает после commit/cancel/error, в том числе при уничтожении окна назначения. Невидимый overlay не блокирует последующую работу.",
+   "basis": "E06, E41, W06; D — DnD ТЗ.",
+   "acceptance_procedure": "QA-17",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-168",
+   "section": "18. Drag-and-drop: изображение действия",
+   "requirement": "Каждому drag-сценарию есть click-only альтернатива: перенос, reorder вкладок/закладок/колонок, resize pane и добавление в подборку. Keyboard alternative — отдельное требование.",
+   "basis": "E06, E41, W06; D — DnD ТЗ.",
+   "acceptance_procedure": "QA-17",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-169",
+   "section": "18. Drag-and-drop: изображение действия",
+   "requirement": "Путь через вкладку/sidebar сохраняет текущую задачу и показывает target; нельзя принять drop на вкладку, которая уже закрыта или сменила location.",
+   "basis": "E06, E41, W06; D — DnD ТЗ.",
+   "acceptance_procedure": "QA-17",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-170",
+   "section": "18. Drag-and-drop: изображение действия",
+   "requirement": "Feedback фактического завершения отделён от принятия drop. Не проигрывать успешное «поглощение» до подтверждённой фазы backend; failure возвращает понятный статус.",
+   "basis": "E06, E41, W06; D — DnD ТЗ.",
+   "acceptance_procedure": "QA-17",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-171",
+   "section": "19. Motion grammar и временной контракт",
+   "requirement": "У каждой анимации есть semantic purpose, property set, trigger, initial/final state, interrupt policy, reduced-motion variant и остановка без потребителя. Не добавлять animation только ради живости.",
+   "basis": "E01, E06–E07, E17–E18, E22–E28, E41–E45, W07, W09.",
+   "acceptance_procedure": "QA-18",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-172",
+   "section": "19. Motion grammar и временной контракт",
+   "requirement": "Логический результат selection/press/navigation не ждёт duration декоративного эффекта. Ввод принимается с первого допустимого кадра, без таймера «чтобы красиво закончить».",
+   "basis": "E01, E06–E07, E17–E18, E22–E28, E41–E45, W07, W09.",
+   "acceptance_procedure": "QA-18",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-173",
+   "section": "19. Motion grammar и временной контракт",
+   "requirement": "Spatial curves применяются к позиции/размеру/форме, effects curves — цвету/opacity. Значения bounded properties clamp, overshoot не создаёт отрицательные размеры и alpha.",
+   "basis": "E01, E06–E07, E17–E18, E22–E28, E41–E45, W07, W09.",
+   "acceptance_procedure": "QA-18",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-174",
+   "section": "19. Motion grammar и временной контракт",
+   "requirement": "При смене цели transition продолжается от текущего видимого значения, не прыгает в старт и не ставит старые команды в очередь. Последний запрос определяет конечное состояние.",
+   "basis": "E01, E06–E07, E17–E18, E22–E28, E41–E45, W07, W09.",
+   "acceptance_procedure": "QA-18",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-175",
+   "section": "19. Motion grammar и временной контракт",
+   "requirement": "Прерывание open→close→open проверяется при 0/25/50/75/100% прогресса. Semantic state/focus/lifecycle не определяется одним running animation.",
+   "basis": "E01, E06–E07, E17–E18, E22–E28, E41–E45, W07, W09.",
+   "acceptance_procedure": "QA-18",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-176",
+   "section": "19. Motion grammar и временной контракт",
+   "requirement": "Morphing popup не меняет hit target текущего press. При reparent сохраняются scene position, scale, z-order и identity содержимого; focus не уходит в закрытую исходную кнопку.",
+   "basis": "E01, E06–E07, E17–E18, E22–E28, E41–E45, W07, W09.",
+   "acceptance_procedure": "QA-18",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-177",
+   "section": "19. Motion grammar и временной контракт",
+   "requirement": "Пружина использует время кадра, имеет settle threshold и прекращает frame requests. Пауза/долгий кадр не запускают неконтролируемое накопление энергии или взрыв scale.",
+   "basis": "E01, E06–E07, E17–E18, E22–E28, E41–E45, W07, W09.",
+   "acceptance_procedure": "QA-18",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-178",
+   "section": "19. Motion grammar и временной контракт",
+   "requirement": "В файловом списке нет общего каскада entrance на весь каталог. Анимируется только ограниченный видимый набор и только там, где не страдают позиционная память и скорость работы.",
+   "basis": "E01, E06–E07, E17–E18, E22–E28, E41–E45, W07, W09.",
+   "acceptance_procedure": "QA-18",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-179",
+   "section": "19. Motion grammar и временной контракт",
+   "requirement": "Сортировка/пакетное обновление не перемещает target во время press. При необходимости reflow задерживается для gesture либо команда держит semantic target.",
+   "basis": "E01, E06–E07, E17–E18, E22–E28, E41–E45, W07, W09.",
+   "acceptance_procedure": "QA-18",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-180",
+   "section": "19. Motion grammar и временной контракт",
+   "requirement": "Иконки и текст остаются чёткими на конечном состоянии. Transform animation не запускает повторный decode/sourceSize каждый кадр и не сохраняет случайную дробную позицию текста после settle.",
+   "basis": "E01, E06–E07, E17–E18, E22–E28, E41–E45, W07, W09.",
+   "acceptance_procedure": "QA-18",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-181",
+   "section": "20. Reduced motion, эффекты и нагрузка",
+   "requirement": "При включении reduced motion во время transition система немедленно переходит в согласованное конечное состояние без незавершённой геометрии, pending script actions и утраченного focus.",
+   "basis": "E15, E24–E31, E39, E41, W07, W09.",
+   "acceptance_procedure": "QA-19",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-182",
+   "section": "20. Reduced motion, эффекты и нагрузка",
+   "requirement": "Reduced motion охватывает AnchorAnimation, Number/ColorAnimation, spring, list displacement, cursor motion, shader deformation, ripple и looping indicators. Наличие guard в Anim.qml не считается покрытием остальных путей.",
+   "basis": "E15, E24–E31, E39, E41, W07, W09.",
+   "acceptance_procedure": "QA-19",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-183",
+   "section": "20. Reduced motion, эффекты и нагрузка",
+   "requirement": "Необязательная инерция/overscroll/rebound может быть выключена независимо от полезной прокрутки. Настройка не отключает scroll/drag и не меняет sensitivity под видом оптимизации.",
+   "basis": "E15, E24–E31, E39, E41, W07, W09.",
+   "acceptance_procedure": "QA-19",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-184",
+   "section": "20. Reduced motion, эффекты и нагрузка",
+   "requirement": "В high contrast/reduced effects доступны простые поверхности без blur/shadow/deformation. Контролы и топология навигации сохраняются.",
+   "basis": "E15, E24–E31, E39, E41, W07, W09.",
+   "acceptance_procedure": "QA-19",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-185",
+   "section": "20. Reduced motion, эффекты и нагрузка",
+   "requirement": "После скрытия/минимизации/потери потребителя декоративные frame drivers останавливаются. Background job progress не требует рисовать невидимое окно 60 раз в секунду.",
+   "basis": "E15, E24–E31, E39, E41, W07, W09.",
+   "acceptance_procedure": "QA-19",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-186",
+   "section": "20. Reduced motion, эффекты и нагрузка",
+   "requirement": "Один SDF group имеет проверенный geometry/uniform budget; превышение не приводит к отсутствующим формам. Файловые строки не добавляются безлимитно в одну BlobGroup.",
+   "basis": "E15, E24–E31, E39, E41, W07, W09.",
+   "acceptance_procedure": "QA-19",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-187",
+   "section": "20. Reduced motion, эффекты и нагрузка",
+   "requirement": "Blob bridge визуально связан с реальными формами; input region определяется интерактивным содержимым и согласованной политикой, не bounding box всего размывания.",
+   "basis": "E15, E24–E31, E39, E41, W07, W09.",
+   "acceptance_procedure": "QA-19",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-188",
+   "section": "20. Reduced motion, эффекты и нагрузка",
+   "requirement": "Без GPU effects интерфейс имеет функциональный fallback. Снижение разрешения/FP16/caching допускается только после проверки цвета/качества, не как скрытая деградация.",
+   "basis": "E15, E24–E31, E39, E41, W07, W09.",
+   "acceptance_procedure": "QA-19",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-189",
+   "section": "20. Reduced motion, эффекты и нагрузка",
+   "requirement": "UI не понижает refresh rate дисплея ради попадания в budget и не создаёт постоянный render loop ради «плавности». Профилирование отделяет idle, input, media и jobs.",
+   "basis": "E15, E24–E31, E39, E41, W07, W09.",
+   "acceptance_procedure": "QA-19",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-190",
+   "section": "20. Reduced motion, эффекты и нагрузка",
+   "requirement": "Результаты производительности привязаны к hardware, DPR, версии Qt, renderer, dataset и профилю. Число из чужого benchmark не становится свойством дизайна приложения.",
+   "basis": "E15, E24–E31, E39, E41, W07, W09.",
+   "acceptance_procedure": "QA-19",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-191",
+   "section": "21. Прокрутка и устойчивость layout",
+   "requirement": "Scroll position задаётся одной системой координат с учётом content height, viewport, margins и normalized bar size. Wheel/drag/keyboard не используют несовместимые диапазоны.",
+   "basis": "E17–E18, E29–E31, W04, W08–W09.",
+   "acceptance_procedure": "QA-20",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-192",
+   "section": "21. Прокрутка и устойчивость layout",
+   "requirement": "Thumb имеет удобную зону ввода независимо от узкой визуальной полосы. Появление scrollbar не меняет ширину всего списка каждую секунду.",
+   "basis": "E17–E18, E29–E31, W04, W08–W09.",
+   "acceptance_procedure": "QA-20",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-193",
+   "section": "21. Прокрутка и устойчивость layout",
+   "requirement": "Scrollbar не исчезает во время press/drag/keyboard focus. Уход pointer запускает hide только после освобождения взаимодействия.",
+   "basis": "E17–E18, E29–E31, W04, W08–W09.",
+   "acceptance_procedure": "QA-20",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-194",
+   "section": "21. Прокрутка и устойчивость layout",
+   "requirement": "У wheel/trackpad поддерживаются pixel и angle deltas, горизонтальный scroll, native direction и cancel momentum при явной новой команде.",
+   "basis": "E17–E18, E29–E31, W04, W08–W09.",
+   "acceptance_procedure": "QA-20",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-195",
+   "section": "21. Прокрутка и устойчивость layout",
+   "requirement": "Не переносить fake-flick workaround StyledFlickable автоматически. Его необходимость и влияние на edges/input доказываются на целевой Qt; без доказательства использовать штатное поведение.",
+   "basis": "E17–E18, E29–E31, W04, W08–W09.",
+   "acceptance_procedure": "QA-20",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-196",
+   "section": "21. Прокрутка и устойчивость layout",
+   "requirement": "Fade края не скрывает имя текущего файла, focus и доступные действия. В подробной таблице/контрастном режиме предпочесть чёткий viewport без opacity mask.",
+   "basis": "E17–E18, E29–E31, W04, W08–W09.",
+   "acceptance_procedure": "QA-20",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-197",
+   "section": "21. Прокрутка и устойчивость layout",
+   "requirement": "При batch update не clamp scroll по промежуточной пустой модели. Применяется anchor/reconciliation, а не задержка на произвольное количество ms как основная гарантия.",
+   "basis": "E17–E18, E29–E31, W04, W08–W09.",
+   "acceptance_procedure": "QA-20",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-198",
+   "section": "21. Прокрутка и устойчивость layout",
+   "requirement": "Пользовательское скроллирование имеет приоритет над автоматическим reveal; приход late metadata не возвращает viewport на старую позицию.",
+   "basis": "E17–E18, E29–E31, W04, W08–W09.",
+   "acceptance_procedure": "QA-20",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-199",
+   "section": "21. Прокрутка и устойчивость layout",
+   "requirement": "Вложенные scroll areas передают wheel родителю только по определённой edge policy. Popup не прокручивает лежащие под ним файлы.",
+   "basis": "E17–E18, E29–E31, W04, W08–W09.",
+   "acceptance_procedure": "QA-20",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-200",
+   "section": "21. Прокрутка и устойчивость layout",
+   "requirement": "Размеры виртуализированного списка не получают постоянный full scan измерения всех имён. Column auto-fit имеет бюджет/явную команду и не повторяется на каждый callback.",
+   "basis": "E17–E18, E29–E31, W04, W08–W09.",
+   "acceptance_procedure": "QA-20",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-201",
+   "section": "22. Адаптация, локали и доступность",
+   "requirement": "100/125/150/175/200% DPR проверяются отдельно от UI scale и text scale. Перенос между экранами не накапливает размер шрифта и не оставляет старые hit rects.",
+   "basis": "E18–E20, E34, E37–E40, W01–W08, W13.",
+   "acceptance_procedure": "QA-21",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-202",
+   "section": "22. Адаптация, локали и доступность",
+   "requirement": "При text 200% весь контент доступен, диалоги прокручиваются, действия остаются достижимы. Не уменьшать шрифт автоматически, чтобы скрыть overflow.",
+   "basis": "E18–E20, E34, E37–E40, W01–W08, W13.",
+   "acceptance_procedure": "QA-21",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-203",
+   "section": "22. Адаптация, локали и доступность",
+   "requirement": "RTL отражает chrome/порядок чтения по toolkit, но файловые пути, имена и направление конкретных операций сохраняют корректную семантику. Source/destination всегда подписаны.",
+   "basis": "E18–E20, E34, E37–E40, W01–W08, W13.",
+   "acceptance_procedure": "QA-21",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-204",
+   "section": "22. Адаптация, локали и доступность",
+   "requirement": "Псевдолокаль с удлинением на 40–60% проверяет кнопки, меню, tags, breadcrumbs и ошибки; это стресс-профиль, не универсальная оценка длины переводов.",
+   "basis": "E18–E20, E34, E37–E40, W01–W08, W13.",
+   "acceptance_procedure": "QA-21",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-205",
+   "section": "22. Адаптация, локали и доступность",
+   "requirement": "Screen reader получает роли списка/таблицы/дерева, текущую строку, selected count, expanded/mixed/disabled и заголовки колонок. Виртуализация не делает конец списка недоступным.",
+   "basis": "E18–E20, E34, E37–E40, W01–W08, W13.",
+   "acceptance_procedure": "QA-21",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-206",
+   "section": "22. Адаптация, локали и доступность",
+   "requirement": "Announcements поиска/jobs объединяются и не читают каждый процент/найденный файл. Ошибки объявляются без утечки паролей и с возможностью вернуться к деталям.",
+   "basis": "E18–E20, E34, E37–E40, W01–W08, W13.",
+   "acceptance_procedure": "QA-21",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-207",
+   "section": "22. Адаптация, локали и доступность",
+   "requirement": "Focus order следует задачам; быстрый переход между toolbar/sidebar/pane/inspector доступен. Trap внутри модального окна корректен и снимается при закрытии/ошибке.",
+   "basis": "E18–E20, E34, E37–E40, W01–W08, W13.",
+   "acceptance_procedure": "QA-21",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-208",
+   "section": "22. Адаптация, локали и доступность",
+   "requirement": "Все функции работают keyboard-only и pointer-only без drag/modifiers, включая dialogs/conflicts/settings и выбор несмежных объектов. Это два отдельных прогона.",
+   "basis": "E18–E20, E34, E37–E40, W01–W08, W13.",
+   "acceptance_procedure": "QA-21",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-209",
+   "section": "22. Адаптация, локали и доступность",
+   "requirement": "Формы поддерживают русский/английский, несколько раскладок и IME с первого запуска; смена раскладки не меняет назначение уже удержанного shortcut.",
+   "basis": "E18–E20, E34, E37–E40, W01–W08, W13.",
+   "acceptance_procedure": "QA-21",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-210",
+   "section": "22. Адаптация, локали и доступность",
+   "requirement": "Accessibility preferences сохраняются при theme/profile change; пользовательский reduced motion/high contrast не сбрасывается запуском вне HICS или восстановлением сеанса.",
+   "basis": "E18–E20, E34, E37–E40, W01–W08, W13.",
+   "acceptance_procedure": "QA-21",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-211",
+   "section": "23. Артефакты дизайна и критерии завершения",
+   "requirement": "Каждый заявленный экран имеет normal/loading/empty/error/partial/offline состояния по применимости; макет счастливого пути не считается полным дизайном.",
+   "basis": "D — требования процесса, W09.",
+   "acceptance_procedure": "QA-22",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-212",
+   "section": "23. Артефакты дизайна и критерии завершения",
+   "requirement": "Для каждого reusable control есть anatomy, размеры, состояния, keyboard/pointer contract, accessibility contract, token roles и ограничения.",
+   "basis": "D — требования процесса, W09.",
+   "acceptance_procedure": "QA-22",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-213",
+   "section": "23. Артефакты дизайна и критерии завершения",
+   "requirement": "Макеты и runtime snapshots подписаны типом доказательства. Статический/синтетический прототип не выдаётся за работающую оболочку или проверенный input.",
+   "basis": "D — требования процесса, W09.",
+   "acceptance_procedure": "QA-22",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-214",
+   "section": "23. Артефакты дизайна и критерии завершения",
+   "requirement": "Visual regression хранит semantic assertions отдельно от pixel diff. Изменение rasterizer/AA не скрывает сломанные hit targets и focus через широкое обновление baseline.",
+   "basis": "D — требования процесса, W09.",
+   "acceptance_procedure": "QA-22",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-215",
+   "section": "23. Артефакты дизайна и критерии завершения",
+   "requirement": "Любой exception по geometry/motion/a11y содержит конкретную причину, scope, owner и test; «не успели» не становится молчаливым новым стандартом.",
+   "basis": "D — требования процесса, W09.",
+   "acceptance_procedure": "QA-22",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-216",
+   "section": "23. Артефакты дизайна и критерии завершения",
+   "requirement": "Приёмка предоставляет реальные screenshots, input traces, accessibility notes и профиль frames/resources по матрице. Статусы PASS/FAIL/NOT RUN/BLOCKED не подменяют друг друга.",
+   "basis": "D — требования процесса, W09.",
+   "acceptance_procedure": "QA-22",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-217",
+   "section": "23. Артефакты дизайна и критерии завершения",
+   "requirement": "Token change сопровождается проверкой всех затронутых surfaces, а не одной toolbar button. Тема и тестовые fixtures имеют версию.",
+   "basis": "D — требования процесса, W09.",
+   "acceptance_procedure": "QA-22",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-218",
+   "section": "23. Артефакты дизайна и критерии завершения",
+   "requirement": "Слияние большого ТЗ сохраняет traceability ID и основания. Повторяющийся текст можно объединять, несовместимые требования требуют решения, а не механического удаления.",
+   "basis": "D — требования процесса, W09.",
+   "acceptance_procedure": "QA-22",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-219",
+   "section": "23. Артефакты дизайна и критерии завершения",
+   "requirement": "Финальная дизайн-спецификация имеет утверждённые макеты критических экранов и interaction review. Чтение исходников без визуального стенда не закрывает эту часть acceptance.",
+   "basis": "D — требования процесса, W09.",
+   "acceptance_procedure": "QA-22",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  },
+  {
+   "id": "VIS-220",
+   "section": "23. Артефакты дизайна и критерии завершения",
+   "requirement": "Выпуск блокируется потерей контекста destructive actions, недостижимым подтверждением/отменой, невидимым focus, неверным preview identity и перехватом ввода скрытым overlay. Косметическое соответствие палитре не снимает эти блокеры.",
+   "basis": "D — требования процесса, W09.",
+   "acceptance_procedure": "QA-22",
+   "runtime_status": "NOT RUN",
+   "document": "DESIGN_REQUIREMENTS.md"
+  }
+ ]
 }

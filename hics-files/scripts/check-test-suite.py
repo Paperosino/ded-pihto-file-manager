@@ -148,6 +148,24 @@ def check_assertion_messages() -> list[str]:
     return problems
 
 
+def check_contrast() -> list[str]:
+    """QA-03: the palette pairs the design requirements name meet their thresholds.
+
+    VIS-025 asks 3:1 for outlines and focus rings, VIS-026 4.5:1 for text. The
+    check reads the real Theme.qml, so it follows the product.
+    """
+    result = subprocess.run(
+        ["python3", str(ROOT / "scripts" / "check-contrast.py")],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+    if result.returncode == 0:
+        return []
+    return [line.strip() for line in result.stdout.splitlines() if "FAIL" in line]
+
+
 def check_meta_types() -> list[str]:
     """REQ-META-031: the metadata types must not own a handle, a path or a `Metadata`.
 
@@ -386,6 +404,7 @@ def main() -> int:
         ("REQ-TEST-007 generated fixtures", check_fixtures_generated),
         ("REQ-TEST-009 skips are counted", check_skip_reporting),
         ("REQ-TEST-006 assertion messages", check_assertion_messages),
+        ("QA-03 contrast (VIS-025/026)", check_contrast),
         ("REQ-META-031 no owned handles in metadata", check_meta_types),
         ("REQ-ENG-006 unsafe confined to sys/", check_unsafe_confinement),
         ("REQ-ENG-004/005/007/011 workspace rules", check_workspace_rules),
