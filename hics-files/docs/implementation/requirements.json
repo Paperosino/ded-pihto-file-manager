@@ -5794,36 +5794,52 @@
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 279,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[872cdcb] failed_before() scans every app directory under fail/ and reports a match at the same URI and mtime."
+   ],
+   "verification_evidence": [
+    "[872cdcb] thumbnails::fail_tests::a_foreign_fail_file_blocks_generation — fails when foreign fail files are ignored"
+   ]
   },
   {
    "id": "REQ-THM-011",
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 280,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[872cdcb] record_failure writes our own fail PNG with Thumb::Failed; clear_failure removes only ours; the TTL ages from the failure instant."
+   ],
+   "verification_evidence": [
+    "[872cdcb] fail_tests::our_fail_file_expires_after_the_ttl — fails when the TTL is ignored; success_clears_only_our_own_fail_file"
+   ]
   },
   {
    "id": "REQ-THM-012",
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 281,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[872cdcb] should_write() skips the normal class for sources of 256 px or more when write_all_classes is off."
+   ],
+   "verification_evidence": [
+    "[872cdcb] fail_tests::the_normal_class_is_skipped_for_large_sources_when_configured"
+   ]
   },
   {
    "id": "REQ-THM-013",
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 282,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "[872cdcb] FailPolicy carries ttl_days (30 by default) and write_all_classes, both consumed by the cache."
+   ],
+   "verification_evidence": [
+    "[872cdcb] The defaults are tested, but reading them from a configuration source is not implemented."
+   ]
   },
   {
    "id": "REQ-THM-014",

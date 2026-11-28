@@ -26,7 +26,8 @@ pub use query::{
     DEFAULT_LIMIT, Field, ParseError, ParseErrorCode, Query, TextTerm, parse as parse_query,
 };
 pub use thumbnails::{
-    CacheError, SizeClass, ThumbnailCache, ThumbnailMeta, is_stale, parse_metadata,
+    CacheError, FailPolicy, SizeClass, Skip, ThumbnailCache, ThumbnailMeta, is_stale,
+    parse_metadata, should_write,
 };
 pub use tree::{TreeRow, TreeState};
 pub use truncate::{
