@@ -1294,6 +1294,72 @@ void SmokeProbe::check() {
         }
     }
 
+    // Column header proof (REQ-VIEW-032/033): a click sorts, and the indicator follows.
+    if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_HEADER") && !m_headerChecked) {
+        auto* folder = root->findChild<QObject*>("folderModel");
+        auto* sizeCell = root->findChild<QQuickItem*>("headerSize");
+        auto* indicator = root->findChild<QObject*>("sortIndicator-1");
+        if (!folder || !sizeCell) { QCoreApplication::exit(600); return; }
+        auto quiet = [&] {
+            return !folder->property("busy").toBool() && !folder->property("sorting").toBool();
+        };
+        auto* window = qobject_cast<QQuickWindow*>(root);
+        // Pointer handlers need the event delivered through the window's scene graph, not
+        // straight to the item.
+        auto tap = [&](QQuickItem* target) {
+            const auto point = target->mapToScene(QPointF(target->width() / 2, target->height() / 2));
+            QMouseEvent press(QEvent::MouseButtonPress, point, point, Qt::LeftButton,
+                Qt::LeftButton, Qt::NoModifier);
+            QCoreApplication::sendEvent(window, &press);
+            QMouseEvent release(QEvent::MouseButtonRelease, point, point, Qt::LeftButton,
+                Qt::NoButton, Qt::NoModifier);
+            QCoreApplication::sendEvent(window, &release);
+        };
+        switch (m_headerStage) {
+        case 0:
+            if (!quiet() || folder->property("count").toInt() < 2) return;
+            if (!sizeCell->isVisible()) {
+                std::fprintf(stderr, "header probe: the header is not visible\n");
+                QCoreApplication::exit(601); return;
+            }
+            m_headerStage = 1;
+            tap(sizeCell);
+            QTimer::singleShot(120, this, &SmokeProbe::check);
+            return;
+        case 1:
+            if (!quiet()) {
+                if (m_headerRetries++ < 200) { QTimer::singleShot(50, this, &SmokeProbe::check); return; }
+                std::fprintf(stderr, "header probe: the sort never finished\n");
+                QCoreApplication::exit(602); return;
+            }
+            if (folder->property("sortField").toInt() != 1) {
+                std::fprintf(stderr, "header probe: clicking Size did not sort by size (%d)\n",
+                    folder->property("sortField").toInt());
+                QCoreApplication::exit(603); return;
+            }
+            m_headerRetries = 0;
+            m_headerStage = 2;
+            tap(sizeCell);
+            QTimer::singleShot(120, this, &SmokeProbe::check);
+            return;
+        default:
+            if (!quiet()) {
+                if (m_headerRetries++ < 200) { QTimer::singleShot(50, this, &SmokeProbe::check); return; }
+            }
+            if (!folder->property("sortDescending").toBool()) {
+                std::fprintf(stderr, "header probe: a second click did not flip the direction\n");
+                QCoreApplication::exit(604); return;
+            }
+            if (!indicator || !indicator->property("visible").toBool()) {
+                std::fprintf(stderr, "header probe: the direction indicator is missing\n");
+                QCoreApplication::exit(605); return;
+            }
+            std::fprintf(stderr, "PASS: the header sorts by click and shows the direction\n");
+            m_headerChecked = true;
+            return;
+        }
+    }
+
     // Global-default proof (REQ-VIEW-003): a global change reaches folders that never
     // chose their own value and leaves folders that did alone.
     if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_GLOBALVIEW") && !m_globalViewChecked) {

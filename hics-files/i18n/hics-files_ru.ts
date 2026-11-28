@@ -623,7 +623,7 @@
         </message>
         <message>
             <source>Modified</source>
-            <translation>Время изменения</translation>
+            <translation>Изменён</translation>
         </message>
         <message>
             <source>Folders first</source>
@@ -712,6 +712,25 @@
         <message>
             <source>Selected: %1 of %2</source>
             <translation>Выделено: %1 из %2</translation>
+        </message>
+    </context>
+    <context>
+        <name>ListHeader</name>
+        <message>
+            <source>Name</source>
+            <translation>Имя</translation>
+        </message>
+        <message>
+            <source>Size</source>
+            <translation>Размер</translation>
+        </message>
+        <message>
+            <source>Modified</source>
+            <translation>Изменён</translation>
+        </message>
+        <message>
+            <source>Type</source>
+            <translation>Тип</translation>
         </message>
     </context>
     <context>
@@ -892,7 +911,7 @@
         </message>
         <message>
             <source>Modified</source>
-            <translation>Время изменения</translation>
+            <translation>Изменён</translation>
         </message>
         <message>
             <source>These are the link's own properties, not its target's.</source>

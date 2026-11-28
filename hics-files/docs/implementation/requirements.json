@@ -7179,18 +7179,26 @@
    "source": "docs/spec/12-views.md",
    "line": 151,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[dd0e7d8] ListHeader.qml binds a click on each column to sortBy(field, nextDirection(field))."
+   ],
+   "verification_evidence": [
+    "[dd0e7d8] HICS_FM_SMOKE_HEADER: a click on Size sorts by size; a second click flips the direction."
+   ]
   },
   {
    "id": "REQ-VIEW-033",
    "source": "docs/spec/12-views.md",
    "line": 152,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[dd0e7d8] HeaderCell shows an arrow only on the active column, pointing down for descending."
+   ],
+   "verification_evidence": [
+    "[dd0e7d8] HICS_FM_SMOKE_HEADER asserts the indicator is present; the frame shows Name with an up arrow."
+   ]
   },
   {
    "id": "REQ-VIEW-034",

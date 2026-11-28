@@ -332,10 +332,21 @@ FocusScope {
             directoryModel.selectRow(currentIndex, selectionModifiers(modifiers))
     }
     onCurrentIndexChanged: if (loader.item && loader.item.currentIndex !== currentIndex) loader.item.currentIndex = currentIndex
+    // The list view carries a column header (REQ-VIEW-032); the icon grid has none.
+    ListHeader {
+        id: listHeader
+        objectName: "listHeaderHost"
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        visible: !root.iconsActive
+        directoryModel: root.directoryModel
+    }
     Loader {
         id: loader
         anchors.fill: parent
-        anchors.topMargin: root.newFolderEditing ? creationEditor.height + Theme.small : 0
+        anchors.topMargin: (root.newFolderEditing ? creationEditor.height + Theme.small : 0)
+            + (listHeader.visible ? listHeader.height : 0)
         enabled: !root.newFolderEditing
         sourceComponent: root.iconsActive ? grid : list
         onLoaded: item.currentIndex = root.currentIndex
@@ -347,7 +358,8 @@ FocusScope {
             WheelHandler { target: null; acceptedModifiers: Qt.ControlModifier; onWheel: event => root.handleZoomWheel(event) }
             clip: true
             reuseItems: true
-            cacheBuffer: height
+            // One screen of cache (REQ-VIEW-020); guarded because a negative value is an error.
+            cacheBuffer: Math.max(0, height)
             keyNavigationEnabled: false
             focus: false
             spacing: 2
@@ -365,7 +377,8 @@ FocusScope {
             WheelHandler { target: null; acceptedModifiers: Qt.ControlModifier; onWheel: event => root.handleZoomWheel(event) }
             clip: true
             reuseItems: true
-            cacheBuffer: height
+            // One screen of cache (REQ-VIEW-020); guarded because a negative value is an error.
+            cacheBuffer: Math.max(0, height)
             keyNavigationEnabled: false
             focus: false
             cellWidth: root.cellWidth
