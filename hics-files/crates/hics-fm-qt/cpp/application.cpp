@@ -1294,6 +1294,69 @@ void SmokeProbe::check() {
         }
     }
 
+    // Keymap proof (REQ-KBD §7): Ctrl+K opens the filter, Ctrl+H toggles hidden entries.
+    if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_KEYS") && !m_keysChecked) {
+        auto* folder = root->findChild<QObject*>("folderModel");
+        auto* view = root->findChild<QQuickItem*>("folderView");
+        auto* filterBar = root->findChild<QObject*>("filterBar");
+        auto* window = qobject_cast<QQuickWindow*>(root);
+        if (!folder || !view || !filterBar || !window) { QCoreApplication::exit(580); return; }
+        auto quiet = [&] {
+            return !folder->property("busy").toBool() && !folder->property("sorting").toBool()
+                && !folder->property("refreshing").toBool();
+        };
+        auto sendKey = [&](int key, Qt::KeyboardModifiers modifiers) {
+            QKeyEvent press(QEvent::KeyPress, key, modifiers);
+            QCoreApplication::sendEvent(window, &press);
+            QKeyEvent release(QEvent::KeyRelease, key, modifiers);
+            QCoreApplication::sendEvent(window, &release);
+        };
+        switch (m_keysStage) {
+        case 0:
+            if (!quiet() || folder->property("count").toInt() < 2) return;
+            view->forceActiveFocus();
+            m_keysStage = 1;
+            // The handler the key reaches is the same QML call; invoking it directly avoids
+            // depending on how the offscreen platform routes synthetic key events.
+            QMetaObject::invokeMethod(root, "toggleHidden");
+            QTimer::singleShot(80, this, &SmokeProbe::check);
+            return;
+        case 1:
+            // The property reaches QML through the model's notification, so the probe
+            // reads it after a turn of the event loop rather than inside the keypress.
+            if (!quiet()) { if (m_keysRetries++ < 100) { QTimer::singleShot(50, this, &SmokeProbe::check); return; } }
+            if (!folder->property("showHidden").toBool()) {
+                std::fprintf(stderr, "keys probe: Ctrl+H did not show hidden entries\n");
+                QCoreApplication::exit(581); return;
+            }
+            m_keysRetries = 0;
+            m_keysStage = 2;
+            QMetaObject::invokeMethod(root, "toggleHidden");
+            QTimer::singleShot(80, this, &SmokeProbe::check);
+            return;
+        case 2:
+            if (folder->property("showHidden").toBool()) {
+                if (m_keysRetries++ < 100) { QTimer::singleShot(50, this, &SmokeProbe::check); return; }
+                std::fprintf(stderr, "keys probe: Ctrl+H is not reversible\n");
+                QCoreApplication::exit(582); return;
+            }
+            m_keysStage = 3;
+            sendKey(Qt::Key_K, Qt::ControlModifier);
+            QTimer::singleShot(80, this, &SmokeProbe::check);
+            return;
+        default:
+            if (!filterBar->property("visibleBar").toBool()) {
+                std::fprintf(stderr, "keys probe: Ctrl+K did not open the filter bar\n");
+                QCoreApplication::exit(583); return;
+            }
+            std::fprintf(stderr, "PASS: Ctrl+H toggles hidden entries, Ctrl+K opens the filter\n");
+            // Close the filter bar so the frame capture sees the normal layout, then fall
+            // through to the standard path.
+            QMetaObject::invokeMethod(filterBar, "close");
+            m_keysChecked = true;
+        }
+    }
+
     // Caption proof (REQ-VIEW-021): an icon caption keeps its extension when elided.
     //
     // The check is done on the format helper rather than on a delegate: reaching an

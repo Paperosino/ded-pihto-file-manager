@@ -394,6 +394,7 @@ ApplicationWindow {
             externalModalOpen: properties.visible || riskDialog.visible || recoveryDialog.visible || copyDialog.visible || copyReport.visible || permanentDelete.visible || trashPanel.visible || moveDialog.visible || quickView.visible
             onCopyToRequested: window.showCopyDialog()
             onMoveToRequested: window.showMoveDialog()
+            onFilterRequested: filterBar.open()
             onQuickViewRequested: row => {
                 const uri = folder.rowUri(row)
                 if (uri.length && !folder.busy) quickView.showFor(folder.rowName(row), uri, folder.isDirectoryRow(row))

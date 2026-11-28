@@ -63,6 +63,9 @@ private:
     bool m_quickViewChecked = false;
     bool m_viewStateChecked = false;
     bool m_captionChecked = false;
+    bool m_keysChecked = false;
+    int m_keysStage = 0;
+    int m_keysRetries = 0;
     int m_captionRetries = 0;
     int m_viewStateStage = 0;
     int m_viewStateRetries = 0;

@@ -9511,12 +9511,14 @@
    "source": "docs/spec/14-keyboard.md",
    "line": 78,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "2026-11-27: PageUp/PageDown and Backspace navigation use Qt.Key enums with explicit modifier/context guards"
+    "2026-11-27: PageUp/PageDown and Backspace navigation use Qt.Key enums with explicit modifier/context guards",
+    "[8a92aa5] Every binding names a logical key; the handlers match on Qt::Key."
    ],
    "verification_evidence": [
-    "Combined GUI tests exercise logical QKeyEvents in list and grid, Shift-page range, Ctrl-page non-selection and focused address editing"
+    "Combined GUI tests exercise logical QKeyEvents in list and grid, Shift-page range, Ctrl-page non-selection and focused address editing",
+    "[8a92aa5] keymap::tests::every_binding_names_a_key; FileView switches on Qt.Key_*"
    ],
    "remaining": "Current binding subset uses logical keys; full command registry, remapping, all missing operations and physical multi-layout/native keyboard acceptance remain incomplete."
   },
@@ -9534,9 +9536,13 @@
    "source": "docs/spec/14-keyboard.md",
    "line": 80,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[8a92aa5] Chords are stored in PortableText form and validated for it."
+   ],
+   "verification_evidence": [
+    "[8a92aa5] keymap::tests::every_chord_is_in_portable_text; is_portable rejects Control/Cmd/Option"
+   ]
   },
   {
    "id": "REQ-KBD-005",
@@ -9552,18 +9558,26 @@
    "source": "docs/spec/14-keyboard.md",
    "line": 96,
    "level": "MUST NOT",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[8a92aa5] No default binding uses Meta/Super."
+   ],
+   "verification_evidence": [
+    "[8a92aa5] keymap::tests::the_default_table_has_no_forbidden_modifiers asserts zero Meta violations"
+   ]
   },
   {
    "id": "REQ-KBD-007",
    "source": "docs/spec/14-keyboard.md",
    "line": 97,
    "level": "MUST NOT",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "[8a92aa5] Only the spec's own Ctrl+Alt+V row uses Ctrl+Alt as a primary binding; it is documented as the single exception."
+   ],
+   "verification_evidence": [
+    "[8a92aa5] keymap::tests::the_default_table_has_no_forbidden_modifiers asserts exactly one, and that it is PasteIntoFolder"
+   ]
   },
   {
    "id": "REQ-KBD-008",

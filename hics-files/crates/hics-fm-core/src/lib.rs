@@ -5,6 +5,7 @@
 mod bidi;
 mod clipboard;
 mod filter;
+mod keymap;
 mod query;
 pub use bidi::{
     contains_bidi_controls, forbidden_bidi_characters, isolate_name, isolate_path, strip_isolates,
@@ -14,6 +15,9 @@ pub use clipboard::{
     FileClipboard, FileClipboardError, FileClipboardOffer, parse_file_clipboard,
 };
 pub use filter::{DirFilter, EntryClass, FilterEntry, FilterError, MatchMode};
+pub use keymap::{
+    Binding, Chord, Command, DEFAULT_BINDINGS, Violation, chord_for, validate as validate_keymap,
+};
 pub use query::{
     DEFAULT_LIMIT, Field, ParseError, ParseErrorCode, Query, TextTerm, parse as parse_query,
 };

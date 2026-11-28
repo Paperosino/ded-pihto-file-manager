@@ -166,6 +166,8 @@ FocusScope {
     signal permanentDeleteRequested()
     /// Space: preview the entry without launching anything (REQ-SEL-015).
     signal quickViewRequested(int row)
+    /// Ctrl+K: open the filter bar (REQ-KBD §7).
+    signal filterRequested()
     signal contextOpenRequested(int row, bool ask)
     signal propertiesRequested(int row)
     function activate(row) { activationRequested(row) }
@@ -450,6 +452,21 @@ FocusScope {
             clearTypeAhead()
             if (event.modifiers & Qt.ShiftModifier) directoryModel.invertSelection()
             else directoryModel.selectAll()
+            break
+        case Qt.Key_K:
+            // Ctrl+K opens the filter even from a text field (REQ-KBD-011).
+            if (event.modifiers !== Qt.ControlModifier) return
+            if (event.isAutoRepeat) { event.accepted = true; return }
+            clearTypeAhead()
+            root.filterRequested()
+            break
+        case Qt.Key_H:
+            // Ctrl+H toggles hidden entries (§7); the model keeps the remembered state.
+            if (event.modifiers !== Qt.ControlModifier) return
+            if (event.isAutoRepeat) { event.accepted = true; return }
+            clearTypeAhead()
+            // The model returns the cursor to keep; dropping it loses the selection.
+            root.currentIndex = root.directoryModel.toggleHidden(root.currentIndex)
             break
         case Qt.Key_Space:
             if (!(event.modifiers & (Qt.ControlModifier | Qt.ShiftModifier))) {
