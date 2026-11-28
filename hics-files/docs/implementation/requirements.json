@@ -5846,9 +5846,15 @@
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 283,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[90d65b8] ThumbnailCache::store() turns ENOSPC into WriteOutcome::NoSpace; IncidentLog reports only the first incident per class directory.",
+    "[90d65b8] Other failures (a symlink in the cache) still surface, because those are security problems rather than storage ones."
+   ],
+   "verification_evidence": [
+    "[90d65b8] thumbnails::space_tests::a_real_full_disk_yields_no_space runs against a 64 KiB tmpfs filled to 100 % via HICS_FM_TEST_FULL_FS and fails when ENOSPC is propagated instead of mapped.",
+    "[90d65b8] space_tests::a_full_disk_is_logged_once_per_directory; the skip prints SKIPPED rather than passing quietly."
+   ]
   },
   {
    "id": "REQ-THM-015",

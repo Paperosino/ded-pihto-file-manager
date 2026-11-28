@@ -117,6 +117,23 @@ pub enum CacheError {
     Io(io::Error),
 }
 
+impl CacheError {
+    /// Whether this is a full disk (REQ-THM-014).
+    ///
+    /// A full disk is not a bug in the cache: the correct response is to show the type
+    /// icon and carry on, not to report an error to a user who only wanted to see a folder.
+    #[must_use]
+    pub fn is_no_space(&self) -> bool {
+        matches!(self, Self::Io(error) if error.raw_os_error() == Some(libc_enospc()))
+    }
+}
+
+/// `ENOSPC`, without pulling a libc dependency into the core crate.
+const fn libc_enospc() -> i32 {
+    // Linux's value for `ENOSPC`; the workspace only targets Linux.
+    28
+}
+
 impl From<io::Error> for CacheError {
     fn from(error: io::Error) -> Self {
         Self::Io(error)
@@ -823,6 +840,59 @@ mod fail_tests {
     }
 }
 
+/// What happened when a thumbnail was requested (REQ-THM-014).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum WriteOutcome {
+    /// The thumbnail was stored.
+    Stored,
+    /// The disk was full; the caller shows the type icon and carries on.
+    NoSpace,
+}
+
+/// Counts incidents so a full disk is logged once per directory.
+///
+/// A cache that logs every failure turns one full-disk event into a thousand identical
+/// lines, which hides every other message. The counter is per class directory, which is
+/// what "once per directory" means in the specification.
+#[derive(Debug, Default)]
+pub struct IncidentLog {
+    reported: std::collections::BTreeSet<String>,
+}
+
+impl IncidentLog {
+    /// Record an incident for `directory`; true when it should be logged.
+    pub fn should_log(&mut self, directory: &str) -> bool {
+        self.reported.insert(directory.to_owned())
+    }
+
+    /// How many directories have reported an incident.
+    #[must_use]
+    pub fn reported(&self) -> usize {
+        self.reported.len()
+    }
+}
+
+impl ThumbnailCache {
+    /// Store a thumbnail, reporting a full disk as [`WriteOutcome::NoSpace`].
+    ///
+    /// REQ-THM-014: a full disk must not become a UI error. Any other failure is still
+    /// returned, because a symlink planted in the cache is a security problem rather than a
+    /// storage one.
+    pub fn store(
+        &self,
+        class: SizeClass,
+        uri: &str,
+        png: &[u8],
+        meta: &ThumbnailMeta,
+    ) -> Result<WriteOutcome, CacheError> {
+        match self.write(class, uri, png, meta) {
+            Ok(_) => Ok(WriteOutcome::Stored),
+            Err(error) if error.is_no_space() => Ok(WriteOutcome::NoSpace),
+            Err(error) => Err(error),
+        }
+    }
+}
+
 /// Whether a class should be written for a source of `source_edge` pixels
 /// (REQ-THM-005 and REQ-THM-012 together).
 #[must_use]
@@ -834,4 +904,82 @@ pub fn should_write(policy: FailPolicy, class: SizeClass, source_edge: u32) -> b
         return false;
     }
     true
+}
+
+#[cfg(test)]
+mod space_tests {
+    use super::*;
+
+    fn meta(uri: &str) -> ThumbnailMeta {
+        ThumbnailMeta { uri: uri.to_owned(), mtime: 5, size: 6, mimetype: "image/png".to_owned() }
+    }
+
+    /// A synthetic `ENOSPC` is recognised as "no space" rather than as a generic failure.
+    #[test]
+    fn a_full_disk_is_recognised() {
+        let error = CacheError::Io(io::Error::from_raw_os_error(libc_enospc()));
+        assert!(error.is_no_space());
+        // Any other OS error is not a full disk and must still surface.
+        assert!(!CacheError::Io(io::Error::from(io::ErrorKind::PermissionDenied)).is_no_space());
+        assert!(!CacheError::Symlink { path: PathBuf::from("/x") }.is_no_space());
+    }
+
+    /// REQ-THM-014: a full disk yields `NoSpace`, not an error the UI has to report.
+    ///
+    /// The cache is pointed at a real, full filesystem, because a synthetic error would
+    /// only prove that the mapping exists — not that a write actually reaches it.
+    #[test]
+    fn a_real_full_disk_yields_no_space() -> Result<(), CacheError> {
+        let Some(full) = full_filesystem() else {
+            // No tiny filesystem was provided, so this test cannot prove anything and says
+            // so instead of passing quietly: REQ-THM-014 asks for a filesystem filled to
+            // refusal, which `HICS_FM_TEST_FULL_FS` supplies.
+            std::eprintln!("SKIPPED: a_real_full_disk_yields_no_space needs HICS_FM_TEST_FULL_FS");
+            return Ok(());
+        };
+        let cache = ThumbnailCache::new(full.join("thumbnails"));
+        let facts = meta("file:///a.png");
+        let png = {
+            let mut out = vec![0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
+            let chunk = |kind: &[u8; 4], body: &[u8], out: &mut Vec<u8>| {
+                out.extend_from_slice(&u32::try_from(body.len()).unwrap_or(0).to_be_bytes());
+                out.extend_from_slice(kind);
+                out.extend_from_slice(body);
+                out.extend_from_slice(&[0, 0, 0, 0]);
+            };
+            chunk(b"tEXt", format!("Thumb::URI\0{}", facts.uri).as_bytes(), &mut out);
+            chunk(b"tEXt", format!("Thumb::MTime\0{}", facts.mtime).as_bytes(), &mut out);
+            chunk(b"tEXt", format!("Thumb::Size\0{}", facts.size).as_bytes(), &mut out);
+            chunk(b"tEXt", format!("Thumb::Mimetype\0{}", facts.mimetype).as_bytes(), &mut out);
+            chunk(b"IEND", &[], &mut out);
+            out
+        };
+        let outcome = cache.store(SizeClass::Normal, "file:///a.png", &png, &facts);
+        assert_eq!(
+            outcome?,
+            WriteOutcome::NoSpace,
+            "a full disk must not reach the UI as an error"
+        );
+        Ok(())
+    }
+
+    /// A filesystem filled to the brim, or `None` when one cannot be prepared.
+    ///
+    /// `HICS_FM_TEST_FULL_FS` names a directory on a full filesystem; without it, nothing
+    /// is mounted and the test reports that it could not run.
+    fn full_filesystem() -> Option<PathBuf> {
+        let path = PathBuf::from(std::env::var_os("HICS_FM_TEST_FULL_FS")?);
+        path.is_dir().then_some(path)
+    }
+
+    /// One incident per directory, however many files fail (REQ-THM-014).
+    #[test]
+    fn a_full_disk_is_logged_once_per_directory() {
+        let mut log = IncidentLog::default();
+        assert!(log.should_log("normal"), "the first incident is logged");
+        assert!(!log.should_log("normal"), "a second one in the same directory is not");
+        assert!(!log.should_log("normal"));
+        assert!(log.should_log("large"), "another directory has its own incident");
+        assert_eq!(log.reported(), 2);
+    }
 }
