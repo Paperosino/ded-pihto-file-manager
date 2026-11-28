@@ -168,10 +168,15 @@ ApplicationWindow {
         }
     }
     /// Send the active panel's selection to the other panel (REQ-VIEW-062).
+    ///
+    /// The second model lives inside the loader's component, so it is reached through the
+    /// loaded item rather than by id.
     function sendToOtherPanel() {
         if (!splitOpen || !secondaryLoader.item) return
-        const source = secondaryActive ? secondaryFolder : folder
-        const target = secondaryActive ? folder.location : secondaryFolder.location
+        const other = secondaryLoader.item.children[1]
+        if (!other) return
+        const source = secondaryActive ? other : folder
+        const target = secondaryActive ? folder.location : other.location
         if (target.length) source.moveSelectionTo(target)
     }
     function openFilterFor(primary) {

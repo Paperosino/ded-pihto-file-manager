@@ -7349,12 +7349,14 @@
    "source": "docs/spec/12-views.md",
    "line": 218,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "[69a7784] Ctrl+Shift+M sends the active panel's selection to the other panel as a journal-backed move."
+    "[69a7784] Ctrl+Shift+M sends the active panel's selection to the other panel as a journal-backed move.",
+    "[8b50317] Ctrl+Shift+M sends the active panel's selection to the other panel as a journal-backed move."
    ],
    "verification_evidence": [
-    "[69a7784] The command is wired but not exercised by a probe; only the shortcut binding is verified."
+    "[69a7784] The command is wired but not exercised by a probe; only the shortcut binding is verified.",
+    "[8b50317] HICS_FM_SMOKE_SPLIT moves one entry into the fixture subfolder: the source drops from 3 rows to 2 and the destination holds exactly 1."
    ]
   },
   {

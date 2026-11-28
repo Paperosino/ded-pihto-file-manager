@@ -1650,51 +1650,47 @@ void SmokeProbe::check() {
         }
     }
 
-    // Split proof (REQ-VIEW-060/061): a second panel opens beside the first with its own
-    // model, its own navigation history and its own selection.
+    // Split proof (REQ-VIEW-060/061/062): a second panel opens beside the first with its
+    // own model, its own history, and a move can cross from one panel to the other.
     if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_SPLIT") && !m_splitChecked) {
         auto* primary = root->findChild<QObject*>("folderModel");
         auto* loader = root->findChild<QObject*>("secondaryPanelLoader");
         if (!primary || !loader) { QCoreApplication::exit(630); return; }
+        // check() normally runs on model signals; this probe changes view state, so it
+        // drives its own ticks.
         QTimer::singleShot(50, this, &SmokeProbe::check);
-        if (primary->property("busy").toBool() || primary->property("count").toInt() < 2) return;
-        // The QML engine creates the Loader's children asynchronously, so the model is
-        // looked up from the window root rather than from the loader item.
         auto secondary = [&]() -> QObject* {
             return root->findChild<QObject*>("folderModelSecondary");
         };
         switch (m_splitStage) {
-        case 0: {
+        case 0:
+            if (primary->property("busy").toBool() || primary->property("count").toInt() < 3) return;
             if (loader->property("active").toBool()) {
                 std::fprintf(stderr, "split probe: the second panel is open before the split\n");
                 QCoreApplication::exit(631); return;
             }
-            QMetaObject::invokeMethod(root, "toggleSplit");
             m_splitStage = 1;
+            QMetaObject::invokeMethod(root, "toggleSplit");
             QTimer::singleShot(150, this, &SmokeProbe::check);
             return;
-        }
         case 1: {
             auto* second = secondary();
-            if (!loader->property("active").toBool() || !second) {
+            if (!second || !loader->property("active").toBool()) {
                 if (m_splitRetries++ < 100) { QTimer::singleShot(50, this, &SmokeProbe::check); return; }
                 std::fprintf(stderr, "split probe: the second panel never appeared\n");
                 QCoreApplication::exit(632); return;
             }
-            if (second->property("busy").toBool() || second->property("count").toInt() < 2) return;
-            // REQ-VIEW-061: the panels keep independent histories. Navigate the primary
-            // into a folder and check the secondary's own back stack is untouched.
+            if (second->property("busy").toBool() || second->property("count").toInt() < 3) return;
+            // REQ-VIEW-061: a fresh panel has no history, and a selection in one panel does
+            // not touch the other.
             if (second->property("canGoBack").toBool() || primary->property("canGoBack").toBool()) {
                 std::fprintf(stderr, "split probe: a fresh panel already has history\n");
                 QCoreApplication::exit(633); return;
             }
-            const auto primaryLocation = primary->property("location").toString();
-            const auto secondaryLocation = second->property("location").toString();
-            if (secondaryLocation != primaryLocation) {
-                std::fprintf(stderr, "split probe: the panels did not start in the same folder\n");
+            if (second->property("location").toString() != primary->property("location").toString()) {
+                std::fprintf(stderr, "split probe: the panels did not start together\n");
                 QCoreApplication::exit(634); return;
             }
-            // Selecting in the second panel must not touch the first panel's selection.
             QMetaObject::invokeMethod(second, "selectRow", Q_ARG(int, 1), Q_ARG(int, 0));
             if (primary->property("selectedCount").toInt() != 0) {
                 std::fprintf(stderr, "split probe: selecting in one panel changed the other\n");
@@ -1704,13 +1700,52 @@ void SmokeProbe::check() {
                 std::fprintf(stderr, "split probe: the second panel did not select\n");
                 QCoreApplication::exit(636); return;
             }
-            std::fprintf(stderr, "PASS: a second panel opens with independent state\n");
-            m_splitChecked = true;
-            // Leave the split open for the captured frame; the run ends here.
+            // REQ-VIEW-062: move that entry into the first panel's other folder.
+            m_splitBefore = second->property("count").toInt();
+            m_splitStage = 2;
+            m_splitRetries = 0;
+            QMetaObject::invokeMethod(second, "moveSelectionTo", Q_ARG(QString,
+                QStringLiteral("file://") + primary->property("location").toString()
+                    + QStringLiteral("/folder")));
+            QTimer::singleShot(200, this, &SmokeProbe::check);
             return;
         }
-        default:
+        case 2: {
+            auto* second = secondary();
+            if (!second) return;
+            if (primary->property("busy").toBool() || second->property("busy").toBool()
+                || second->property("trashing").toBool()) {
+                if (m_splitRetries++ < 100) { QTimer::singleShot(50, this, &SmokeProbe::check); return; }
+                std::fprintf(stderr, "split probe: the move never finished: %s\n",
+                    qPrintable(second->property("trashError").toString()));
+                QCoreApplication::exit(637); return;
+            }
+            if (second->property("count").toInt() >= m_splitBefore) {
+                std::fprintf(stderr, "split probe: the moved entry did not leave the source (%s)\n",
+                    qPrintable(second->property("trashError").toString()));
+                QCoreApplication::exit(638); return;
+            }
+            m_splitStage = 3;
+            m_splitRetries = 0;
+            QMetaObject::invokeMethod(second, "openDirectory", Q_ARG(QString,
+                QStringLiteral("file://") + primary->property("location").toString()
+                    + QStringLiteral("/folder")));
+            QTimer::singleShot(150, this, &SmokeProbe::check);
             return;
+        }
+        default: {
+            auto* second = secondary();
+            if (!second) return;
+            if (second->property("busy").toBool()) return;
+            const int received = second->property("count").toInt();
+            if (received != 1) {
+                std::fprintf(stderr, "split probe: the destination holds %d, expected 1\n", received);
+                QCoreApplication::exit(639); return;
+            }
+            std::fprintf(stderr, "PASS: a second panel opens independently and entries move between panels\n");
+            m_splitChecked = true;
+            return;
+        }
         }
     }
 

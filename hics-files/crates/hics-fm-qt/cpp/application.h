@@ -71,6 +71,7 @@ private:
     bool m_splitChecked = false;
     int m_splitStage = 0;
     int m_splitRetries = 0;
+    int m_splitBefore = 0;
     int m_treeStage = 0;
     int m_treeBaseline = 0;
     int m_headerStage = 0;
