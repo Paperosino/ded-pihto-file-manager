@@ -194,6 +194,9 @@ int text(QFile& input, qint64 size) {
 }
 }
 int main(int argc, char** argv) {
+    // Qt Gui smooth scaling otherwise starts a private thread pool after seccomp.
+    // Keep full-quality scaling synchronous inside this already isolated worker.
+    qputenv("QT_NO_GUI_THREADPOOL", "1");
     limit(RLIMIT_AS, 1024 * 1024 * 1024);
     limit(RLIMIT_CPU, 2);
     limit(RLIMIT_FSIZE, maxOutput);
@@ -204,6 +207,8 @@ int main(int argc, char** argv) {
     closeAmbientDescriptors();
     limit(RLIMIT_NOFILE, 64);
     const bool testing = argc == 2 && QByteArray(argv[1]) == "--self-test-isolation";
+    const bool thumbnail = argc == 2 && QByteArray(argv[1]) == "--thumbnail";
+    const QSize target = thumbnail ? QSize(256, 256) : QSize(1600, 1200);
     const bool landlocked = landlock();
     bool landlockFileDenied = false;
     if (testing && landlocked) {
@@ -228,6 +233,7 @@ int main(int argc, char** argv) {
     reader.setAutoTransform(true);
     const auto format = reader.format().toLower();
     if (!raster(format)) {
+        if (thumbnail) return error("unsupported");
         if (!input.seek(0)) return error("read_failed");
         // SVG/HTML/archives are never rendered or executed. Text is displayed as plain text.
         return text(input, before.st_size);
@@ -236,11 +242,11 @@ int main(int argc, char** argv) {
     const auto originalSize = reader.size();
     if (!originalSize.isValid() || qint64(originalSize.width()) * originalSize.height() > maxPixels)
         return error("image_too_large");
-    const auto scaled = originalSize.scaled(QSize(1600, 1200), Qt::KeepAspectRatio);
+    const auto scaled = originalSize.scaled(target, Qt::KeepAspectRatio);
     if (scaled.width() < originalSize.width() || scaled.height() < originalSize.height()) reader.setScaledSize(scaled);
     QImage image = reader.read();
     if (image.isNull()) return error("decode_failed");
-    if (image.width() > 1600 || image.height() > 1200) image = image.scaled(1600, 1200, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    if (image.width() > target.width() || image.height() > target.height()) image = image.scaled(target, Qt::KeepAspectRatio, Qt::SmoothTransformation);
     // Convert a declared colour space before stripping metadata; untagged raster input
     // is treated as sRGB for this initial preview path rather than inventing a profile.
     if (image.colorSpace().isValid()) image.convertToColorSpace(QColorSpace::SRgb);
@@ -249,6 +255,6 @@ int main(int argc, char** argv) {
     QByteArray png;
     QBuffer output(&png);
     if (!output.open(QIODevice::WriteOnly) || !image.save(&output, "PNG")) return error("decode_failed");
-    if (png.size() > maxOutput - 2) return error("output_too_large");
+    if (png.size() > (thumbnail ? 512 * 1024 : maxOutput) - 2) return error("output_too_large");
     return writeAll(QByteArray("P\n") + png) ? 0 : 121;
 }

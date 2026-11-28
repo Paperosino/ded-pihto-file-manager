@@ -55,7 +55,7 @@ ApplicationWindow {
         copyJob: copyDialog.reportJob
         returnFocusItem: view
         onShowDirectory: directory => { window.pendingReportDirectory = directory; copyReport.close() }
-        onClosed: if (window.pendingReportDirectory.length) { const uri = window.pendingReportDirectory; window.pendingReportDirectory = ""; Qt.callLater(() => folder.openDirectory(uri)) }
+        onClosed: if (window.pendingReportDirectory.length) { const uri = window.pendingReportDirectory; window.pendingReportDirectory = ""; Qt.callLater(() => view.navigateTo(uri)) }
     }
     PropertiesDialog { id: properties; returnFocusItem: view }
     TrashModel { id: trashModel; objectName: "trashModel" }
@@ -81,7 +81,7 @@ ApplicationWindow {
     TrashPanel {
         id: trashPanel
         returnFocusItem: view
-        onOpenOriginal: original => folder.openDirectory(original)
+        onOpenOriginal: original => view.navigateTo(original)
     }
     PermanentDeleteDialog {
         id: permanentDelete
@@ -120,7 +120,7 @@ ApplicationWindow {
             // listing shows the folders the user expects.
             // `folder.location` is an absolute path; the picker and the move job both
             // work with URIs, so build one from the path.
-            const directoryUri = "file://" + folder.location.replace(/^\/+/, "/")
+            const directoryUri = folder.canonicalLocation(folder.location)
             moveDialog.startDirectory = directoryUri
             const opened = moveDialog.destination.openDirectory(directoryUri)
             if (!opened) moveDialog.destination.goHome()
@@ -128,9 +128,14 @@ ApplicationWindow {
         }
     }
     function showCopyDialog() {
-        if (!folder.busy && folder.selectedCount > 0) copyDialog.showFor(folder.selectedSourcesJson(), folder.location)
+        if (!folder.busy && view.selectionCount > 0) {
+            const sources = view.selectionSourcesJson()
+            if (sources.length && sources !== "[]") copyDialog.showFor(sources, folder.location)
+            else trashErrorBanner.show(qsTr("The selected objects could not be identified. Refresh the folder and try again."))
+        }
     }
     function showProperties() {
+        if (view.treeActive) { if (view.treeCurrentUri.length) properties.showFor(view.treeCurrentUri, view.treeCurrentName); return }
         const uri = folder.rowUri(view.currentIndex)
         if (uri.length && !folder.busy) properties.showFor(uri, folder.rowName(view.currentIndex))
     }
@@ -224,6 +229,7 @@ ApplicationWindow {
         returnFocusItem: view
     }
     function activateRow(row, ask) {
+        if (view.treeActive) { window.activateUri(folder, view.treeCurrentUri, view.treeCurrentName, ask); return }
         const uri = folder.rowUri(row)
         window.activateUri(folder, uri, folder.rowName(row), ask)
     }
@@ -247,9 +253,10 @@ ApplicationWindow {
     }
     header: Rectangle {
         enabled: !view.newFolderEditing
-        height: window.width < 1400 ? 120 : 72
+        height: Math.max(window.width < 1400 ? 120 : 72, headerGrid.implicitHeight + Theme.medium * 2)
         color: Theme.surfaceContainer
         GridLayout {
+            id: headerGrid
             // REQ-UI layout: the action row needs about 780 px for twelve buttons, so two
             // columns only fit once the window leaves room for navigation plus actions.
             // Below that the rows stack; at 1100 px a two-column grid pushed the actions
@@ -265,7 +272,7 @@ ApplicationWindow {
                 spacing: Theme.small
                 ToolbarButton { objectName: "backButton"; text: qsTr("Back"); symbol: "arrow_back"; compact: true; enabled: view.canNavigateBack; onClicked: view.navigateBack() }
                 ToolbarButton { objectName: "forwardButton"; text: qsTr("Forward"); symbol: "arrow_forward"; compact: true; enabled: view.canNavigateForward; onClicked: view.navigateForward() }
-                ToolbarButton { objectName: "homeButton"; text: qsTr("Home"); symbol: "home"; compact: true; onClicked: folder.goHome() }
+                ToolbarButton { objectName: "homeButton"; text: qsTr("Home"); symbol: "home"; compact: true; onClicked: view.navigateHome() }
                 ToolbarButton { objectName: "upButton"; text: qsTr("Up"); symbol: "arrow_upward"; compact: true; onClicked: view.navigateUp() }
                 TextField {
                     id: address
@@ -302,9 +309,22 @@ ApplicationWindow {
                     Keys.onEscapePressed: event => { window.cancelAddressEdit(); event.accepted = true }
                 }
             }
-            RowLayout {
+            Flow {
                 objectName: "actionToolbar"
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
                 Layout.alignment: Qt.AlignRight
+                Layout.preferredWidth: fullRowWidth
+                readonly property real fullRowWidth: {
+                    let total = 0
+                    let visibleItems = 0
+                    for (const item of children) {
+                        if (!item.visible) continue
+                        total += item.implicitWidth
+                        ++visibleItems
+                    }
+                    return total + Math.max(0, visibleItems - 1) * spacing
+                }
                 spacing: Theme.small
                 ToolbarButton {
                     objectName: "selectionButton"
@@ -322,9 +342,9 @@ ApplicationWindow {
                         palette.highlight: Theme.primaryContainer
                         palette.highlightedText: Theme.mOnSurface
                         // Chrome and M03 transitions come from HicsMenu (blob membrane).
-                        MenuItem { text: qsTr("Select all"); onTriggered: folder.selectAll() }
-                        MenuItem { objectName: "invertSelectionAction"; text: qsTr("Invert selection"); enabled: folder.count > 0 && !folder.busy; onTriggered: folder.invertSelection() }
-                        MenuItem { text: qsTr("Deselect"); onTriggered: folder.clearSelection() }
+                        MenuItem { text: qsTr("Select all"); onTriggered: view.selectAllVisible() }
+                        MenuItem { objectName: "invertSelectionAction"; text: qsTr("Invert selection"); enabled: folder.count > 0 && !folder.busy; onTriggered: view.invertVisibleSelection() }
+                        MenuItem { text: qsTr("Deselect"); onTriggered: view.clearVisibleSelection() }
                     }
                 }
                 ToolbarButton {
@@ -344,6 +364,7 @@ ApplicationWindow {
                         MenuItem { text: qsTr("Icons"); checkable: true; checked: view.iconsActive; onTriggered: view.setMode("icons") }
                         MenuItem { text: qsTr("List"); checkable: true; checked: view.mode === "list"; onTriggered: view.setMode("list") }
                         MenuItem { text: qsTr("Columns"); checkable: true; checked: view.columnsActive; onTriggered: view.setMode("columns") }
+                        MenuItem { text: qsTr("Gallery"); checkable: true; checked: view.galleryActive; onTriggered: view.setMode("gallery") }
                         MenuItem { text: qsTr("Tree"); checkable: true; checked: view.treeActive; onTriggered: view.setMode("tree") }
                         MenuSeparator {}
                         MenuItem { objectName: "zoomInAction"; text: qsTr("Increase icon size"); enabled: view.zoomLevel < Theme.iconSizes.length - 1; onTriggered: view.changeZoom(1) }
@@ -416,8 +437,8 @@ ApplicationWindow {
                         MenuItem { text: qsTr("Open with…"); onTriggered: window.activateRow(view.currentIndex, true) }
                     }
                 }
-                ToolbarButton { objectName: "copyFilesButton"; text: qsTr("Copy"); symbol: "content_copy"; compact: true; enabled: folder.selectedCount > 0 && !folder.busy; onClicked: folder.copySelectionFiles() }
-                ToolbarButton { objectName: "copyToButton"; text: qsTr("Copy to…"); symbol: "file_copy"; compact: true; enabled: folder.selectedCount > 0 && !folder.busy; onClicked: window.showCopyDialog() }
+                ToolbarButton { objectName: "copyFilesButton"; text: qsTr("Copy"); symbol: "content_copy"; compact: true; enabled: view.selectionCount > 0 && !folder.busy; onClicked: view.copySelectedFiles() }
+                ToolbarButton { objectName: "copyToButton"; text: qsTr("Copy to…"); symbol: "file_copy"; compact: true; enabled: view.selectionCount > 0 && !folder.busy; onClicked: window.showCopyDialog() }
                 ToolbarButton { objectName: "moveToButton"; text: qsTr("Move to…"); symbol: "drive_file_move"; compact: true; enabled: folder.selectedCount > 0 && !folder.busy && !folder.trashing; onClicked: window.showMoveDialog() }
                 ToolbarButton { objectName: "renameButton"; text: qsTr("Rename"); symbol: "edit"; compact: true; enabled: !folder.busy && !folder.creatingDirectory && folder.selectedCount === 1; onClicked: view.beginRename() }
                 ToolbarButton { objectName: "newFolderButton"; text: qsTr("Create folder"); symbol: "create_new_folder"; compact: true; enabled: !folder.busy && !folder.creatingDirectory; onClicked: view.beginNewFolder() }
@@ -428,7 +449,7 @@ ApplicationWindow {
                     compact: true
                     onClicked: filterBar.visible ? filterBar.close() : filterBar.open()
                 }
-                ToolbarButton { objectName: "propertiesButton"; text: qsTr("Properties"); symbol: "info"; compact: true; enabled: view.currentIndex >= 0 && view.currentIndex < folder.count && !folder.busy; onClicked: window.showProperties() }
+                ToolbarButton { objectName: "propertiesButton"; text: qsTr("Properties"); symbol: "info"; compact: true; enabled: (view.treeActive ? view.treeCurrentUri.length > 0 : view.currentIndex >= 0 && view.currentIndex < folder.count) && !folder.busy; onClicked: window.showProperties() }
                 ToolbarButton { objectName: "trashButton"; text: qsTr("Trash"); symbol: "delete"; compact: true; onClicked: trashPanel.open() }
                 ToolbarButton { objectName: "recoveryButton"; text: qsTr("Operation journal"); symbol: "history"; compact: true; onClicked: recoveryDialog.open() }
                 ToolbarButton { text: qsTr("Refresh"); symbol: "refresh"; compact: true; onClicked: folder.refresh() }
@@ -461,6 +482,8 @@ ApplicationWindow {
             externalModalOpen: properties.visible || riskDialog.visible || recoveryDialog.visible || copyDialog.visible || copyReport.visible || permanentDelete.visible || trashPanel.visible || moveDialog.visible || quickView.visible
             onTreeActivationRequested: (uri, name) => window.activateUri(folder, uri, name, false)
             onTreeQuickViewRequested: (uri, name, directory) => quickView.showFor(name, uri, directory)
+            onTreeOpenWithRequested: (uri, name) => window.activateUri(folder, uri, name, true)
+            onTreePropertiesRequested: (uri, name) => properties.showFor(uri, name)
             onCopyToRequested: window.showCopyDialog()
             onMoveToRequested: window.showMoveDialog()
             onFilterRequested: window.openFilterFor(true)
@@ -497,6 +520,8 @@ ApplicationWindow {
                     onActivated: window.secondaryActive = true
                     onTreeActivationRequested: (uri, name) => window.activateUri(secondaryFolder, uri, name, false)
                     onTreeQuickViewRequested: (uri, name, directory) => quickView.showFor(name, uri, directory)
+                    onTreeOpenWithRequested: (uri, name) => window.activateUri(secondaryFolder, uri, name, true)
+                    onTreePropertiesRequested: (uri, name) => properties.showFor(uri, name)
                     onActivationRequested: row => window.activateUri(secondaryFolder, secondaryFolder.rowUri(row), secondaryFolder.rowName(row), false)
                     onContextOpenRequested: (row, ask) => window.activateUri(secondaryFolder, secondaryFolder.rowUri(row), secondaryFolder.rowName(row), ask)
                     onCopyToRequested: window.showCopyDialog()
@@ -561,8 +586,8 @@ ApplicationWindow {
             // is false at the default width (REQ-I18N-042).
             readonly property bool truncated: contentWidth > width + 1
             Layout.fillWidth: true; textFormat: Text.PlainText; elide: Text.ElideRight; text: view.typeAheadStatus || (folder.busy ? qsTr("Reading folder…") : folder.clipboardBusy ? qsTr("Preparing clipboard…") : folder.sorting ? qsTr("Sorting…") : folder.refreshing ? qsTr("Refreshing folder…") : (folder.watchMechanism === "polling"
-            ? qsTr("Selected: %1 of %2 · auto-refresh by polling").arg(folder.selectedCount).arg(folder.count)
-            : qsTr("Selected: %1 of %2").arg(folder.selectedCount).arg(folder.count))); color: Theme.mOnSurfaceVariant }
+            ? qsTr("Selected: %1 of %2 · auto-refresh by polling").arg(view.selectionCount).arg(view.entryCount)
+            : qsTr("Selected: %1 of %2").arg(view.selectionCount).arg(view.entryCount))); color: Theme.mOnSurfaceVariant }
     }
     TapHandler { enabled: !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible; acceptedButtons: Qt.BackButton; onTapped: view.navigateBack() }
     TapHandler { enabled: !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible; acceptedButtons: Qt.ForwardButton; onTapped: view.navigateForward() }
@@ -575,6 +600,7 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+Shift+L"; enabled: !view.newFolderEditing && view.activeFocus && !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible && !folder.busy && !folder.sorting && !folder.refreshing; onActivated: sortMenu.popup() }
     Shortcut { sequence: "Ctrl+1"; enabled: !view.newFolderEditing && view.activeFocus && !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible; onActivated: view.setIcons(true) }
     Shortcut { sequence: "Ctrl+3"; enabled: !view.newFolderEditing && view.activeFocus && !window.anyModalOpen; onActivated: view.setMode("columns") }
+    Shortcut { sequence: "Ctrl+5"; enabled: !view.newFolderEditing && view.activeFocus && !window.anyModalOpen; onActivated: view.setMode("gallery") }
     Shortcut { sequence: "Ctrl+4"; enabled: !view.newFolderEditing && view.activeFocus && !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible; onActivated: view.setMode("tree") }
     Shortcut { sequence: "Ctrl+2"; enabled: !view.newFolderEditing && view.activeFocus && !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible; onActivated: view.setIcons(false) }
     Shortcut { sequence: "Alt+Return"; enabled: !view.newFolderEditing && view.activeFocus && !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible; onActivated: window.showProperties() }

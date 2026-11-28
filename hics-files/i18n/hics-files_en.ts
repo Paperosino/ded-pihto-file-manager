@@ -202,6 +202,18 @@
             <source>Close</source>
             <translation>Close</translation>
         </message>
+        <message>
+            <source>Current file: prepared %1 of %2</source>
+            <translation>Current file: prepared %1 of %2</translation>
+        </message>
+        <message>
+            <source>Data estimate: %1 · Available to you: %2</source>
+            <translation>Data estimate: %1 · Available to you: %2</translation>
+        </message>
+        <message>
+            <source>Processed %1 of %2 · Copied %3 · Errors %4 · Warnings %5 · %6</source>
+            <translation>Processed %1 of %2 · Copied %3 · Errors %4 · Warnings %5 · %6</translation>
+        </message>
     </context>
     <context>
         <name>CopyReportDialog</name>
@@ -373,6 +385,14 @@
             <source>Close</source>
             <translation>Close</translation>
         </message>
+        <message>
+            <source>Data size: %1</source>
+            <translation>Data size: %1</translation>
+        </message>
+        <message>
+            <source>Unavailable</source>
+            <translation>Unavailable</translation>
+        </message>
     </context>
     <context>
         <name>FileDelegate</name>
@@ -415,6 +435,14 @@
         <message>
             <source>Exact URI: %1</source>
             <translation>Exact URI: %1</translation>
+        </message>
+        <message>
+            <source>%1 (%2 bytes)</source>
+            <translation>%1 (%2 bytes)</translation>
+        </message>
+        <message>
+            <source>%1 (%2 bytes) · on disk: %3 (%4 bytes)</source>
+            <translation>%1 (%2 bytes) · on disk: %3 (%4 bytes)</translation>
         </message>
     </context>
     <context>
@@ -502,6 +530,10 @@
         <message>
             <source>Properties</source>
             <translation>Properties</translation>
+        </message>
+        <message>
+            <source>Quick preview</source>
+            <translation>Quick preview</translation>
         </message>
     </context>
     <context>
@@ -740,6 +772,18 @@
         <message>
             <source>Columns</source>
             <translation>Columns</translation>
+        </message>
+        <message>
+            <source>Gallery</source>
+            <translation>Gallery</translation>
+        </message>
+        <message>
+            <source>The selected objects could not be identified. Refresh the folder and try again.</source>
+            <translation>The selected objects could not be identified. Refresh the folder and try again.</translation>
+        </message>
+        <message>
+            <source>Tree</source>
+            <translation>Tree</translation>
         </message>
     </context>
     <context>
@@ -1441,13 +1485,25 @@
             <extracomment>%1 is the untranslated message code, kept for bug reports.</extracomment>
             <translation>An unexpected problem occurred (%1). Please report it.</translation>
         </message>
+        <message>
+            <source>Regular expressions are not available in this build.</source>
+            <translation>Regular expressions are not available in this build.</translation>
+        </message>
+        <message>
+            <source>The glob pattern is not valid.</source>
+            <translation>The glob pattern is not valid.</translation>
+        </message>
+        <message>
+            <source>Unicode filter text could not be normalized.</source>
+            <translation>Unicode filter text could not be normalized.</translation>
+        </message>
     </context>
     <context>
         <name>ColumnsView</name>
-    <message>
-      <source>The folder's selection cannot be cached. Clear or reduce it before opening another folder.</source>
-      <translation>The folder's selection cannot be cached. Clear or reduce it before opening another folder.</translation>
-    </message>
+        <message>
+            <source>The folder's selection cannot be cached. Clear or reduce it before opening another folder.</source>
+            <translation>The folder's selection cannot be cached. Clear or reduce it before opening another folder.</translation>
+        </message>
         <message>
             <source>All cached folders are in use. Finish an operation or narrow the window before opening another folder.</source>
             <translation>All cached folders are in use. Finish an operation or narrow the window before opening another folder.</translation>
@@ -1488,6 +1544,74 @@
             <source>Wider column</source>
             <translation>Wider column</translation>
         </message>
+        <message>
+            <source>File text preview</source>
+            <translation>File text preview</translation>
+        </message>
+        <message>
+            <source>Hide preview</source>
+            <translation>Hide preview</translation>
+        </message>
+        <message>
+            <source>No preview is available for this type. Open the file to view it.</source>
+            <translation>No preview is available for this type. Open the file to view it.</translation>
+        </message>
+        <message>
+            <source>Only the first 256 KiB or 5,000 lines are shown.</source>
+            <translation>Only the first 256 KiB or 5,000 lines are shown.</translation>
+        </message>
+        <message>
+            <source>Open</source>
+            <translation>Open</translation>
+        </message>
+        <message>
+            <source>Preparing preview</source>
+            <translation>Preparing preview</translation>
+        </message>
+        <message>
+            <source>Preparing preview…</source>
+            <translation>Preparing preview…</translation>
+        </message>
+        <message>
+            <source>Preparing the preview took too long. Try again.</source>
+            <translation>Preparing the preview took too long. Try again.</translation>
+        </message>
+        <message>
+            <source>Quick preview supports regular files. Symbolic links and special files are not followed.</source>
+            <translation>Quick preview supports regular files. Symbolic links and special files are not followed.</translation>
+        </message>
+        <message>
+            <source>Show preview</source>
+            <translation>Show preview</translation>
+        </message>
+        <message>
+            <source>The file changed while the preview was being prepared. Try again.</source>
+            <translation>The file changed while the preview was being prepared. Try again.</translation>
+        </message>
+        <message>
+            <source>The file could not be read for preview.</source>
+            <translation>The file could not be read for preview.</translation>
+        </message>
+        <message>
+            <source>The image could not be decoded.</source>
+            <translation>The image could not be decoded.</translation>
+        </message>
+        <message>
+            <source>The image is too large for quick preview.</source>
+            <translation>The image is too large for quick preview.</translation>
+        </message>
+        <message>
+            <source>The preview could not be prepared.</source>
+            <translation>The preview could not be prepared.</translation>
+        </message>
+        <message>
+            <source>The preview helper is not installed or could not be started.</source>
+            <translation>The preview helper is not installed or could not be started.</translation>
+        </message>
+        <message>
+            <source>This text encoding is not supported by quick preview.</source>
+            <translation>This text encoding is not supported by quick preview.</translation>
+        </message>
     </context>
     <context>
         <name>FolderTree</name>
@@ -1510,6 +1634,132 @@
         <message>
             <source>Unable to read this folder. Use the arrow to retry.</source>
             <translation>Unable to read this folder. Use the arrow to retry.</translation>
+        </message>
+    </context>
+    <context>
+        <name>GalleryView</name>
+        <message>
+            <source>%1 of %2</source>
+            <translation>%1 of %2</translation>
+        </message>
+        <message>
+            <source>A folder. Open it to see what is inside.</source>
+            <translation>A folder. Open it to see what is inside.</translation>
+        </message>
+        <message>
+            <source>Choose a file to preview.</source>
+            <translation>Choose a file to preview.</translation>
+        </message>
+        <message>
+            <source>File metadata</source>
+            <translation>File metadata</translation>
+        </message>
+        <message>
+            <source>File text preview</source>
+            <translation>File text preview</translation>
+        </message>
+        <message>
+            <source>Fit</source>
+            <translation>Fit</translation>
+        </message>
+        <message>
+            <source>Next</source>
+            <translation>Next</translation>
+        </message>
+        <message>
+            <source>No preview is available for this type. Open the file to view it.</source>
+            <translation>No preview is available for this type. Open the file to view it.</translation>
+        </message>
+        <message>
+            <source>Only the first 256 KiB or 5,000 lines are shown.</source>
+            <translation>Only the first 256 KiB or 5,000 lines are shown.</translation>
+        </message>
+        <message>
+            <source>Open</source>
+            <translation>Open</translation>
+        </message>
+        <message>
+            <source>Preparing preview</source>
+            <translation>Preparing preview</translation>
+        </message>
+        <message>
+            <source>Preparing preview…</source>
+            <translation>Preparing preview…</translation>
+        </message>
+        <message>
+            <source>Preparing the preview took too long. Try again.</source>
+            <translation>Preparing the preview took too long. Try again.</translation>
+        </message>
+        <message>
+            <source>Previous</source>
+            <translation>Previous</translation>
+        </message>
+        <message>
+            <source>Properties</source>
+            <translation>Properties</translation>
+        </message>
+        <message>
+            <source>Quick preview</source>
+            <translation>Quick preview</translation>
+        </message>
+        <message>
+            <source>Quick preview supports regular files. Symbolic links and special files are not followed.</source>
+            <translation>Quick preview supports regular files. Symbolic links and special files are not followed.</translation>
+        </message>
+        <message>
+            <source>Retry</source>
+            <translation>Retry</translation>
+        </message>
+        <message>
+            <source>Retry thumbnail</source>
+            <translation>Retry thumbnail</translation>
+        </message>
+        <message>
+            <source>The file changed while the preview was being prepared. Try again.</source>
+            <translation>The file changed while the preview was being prepared. Try again.</translation>
+        </message>
+        <message>
+            <source>The file could not be read for preview.</source>
+            <translation>The file could not be read for preview.</translation>
+        </message>
+        <message>
+            <source>The image could not be decoded.</source>
+            <translation>The image could not be decoded.</translation>
+        </message>
+        <message>
+            <source>The image is too large for quick preview.</source>
+            <translation>The image is too large for quick preview.</translation>
+        </message>
+        <message>
+            <source>The preview could not be prepared.</source>
+            <translation>The preview could not be prepared.</translation>
+        </message>
+        <message>
+            <source>The preview helper is not installed or could not be started.</source>
+            <translation>The preview helper is not installed or could not be started.</translation>
+        </message>
+        <message>
+            <source>This text encoding is not supported by quick preview.</source>
+            <translation>This text encoding is not supported by quick preview.</translation>
+        </message>
+        <message>
+            <source>Zoom and pan</source>
+            <translation>Zoom and pan</translation>
+        </message>
+        <message>
+            <source>Zoom in</source>
+            <translation>Zoom in</translation>
+        </message>
+        <message>
+            <source>Zoom out</source>
+            <translation>Zoom out</translation>
+        </message>
+    </context>
+    <context>
+        <name>FormatHelper</name>
+        <message>
+            <source>%1/s</source>
+            <translation>%1/s</translation>
         </message>
     </context>
 </TS>

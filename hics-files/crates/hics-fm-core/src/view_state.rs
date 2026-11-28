@@ -209,10 +209,11 @@ impl ViewState {
 /// The three facts about a folder the store needs.
 #[derive(Clone, Copy, Debug)]
 pub struct FolderKey<'a> {
-    /// Absolute folder path.
+    /// Canonical folder URI; legacy callers may also use an absolute UTF-8 path.
     pub path: &'a str,
-    /// Whether this is one of the user's important places (home, XDG directories), which
-    /// eviction must not drop (REQ-VIEW-004).
+    /// Compatibility hint for callers without an explicit protected policy.
+    /// Production installs the bounded exact Home/XDG set through set_important_paths;
+    /// that policy takes precedence over this flag (REQ-VIEW-004).
     pub important: bool,
 }
 
@@ -224,8 +225,9 @@ pub struct ViewStore {
     overrides: BTreeMap<String, Overrides>,
     /// The default every folder starts from (REQ-VIEW-003).
     global: ViewState,
-    /// Paths eviction must protect; recorded when the folder was remembered.
+    /// Exact paths eviction must protect; production installs a bounded Home/XDG set.
     important: std::collections::BTreeSet<String>,
+    important_policy: bool,
     limit: usize,
     clock: u64,
 }
@@ -245,9 +247,65 @@ impl ViewStore {
             overrides: BTreeMap::new(),
             global: ViewState::default(),
             important: std::collections::BTreeSet::new(),
+            important_policy: false,
             limit: limit.max(1),
             clock: 0,
         }
+    }
+
+    /// Replace the exact protected Home/XDG URI set, before importing entries.
+    /// There can be at most Home plus eight user directories, all within the limit.
+    /// Invalid policy updates leave the old policy untouched.
+    pub fn set_important_paths(&mut self, paths: impl IntoIterator<Item = String>) -> bool {
+        let paths: std::collections::BTreeSet<_> = paths.into_iter().collect();
+        if paths.len() > 9 || paths.len() > self.limit {
+            return false;
+        }
+        self.important = paths;
+        self.important_policy = true;
+        self.evict();
+        true
+    }
+
+    fn tick(&mut self) -> u64 {
+        if self.clock == u64::MAX {
+            // Rebase ranks without changing ordering, including malicious/old timestamps.
+            let mut ages: Vec<_> =
+                self.entries.iter().map(|(path, state)| (state.used, path.clone())).collect();
+            ages.sort();
+            self.clock = 0;
+            for (_, path) in ages {
+                self.clock += 1;
+                if let Some(state) = self.entries.get_mut(&path) {
+                    state.used = self.clock;
+                }
+            }
+        }
+        self.clock += 1;
+        self.clock
+    }
+
+    /// Read-only persistence snapshot: exporting must not count as a user visit.
+    #[must_use]
+    pub fn snapshot(&self) -> Vec<(String, ViewState, Overrides)> {
+        self.entries
+            .iter()
+            .map(|(path, state)| (path.clone(), state.clone(), self.overrides_of(path)))
+            .collect()
+    }
+
+    /// Import an existing observation without changing its recorded LRU age.
+    /// Install the protected set first; imported override bits win over inference.
+    pub fn import(&mut self, path: String, state: ViewState, bits: Option<Overrides>) {
+        self.clock = self.clock.max(state.used);
+        let bits = bits.unwrap_or_else(|| state.overrides_against(&self.global));
+        if bits.is_empty() {
+            self.overrides.remove(&path);
+        } else {
+            self.overrides.insert(path.clone(), bits);
+        }
+        self.entries.insert(path, state);
+        self.evict();
     }
 
     /// Number of remembered folders.
@@ -269,8 +327,7 @@ impl ViewStore {
     /// ancestor's scroll names a file in another folder.
     #[must_use]
     pub fn resolve(&mut self, folder: &FolderKey<'_>) -> ViewState {
-        self.clock = self.clock.saturating_add(1);
-        let now = self.clock;
+        let now = self.tick();
         if let Some(state) = self.entries.get_mut(folder.path) {
             state.used = now;
             // A folder that stored a non-overridden field copied the *old* global value;
@@ -299,9 +356,16 @@ impl ViewStore {
             if cut == 0 {
                 break;
             }
-            current = current.get(..cut).unwrap_or("/");
+            current = if current.starts_with("file:///") && cut == "file://".len() {
+                "file:///"
+            } else {
+                current.get(..cut).unwrap_or("/")
+            };
             if let Some((key, state)) = self.entries.get_key_value(current) {
                 return Some((key, state));
+            }
+            if current == "file:///" {
+                break;
             }
         }
         None
@@ -330,9 +394,18 @@ impl ViewStore {
 
     /// Record `state` for `folder` and evict if the store grew past its limit.
     pub fn remember(&mut self, folder: &FolderKey<'_>, state: &ViewState) {
-        self.clock = self.clock.saturating_add(1);
+        let now = self.tick();
+        // Compatibility hints cannot grow an unbounded protected set. Production
+        // installs the exact Home/XDG policy, which takes precedence over hints.
+        if !self.important_policy
+            && folder.important
+            && !self.important.contains(folder.path)
+            && self.important.len() >= self.limit.min(9)
+        {
+            return;
+        }
         let mut stored = state.clone();
-        stored.used = self.clock;
+        stored.used = now;
         // Only the fields that differ from the global default are this folder's own.
         let bits = state.overrides_against(&self.global);
         if bits.is_empty() {
@@ -340,10 +413,12 @@ impl ViewStore {
         } else {
             self.overrides.insert(folder.path.to_owned(), bits);
         }
-        if folder.important {
-            self.important.insert(folder.path.to_owned());
-        } else {
-            self.important.remove(folder.path);
+        if !self.important_policy {
+            if folder.important {
+                self.important.insert(folder.path.to_owned());
+            } else {
+                self.important.remove(folder.path);
+            }
         }
         self.entries.insert(folder.path.to_owned(), stored);
         self.evict();
@@ -364,8 +439,8 @@ impl ViewStore {
 
     /// Drop least-recently-used folders until the store fits.
     ///
-    /// Important places are never evicted while a non-important entry exists; if every
-    /// entry is important the store stops evicting rather than forgetting them.
+    /// The protected set is bounded to the configured capacity. Therefore an
+    /// overflowing store always has a non-protected victim, including after import.
     fn evict(&mut self) {
         while self.entries.len() > self.limit {
             let victim = self
@@ -400,7 +475,7 @@ impl ViewStore {
             }
             first = false;
             out.push_str(&format!(
-                "{}:{{\"mode\":\"{}\",\"zoom\":{},\"sortField\":{},\"sortDescending\":{},\"showHidden\":{},\"scroll\":{}}}",
+                "{}:{{\"mode\":\"{}\",\"zoom\":{},\"sortField\":{},\"sortDescending\":{},\"showHidden\":{},\"scroll\":{},\"used\":{}}}",
                 json_string(path),
                 match state.mode {
                     ViewMode::Icons => "icons",
@@ -415,6 +490,7 @@ impl ViewStore {
                     || "null".to_owned(),
                     |(id, offset)| format!("[{},{}]", id.0, offset)
                 ),
+                state.used,
             ));
         }
         out.push_str("}}");
@@ -682,5 +758,93 @@ mod width_tests {
         assert_eq!(auto_fit_width(f64::NAN, 8.0), MIN_COLUMN_WIDTH);
         assert!(auto_fit_width(1.0e9, 8.0) >= MIN_COLUMN_WIDTH);
         assert_eq!(auto_fit_width(-50.0, 8.0), MIN_COLUMN_WIDTH);
+    }
+}
+
+#[cfg(test)]
+mod uri_ancestor_tests {
+    use super::*;
+    #[test]
+    fn canonical_uri_descendant_inherits_root_without_raw_name_collision() {
+        let mut store = ViewStore::default();
+        let root = ViewState { zoom: 64, ..ViewState::default() };
+        store.remember(&FolderKey { path: "file:///", important: true }, &root);
+        assert_eq!(
+            store.resolve(&FolderKey { path: "file:///tmp/raw-%FF/child", important: false }).zoom,
+            64
+        );
+    }
+}
+
+#[cfg(test)]
+mod bounded_lru_tests {
+    use super::*;
+    fn key(path: &str) -> FolderKey<'_> {
+        FolderKey { path, important: false }
+    }
+    #[test]
+    fn exact_places_survive_6000_home_descendants_under_the_hard_limit() {
+        let mut store = ViewStore::default();
+        assert!(
+            store.set_important_paths(["file:///home/user".into(), "file:///mnt/Documents".into()])
+        );
+        store.remember(&key("file:///home/user"), &ViewState::default());
+        store.remember(&key("file:///mnt/Documents"), &ViewState::default());
+        for index in 0..6000 {
+            store.remember(
+                &key(&format!("file:///home/user/sub-{index:04}")),
+                &ViewState::default(),
+            );
+        }
+        assert_eq!(store.len(), DEFAULT_LIMIT);
+        let paths = store.paths();
+        assert!(paths.contains(&"file:///home/user") && paths.contains(&"file:///mnt/Documents"));
+        assert!(!paths.contains(&"file:///home/user/sub-0000"));
+    }
+    #[test]
+    fn export_import_preserves_age_and_does_not_visit_every_entry() {
+        let mut store = ViewStore::new(2);
+        store.remember(&key("/z"), &ViewState::default());
+        store.remember(&key("/a"), &ViewState::default());
+        let _ = store.resolve(&key("/z"));
+        let before = store.snapshot();
+        assert_eq!(store.snapshot(), before);
+        let mut restored = ViewStore::new(2);
+        assert!(restored.set_important_paths([]));
+        for (path, state, bits) in before {
+            restored.import(path, state, Some(bits));
+        }
+        for candidate in [&mut store, &mut restored] {
+            candidate.remember(&key("/new"), &ViewState::default());
+            assert!(candidate.paths().contains(&"/z"));
+            assert!(!candidate.paths().contains(&"/a"));
+        }
+    }
+    #[test]
+    fn import_protects_old_places_and_policy_can_change_without_touching_age() {
+        let mut store = ViewStore::new(3);
+        assert!(store.set_important_paths(["/home".into(), "/external/Documents".into()]));
+        for (path, used) in [("/home", 1), ("/external/Documents", 2), ("/a", 10), ("/b", 20)] {
+            store.import(path.into(), ViewState { used, ..ViewState::default() }, None);
+        }
+        assert_eq!(store.paths(), vec!["/b", "/external/Documents", "/home"]);
+        let ages = store.snapshot();
+        assert!(store.set_important_paths(["/home".into(), "/new/Documents".into()]));
+        assert_eq!(store.snapshot(), ages);
+        store.remember(&key("/new/Documents"), &ViewState::default());
+        assert!(!store.paths().contains(&"/external/Documents"));
+        assert!(store.paths().contains(&"/new/Documents"));
+        assert!(!store.set_important_paths((0..10).map(|i| format!("/{i}"))));
+        assert_eq!(store.len(), 3);
+    }
+    #[test]
+    fn maximum_persisted_clock_rebases_without_losing_recency() {
+        let mut store = ViewStore::new(2);
+        store.import("/old".into(), ViewState { used: u64::MAX, ..ViewState::default() }, None);
+        store.import("/touched".into(), ViewState { used: 1, ..ViewState::default() }, None);
+        let _ = store.resolve(&key("/touched"));
+        store.remember(&key("/new"), &ViewState::default());
+        assert!(store.paths().contains(&"/touched"));
+        assert!(!store.paths().contains(&"/old"));
     }
 }

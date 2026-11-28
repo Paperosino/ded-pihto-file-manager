@@ -47,11 +47,17 @@ FocusScope {
     property string pendingSelectionRestore: ""
     property int watchActivity: 0
     function focusContent() {
-        if ((root.treeActive || root.columnsActive) && loader.item) loader.item.forceActiveFocus()
+        if ((root.treeActive || root.columnsActive || root.galleryActive) && loader.item) loader.item.forceActiveFocus()
         else typeInput.forceActiveFocus()
     }
     function navigateTo(location) {
         return columnsActive && loader.item ? loader.item.navigate(location) : directoryModel.openDirectory(location)
+    }
+    function navigateHome() {
+        const uri = directoryModel.homeLocation()
+        if (uri.length) return navigateTo(uri)
+        directoryModel.goHome()
+        return false
     }
     function navigateUp() {
         if (columnsActive && loader.item) return loader.item.goUp()
@@ -83,7 +89,7 @@ FocusScope {
 
     /// Whether a context menu is logically open. `visible` stays true while the close
     // transition plays, so a caller deciding whether to take focus must ask `opened`.
-    readonly property bool contextMenuVisible: contextMenu.opened
+    readonly property bool contextMenuVisible: contextMenu.opened || treeContext.opened
     property bool newFolderEditing: false
     property bool renamingEntry: false
     property bool externalModalOpen: false
@@ -137,8 +143,9 @@ FocusScope {
     readonly property bool iconsActive: mode === "icons"
     /// Whether the tree is the active component.
     readonly property bool treeActive: mode === "tree"
+    readonly property bool galleryActive: mode === "gallery"
     function setMode(value) {
-        if (mode === value || !["list", "icons", "tree", "columns"].includes(value)) return
+        if (mode === value || !["list", "icons", "tree", "columns", "gallery"].includes(value)) return
         const previousLocation = columnsActive && loader.item ? loader.item.activeLocation : ""
         const previousSelection = columnsActive && loader.item && loader.item.activeDirectoryModel ? loader.item.activeDirectoryModel.selectedSourcesJson() : ""
         clearTypeAhead()
@@ -231,7 +238,7 @@ FocusScope {
         opacity: 0
         focus: true
         activeFocusOnTab: true // Disabled while editing; Qt already excludes disabled items from Tab.
-        enabled: !root.newFolderEditing && !root.treeActive && !root.columnsActive
+        enabled: !root.newFolderEditing && !root.treeActive && !root.columnsActive && !root.galleryActive
         maximumLength: 1024
         containmentMask: Item { }
         inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
@@ -274,6 +281,56 @@ FocusScope {
     readonly property int treeSelectionCount: treeActive && loader.item ? loader.item.selectedCount : 0
     readonly property string treeCurrentUri: treeActive && loader.item ? loader.item.currentUri : ""
     function treeSelectedSourcesJson() { return treeActive && loader.item ? loader.item.selectedSourcesJson() : "[]" }
+    readonly property int selectionCount: treeActive ? treeSelectionCount : activeDirectoryModel.selectedCount
+    readonly property int entryCount: treeActive && loader.item ? loader.item.count : activeDirectoryModel.count
+    readonly property string treeCurrentName: treeActive && loader.item ? loader.item.currentName : ""
+    function selectAllVisible() { if (treeActive && loader.item) loader.item.selectAll(); else activeDirectoryModel.selectAll() }
+    function invertVisibleSelection() { if (treeActive && loader.item) loader.item.invertSelection(); else activeDirectoryModel.invertSelection() }
+    function clearVisibleSelection() { if (treeActive && loader.item) loader.item.clearSelection(); else activeDirectoryModel.clearSelection() }
+
+    function selectionSourcesJson() { return treeActive ? treeSelectedSourcesJson() : activeDirectoryModel.selectedSourcesJson() }
+    function copySelectedFiles() {
+        if (treeActive && loader.item) activeDirectoryModel.copyUris(loader.item.selectedUris, 2)
+        else activeDirectoryModel.copySelectionFiles()
+    }
+    function copySelectedText(names) {
+        if (treeActive && loader.item) activeDirectoryModel.copyUris(loader.item.selectedUris, names ? 1 : 0)
+        else activeDirectoryModel.copySelectionText(names)
+    }
+    signal treeOpenWithRequested(string uri, string name)
+    signal treePropertiesRequested(string uri, string name)
+    function showTreeContext(index, sceneX, sceneY) {
+        if (!treeActive || !loader.item || !loader.item.rows[index]) return
+        const row = loader.item.rows[index]
+        treeContext.targetUri = row.uri
+        treeContext.targetName = row.name
+        treeContext.targetDirectory = row.directory
+        const point = root.mapFromItem(null, sceneX, sceneY)
+        treeContext.popup(point.x, point.y)
+    }
+    HicsMenu {
+        id: treeContext
+        objectName: "treeContextMenu"
+        property string targetUri: ""
+        property string targetName: ""
+        property bool targetDirectory: false
+        onClosed: if (!root.externalModalOpen) root.focusContent()
+        MenuItem { text: qsTr("Open"); onTriggered: root.treeActivationRequested(treeContext.targetUri, treeContext.targetName) }
+        MenuItem { text: qsTr("Open with…"); enabled: !treeContext.targetDirectory; onTriggered: root.treeOpenWithRequested(treeContext.targetUri, treeContext.targetName) }
+        MenuItem { text: qsTr("Quick preview"); onTriggered: root.treeQuickViewRequested(treeContext.targetUri, treeContext.targetName, treeContext.targetDirectory) }
+        MenuSeparator {}
+        MenuItem { text: qsTr("Copy"); enabled: root.selectionCount > 0; onTriggered: root.copySelectedFiles() }
+        MenuItem { text: qsTr("Copy to…"); enabled: root.selectionCount > 0; onTriggered: root.copyToRequested() }
+        MenuItem { text: qsTr("Copy path"); enabled: root.selectionCount > 0; onTriggered: root.copySelectedText(false) }
+        MenuItem { text: qsTr("Copy name"); enabled: root.selectionCount > 0; onTriggered: root.copySelectedText(true) }
+        MenuSeparator {}
+        MenuItem { text: qsTr("Select all"); onTriggered: if (loader.item) loader.item.selectAll() }
+        MenuItem { text: qsTr("Invert selection"); onTriggered: if (loader.item) loader.item.invertSelection() }
+        MenuItem { text: qsTr("Deselect"); enabled: root.selectionCount > 0; onTriggered: if (loader.item) loader.item.clearSelection() }
+        MenuSeparator {}
+        MenuItem { text: qsTr("Properties"); onTriggered: root.treePropertiesRequested(treeContext.targetUri, treeContext.targetName) }
+    }
+
 
     /// Shift+Delete: permanent removal, always confirmed by the window.
     signal permanentDeleteRequested()
@@ -401,7 +458,7 @@ FocusScope {
     property var refreshAnchor: null
     function captureRefreshAnchor() {
         // Tree and Columns own their identity-based cursor/scroll restoration.
-        if (treeActive || columnsActive) { refreshAnchor = null; return }
+        if (treeActive || columnsActive || galleryActive) { refreshAnchor = null; return }
         const viewport = loader.item
         if (!viewport) return
         let first = -1
@@ -415,12 +472,12 @@ FocusScope {
     function restoreRefreshAnchor() {
         const anchor = refreshAnchor
         refreshAnchor = null
-        if (!anchor || treeActive || columnsActive) return
+        if (!anchor || treeActive || columnsActive || galleryActive) return
         const generation = ++zoomGeneration
         const row = activeDirectoryModel.rowForIdentity(anchor.cursor)
         currentIndex = row >= 0 ? row : Math.min(anchor.oldCursor, activeDirectoryModel.count - 1)
         Qt.callLater(() => {
-            if (generation !== zoomGeneration || anchor.mode !== viewGeneration || treeActive || columnsActive || !loader.item) return
+            if (generation !== zoomGeneration || anchor.mode !== viewGeneration || treeActive || columnsActive || galleryActive || !loader.item) return
             const viewport = loader.item
             viewport.currentIndex = currentIndex
             viewport.forceLayout()
@@ -439,7 +496,7 @@ FocusScope {
         Qt.callLater(() => {
             if (generation !== viewGeneration) return
             const index = currentIndex
-            if (loader.item && !treeActive && !columnsActive) {
+            if (loader.item && !treeActive && !columnsActive && !galleryActive) {
                 loader.item.forceLayout()
                 loader.item.currentIndex = index
                 if (index >= 0) loader.item.positionViewAtIndex(index, ListView.Contain)
@@ -487,10 +544,25 @@ FocusScope {
         anchors.topMargin: (root.newFolderEditing ? creationEditor.height + Theme.small : 0)
             + (listHeader.visible ? listHeader.height : 0)
         enabled: !root.newFolderEditing
-        sourceComponent: root.columnsActive ? columnsViewComponent : (root.treeActive ? tree : (root.iconsActive ? grid : list))
+        sourceComponent: root.galleryActive ? galleryViewComponent : (root.columnsActive ? columnsViewComponent : (root.treeActive ? tree : (root.iconsActive ? grid : list)))
         onLoaded: {
             if (root.columnsActive || root.treeActive) item.forceActiveFocus()
-            else item.currentIndex = root.currentIndex
+            else { item.currentIndex = root.currentIndex; if (root.galleryActive) item.forceActiveFocus() }
+        }
+    }
+    Component {
+        id: galleryViewComponent
+        GalleryView {
+            directoryModel: root.directoryModel
+            currentIndex: root.currentIndex
+            onCurrentIndexChanged: root.currentIndex = currentIndex
+            onActivationRequested: row => root.activationRequested(row)
+            onQuickViewRequested: row => root.quickViewRequested(row)
+            onPropertiesRequested: row => root.propertiesRequested(row)
+            onContextMenuRequested: (row, sceneX, sceneY) => {
+                const point = root.mapFromItem(null, sceneX, sceneY)
+                root.showContext(row, true, point.x, point.y)
+            }
         }
     }
     Component {
@@ -521,6 +593,7 @@ FocusScope {
             directoryModel: root.directoryModel
             onActivationRequested: (uri, name) => root.treeActivationRequested(uri, name)
             onPreviewRequested: (uri, name, directory) => root.treeQuickViewRequested(uri, name, directory)
+            onContextMenuRequested: (index, sceneX, sceneY) => root.showTreeContext(index, sceneX, sceneY)
             onInteracted: root.activated()
             // REQ-VIEW-042: the tree renders only rows whose ancestors are open, so opening
             // a folder asks for its children instead of the tree walking the filesystem.
@@ -587,7 +660,7 @@ FocusScope {
         }
     }
     TapHandler {
-        enabled: !root.newFolderEditing && !root.columnsActive && !root.treeActive
+        enabled: !root.newFolderEditing && !root.columnsActive && !root.treeActive && !root.galleryActive
         onTapped: {
             const item = loader.item
             if (!item || item.indexAt(point.position.x + item.contentX, point.position.y + item.contentY) >= 0) return
@@ -602,6 +675,7 @@ FocusScope {
     Keys.onPressed: event => {
         if (newFolderEditing) { event.accepted = false; return }
         if (typeInput.inputMethodComposing && event.key !== Qt.Key_Escape) { event.accepted = false; return }
+        if (root.galleryActive && loader.item && loader.item.handleKey(event)) { event.accepted = true; return }
         if (root.treeActive && loader.item && loader.item.handleKey(event)) { event.accepted = true; return }
         // Modal returnFocusItem can put focus on this scope rather than the
         // Columns child. A key already consumed by that child must not run twice.
@@ -615,12 +689,12 @@ FocusScope {
             }
         }
         if (event.matches(StandardKey.Copy)) {
-            if (!event.isAutoRepeat && !activeDirectoryModel.busy && activeDirectoryModel.selectedCount > 0) activeDirectoryModel.copySelectionFiles()
+            if (!event.isAutoRepeat && !activeDirectoryModel.busy && root.selectionCount > 0) root.copySelectedFiles()
             event.accepted = true
             return
         }
         if (event.key === Qt.Key_C && (event.modifiers === (Qt.ControlModifier | Qt.ShiftModifier) || event.modifiers === (Qt.ControlModifier | Qt.AltModifier))) {
-            if (!event.isAutoRepeat) activeDirectoryModel.copySelectionText(event.modifiers === (Qt.ControlModifier | Qt.AltModifier))
+            if (!event.isAutoRepeat) root.copySelectedText(event.modifiers === (Qt.ControlModifier | Qt.AltModifier))
             event.accepted = true
             return
         }

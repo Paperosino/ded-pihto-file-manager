@@ -326,7 +326,15 @@ impl OperationEngine {
         work: impl FnOnce(&mut Journal) -> Result<T, OperationError> + Send + 'static,
     ) -> Result<T, OperationError> {
         let mut journal = self.0.journal.clone().lock_owned().await;
-        let result = tokio::task::spawn_blocking(move || work(&mut journal)).await;
+        let result = tokio::task::spawn_blocking(move || {
+            let result = work(&mut journal);
+            // Release the owned journal/lock before Tokio publishes the task result.
+            // Otherwise execute/drain can finish while the task cell still retains the
+            // last journal Arc, and immediate recovery inspection races its flock.
+            drop(journal);
+            result
+        })
+        .await;
         let result = match result {
             Ok(result) => result,
             Err(error) => {

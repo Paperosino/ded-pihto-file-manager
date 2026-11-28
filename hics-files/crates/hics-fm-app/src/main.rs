@@ -23,6 +23,12 @@ fn run() -> Result<(), Box<dyn Error>> {
         .build()?;
     hics_fm_qt::install_runtime(runtime.handle().clone())
         .map_err(|_| "runtime already initialized")?;
+    // Startup may await disk before any GUI object exists; workers own the actual IO.
+    if let Err(error) = runtime.block_on(hics_fm_qt::initialize_view_state()) {
+        eprintln!(
+            "hics-fm: using in-memory view defaults; preference persistence disabled; original file preserved: {error}"
+        );
+    }
     // The SDF blob membrane is a custom scene-graph shader; its smoke probe needs the
     // desktop OpenGL profile before the first window creates a context.
     hics_fm_qt::prepare_blob_probe_graphics();

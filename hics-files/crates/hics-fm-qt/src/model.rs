@@ -264,6 +264,9 @@ pub(crate) mod qobject {
         #[cxx_name = "goHome"]
         fn go_home(self: Pin<&mut FolderModel>);
         #[qinvokable]
+        #[cxx_name = "homeLocation"]
+        fn home_location(self: &FolderModel) -> QString;
+        #[qinvokable]
         #[cxx_name = "goUp"]
         fn go_up(self: Pin<&mut FolderModel>);
         #[qinvokable]
@@ -314,6 +317,12 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "cancelSort"]
         fn cancel_sort(self: Pin<&mut FolderModel>);
+        #[qinvokable]
+        #[cxx_name = "rowSourceSnapshot"]
+        fn row_source_snapshot(self: &FolderModel, row: i32) -> QString;
+        #[qinvokable]
+        #[cxx_name = "rowForSourceSnapshot"]
+        fn row_for_source_snapshot(self: &FolderModel, snapshot: &QString) -> i32;
         #[qinvokable]
         #[cxx_name = "rowIdentity"]
         fn row_identity(self: &FolderModel, row: i32) -> QString;
@@ -399,6 +408,9 @@ pub struct FolderModelRust {
     /// Expansion state for tree mode; built on first use so browsing never pays for it.
     tree: std::sync::OnceLock<std::sync::Mutex<hics_fm_core::TreeState>>,
     tree_epoch: std::sync::atomic::AtomicU64,
+    tree_sources: std::sync::Mutex<BTreeMap<String, String>>,
+    tree_cancellation: std::sync::Mutex<CancellationToken>,
+    tree_parallel: std::sync::OnceLock<Arc<tokio::sync::Semaphore>>,
     location: QString,
     error: QString,
     busy: bool,
@@ -459,10 +471,15 @@ pub struct FolderModelRust {
     generation: u64,
     cancellation: CancellationToken,
     entries: Arc<Vec<DirEntry>>,
+    mime_rows: Arc<crate::row::MimeRows>,
     uri: Option<Uri>,
 }
 impl Drop for FolderModelRust {
     fn drop(&mut self) {
+        self.tree_cancellation
+            .get_mut()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .cancel();
         self.watch_cancellation.cancel();
         self.refresh_cancellation.cancel();
         self.cancellation.cancel();
@@ -736,6 +753,14 @@ impl qobject::FolderModel {
                 false
             },
         }
+    }
+    pub fn home_location(&self) -> QString {
+        QString::from(
+            &std::env::var_os("HOME")
+                .and_then(|home| Uri::from_absolute_bytes(home.as_bytes()).ok())
+                .map(|uri| uri.to_string())
+                .unwrap_or_default(),
+        )
     }
     pub fn go_home(mut self: Pin<&mut Self>) {
         match std::env::var_os("HOME")
@@ -1179,12 +1204,29 @@ impl qobject::FolderModel {
             self.tree_set_children(&requested, &QString::from("[]"), true);
             return;
         };
+        let semaphore = self
+            .rust()
+            .tree_parallel
+            .get_or_init(|| Arc::new(tokio::sync::Semaphore::new(8)))
+            .clone();
+        let Ok(permit) = semaphore.try_acquire_owned() else {
+            self.tree_set_children(&requested, &QString::from("[]"), true);
+            return;
+        };
+        let cancellation = self
+            .rust()
+            .tree_cancellation
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .child_token();
         let generation = self.rust().generation;
         let show_hidden = self.rust().show_hidden;
         let tree_epoch = self.rust().tree_epoch.load(std::sync::atomic::Ordering::Relaxed);
         let qt = self.qt_thread();
         runtime.spawn(async move {
-            let context = OpContext::new(DirGeneration(generation));
+            let _permit = permit;
+            let mut context = OpContext::new(DirGeneration(generation));
+            context.cancellation = cancellation;
             let listed = crate::model::list_tree_children(&uri, context, show_hidden).await;
             // The Qt thread delivers the result; the model is not touched from here.
             let _ = qt.queue(move |mut model| {
@@ -1339,6 +1381,33 @@ impl qobject::FolderModel {
         // dataChanged subscribers may synchronously change selection again.
         let current_count = i32::try_from(self.rust().selection.len()).unwrap_or(i32::MAX);
         self.as_mut().set_selected_count(current_count);
+    }
+    /// One captured URI/identity observation; never resolve metadata on the UI thread.
+    pub fn row_source_snapshot(&self, row: i32) -> QString {
+        let state = self.rust();
+        if state.busy {
+            return QString::default();
+        }
+        let Some(parent) = state.uri.as_ref() else { return QString::default() };
+        let Some(entry) = self.entry_at_row(row) else { return QString::default() };
+        QString::from(&entry_source_snapshot(parent, entry).unwrap_or_default())
+    }
+    /// -1 means retry after pending work; -2 means invalid, missing or replaced.
+    pub fn row_for_source_snapshot(&self, snapshot: &QString) -> i32 {
+        let state = self.rust();
+        if state.busy || state.refreshing || state.sorting || state.projecting {
+            return -1;
+        }
+        let Some(parent) = state.uri.as_ref() else { return -2 };
+        let Ok(sources) = crate::copy_sources::decode(&snapshot.to_string()) else { return -2 };
+        if sources.len() != 1 || sources[0].expected.is_none() {
+            return -2;
+        }
+        matching_visible_source_ids(parent, &state.entries, &state.visible, &sources)
+            .first()
+            .and_then(|id| state.row_by_id.get(id))
+            .copied()
+            .unwrap_or(-2)
     }
     pub fn row_identity(&self, row: i32) -> QString {
         QString::from(
@@ -1714,7 +1783,7 @@ impl qobject::FolderModel {
                     // One constructor for rows, so a new column cannot be added in one
                     // place and forgotten in the other.
                     let _ = entry_uri;
-                    match make_row(&uri, entry) {
+                    match make_row(&uri, entry, &self.rust().mime_rows) {
                         Ok(row) => rows.push(row),
                         Err(_) => continue,
                     }
@@ -1738,12 +1807,12 @@ impl qobject::FolderModel {
             Err(error) => {
                 // Keep the previous result: an unusable pattern must not blank the list.
                 self.as_mut().rust_mut().visible = previous;
-                self.as_mut().set_filter_error(QString::from(match error {
-                    hics_fm_core::FilterError::RegexUnavailable => {
-                        "Regular expressions are not available in this build."
-                    },
-                    hics_fm_core::FilterError::InvalidGlob => "The glob pattern is not valid.",
-                }));
+                let code = match error {
+                    hics_fm_core::FilterError::RegexUnavailable => "filter_regex_unavailable",
+                    hics_fm_core::FilterError::InvalidGlob => "filter_invalid_glob",
+                    hics_fm_core::FilterError::NormalizationFailed => "filter_normalization_failed",
+                };
+                self.as_mut().set_filter_error(message(code, &[]));
             },
         }
     }
@@ -1828,7 +1897,8 @@ impl qobject::FolderModel {
                     return None;
                 }
                 by_id.get(&entry.id).map(|row| {
-                    make_row(uri, entry).map(|entry| qobject::RowInsertion { row: *row, entry })
+                    make_row(uri, entry, &self.rust().mime_rows)
+                        .map(|entry| qobject::RowInsertion { row: *row, entry })
                 })
             })
             .collect();
@@ -1877,9 +1947,7 @@ impl qobject::FolderModel {
     /// Called before the first batch arrives so the listing is drawn in the right mode and
     /// sort from the start, rather than being re-sorted after it appears.
     fn apply_remembered_view(mut self: Pin<&mut Self>, uri: &Uri) {
-        let path = String::from_utf8_lossy(uri.local_bytes()).into_owned();
-        let home = std::env::var("HOME").unwrap_or_default();
-        let important = !home.is_empty() && (path == home || path.starts_with(&format!("{home}/")));
+        let (path, important) = folder_state_key(uri);
         let key = hics_fm_core::FolderKey { path: &path, important };
         let state = crate::view_store::store(|store| store.resolve(&key));
         self.as_mut().rust_mut().sort_field = state.sort_field;
@@ -1896,6 +1964,12 @@ impl qobject::FolderModel {
     pub fn tree_reset(&self) {
         let state = self.rust();
         state.tree_epoch.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        {
+            let mut cancellation =
+                state.tree_cancellation.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            cancellation.cancel();
+            *cancellation = state.cancellation.child_token();
+        }
         let Some(root) = state.uri.clone() else { return };
         // The tree follows the visible projection, so hidden entries and filtered-out rows
         // do not appear in it either.
@@ -1905,6 +1979,23 @@ impl qobject::FolderModel {
             .filter_map(|source| state.entries.get(*source))
             .map(|entry| (entry.id, entry.name.clone(), entry.kind == EntryKind::Directory))
             .collect();
+        {
+            let mut sources =
+                state.tree_sources.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            sources.clear();
+            let mut source_bytes = 0usize;
+            for entry in state.visible.iter().filter_map(|source| state.entries.get(*source)) {
+                if let (Ok(uri), Some(snapshot)) =
+                    (child_uri(&root, &entry.name), entry_source_snapshot(&root, entry))
+                {
+                    source_bytes = source_bytes.saturating_add(uri.as_str().len() + snapshot.len());
+                    if source_bytes > 16 * 1024 * 1024 || sources.len() >= 100_000 {
+                        break;
+                    }
+                    sources.insert(uri.to_string(), snapshot);
+                }
+            }
+        }
         let mut fresh = hics_fm_core::TreeState::new_raw(root.clone(), children);
         let expanded = tree_state(state).expanded_uris();
         fresh.restore_expanded(&expanded);
@@ -1960,7 +2051,7 @@ impl qobject::FolderModel {
             return;
         };
         let parsed = values
-            .into_iter()
+            .iter()
             .enumerate()
             .map(|(index, value)| {
                 // Legacy string fixtures are only accepted for the existing low-level probes.
@@ -1989,8 +2080,38 @@ impl qobject::FolderModel {
             })
             .collect::<Option<Vec<_>>>();
         match parsed {
-            Some(children) => state.set_children_raw(&uri, children),
-            None => state.set_failed(&uri),
+            Some(children)
+                if state.loaded_entry_count().saturating_add(children.len()) <= 100_000 =>
+            {
+                let mut sources = self
+                    .rust()
+                    .tree_sources
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                // A new observation invalidates old snapshots under this parent. Selection
+                // keeps its own frozen source and admission must compare it on execution.
+                let prefix = format!("{}/", uri.as_str().trim_end_matches('/'));
+                sources.retain(|key, _| !key.starts_with(&prefix));
+                let mut source_bytes: usize =
+                    sources.iter().map(|(uri, snapshot)| uri.len() + snapshot.len()).sum();
+                for value in &values {
+                    let Some(snapshot) = value["sourceSnapshot"].as_str() else { continue };
+                    let Ok(decoded) = crate::copy_sources::decode(snapshot) else { continue };
+                    if decoded.len() == 1
+                        && decoded[0].expected.is_some()
+                        && value["uri"].as_str() == Some(decoded[0].uri.as_str())
+                    {
+                        source_bytes = source_bytes
+                            .saturating_add(decoded[0].uri.as_str().len() + snapshot.len());
+                        if source_bytes > 16 * 1024 * 1024 || sources.len() >= 100_000 {
+                            break;
+                        }
+                        sources.insert(decoded[0].uri.to_string(), snapshot.to_string());
+                    }
+                }
+                state.set_children_raw(&uri, children);
+            },
+            _ => state.set_failed(&uri),
         }
     }
 
@@ -1998,6 +2119,8 @@ impl qobject::FolderModel {
     pub fn tree_rows_json(&self) -> QString {
         let Some(root) = self.rust().uri.clone() else { return QString::from("[]") };
         let state = tree_state(self.rust());
+        let sources =
+            self.rust().tree_sources.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let rows: Vec<serde_json::Value> = state
             .rows(&root)
             .into_iter()
@@ -2011,6 +2134,7 @@ impl qobject::FolderModel {
                     "empty": row.empty,
                     "failed": row.failed,
                     "uri": row.uri.as_str(),
+                    "sourceSnapshot": sources.get(row.uri.as_str()).map(String::as_str).unwrap_or(""),
                 })
             })
             .collect();
@@ -2028,9 +2152,7 @@ impl qobject::FolderModel {
     /// The current folder's remembered column widths as a JSON array.
     pub fn column_widths_json(&self) -> QString {
         let Some(uri) = self.rust().uri.as_ref() else { return QString::default() };
-        let path = String::from_utf8_lossy(uri.local_bytes()).into_owned();
-        let home = std::env::var("HOME").unwrap_or_default();
-        let important = !home.is_empty() && (path == home || path.starts_with(&format!("{home}/")));
+        let (path, important) = folder_state_key(uri);
         let key = hics_fm_core::FolderKey { path: &path, important };
         let widths = crate::view_store::store(|store| store.resolve(&key).column_widths);
         let text = widths.iter().map(u16::to_string).collect::<Vec<_>>().join(",");
@@ -2046,9 +2168,7 @@ impl qobject::FolderModel {
             *slot = value;
         }
         let Some(uri) = self.rust().uri.clone() else { return };
-        let path = String::from_utf8_lossy(uri.local_bytes()).into_owned();
-        let home = std::env::var("HOME").unwrap_or_default();
-        let important = !home.is_empty() && (path == home || path.starts_with(&format!("{home}/")));
+        let (path, important) = folder_state_key(&uri);
         let key = hics_fm_core::FolderKey { path: &path, important };
         let state = hics_fm_core::ViewState {
             sort_field: self.rust().sort_field,
@@ -2111,9 +2231,7 @@ impl qobject::FolderModel {
 
     fn remember_view(self: Pin<&mut Self>) {
         let Some(uri) = self.rust().uri.clone() else { return };
-        let path = String::from_utf8_lossy(uri.local_bytes()).into_owned();
-        let home = std::env::var("HOME").unwrap_or_default();
-        let important = !home.is_empty() && (path == home || path.starts_with(&format!("{home}/")));
+        let (path, important) = folder_state_key(&uri);
         let key = hics_fm_core::FolderKey { path: &path, important };
         let state = hics_fm_core::ViewState {
             sort_field: self.rust().sort_field,
@@ -2175,8 +2293,9 @@ impl qobject::FolderModel {
         let descending = self.rust().sort_descending;
         let field = decode_sort_field(self.rust().sort_field).unwrap_or_default();
         let sort = EntrySort { field, descending, directories_first: !self.rust().mix_directories };
+        let mime_rows = Arc::clone(&self.rust().mime_rows);
         runtime.spawn(async move {
-            let result = collect(&uri, context, sort, false).await;
+            let result = collect(&uri, context, sort, false, Arc::clone(&mime_rows)).await;
             match result {
                 Ok(entries) => {
                     let mut iter = entries.into_iter();
@@ -2187,7 +2306,7 @@ impl qobject::FolderModel {
                         }
                         let rows = match batch
                             .iter()
-                            .map(|entry| make_row(&uri, entry))
+                            .map(|entry| make_row(&uri, entry, &mime_rows))
                             .collect::<Result<Vec<_>, _>>()
                         {
                             Ok(rows) => rows,
@@ -2318,6 +2437,8 @@ async fn list_tree_children(
 ) -> Result<String, VfsError> {
     let mut options = ListOptions::default();
     options.include_hidden = show_hidden;
+    options.stat_all = true;
+    options.stat_sync = StatSync::Refresh;
     let mut stream = LocalBackend.list(uri, options, context.child())?;
     let result = async {
         let mut rows = Vec::new();
@@ -2335,7 +2456,10 @@ async fn list_tree_children(
                 let kind = if entry.kind == EntryKind::Unknown {
                     LocalBackend.stat(&child, hics_fm_vfs::Follow::NoFollow, StatSync::Refresh, context.child()).await?.kind
                 } else { entry.kind };
-                rows.push(serde_json::json!({"id":entry.id.0.to_string(),"uri":child.as_str(),"directory":kind == EntryKind::Directory}));
+                let snapshot = entry_source_snapshot(uri, &entry).unwrap_or_default();
+                bytes_used += snapshot.len();
+                if bytes_used > 16*1024*1024 { return Err(VfsError::InvalidInput("tree snapshot budget exceeded".into())); }
+                rows.push(serde_json::json!({"id":entry.id.0.to_string(),"uri":child.as_str(),"directory":kind == EntryKind::Directory,"sourceSnapshot":snapshot}));
             }
             if batch.complete { complete = true; break; }
         }
@@ -2352,11 +2476,12 @@ async fn list_tree_children(
     }
 }
 
-async fn collect(
+pub(crate) async fn collect(
     uri: &Uri,
     context: OpContext,
     sort: EntrySort,
     refresh: bool,
+    mime_rows: Arc<crate::row::MimeRows>,
 ) -> Result<Vec<DirEntry>, VfsError> {
     let mut options = ListOptions::default();
     options.include_hidden = true;
@@ -2364,7 +2489,7 @@ async fn collect(
     // sorting by one of those fields.
     options.stat_all = true;
     options.stat_sync = if refresh { StatSync::Refresh } else { StatSync::Cached };
-    let mut stream = LocalBackend.list(uri, options, context)?;
+    let mut stream = LocalBackend.list(uri, options, context.child())?;
     let mut entries = Vec::new();
     let mut complete = false;
     while let Some(batch) = stream.next().await {
@@ -2376,12 +2501,35 @@ async fn collect(
     if !complete {
         return Err(VfsError::Cancelled);
     }
+    // Bound concurrent MIME/sniff workers across all cached columns and windows.
+    static MIME_WORKERS: std::sync::LazyLock<tokio::sync::Semaphore> =
+        std::sync::LazyLock::new(|| tokio::sync::Semaphore::new(8));
+    let wait_deadline = async {
+        match context.deadline {
+            Some(deadline) => tokio::time::sleep_until(deadline.into()).await,
+            None => std::future::pending::<()>().await,
+        }
+    };
+    let permit = tokio::select! {
+        biased;
+        _ = context.cancellation.cancelled() => return Err(VfsError::Cancelled),
+        _ = wait_deadline => return Err(VfsError::Timeout),
+        permit = MIME_WORKERS.acquire() => permit.map_err(|_| VfsError::Cancelled)?,
+    };
+    let uri = uri.clone();
     tokio::task::spawn_blocking(move || {
+        let _permit = permit;
+        context.check()?;
+        let values = crate::row::collect_mimes(&uri, &entries, &context)?;
         entries.sort_by(|a, b| compare_entries(sort, a, b));
-        entries
+        context.check()?;
+        let mut cache = mime_rows.write().unwrap_or_else(std::sync::PoisonError::into_inner);
+        context.check()?;
+        *cache = values;
+        Ok(entries)
     })
     .await
-    .map_err(|error| VfsError::InvalidInput(error.to_string()))
+    .map_err(|error| VfsError::InvalidInput(error.to_string()))?
 }
 
 pub(crate) fn engine_ready(engine: &cxx_qt_lib::QQmlApplicationEngine) -> bool {
@@ -2525,6 +2673,12 @@ fn describe_trash_error(error: &VfsError) -> QString {
     }
 }
 
+/// Persistent identity is an exact URI, never a lossy display path. In particular,
+/// raw 0xFF and the UTF-8 replacement character must not share folder preferences.
+fn folder_state_key(uri: &Uri) -> (String, bool) {
+    (crate::view_store::folder_key(uri), crate::view_store::is_important_uri(uri))
+}
+
 /// The backend's own detail for an error, used as a parameter, never as UI text.
 fn error_message(error: &VfsError) -> &str {
     match error {
@@ -2542,6 +2696,13 @@ fn child_uri(uri: &Uri, name: &EntryName) -> Result<Uri, hics_fm_core::UriError>
     }
     path.extend_from_slice(name.as_bytes());
     Uri::from_absolute_bytes(&path)
+}
+
+fn entry_source_snapshot(parent: &Uri, entry: &DirEntry) -> Option<String> {
+    let expected = entry.local_identity?;
+    let uri = child_uri(parent, &entry.name).ok()?;
+    crate::copy_sources::encode(&[crate::copy_sources::Source { uri, expected: Some(expected) }])
+        .ok()
 }
 
 /// Access the tree state kept alongside the model's Rust state.
@@ -2633,6 +2794,37 @@ pub(crate) fn location_text(uri: &Uri) -> &str {
 mod tree_listing_tests {
     use super::*;
     #[tokio::test]
+    async fn tree_sources_distinguish_replacement_and_cancelled_listing()
+    -> Result<(), Box<dyn std::error::Error>> {
+        use std::os::unix::ffi::OsStrExt;
+        let root = tempfile::tempdir()?;
+        std::fs::write(root.path().join("source"), b"before")?;
+        let uri = Uri::from_absolute_bytes(root.path().as_os_str().as_bytes())?;
+        let before: Vec<serde_json::Value> = serde_json::from_str(
+            &list_tree_children(&uri, OpContext::new(DirGeneration(1)), true).await?,
+        )?;
+        let expected =
+            crate::copy_sources::decode(before[0]["sourceSnapshot"].as_str().ok_or("snapshot")?)?;
+        std::fs::write(root.path().join("replacement"), b"after")?;
+        std::fs::rename(root.path().join("replacement"), root.path().join("source"))?;
+        let after: Vec<serde_json::Value> = serde_json::from_str(
+            &list_tree_children(&uri, OpContext::new(DirGeneration(2)), true).await?,
+        )?;
+        let observed =
+            crate::copy_sources::decode(after[0]["sourceSnapshot"].as_str().ok_or("snapshot")?)?;
+        assert_eq!(expected[0].uri, observed[0].uri);
+        assert!(
+            !expected[0]
+                .expected
+                .ok_or("expected identity")?
+                .matches_observation(observed[0].expected.ok_or("observed identity")?)
+        );
+        let context = OpContext::new(DirGeneration(3));
+        context.cancellation.cancel();
+        assert!(list_tree_children(&uri, context, true).await.is_err());
+        Ok(())
+    }
+    #[tokio::test]
     async fn listing_transports_types_and_raw_names_without_following_symlinks()
     -> Result<(), Box<dyn std::error::Error>> {
         use std::os::unix::{ffi::OsStrExt, fs::symlink};
@@ -2646,6 +2838,14 @@ mod tree_listing_tests {
             &list_tree_children(&uri, OpContext::new(DirGeneration(42)), false).await?,
         )?;
         assert_eq!(rows.len(), 2);
+        for row in &rows {
+            let captured = crate::copy_sources::decode(
+                row["sourceSnapshot"].as_str().ok_or("snapshot missing")?,
+            )?;
+            assert_eq!(captured.len(), 1);
+            assert!(captured[0].expected.is_some());
+            assert_eq!(Some(captured[0].uri.as_str()), row["uri"].as_str());
+        }
         let nested = rows.iter().find(|r| r["directory"] == true).ok_or("directory type lost")?;
         let child = Uri::parse(nested["uri"].as_str().ok_or("URI")?)?;
         assert_eq!(child.local_bytes(), raw.as_os_str().as_bytes());
@@ -2692,7 +2892,7 @@ mod location_tests {
             "/a/../b",
             "file:///a/%2e%2e/b",
             "file:///a/%2E",
-            "https://example.org/a",
+            "https://example.org/a", // audit: URI parser fixture, never dereferenced
             "file://host/a",
         ] {
             assert!(canonical_location_uri(invalid).is_err(), "accepted unsafe path: {invalid}");
@@ -2714,7 +2914,12 @@ mod location_tests {
         };
         let mut original =
             DirEntry::new(EntryId(1), EntryName::new(b"raw-\xff\n".to_vec())?, EntryKind::File);
+        assert!(entry_source_snapshot(&parent, &original).is_none());
         original.local_identity = Some(identity);
+        let snapshot = entry_source_snapshot(&parent, &original).ok_or("source snapshot")?;
+        let decoded = crate::copy_sources::decode(&snapshot)?;
+        assert_eq!(decoded[0].uri.local_bytes(), b"/root/raw-\xff\n");
+        assert_eq!(decoded[0].expected, Some(identity));
         let mut replaced =
             DirEntry::new(EntryId(2), EntryName::new(b"replaced".to_vec())?, EntryKind::File);
         replaced.local_identity = Some(LocalIdentity { inode: 99, ..identity });
@@ -2790,4 +2995,21 @@ pub(crate) fn message(code: &str, arguments: &[&str]) -> QString {
 /// Localized text for an internal diagnostic, shown after a generic sentence.
 pub(crate) fn internal_state(key: &str) -> QString {
     message(codes::INTERNAL_STATE, &[key])
+}
+
+#[cfg(test)]
+mod folder_key_bytes_tests {
+    use super::*;
+    #[test]
+    fn raw_names_and_display_replacement_have_distinct_preference_keys()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let raw = Uri::from_absolute_bytes(b"/tmp/name-\xff")?;
+        let unicode = Uri::from_absolute_bytes("/tmp/name-�".as_bytes())?;
+        let literal_escape = Uri::from_absolute_bytes(b"/tmp/name-%FF")?;
+        let raw_key = folder_state_key(&raw).0;
+        assert_ne!(raw_key, folder_state_key(&unicode).0);
+        assert_ne!(raw_key, folder_state_key(&literal_escape).0);
+        assert_eq!(Uri::parse(&raw_key)?.local_bytes(), b"/tmp/name-\xff");
+        Ok(())
+    }
 }

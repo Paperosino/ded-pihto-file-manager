@@ -24,12 +24,8 @@ Dialog {
     readonly property bool canBrowse: choosingTarget && report.phase !== 6
     readonly property bool choosingTarget: !job.busy && !destination.creatingDirectory && !creatingTarget
     readonly property var report: job.snapshot.length ? JSON.parse(job.snapshot) : ({checkedSources: 0, pauseStatus: "running", currentSpeedBps: null, currentEtaSeconds: null, currentStalled: false, currentBytes: "0", currentTotalBytes: null, currentStage: "preparing", requiredBytes: null, availableBytes: null, spaceWarning: "", phase: 0, total: 0, processed: 0, copied: 0, failed: 0, warnings: 0, bytes: "0", current: "", error: "", rows: [], truncated: false})
-    function speedText(bytesPerSecond) {
-        if (!isFinite(bytesPerSecond) || bytesPerSecond <= 0) return qsTr("unknown")
-        if (bytesPerSecond >= 1048576) return qsTr("%1 MiB/s").arg((bytesPerSecond / 1048576).toLocaleString(Qt.locale(), "f", 1))
-        if (bytesPerSecond >= 1024) return qsTr("%1 KiB/s").arg((bytesPerSecond / 1024).toLocaleString(Qt.locale(), "f", 1))
-        return qsTr("%1 B/s").arg(bytesPerSecond.toLocaleString(Qt.locale(), "f", 1))
-    }
+    function sizeText(decimal) { return Format.dataSizeText(typeof decimal === "string" ? decimal : "") || qsTr("unknown") }
+    function speedText(bytesPerSecond) { return Format.dataRate(bytesPerSecond) || qsTr("unknown") }
     function setWatchActivity(state) { if (destination) destination.setWatchActivity(state) }
     function showFor(sources, initialTarget) {
         if (!job.busy && !destination.creatingDirectory) {
@@ -200,7 +196,7 @@ Dialog {
                 }
             }
             Label { objectName: "copyPreflightProgress"; Layout.fillWidth: true; visible: job.busy && dialog.report.phase === 1; text: qsTr("Sources checked: %1 of %2").arg(dialog.report.checkedSources || 0).arg(dialog.report.total); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
-            Label { Layout.fillWidth: true; visible: dialog.report.phase > 0 && dialog.report.phase !== 1 && dialog.report.phase !== 6; text: qsTr("Processed %1 of %2 · Copied %3 · Errors %4 · Warnings %5 · %6 bytes").arg(dialog.report.processed).arg(dialog.report.total).arg(dialog.report.copied).arg(dialog.report.failed).arg(dialog.report.warnings).arg(dialog.report.bytes); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
+            Label { objectName: "copyHumanSummary"; Layout.fillWidth: true; visible: dialog.report.phase > 0 && dialog.report.phase !== 1 && dialog.report.phase !== 6; text: qsTr("Processed %1 of %2 · Copied %3 · Errors %4 · Warnings %5 · %6").arg(dialog.report.processed).arg(dialog.report.total).arg(dialog.report.copied).arg(dialog.report.failed).arg(dialog.report.warnings).arg(dialog.sizeText(dialog.report.bytes)); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
             Label {
                 objectName: "copyTransferProgress"
                 Layout.fillWidth: true
@@ -208,7 +204,7 @@ Dialog {
                 text: dialog.report.currentIsTree ? qsTr("Copying folder contents and preserving metadata… Detailed tree progress is not available yet.") : dialog.report.currentStage === "finalizing"
                     ? qsTr("Data prepared · Verifying and saving the result…")
                     : dialog.report.currentTotalBytes !== null && dialog.report.currentTotalBytes !== undefined
-                        ? qsTr("Current file: prepared %1 of %2 bytes").arg(dialog.report.currentBytes || "0").arg(dialog.report.currentTotalBytes)
+                        ? qsTr("Current file: prepared %1 of %2").arg(dialog.sizeText(dialog.report.currentBytes)).arg(dialog.sizeText(dialog.report.currentTotalBytes))
                         : qsTr("Preparing the current file…")
                 color: Theme.mOnSurfaceVariant
                 wrapMode: Text.Wrap
@@ -263,7 +259,7 @@ Dialog {
                 }
             }
             Label { Layout.fillWidth: true; visible: job.busy && dialog.report.current.length > 0; text: dialog.report.current; textFormat: Text.PlainText; elide: Text.ElideMiddle; color: Theme.mOnSurfaceVariant }
-            Label { Layout.fillWidth: true; visible: !!dialog.report.availableBytes && dialog.report.phase !== 6; text: qsTr("Data estimate: %1 bytes · Available to you: %2 bytes").arg(dialog.report.requiredBytes || qsTr("unknown")).arg(dialog.report.availableBytes); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
+            Label { objectName: "copyHumanSpace"; Layout.fillWidth: true; visible: !!dialog.report.availableBytes && dialog.report.phase !== 6; text: qsTr("Data estimate: %1 · Available to you: %2").arg(dialog.sizeText(dialog.report.requiredBytes)).arg(dialog.sizeText(dialog.report.availableBytes)); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
             Label { objectName: "copySpaceWarning"; Layout.fillWidth: true; visible: dialog.report.phase === 6; text: dialog.report.spaceWarning || ""; textFormat: Text.PlainText; color: Theme.error; wrapMode: Text.Wrap; Accessible.role: Accessible.AlertMessage }
             Label { Layout.fillWidth: true; visible: dialog.report.error.length > 0; text: dialog.report.error; textFormat: Text.PlainText; color: Theme.error; wrapMode: Text.Wrap; Accessible.role: Accessible.AlertMessage }
             Label { Layout.fillWidth: true; visible: dialog.report.truncated; text: qsTr("The first 200 results are shown. Totals include every processed item."); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }

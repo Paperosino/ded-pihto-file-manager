@@ -5882,15 +5882,16 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "crates/hics-fm-qt/cpp/search_text.cpp ICU u_strFoldCase",
+    "crates/hics-fm-unicode/cpp/unicode_key.cpp ICU u_strFoldCase",
     "crates/hics-fm-qt/src/type_ahead.rs uses adapter",
-    "core/filter.rs Pattern::matches uses to_uppercase().to_lowercase()"
+    "2026-11-28: common bounded ICU NFC/full case-fold backend reused by core filter, type-ahead and report search; raw paths unchanged"
    ],
    "verification_evidence": [
     "search_text adapter tests cover dotted-I/sigma/ligatures/Cyrillic",
-    "filter::tests::plain_matching_folds_unicode_case tests Cyrillic/ß only; не доказывает full casefold"
+    "filter::tests::plain_matching_folds_unicode_case tests Cyrillic/ß only; не доказывает full casefold",
+    "Core regressions: dotless i, sharp s, composed/decomposed accents, strict case, query fields and late normalization error preserving the complete result; /tmp/hics-unicode-exception-tests.log"
    ],
-   "remaining": "Connected to type-ahead worker only, not full filter/index ingestion. No all-Unicode conformance suite, cross-ICU-version matrix, native GUI Unicode/layout acceptance or large-catalog budgets; keys are currently prepared per query without caching.",
+   "remaining": "Full index ingestion, all-Unicode conformance/cross-ICU-version matrix and native multi-layout acceptance remain unverified; large-catalog filter projection still runs on UI and has no measured budget. Glob question-mark semantics on expanded folded scalars require further specification.",
    "previous_evidence": {
     "status": "met",
     "implementation_evidence": [
@@ -6645,14 +6646,16 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "crates/hics-fm-qt/cpp/search_text.cpp: ICU NFC → u_strFoldCase(U_FOLD_CASE_DEFAULT) → NFC with bounds/error propagation",
+    "crates/hics-fm-unicode/cpp/unicode_key.cpp: ICU NFC → u_strFoldCase(U_FOLD_CASE_DEFAULT) → NFC with bounds/error propagation",
     "crates/hics-fm-qt/src/search_text.rs: owned search keys and borrowing into pure Rust matcher; raw filesystem names remain separate",
-    "2026-11-27: UI type-ahead worker calls ICU adapter for query and visible candidate names before core matching"
+    "2026-11-27: UI type-ahead worker calls ICU adapter for query and visible candidate names before core matching",
+    "2026-11-28: common bounded ICU NFC/full case-fold backend reused by core filter, type-ahead and report search; raw paths unchanged"
    ],
    "verification_evidence": [
-    "2026-11-27 adapter unit tests PASS: Straße/strasse, ffi ligature, sigma, dotted I, ЁЖ, decomposed й/ЙО matching, ring composition, non-NFKC behavior and 16 KiB boundary"
+    "2026-11-27 adapter unit tests PASS: Straße/strasse, ffi ligature, sigma, dotted I, ЁЖ, decomposed й/ЙО matching, ring composition, non-NFKC behavior and 16 KiB boundary",
+    "Core regressions: dotless i, sharp s, composed/decomposed accents, strict case, query fields and late normalization error preserving the complete result; /tmp/hics-unicode-exception-tests.log"
    ],
-   "remaining": "Connected to type-ahead worker only, not full filter/index ingestion. No all-Unicode conformance suite, cross-ICU-version matrix, native GUI Unicode/layout acceptance or large-catalog budgets; keys are currently prepared per query without caching."
+   "remaining": "Full index ingestion, all-Unicode conformance/cross-ICU-version matrix and native multi-layout acceptance remain unverified; large-catalog filter projection still runs on UI and has no measured budget. Glob question-mark semantics on expanded folded scalars require further specification."
   },
   {
    "id": "REQ-SEARCH-092",
@@ -16747,8 +16750,7 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "cpp/search_text.cpp uses u_strFoldCase",
-    "core/src/filter.rs:317–320,375–421 use to_uppercase().to_lowercase()",
+    "crates/hics-fm-unicode/cpp/unicode_key.cpp uses u_strFoldCase",
     "FileView filterRequested→FilterBar model filter path reaches this matcher"
    ],
    "verification_evidence": [
@@ -16981,7 +16983,7 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "cpp/search_text.cpp normalize uses unorm2_getNFCInstance",
+    "crates/hics-fm-unicode/cpp/unicode_key.cpp normalize uses unorm2_getNFCInstance",
     "core/filter.rs query/name fold closures do not normalize",
     "FilterBar→FolderModel projection uses core filter"
    ],

@@ -80,6 +80,12 @@ impl TreeState {
         state
     }
 
+    /// Entries retained across all loaded directories, including collapsed ones.
+    #[must_use]
+    pub fn loaded_entry_count(&self) -> usize {
+        self.nodes.values().map(|node| node.children.len()).sum()
+    }
+
     /// Whether `uri` is open.
     #[must_use]
     pub fn is_expanded(&self, uri: &Uri) -> bool {

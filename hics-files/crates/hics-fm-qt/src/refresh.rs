@@ -163,9 +163,10 @@ impl qobject::FolderModel {
         self.as_mut().rust_mut().refresh_pending = false;
         let qt = self.qt_thread();
         self.as_mut().set_refreshing(true);
+        let mime_rows = Arc::clone(&self.rust().mime_rows);
         runtime.spawn(async move {
             let result = async {
-                let incoming = collect(&uri, context.child(), sort, true).await?;
+                let incoming = collect(&uri, context.child(), sort, true, Arc::clone(&mime_rows)).await?;
                 tokio::task::spawn_blocking(move || {
                     context.check()?;
                     let (entries, entry_serial) = reconcile(&old, incoming, entry_serial)?;
@@ -194,14 +195,17 @@ impl qobject::FolderModel {
                             Ok(qobject::RowInsertion {
                                 row: i32::try_from(row)
                                     .map_err(|error| VfsError::InvalidInput(error.to_string()))?,
-                                entry: make_row(&uri, &entries[i])
+                                entry: make_row(&uri, &entries[i], &mime_rows)
                                     .map_err(|error| VfsError::InvalidInput(error.to_string()))?,
                             })
                         })
                         .collect::<Result<Vec<_>, VfsError>>()?;
                     let old_by_id:BTreeMap<_,_>=old.iter().map(|entry|(entry.id,entry)).collect();
-                    let updates=visible.iter().enumerate().filter(|(_,i)|old_by_id.get(&entries[**i].id).is_some_and(|old|old.name!=entries[**i].name)).map(|(row,&i)| {
-                        Ok(qobject::RowInsertion{row:i32::try_from(row).map_err(|error|VfsError::InvalidInput(error.to_string()))?,entry:make_row(&uri,&entries[i]).map_err(|error|VfsError::InvalidInput(error.to_string()))?})
+                    // Every surviving payload is rebuilt from worker observations. MIME can
+                    // change even if name/size/mtime were deliberately restored; the
+                    // native shim suppresses dataChanged for identical UiRow fields.
+                    let updates=visible.iter().enumerate().filter(|(_,i)|old_by_id.contains_key(&entries[**i].id)).map(|(row,&i)| {
+                        Ok(qobject::RowInsertion{row:i32::try_from(row).map_err(|error|VfsError::InvalidInput(error.to_string()))?,entry:make_row(&uri,&entries[i], &mime_rows).map_err(|error|VfsError::InvalidInput(error.to_string()))?})
                     }).collect::<Result<Vec<_>,VfsError>>()?;
                     let by_id = visible
                         .iter()

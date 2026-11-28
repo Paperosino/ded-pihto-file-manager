@@ -1,4 +1,5 @@
 #pragma once
+#include <QStringList>
 #include <QAbstractListModel>
 #include <QByteArray>
 #include <QString>
@@ -24,7 +25,8 @@ public:
     QString clipboardError() const { return m_clipboardError; }
     Q_INVOKABLE void copySelectionText(bool names);
     Q_INVOKABLE void copySelectionFiles();
-    enum Role { NameRole = Qt::UserRole + 1, IsDirectoryRole, IdentityRole, UriRole, SelectedRole, SizeRole, ModifiedRole, AllocatedRole, ClassRole, NameHexRole, MimeRole, IconRole, LinkBadgeRole };
+    Q_INVOKABLE void copyUris(const QStringList& uris, int kind);
+    enum Role { NameRole = Qt::UserRole + 1, IsDirectoryRole, IdentityRole, UriRole, SelectedRole, SizeRole, ModifiedRole, AllocatedRole, ClassRole, NameHexRole, MimeRole, IconRole, LinkBadgeRole, SizeBytesRole, AllocatedBytesRole };
     int count() const { return static_cast<int>(m_rows.size()); }
     int rowCount(const QModelIndex& parent = {}) const override { return parent.isValid() ? 0 : count(); }
     QVariant data(const QModelIndex&, int role) const override;
@@ -45,6 +47,7 @@ private:
     struct ClipboardJob { QVector<QString> uris; ClipboardKind kind; quint64 ticket; };
     std::optional<ClipboardJob> m_pendingClipboard;
     void queueClipboard(ClipboardKind kind);
+    void queueClipboardSnapshot(const QVector<QString>& uris, ClipboardKind kind);
     void startClipboard(ClipboardJob job);
     void finishClipboard();
     struct FilePayload { QByteArray uriList, gnome, kde; QString text, error; };

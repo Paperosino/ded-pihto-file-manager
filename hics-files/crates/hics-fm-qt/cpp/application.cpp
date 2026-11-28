@@ -1,3 +1,6 @@
+#include <algorithm>
+#include <QImage>
+#include <cstdlib>
 #include <functional>
 #include <sys/stat.h>
 #include <vector>
@@ -98,7 +101,7 @@ QSurfaceFormat blob_probe_surface_format() {
 }
 
 void prepare_blob_probe_graphics() {
-    if (!blob_probe_requested())
+    if (!blob_probe_requested() && qEnvironmentVariableIntValue("HICS_FM_SMOKE_GPU") != 1)
         return;
     QSurfaceFormat::setDefaultFormat(blob_probe_surface_format());
     QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL);
@@ -512,6 +515,9 @@ void SmokeProbe::check() {
         qWarning() << "smoke: folder error" << model->property("error").toString();
         QCoreApplication::exit(3); return;
     }
+#include "smoke_format.inc"
+#include "smoke_gallery.inc"
+#include "smoke_columns_stress.inc"
     // Separate process probe: load the explicitly saved snapshot through actual UI controls.
     if(qEnvironmentVariableIntValue("HICS_FM_SMOKE_RESTORE_REPORT")==1) {
         auto* recovery=root->findChild<QObject*>("recoveryDialog");
@@ -614,7 +620,7 @@ void SmokeProbe::check() {
             if(!phase || !button || phase->property("text").toString()!="Приостановлено"){QCoreApplication::exit(376);return;}
             button->forceActiveFocus();QKeyEvent press(QEvent::KeyPress,Qt::Key_Space,Qt::NoModifier);QKeyEvent release(QEvent::KeyRelease,Qt::Key_Space,Qt::NoModifier);QCoreApplication::sendEvent(window,&press);QCoreApplication::sendEvent(window,&release);
             if(job->property("pauseRequested").toBool()){QCoreApplication::exit(377);return;}
-            auto report=QJsonDocument::fromJson(job->property("snapshot").toString().toUtf8()).object();report["phase"]=2;report["checkedSources"]=12;report["pauseStatus"]="running";report["currentBytes"]="9007199254740993";report["currentTotalBytes"]="18014398509481986";report["currentStage"]="data";report["currentSpeedBps"]=7077888.0;report["currentEtaSeconds"]=43.0;
+            auto report=QJsonDocument::fromJson(job->property("snapshot").toString().toUtf8()).object();report["phase"]=2;report["checkedSources"]=12;report["pauseStatus"]="running";report["currentBytes"]="9007199254740993";report["currentTotalBytes"]="18014398509481986";report["currentStage"]="data";report["currentSpeedBps"]=7077888.0;report["currentEtaSeconds"]=43.0;report["requiredBytes"]="3000000000";report["availableBytes"]="10000000000";
             job->setProperty("snapshot",QString::fromUtf8(QJsonDocument(report).toJson(QJsonDocument::Compact)));frame(2);return;
         }
         if(m_transferFigureStage==2) {
@@ -629,7 +635,25 @@ void SmokeProbe::check() {
         }
         if(m_transferFigureStage==3) {
             auto* label=root->findChild<QQuickItem*>("copyTransferProgress");auto* bar=root->findChild<QQuickItem*>("copyTransferBar");
-            if(!label || !bar || !label->isVisible() || !bar->isVisible() || !label->property("text").toString().contains("9007199254740993")){QCoreApplication::exit(364);return;}
+            FormatHelper humanFormat;
+            const auto snapshot=QJsonDocument::fromJson(job->property("snapshot").toString().toUtf8()).object();
+            const auto humanCurrent=humanFormat.dataSizeText(QStringLiteral("9007199254740993"));
+            const auto humanTotal=humanFormat.dataSizeText(QStringLiteral("18014398509481986"));
+            if(!label || !bar || !label->isVisible() || !bar->isVisible() || humanCurrent.isEmpty()
+                || !label->property("text").toString().contains(humanCurrent) || !label->property("text").toString().contains(humanTotal)
+                || label->property("text").toString().contains("9007199254740993")
+                || snapshot.value("currentBytes").toString()!="9007199254740993") {QCoreApplication::exit(364);return;}
+            auto* space=root->findChild<QQuickItem*>("copyHumanSpace");
+            auto* summary=root->findChild<QQuickItem*>("copyHumanSummary");
+            if(!space || !summary || !space->property("text").toString().contains(humanFormat.dataSizeText("3000000000"))
+                || !space->property("text").toString().contains(humanFormat.dataSizeText("10000000000"))
+                || !summary->property("text").toString().contains(humanFormat.dataSizeText("4096"))) {QCoreApplication::exit(378);return;}
+            auto* reportDialog=root->findChild<QObject*>("copyReportDialog");
+            QVariant reportText;
+            const QVariantMap syntheticRow{{"detail","Synthetic size rendering fixture"},{"uri","file:///synthetic-human-size"},{"logicalBytes","1073741824"}};
+            if(!reportDialog || !QMetaObject::invokeMethod(reportDialog,"fullText",Q_RETURN_ARG(QVariant,reportText),Q_ARG(QVariant,QVariant(syntheticRow)))
+                || !reportText.toString().contains(humanFormat.dataSizeText("1073741824")) || reportText.toString().contains("1073741824")) {QCoreApplication::exit(379);return;}
+            std::fprintf(stderr,"PASS synthetic actual Copy current/total/space/summary/report human units; exact JSON currentBytes retained\n");
             auto* estimate=root->findChild<QQuickItem*>("copyTransferEstimate");
             if(!estimate || !estimate->isVisible() || !estimate->property("text").toString().contains("43")){QCoreApplication::exit(367);return;}
             if(!clickPause() || !job->property("pauseRequested").toBool()){QCoreApplication::exit(370);return;}
@@ -3716,6 +3740,8 @@ void SmokeProbe::check() {
         }
     }
 
+#include "smoke_tree_copy.inc"
+
     if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_VIEWKEEP") && !m_viewKeepDone) {
         auto* folder = root->findChild<QObject*>("folderModel");
         auto* view = root->findChild<QQuickItem*>("folderView");
@@ -4819,7 +4845,11 @@ int run_gui_test(QQmlApplicationEngine& engine, const QString& output, int expec
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_MODALFOCUS")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_VIEWKEEP")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_TREEREAL")
-        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_COLUMNS");
+        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_COLUMNS")
+        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_FORMAT")
+        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_GALLERY")
+        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_COLUMNS_STRESS")
+        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_TREE_COPY");
     const int budget = long_flow ? 45000 : 10000;
     QTimer::singleShot(budget, &probe, &SmokeProbe::timed_out);
     return QCoreApplication::exec();

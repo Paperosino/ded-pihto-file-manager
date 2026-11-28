@@ -1,17 +1,4 @@
 //! ICU-backed Unicode keys for type-ahead. These keys never replace raw path bytes.
-#[cxx::bridge(namespace = "hics")]
-mod ffi {
-    struct PreparedSearchKey {
-        original: String,
-        folded: String,
-    }
-    unsafe extern "C++" {
-        include!("search_text.h");
-        fn prepare_search_key(text: &str) -> Result<PreparedSearchKey>;
-        fn prepare_report_search_key(text: &str) -> Result<PreparedSearchKey>;
-    }
-}
-
 /// Owned normalized search text, independent from any QObject or filesystem request.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SearchText {
@@ -33,14 +20,14 @@ impl SearchText {
 /// This bounded CPU operation is intended for a worker when preparing many entry keys;
 /// it performs no I/O, uses no QObject and requires no Qt application/event loop.
 pub fn prepare(text: &str) -> Result<SearchText, cxx::Exception> {
-    let key = ffi::prepare_search_key(text)?;
+    let key = hics_fm_unicode::prepare(text)?;
     Ok(SearchText { original: key.original, folded: key.folded })
 }
 
 /// Report fields have a separate 64 MiB input budget; query/type-ahead bounds stay unchanged.
 /// This whole-field operation belongs on the blocking pool, not Qt or async executor threads.
 pub(crate) fn prepare_report_field(text: &str) -> Result<SearchText, cxx::Exception> {
-    let key = ffi::prepare_report_search_key(text)?;
+    let key = hics_fm_unicode::prepare_report_field(text)?;
     Ok(SearchText { original: key.original, folded: key.folded })
 }
 

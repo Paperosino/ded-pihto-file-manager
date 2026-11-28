@@ -118,3 +118,20 @@ closed after trusted warmup and before installing the restrictions; close_range 
 from SYS_close_range, with /proc/self/fd enumeration fallback. NOFILE is then64.
 The warmup's one-pixel PNG fixture was regenerated with valid CRC/zlib data to avoid
 logging a decoder error during trusted initialization. The rebuilt actual text/image GUI passed on 2026-11-28, including Image.Ready and focus restoration; the observed level was bwrap+seccomp+landlock. The final deny-file/network/fork self-test is recorded with the integrated verification results.
+
+### Bounded raster thumbnails
+
+`inspectThumbnail(uri)` reuses the same fd, cancellation, process and sandbox path.
+The helper's `--thumbnail` mode produces raster-only contain output up to 256×256,
+with a 512 KiB transport limit (including PNG overhead); the parent also checks IHDR
+bounds before QML consumes it. Text is unsupported in thumbnail mode. No new decoder
+or direct source-path QML Image loader is introduced.
+
+The real 640×480 BMP test exposed a Qt Gui smooth-scaling thread-pool launch after
+seccomp; denied clone calls left the scale waiting. The helper now sets
+`QT_NO_GUI_THREADPOOL` before Qt initialization, preserving full-quality synchronous
+scaling inside the worker and leaving clone/fork denied. The switch is verified in
+primary Qt source for [6.9](https://github.com/qt/qtbase/blob/6.9/src/gui/kernel/qguiapplication.cpp)
+and [6.12](https://github.com/qt/qtbase/blob/6.12/src/gui/kernel/qguiapplication.cpp),
+`QGuiApplicationPrivate::qtGuiThreadPool()`. The helper regression test asserts actual
+scaled PNG dimensions and rejects text as a thumbnail.

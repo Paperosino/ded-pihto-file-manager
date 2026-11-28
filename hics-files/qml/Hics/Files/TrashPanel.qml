@@ -72,7 +72,7 @@ Dialog {
                 // cheap to show and does not walk every trashed tree on each refresh.
                 // `totalSize` is bound asynchronously; an undefined read must not throw.
                 text: (trashModel.totalSize || "").length > 0 && trashModel.totalSize !== "0"
-                    ? qsTr("Items: %n · %1", "", trashModel.count).arg(Format.dataSize(Number(trashModel.totalSize)))
+                    ? qsTr("Items: %n · %1", "", trashModel.count).arg(Format.dataSizeText(trashModel.totalSize))
                     : qsTr("Items: %n", "", trashModel.count)
                 color: Theme.mOnSurfaceVariant
             }

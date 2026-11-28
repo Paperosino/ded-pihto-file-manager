@@ -57,6 +57,13 @@ fn text(bytes: &[u8], offset: usize) -> Option<String> {
 }
 
 impl MimeCache {
+    /// Shared immutable database. Loading performs I/O: call only from a worker.
+    #[must_use]
+    pub fn shared() -> Option<&'static Self> {
+        static CACHE: std::sync::OnceLock<Option<MimeCache>> = std::sync::OnceLock::new();
+        CACHE.get_or_init(|| Self::load().ok()).as_ref()
+    }
+
     /// Parse a cache image.
     pub fn parse(bytes: Vec<u8>) -> Result<Self, CacheError> {
         // §12.3: the format is versioned and a major mismatch means "ignore this cache",
@@ -449,8 +456,7 @@ pub fn matches_glob(pattern: &str, name: &str) -> bool {
 /// header without reading all of it. A file that cannot be opened is simply unidentified.
 #[must_use]
 pub fn resolve_path(path: &std::path::Path) -> String {
-    static CACHE: std::sync::OnceLock<Option<MimeCache>> = std::sync::OnceLock::new();
-    let cache = CACHE.get_or_init(|| MimeCache::load().ok()).as_ref();
+    let cache = MimeCache::shared();
     let name =
         path.file_name().map_or_else(String::new, |name| name.to_string_lossy().into_owned());
     let by_name = cache.and_then(|cache| cache.lookup(&name));
@@ -461,15 +467,44 @@ pub fn resolve_path(path: &std::path::Path) -> String {
     }
     use std::io::Read;
     let mut buffer = vec![0u8; SNIFF_LIMIT];
-    let Ok(mut file) = std::fs::File::open(path) else {
+    use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
+    let Ok(mut file) = std::fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NONBLOCK | libc::O_NOFOLLOW | libc::O_CLOEXEC)
+        .open(path)
+    else {
         // Nothing could be read, so nothing is known: claiming text would be a guess about
         // a file we could not open.
         return resolve(cache, ObjectKind::File, &name, None);
     };
+    let Ok(before) = file.metadata() else { return resolve(cache, ObjectKind::File, &name, None) };
+    if !before.is_file() {
+        return resolve(cache, ObjectKind::File, &name, None);
+    }
     let read = match file.read(&mut buffer) {
         Ok(read) => read,
         Err(_) => return resolve(cache, ObjectKind::File, &name, None),
     };
+    let Ok(after) = file.metadata() else { return resolve(cache, ObjectKind::File, &name, None) };
+    if (
+        before.dev(),
+        before.ino(),
+        before.len(),
+        before.mtime(),
+        before.mtime_nsec(),
+        before.ctime(),
+        before.ctime_nsec(),
+    ) != (
+        after.dev(),
+        after.ino(),
+        after.len(),
+        after.mtime(),
+        after.mtime_nsec(),
+        after.ctime(),
+        after.ctime_nsec(),
+    ) {
+        return resolve(cache, ObjectKind::File, &name, None);
+    }
     buffer.truncate(read);
     resolve(cache, ObjectKind::File, &name, Some(&buffer))
 }
@@ -481,8 +516,7 @@ pub fn resolve_path(path: &std::path::Path) -> String {
 /// renders as the plain kind name.
 #[must_use]
 pub fn mime_by_name(name: &str) -> Option<String> {
-    static CACHE: std::sync::OnceLock<Option<MimeCache>> = std::sync::OnceLock::new();
-    let cache = CACHE.get_or_init(|| MimeCache::load().ok()).as_ref()?;
+    let cache = MimeCache::shared()?;
     cache.lookup(name)
 }
 

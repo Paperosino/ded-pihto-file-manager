@@ -57,11 +57,10 @@ pub(crate) fn kind(value: u8) -> EntryKind {
 }
 
 pub(crate) fn metadata_at(fd: RawFd, bytes: &[u8], sync: StatSync) -> io::Result<StatxLike> {
-    if sync == StatSync::Refresh {
-        stat_at(fd, bytes, Follow::NoFollow, sync)
-    } else {
-        stat_with_mask(fd, bytes, Follow::NoFollow, sync, libc::STATX_BASIC_STATS)
-    }
+    // Cached controls freshness, not which persistent identity fields we ask for.
+    // Dropping btime/mount here made a newly listed unchanged inode fail a stronger
+    // snapshot captured by refresh, destroying selection/scroll after cache eviction.
+    stat_at(fd, bytes, Follow::NoFollow, sync)
 }
 
 /// A timestamp only when `mask` says it was returned (REQ-META-038).

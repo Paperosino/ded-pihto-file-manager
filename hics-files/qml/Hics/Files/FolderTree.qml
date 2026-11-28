@@ -16,12 +16,15 @@ ListView {
     property var selectedUris: []
     property var sourceIdentities: ({})
     readonly property int selectedCount: selectedUris.length
+    readonly property string currentName: { const row = rows[indexOfUri(currentUri)]; return row ? row.name : "" }
+    readonly property bool currentDirectory: { const row = rows[indexOfUri(currentUri)]; return row ? row.directory : false }
     property bool restoring: false
     property string notice: ""
     signal listingNeeded(string uri)
     signal activationRequested(string uri, string name)
     signal previewRequested(string uri, string name, bool directory)
     signal interacted()
+    signal contextMenuRequested(int index, real sceneX, real sceneY)
     clip: true
     reuseItems: true
     cacheBuffer: Math.max(0, height)
@@ -34,10 +37,65 @@ ListView {
         for (let i = 0; i < rows.length; ++i) if (rows[i].uri === uri) return i
         return -1
     }
+    // Freeze the observation when a source becomes selected. A background refresh
+    // must never silently replace an admitted source with a new inode at the same URI.
+    onSelectedUrisChanged: captureSelectionSources()
+    function captureSelectionSources() {
+        const captured = ({})
+        for (const uri of selectedUris) {
+            if (sourceIdentities[uri]) { captured[uri] = sourceIdentities[uri]; continue }
+            const row = rows[indexOfUri(uri)]
+            if (!row || !row.sourceSnapshot) continue
+            try {
+                const source = JSON.parse(row.sourceSnapshot)
+                if (source.length === 1 && source[0].uri === uri && source[0].identity)
+                    captured[uri] = source[0].identity
+            } catch (error) {}
+        }
+        sourceIdentities = captured
+    }
     function selectedSourcesJson() {
-        // The lightweight listing has no captured stat identity. Null is intentional:
-        // existing copy/move admission must refuse instead of operating on a stale name.
-        return JSON.stringify(selectedUris.map(uri => ({uri: uri, identity: sourceIdentities[uri] || null})))
+        if (!selectedUris.length) return "[]"
+        if (selectedUris.length > 10000) return ""
+        const sources = []
+        for (const uri of selectedUris) {
+            if (!sourceIdentities[uri]) return ""
+            sources.push({uri: uri, identity: sourceIdentities[uri]})
+        }
+        const result = JSON.stringify(sources)
+        return result.length <= 4 * 1024 * 1024 ? result : ""
+    }
+    function selectedNamesJson() {
+        return JSON.stringify(selectedUris.slice(0, 50).map(uri => {
+            const row = rows[indexOfUri(uri)]
+            return row ? row.name : ""
+        }))
+    }
+    function selectAll() {
+        selectedUris = rows.map(row => row.uri)
+        directoryModel.clearSelection()
+        interacted()
+    }
+    function invertSelection() {
+        selectedUris = rows.map(row => row.uri).filter(uri => selectedUris.indexOf(uri) < 0)
+        directoryModel.clearSelection()
+        interacted()
+    }
+    function requestContext(index, sceneX, sceneY) {
+        const row = rows[index]
+        if (!row) return
+        if (selectedUris.indexOf(row.uri) < 0) choose(index, Qt.NoModifier, false)
+        currentUri = row.uri
+        currentIndex = index
+        forceActiveFocus()
+        contextMenuRequested(index, sceneX, sceneY)
+    }
+    function keyboardContext() {
+        const index = indexOfUri(currentUri)
+        if (index < 0) return
+        const item = itemAtIndex(index)
+        const position = item ? item.mapToItem(null, 0, item.height) : mapToItem(null, 0, 0)
+        requestContext(index, position.x, position.y)
     }
     function refresh() {
         const retained = currentUri
@@ -51,7 +109,9 @@ ListView {
             }
         }
         if (requested) rows = JSON.parse(directoryModel.treeRowsJson())
-        if (!retained.length && rows.length) currentUri = rows[0].uri
+        const visible = new Set(rows.map(row => row.uri))
+        selectedUris = selectedUris.filter(uri => visible.has(uri))
+        if (!visible.has(currentUri)) currentUri = rows.length ? rows[0].uri : ""
         currentIndex = indexOfUri(currentUri)
         restoring = false
     }
@@ -130,6 +190,10 @@ ListView {
     }
     function handleKey(event) {
         if (event.modifiers & (Qt.AltModifier | Qt.MetaModifier)) return false
+        if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && event.modifiers === Qt.ShiftModifier)) {
+            if (!event.isAutoRepeat) keyboardContext()
+            return true
+        }
         let index = indexOfUri(currentUri)
         if (index < 0 && rows.length) index = 0
         switch (event.key) {
@@ -169,21 +233,16 @@ ListView {
             return true
         case Qt.Key_A:
             if (!(event.modifiers & Qt.ControlModifier)) return false
-            if (event.modifiers & Qt.ShiftModifier) selectedUris = rows.map(row => row.uri).filter(uri => selectedUris.indexOf(uri) < 0)
-            else selectedUris = rows.map(row => row.uri)
-            directoryModel.clearSelection()
+            if (!event.isAutoRepeat) {
+                if (event.modifiers & Qt.ShiftModifier) invertSelection()
+                else selectAll()
+            }
             return true
         case Qt.Key_Escape:
             if (selectedUris.length) { clearSelection(); return true }
             return false
         case Qt.Key_Delete:
         case Qt.Key_F2:
-        case Qt.Key_Menu:
-            notice = qsTr("Operations on a nested selection are not available yet.")
-            return true
-        case Qt.Key_C:
-        case Qt.Key_X:
-            if (!(event.modifiers & Qt.ControlModifier)) return false
             notice = qsTr("Operations on a nested selection are not available yet.")
             return true
         default: return false
@@ -309,6 +368,13 @@ ListView {
                     onTapped: { treeView.forceActiveFocus(); treeView.choose(treeRow.index, point.modifiers, false) }
                     onDoubleTapped: { if (!(point.modifiers & (Qt.ControlModifier | Qt.ShiftModifier | Qt.AltModifier | Qt.MetaModifier))) { treeView.forceActiveFocus(); treeView.activateCurrent() } }
                 }
+            }
+        }
+        TapHandler {
+            acceptedButtons: Qt.RightButton
+            onTapped: {
+                const position = treeRow.mapToItem(null, point.position.x, point.position.y)
+                treeView.requestContext(treeRow.index, position.x, position.y)
             }
         }
         HoverHandler { id: rowHover }

@@ -116,7 +116,10 @@ fn compile_preview_helper(mut compiler: Command) -> Result<(), Box<dyn std::erro
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     track_blob_sources();
-    let icu = pkg_config::Config::new().atleast_version("70").probe("icu-uc")?;
+    println!("cargo:rerun-if-changed=cpp/smoke_format.inc");
+    println!("cargo:rerun-if-changed=cpp/smoke_gallery.inc");
+    println!("cargo:rerun-if-changed=cpp/smoke_columns_stress.inc");
+    println!("cargo:rerun-if-changed=cpp/smoke_tree_copy.inc");
     let wayland = pkg_config::Config::new().atleast_version("1.20").probe("wayland-client")?;
     compile_blob_shaders()?;
     let mut preview_build = Ok(());
@@ -124,7 +127,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .qt_module("Quick")
         .qt_module("Concurrent")
         .qt_module("DBus")
-        .file("src/search_text.rs")
         .file("src/clipboard.rs")
         .qml_module(cxx_qt_build::QmlModule {
             uri: "Hics.Files",
@@ -155,9 +157,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .qobject_header("cpp/blob_raster.h")
         .qobject_header("cpp/format.h")
         .cc_builder(|cc| {
-            for path in &icu.include_paths {
-                cc.include(path);
-            }
             for path in &wayland.include_paths {
                 cc.include(path);
             }
@@ -170,7 +169,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .file("cpp/portal_client.cpp")
                 .file("cpp/clipboard_reader.cpp")
                 .file("cpp/clipboard_intent.cpp")
-                .file("cpp/search_text.cpp")
                 .file("cpp/messages.cpp")
                 .file("cpp/format.cpp")
                 .include("cpp/blobs")

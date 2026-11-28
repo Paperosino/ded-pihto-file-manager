@@ -20,9 +20,20 @@ public:
     /// A missing or negative size yields an empty string, never `0 B`.
     Q_INVOKABLE QString dataSize(qint64 bytes) const;
 
+    /// Human-readable unsigned u128 decimal size. Invalid/missing input stays unknown.
+    /// Only the displayed approximation is rounded; the decimal source is never converted by JS.
+    Q_INVOKABLE QString dataSizeText(const QString& decimal) const;
+
+    /// Approximate telemetry rate, using the same SI/IEC policy and localized size units.
+    Q_INVOKABLE QString dataRate(double bytesPerSecond) const;
+
     /// Exact byte count grouped by the locale, e.g. `1 234 567` — never rounded
     /// (REQ-I18N-013).
     Q_INVOKABLE QString exactBytes(qint64 bytes) const;
+
+    /// Locale-group an exact unsigned decimal byte count without JavaScript Number.
+    /// Empty, signed, nondecimal or out-of-u128-range input yields an empty string.
+    Q_INVOKABLE QString exactBytesText(const QString& decimal) const;
 
     /// Integer or decimal number in the current locale.
     Q_INVOKABLE QString number(double value, int decimals = 0) const;

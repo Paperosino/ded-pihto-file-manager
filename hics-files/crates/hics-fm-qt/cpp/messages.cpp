@@ -41,6 +41,9 @@ QString hics_message(const QString& code, const QString& arguments)
     const QStringList parts =
         arguments.isEmpty() ? QStringList() : arguments.split(QLatin1String(kArgSeparator));
 
+    if (key == QLatin1String("filter_regex_unavailable")) return tr("Regular expressions are not available in this build.");
+    if (key == QLatin1String("filter_invalid_glob")) return tr("The glob pattern is not valid.");
+    if (key == QLatin1String("filter_normalization_failed")) return tr("Unicode filter text could not be normalized.");
     if (key == QLatin1String("invalid_byte_name")) {
         return tr("Invalid byte name. Use \\xHH, \\n, \\r, \\t, \\u{HEX} or \\\\. "
                   "A name cannot contain / or NUL.");

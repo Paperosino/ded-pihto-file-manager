@@ -21,6 +21,9 @@ mod qobject {
         #[qinvokable]
         fn inspect(self: Pin<&mut PreviewModel>, uri: &QString);
         #[qinvokable]
+        #[cxx_name = "inspectThumbnail"]
+        fn inspect_thumbnail(self: Pin<&mut PreviewModel>, uri: &QString);
+        #[qinvokable]
         fn cancel(self: Pin<&mut PreviewModel>);
     }
     impl cxx_qt::Threading for PreviewModel {}
@@ -48,6 +51,7 @@ use std::{
 use tokio_util::sync::CancellationToken;
 const MAX_TEXT: usize = 256 * 1024;
 const MAX_OUTPUT: usize = 32 * 1024 * 1024;
+const MAX_THUMB_OUTPUT: usize = 512 * 1024;
 const PNG: &[u8] = b"\x89PNG\r\n\x1a\n";
 static SLOTS: LazyLock<Arc<tokio::sync::Semaphore>> =
     LazyLock::new(|| Arc::new(tokio::sync::Semaphore::new(2)));
@@ -81,7 +85,13 @@ impl qobject::PreviewModel {
         self.as_mut().set_isolation(QString::default());
         self.as_mut().set_truncated(false);
     }
-    pub fn inspect(mut self: Pin<&mut Self>, uri: &QString) {
+    pub fn inspect(self: Pin<&mut Self>, uri: &QString) {
+        self.inspect_mode(uri, false);
+    }
+    pub fn inspect_thumbnail(self: Pin<&mut Self>, uri: &QString) {
+        self.inspect_mode(uri, true);
+    }
+    fn inspect_mode(mut self: Pin<&mut Self>, uri: &QString, thumbnail: bool) {
         self.as_mut().cancel();
         // Clear the old payload before publishing the new name/URI. A queued old reply
         // can never relabel an old image as the newly selected object.
@@ -123,7 +133,7 @@ impl qobject::PreviewModel {
                 let worker_cancel = cancellation.clone();
                 tokio::task::spawn_blocking(move || {
                     let _permit = permit;
-                    prepare(&parsed, &worker_cancel, deadline)
+                    prepare(&parsed, &worker_cancel, deadline, thumbnail)
                 })
                 .await
                 .unwrap_or(Err("worker_failed"))
@@ -216,6 +226,7 @@ fn prepare(
     uri: &Uri,
     cancellation: &CancellationToken,
     deadline: Instant,
+    thumbnail: bool,
 ) -> Result<PreparedReply, &'static str> {
     if cancellation.is_cancelled() {
         return Err("cancelled");
@@ -231,12 +242,24 @@ fn prepare(
     }
     let helper = helper_path()?;
     let sandbox = bwrap_available(cancellation, deadline)?;
-    let bytes = run_helper_observed(&file, &helper, cancellation, deadline, sandbox, &[], |_| {})?;
+    let arguments: &[&str] = if thumbnail { &["--thumbnail"] } else { &[] };
+    let bytes =
+        run_helper_observed(&file, &helper, cancellation, deadline, sandbox, arguments, |_| {})?;
     let after = file.metadata().map_err(|_| "read_failed")?;
     if fingerprint(&before) != fingerprint(&after) {
         return Err("source_changed");
     }
     let (level, payload) = isolation_header(&bytes)?;
+    if thumbnail && payload.starts_with(b"P\n") {
+        let png = &payload[2..];
+        if !valid_png_header(png)
+            || png.len() > MAX_THUMB_OUTPUT - 2
+            || u32::from_be_bytes(png[16..20].try_into().map_err(|_| "invalid_reply")?) > 256
+            || u32::from_be_bytes(png[20..24].try_into().map_err(|_| "invalid_reply")?) > 256
+        {
+            return Err("invalid_reply");
+        }
+    }
     Ok(PreparedReply { prepared: parse_reply(payload.to_vec()), isolation: level.to_owned() })
 }
 fn isolation_header(bytes: &[u8]) -> Result<(&str, &[u8]), &'static str> {
@@ -447,7 +470,9 @@ fn run_helper_observed(
                     break;
                 },
                 Ok(count) => {
-                    if output.len() + count > MAX_OUTPUT {
+                    if output.len() + count
+                        > if arguments == ["--thumbnail"] { MAX_THUMB_OUTPUT } else { MAX_OUTPUT }
+                    {
                         return Err("output_too_large");
                     }
                     output.extend_from_slice(&buffer[..count]);
@@ -704,6 +729,61 @@ mod tests {
         if report["landlock"] == true {
             assert_eq!(report["landlockFileDenied"], true);
         }
+        Ok(())
+    }
+    #[test]
+    fn real_thumbnail_scales_raster_and_does_not_read_text_payload()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("wide.bmp");
+        let (width, height) = (640_u32, 480_u32);
+        let pixels = width * height * 3;
+        let mut bmp = vec![0_u8; 54 + pixels as usize];
+        bmp[..2].copy_from_slice(b"BM");
+        bmp[2..6].copy_from_slice(&(54 + pixels).to_le_bytes());
+        bmp[10..14].copy_from_slice(&54_u32.to_le_bytes());
+        bmp[14..18].copy_from_slice(&40_u32.to_le_bytes());
+        bmp[18..22].copy_from_slice(&width.to_le_bytes());
+        bmp[22..26].copy_from_slice(&height.to_le_bytes());
+        bmp[26..28].copy_from_slice(&1_u16.to_le_bytes());
+        bmp[28..30].copy_from_slice(&24_u16.to_le_bytes());
+        for pixel in bmp[54..].chunks_exact_mut(3) {
+            pixel.copy_from_slice(&[30, 80, 160]);
+        }
+        std::fs::write(&path, bmp)?;
+        let helper = helper_path().map_err(io::Error::other)?;
+        let file = File::open(&path)?;
+        let bytes = run_helper_observed(
+            &file,
+            &helper,
+            &CancellationToken::new(),
+            Instant::now() + Duration::from_secs(3),
+            false,
+            &["--thumbnail"],
+            |_| {},
+        )
+        .map_err(io::Error::other)?;
+        let (_, payload) = isolation_header(&bytes).map_err(io::Error::other)?;
+        assert!(payload.starts_with(b"P\n"));
+        let png = &payload[2..];
+        assert!(valid_png_header(png));
+        assert_eq!(u32::from_be_bytes(png[16..20].try_into()?), 256);
+        assert_eq!(u32::from_be_bytes(png[20..24].try_into()?), 192);
+        assert!(bytes.len() <= MAX_THUMB_OUTPUT);
+        std::fs::write(&path, b"ordinary text must not become a thumbnail")?;
+        let file = File::open(path)?;
+        let bytes = run_helper_observed(
+            &file,
+            &helper,
+            &CancellationToken::new(),
+            Instant::now() + Duration::from_secs(3),
+            false,
+            &["--thumbnail"],
+            |_| {},
+        )
+        .map_err(io::Error::other)?;
+        let (_, payload) = isolation_header(&bytes).map_err(io::Error::other)?;
+        assert_eq!(payload, b"E:unsupported\n");
         Ok(())
     }
     #[test]

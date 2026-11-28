@@ -131,3 +131,47 @@ async fn object_identity_distinguishes_links_and_atomic_replacement()
     assert_eq!(original, identity(&replaced, b"hardlink"));
     Ok(())
 }
+
+#[tokio::test]
+async fn cached_listing_does_not_weaken_a_refreshed_persistent_identity()
+-> Result<(), Box<dyn std::error::Error>> {
+    use hics_fm_vfs::StatSync;
+    async fn listing(
+        uri: &Uri,
+        sync: StatSync,
+    ) -> Result<Vec<hics_fm_vfs::DirEntry>, Box<dyn std::error::Error>> {
+        let mut options = ListOptions::default();
+        options.stat_all = true;
+        options.stat_sync = sync;
+        let mut stream = LocalBackend.list(uri, options, OpContext::new(DirGeneration(10)))?;
+        let mut rows = Vec::new();
+        while let Some(batch) = stream.next().await {
+            rows.extend(batch?.entries);
+        }
+        stream.close().await?;
+        Ok(rows)
+    }
+    let dir = tempfile::tempdir()?;
+    fs::write(dir.path().join(OsString::from_vec(b"raw-\xff".to_vec())), b"payload")?;
+    fs::create_dir(dir.path().join("folder"))?;
+    symlink("missing", dir.path().join("link"))?;
+    let uri = Uri::from_absolute_bytes(dir.path().as_os_str().as_bytes())?;
+    let refreshed = listing(&uri, StatSync::Refresh).await?;
+    let cached = listing(&uri, StatSync::Cached).await?;
+    assert_eq!(refreshed.len(), 3);
+    assert_eq!(cached.len(), 3);
+    for before in refreshed {
+        let after =
+            cached.iter().find(|entry| entry.name == before.name).ok_or("entry disappeared")?;
+        let expected = before.local_identity.ok_or("fresh identity missing")?;
+        let actual = after.local_identity.ok_or("cached identity missing")?;
+        assert!(
+            expected.matches_observation(actual),
+            "Cached listing weakened identity for {:?}: {expected:?} -> {actual:?}",
+            before.name
+        );
+        assert!(actual.matches_observation(expected));
+        assert_eq!(before.kind, after.kind);
+    }
+    Ok(())
+}

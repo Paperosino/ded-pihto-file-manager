@@ -72,10 +72,14 @@ Dialog {
             PropertyField {
                 Layout.fillWidth: true
                 visible: !metadata.busy && !metadata.error.length
+                objectName: "propertiesSizeField"
                 label: qsTr("Size")
-                value: metadata.size.length
-                    ? qsTr("%1 (%2 bytes)").arg(Format.dataSize(Number(metadata.size))).arg(Format.exactBytes(Number(metadata.size)))
-                    : qsTr("Unavailable")
+                value: {
+                    const exact = Format.exactBytesText(metadata.size)
+                    if (!exact.length) return qsTr("Unavailable")
+                    const human = Format.dataSizeText(metadata.size)
+                    return human.length ? qsTr("%1 (%2 bytes)").arg(human).arg(exact) : qsTr("Unavailable")
+                }
             }
             PropertyField { Layout.fillWidth: true; visible: !metadata.busy && !metadata.error.length; label: qsTr("Permissions"); value: metadata.permissions || qsTr("Unavailable") }
             PropertyField { Layout.fillWidth: true; visible: !metadata.busy && !metadata.error.length; label: qsTr("Owner"); value: metadata.owner || qsTr("Unavailable") }
@@ -111,7 +115,7 @@ Dialog {
                 Layout.fillWidth: true
                 visible: !metadata.busy && !metadata.error.length && metadata.ioBlockSize.length > 0
                 label: qsTr("Block size")
-                value: qsTr("%1 bytes").arg(metadata.ioBlockSize)
+                value: Format.dataSizeText(metadata.ioBlockSize) || qsTr("Unavailable")
             }
             // REQ-META-011: an absent creation time hides the row instead of showing a
             // dash, because the filesystem cannot answer at all.

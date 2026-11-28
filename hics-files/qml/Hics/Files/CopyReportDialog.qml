@@ -30,7 +30,7 @@ Dialog {
         const lines = [row.detail || "", "", qsTr("Source: %1").arg(row.uri)]
         if (row.targetUri) lines.push(qsTr("Destination: %1").arg(row.targetUri))
         if (row.operationId) lines.push(qsTr("Operation: %1").arg(row.operationId))
-        if (row.logicalBytes !== undefined) lines.push(qsTr("Data size: %1 bytes").arg(row.logicalBytes))
+        if (row.logicalBytes !== undefined) lines.push(qsTr("Data size: %1").arg(Format.dataSizeText(typeof row.logicalBytes === "string" ? row.logicalBytes : "") || qsTr("Unavailable")))
         if (row.metadataWarnings) {
             if (row.metadataWarnings.xattrsUnsupported) lines.push(qsTr("Extended attributes were not preserved: the filesystem does not support them."))
             if (row.metadataWarnings.selinuxDenied) lines.push(qsTr("Saving the SELinux context is denied by the current permissions."))

@@ -62,14 +62,33 @@ void FolderModelShim::copySelectionText(bool names) {
     queueClipboard(names ? ClipboardKind::Names : ClipboardKind::Paths);
 }
 void FolderModelShim::copySelectionFiles() { queueClipboard(ClipboardKind::Files); }
+void FolderModelShim::copyUris(const QStringList& uris, int kind) {
+    if (kind < 0 || kind > 2) return;
+    queueClipboardSnapshot(uris, kind == 2 ? ClipboardKind::Files : kind == 1 ? ClipboardKind::Names : ClipboardKind::Paths);
+}
 void FolderModelShim::queueClipboard(ClipboardKind kind) {
+    QVector<QString> uris;
+    qsizetype bytes = 0;
+    for (const auto& row : m_rows) if (row.selected) {
+        const bool files = kind == ClipboardKind::Files;
+        const qsizetype multiplier = files ? 3 : 2;
+        const bool overflowing = (files && uris.size() >= 10000)
+            || row.uri.size() > (4 * 1024 * 1024 - bytes - 8) / multiplier;
+        uris.append(row.uri);
+        // Match shared admission exactly. Retain its first overflowing record so it
+        // rejects the entire operation rather than publishing a truncated selection.
+        if (overflowing) break;
+        bytes += row.uri.size() * multiplier + (files ? 4 : 2);
+    }
+    queueClipboardSnapshot(uris, kind);
+}
+void FolderModelShim::queueClipboardSnapshot(const QVector<QString>& uris, ClipboardKind kind) {
     Q_ASSERT(QThread::currentThread() == thread());
     constexpr qsizetype limit = 4 * 1024 * 1024;
     QVector<QString> snapshot;
     qsizetype size = 0;
     quint64 ticket = 0;
-    for (const auto& row : m_rows) {
-        if (!row.selected) continue;
+    for (const auto& uri : uris) {
         if (!ticket) {
             ticket = ClipboardIntentTracker::instance().begin();
             m_pendingClipboard.reset();m_clipboardError.clear();
@@ -77,13 +96,13 @@ void FolderModelShim::queueClipboard(ClipboardKind kind) {
         }
         const bool files = kind == ClipboardKind::Files;
         const qsizetype multiplier = files ? 3 : 2;
-        if ((files && snapshot.size() >= 10000) || row.uri.size() > (limit - size - 8) / multiplier) {
+        if ((files && snapshot.size() >= 10000) || uri.size() > (limit - size - 8) / multiplier) {
             m_clipboardError = files ? tr("Выделение слишком велико для файлового буфера (лимит 4 МиБ или 10000 элементов).") : tr("Выделение слишком велико для копирования текста (лимит 4 МиБ).");
             ClipboardIntentTracker::instance().fail(ticket);
             emit clipboardChanged();return;
         }
-        size += row.uri.size() * multiplier + (files ? 4 : 2);
-        snapshot.append(row.uri);
+        size += uri.size() * multiplier + (files ? 4 : 2);
+        snapshot.append(uri);
     }
     if (snapshot.isEmpty()) return;
     ClipboardJob job{std::move(snapshot),kind,ticket};
@@ -145,8 +164,10 @@ QVariant FolderModelShim::data(const QModelIndex& index, int role) const {
     case UriRole: return row.uri;
     case SelectedRole: return row.selected;
     case SizeRole: return QVariant::fromValue(row.size);
+    case SizeBytesRole: return row.size < 0 ? QString() : QString::number(row.size);
     case ModifiedRole: return QVariant::fromValue(row.modified);
     case AllocatedRole: return QVariant::fromValue(row.allocated);
+    case AllocatedBytesRole: return row.allocated < 0 ? QString() : QString::number(row.allocated);
     case ClassRole: return row.kindId;
     case NameHexRole: return row.nameHex;
     case MimeRole: return row.mime;
@@ -156,7 +177,7 @@ QVariant FolderModelShim::data(const QModelIndex& index, int role) const {
     }
 }
 QHash<int, QByteArray> FolderModelShim::roleNames() const {
-    static const QHash<int, QByteArray> roles{{NameRole,"name"},{IsDirectoryRole,"isDirectory"},{IdentityRole,"entryId"},{UriRole,"entryUri"},{SelectedRole,"isSelected"},{SizeRole,"size"},{ModifiedRole,"modified"},{AllocatedRole,"allocated"},{ClassRole,"kindId"},{NameHexRole,"nameHex"},{MimeRole,"mime"},{IconRole,"iconSymbol"},{LinkBadgeRole,"linkBadge"}};
+    static const QHash<int, QByteArray> roles{{NameRole,"name"},{IsDirectoryRole,"isDirectory"},{IdentityRole,"entryId"},{UriRole,"entryUri"},{SelectedRole,"isSelected"},{SizeRole,"size"},{ModifiedRole,"modified"},{AllocatedRole,"allocated"},{ClassRole,"kindId"},{NameHexRole,"nameHex"},{MimeRole,"mime"},{IconRole,"iconSymbol"},{LinkBadgeRole,"linkBadge"},{SizeBytesRole,"sizeBytes"},{AllocatedBytesRole,"allocatedBytes"}};
     return roles;
 }
 void FolderModelShim::update_selection(::rust::Slice<const SelectionChange> changes) {
@@ -211,18 +232,49 @@ bool FolderModelShim::update_rows(::rust::Slice<const RowInsertion> updates) {
         if(update.row<=previous || update.row>=count() || update.entry.id!=m_rows[update.row].id) return false;
         previous=update.row;
     }
-    int first=-1,last=-1;
-    for(const auto& update:updates) {
-        auto& cached=m_rows[update.row];
-        const auto name=QString::fromUtf8(update.entry.name.data(),static_cast<qsizetype>(update.entry.name.size()));
-        const auto uri=QString::fromUtf8(update.entry.uri.data(),static_cast<qsizetype>(update.entry.uri.size()));
-        if(cached.name==name && cached.uri==uri && cached.directory==update.entry.directory) continue;
-        cached.name=name;cached.uri=uri;cached.directory=update.entry.directory;
-        if(first>=0 && update.row!=last+1) {emit dataChanged(index(first,0),index(last,0),{NameRole,UriRole,IsDirectoryRole});first=-1;}
-        if(first<0) first=update.row;
-        last=update.row;
+    struct Change { int first; int last; QList<int> roles; };
+    QVector<Change> changes;
+    auto text = [](const ::rust::String& value) {
+        return QString::fromUtf8(value.data(), static_cast<qsizetype>(value.size()));
+    };
+    for (const auto& update : updates) {
+        auto& cached = m_rows[update.row];
+        const auto& entry = update.entry;
+        QList<int> roles;
+        auto replace = [&](auto& current, const auto& value, int role) {
+            if (current == value) return;
+            current = value;
+            roles.append(role);
+        };
+        replace(cached.name, text(entry.name), NameRole);
+        replace(cached.uri, text(entry.uri), UriRole);
+        replace(cached.directory, entry.directory, IsDirectoryRole);
+        if (cached.size != entry.size) {
+            cached.size = entry.size;
+            roles.append(SizeRole); roles.append(SizeBytesRole);
+        }
+        replace(cached.modified, entry.modified, ModifiedRole);
+        if (cached.allocated != entry.allocated) {
+            cached.allocated = entry.allocated;
+            roles.append(AllocatedRole); roles.append(AllocatedBytesRole);
+        }
+        replace(cached.kindId, text(entry.kind_id), ClassRole);
+        replace(cached.nameHex, text(entry.name_hex), NameHexRole);
+        replace(cached.mime, text(entry.mime), MimeRole);
+        replace(cached.icon, text(entry.icon), IconRole);
+        replace(cached.linkBadge, text(entry.link_badge), LinkBadgeRole);
+        // Selection belongs to the stable ID. A refreshed UiRow has no authority
+        // to clear it, even when every metadata field changes.
+        if (roles.isEmpty()) continue;
+        if (!changes.isEmpty() && changes.last().last + 1 == update.row && changes.last().roles == roles)
+            changes.last().last = update.row;
+        else
+            changes.append({update.row, update.row, roles});
     }
-    if(first>=0) emit dataChanged(index(first,0),index(last,0),{NameRole,UriRole,IsDirectoryRole});
+    // Publish only after the complete patch, so observers never see half-refreshed
+    // cached rows. No-op survivor rows intentionally emit no callbacks.
+    for (const auto& change : changes)
+        emit dataChanged(index(change.first, 0), index(change.last, 0), change.roles);
     return true;
 }
 bool FolderModelShim::patch_rows(::rust::Slice<const int32_t> removed, ::rust::Slice<const RowInsertion> inserted) {
@@ -266,7 +318,13 @@ bool FolderModelShim::patch_rows(::rust::Slice<const int32_t> removed, ::rust::S
             const auto& row = inserted[offset].entry;
             m_rows[inserted[offset].row] = {
                 QString::fromUtf8(row.name.data(), static_cast<qsizetype>(row.name.size())),
-                QString::fromUtf8(row.uri.data(), static_cast<qsizetype>(row.uri.size())), row.directory, row.id};
+                QString::fromUtf8(row.uri.data(), static_cast<qsizetype>(row.uri.size())), row.directory, row.id,
+                false, row.size, row.modified, row.allocated,
+                QString::fromUtf8(row.kind_id.data(), static_cast<qsizetype>(row.kind_id.size())),
+                QString::fromUtf8(row.name_hex.data(), static_cast<qsizetype>(row.name_hex.size())),
+                QString::fromUtf8(row.mime.data(), static_cast<qsizetype>(row.mime.size())),
+                QString::fromUtf8(row.icon.data(), static_cast<qsizetype>(row.icon.size())),
+                QString::fromUtf8(row.link_badge.data(), static_cast<qsizetype>(row.link_badge.size()))};
         }
         endInsertRows();
     }

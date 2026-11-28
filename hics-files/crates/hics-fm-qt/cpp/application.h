@@ -77,6 +77,9 @@ private:
     bool m_escapeChecked = false;
     bool m_modalFocusDone = false;
     bool m_viewKeepDone = false;
+    bool m_galleryDone = false;
+    bool m_columnsStressDone = false;
+    bool m_treeCopyDone = false;
     bool m_columnsDone = false;
     int m_columnsStage = 0;
     QPointer<QObject> m_columnsCachedModel;

@@ -202,6 +202,18 @@
             <source>Close</source>
             <translation>Закрыть</translation>
         </message>
+        <message>
+            <source>Current file: prepared %1 of %2</source>
+            <translation>Текущий файл: подготовлено %1 из %2</translation>
+        </message>
+        <message>
+            <source>Data estimate: %1 · Available to you: %2</source>
+            <translation>Оценка объёма: %1 · Доступно: %2</translation>
+        </message>
+        <message>
+            <source>Processed %1 of %2 · Copied %3 · Errors %4 · Warnings %5 · %6</source>
+            <translation>Обработано %1 из %2 · Скопировано %3 · Ошибок %4 · Предупреждений %5 · %6</translation>
+        </message>
     </context>
     <context>
         <name>CopyReportDialog</name>
@@ -373,6 +385,14 @@
             <source>Close</source>
             <translation>Закрыть</translation>
         </message>
+        <message>
+            <source>Data size: %1</source>
+            <translation>Объём данных: %1</translation>
+        </message>
+        <message>
+            <source>Unavailable</source>
+            <translation>Недоступно</translation>
+        </message>
     </context>
     <context>
         <name>FileDelegate</name>
@@ -415,6 +435,14 @@
         <message>
             <source>Exact URI: %1</source>
             <translation>Точный URI: %1</translation>
+        </message>
+        <message>
+            <source>%1 (%2 bytes)</source>
+            <translation>%1 (%2 байт)</translation>
+        </message>
+        <message>
+            <source>%1 (%2 bytes) · on disk: %3 (%4 bytes)</source>
+            <translation>%1 (%2 байт) · на диске: %3 (%4 байт)</translation>
         </message>
     </context>
     <context>
@@ -502,6 +530,10 @@
         <message>
             <source>Properties</source>
             <translation>Свойства</translation>
+        </message>
+        <message>
+            <source>Quick preview</source>
+            <translation>Быстрый предпросмотр</translation>
         </message>
     </context>
     <context>
@@ -740,6 +772,18 @@
         <message>
             <source>Columns</source>
             <translation>Колонки</translation>
+        </message>
+        <message>
+            <source>Gallery</source>
+            <translation>Галерея</translation>
+        </message>
+        <message>
+            <source>The selected objects could not be identified. Refresh the folder and try again.</source>
+            <translation>Не удалось определить выбранные объекты. Обновите папку и повторите попытку.</translation>
+        </message>
+        <message>
+            <source>Tree</source>
+            <translation>Дерево</translation>
         </message>
     </context>
     <context>
@@ -1455,13 +1499,25 @@
             <extracomment>%1 is the untranslated message code, kept for bug reports.</extracomment>
             <translation>Произошла непредвиденная ошибка (%1). Сообщите о ней.</translation>
         </message>
+        <message>
+            <source>Regular expressions are not available in this build.</source>
+            <translation>Регулярные выражения недоступны в этой сборке.</translation>
+        </message>
+        <message>
+            <source>The glob pattern is not valid.</source>
+            <translation>Неверный шаблон имени.</translation>
+        </message>
+        <message>
+            <source>Unicode filter text could not be normalized.</source>
+            <translation>Не удалось нормализовать текст фильтра Unicode.</translation>
+        </message>
     </context>
     <context>
         <name>ColumnsView</name>
-    <message>
-      <source>The folder's selection cannot be cached. Clear or reduce it before opening another folder.</source>
-      <translation>Не удалось сохранить выделение папки в кэше. Снимите или уменьшите выделение перед открытием другой папки.</translation>
-    </message>
+        <message>
+            <source>The folder's selection cannot be cached. Clear or reduce it before opening another folder.</source>
+            <translation>Не удалось сохранить выделение папки в кэше. Снимите или уменьшите выделение перед открытием другой папки.</translation>
+        </message>
         <message>
             <source>All cached folders are in use. Finish an operation or narrow the window before opening another folder.</source>
             <translation>Все папки в кэше используются. Завершите операцию или сузьте окно перед открытием следующей папки.</translation>
@@ -1502,6 +1558,74 @@
             <source>Wider column</source>
             <translation>Расширить колонку</translation>
         </message>
+        <message>
+            <source>File text preview</source>
+            <translation>Текстовый предпросмотр файла</translation>
+        </message>
+        <message>
+            <source>Hide preview</source>
+            <translation>Скрыть предпросмотр</translation>
+        </message>
+        <message>
+            <source>No preview is available for this type. Open the file to view it.</source>
+            <translation>Предпросмотр для этого типа недоступен. Откройте файл, чтобы посмотреть его.</translation>
+        </message>
+        <message>
+            <source>Only the first 256 KiB or 5,000 lines are shown.</source>
+            <translation>Показаны только первые 256 КиБ или 5000 строк.</translation>
+        </message>
+        <message>
+            <source>Open</source>
+            <translation>Открыть</translation>
+        </message>
+        <message>
+            <source>Preparing preview</source>
+            <translation>Подготовка просмотра</translation>
+        </message>
+        <message>
+            <source>Preparing preview…</source>
+            <translation>Подготовка просмотра…</translation>
+        </message>
+        <message>
+            <source>Preparing the preview took too long. Try again.</source>
+            <translation>Превышено время подготовки просмотра. Повторите попытку.</translation>
+        </message>
+        <message>
+            <source>Quick preview supports regular files. Symbolic links and special files are not followed.</source>
+            <translation>Быстрый просмотр поддерживает обычные файлы. Символические ссылки и специальные файлы не открываются.</translation>
+        </message>
+        <message>
+            <source>Show preview</source>
+            <translation>Показать предпросмотр</translation>
+        </message>
+        <message>
+            <source>The file changed while the preview was being prepared. Try again.</source>
+            <translation>Файл изменился во время подготовки просмотра. Повторите попытку.</translation>
+        </message>
+        <message>
+            <source>The file could not be read for preview.</source>
+            <translation>Не удалось прочитать файл для просмотра.</translation>
+        </message>
+        <message>
+            <source>The image could not be decoded.</source>
+            <translation>Не удалось декодировать изображение.</translation>
+        </message>
+        <message>
+            <source>The image is too large for quick preview.</source>
+            <translation>Изображение слишком велико для быстрого просмотра.</translation>
+        </message>
+        <message>
+            <source>The preview could not be prepared.</source>
+            <translation>Не удалось подготовить просмотр.</translation>
+        </message>
+        <message>
+            <source>The preview helper is not installed or could not be started.</source>
+            <translation>Помощник просмотра не установлен или не запускается.</translation>
+        </message>
+        <message>
+            <source>This text encoding is not supported by quick preview.</source>
+            <translation>Эта кодировка текста не поддерживается быстрым просмотром.</translation>
+        </message>
     </context>
     <context>
         <name>FolderTree</name>
@@ -1524,6 +1648,132 @@
         <message>
             <source>Unable to read this folder. Use the arrow to retry.</source>
             <translation>Не удалось прочитать папку. Нажмите стрелку, чтобы повторить.</translation>
+        </message>
+    </context>
+    <context>
+        <name>GalleryView</name>
+        <message>
+            <source>%1 of %2</source>
+            <translation>%1 из %2</translation>
+        </message>
+        <message>
+            <source>A folder. Open it to see what is inside.</source>
+            <translation>Папка. Откройте её, чтобы увидеть содержимое.</translation>
+        </message>
+        <message>
+            <source>Choose a file to preview.</source>
+            <translation>Выберите файл для предпросмотра.</translation>
+        </message>
+        <message>
+            <source>File metadata</source>
+            <translation>Метаданные файла</translation>
+        </message>
+        <message>
+            <source>File text preview</source>
+            <translation>Текстовый предпросмотр файла</translation>
+        </message>
+        <message>
+            <source>Fit</source>
+            <translation>Вписать</translation>
+        </message>
+        <message>
+            <source>Next</source>
+            <translation>Следующий</translation>
+        </message>
+        <message>
+            <source>No preview is available for this type. Open the file to view it.</source>
+            <translation>Предпросмотр для этого типа недоступен. Откройте файл, чтобы посмотреть его.</translation>
+        </message>
+        <message>
+            <source>Only the first 256 KiB or 5,000 lines are shown.</source>
+            <translation>Показаны только первые 256 КиБ или 5000 строк.</translation>
+        </message>
+        <message>
+            <source>Open</source>
+            <translation>Открыть</translation>
+        </message>
+        <message>
+            <source>Preparing preview</source>
+            <translation>Подготовка просмотра</translation>
+        </message>
+        <message>
+            <source>Preparing preview…</source>
+            <translation>Подготовка просмотра…</translation>
+        </message>
+        <message>
+            <source>Preparing the preview took too long. Try again.</source>
+            <translation>Превышено время подготовки просмотра. Повторите попытку.</translation>
+        </message>
+        <message>
+            <source>Previous</source>
+            <translation>Предыдущий</translation>
+        </message>
+        <message>
+            <source>Properties</source>
+            <translation>Свойства</translation>
+        </message>
+        <message>
+            <source>Quick preview</source>
+            <translation>Быстрый предпросмотр</translation>
+        </message>
+        <message>
+            <source>Quick preview supports regular files. Symbolic links and special files are not followed.</source>
+            <translation>Быстрый просмотр поддерживает обычные файлы. Символические ссылки и специальные файлы не открываются.</translation>
+        </message>
+        <message>
+            <source>Retry</source>
+            <translation>Повторить</translation>
+        </message>
+        <message>
+            <source>Retry thumbnail</source>
+            <translation>Повторить создание миниатюры</translation>
+        </message>
+        <message>
+            <source>The file changed while the preview was being prepared. Try again.</source>
+            <translation>Файл изменился во время подготовки просмотра. Повторите попытку.</translation>
+        </message>
+        <message>
+            <source>The file could not be read for preview.</source>
+            <translation>Не удалось прочитать файл для просмотра.</translation>
+        </message>
+        <message>
+            <source>The image could not be decoded.</source>
+            <translation>Не удалось декодировать изображение.</translation>
+        </message>
+        <message>
+            <source>The image is too large for quick preview.</source>
+            <translation>Изображение слишком велико для быстрого просмотра.</translation>
+        </message>
+        <message>
+            <source>The preview could not be prepared.</source>
+            <translation>Не удалось подготовить просмотр.</translation>
+        </message>
+        <message>
+            <source>The preview helper is not installed or could not be started.</source>
+            <translation>Помощник просмотра не установлен или не запускается.</translation>
+        </message>
+        <message>
+            <source>This text encoding is not supported by quick preview.</source>
+            <translation>Эта кодировка текста не поддерживается быстрым просмотром.</translation>
+        </message>
+        <message>
+            <source>Zoom and pan</source>
+            <translation>Масштабирование и перемещение</translation>
+        </message>
+        <message>
+            <source>Zoom in</source>
+            <translation>Увеличить</translation>
+        </message>
+        <message>
+            <source>Zoom out</source>
+            <translation>Уменьшить</translation>
+        </message>
+    </context>
+    <context>
+        <name>FormatHelper</name>
+        <message>
+            <source>%1/s</source>
+            <translation>%1/с</translation>
         </message>
     </context>
 </TS>

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/hics-fm-core", "crates/hics-fm-vfs", "crates/hics-fm-backend-local", "crates/hics-fm-cli", "crates/hics-fm-qt", "crates/hics-fm-app", "crates/hics-fm-ops"]
+members = ["crates/hics-fm-unicode", "crates/hics-fm-core", "crates/hics-fm-vfs", "crates/hics-fm-backend-local", "crates/hics-fm-cli", "crates/hics-fm-qt", "crates/hics-fm-app", "crates/hics-fm-ops"]
 
 [workspace.package]
 version = "0.1.0"

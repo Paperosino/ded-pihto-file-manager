@@ -26,6 +26,11 @@ pub fn install_runtime(handle: tokio::runtime::Handle) -> Result<(), tokio::runt
     RUNTIME.set(handle)
 }
 
+/// Load persistent folder preferences on a blocking worker before creating QML.
+pub async fn initialize_view_state() -> std::io::Result<()> {
+    view_store::initialize().await
+}
+
 /// Whether the synchronous QML root creation succeeded.
 #[must_use]
 pub fn engine_ready(engine: &cxx_qt_lib::QQmlApplicationEngine) -> bool {

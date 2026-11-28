@@ -37,6 +37,8 @@ pub enum MatchMode {
 pub enum FilterError {
     /// The regex mode is not built into this binary.
     RegexUnavailable,
+    /// ICU rejected or could not normalize a bounded Unicode search key.
+    NormalizationFailed,
     /// A glob ended in an unterminated character class.
     InvalidGlob,
 }
@@ -103,6 +105,8 @@ pub struct DirFilter {
     /// Positions into the caller's entry slice, in display order.
     visible: Vec<u32>,
     dirty: bool,
+    /// A previous complete pass is safe to use as a refinement base.
+    refinement_valid: bool,
 }
 
 impl DirFilter {
@@ -117,6 +121,7 @@ impl DirFilter {
         if self.mode != mode {
             self.mode = mode;
             self.dirty = true;
+            self.refinement_valid = false;
         }
     }
 
@@ -125,6 +130,7 @@ impl DirFilter {
         if self.case_sensitive != case_sensitive {
             self.case_sensitive = case_sensitive;
             self.dirty = true;
+            self.refinement_valid = false;
         }
     }
 
@@ -182,28 +188,56 @@ impl DirFilter {
         entries: &[FilterEntry<'_>],
         now: i64,
     ) -> Result<&[u32], FilterError> {
+        // Any failure invalidates reuse, but leaves the last complete projection and
+        // parsed query intact. A later refinement must request a full pass instead.
+        self.refinement_valid = false;
         let matcher = Matcher::compile(self.mode, &self.needle, self.case_sensitive)?;
         // Field and negation syntax is read from the same needle; a plain needle parses to
         // one term, so the two paths agree.
-        let query = crate::parse_query(&self.needle, self.mode).ok();
-        self.query = query.clone();
-        self.visible.clear();
-        self.visible.reserve(entries.len());
-        for (position, entry) in entries.iter().enumerate() {
-            let matches = match query.as_ref() {
-                // Glob and fuzzy modes match the needle as a pattern; query syntax only
-                // changes the meaning of the plain mode, where a field prefix or `-` is
-                // otherwise literal text.
-                Some(query) if self.mode == MatchMode::Plain && !query.is_empty() => {
-                    term_matches(query, entry, self.case_sensitive)
-                },
-                _ => matcher.matches(entry.name),
-            };
-            let bounds_ok = query.as_ref().is_none_or(|query| bounds_match(query, entry, now));
-            if matches && bounds_ok {
-                self.visible.push(u32::try_from(position).unwrap_or(u32::MAX));
+        let mut query = crate::parse_query(&self.needle, self.mode).ok();
+        let original_query = query.clone(); // Preserve raw spelling for UI/diagnostics.
+        if let Some(query) = query.as_mut() {
+            for term in query.terms.iter_mut().chain(query.negated.iter_mut()) {
+                term.text = matching_text(&term.text, self.case_sensitive)?;
             }
         }
+        let needs_path = query.as_ref().is_some_and(|query| {
+            query
+                .terms
+                .iter()
+                .any(|term| matches!(term.field, Some(crate::Field::Path | crate::Field::In)))
+        });
+        let mut visible = Vec::with_capacity(entries.len());
+        if self.needle.is_empty() {
+            visible
+                .extend((0..entries.len()).map(|index| u32::try_from(index).unwrap_or(u32::MAX)));
+        } else {
+            for (position, source) in entries.iter().enumerate() {
+                let name = matching_text(source.name, self.case_sensitive)?;
+                let path = if needs_path {
+                    source.path.map(|path| matching_text(path, self.case_sensitive)).transpose()?
+                } else {
+                    None
+                };
+                let entry = FilterEntry { name: &name, path: path.as_deref(), ..*source };
+                let matches = match query.as_ref() {
+                    // Glob and fuzzy modes match the needle as a pattern; query syntax only
+                    // changes the meaning of the plain mode, where a field prefix or `-` is
+                    // otherwise literal text.
+                    Some(query) if self.mode == MatchMode::Plain && !query.is_empty() => {
+                        term_matches(query, &entry)
+                    },
+                    _ => matcher.matches(entry.name),
+                };
+                let bounds_ok = query.as_ref().is_none_or(|query| bounds_match(query, &entry, now));
+                if matches && bounds_ok {
+                    visible.push(u32::try_from(position).unwrap_or(u32::MAX));
+                }
+            }
+        }
+        self.visible = visible;
+        self.query = original_query;
+        self.refinement_valid = true;
         self.dirty = false;
         Ok(&self.visible)
     }
@@ -214,29 +248,36 @@ impl DirFilter {
     /// a refinement costs a fraction of a full pass. Returns `None` when the previous
     /// result cannot be reused (no prior pass, or the mode changed).
     pub fn refine(&mut self, entries: &[FilterEntry<'_>]) -> Option<Result<&[u32], FilterError>> {
-        if self.visible.is_empty() {
+        if !self.refinement_valid || self.visible.is_empty() {
             return None;
         }
+        self.refinement_valid = false;
         let matcher = match Matcher::compile(self.mode, &self.needle, self.case_sensitive) {
             Ok(matcher) => matcher,
             Err(error) => return Some(Err(error)),
         };
-        let previous = std::mem::take(&mut self.visible);
+        let mut visible = Vec::with_capacity(self.visible.len());
         // `refine` narrows the previous result only: the bounds and terms were already
         // satisfied by every visible entry, so re-testing the needle is enough.
-        self.visible = previous
-            .iter()
-            .copied()
-            .filter(|index| {
-                entries.get(*index as usize).is_some_and(|entry| matcher.matches(entry.name))
-            })
-            .collect();
+        for &position in &self.visible {
+            let Some(entry) = entries.get(position as usize) else { continue };
+            let name = match matching_text(entry.name, self.case_sensitive) {
+                Ok(name) => name,
+                Err(error) => return Some(Err(error)),
+            };
+            if matcher.matches(&name) {
+                visible.push(position);
+            }
+        }
+        self.visible = visible;
+        self.refinement_valid = true;
         self.dirty = false;
         Some(Ok(&self.visible))
     }
 
     /// Clear the filter; every entry becomes visible again without a rescan.
     pub fn clear(&mut self) {
+        self.refinement_valid = false;
         self.needle.clear();
         self.visible.clear();
         self.dirty = true;
@@ -311,38 +352,30 @@ fn compare(value: u64, comparison: crate::query::Comparison, bound: u64) -> bool
     }
 }
 
+/// Search keys only: raw names/paths and operation identities are never rewritten.
+fn matching_text(text: &str, case_sensitive: bool) -> Result<String, FilterError> {
+    let key = hics_fm_unicode::prepare(text).map_err(|_| FilterError::NormalizationFailed)?;
+    Ok(if case_sensitive { key.original } else { key.folded })
+}
+
 /// Whether an entry satisfies every positive term and none of the negated ones.
-fn term_matches(query: &crate::Query, entry: &FilterEntry<'_>, case_sensitive: bool) -> bool {
-    let name = entry.name;
-    let fold = |text: &str| {
-        if case_sensitive { text.to_owned() } else { text.to_uppercase().to_lowercase() }
-    };
-    let folded = fold(name);
-    let extension = name.rsplit_once('.').map(|(_, ext)| fold(ext)).unwrap_or_default();
-    let all = query.terms.iter().all(|term| {
-        let needle = fold(&term.text);
-        match term.field {
-            // `ext:` matches the part after the last dot, exactly, without the dot.
+fn term_matches(query: &crate::Query, entry: &FilterEntry<'_>) -> bool {
+    // Entry text and query terms are prepared once outside this predicate.
+    let extension = entry.name.rsplit_once('.').map(|(_, ext)| ext).unwrap_or_default();
+    for term in &query.terms {
+        let needle = &term.text;
+        let matches = match term.field {
             Some(crate::Field::Ext) => extension == needle,
-            // `type:` compares the class, not the name.
-            Some(crate::Field::Type) => entry.kind.matches_name(&term.text),
-            // `path:` and `in:` compare the full path as a case-folded substring/prefix.
-            // Without a path the term cannot match, which is honest: the caller chose not
-            // to supply one.
-            Some(crate::Field::Path) => entry.path.is_some_and(|path| fold(path).contains(&needle)),
-            Some(crate::Field::In) => {
-                entry.path.is_some_and(|path| fold(path).starts_with(&needle))
-            },
-            // Every other field and an unqualified term match as a substring; a path or
-            // MIME check needs data a directory entry does not carry.
-            _ => folded.contains(&needle),
+            Some(crate::Field::Type) => entry.kind.matches_name(needle),
+            Some(crate::Field::Path) => entry.path.is_some_and(|path| path.contains(needle)),
+            Some(crate::Field::In) => entry.path.is_some_and(|path| path.starts_with(needle)),
+            _ => entry.name.contains(needle),
+        };
+        if !matches {
+            return false;
         }
-    });
-    let none = query.negated.iter().all(|term| {
-        let needle = fold(&term.text);
-        !folded.contains(&needle)
-    });
-    all && none
+    }
+    !query.negated.iter().any(|term| entry.name.contains(&term.text))
 }
 
 /// A compiled pattern.
@@ -372,16 +405,14 @@ impl Matcher {
         if needle.is_empty() {
             return Ok(Self::All);
         }
-        let fold = |text: &str| {
-            if case_sensitive { text.to_owned() } else { text.to_uppercase().to_lowercase() }
-        };
+        let prepared = matching_text(needle, case_sensitive)?;
         match mode {
-            MatchMode::Plain => Ok(Self::Substring(fold(needle))),
-            MatchMode::Fuzzy => Ok(Self::Subsequence(fold(needle))),
+            MatchMode::Plain => Ok(Self::Substring(prepared)),
+            MatchMode::Fuzzy => Ok(Self::Subsequence(prepared)),
             MatchMode::Regex => Err(FilterError::RegexUnavailable),
             MatchMode::Glob => {
                 let mut tokens = Vec::new();
-                for character in fold(needle).chars() {
+                for character in prepared.chars() {
                     tokens.push(match character {
                         '*' => GlobToken::AnyRun,
                         '?' => GlobToken::AnyOne,
@@ -403,12 +434,12 @@ impl Matcher {
             Self::All => true,
             Self::Substring(needle) => {
                 // Folding both sides keeps composites and case mappings symmetric.
-                name.to_uppercase().to_lowercase().contains(needle.as_str())
+                name.contains(needle.as_str())
             },
             Self::Subsequence(needle) => {
                 let mut wanted = needle.chars();
                 let mut next = wanted.next();
-                for character in name.to_uppercase().to_lowercase().chars() {
+                for character in name.chars() {
                     if Some(character) == next {
                         next = wanted.next();
                         if next.is_none() {
@@ -418,7 +449,7 @@ impl Matcher {
                 }
                 next.is_none()
             },
-            Self::Glob(tokens) => glob_matches(tokens, &name.to_uppercase().to_lowercase()),
+            Self::Glob(tokens) => glob_matches(tokens, name),
         }
     }
 }
@@ -848,5 +879,138 @@ mod field_tests {
         assert!(visible(&list, "path:anna").is_empty());
         // The same entry still matches by name.
         assert_eq!(visible(&list, "a.txt"), vec!["a.txt"]);
+    }
+}
+
+#[cfg(test)]
+mod unicode_regressions {
+    use super::*;
+    fn run(
+        names: &[&str],
+        needle: &str,
+        mode: MatchMode,
+        sensitive: bool,
+    ) -> Result<Vec<u32>, FilterError> {
+        let entries: Vec<_> = names
+            .iter()
+            .enumerate()
+            .map(|(index, name)| FilterEntry {
+                id: EntryId(index as u64),
+                name,
+                size: None,
+                modified: None,
+                kind: EntryClass::File,
+                path: None,
+            })
+            .collect();
+        let mut filter = DirFilter::new();
+        filter.set_mode(mode);
+        filter.set_case_sensitive(sensitive);
+        filter.set_needle(needle);
+        filter.apply(&entries).map(<[u32]>::to_vec)
+    }
+    #[test]
+    fn default_full_fold_does_not_conflate_dotless_i_with_ascii_i() -> Result<(), FilterError> {
+        assert_eq!(run(&["I", "ı", "i"], "i", MatchMode::Plain, false)?, vec![0, 2]);
+        assert_eq!(run(&["I", "ı", "i"], "ı", MatchMode::Plain, false)?, vec![1]);
+        Ok(())
+    }
+    #[test]
+    fn canonical_equivalence_and_expansion_work_in_all_match_modes() -> Result<(), FilterError> {
+        for mode in [MatchMode::Plain, MatchMode::Glob, MatchMode::Fuzzy] {
+            assert_eq!(run(&["Straße", "STRASSE", "Strase"], "strasse", mode, false)?, vec![0, 1]);
+            assert_eq!(run(&["café", "cafe\u{301}", "cafe"], "CAFÉ", mode, false)?, vec![0, 1]);
+            assert_eq!(run(&["café", "cafe\u{301}"], "café", mode, true)?, vec![0, 1]);
+        }
+        Ok(())
+    }
+    #[test]
+    fn accents_compatibility_and_case_are_not_silently_discarded() -> Result<(), FilterError> {
+        for mode in [MatchMode::Plain, MatchMode::Glob, MatchMode::Fuzzy] {
+            assert_eq!(run(&["café", "cafe"], "cafe", mode, false)?, vec![1]);
+            assert_eq!(run(&["Ａ", "A", "a"], "a", mode, false)?, vec![1, 2]);
+            assert_eq!(run(&["A", "a"], "a", mode, true)?, vec![1]);
+        }
+        Ok(())
+    }
+    #[test]
+    fn fields_and_negation_use_the_same_keys_but_raw_entries_remain_unchanged()
+    -> Result<(), FilterError> {
+        let name = "cafe\u{301}.Straße";
+        let path = "/RAW/cafe\u{301}/cafe\u{301}.Straße";
+        let entries = [FilterEntry {
+            id: EntryId(1),
+            name,
+            path: Some(path),
+            size: None,
+            modified: None,
+            kind: EntryClass::File,
+        }];
+        let mut filter = DirFilter::new();
+        for needle in ["ext:STRASSE", "path:CAFÉ", "in:/raw/café", "-absent café"] {
+            filter.set_needle(needle);
+            assert_eq!(filter.apply(&entries)?, &[0]);
+        }
+        filter.set_needle("-CAFÉ");
+        assert!(filter.apply(&entries)?.is_empty());
+        assert_eq!(entries[0].name, name);
+        assert_eq!(entries[0].path, Some(path));
+        Ok(())
+    }
+    #[test]
+    fn refinement_prepares_names_and_rejects_excessive_keys() -> Result<(), FilterError> {
+        let entries = [FilterEntry {
+            id: EntryId(1),
+            name: "cafe\u{301}",
+            path: None,
+            size: None,
+            modified: None,
+            kind: EntryClass::File,
+        }];
+        let mut filter = DirFilter::new();
+        filter.set_needle("ca");
+        filter.apply(&entries)?;
+        filter.set_needle("CAFÉ");
+        assert_eq!(filter.refine(&entries), Some(Ok(&[0][..])));
+        filter.set_needle(&"x".repeat(16 * 1024 + 1));
+        assert_eq!(filter.apply(&entries), Err(FilterError::NormalizationFailed));
+        Ok(())
+    }
+    #[test]
+    fn failed_late_normalization_never_publishes_a_partial_refinement_base()
+    -> Result<(), FilterError> {
+        fn make(id: u64, name: &str) -> FilterEntry<'_> {
+            FilterEntry {
+                id: EntryId(id),
+                name,
+                path: None,
+                size: None,
+                modified: None,
+                kind: EntryClass::File,
+            }
+        }
+        let complete = [make(1, "alpha"), make(2, "alphabet")];
+        let mut filter = DirFilter::new();
+        filter.set_needle("alpha");
+        assert_eq!(filter.apply(&complete)?, &[0, 1]);
+        let old_query = filter.query.clone();
+        let oversized = "a".repeat(16 * 1024 + 1);
+        let broken = [make(1, "alpha"), make(2, &oversized)];
+        filter.set_needle("alp");
+        assert_eq!(filter.apply(&broken), Err(FilterError::NormalizationFailed));
+        assert_eq!(filter.visible, vec![0, 1]);
+        // set_needle intentionally cleared query; the failed pass must not replace it.
+        assert!(filter.query.is_none());
+        assert!(old_query.is_some());
+        filter.set_needle("alpha");
+        assert!(filter.refine(&complete).is_none(), "failed pass cannot become a narrowed base");
+        assert_eq!(filter.apply(&complete)?, &[0, 1]);
+        filter.set_needle("alph");
+        assert_eq!(filter.refine(&broken), Some(Err(FilterError::NormalizationFailed)));
+        assert_eq!(filter.visible, vec![0, 1]);
+        filter.set_needle("alpha");
+        assert!(filter.refine(&complete).is_none());
+        assert_eq!(filter.apply(&complete)?, &[0, 1]);
+        Ok(())
     }
 }

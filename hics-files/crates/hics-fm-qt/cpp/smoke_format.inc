@@ -1,0 +1,235 @@
+// Synthetic numeric/UI fixture: no large filesystem object is claimed or created.
+// Include inside SmokeProbe::check() after the initial directory is ready.
+if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FORMAT") == 1) {
+    struct FormatSmokeState {
+        bool done = false;
+        int stage = 0;
+        int sample = 0;
+        int scrollAttempts = 0;
+        int visibleFrames = 0;
+        QLocale previousLocale;
+        QElapsedTimer deadline;
+        QSharedPointer<QQuickItemGrabResult> grab;
+    };
+    static FormatSmokeState formatSmoke;
+    if (!formatSmoke.done) {
+        if (!formatSmoke.deadline.isValid()) formatSmoke.deadline.start();
+        auto fail = [&](int code, const char* reason) {
+            std::fprintf(stderr, "synthetic format stage=%d sample=%d: %s\n", formatSmoke.stage, formatSmoke.sample, reason);
+            QLocale::setDefault(formatSmoke.previousLocale);
+            QCoreApplication::exit(code);
+        };
+        if (formatSmoke.deadline.elapsed() > 10000) { fail(830, "10 second readiness bound"); return; }
+        auto tick = [&] { QTimer::singleShot(25, this, &SmokeProbe::check); };
+        FormatHelper format;
+        auto* properties = root->findChild<QObject*>("propertiesDialog");
+        auto* metadata = root->findChild<QObject*>("propertiesModel");
+        auto* sizeField = root->findChild<QObject*>("propertiesSizeField");
+        if (!properties || !metadata || !sizeField) { fail(831, "Properties fixture objects unavailable"); return; }
+        const QString samples[]{QStringLiteral("9007199254740993"), QStringLiteral("18446744073709551615")};
+        const QLocale locales[]{QLocale(QStringLiteral("ru_RU")), QLocale(QStringLiteral("en_US"))};
+        if (formatSmoke.stage == 0) {
+            const bool unitsPresent = qEnvironmentVariableIsSet("HICS_FM_SIZE_UNITS");
+            const auto oldUnits = qgetenv("HICS_FM_SIZE_UNITS");
+            bool helpersCorrect = true;
+            for (const auto& locale : locales) {
+                QLocale::setDefault(locale);
+                for (const auto& sample : samples) {
+                    bool ok = false;
+                    const auto value = sample.toULongLong(&ok);
+                    helpersCorrect = helpersCorrect && ok && format.exactBytesText(sample) == locale.toString(value);
+                }
+                helpersCorrect = helpersCorrect && format.exactBytesText(QStringLiteral("0")) == locale.toString(qulonglong(0));
+                for (const auto& invalid : {QString(), QStringLiteral("-1"), QStringLiteral("+1"), QStringLiteral(" 1"),
+                    QStringLiteral("1 "), QStringLiteral("1.0"), QStringLiteral("１２"), QStringLiteral("340282366920938463463374607431768211456"), QString(100, QLatin1Char('9'))})
+                    helpersCorrect = helpersCorrect && format.exactBytesText(invalid).isEmpty() && format.dataSizeText(invalid).isEmpty();
+                qunsetenv("HICS_FM_SIZE_UNITS");
+                for (const qint64 value : {qint64(1034), qint64(1048576), qint64(1000000000)}) {
+                    const auto expected = locale.formattedDataSize(value, 2, QLocale::DataSizeSIFormat);
+                    helpersCorrect = helpersCorrect && format.dataSizeText(QString::number(value)) == expected;
+                }
+                const QString unsignedMax = QStringLiteral("18446744073709551615");
+                const QString u128Max = QStringLiteral("340282366920938463463374607431768211455");
+                const auto maximumHuman = format.dataSizeText(unsignedMax);
+                const auto totalHuman = format.dataSizeText(u128Max);
+                QString expectedExact = QStringLiteral("340 282 366 920 938 463 463 374 607 431 768 211 455");
+                expectedExact.replace(QLatin1Char(' '), locale.groupSeparator());
+                helpersCorrect = helpersCorrect && !maximumHuman.isEmpty() && !totalHuman.isEmpty()
+                    && !maximumHuman.contains(unsignedMax) && totalHuman.size() < 30
+                    && format.exactBytesText(u128Max) == expectedExact
+                    && !format.dataSizeText(QStringLiteral("18446744073709551616")).isEmpty()
+                    && format.dataRate(1000000) == QCoreApplication::translate("FormatHelper", "%1/s").arg(locale.formattedDataSize(1000000, 2, QLocale::DataSizeSIFormat))
+                    && format.dataRate(-1).isEmpty();
+                qputenv("HICS_FM_SIZE_UNITS", "iec");
+                for (const qint64 value : {qint64(1024), qint64(1048576)}) {
+                    const auto expected = locale.formattedDataSize(value, 2, QLocale::DataSizeIecFormat);
+                    helpersCorrect = helpersCorrect && format.dataSize(value) == expected && format.dataSizeText(QString::number(value)) == expected
+                        && expected != locale.formattedDataSize(value, 2, QLocale::DataSizeTraditionalFormat);
+                }
+            }
+            if (unitsPresent) qputenv("HICS_FM_SIZE_UNITS", oldUnits); else qunsetenv("HICS_FM_SIZE_UNITS");
+            QLocale::setDefault(formatSmoke.previousLocale);
+            if (!helpersCorrect) { fail(832, "exact u64/invalid input/ru-en SI-IEC contract"); return; }
+            // Native cache role fixture: selected stable identity must survive a real
+            // metadata patch, and a no-op surviving row must not emit dataChanged.
+            FolderModelShim shim;
+            UiRow row{};
+            row.name = ::rust::String("synthetic-format-row"); row.uri = ::rust::String("file:///synthetic-format-row");
+            row.id = 1; row.size = 9007199254740993LL; row.allocated = 9007199254740992LL;
+            row.kind_id = ::rust::String("file"); row.mime = ::rust::String("image/png"); row.icon = ::rust::String("image");
+            shim.append_rows({&row, 1});
+            const SelectionChange selected{0, true}; shim.update_selection({&selected, 1});
+            const auto index = shim.index(0, 0);
+            if (shim.data(index, FolderModelShim::SizeBytesRole).toString() != samples[0]
+                || shim.data(index, FolderModelShim::AllocatedBytesRole).toString() != QStringLiteral("9007199254740992")) {
+                fail(833, "decimal cache roles rounded before QML"); return;
+            }
+            FolderModelShim inserted;
+            const RowInsertion insertion{0, row};
+            if (!inserted.patch_rows({}, {&insertion, 1})
+                || inserted.data(inserted.index(0, 0), FolderModelShim::SizeBytesRole).toString() != samples[0]
+                || inserted.data(inserted.index(0, 0), FolderModelShim::MimeRole).toString() != QStringLiteral("image/png")) {
+                fail(842, "new refresh row dropped metadata during insertion"); return;
+            }
+            int emissions = 0;
+            QList<int> changedRoles;
+            const auto connection = QObject::connect(&shim, &QAbstractItemModel::dataChanged, &shim,
+                [&](const QModelIndex&, const QModelIndex&, const QList<int>& roles) { ++emissions; changedRoles = roles; });
+            RowInsertion update{0, row};
+            if (!shim.update_rows({&update, 1}) || emissions != 0) { fail(834, "no-op metadata patch emitted"); return; }
+            update.entry.size = 9007199254740995LL; update.entry.allocated = 9007199254740994LL;
+            update.entry.modified = 123; update.entry.mime = ::rust::String("image/jpeg");
+            update.entry.icon = ::rust::String("photo"); update.entry.kind_id = ::rust::String("special");
+            update.entry.name_hex = ::rust::String("FF"); update.entry.link_badge = ::rust::String("2");
+            if (!shim.update_rows({&update, 1}) || emissions != 1
+                || !shim.data(index, FolderModelShim::SelectedRole).toBool()
+                || shim.data(index, FolderModelShim::SizeBytesRole).toString() != QStringLiteral("9007199254740995")
+                || shim.data(index, FolderModelShim::AllocatedBytesRole).toString() != QStringLiteral("9007199254740994")
+                || shim.data(index, FolderModelShim::MimeRole).toString() != QStringLiteral("image/jpeg")
+                || shim.data(index, FolderModelShim::IconRole).toString() != QStringLiteral("photo")
+                || shim.data(index, FolderModelShim::ModifiedRole).toLongLong() != 123
+                || shim.data(index, FolderModelShim::ClassRole).toString() != QStringLiteral("special")
+                || shim.data(index, FolderModelShim::NameHexRole).toString() != QStringLiteral("FF")
+                || shim.data(index, FolderModelShim::LinkBadgeRole).toString() != QStringLiteral("2")
+                || changedRoles.size() != 10
+                || changedRoles.contains(FolderModelShim::SelectedRole) || changedRoles.contains(FolderModelShim::NameRole)) {
+                fail(835, "metadata refresh lost precision, fields or selection"); return;
+            }
+            for (int role : {FolderModelShim::SizeRole, FolderModelShim::SizeBytesRole, FolderModelShim::AllocatedRole,
+                FolderModelShim::AllocatedBytesRole, FolderModelShim::ModifiedRole, FolderModelShim::MimeRole,
+                FolderModelShim::IconRole, FolderModelShim::ClassRole, FolderModelShim::NameHexRole, FolderModelShim::LinkBadgeRole})
+                if (!changedRoles.contains(role)) { fail(836, "metadata refresh omitted changed role"); return; }
+            if (!shim.update_rows({&update, 1}) || emissions != 1) { fail(837, "second no-op patch emitted"); return; }
+            update.entry.size = -1; update.entry.allocated = -1;
+            if (!shim.update_rows({&update, 1}) || !shim.data(index, FolderModelShim::SizeBytesRole).toString().isEmpty()
+                || !shim.data(index, FolderModelShim::AllocatedBytesRole).toString().isEmpty()) {
+                fail(838, "unknown metadata became a false zero"); return;
+            }
+            QObject::disconnect(connection);
+            metadata->setProperty("displayName", QStringLiteral("Synthetic byte-count formatting fixture — not filesystem metadata"));
+            metadata->setProperty("requestedUri", QString());
+            metadata->setProperty("kind", 2);
+            metadata->setProperty("error", QString());
+            metadata->setProperty("busy", false);
+            QMetaObject::invokeMethod(properties, "open");
+            formatSmoke.stage = 1; tick(); return;
+        }
+        if (formatSmoke.stage == 1) {
+            if (!properties->property("opened").toBool()) { tick(); return; }
+            QLocale::setDefault(locales[formatSmoke.sample / 2]);
+            metadata->setProperty("size", QString());
+            metadata->setProperty("size", samples[formatSmoke.sample % 2]);
+            formatSmoke.stage = 2; tick(); return;
+        }
+        if (formatSmoke.stage == 2) {
+            const auto locale = locales[formatSmoke.sample / 2];
+            const auto expected = locale.toString(samples[formatSmoke.sample % 2].toULongLong());
+            const auto actual = sizeField->property("value").toString();
+            const auto human = format.dataSizeText(samples[formatSmoke.sample % 2]);
+            if (!actual.contains(expected) || human.isEmpty() || !actual.contains(human)) {
+                qWarning() << "synthetic Properties exact count" << "expected" << expected << "actual" << actual;
+                fail(839, "actual QML Properties value rounded decimal source"); return;
+            }
+            std::fprintf(stderr, "PASS synthetic Properties %s bytes=%s\n", qPrintable(locale.name()), qPrintable(actual));
+            if (++formatSmoke.sample < 4) { formatSmoke.stage = 1; tick(); return; }
+            formatSmoke.stage = 20; tick(); return;
+        }
+        if (formatSmoke.stage == 20) {
+            auto* scroll = root->findChild<QObject*>("propertiesScroll");
+            auto* viewport = scroll ? qobject_cast<QQuickItem*>(scroll->property("contentItem").value<QObject*>()) : nullptr;
+            auto* field = qobject_cast<QQuickItem*>(sizeField);
+            if (!viewport || !field || !field->isVisible()) { fail(843, "size field or scroll viewport unavailable"); return; }
+            const auto viewportRect = viewport->mapRectToScene(viewport->boundingRect());
+            const auto fieldRect = field->mapRectToScene(field->boundingRect());
+            const QRectF windowRect(0, 0, window->width(), window->height());
+            if (fieldRect.height() > viewportRect.height() || fieldRect.width() > viewportRect.width() + 1) {
+                fail(844, "entire size field cannot fit viewport"); return;
+            }
+            if (!viewportRect.adjusted(-1, -1, 1, 1).contains(fieldRect) || !windowRect.contains(fieldRect)) {
+                formatSmoke.visibleFrames = 0;
+                if (viewport->property("moving").toBool()) { tick(); return; }
+                if (++formatSmoke.scrollAttempts > 20) {
+                    qWarning() << "synthetic size scroll failed" << "field" << fieldRect << "viewport" << viewportRect;
+                    fail(845, "real wheel input cannot reveal size field"); return;
+                }
+                const int direction = fieldRect.bottom() > viewportRect.bottom() ? -1 : 1;
+                // Reduce the wheel step near the target so a short viewport cannot
+                // oscillate past both edges of a nearly viewport-sized field.
+                const int distance = std::max(1, std::min(80, int(std::abs(fieldRect.center().y() - viewportRect.center().y()))));
+                // Move the real pointer first, as the production wheel probes do:
+                // Qt's popup/window input delivery also tracks pointer hover state.
+                // Stay in the scroll gutter rather than a selectable TextArea value.
+                const auto position = QPointF(viewportRect.right() - 2, viewportRect.center().y());
+                const ulong stamp = 200000 + static_cast<ulong>(formatSmoke.scrollAttempts) * 1000;
+                QMouseEvent move(QEvent::MouseMove, position, position, Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+                move.setTimestamp(stamp);
+                QCoreApplication::sendEvent(window, &move);
+                const auto beforeY = viewport->property("contentY").toDouble();
+                QWheelEvent wheel(position, position, QPoint(0, direction * distance), QPoint(0, direction * std::max(1, distance * 120 / 80)),
+                    Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+                wheel.setTimestamp(stamp + 10);
+                QCoreApplication::sendEvent(window, &wheel);
+                qWarning() << "synthetic real wheel" << formatSmoke.scrollAttempts << "position" << position << "accepted" << wheel.isAccepted()
+                    << "yBefore" << beforeY << "yAfter" << viewport->property("contentY")
+                    << "contentHeight" << viewport->property("contentHeight") << "field" << fieldRect;
+                tick(); return;
+            }
+            if (viewport->property("moving").toBool() || ++formatSmoke.visibleFrames < 2) { tick(); return; }
+            std::function<QQuickItem*(QQuickItem*)> findValue = [&](QQuickItem* item) -> QQuickItem* {
+                if (item->property("readOnly").toBool() && item->property("text").toString() == sizeField->property("value").toString()) return item;
+                for (auto* child : item->childItems()) if (auto* value = findValue(child)) return value;
+                return nullptr;
+            };
+            auto* value = findValue(field);
+            if (!value) { fail(846, "actual readable size text item unavailable"); return; }
+            const auto valueRect = value->mapRectToScene(value->boundingRect());
+            const qreal usableHeight = value->height() - value->property("topPadding").toDouble() - value->property("bottomPadding").toDouble();
+            const qreal usableWidth = value->width() - value->property("leftPadding").toDouble() - value->property("rightPadding").toDouble();
+            if (!viewportRect.adjusted(-1, -1, 1, 1).contains(valueRect) || !windowRect.contains(valueRect)
+                || value->property("contentHeight").toDouble() > usableHeight + 1
+                || value->property("contentWidth").toDouble() > usableWidth + 1) {
+                qWarning() << "synthetic size text clipped" << "value" << valueRect << "viewport" << viewportRect
+                    << "content" << value->property("contentWidth") << value->property("contentHeight")
+                    << "usable" << usableWidth << usableHeight;
+                fail(847, "exact size text is clipped"); return;
+            }
+            qWarning() << "PASS synthetic size visible" << "field" << fieldRect << "value" << valueRect << "viewport" << viewportRect
+                << "contentY" << viewport->property("contentY") << "wheelAttempts" << formatSmoke.scrollAttempts;
+            formatSmoke.grab = window->contentItem()->grabToImage();
+            if (!formatSmoke.grab) { fail(840, "cannot capture synthetic Properties"); return; }
+            formatSmoke.stage = 3; tick(); return;
+        }
+        if (formatSmoke.stage == 3) {
+            if (!formatSmoke.grab || formatSmoke.grab->image().isNull()) { tick(); return; }
+            if (!formatSmoke.grab->saveToFile(m_output + ".synthetic-format.png")) { fail(841, "cannot save synthetic screenshot"); return; }
+            formatSmoke.grab.clear();
+            QLocale::setDefault(formatSmoke.previousLocale);
+            QMetaObject::invokeMethod(properties, "close");
+            formatSmoke.stage = 4; tick(); return;
+        }
+        if (properties->property("visible").toBool()) { tick(); return; }
+        formatSmoke.done = true;
+        std::fprintf(stderr, "PASS: synthetic human KB/MB/GB/u64/u128 plus exact C++/QML, ru/en grouping, SI/IEC and native cache metadata refresh\n");
+        tick(); return;
+    }
+}

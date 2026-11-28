@@ -69,6 +69,10 @@ def check_no_network() -> list[str]:
             continue
         for number, line in enumerate(strip_comments(text).splitlines(), 1):
             for pattern in patterns:
+                if pattern in ("http://", "https://") and re.fullmatch(
+                    r'\s*"https?://[^"\s]+",?\s*// audit: URI parser fixture, never dereferenced', line
+                ):
+                    continue
                 if pattern in line and "localhost" not in line:
                     problems.append(f"{path.relative_to(ROOT)}:{number}: {line.strip()}")
                     break

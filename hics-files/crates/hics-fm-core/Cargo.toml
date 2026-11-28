@@ -6,6 +6,8 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
+hics-fm-unicode = { path = "../hics-fm-unicode" }
+libc.workspace = true
 thiserror.workspace = true
 
 [lints]

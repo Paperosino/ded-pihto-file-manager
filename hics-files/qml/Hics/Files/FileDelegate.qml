@@ -24,6 +24,10 @@ Rectangle {
     required property string linkBadge
     /// Logical size in bytes; -1 when the backend reported none (directories).
     required property var size
+    required property var allocated
+    /// Exact backend decimal roles; never round these through JavaScript Number.
+    required property string sizeBytes
+    required property string allocatedBytes
     /// Modification time in seconds since the epoch; 0 when unknown.
     required property var modified
     width: controller.icons ? controller.cellWidth - 8 : controller.width
@@ -80,7 +84,7 @@ Rectangle {
         // than a misleading zero.
         Label {
             objectName: "fileSize"
-            text: row.size >= 0 ? Format.dataSize(Number(row.size)) : "—"
+            text: Format.dataSizeText(row.sizeBytes) || "—"
             horizontalAlignment: Text.AlignRight
             Layout.preferredWidth: 90
             color: Theme.mOnSurfaceVariant
@@ -90,16 +94,16 @@ Rectangle {
             // REQ-META-004: a sparse file holds far more than it occupies. The exact bytes
             // are always in the tooltip (§13.1 rule 4), and the allocated size appears when
             // the two numbers differ, so a copy is never mistaken for its size on disk.
-            ToolTip.visible: sizeHover.hovered && row.size >= 0
+            ToolTip.visible: sizeHover.hovered && row.sizeBytes.length > 0
             ToolTip.delay: 600
             ToolTip.text: {
-                if (row.size < 0) return ""
-                const exact = Format.exactBytes(Number(row.size))
-                if (row.allocated >= 0 && row.allocated !== row.size) {
-                    return qsTr("%1 · on disk: %2").arg(exact)
-                        .arg(Format.dataSize(Number(row.allocated)))
+                const exact = Format.exactBytesText(row.sizeBytes)
+                if (!exact.length) return ""
+                if (row.allocatedBytes.length && row.allocatedBytes !== row.sizeBytes) {
+                    return qsTr("%1 (%2 bytes) · on disk: %3 (%4 bytes)").arg(Format.dataSizeText(row.sizeBytes)).arg(exact)
+                        .arg(Format.dataSizeText(row.allocatedBytes)).arg(Format.exactBytesText(row.allocatedBytes))
                 }
-                return exact
+                return qsTr("%1 (%2 bytes)").arg(Format.dataSizeText(row.sizeBytes)).arg(exact)
             }
         }
         // REQ-I18N-014: dates follow the current locale through the same helper the

@@ -3,6 +3,8 @@
 import argparse
 import json
 import os
+import struct
+import zlib
 from pathlib import Path
 import subprocess
 import tempfile
@@ -34,6 +36,19 @@ def symlink_copy_policy(source, parent, allow_warnings=False):
         "source_ctime": stamp(source.st_ctime_ns), "atime": stamp(source.st_atime_ns), "mtime": stamp(source.st_mtime_ns),
         "preserve_xattrs": True, "allow_metadata_warnings": allow_warnings, "sync_parent": True}
 
+def write_bmp(path, rgb):
+    width, height = 640, 480
+    pixels = bytes(reversed(rgb)) * (width * height)
+    path.write_bytes(b"BM" + struct.pack("<IHHI", 54 + len(pixels), 0, 0, 54)
+        + struct.pack("<IiiHHIIiiII", 40, width, height, 1, 24, 0, len(pixels), 0, 0, 0, 0) + pixels)
+
+def write_png(path):
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xffffffff)
+    pixels = (b"\x00" + b"\xff\x00\x00" * 32) * 24
+    path.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 32, 24, 8, 2, 0, 0, 0))
+        + chunk(b"IDAT", zlib.compress(pixels)) + chunk(b"IEND", b""))
+
 with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
     private = Path(directory)
     home = private / "home"
@@ -50,6 +65,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         with open(home / "sparse.img", "wb") as handle:
             handle.truncate(1024 * 1024 * 1024)
     blob_probe = os.environ.get("HICS_FM_SMOKE_BLOB") == "1"
+    gpu_probe = os.environ.get("HICS_FM_SMOKE_GPU") == "1"
     trash_probe = os.environ.get("HICS_FM_SMOKE_TRASH") == "1"
     move_probe = os.environ.get("HICS_FM_SMOKE_MOVE") == "1"
     report_probe = os.environ.get("HICS_FM_SMOKE_COPY_REPORT") == "1"
@@ -83,6 +99,27 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         (home / folder_name / "nested").mkdir()
         (home / folder_name / "note.txt").write_text("column note")
         (home / folder_name / "nested/leaf.txt").write_text("column leaf")
+    gallery_probe = os.environ.get("HICS_FM_SMOKE_GALLERY") == "1"
+    columns_stress = os.environ.get("HICS_FM_SMOKE_COLUMNS_STRESS") == "1"
+    tree_copy_probe = os.environ.get("HICS_FM_SMOKE_TREE_COPY") == "1"
+    if sum((gallery_probe, columns_stress, tree_copy_probe)) > 1:
+        raise SystemExit("Gallery, column stress and tree-copy fixtures run separately")
+    if gallery_probe:
+        write_bmp(home / "image-a.bmp", (255, 0, 0))
+        write_bmp(home / "image-b.bmp", (0, 0, 255))
+    if columns_stress:
+        level = home / folder_name
+        for depth in range(64):
+            for index in range(80):
+                (level / f"entry-{index:03}.txt").write_text(f"columns stress {depth}:{index}")
+            write_png(level / "preview.png")
+            if depth < 63:
+                level = level / f"level-{depth + 1:02}"
+                level.mkdir()
+    if tree_copy_probe:
+        if os.environ.get("HICS_FM_SMOKE_TREEREAL") != "1":
+            raise SystemExit("TREE_COPY requires TREEREAL")
+        (home / "z-target").mkdir()
     hardlink_move = os.environ.get("HICS_FM_MOVE_HARDLINKS") == "1"
     if hardlink_move:
         # A tree with a hardlink pair: the move must land it as one object, not two copies.
@@ -140,13 +177,15 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         "HICS_FM_SMOKE_HEADER", "HICS_FM_SMOKE_COLUMNW", "HICS_FM_SMOKE_GLOBALVIEW",
         "HICS_FM_SMOKE_CAPTION", "HICS_FM_SMOKE_VIEWSTATE", "HICS_FM_SMOKE_QUICKVIEW",
         "HICS_FM_SMOKE_SPLIT", "HICS_FM_SMOKE_TREE", "HICS_FM_SMOKE_ESCAPE",
-        "HICS_FM_SMOKE_ROW_FOCUS", "HICS_FM_SMOKE_MODALFOCUS", "HICS_FM_SMOKE_VIEWKEEP", "HICS_FM_SMOKE_TREEREAL", "HICS_FM_SMOKE_COLUMNS",
+        "HICS_FM_SMOKE_ROW_FOCUS", "HICS_FM_SMOKE_MODALFOCUS", "HICS_FM_SMOKE_VIEWKEEP", "HICS_FM_SMOKE_TREEREAL", "HICS_FM_SMOKE_COLUMNS", "HICS_FM_SMOKE_FORMAT", "HICS_FM_SMOKE_GALLERY", "HICS_FM_SMOKE_COLUMNS_STRESS", "HICS_FM_SMOKE_TREE_COPY",
     ))
     ui_language = os.environ.get("HICS_FM_UI_LANGUAGE", "").strip()
     if ui_language:
-        # LANGUAGE wins over LANG for QLocale, so the probe can pin the catalog.
+        # Pin both translations and numeric/date categories; inherited LC_ALL=C
+        # otherwise overrides LANG and silently tests a mixed locale.
         environment["LANGUAGE"] = ui_language
         environment["LANG"] = {"ru": "ru_RU.UTF-8", "en": "en_US.UTF-8"}.get(ui_language, "en_US.UTF-8")
+        environment["LC_ALL"] = environment["LANG"]
     environment.update(
         HOME=str(home),
         XDG_CONFIG_HOME=str(private / "config"),
@@ -157,15 +196,15 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         # Scene-graph shaders need a GPU-capable RHI: with the software rasterizer the
         # membrane can only fall back to plain rectangles. The blob probe therefore asks
         # for the OpenGL backend (surfaceless EGL below); everything else stays software.
-        QT_QUICK_BACKEND="opengl" if blob_probe else "software",
+        QT_QUICK_BACKEND="opengl" if blob_probe or gpu_probe else "software",
         # Surfaceless EGL gives the offscreen window a real driver context without a
         # DRM master, so the membrane shader is compiled by the actual GPU driver.
-        **({"EGL_PLATFORM": "surfaceless"} if blob_probe else {}),
+        **({"EGL_PLATFORM": "surfaceless"} if blob_probe or gpu_probe else {}),
         QT_FORCE_STDERR_LOGGING="1",
         DBUS_SESSION_BUS_ADDRESS="unix:path=/nonexistent-hics-fm-test-bus",
         HICS_FM_SMOKE_OUTPUT=str(output),
         HICS_FM_EXPECTED_ROWS=(
-            "103" if report_pages_probe else "123" if refresh_probe
+            "5" if gallery_probe else "4" if tree_copy_probe else "103" if report_pages_probe else "123" if refresh_probe
             # The hardlink fixture adds `destination` to the usual three entries.
             else "4" if os.environ.get("HICS_FM_SMOKE_SPARSE") == "1"
             or os.environ.get("HICS_FM_SMOKE_MALFORMED") == "1"
@@ -314,6 +353,12 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         journal_before = journal_path.read_bytes()
     if os.environ.get("HICS_FM_SMOKE_VERBOSE") == "1":
         print("probe flags:", {k: v for k, v in environment.items() if k.startswith("HICS_FM_SMOKE_")})
+    broken_views = os.environ.get("HICS_FM_SMOKE_VIEWSTATE_CORRUPT") == "1"
+    broken_views_path = private / "config/hics-fm/views.json"
+    broken_views_body = b"{intentionally broken view preferences"
+    if broken_views:
+        broken_views_path.parent.mkdir(parents=True, exist_ok=True)
+        broken_views_path.write_bytes(broken_views_body)
     result = subprocess.run(
         [str(args.binary.resolve()), "--smoke-test"], env=environment,
         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
@@ -324,6 +369,17 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         print(f"--- app stderr (rc={result.returncode}) ---\n{result.stderr}")
     if result.returncode:
         raise SystemExit(f"GUI smoke failed ({result.returncode}):\n{result.stderr}")
+    if broken_views:
+        assert broken_views_path.read_bytes() == broken_views_body
+        assert "preference persistence disabled; original file preserved:" in result.stderr
+        print("PASS: corrupt preference file preserved; GUI starts with memory defaults and diagnostic")
+    if environment.get("HICS_FM_SMOKE_COLUMNS_CLOSE") == "1" or environment.get("HICS_FM_SMOKE_COLUMNS_CLOSE_LOADING") == "1":
+        assert columns_stress, "controlled close requires the depth fixture"
+        journal = private / "state/hics-fm/undo.jsonl"
+        assert not journal.exists() or not journal.read_bytes()
+        assert not output.exists(), "controlled close must precede generic capture"
+        print("PASS: real window close, clean process shutdown and no namespace job; loading=" + str(environment.get("HICS_FM_SMOKE_COLUMNS_CLOSE_LOADING") == "1"))
+        raise SystemExit(0)
     if transfer_figure:
         for suffix in (".transfer-3.png", ".transfer-4.png", ".transfer-7.png", ".transfer-8.png", ".transfer-9.png", ".transfer-10.png", ".transfer-11.png", ".transfer-12.png", ".transfer-13.png"):
             assert Path(str(output)+suffix).read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"

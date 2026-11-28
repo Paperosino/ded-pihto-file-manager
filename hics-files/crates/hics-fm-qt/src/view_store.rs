@@ -29,23 +29,15 @@ pub fn views_path() -> Option<PathBuf> {
     Some(base.join("hics-fm/views.json"))
 }
 
-/// Read the file, returning an empty map when it does not exist.
-///
-/// A malformed file is **not** an error the user must see: the view state is a
-/// convenience, and losing it is better than refusing to start. The old file is left in
-/// place so it can be inspected.
-/// The stored global default, if the file has one.
-#[must_use]
-pub fn load_global() -> Option<ViewState> {
-    let path = views_path()?;
-    let body = fs::read_to_string(&path).ok()?;
-    parse_global(&body)
-}
-
-pub fn load() -> Vec<(String, ViewState)> {
-    let Some(path) = views_path() else { return Vec::new() };
-    let Ok(body) = fs::read_to_string(&path) else { return Vec::new() };
-    parse(&body)
+/// Legacy UTF-8 path keys migrate without changing the underlying filesystem path.
+/// Canonical URI keys can also preserve Linux names that are not Unicode.
+fn canonical_folder_key(path: &str) -> Option<String> {
+    let uri = if path.starts_with("file://") {
+        hics_fm_core::Uri::parse(path)
+    } else {
+        hics_fm_core::Uri::from_absolute_bytes(path.as_bytes())
+    };
+    uri.ok().map(|uri| folder_key(&uri))
 }
 
 /// Write the state atomically.
@@ -114,7 +106,7 @@ fn state_body(state: &ViewState, override_bits: Option<u16>) -> String {
     };
     let overrides = override_bits.map_or_else(String::new, |bits| format!(",\"overrides\":{bits}"));
     format!(
-        "{{\"mode\":\"{}\",\"zoom\":{},\"sortField\":{},\"sortDescending\":{},\"showHidden\":{},\"widths\":[{}],\"scroll\":{}{}}}",
+        "{{\"mode\":\"{}\",\"zoom\":{},\"sortField\":{},\"sortDescending\":{},\"showHidden\":{},\"widths\":[{}],\"scroll\":{},\"used\":{}{}}}",
         mode_name(state.mode),
         state.zoom,
         state.sort_field,
@@ -122,64 +114,26 @@ fn state_body(state: &ViewState, override_bits: Option<u16>) -> String {
         state.show_hidden,
         widths,
         scroll,
+        state.used,
         overrides,
     )
 }
 
-/// Read the `widths` array, defaulting to zeros for a file written before it existed.
-pub fn parse(body: &str) -> Vec<(String, ViewState)> {
-    let mut entries = Vec::new();
-    let mut overrides: Vec<(String, u16)> = Vec::new();
-    let Some(rest) = body.split_once("\"views\":{").map(|(_, rest)| rest) else {
-        return entries;
-    };
-    // Walk `"path":{...}` pairs.
-    let mut cursor = rest;
-    loop {
-        let Some(start) = cursor.find('"') else { break };
-        let Some((path, after)) = read_string(&cursor[start..]) else { break };
-        let Some(colon) = after.find(':') else { break };
-        let Some((object, tail)) = read_object(after.get(colon + 1..).unwrap_or_default()) else {
-            break;
-        };
-        let bits = override_bits(object);
-        overrides.push((path.clone(), bits));
-        entries.push((path, parse_state(object)));
-        cursor = tail;
-    }
-    OVERRIDES.with(|cell| *cell.borrow_mut() = overrides);
-    entries
-}
-
-/// Parse the global default (REQ-VIEW-003).
-///
-/// Absent when the file predates the global block, in which case the caller keeps its own
-/// default rather than inventing one.
-#[must_use]
-pub fn parse_global(body: &str) -> Option<ViewState> {
-    let start = body.find("\"global\":")? + "\"global\":".len();
-    let (object, _) = read_object(body.get(start..)?)?;
-    Some(parse_state(object))
-}
-
-thread_local! {
-    /// Override bits seen by the most recent [`parse`] call.
-    ///
-    /// `parse` predates the override block and is used by tests as a pure function; the
-    /// bits are parked here so its signature and every existing caller stay unchanged.
-    static OVERRIDES: std::cell::RefCell<Vec<(String, u16)>> = const { std::cell::RefCell::new(Vec::new()) };
-}
-
-/// Override bits recorded by the most recent [`parse`].
-#[must_use]
-#[allow(dead_code)]
-pub fn last_overrides() -> Vec<(String, u16)> {
-    OVERRIDES.with(|cell| cell.borrow().clone())
-}
-
-/// The override bits stored on one state object.
-fn override_bits(object: &str) -> u16 {
-    field(object, "overrides").and_then(|value| value.parse::<u16>().ok()).unwrap_or(0)
+/// Test decoder uses the same JSON parser and state conversion as worker loading.
+#[cfg(test)]
+fn parse(body: &str) -> Vec<(String, ViewState)> {
+    let Ok(document) = serde_json::from_str::<serde_json::Value>(body) else { return Vec::new() };
+    document
+        .get("views")
+        .and_then(serde_json::Value::as_object)
+        .map(|entries| {
+            entries
+                .iter()
+                .filter(|(_, value)| value.is_object())
+                .map(|(path, value)| (path.clone(), parse_state(&value.to_string())))
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 /// Read a JSON string literal, returning the decoded text and the remainder.
@@ -206,25 +160,6 @@ fn read_string(text: &str) -> Option<(String, &str)> {
             '\\' => escaped = true,
             '"' => return Some((out, text.get(index + 1..).unwrap_or_default())),
             other => out.push(other),
-        }
-    }
-    None
-}
-
-/// Read a balanced `{...}` object.
-fn read_object(text: &str) -> Option<(&str, &str)> {
-    let start = text.find('{')?;
-    let mut depth = 0usize;
-    for (index, character) in text.char_indices().skip(start) {
-        match character {
-            '{' => depth += 1,
-            '}' => {
-                depth -= 1;
-                if depth == 0 {
-                    return Some((text.get(start..=index)?, text.get(index + 1..)?));
-                }
-            },
-            _ => {},
         }
     }
     None
@@ -283,7 +218,7 @@ fn parse_state(object: &str) -> ViewState {
         show_hidden: field(object, "showHidden") == Some("true"),
         scroll,
         column_widths: parse_widths(object),
-        used: 0,
+        used: field(object, "used").and_then(|value| value.parse::<u64>().ok()).unwrap_or(0),
     }
 }
 
@@ -323,29 +258,272 @@ fn quote(text: &str) -> String {
     out
 }
 
-/// The process-wide store, loaded once from disk.
-static STORE: std::sync::OnceLock<std::sync::Mutex<hics_fm_core::ViewStore>> =
-    std::sync::OnceLock::new();
+const USER_DIRS: [(&str, &[u8]); 8] = [
+    ("XDG_DESKTOP_DIR", b"Desktop"),
+    ("XDG_DOCUMENTS_DIR", b"Documents"),
+    ("XDG_DOWNLOAD_DIR", b"Downloads"),
+    ("XDG_MUSIC_DIR", b"Music"),
+    ("XDG_PICTURES_DIR", b"Pictures"),
+    ("XDG_VIDEOS_DIR", b"Videos"),
+    ("XDG_PUBLICSHARE_DIR", b"Public"),
+    ("XDG_TEMPLATES_DIR", b"Templates"),
+];
+const USER_DIRS_BUDGET: usize = 64 * 1024;
+const VIEWS_BUDGET: usize = 64 * 1024 * 1024;
 
-/// Run `with` against the shared store, loading it on first use.
+fn path_uri(bytes: &[u8]) -> Option<String> {
+    if !bytes.starts_with(b"/") {
+        return None;
+    }
+    let mut end = bytes.len();
+    while end > 1 && bytes[end - 1] == b'/' {
+        end -= 1;
+    }
+    hics_fm_core::Uri::from_absolute_bytes(&bytes[..end]).ok().map(|uri| uri.to_string())
+}
+
+// Deliberately not a shell: only an absolute double-quoted path or a leading
+// $HOME expansion is supported. Commands, other variables and substitutions never run.
+fn user_dir_value(text: &[u8], home: Option<&[u8]>) -> Option<Vec<u8>> {
+    let text = text.trim_ascii();
+    let mut rest = text.strip_prefix(b"\"")?;
+    let mut value = Vec::new();
+    if let Some(tail) = rest.strip_prefix(b"$HOME") {
+        if !tail.starts_with(b"/") && !tail.starts_with(b"\"") {
+            return None;
+        }
+        value.extend_from_slice(home?);
+        rest = tail;
+    }
+    let mut index = 0;
+    while index < rest.len() {
+        match rest[index] {
+            b'"' => {
+                let tail = rest[index + 1..].trim_ascii();
+                return (tail.is_empty() || tail.starts_with(b"#")).then_some(value);
+            },
+            b'\\' => {
+                index += 1;
+                let byte = *rest.get(index)?;
+                if !matches!(byte, b'$' | b'`' | b'"' | b'\\') {
+                    value.push(b'\\');
+                }
+                value.push(byte);
+            },
+            b'$' | b'`' => return None,
+            byte => value.push(byte),
+        }
+        index += 1;
+    }
+    None
+}
+
+/// Pure, bounded Home/XDG classification; descendants are never implicitly pinned.
+fn important_places(home: Option<&[u8]>, body: &[u8]) -> std::collections::BTreeSet<String> {
+    let home = home.filter(|home| path_uri(home).is_some());
+    let mut folders = std::collections::BTreeMap::new();
+    if let Some(home) = home {
+        for (name, suffix) in USER_DIRS {
+            let mut path = home.to_vec();
+            if !path.ends_with(b"/") {
+                path.push(b'/');
+            }
+            path.extend_from_slice(suffix);
+            folders.insert(name, path);
+        }
+    }
+    for line in body.split(|byte| *byte == b'\n') {
+        let Some(split) = line.iter().position(|byte| *byte == b'=') else { continue };
+        let name = line[..split].trim_ascii();
+        let Some((name, _)) = USER_DIRS.iter().find(|(key, _)| key.as_bytes() == name) else {
+            continue;
+        };
+        if let Some(path) =
+            user_dir_value(&line[split + 1..], home).filter(|path| path_uri(path).is_some())
+        {
+            folders.insert(*name, path);
+        }
+    }
+    home.and_then(path_uri)
+        .into_iter()
+        .chain(folders.values().filter_map(|path| path_uri(path)))
+        .collect()
+}
+
+fn home_bytes() -> Option<Vec<u8>> {
+    use std::os::unix::ffi::OsStrExt;
+    std::env::var_os("HOME").map(|home| home.as_bytes().to_vec())
+}
+
+fn read_bounded(path: &std::path::Path, limit: usize) -> io::Result<Option<Vec<u8>>> {
+    use std::io::Read;
+    let file = match fs::File::open(path) {
+        Ok(file) => file,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(error),
+    };
+    let mut body = Vec::new();
+    file.take(u64::try_from(limit).unwrap_or(u64::MAX).saturating_add(1)).read_to_end(&mut body)?;
+    if body.len() > limit {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "view configuration exceeds byte budget",
+        ));
+    }
+    Ok(Some(body))
+}
+
+fn read_important_places() -> io::Result<std::collections::BTreeSet<String>> {
+    let home = home_bytes();
+    let body = match views_path()
+        .and_then(|path| path.parent()?.parent().map(|parent| parent.join("user-dirs.dirs")))
+    {
+        Some(path) => read_bounded(&path, USER_DIRS_BUDGET)?.unwrap_or_default(),
+        None => Vec::new(),
+    };
+    Ok(important_places(home.as_deref(), &body))
+}
+
+struct RuntimeStore {
+    views: hics_fm_core::ViewStore,
+    protected: std::collections::BTreeSet<String>,
+}
+impl RuntimeStore {
+    fn with_places(protected: std::collections::BTreeSet<String>) -> Self {
+        let mut views = hics_fm_core::ViewStore::default();
+        // The resolver produces at most nine distinct keys; the production limit is 5000.
+        views.set_important_paths(protected.iter().cloned());
+        Self { views, protected }
+    }
+    fn memory_default() -> Self {
+        Self::with_places(important_places(home_bytes().as_deref(), &[]))
+    }
+}
+static STORE: std::sync::OnceLock<std::sync::Mutex<RuntimeStore>> = std::sync::OnceLock::new();
+static INITIALIZED: tokio::sync::OnceCell<()> = tokio::sync::OnceCell::const_new();
+
+fn runtime_store() -> &'static std::sync::Mutex<RuntimeStore> {
+    STORE.get_or_init(|| std::sync::Mutex::new(RuntimeStore::memory_default()))
+}
+
+/// Canonical persistent key; a trailing slash does not create a second Home record.
+/// Raw path bytes and every component are preserved; no filesystem resolution occurs.
+pub(crate) fn folder_key(uri: &hics_fm_core::Uri) -> String {
+    let bytes = uri.local_bytes();
+    let mut end = bytes.len();
+    while end > 1 && bytes[end - 1] == b'/' {
+        end -= 1;
+    }
+    hics_fm_core::Uri::from_absolute_bytes(&bytes[..end])
+        .map(|uri| uri.to_string())
+        .unwrap_or_else(|_| uri.to_string())
+}
+
+/// Memory-only exact canonical URI classification, safe for QML model admission.
+pub(crate) fn is_important_uri(uri: &hics_fm_core::Uri) -> bool {
+    let key = folder_key(uri);
+    runtime_store()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .protected
+        .contains(&key)
+}
+
+fn read_store() -> io::Result<RuntimeStore> {
+    read_store_at(views_path(), read_important_places()?)
+}
+
+fn read_store_at(
+    path: Option<PathBuf>,
+    protected: std::collections::BTreeSet<String>,
+) -> io::Result<RuntimeStore> {
+    let mut runtime = RuntimeStore::with_places(protected);
+    let Some(path) = path else { return Ok(runtime) };
+    let Some(body) = read_bounded(&path, VIEWS_BUDGET)? else { return Ok(runtime) };
+    let document: serde_json::Value = serde_json::from_slice(&body)
+        .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
+    if !document.is_object() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "view state root must be an object",
+        ));
+    }
+    import_document(&mut runtime, &document);
+    Ok(runtime)
+}
+
+fn import_document(runtime: &mut RuntimeStore, document: &serde_json::Value) {
+    if let Some(global) = document.get("global").filter(|value| value.is_object()) {
+        runtime.views.set_global(&parse_state(&global.to_string()));
+    }
+    let mut saved = std::collections::BTreeMap::new();
+    if let Some(entries) = document.get("views").and_then(serde_json::Value::as_object) {
+        // Preserve the established priority: canonical URI spelling wins over a
+        // legacy UTF-8 path for the same exact directory, independent of JSON order.
+        let mut entries: Vec<_> = entries.iter().collect();
+        entries.sort_by_key(|(key, _)| key.starts_with("file://"));
+        for (path, value) in entries {
+            let Some(path) = canonical_folder_key(path) else { continue };
+            if !value.is_object() {
+                continue;
+            }
+            let bits = value
+                .get("overrides")
+                .and_then(serde_json::Value::as_u64)
+                .and_then(|bits| u16::try_from(bits).ok())
+                .map(hics_fm_core::ViewOverrides::from_bits);
+            saved.insert(path, (parse_state(&value.to_string()), bits));
+        }
+    }
+    // Protection was installed before any import can evict. used=0 legacy entries
+    // have unknown historical recency; canonical path order is a deterministic tie.
+    for (path, (state, bits)) in saved {
+        runtime.views.import(path, state, bits);
+    }
+}
+
+/// Load disk state on a blocking worker before constructing QML objects.
+/// On failure the file is preserved, memory defaults remain available and saves stay
+/// disabled. The application must report the error and continue, not abort startup.
+/// Retry before editing preferences or restart after repairing the source file.
+pub(crate) async fn initialize() -> io::Result<()> {
+    INITIALIZED
+        .get_or_try_init(|| async {
+            let loaded =
+                tokio::task::spawn_blocking(read_store).await.map_err(io::Error::other)??;
+            let mut current =
+                runtime_store().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            if !current.views.is_empty() || current.views.global().differs(&ViewState::default()) {
+                return Err(io::Error::other("initialize view state before constructing QML"));
+            }
+            *current = loaded;
+            Ok(())
+        })
+        .await
+        .map(|_| ())
+}
+
+/// Explicit invalidation after user-dirs.dirs/XDG configuration changes. No polling.
+/// Current preferences and LRU ages survive; only the finite protected set changes.
+#[allow(dead_code)]
+pub(crate) async fn reload_important_places() -> io::Result<()> {
+    let protected =
+        tokio::task::spawn_blocking(read_important_places).await.map_err(io::Error::other)??;
+    {
+        let mut current = runtime_store().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if !current.views.set_important_paths(protected.iter().cloned()) {
+            return Err(io::Error::other("invalid important places policy"));
+        }
+        current.protected = protected;
+    }
+    request_save();
+    Ok(())
+}
+
+/// Memory-only store access. Initialization and explicit XDG reload own disk I/O.
 pub fn store<T>(with: impl FnOnce(&mut hics_fm_core::ViewStore) -> T) -> T {
-    let cell = STORE.get_or_init(|| {
-        let mut store = hics_fm_core::ViewStore::default();
-        // A stored global is applied before the per-folder entries, so the entries are
-        // classified against the same default the file was written with.
-        if let Some(global) = load_global() {
-            store.set_global(&global);
-        }
-        for (path, state) in load() {
-            let key = hics_fm_core::FolderKey { path: &path, important: false };
-            store.remember(&key, &state);
-        }
-        std::sync::Mutex::new(store)
-    });
-    // A poisoned lock only means another thread panicked while saving; the store itself
-    // is still consistent, so the guard is recovered instead of panicking again.
-    let mut guard = cell.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    with(&mut guard)
+    let mut guard = runtime_store().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    with(&mut guard.views)
 }
 
 /// Queue an atomic write of the store.
@@ -355,37 +533,33 @@ pub fn store<T>(with: impl FnOnce(&mut hics_fm_core::ViewStore) -> T) -> T {
 pub fn request_save() {
     let Some(runtime) = crate::RUNTIME.get() else { return };
     static PENDING: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    static WRITE_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
     let generation = PENDING.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
     runtime.spawn(async move {
         tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+        // Slow storage must not allow overlapping writes to the same temporary file.
+        let _write_guard = WRITE_LOCK.lock().await;
         // A newer request supersedes this one: write only the freshest state.
         if PENDING.load(std::sync::atomic::Ordering::SeqCst) != generation {
             return;
         }
-        let entries: Vec<(String, hics_fm_core::ViewState)> = store(|store| {
-            // `paths()` borrows the store, so it is collected before `resolve` needs it mut.
-            let paths: Vec<String> = store.paths().into_iter().map(str::to_owned).collect();
-            paths
-                .into_iter()
-                .map(|path| {
-                    let key = hics_fm_core::FolderKey { path: &path, important: false };
-                    let state = store.resolve(&key);
-                    (path, state)
-                })
-                .collect()
+        if INITIALIZED.get().is_none() {
+            return;
+        }
+        let (entries, global, overrides) = store(|store| {
+            let mut entries = Vec::new();
+            let mut overrides = Vec::new();
+            for (path, state, bits) in store.snapshot() {
+                overrides.push((path.clone(), bits.bits()));
+                entries.push((path, state));
+            }
+            (entries, store.global().clone(), overrides)
         });
-        let snapshot = store(|store| {
-            (
-                store.global().clone(),
-                store
-                    .paths()
-                    .into_iter()
-                    .map(|path| (path.to_owned(), store.overrides_of(path).bits()))
-                    .collect::<Vec<_>>(),
-            )
-        });
-        let _ = tokio::task::spawn_blocking(move || save_with(&entries, &snapshot.0, &snapshot.1))
-            .await;
+        match tokio::task::spawn_blocking(move || save_with(&entries, &global, &overrides)).await {
+            Ok(Ok(())) => {},
+            Ok(Err(error)) => eprintln!("hics view-state save failed: {error}"),
+            Err(error) => eprintln!("hics view-state save worker failed: {error}"),
+        }
     });
 }
 
@@ -450,5 +624,111 @@ mod tests {
         if let Some(path) = views_path() {
             assert!(path.ends_with("hics-fm/views.json"), "{path:?}");
         }
+    }
+}
+
+#[cfg(test)]
+mod key_migration_tests {
+    use super::*;
+    #[test]
+    fn legacy_paths_migrate_once_without_percent_decoding_literal_names() {
+        assert_eq!(canonical_folder_key("/tmp/a %FF"), Some("file:///tmp/a%20%25FF".into()));
+        assert_eq!(
+            canonical_folder_key("file:///tmp/a%20%25FF"),
+            Some("file:///tmp/a%20%25FF".into())
+        );
+        assert_eq!(canonical_folder_key("file:///tmp/raw-%FF"), Some("file:///tmp/raw-%FF".into()));
+        assert_eq!(canonical_folder_key("relative"), None);
+    }
+}
+
+#[cfg(test)]
+mod protected_places_tests {
+    use super::*;
+    #[test]
+    fn configured_places_are_exact_external_raw_and_never_shell_evaluated() {
+        let body = b"XDG_DOCUMENTS_DIR=\"/mnt/archive/docs\"\nXDG_DOWNLOAD_DIR=\"$HOME/Downloads with spaces\"\nXDG_DESKTOP_DIR=\"$HOME\"\nXDG_MUSIC_DIR=\"$(touch /tmp/must-never-run)\"\nXDG_PICTURES_DIR=\"/raw-\xff\"\n";
+        let places = important_places(Some(b"/home/raw-\xfe"), body);
+        assert!(places.len() <= 9);
+        assert!(places.contains("file:///mnt/archive/docs"));
+        assert!(places.contains("file:///home/raw-%FE/Downloads%20with%20spaces"));
+        assert!(places.contains("file:///raw-%FF"));
+        assert!(!places.contains("file:///mnt/archive/docs/child"));
+        assert!(!places.contains("file:///home/raw-%FE/child"));
+        assert!(!places.iter().any(|place| place.contains("touch")));
+        assert!(
+            places.contains("file:///home/raw-%FE/Music"),
+            "invalid setting retains the safe standard default"
+        );
+    }
+    #[test]
+    fn persisted_ages_and_legacy_uri_priority_survive_loading()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let body = serde_json::json!({"views":{
+            "/home/user": {"zoom":16,"used":u64::MAX},
+            "file:///home/user": {"zoom":48,"used":42,"overrides":2},
+            "file:///raw-%FF": {"zoom":24,"used":9},
+            "file:///raw-%EF%BF%BD": {"zoom":32}
+        }});
+        let mut runtime = RuntimeStore::with_places(["file:///home/user".into()].into());
+        import_document(&mut runtime, &body);
+        let entries = runtime.views.snapshot();
+        assert_eq!(entries.len(), 3);
+        let home = entries
+            .iter()
+            .find(|(path, _, _)| path == "file:///home/user")
+            .ok_or("home state missing")?;
+        assert_eq!(home.1.zoom, 48);
+        assert_eq!(
+            home.1.used, 42,
+            "canonical URI record wins over older spelling, not its larger age"
+        );
+        assert_eq!(home.2, hics_fm_core::ViewOverrides::ZOOM);
+        let (states, bits): (Vec<_>, Vec<_>) = entries
+            .into_iter()
+            .map(|(path, state, bits)| ((path.clone(), state), (path, bits.bits())))
+            .unzip();
+        let encoded = encode_with(&states, runtime.views.global(), &bits);
+        let decoded = parse(&encoded);
+        assert!(decoded.iter().any(|(path, state)| path == "file:///raw-%FF" && state.used == 9));
+        assert!(
+            decoded.iter().any(|(path, state)| path == "file:///raw-%EF%BF%BD" && state.used == 0)
+        );
+        let max = ViewState { used: u64::MAX, ..ViewState::default() };
+        assert_eq!(parse(&encode(&[("file:///max".into(), max)]))[0].1.used, u64::MAX);
+        Ok(())
+    }
+    #[test]
+    fn a_corrupt_database_is_preserved_and_defaults_stay_available()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("views.json");
+        let invalid = b"{broken user preferences";
+        fs::write(&path, invalid)?;
+        assert!(read_store_at(Some(path.clone()), Default::default()).is_err());
+        assert_eq!(
+            fs::read(&path)?,
+            invalid.to_vec(),
+            "loading must not truncate or quarantine silently"
+        );
+        let defaults = RuntimeStore::memory_default();
+        assert!(defaults.views.is_empty());
+        assert_eq!(defaults.views.global(), &ViewState::default());
+        // A read failure never reaches initialize's commit, so INITIALIZED stays
+        // unset and request_save refuses to publish an empty replacement file.
+        assert_eq!(
+            canonical_folder_key("file:///home/user///").as_deref(),
+            Some("file:///home/user")
+        );
+        Ok(())
+    }
+    #[test]
+    fn reading_configuration_is_bounded() -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("user-dirs.dirs");
+        fs::write(&path, b"123456789")?;
+        assert!(read_bounded(&path, 8).is_err());
+        assert_eq!(read_bounded(&path, 9)?, Some(b"123456789".to_vec()));
+        Ok(())
     }
 }

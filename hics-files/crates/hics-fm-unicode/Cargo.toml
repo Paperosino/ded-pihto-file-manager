@@ -1,0 +1,17 @@
+[package]
+name = "hics-fm-unicode"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+cxx.workspace = true
+
+[build-dependencies]
+cxx-gen = "=0.7.160"
+cc = "=1.11.3"
+pkg-config = "=0.3.32"
+
+[lints]
+workspace = true

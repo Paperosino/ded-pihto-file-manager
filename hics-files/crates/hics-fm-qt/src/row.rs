@@ -12,6 +12,160 @@ use std::sync::Arc;
 
 use crate::model::qobject;
 
+/// Per-model immutable observations, swapped only after worker collection completes.
+/// Locks cover memory lookup/swap only, never database or source-file I/O.
+#[derive(Debug)]
+pub(crate) struct CachedMime {
+    fingerprint: String,
+    mime: String,
+    #[cfg(test)]
+    origin: std::thread::ThreadId,
+}
+pub(crate) type MimeRows = std::sync::RwLock<std::collections::BTreeMap<String, CachedMime>>;
+fn mime_fingerprint(entry: &DirEntry) -> String {
+    format!("{:?}", (entry.kind, entry.local_identity, entry.size, entry.modified))
+}
+
+fn observed_identity(file: &std::fs::File) -> Option<hics_fm_vfs::LocalIdentity> {
+    use std::os::fd::AsRawFd;
+    let mut raw = std::mem::MaybeUninit::<libc::statx>::zeroed();
+    // SAFETY: live owned descriptor, static empty C string, valid output storage.
+    let result = unsafe {
+        libc::statx(
+            file.as_raw_fd(),
+            c"".as_ptr(),
+            libc::AT_EMPTY_PATH | libc::AT_SYMLINK_NOFOLLOW,
+            libc::STATX_BASIC_STATS | libc::STATX_BTIME | libc::STATX_MNT_ID,
+            raw.as_mut_ptr(),
+        )
+    };
+    if result != 0 {
+        return None;
+    }
+    // SAFETY: statx initialized output on success.
+    let raw = unsafe { raw.assume_init() };
+    Some(hics_fm_vfs::LocalIdentity {
+        device_major: raw.stx_dev_major,
+        device_minor: raw.stx_dev_minor,
+        inode: raw.stx_ino,
+        mount_id: (raw.stx_mask & libc::STATX_MNT_ID != 0).then_some(raw.stx_mnt_id),
+        birth: (raw.stx_mask & libc::STATX_BTIME != 0)
+            .then_some((raw.stx_btime.tv_sec, raw.stx_btime.tv_nsec)),
+    })
+}
+fn sniff_entry(uri: &Uri, entry: &DirEntry, context: &OpContext) -> Result<String, VfsError> {
+    use std::{
+        io::Read,
+        os::unix::{
+            ffi::OsStrExt,
+            fs::{MetadataExt, OpenOptionsExt},
+        },
+    };
+    context.check()?;
+    let cache = hics_fm_core::MimeCache::shared();
+    let name = entry.name.display_one_line();
+    if let Some(mime) = cache.and_then(|cache| cache.lookup(&name)) {
+        return Ok(mime);
+    }
+    if entry.kind != EntryKind::File {
+        return Ok(String::new());
+    }
+    let generic = || hics_fm_core::resolve_mime(cache, hics_fm_core::ObjectKind::File, &name, None);
+    let Some(expected) = entry.local_identity else { return Ok(generic()) };
+    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(50);
+    let child =
+        child_uri(uri, &entry.name).map_err(|error| VfsError::InvalidInput(error.to_string()))?;
+    let Ok(mut file) = std::fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NONBLOCK | libc::O_NOFOLLOW | libc::O_CLOEXEC)
+        .open(std::ffi::OsStr::from_bytes(child.local_bytes()))
+    else {
+        return Ok(generic());
+    };
+    let Ok(before) = file.metadata() else { return Ok(generic()) };
+    if !before.is_file()
+        || !observed_identity(&file).is_some_and(|actual| expected.matches_observation(actual))
+        || entry.size.is_some_and(|size| before.len() != size)
+        || entry.modified.is_some_and(|stamp| {
+            (before.mtime(), before.mtime_nsec()) != (stamp.sec, i64::from(stamp.nsec))
+        })
+    {
+        return Ok(generic());
+    }
+    context.check()?;
+    if std::time::Instant::now() >= deadline {
+        return Ok(generic());
+    }
+    let mut bytes = [0u8; hics_fm_core::SNIFF_LIMIT];
+    let Ok(read) = file.read(&mut bytes) else { return Ok(generic()) };
+    context.check()?;
+    if std::time::Instant::now() >= deadline {
+        return Ok(generic());
+    }
+    let Ok(after) = file.metadata() else { return Ok(generic()) };
+    if (
+        before.dev(),
+        before.ino(),
+        before.len(),
+        before.mtime(),
+        before.mtime_nsec(),
+        before.ctime(),
+        before.ctime_nsec(),
+    ) != (
+        after.dev(),
+        after.ino(),
+        after.len(),
+        after.mtime(),
+        after.mtime_nsec(),
+        after.ctime(),
+        after.ctime_nsec(),
+    ) || !observed_identity(&file).is_some_and(|actual| expected.matches_observation(actual))
+    {
+        return Ok(generic());
+    }
+    // The pinned FD may survive unlink/rename. Do not label its bytes with a path
+    // which already denotes another inode (or a new symlink/FIFO).
+    let Ok(named) = std::fs::symlink_metadata(std::ffi::OsStr::from_bytes(child.local_bytes()))
+    else {
+        return Ok(generic());
+    };
+    if !named.is_file() || (named.dev(), named.ino()) != (after.dev(), after.ino()) {
+        return Ok(generic());
+    }
+    context.check()?;
+    Ok(hics_fm_core::resolve_mime(
+        cache,
+        hics_fm_core::ObjectKind::File,
+        &name,
+        Some(&bytes[..read]),
+    ))
+}
+/// Must run inside the bounded collection worker, never during Qt row publication.
+pub(crate) fn collect_mimes(
+    uri: &Uri,
+    entries: &[DirEntry],
+    context: &OpContext,
+) -> Result<std::collections::BTreeMap<String, CachedMime>, VfsError> {
+    let mut values = std::collections::BTreeMap::new();
+    for entry in entries {
+        context.check()?;
+        let mime = sniff_entry(uri, entry, context)?;
+        let uri = child_uri(uri, &entry.name)
+            .map_err(|error| VfsError::InvalidInput(error.to_string()))?;
+        values.insert(
+            uri.to_string(),
+            CachedMime {
+                fingerprint: mime_fingerprint(entry),
+                mime,
+                #[cfg(test)]
+                origin: std::thread::current().id(),
+            },
+        );
+    }
+    context.check()?;
+    Ok(values)
+}
+
 /// A child URI from a parent and an entry name.
 fn child_uri(uri: &Uri, name: &EntryName) -> Result<Uri, hics_fm_core::UriError> {
     let mut path = uri.local_bytes().to_vec();
@@ -25,26 +179,22 @@ fn child_uri(uri: &Uri, name: &EntryName) -> Result<Uri, hics_fm_core::UriError>
 pub(crate) fn make_row(
     uri: &Uri,
     entry: &DirEntry,
+    mimes: &MimeRows,
 ) -> Result<qobject::UiRow, hics_fm_core::UriError> {
     // REQ-I18N-025: a displayed name is isolated (FSI…PDI) so its digits cannot jump
     // against a right-to-left layout. The `uri` stays raw: it is the identity used for
     // every operation, and isolation characters must never reach it (REQ-I18N-028).
     let display = entry.name.display_one_line();
-    // REQ-META-026: the name answers for the common case; only a file without a name-based
-    // type is opened and read, and only its first eight kilobytes.
-    let mime = hics_fm_core::mime_by_name(&display).unwrap_or_else(|| {
-        if entry.kind != EntryKind::File {
-            return String::new();
-        }
-        let mut bytes = uri.local_bytes().to_vec();
-        if !bytes.ends_with(b"/") {
-            bytes.push(b'/');
-        }
-        bytes.extend_from_slice(entry.name.as_bytes());
-        use std::os::unix::ffi::OsStringExt;
-        let path = std::path::PathBuf::from(std::ffi::OsString::from_vec(bytes));
-        hics_fm_core::mime_for_path(&path)
-    });
+    // This constructor is called by UI projection/filter paths. Never initialize
+    // the MIME database, open a path, or sniff content here.
+    let key = child_uri(uri, &entry.name)?.to_string();
+    let mime = mimes
+        .read()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .get(&key)
+        .filter(|cached| cached.fingerprint == mime_fingerprint(entry))
+        .map(|cached| cached.mime.clone())
+        .unwrap_or_default();
     Ok(qobject::UiRow {
         name: hics_fm_core::isolate_name(&display),
         uri: child_uri(uri, &entry.name)?.to_string(),
@@ -179,3 +329,170 @@ pub(crate) async fn enrich_sort_metadata(
 
 // A reusable address must never substitute bytes or put control characters into a
 // single-line editor. Human-readable UTF-8 paths stay paths; other paths use URI escapes.
+
+#[cfg(test)]
+mod mime_worker_tests {
+    use super::*;
+    use std::os::unix::{ffi::OsStrExt, fs::MetadataExt};
+
+    fn snapshot(path: &std::path::Path) -> Result<DirEntry, Box<dyn std::error::Error>> {
+        let file = std::fs::File::open(path)?;
+        let metadata = file.metadata()?;
+        let mut entry = DirEntry::new(
+            hics_fm_core::EntryId(1),
+            EntryName::new(path.file_name().ok_or("name")?.as_bytes().to_vec())?,
+            EntryKind::File,
+        );
+        entry.local_identity = observed_identity(&file);
+        entry.size = Some(metadata.len());
+        entry.modified = Some(hics_fm_vfs::Timestamp {
+            sec: metadata.mtime(),
+            nsec: u32::try_from(metadata.mtime_nsec())?,
+        });
+        Ok(entry)
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn actual_collection_sniffs_extensionless_content_only_on_worker()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("extensionless-mime-fixture");
+        std::fs::write(&path, b"ordinary UTF-8 text\n")?;
+        let uri = Uri::from_absolute_bytes(root.path().as_os_str().as_bytes())?;
+        let cache = Arc::new(MimeRows::default());
+        let entries = crate::model::collect(
+            &uri,
+            OpContext::new(hics_fm_core::DirGeneration(1)),
+            EntrySort::default(),
+            false,
+            Arc::clone(&cache),
+        )
+        .await?;
+        {
+            let data = cache.read().unwrap_or_else(std::sync::PoisonError::into_inner);
+            let observation = data.values().next().ok_or("missing worker MIME")?;
+            assert_ne!(
+                observation.origin,
+                std::thread::current().id(),
+                "collection must not sniff on caller/UI executor"
+            );
+            assert_eq!(observation.mime, "text/plain");
+        }
+        assert_eq!(make_row(&uri, entries.first().ok_or("entry")?, &cache)?.mime, "text/plain");
+        // Same inode/size/mtime must not make an old content type permanent.
+        let before = std::fs::metadata(&path)?;
+        std::fs::write(&path, vec![0u8; usize::try_from(before.len())?])?;
+        std::fs::File::open(&path)?.set_modified(before.modified()?)?;
+        let refreshed = crate::model::collect(
+            &uri,
+            OpContext::new(hics_fm_core::DirGeneration(2)),
+            EntrySort::default(),
+            true,
+            Arc::clone(&cache),
+        )
+        .await?;
+        assert_eq!(
+            make_row(&uri, refreshed.first().ok_or("refreshed entry")?, &cache)?.mime,
+            "application/octet-stream"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn cached_file_replaced_by_fifo_cannot_block_projection_or_sniff()
+    -> Result<(), Box<dyn std::error::Error>> {
+        const CHILD: &str = "HICS_FM_MIME_FIFO_CHILD";
+        if std::env::var_os(CHILD).is_none() {
+            let mut child = std::process::Command::new(std::env::current_exe()?)
+                .args(["--exact", "row::mime_worker_tests::cached_file_replaced_by_fifo_cannot_block_projection_or_sniff", "--nocapture"])
+                .env(CHILD, "1").spawn()?;
+            // Wait for child readiness, not a polling sleep. A deliberately regressed
+            // blocking FIFO open must fail this parent without hanging the suite.
+            let (completed, status) = std::sync::mpsc::sync_channel(1);
+            use std::os::fd::{AsRawFd, FromRawFd};
+            // SAFETY: pidfd_open takes a live child PID and zero flags.
+            let descriptor = unsafe { libc::syscall(libc::SYS_pidfd_open, child.id(), 0) };
+            if descriptor < 0 {
+                let error = std::io::Error::last_os_error();
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(error.into());
+            }
+            let descriptor = match i32::try_from(descriptor) {
+                Ok(descriptor) => descriptor,
+                Err(error) => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return Err(error.into());
+                },
+            };
+            // SAFETY: successful syscall returned a new owned descriptor.
+            let pidfd = unsafe { std::os::fd::OwnedFd::from_raw_fd(descriptor) };
+            let waiter = std::thread::spawn(move || {
+                let _ = completed.send(child.wait());
+            });
+            match status.recv_timeout(std::time::Duration::from_secs(3)) {
+                Ok(result) => {
+                    assert!(result?.success());
+                },
+                Err(error) => {
+                    // SAFETY: owned pidfd pins this child, avoiding PID reuse races;
+                    // null siginfo and zero flags are valid for pidfd_send_signal.
+                    unsafe {
+                        libc::syscall(
+                            libc::SYS_pidfd_send_signal,
+                            pidfd.as_raw_fd(),
+                            libc::SIGKILL,
+                            std::ptr::null::<libc::siginfo_t>(),
+                            0,
+                        );
+                    }
+                    let _ = waiter.join();
+                    return Err(format!("FIFO MIME child did not complete: {error}").into());
+                },
+            }
+            waiter.join().map_err(|_| "FIFO child waiter failed")?;
+            return Ok(());
+        }
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("extensionless-mime-fixture");
+        std::fs::write(&path, b"plain content\n")?;
+        let entry = snapshot(&path)?;
+        let uri = Uri::from_absolute_bytes(root.path().as_os_str().as_bytes())?;
+        let context = OpContext::new(hics_fm_core::DirGeneration(1));
+        let cache = MimeRows::new(collect_mimes(&uri, std::slice::from_ref(&entry), &context)?);
+        std::fs::remove_file(&path)?;
+        let raw = std::ffi::CString::new(path.as_os_str().as_bytes())?;
+        // SAFETY: a valid NUL-terminated private fixture path; no writer ever opens it.
+        assert_eq!(unsafe { libc::mkfifo(raw.as_ptr(), 0o600) }, 0);
+        assert_eq!(
+            make_row(&uri, &entry, &cache)?.mime,
+            "text/plain",
+            "projection uses captured MIME without opening the replaced path"
+        );
+        assert_eq!(
+            sniff_entry(&uri, &entry, &context)?,
+            "application/octet-stream",
+            "stale regular-file observation cannot authorize FIFO content read"
+        );
+        assert_ne!(hics_fm_core::mime_for_path(&path), "text/plain");
+        Ok(())
+    }
+
+    #[test]
+    fn replaced_regular_identity_and_cancelled_context_are_rejected()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("extensionless-mime-fixture");
+        std::fs::write(&path, b"original")?;
+        let entry = snapshot(&path)?;
+        let uri = Uri::from_absolute_bytes(root.path().as_os_str().as_bytes())?;
+        std::fs::rename(&path, root.path().join("kept-inode"))?;
+        std::fs::write(&path, b"new textual bytes")?;
+        let context = OpContext::new(hics_fm_core::DirGeneration(1));
+        assert_eq!(sniff_entry(&uri, &entry, &context)?, "application/octet-stream");
+        context.cancellation.cancel();
+        assert!(matches!(collect_mimes(&uri, &[entry], &context), Err(VfsError::Cancelled)));
+        Ok(())
+    }
+}
