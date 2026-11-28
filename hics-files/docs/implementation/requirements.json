@@ -7543,9 +7543,13 @@
    "source": "docs/spec/13-interaction.md",
    "line": 130,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[563cd10] replace/toggle/select_range are the only paths that move the lead."
+   ],
+   "verification_evidence": [
+    "[563cd10] selection::interaction_tests::the_lead_follows_the_clicked_row_and_nothing_else"
+   ]
   },
   {
    "id": "REQ-SEL-006",
@@ -7579,16 +7583,18 @@
    "source": "docs/spec/13-interaction.md",
    "line": 147,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
     "crates/hics-fm-core/src/selection.rs",
     "crates/hics-fm-qt/src/model.rs",
     "crates/hics-fm-qt/cpp/folder_model_shim.cpp",
-    "qml/Hics/Files/HicsFileManager.qml"
+    "qml/Hics/Files/HicsFileManager.qml",
+    "[563cd10] select_range() with no anchor selects only the target and adopts it as the anchor."
    ],
    "verification_evidence": [
     "cargo test --workspace --locked: core selection unit tests PASS 2026-11-27",
-    "HICS_FM_SMOKE_SELECTION=1 HICS_FM_SMOKE_INPUT=1 HICS_FM_SMOKE_NAV=1 scripts/gui-smoke.py: offscreen Qt input/cache PASS 2026-11-27"
+    "HICS_FM_SMOKE_SELECTION=1 HICS_FM_SMOKE_INPUT=1 HICS_FM_SMOKE_NAV=1 scripts/gui-smoke.py: offscreen Qt input/cache PASS 2026-11-27",
+    "[563cd10] selection::interaction_tests::a_shift_click_without_an_anchor_replaces_and_sets_the_anchor"
    ],
    "remaining": "Only current list projection covered; all view modes, physical Wayland input, IME, persistent identities and full interaction acceptance remain unverified. Synthetic input covers Replace/Toggle/Range; AddRange is checked via Qt invokable and Rust tests. Alt/Meta guard is not input-tested."
   },
@@ -7597,18 +7603,20 @@
    "source": "docs/spec/13-interaction.md",
    "line": 148,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
     "crates/hics-fm-core/src/selection.rs",
     "crates/hics-fm-qt/src/model.rs",
     "crates/hics-fm-qt/cpp/folder_model_shim.cpp",
     "qml/Hics/Files/HicsFileManager.qml",
-    "13-interaction explicitly resolves the choice as deselecting the last item; existing shared FileDelegate toggle retained unchanged"
+    "13-interaction explicitly resolves the choice as deselecting the last item; existing shared FileDelegate toggle retained unchanged",
+    "[563cd10] toggle() of the sole selected row clears the selection and keeps the lead, a determinate choice."
    ],
    "verification_evidence": [
     "cargo test --workspace --locked: core selection unit tests PASS 2026-11-27",
     "HICS_FM_SMOKE_SELECTION=1 HICS_FM_SMOKE_INPUT=1 HICS_FM_SMOKE_NAV=1 scripts/gui-smoke.py: offscreen Qt input/cache PASS 2026-11-27",
-    "2026-11-27 combined normal/narrow GUI PASS: actual Ctrl-click press/release removes the lone selection in both list and grid; Ctrl-space restores grid selection"
+    "2026-11-27 combined normal/narrow GUI PASS: actual Ctrl-click press/release removes the lone selection in both list and grid; Ctrl-space restores grid selection",
+    "[563cd10] selection::interaction_tests::toggling_the_only_selected_row_is_determinate"
    ],
    "remaining": "Current List/Grid behavior input-tested offscreen. Remaining view modes, real Wayland pointer/keyboard and complete interaction acceptance still absent/unverified; the specification choice is retained, not changed."
   },
@@ -7617,16 +7625,18 @@
    "source": "docs/spec/13-interaction.md",
    "line": 149,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
     "crates/hics-fm-core/src/selection.rs",
     "crates/hics-fm-qt/src/model.rs",
     "crates/hics-fm-qt/cpp/folder_model_shim.cpp",
-    "qml/Hics/Files/HicsFileManager.qml"
+    "qml/Hics/Files/HicsFileManager.qml",
+    "[563cd10] select_range() indexes into the projected display order, never identity or name bytes."
    ],
    "verification_evidence": [
     "cargo test --workspace --locked: core selection unit tests PASS 2026-11-27",
-    "HICS_FM_SMOKE_SELECTION=1 HICS_FM_SMOKE_INPUT=1 HICS_FM_SMOKE_NAV=1 scripts/gui-smoke.py: offscreen Qt input/cache PASS 2026-11-27"
+    "HICS_FM_SMOKE_SELECTION=1 HICS_FM_SMOKE_INPUT=1 HICS_FM_SMOKE_NAV=1 scripts/gui-smoke.py: offscreen Qt input/cache PASS 2026-11-27",
+    "[563cd10] selection::interaction_tests::a_range_follows_display_order_not_identity_order — fails when the order is sorted by identity"
    ],
    "remaining": "Only current list projection covered; all view modes, physical Wayland input, IME, persistent identities and full interaction acceptance remain unverified. Synthetic input covers Replace/Toggle/Range; AddRange is checked via Qt invokable and Rust tests. Alt/Meta guard is not input-tested."
   },
@@ -7635,16 +7645,18 @@
    "source": "docs/spec/13-interaction.md",
    "line": 150,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
     "crates/hics-fm-core/src/selection.rs",
     "crates/hics-fm-qt/src/model.rs",
     "crates/hics-fm-qt/cpp/folder_model_shim.cpp",
-    "qml/Hics/Files/HicsFileManager.qml"
+    "qml/Hics/Files/HicsFileManager.qml",
+    "[563cd10] add_range() unions the anchored range with the existing selection."
    ],
    "verification_evidence": [
     "cargo test --workspace --locked: core selection unit tests PASS 2026-11-27",
-    "HICS_FM_SMOKE_SELECTION=1 HICS_FM_SMOKE_INPUT=1 HICS_FM_SMOKE_NAV=1 scripts/gui-smoke.py: offscreen Qt input/cache PASS 2026-11-27"
+    "HICS_FM_SMOKE_SELECTION=1 HICS_FM_SMOKE_INPUT=1 HICS_FM_SMOKE_NAV=1 scripts/gui-smoke.py: offscreen Qt input/cache PASS 2026-11-27",
+    "[563cd10] selection::interaction_tests::an_added_range_keeps_the_existing_selection"
    ],
    "remaining": "Only current list projection covered; all view modes, physical Wayland input, IME, persistent identities and full interaction acceptance remain unverified. Synthetic input covers Replace/Toggle/Range; AddRange is checked via Qt invokable and Rust tests. Alt/Meta guard is not input-tested."
   },
