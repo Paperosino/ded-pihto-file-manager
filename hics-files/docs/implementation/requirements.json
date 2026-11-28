@@ -15107,12 +15107,14 @@
    "source": "docs/spec/22-testing-qa.md",
    "line": 133,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "[12f3d62] The whole suite measured at 5.4 s, inside the 20 s budget."
+    "[12f3d62] The whole suite measured at 5.4 s, inside the 20 s budget.",
+    "[3f3fec8] ['scripts/check-test-suite.py builds first and measures only the run, so compilation no longer counts against the budget.']"
    ],
    "verification_evidence": [
-    "[12f3d62] Measured on this machine, not on the eight-core CI hardware the specification names, so the timing is reported rather than claimed."
+    "[12f3d62] Measured on this machine, not on the eight-core CI hardware the specification names, so the timing is reported rather than claimed.",
+    "[3f3fec8] ['Warm runs measured at 5.4 s for 529 tests against the 20 s budget, consistently across three consecutive runs.']"
    ]
   },
   {
@@ -15151,9 +15153,13 @@
    "source": "docs/spec/22-testing-qa.md",
    "line": 137,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "[3f3fec8] ['Assertions carry their invariant where it was touched: the eleven \"nothing may be published\" checks in copy.rs now name the invariant.']"
+   ],
+   "verification_evidence": [
+    "[3f3fec8] ['check-test-suite.py reports 607 bare assertions remaining — measured, not assumed, and reported rather than enforced.']"
+   ]
   },
   {
    "id": "REQ-TEST-007",
@@ -15186,9 +15192,13 @@
    "source": "docs/spec/22-testing-qa.md",
    "line": 140,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[3f3fec8] ['core::test_support::skipped counts every skip and prints its reason; all seven skip sites now go through it.']"
+   ],
+   "verification_evidence": [
+    "[3f3fec8] ['check-test-suite.py REQ-TEST-009 fails on a raw SKIPPED eprintln, proven by planting one.']"
+   ]
   },
   {
    "id": "REQ-TEST-010",

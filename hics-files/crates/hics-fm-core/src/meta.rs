@@ -520,12 +520,18 @@ mod real_device_tests {
         let metadata = match std::fs::metadata("/dev/null") {
             Ok(metadata) => metadata,
             Err(error) => {
-                std::eprintln!("SKIPPED: no /dev/null in this environment ({error})");
+                crate::test_support::skipped(
+                    "a_real_device_node_has_a_pair",
+                    &format!("no /dev/null ({error})"),
+                );
                 return Ok(());
             },
         };
         if !metadata.file_type().is_char_device() {
-            std::eprintln!("SKIPPED: /dev/null is not a character device here");
+            crate::test_support::skipped(
+                "a_real_device_node_has_a_pair",
+                "/dev/null is not a character device here",
+            );
             return Ok(());
         }
         let rdev = metadata.rdev();

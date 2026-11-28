@@ -144,7 +144,10 @@ async fn an_absent_btime_is_absent_not_zero() -> Result<(), Box<dyn std::error::
     let dir = if tmpfs.is_dir() {
         tempfile::tempdir_in(tmpfs)?
     } else {
-        std::eprintln!("SKIPPED: no tmpfs to check btime absence against");
+        hics_fm_core::test_support::skipped(
+            "an_absent_btime_is_absent_not_zero",
+            "no tmpfs to check btime absence against",
+        );
         tempfile::tempdir()?
     };
     let path = dir.path().join("probe");
@@ -158,7 +161,10 @@ async fn an_absent_btime_is_absent_not_zero() -> Result<(), Box<dyn std::error::
         Ok(meta) => meta,
         // A filesystem that cannot answer at all is not a failure of the policy.
         Err(error) => {
-            std::eprintln!("SKIPPED: statx did not answer on this filesystem ({error})");
+            hics_fm_core::test_support::skipped(
+                "an_absent_btime_is_absent_not_zero",
+                &format!("statx did not answer on this filesystem ({error})"),
+            );
             return Ok(());
         },
     };

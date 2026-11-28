@@ -12,6 +12,7 @@ mod mime;
 mod mime_icon;
 mod query;
 mod size_format;
+pub mod test_support;
 mod thumbnails;
 mod tree;
 pub use bidi::{

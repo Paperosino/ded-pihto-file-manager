@@ -514,7 +514,7 @@ mod tests {
                 )
                 .await??;
             }
-            assert!(!target.exists());
+            assert!(!target.exists(), "nothing may be published when the copy does not succeed");
             if action == 1 {
                 cancellation.cancel();
             } else {
@@ -531,11 +531,17 @@ mod tests {
                 },
                 1 => {
                     assert!(matches!(result, Err(VfsError::Cancelled)));
-                    assert!(!target.exists());
+                    assert!(
+                        !target.exists(),
+                        "nothing may be published when the copy does not succeed"
+                    );
                 },
                 _ => {
                     assert!(matches!(result, Err(VfsError::SourceChanged { .. })));
-                    assert!(!target.exists());
+                    assert!(
+                        !target.exists(),
+                        "nothing may be published when the copy does not succeed"
+                    );
                 },
             }
             assert_ne!(pause.status(), PauseStatus::Paused);
@@ -577,12 +583,12 @@ mod tests {
             )
             .await??;
         }
-        assert!(!target.exists());
+        assert!(!target.exists(), "nothing may be published when the copy does not succeed");
         owner.abort();
         assert!(owner.await.is_err_and(|error| error.is_cancelled()));
         assert!(tokio::time::timeout(Duration::from_secs(3), completion).await??);
         assert_ne!(pause.status(), PauseStatus::Paused);
-        assert!(!target.exists());
+        assert!(!target.exists(), "nothing may be published when the copy does not succeed");
         assert_eq!(std::fs::read_dir(root.path())?.count(), 1);
         assert_eq!(std::fs::read(source)?, b"owned data");
         Ok(())
@@ -633,14 +639,17 @@ mod tests {
                     assert_eq!(state.total_bytes, Some(4 * CHUNK as u64 + 37));
                     assert_eq!(state.logical_bytes, 4 * CHUNK as u64 + 37);
                     assert_eq!(state.stage, CopyStage::Finalizing);
-                    assert!(!target.exists());
+                    assert!(
+                        !target.exists(),
+                        "nothing may be published when the copy does not succeed"
+                    );
                     staged = true;
                     context.cancellation.cancel();
                 }
             });
-            assert!(staged);
+            assert!(staged, "the temporary file must exist before it is published");
             assert!(matches!(result, Err(VfsError::Cancelled)));
-            assert!(!target.exists());
+            assert!(!target.exists(), "nothing may be published when the copy does not succeed");
             assert_eq!(std::fs::read_dir(root.path())?.count(), 1);
             assert_eq!(progress.snapshot().stage, CopyStage::Finalizing);
         }
@@ -660,7 +669,7 @@ mod tests {
                 }
             });
             assert!(matches!(result, Err(VfsError::Cancelled)));
-            assert!(!target.exists());
+            assert!(!target.exists(), "nothing may be published when the copy does not succeed");
             assert_eq!(std::fs::read_dir(root.path())?.count(), 1);
             assert_eq!(std::fs::read(&source)?, b"complete data");
         }
@@ -719,7 +728,7 @@ mod tests {
         });
         changed?;
         assert!(matches!(result, Err(VfsError::SourceChanged { .. })));
-        assert!(!target.exists());
+        assert!(!target.exists(), "nothing may be published when the copy does not succeed");
         assert_eq!(std::fs::read_dir(root.path())?.count(), 1);
         Ok(())
     }
@@ -788,7 +797,10 @@ mod tests {
         let mut changed = Ok(());
         copy_inner(&uri(&source)?, &uri(&target)?, options(), &context(), |point| {
             if matches!(point, Checkpoint::BeforePublish) {
-                assert!(!target.exists());
+                assert!(
+                    !target.exists(),
+                    "nothing may be published when the copy does not succeed"
+                );
                 changed = std::fs::rename(&destination, &saved)
                     .and_then(|()| symlink(&outside, &destination));
             }
@@ -837,7 +849,7 @@ mod tests {
         });
         assert_eq!(native_result, 0);
         assert!(matches!(result, Err(VfsError::SourceChanged { .. })));
-        assert!(!target.exists());
+        assert!(!target.exists(), "nothing may be published when the copy does not succeed");
         assert_eq!(std::fs::read_dir(root.path())?.count(), 1);
         Ok(())
     }

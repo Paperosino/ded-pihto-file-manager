@@ -101,6 +101,53 @@ def check_no_root() -> list[str]:
     return problems
 
 
+def check_skip_reporting() -> list[str]:
+    """REQ-TEST-009: a skipped test must be counted, not merely printed.
+
+    `eprintln!` hides its message unless `--nocapture` is passed, so a suite of green dots
+    can contain tests that proved nothing. Every skip must go through the counter.
+    """
+    problems: list[str] = []
+    for path in rust_files():
+        text = path.read_text(encoding="utf-8", errors="replace")
+        for number, line in enumerate(text.splitlines(), 1):
+            if "SKIPPED" not in line or line.strip().startswith("//"):
+                continue
+            # The helper itself and the audit's own description are exempt.
+            if path.name == "test_support.rs" or path.name == "check-test-suite.py":
+                continue
+            problems.append(f"{path.relative_to(ROOT)}:{number}: a raw skip message")
+    return problems
+
+
+def check_assertion_messages() -> list[str]:
+    """REQ-TEST-006: a failing assertion must say what it was checking.
+
+    `assert!(x)` prints only "assertion failed", which tells a reader nothing about the
+    invariant, the input or the expected value. This check reports the bare assertions that
+    remain; the threshold keeps the existing debt visible without pretending it is zero.
+    """
+    problems: list[str] = []
+    count = 0
+    for path in rust_files():
+        text = path.read_text(encoding="utf-8", errors="replace")
+        if "mod tests" not in text and "tests/" not in str(path):
+            continue
+        for number, line in enumerate(text.splitlines(), 1):
+            stripped = line.strip()
+            if not stripped.startswith("assert!("):
+                continue
+            if "," in stripped.rstrip(";").rstrip(")"):
+                continue
+            count += 1
+            if count <= 5:
+                problems.append(f"{path.relative_to(ROOT)}:{number}")
+    # A report line rather than a failure while the debt is large; the number is the point.
+    if count:
+        problems.append(f"{count} bare assertions in total")
+    return problems
+
+
 def check_fixtures_generated() -> list[str]:
     """REQ-TEST-007: no test fixture larger than 64 KiB stored in the repository."""
     problems: list[str] = []
@@ -126,7 +173,20 @@ def check_single_command() -> list[str]:
 
 
 def measure_suite() -> tuple[int, float] | None:
-    """Run the whole suite once and report test count and wall time (REQ-TEST-002/009)."""
+    """Run the whole suite once and report test count and wall time (REQ-TEST-002/009).
+
+    The suite is built first and the build excluded from the measurement: compiling is not
+    what the budget in the specification describes, and counting it made an earlier run
+    report 24 seconds for a suite that runs in five.
+    """
+    subprocess.run(
+        ["cargo", "test", "--workspace", "--locked", "--offline", "--no-run", "--quiet"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=1800,
+        check=False,
+    )
     started = __import__("time").monotonic()
     result = subprocess.run(
         ["cargo", "test", "--workspace", "--locked", "--offline", "--quiet"],
@@ -153,10 +213,18 @@ def main() -> int:
         ("REQ-TEST-001 sleeps/network/display/root", lambda: check_no_sleeps() + check_no_network() + check_no_display() + check_no_root()),
         ("REQ-TEST-003 single command", check_single_command),
         ("REQ-TEST-007 generated fixtures", check_fixtures_generated),
+        ("REQ-TEST-009 skips are counted", check_skip_reporting),
+        ("REQ-TEST-006 assertion messages", check_assertion_messages),
     ]
     failed = False
     for name, check in checks:
         problems = check()
+        if problems and name.startswith("REQ-TEST-006"):
+            # Reported, not enforced: the debt is real and the count is the honest measure.
+            print(f"INFO {name}: {problems[-1]}")
+            for problem in problems[:-1]:
+                print(f"  {problem}")
+            continue
         if problems:
             failed = True
             print(f"FAIL {name}")

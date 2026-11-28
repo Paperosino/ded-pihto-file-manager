@@ -523,7 +523,10 @@ mod tests {
         let cache = match MimeCache::load() {
             Ok(cache) => cache,
             Err(error) => {
-                std::eprintln!("SKIPPED: no usable mime.cache ({error:?})");
+                crate::test_support::skipped(
+                    "mime cache",
+                    &format!("no usable mime.cache ({error:?})"),
+                );
                 return;
             },
         };
@@ -648,7 +651,10 @@ mod resolve_tests {
         match MimeCache::load() {
             Ok(cache) => Some(cache),
             Err(error) => {
-                std::eprintln!("SKIPPED: no usable mime.cache ({error:?})");
+                crate::test_support::skipped(
+                    "mime cache",
+                    &format!("no usable mime.cache ({error:?})"),
+                );
                 None
             },
         }

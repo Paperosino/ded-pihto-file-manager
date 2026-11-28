@@ -934,7 +934,10 @@ mod space_tests {
             // No tiny filesystem was provided, so this test cannot prove anything and says
             // so instead of passing quietly: REQ-THM-014 asks for a filesystem filled to
             // refusal, which `HICS_FM_TEST_FULL_FS` supplies.
-            std::eprintln!("SKIPPED: a_real_full_disk_yields_no_space needs HICS_FM_TEST_FULL_FS");
+            crate::test_support::skipped(
+                "a_real_full_disk_yields_no_space",
+                "needs HICS_FM_TEST_FULL_FS",
+            );
             return Ok(());
         };
         let cache = ThumbnailCache::new(full.join("thumbnails"));
