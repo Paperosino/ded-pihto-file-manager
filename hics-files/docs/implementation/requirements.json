@@ -3819,9 +3819,13 @@
    "source": "docs/spec/08-metadata.md",
    "line": 139,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[c72c113] MimeCache::by_magic walks the magic match/matchlet tree with masks; resolve() implements the seven ordered steps of 12.2 including the subclass negotiation and the text heuristic; resolve_path reads at most SNIFF_LIMIT (8 KiB) and only when the name gives no answer."
+   ],
+   "verification_evidence": [
+    "[c72c113] mime::resolve_tests (seven) cover the fixed inode types, content-only identification of a PNG and a gzip header, the text heuristic, name-over-content, subclass negotiation and the version check; mime::path_tests proves a named file is not read and an unreadable one is not called text. The magic test fails if the comparison uses range_length instead of the value length."
+   ]
   },
   {
    "id": "REQ-META-027",

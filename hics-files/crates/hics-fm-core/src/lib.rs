@@ -31,7 +31,9 @@ pub use meta::{
     has_other_links, link_badge, malformed_name, octal_mode, optional_time, symbolic_mode,
 };
 pub use mime::{
-    MimeCache, matches_glob as matches_mime_glob, mime_by_name, search_paths as mime_search_paths,
+    MimeCache, ObjectKind, SNIFF_LIMIT, matches_glob as matches_mime_glob, mime_by_name,
+    resolve as resolve_mime, resolve_path as mime_for_path, search_paths as mime_search_paths,
+    text_or_binary,
 };
 pub use mime_icon::{symbol_for, symbol_for_mime};
 pub use query::{

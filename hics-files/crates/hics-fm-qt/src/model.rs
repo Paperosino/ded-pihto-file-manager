@@ -2365,7 +2365,21 @@ fn make_row(uri: &Uri, entry: &DirEntry) -> Result<qobject::UiRow, hics_fm_core:
     // against a right-to-left layout. The `uri` stays raw: it is the identity used for
     // every operation, and isolation characters must never reach it (REQ-I18N-028).
     let display = entry.name.display_one_line();
-    let mime = hics_fm_core::mime_by_name(&display).unwrap_or_default();
+    // REQ-META-026: the name answers for the common case; only a file without a name-based
+    // type is opened and read, and only its first eight kilobytes.
+    let mime = hics_fm_core::mime_by_name(&display).unwrap_or_else(|| {
+        if entry.kind != EntryKind::File {
+            return String::new();
+        }
+        let mut bytes = uri.local_bytes().to_vec();
+        if !bytes.ends_with(b"/") {
+            bytes.push(b'/');
+        }
+        bytes.extend_from_slice(entry.name.as_bytes());
+        use std::os::unix::ffi::OsStringExt;
+        let path = std::path::PathBuf::from(std::ffi::OsString::from_vec(bytes));
+        hics_fm_core::mime_for_path(&path)
+    });
     Ok(qobject::UiRow {
         name: hics_fm_core::isolate_name(&display),
         uri: child_uri(uri, &entry.name)?.to_string(),

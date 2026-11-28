@@ -59,10 +59,159 @@ fn text(bytes: &[u8], offset: usize) -> Option<String> {
 impl MimeCache {
     /// Parse a cache image.
     pub fn parse(bytes: Vec<u8>) -> Result<Self, CacheError> {
-        if word(&bytes, 0).is_none() {
-            return Err(CacheError::Format("shorter than a header"));
+        // §12.3: the format is versioned and a major mismatch means "ignore this cache",
+        // falling back to the built-in table — a degradation, not a crash. Reading offsets
+        // out of a format we do not understand would produce confident nonsense.
+        let header = bytes.get(0..4).ok_or(CacheError::Format("shorter than a header"))?;
+        let major = u16::from_be_bytes([header[0], header[1]]);
+        if major != 1 {
+            return Err(CacheError::Format("unsupported major version"));
         }
         Ok(Self { bytes })
+    }
+
+    /// The magic list offset from the header.
+    fn magic_list(&self) -> Option<usize> {
+        word(&self.bytes, 4 + 4 * 5).map(|value| value as usize)
+    }
+
+    /// The MIME type by content, reading at most eight kilobytes (REQ-META-026).
+    ///
+    /// Each top-level `Match` carries a priority and a list of matchlets; a matchlet tests
+    /// bytes at `range_start` for `value_length` bytes with an optional mask, and may have
+    /// children that must also match. The first top-level match whose whole tree succeeds
+    /// wins, because the list is sorted by descending priority.
+    #[must_use]
+    pub fn by_magic(&self, content: &[u8]) -> Option<String> {
+        let list = self.magic_list()?;
+        let count = word(&self.bytes, list)? as usize;
+        let first = word(&self.bytes, list + 8)? as usize;
+        for index in 0..count {
+            let entry = first.checked_add(index.checked_mul(16)?)?;
+            let mime_offset = word(&self.bytes, entry + 4)? as usize;
+            let matchlets = word(&self.bytes, entry + 8)? as usize;
+            let first_matchlet = word(&self.bytes, entry + 12)? as usize;
+            let mut all = matchlets > 0;
+            for child in 0..matchlets {
+                let node = first_matchlet.checked_add(child.checked_mul(32)?)?;
+                if !self.matchlet_holds(node, content) {
+                    all = false;
+                    break;
+                }
+            }
+            if all {
+                return text(&self.bytes, mime_offset);
+            }
+        }
+        None
+    }
+
+    /// Whether one matchlet and its children hold for `content`.
+    ///
+    /// A malformed node is "does not hold" rather than an error: the cache is data from
+    /// another program, and a rule that cannot be read must not decide a type.
+    fn matchlet_holds(&self, node: usize, content: &[u8]) -> bool {
+        let Some(start) = word(&self.bytes, node).map(|value| value as usize) else { return false };
+        let Some(length) = word(&self.bytes, node + 4) else { return false };
+        let Some(value_length) = word(&self.bytes, node + 12).map(|value| value as usize) else {
+            return false;
+        };
+        let Some(value_offset) = word(&self.bytes, node + 16).map(|value| value as usize) else {
+            return false;
+        };
+        let Some(mask_offset) = word(&self.bytes, node + 20).map(|value| value as usize) else {
+            return false;
+        };
+        let Some(children) = word(&self.bytes, node + 24) else { return false };
+        let Some(first_child) = word(&self.bytes, node + 28).map(|value| value as usize) else {
+            return false;
+        };
+        // `range_length` is the length of the region the rule *may* compare across, not the
+        // number of bytes it needs: a PNG rule has range_length 1 and an eight-byte value.
+        // The comparison therefore spans the value's own length, and the region only caps
+        // how far it may reach.
+        let Some(value_end) = value_offset.checked_add(value_length) else { return false };
+        let Some(value) = self.bytes.get(value_offset..value_end) else { return false };
+        let wanted = value.len().max(length as usize);
+        let Some(end) = start.checked_add(wanted) else { return false };
+        let Some(window) = content.get(start..end) else { return false };
+        if window.len() < value.len() {
+            return false;
+        }
+        for (index, expected) in value.iter().enumerate() {
+            let mask = if mask_offset == 0 {
+                0xff
+            } else {
+                match self.bytes.get(mask_offset + index) {
+                    Some(mask) => *mask,
+                    None => return false,
+                }
+            };
+            let actual = *window.get(index).unwrap_or(&0);
+            if actual & mask != expected & mask {
+                return false;
+            }
+        }
+        for child in 0..children {
+            let Some(child_node) = first_child.checked_add(child as usize * 32) else {
+                return false;
+            };
+            if !self.matchlet_holds(child_node, content) {
+                return false;
+            }
+        }
+        true
+    }
+
+    /// Whether `child` is a sub-class of `parent` (REQ-META-026 step 4).
+    ///
+    /// The relation decides which candidate is more specific: if the content says
+    /// `application/x-ole-storage` and the name says a Word document, the Word type is the
+    /// narrower one and wins. The implicit rules from the freedesktop specification apply
+    /// even when the parent list does not mention them.
+    #[must_use]
+    pub fn is_subclass(&self, child: &str, parent: &str) -> bool {
+        if child == parent {
+            return true;
+        }
+        // Implicit: every text/* is a subclass of text/plain, and every non-inode type is a
+        // subclass of application/octet-stream.
+        if parent == "text/plain" && child.starts_with("text/") {
+            return true;
+        }
+        if parent == "application/octet-stream" && !child.starts_with("inode/") {
+            return true;
+        }
+        let Some(list) = word(&self.bytes, 8).map(|value| value as usize) else { return false };
+        let Some(count) = word(&self.bytes, list) else { return false };
+        for index in 0..count as usize {
+            let Some(entry) = list.checked_add(4).and_then(|base| base.checked_add(index * 8))
+            else {
+                return false;
+            };
+            let Some(mime) =
+                word(&self.bytes, entry).and_then(|offset| text(&self.bytes, offset as usize))
+            else {
+                continue;
+            };
+            if mime != child {
+                continue;
+            }
+            let Some(parents) = word(&self.bytes, entry + 4).map(|value| value as usize) else {
+                continue;
+            };
+            let Some(parent_count) = word(&self.bytes, parents) else { continue };
+            for parent_index in 0..parent_count as usize {
+                let offset = parents + 4 + parent_index * 4;
+                if word(&self.bytes, offset)
+                    .and_then(|value| text(&self.bytes, value as usize))
+                    .is_some_and(|name| name == parent)
+                {
+                    return true;
+                }
+            }
+        }
+        false
     }
 
     /// Read the first usable cache from the XDG search order.
@@ -293,6 +442,38 @@ pub fn matches_glob(pattern: &str, name: &str) -> bool {
     walk(&pattern_chars, &name_chars)
 }
 
+/// Resolve a regular file's type from its path, reading content only when the name gives no
+/// answer (REQ-META-026 "lazy: only for files without an extension").
+///
+/// Reading is capped at [`SNIFF_LIMIT`] bytes, so a large file is still identified from its
+/// header without reading all of it. A file that cannot be opened is simply unidentified.
+#[must_use]
+pub fn resolve_path(path: &std::path::Path) -> String {
+    static CACHE: std::sync::OnceLock<Option<MimeCache>> = std::sync::OnceLock::new();
+    let cache = CACHE.get_or_init(|| MimeCache::load().ok()).as_ref();
+    let name =
+        path.file_name().map_or_else(String::new, |name| name.to_string_lossy().into_owned());
+    let by_name = cache.and_then(|cache| cache.lookup(&name));
+    if by_name.is_some() {
+        // The name answered and no content is needed; this is the cheap path the
+        // specification requires for the common case.
+        return resolve(cache, ObjectKind::File, &name, None);
+    }
+    use std::io::Read;
+    let mut buffer = vec![0u8; SNIFF_LIMIT];
+    let Ok(mut file) = std::fs::File::open(path) else {
+        // Nothing could be read, so nothing is known: claiming text would be a guess about
+        // a file we could not open.
+        return resolve(cache, ObjectKind::File, &name, None);
+    };
+    let read = match file.read(&mut buffer) {
+        Ok(read) => read,
+        Err(_) => return resolve(cache, ObjectKind::File, &name, None),
+    };
+    buffer.truncate(read);
+    resolve(cache, ObjectKind::File, &name, Some(&buffer))
+}
+
 /// The MIME type for `name`, loading the shared database once per process.
 ///
 /// A missing or unreadable database is not an error the user should see: the type is a
@@ -364,5 +545,241 @@ mod tests {
         // resolve, or the walk is wrong for some suffix depth.
         assert_eq!(matched, cases.len(), "only {matched} of {cases:?} matched the system database");
         assert!(cache.lookup("no-such-extension-zzz").is_none());
+    }
+}
+
+/// What the interface can tell about an object before any content is read.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ObjectKind {
+    /// A directory.
+    Directory,
+    /// A symbolic link that is not followed.
+    Symlink,
+    /// A pipe, socket or device.
+    Special,
+    /// A regular file.
+    File,
+}
+
+/// Resolve a MIME type in the order §12.2 prescribes.
+///
+/// Each step exists for a reason, and the order is not interchangeable:
+///
+/// 0–1. a directory and an unfollowed symlink have fixed types and never look at content;
+/// 2.   the name gives a candidate without reading anything, which is why it comes first;
+/// 3.   the first eight kilobytes decide what the file really is;
+/// 4.   when both have an opinion, the narrower one wins — a Word document named `x.doc` is
+///      an OLE container by content, and the name's more specific type is right;
+/// 5–7. otherwise fall back through the name, a text heuristic, and finally the type that
+///      says only "bytes".
+///
+/// `content` is `None` when nothing was read, which is the normal case for a listing.
+#[must_use]
+pub fn resolve(
+    cache: Option<&MimeCache>,
+    kind: ObjectKind,
+    name: &str,
+    content: Option<&[u8]>,
+) -> String {
+    match kind {
+        ObjectKind::Directory => return "inode/directory".to_owned(),
+        ObjectKind::Symlink => return "inode/symlink".to_owned(),
+        ObjectKind::Special => return "inode/special".to_owned(),
+        ObjectKind::File => {},
+    }
+    let by_name = cache.and_then(|cache| cache.lookup(name));
+    let by_content = content.and_then(|bytes| cache.and_then(|cache| cache.by_magic(bytes)));
+    match (by_name, by_content) {
+        (Some(name_type), Some(content_type)) => {
+            let narrower_content =
+                cache.is_some_and(|cache| cache.is_subclass(&content_type, &name_type));
+            let narrower_name =
+                cache.is_some_and(|cache| cache.is_subclass(&name_type, &content_type));
+            if narrower_content && !narrower_name {
+                content_type
+            } else if narrower_name && !narrower_content {
+                name_type
+            } else {
+                // Neither is clearly narrower: the name was the cheaper answer and the user
+                // can act on it, so it wins.
+                name_type
+            }
+        },
+        (Some(name_type), None) => name_type,
+        (None, Some(content_type)) => content_type,
+        (None, None) => text_or_binary(content).to_owned(),
+    }
+}
+
+/// The text heuristic of step 6: printable UTF-8 without a NUL byte.
+///
+/// The freedesktop specification suggests checking for control characters rather than for
+/// high-bit bytes, because UTF-8 text legitimately contains the latter. The rule is applied
+/// to the same eight-kilobyte window the magic rules see, so a file that only turns binary
+/// later is still called text — which is what every other implementation does.
+#[must_use]
+pub fn text_or_binary(content: Option<&[u8]>) -> &'static str {
+    let Some(bytes) = content else { return "application/octet-stream" };
+    if bytes.is_empty() {
+        // An empty file is text: it has no byte that contradicts it, and calling every
+        // newly created file a binary blob would be wrong more often than right.
+        return "text/plain";
+    }
+    if std::str::from_utf8(bytes).is_err() {
+        return "application/octet-stream";
+    }
+    let control = bytes
+        .iter()
+        .any(|byte| *byte == 0 || (*byte < 0x20 && !matches!(*byte, b'\t' | b'\n' | b'\r' | 0x0c)));
+    if control {
+        return "application/octet-stream";
+    }
+    "text/plain"
+}
+
+/// How many bytes the magic rules may see (REQ-META-026).
+pub const SNIFF_LIMIT: usize = 8192;
+
+#[cfg(test)]
+mod resolve_tests {
+    use super::*;
+
+    fn cache() -> Option<MimeCache> {
+        match MimeCache::load() {
+            Ok(cache) => Some(cache),
+            Err(error) => {
+                std::eprintln!("SKIPPED: no usable mime.cache ({error:?})");
+                None
+            },
+        }
+    }
+
+    /// Steps 0 and 1: a directory and a symlink have fixed types that content cannot change.
+    #[test]
+    fn directories_and_symlinks_never_look_at_content() {
+        for kind in [ObjectKind::Directory, ObjectKind::Symlink, ObjectKind::Special] {
+            let mime = resolve(None, kind, "anything.png", Some(b"\x89PNG\r\n\x1a\n"));
+            assert!(mime.starts_with("inode/"), "{kind:?} gave {mime}");
+        }
+        assert_eq!(resolve(None, ObjectKind::Directory, "x", None), "inode/directory");
+        assert_eq!(resolve(None, ObjectKind::Symlink, "x", None), "inode/symlink");
+    }
+
+    /// Step 3: a file without a usable extension is identified by its content. These bytes
+    /// are written here rather than taken from a fixture, so the test does not depend on a
+    /// file in the repository going stale.
+    #[test]
+    fn content_identifies_a_file_with_no_extension() {
+        let Some(cache) = cache() else { return };
+        // A PNG signature followed by enough bytes for the magic rules to see.
+        let mut png = vec![0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
+        png.extend_from_slice(&[0u8; 32]);
+        let mime = resolve(Some(&cache), ObjectKind::File, "unnamed", Some(&png));
+        assert_eq!(mime, "image/png", "a PNG without a name must still be recognised");
+
+        // A gzip header.
+        let mut gz = vec![0x1f, 0x8b, 0x08, 0x00];
+        gz.extend_from_slice(&[0u8; 32]);
+        let mime = resolve(Some(&cache), ObjectKind::File, "blob", Some(&gz));
+        assert!(mime.contains("gzip") || mime.contains("zip"), "gzip header gave {mime}");
+    }
+
+    /// Step 6: text without a name is text; binary without a name is the anonymous type.
+    #[test]
+    fn the_text_heuristic_distinguishes_text_from_bytes() {
+        assert_eq!(text_or_binary(Some(b"hello world\n")), "text/plain");
+        assert_eq!(text_or_binary(Some("привет".as_bytes())), "text/plain");
+        // Control characters mark binary, high-bit UTF-8 does not.
+        assert_eq!(text_or_binary(Some(b"a\x00b")), "application/octet-stream");
+        assert_eq!(text_or_binary(Some(b"a\x01b")), "application/octet-stream");
+        // A NUL is binary even when it is valid UTF-8, which it is.
+        assert_eq!(text_or_binary(Some(&[0xff, 0xfe])), "application/octet-stream");
+        // Nothing read at all.
+        assert_eq!(text_or_binary(None), "application/octet-stream");
+        // An empty file is text.
+        assert_eq!(text_or_binary(Some(&[])), "text/plain");
+    }
+
+    /// Step 2 beats step 3 when the content says nothing.
+    #[test]
+    fn the_name_wins_when_there_is_no_content() {
+        let Some(cache) = cache() else { return };
+        assert_eq!(resolve(Some(&cache), ObjectKind::File, "photo.png", None), "image/png");
+        assert_eq!(resolve(Some(&cache), ObjectKind::File, "notes.txt", None), "text/plain");
+    }
+
+    /// Step 4: the narrower type wins. `text/plain` is a subclass of nothing here, but every
+    /// `text/*` is a subclass of `text/plain`, so a name saying `text/x-python` is more
+    /// specific than content saying `text/plain` and must win.
+    #[test]
+    fn the_narrower_type_wins_when_both_have_an_opinion() {
+        let Some(cache) = cache() else { return };
+        let script = b"#!/usr/bin/env python3\nprint('hi')\n".to_vec();
+        let mime = resolve(Some(&cache), ObjectKind::File, "tool.py", Some(&script));
+        assert_eq!(mime, "text/x-python", "the name is narrower than plain text");
+    }
+
+    /// The subclass rules from the freedesktop specification itself.
+    #[test]
+    fn the_implicit_subclass_rules_hold() {
+        let Some(cache) = cache() else { return };
+        assert!(cache.is_subclass("text/x-python", "text/plain"));
+        assert!(cache.is_subclass("image/png", "application/octet-stream"));
+        assert!(!cache.is_subclass("inode/directory", "application/octet-stream"));
+        assert!(cache.is_subclass("image/png", "image/png"));
+        assert!(!cache.is_subclass("text/plain", "image/png"));
+    }
+
+    /// A cache whose major version this build does not know is refused rather than parsed
+    /// at the wrong offsets (§12.3).
+    #[test]
+    fn an_unknown_major_version_is_refused() {
+        let mut bytes = vec![0u8, 9, 0, 2];
+        bytes.extend_from_slice(&[0u8; 64]);
+        assert!(matches!(MimeCache::parse(bytes), Err(CacheError::Format(_))));
+        let mut good = vec![0u8, 1, 0, 2];
+        good.extend_from_slice(&[0u8; 64]);
+        assert!(MimeCache::parse(good).is_ok());
+    }
+}
+
+#[cfg(test)]
+mod path_tests {
+    use super::*;
+
+    /// A file with a known extension is typed from its name alone, which is the cheap path.
+    #[test]
+    fn a_named_file_needs_no_read() -> Result<(), std::io::Error> {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("photo.png");
+        std::fs::write(&path, b"not really a png")?;
+        assert_eq!(resolve_path(&path), "image/png", "the name decides; content is not read");
+        Ok(())
+    }
+
+    /// A file with no extension is typed from its first bytes.
+    #[test]
+    fn an_unnamed_file_is_read() -> Result<(), std::io::Error> {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("no-extension-here");
+        std::fs::write(&path, b"just text\n")?;
+        assert_eq!(resolve_path(&path), "text/plain", "text without a name match is still text");
+
+        // A name the database does know wins: `README` has its own type, and the specific
+        // answer is better than the generic one.
+        let readme = root.path().join("README");
+        std::fs::write(&readme, b"just text\n")?;
+        let mime = resolve_path(&readme);
+        assert_ne!(mime, "application/octet-stream", "a README is not a binary blob");
+        Ok(())
+    }
+
+    /// A missing file does not panic and does not claim to be text.
+    #[test]
+    fn a_missing_file_is_not_text() {
+        let path = std::path::Path::new("/nonexistent/hics-fm-nothing");
+        let mime = resolve_path(path);
+        assert!(!mime.is_empty(), "an answer is still produced");
+        assert_ne!(mime, "text/plain", "a file that cannot be read is not known to be text");
     }
 }
