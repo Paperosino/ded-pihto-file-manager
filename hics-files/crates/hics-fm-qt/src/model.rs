@@ -2036,6 +2036,25 @@ async fn move_directory_across_filesystems(
         .local_identity
         .ok_or_else(|| "no identity for the destination parent".to_owned())?;
 
+    // REQ-OPS-027: check free space *before* copying anything, so a move that cannot fit
+    // fails with numbers instead of dying halfway through. An unknown space reading is an
+    // error the caller reports, never a silent "assume it fits".
+    let space = backend
+        .filesystem_space(&target_parent, context.child())
+        .await
+        .map_err(|error| format!("cannot read free space at the destination: {error}"))?;
+    if space.read_only {
+        return Err("the destination filesystem is read-only".to_owned());
+    }
+    let required = required_bytes(&plan, space.allocation_unit)
+        .ok_or_else(|| "cannot estimate the size of the source tree".to_owned())?;
+    if required > space.available_bytes {
+        return Err(format!(
+            "not enough space at the destination: {required} bytes needed, {} available",
+            space.available_bytes
+        ));
+    }
+
     let engine = crate::operations::engine().await.map_err(|error| error.to_string())?;
     let receipts = engine
         .copy_tree(
@@ -2067,4 +2086,73 @@ async fn move_directory_across_filesystems(
     std::fs::remove_dir_all(&source_path).map_err(|error| {
         format!("the copy completed but the source could not be removed: {error}")
     })
+}
+
+/// Bytes the planned tree will occupy at the destination, rounded up to whole allocation
+/// units (REQ-OPS-027).
+///
+/// Directories and symlinks take a unit each in the worst case; a regular file takes its
+/// size rounded to the unit. `None` means the estimate is unknown — a file whose size the
+/// planner could not read — and the caller must refuse rather than guess.
+fn required_bytes(plan: &hics_fm_ops::TreePlan, allocation_unit: u64) -> Option<u128> {
+    let units = plan
+        .entries
+        .iter()
+        .map(|node| (node.entry.kind, node.entry.size))
+        .collect::<Vec<_>>();
+    required_units(&units, allocation_unit)
+}
+
+/// The estimator's arithmetic, separated so it can be tested without building a plan.
+///
+/// `entries` pairs each planned item's kind with its logical size.
+fn required_units(entries: &[(hics_fm_vfs::EntryKind, Option<u64>)], allocation_unit: u64) -> Option<u128> {
+    if allocation_unit == 0 {
+        return None;
+    }
+    let unit = u128::from(allocation_unit);
+    entries.iter().try_fold(0_u128, |sum, (kind, size)| {
+        let bytes = match kind {
+            hics_fm_vfs::EntryKind::File => {
+                let size = u128::from((*size)?);
+                size.div_ceil(unit) * unit
+            },
+            // A directory or a symlink needs at least one unit for its own entry.
+            _ => unit,
+        };
+        sum.checked_add(bytes)
+    })
+}
+
+#[cfg(test)]
+mod space_tests {
+    use super::*;
+
+    #[test]
+    fn the_estimate_rounds_each_file_up_to_a_whole_allocation_unit() {
+        use hics_fm_vfs::EntryKind::{Directory, File, Symlink};
+        // 4096-byte units: 1 byte -> one unit, 4097 bytes -> two units, and a directory
+        // and a symlink take one unit each for their own entry: 1+2+1+1 = 5 units.
+        let entries = [(File, Some(1)), (File, Some(4097)), (Directory, None), (Symlink, None)];
+        assert_eq!(required_units(&entries, 4096), Some(5 * 4096));
+    }
+
+    #[test]
+    fn an_unknown_file_size_refuses_to_guess() {
+        use hics_fm_vfs::EntryKind::File;
+        // A file whose size could not be read must not be counted as zero: the caller
+        // refuses the move instead of starting one that may not fit (REQ-OPS-027).
+        assert_eq!(required_units(&[(File, None)], 4096), None);
+    }
+
+    #[test]
+    fn a_zero_allocation_unit_makes_the_estimate_unknown() {
+        use hics_fm_vfs::EntryKind::Directory;
+        assert_eq!(required_units(&[(Directory, None)], 0), None);
+    }
+
+    #[test]
+    fn an_empty_plan_needs_nothing() {
+        assert_eq!(required_units(&[], 4096), Some(0));
+    }
 }
