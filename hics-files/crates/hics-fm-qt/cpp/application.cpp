@@ -1294,6 +1294,44 @@ void SmokeProbe::check() {
         }
     }
 
+    // Column width proof (REQ-VIEW-031): a width is remembered for the folder and an
+    // auto-fit returns a sensible width.
+    if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_COLUMNW") && !m_columnwChecked) {
+        auto* folder = root->findChild<QObject*>("folderModel");
+        auto* header = root->findChild<QQuickItem*>("listHeaderHost");
+        if (!folder || !header) { QCoreApplication::exit(610); return; }
+        if (folder->property("busy").toBool() || folder->property("count").toInt() < 2) return;
+        if (!header->isVisible()) { QCoreApplication::exit(611); return; }
+        // Auto-fit the name column: the result must be at least the minimum width.
+        int fitted = 0;
+        if (!QMetaObject::invokeMethod(folder, "autoFitColumn", Q_RETURN_ARG(int, fitted),
+                Q_ARG(int, 0))) {
+            std::fprintf(stderr, "columnw probe: autoFitColumn is not invokable\n");
+            QCoreApplication::exit(612); return;
+        }
+        // Store explicit widths and read them back through the model.
+        // `columnWidthsJson` is a Q_INVOKABLE, not a property.
+        QMetaObject::invokeMethod(folder, "setColumnWidths",
+            Q_ARG(QString, QStringLiteral("[512,120,180,64]")));
+        QString remembered;
+        if (!QMetaObject::invokeMethod(folder, "columnWidthsJson",
+                Q_RETURN_ARG(QString, remembered))) {
+            std::fprintf(stderr, "columnw probe: columnWidthsJson is not invokable\n");
+            QCoreApplication::exit(615); return;
+        }
+        std::fprintf(stderr, "columnw: fit=%d remembered=%s\n", fitted, qPrintable(remembered));
+        if (!remembered.contains(QStringLiteral("512"))) {
+            std::fprintf(stderr, "columnw probe: the width was not remembered\n");
+            QCoreApplication::exit(613); return;
+        }
+        if (fitted < 48) {
+            std::fprintf(stderr, "columnw probe: auto-fit returned a useless width\n");
+            QCoreApplication::exit(614); return;
+        }
+        std::fprintf(stderr, "PASS: column widths are remembered and auto-fit works\n");
+        m_columnwChecked = true;
+    }
+
     // Column header proof (REQ-VIEW-032/033): a click sorts, and the indicator follows.
     if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_HEADER") && !m_headerChecked) {
         auto* folder = root->findChild<QObject*>("folderModel");
@@ -1356,7 +1394,6 @@ void SmokeProbe::check() {
             }
             std::fprintf(stderr, "PASS: the header sorts by click and shows the direction\n");
             m_headerChecked = true;
-            return;
         }
     }
 

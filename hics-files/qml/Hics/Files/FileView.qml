@@ -341,6 +341,15 @@ FocusScope {
         anchors.right: parent.right
         visible: !root.iconsActive
         directoryModel: root.directoryModel
+        // A width change is the folder's own choice; the model stores it with the rest of
+        // the view state (REQ-VIEW-031).
+        // Start from the folder's remembered widths and refresh them on navigation.
+        widths: {
+            const raw = root.directoryModel.columnWidthsJson()
+            try { return JSON.parse(raw) } catch (error) { return [0, 0, 0, 0] }
+        }
+        onColumnWidthsChanged: widths => root.directoryModel.setColumnWidths(JSON.stringify(widths))
+        onAutoFitRequested: index => root.directoryModel.autoFitColumn(index)
     }
     Loader {
         id: loader

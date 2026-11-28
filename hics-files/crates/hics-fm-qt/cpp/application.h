@@ -66,6 +66,7 @@ private:
     bool m_keysChecked = false;
     bool m_globalViewChecked = false;
     bool m_headerChecked = false;
+    bool m_columnwChecked = false;
     int m_headerStage = 0;
     int m_headerRetries = 0;
     int m_globalViewStage = 0;

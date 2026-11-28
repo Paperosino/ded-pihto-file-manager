@@ -106,31 +106,27 @@ pub fn encode_with(
 
 /// One state object, optionally carrying its override bits.
 fn state_body(state: &ViewState, override_bits: Option<u16>) -> String {
-    let mut body = format!(
-        "{{\"mode\":\"{}\",\"zoom\":{},\"sortField\":{},\"sortDescending\":{},\"showHidden\":{},\"scroll\":{}}}",
+    let widths: String =
+        state.column_widths.iter().map(u16::to_string).collect::<Vec<_>>().join(",");
+    let scroll = match state.scroll {
+        Some((id, offset)) => format!("[{},{}]", id.0, offset),
+        None => "null".to_owned(),
+    };
+    let overrides = override_bits.map_or_else(String::new, |bits| format!(",\"overrides\":{bits}"));
+    format!(
+        "{{\"mode\":\"{}\",\"zoom\":{},\"sortField\":{},\"sortDescending\":{},\"showHidden\":{},\"widths\":[{}],\"scroll\":{}{}}}",
         mode_name(state.mode),
         state.zoom,
         state.sort_field,
         state.sort_descending,
         state.show_hidden,
-        match state.scroll {
-            Some((id, offset)) => format!("[{},{}]", id.0, offset),
-            None => "null".to_owned(),
-        }
-    );
-    if let Some(bits) = override_bits {
-        // Inserted before the closing brace so the object stays one line.
-        body.pop();
-        body.push_str(&format!(",\"overrides\":{bits}}}"));
-    }
-    body
+        widths,
+        scroll,
+        overrides,
+    )
 }
 
-/// Parse the document, skipping entries that do not parse.
-///
-/// This is a deliberately small reader: the file is written by this application, and a
-/// full JSON parser would need a dependency the core crate does not have.
-#[must_use]
+/// Read the `widths` array, defaulting to zeros for a file written before it existed.
 pub fn parse(body: &str) -> Vec<(String, ViewState)> {
     let mut entries = Vec::new();
     let mut overrides: Vec<(String, u16)> = Vec::new();
@@ -286,8 +282,19 @@ fn parse_state(object: &str) -> ViewState {
         sort_descending: field(object, "sortDescending") == Some("true"),
         show_hidden: field(object, "showHidden") == Some("true"),
         scroll,
+        column_widths: parse_widths(object),
         used: 0,
     }
+}
+
+fn parse_widths(object: &str) -> [u16; hics_fm_core::COLUMN_COUNT] {
+    let mut widths = [0u16; hics_fm_core::COLUMN_COUNT];
+    let Some(raw) = field(object, "widths") else { return widths };
+    let trimmed = raw.trim_start_matches('[').trim_end_matches(']');
+    for (slot, text) in widths.iter_mut().zip(trimmed.split(',')) {
+        *slot = text.trim().parse().unwrap_or(0);
+    }
+    widths
 }
 
 fn mode_name(mode: ViewMode) -> &'static str {
@@ -397,6 +404,7 @@ mod tests {
                     sort_descending: true,
                     show_hidden: true,
                     scroll: Some((EntryId(11), -64)),
+                    column_widths: [320, 90, 140, 60],
                     used: 0,
                 },
             ),
@@ -417,6 +425,7 @@ mod tests {
         assert!(state.sort_descending);
         assert!(state.show_hidden);
         assert_eq!(state.scroll, Some((EntryId(11), -64)));
+        assert_eq!(state.column_widths, [320, 90, 140, 60], "widths survive the file");
     }
 
     #[test]

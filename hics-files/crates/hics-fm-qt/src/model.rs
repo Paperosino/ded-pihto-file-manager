@@ -141,6 +141,14 @@ mod qobject {
             mode: i32,
             case_sensitive: bool,
         );
+        /// Remember the column widths for this folder (REQ-VIEW-031).
+        #[qinvokable]
+        #[cxx_name = "setColumnWidths"]
+        fn set_column_widths(self: &FolderModel, widths_json: &QString);
+        /// Auto-fit one column to its widest visible cell (REQ-VIEW-031).
+        #[qinvokable]
+        #[cxx_name = "autoFitColumn"]
+        fn auto_fit_column(self: &FolderModel, index: i32) -> i32;
         /// Set the global view default that untouched folders follow (REQ-VIEW-003).
         #[qinvokable]
         #[cxx_name = "setGlobalView"]
@@ -165,6 +173,10 @@ mod qobject {
         #[cxx_name = "selectedUrisJson"]
         fn selected_uris_json(self: &FolderModel) -> QString;
         /// Whether the row is a directory, for the quick view (REQ-SEL-015).
+        /// The folder's remembered column widths, JSON, for the header (REQ-VIEW-031).
+        #[qinvokable]
+        #[cxx_name = "columnWidthsJson"]
+        fn column_widths_json(self: &FolderModel) -> QString;
         #[qinvokable]
         #[cxx_name = "isDirectoryRow"]
         fn is_directory_row(self: &FolderModel, row: i32) -> bool;
@@ -1700,6 +1712,71 @@ impl qobject::FolderModel {
     /// Record the current view state for the folder being shown (REQ-VIEW-001/006).
     ///
     /// The write is debounced by the caller; this only updates the in-memory store.
+    /// The current folder's remembered column widths as a JSON array.
+    pub fn column_widths_json(&self) -> QString {
+        let Some(uri) = self.rust().uri.as_ref() else { return QString::default() };
+        let path = String::from_utf8_lossy(uri.local_bytes()).into_owned();
+        let home = std::env::var("HOME").unwrap_or_default();
+        let important = !home.is_empty() && (path == home || path.starts_with(&format!("{home}/")));
+        let key = hics_fm_core::FolderKey { path: &path, important };
+        let widths = crate::view_store::store(|store| store.resolve(&key).column_widths);
+        let text = widths.iter().map(u16::to_string).collect::<Vec<_>>().join(",");
+        QString::from(&format!("[{text}]"))
+    }
+
+    /// Remember the column widths for the current folder.
+    pub fn set_column_widths(&self, widths_json: &QString) {
+        let text = widths_json.to_string();
+        let parsed: Vec<u16> = serde_json::from_str::<Vec<u16>>(&text).unwrap_or_default();
+        let mut widths = [0u16; hics_fm_core::COLUMN_COUNT];
+        for (slot, value) in widths.iter_mut().zip(parsed) {
+            *slot = value;
+        }
+        let Some(uri) = self.rust().uri.clone() else { return };
+        let path = String::from_utf8_lossy(uri.local_bytes()).into_owned();
+        let home = std::env::var("HOME").unwrap_or_default();
+        let important = !home.is_empty() && (path == home || path.starts_with(&format!("{home}/")));
+        let key = hics_fm_core::FolderKey { path: &path, important };
+        let state = hics_fm_core::ViewState {
+            sort_field: self.rust().sort_field,
+            sort_descending: self.rust().sort_descending,
+            show_hidden: self.rust().show_hidden,
+            column_widths: widths,
+            ..hics_fm_core::ViewState::default()
+        };
+        let changed = crate::view_store::store(|store| store.remember_if_changed(&key, &state));
+        if changed {
+            crate::view_store::request_save();
+        }
+    }
+
+    /// Auto-fit one column: the widest visible cell at a nominal glyph advance.
+    ///
+    /// The exact width comes from the font in QML; this returns a pixel estimate from the
+    /// longest string, which is what the header can compute without measuring every row.
+    pub fn auto_fit_column(&self, index: i32) -> i32 {
+        let widest = self
+            .rust()
+            .visible
+            .iter()
+            .filter_map(|source| self.rust().entries.get(*source))
+            .map(|entry| {
+                let name = entry.name.display_one_line().into_owned();
+                match index {
+                    // Size and date are short and fixed by the format; the name is the
+                    // column that actually grows with its content.
+                    0 => name.chars().count(),
+                    // A size cell is at most "999,99 МиБ": a dozen glyphs.
+                    1 => 12,
+                    _ => 12,
+                }
+            })
+            .max()
+            .unwrap_or(0);
+        // Roughly eight pixels per glyph plus the header arrow and padding.
+        i32::from(hics_fm_core::auto_fit_width(widest as f64 * 8.0, 32.0))
+    }
+
     /// Set the global view default that every untouched folder follows (REQ-VIEW-003).
     ///
     /// Folders that chose their own value keep it; the caller re-opens a folder to see the

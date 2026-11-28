@@ -25,7 +25,8 @@ pub use truncate::{
     cluster_boundaries, elide_middle, elide_name, split_extension, truncate_to_width,
 };
 pub use view_state::{
-    DEFAULT_LIMIT as DEFAULT_VIEW_LIMIT, FolderKey, ViewMode, ViewState, ViewStore,
+    COLUMN_COUNT, DEFAULT_LIMIT as DEFAULT_VIEW_LIMIT, FolderKey, MIN_COLUMN_WIDTH,
+    Overrides as ViewOverrides, ViewMode, ViewState, ViewStore, auto_fit_width,
 };
 mod history;
 mod name;

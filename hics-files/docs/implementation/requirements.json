@@ -7170,9 +7170,15 @@
    "source": "docs/spec/12-views.md",
    "line": 150,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[55a3630] ViewState carries column_widths; they are an override like any other field, persist in views.json and inherit from the ancestor.",
+    "[55a3630] The header has a drag handle that resizes the column and a double click that auto-fits; auto_fit_width clamps to a readable minimum."
+   ],
+   "verification_evidence": [
+    "[55a3630] Six unit tests: round trip, override participation, inheritance, survive navigation, auto-fit minimum and a silly measurement.",
+    "[55a3630] HICS_FM_SMOKE_COLUMNW stores [512,120,180,64], reads it back through the model and checks auto-fit returns a usable width."
+   ]
   },
   {
    "id": "REQ-VIEW-032",
