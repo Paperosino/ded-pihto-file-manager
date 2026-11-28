@@ -5694,9 +5694,13 @@
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 271,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[e6bf834] crates/hics-fm-core/src/md5.rs implements RFC 1321 MD5; thumbnail_name() is lower-case hex plus .png."
+   ],
+   "verification_evidence": [
+    "[e6bf834] md5::tests::the_rfc_test_vectors_match (all seven RFC vectors) and the_block_boundary_is_handled pinned against md5sum output"
+   ]
   },
   {
    "id": "REQ-THM-003",
@@ -5712,54 +5716,78 @@
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 273,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[e6bf834] ThumbnailCache::read rejects a thumbnail whose URI, mtime or size no longer match, and does not delete it."
+   ],
+   "verification_evidence": [
+    "[e6bf834] thumbnails::tests::a_stale_thumbnail_is_a_miss_and_stays_on_disk — fails when the reader deletes instead"
+   ]
   },
   {
    "id": "REQ-THM-005",
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 274,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[e6bf834] ThumbnailCache::may_write refuses a class larger than the source."
+   ],
+   "verification_evidence": [
+    "[e6bf834] thumbnails::tests::a_source_smaller_than_the_class_is_not_upscaled"
+   ]
   },
   {
    "id": "REQ-THM-006",
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 275,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[e6bf834] Class directories are created 0700 and files 0600 explicitly, after create_dir_all which honours umask."
+   ],
+   "verification_evidence": [
+    "[e6bf834] thumbnails::tests::the_class_directory_is_private and a_written_thumbnail_is_private_and_records_its_source check the modes"
+   ]
   },
   {
    "id": "REQ-THM-007",
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 276,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[e6bf834] Writes go to a temporary file in the same directory and are renamed into place."
+   ],
+   "verification_evidence": [
+    "[e6bf834] thumbnails::tests::a_fresh_thumbnail_is_returned exercises the write path end to end"
+   ]
   },
   {
    "id": "REQ-THM-008",
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 277,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[e6bf834] A symlink at the thumbnail path or the class directory is refused on both read and write."
+   ],
+   "verification_evidence": [
+    "[e6bf834] thumbnails::tests::a_symlink_in_the_cache_is_refused — fails when the reader follows the link"
+   ]
   },
   {
    "id": "REQ-THM-009",
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 278,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[e6bf834] ThumbnailMeta::software_is_ours accepts only names starting with \"HICS Files\"."
+   ],
+   "verification_evidence": [
+    "[e6bf834] thumbnails::software_tests::only_our_software_counts_as_ours"
+   ]
   },
   {
    "id": "REQ-THM-010",

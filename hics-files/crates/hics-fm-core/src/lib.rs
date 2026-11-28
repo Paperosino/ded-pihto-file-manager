@@ -6,7 +6,9 @@ mod bidi;
 mod clipboard;
 mod filter;
 mod keymap;
+mod md5;
 mod query;
+mod thumbnails;
 mod tree;
 pub use bidi::{
     contains_bidi_controls, forbidden_bidi_characters, isolate_name, isolate_path, strip_isolates,
@@ -19,8 +21,12 @@ pub use filter::{DirFilter, EntryClass, FilterEntry, FilterError, MatchMode};
 pub use keymap::{
     Binding, Chord, Command, DEFAULT_BINDINGS, Violation, chord_for, validate as validate_keymap,
 };
+pub use md5::{md5, md5_hex, thumbnail_name};
 pub use query::{
     DEFAULT_LIMIT, Field, ParseError, ParseErrorCode, Query, TextTerm, parse as parse_query,
+};
+pub use thumbnails::{
+    CacheError, SizeClass, ThumbnailCache, ThumbnailMeta, is_stale, parse_metadata,
 };
 pub use tree::{TreeRow, TreeState};
 pub use truncate::{
