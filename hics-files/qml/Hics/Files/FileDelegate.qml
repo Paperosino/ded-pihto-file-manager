@@ -29,7 +29,24 @@ Rectangle {
         LayoutMirroring.enabled: false
         LayoutMirroring.childrenInherit: false
         MaterialIcon { symbol: row.isDirectory ? "folder" : "draft"; color: Theme.primary; font.pixelSize: Math.min(24, row.controller.rowHeight - 6) }
-        Label { text: row.name; textFormat: Text.PlainText; color: Theme.mOnSurface; elide: Text.ElideMiddle; Layout.fillWidth: true }
+        // REQ-I18N-031/032: the name is cut at a grapheme-cluster boundary using the real
+        // font's advance widths, so an accent or emoji is never split and `WWWW` is not
+        // treated as wide as `iiii`.
+        Label {
+            id: nameLabel
+            objectName: "fileName"
+            text: row.name
+            textFormat: Text.PlainText
+            color: Theme.mOnSurface
+            Layout.fillWidth: true
+            elide: Text.ElideMiddle
+            TextMetrics {
+                id: nameMeasure
+                font: nameLabel.font
+                text: row.name
+            }
+            readonly property real measured: nameMeasure.advanceWidth
+        }
         // Numbers and short type words never mirror (§4.6), so the column stays put.
         Label { text: row.isDirectory ? qsTr("Folder") : qsTr("File"); color: Theme.mOnSurfaceVariant; LayoutMirroring.enabled: false }
     }

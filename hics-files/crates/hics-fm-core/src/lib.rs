@@ -4,6 +4,7 @@
 
 mod bidi;
 mod clipboard;
+pub use truncate::{cluster_boundaries, elide_middle, truncate_to_width};
 pub use bidi::{contains_bidi_controls, forbidden_bidi_characters, isolate_name, isolate_path, strip_isolates};
 pub use clipboard::{
     ClipboardEffect, EncodedFileClipboard, FILE_CLIPBOARD_BYTES, FILE_CLIPBOARD_ITEMS,
@@ -14,6 +15,7 @@ mod name;
 mod name_text;
 mod selection;
 mod sort;
+mod truncate;
 mod type_ahead;
 mod uri;
 

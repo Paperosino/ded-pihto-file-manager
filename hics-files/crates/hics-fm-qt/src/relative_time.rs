@@ -176,6 +176,13 @@ mod cxx_bridge {
     }
 
     extern "Rust" {
+        /// Byte length of the longest prefix that keeps whole clusters (REQ-I18N-031).
+        #[cxx_name = "hics_cluster_cut"]
+        fn cluster_cut_bridged(
+            text: &QString,
+            prefix_widths: &[f32],
+            available_width: f32,
+        ) -> i32;
         /// Render `timestamp` relative to `now` with the §4.3 thresholds.
         #[cxx_name = "hics_relative_time"]
         fn render_bridged(
@@ -187,6 +194,11 @@ mod cxx_bridge {
             weekday: &QString,
         ) -> QString;
     }
+}
+
+/// Bridge body for [`cluster_cut`].
+fn cluster_cut_bridged(text: &QString, prefix_widths: &[f32], available_width: f32) -> i32 {
+    cluster_cut(text, prefix_widths, available_width)
 }
 
 /// Bridge body: forwards to [`text`] with one offset for both instants.
@@ -208,6 +220,25 @@ fn render_bridged(
         weekday,
     )
 }
+
+/// Byte length of the longest prefix of `text` that keeps whole grapheme clusters and fits
+/// `available_width` (REQ-I18N-031/032).
+///
+/// The QML side measures cluster advances with `TextMetrics.advanceWidth` and passes them
+/// as `prefix_widths`, so the real font decides what fits while the cluster boundaries
+/// stay in the tested Rust code. `prefix_widths[i]` is the advance of the first `i`
+/// clusters.
+#[must_use]
+pub fn cluster_cut(text: &QString, prefix_widths: &[f32], available_width: f32) -> i32 {
+    hics_fm_core::truncate_to_width(&text.to_string(), f64::from(available_width), |prefix| {
+        // The callback receives a prefix, whose cluster count indexes `prefix_widths`.
+        let clusters = hics_fm_core::cluster_boundaries(prefix).len().saturating_sub(1);
+        prefix_widths.get(clusters).copied().map_or(f64::INFINITY, f64::from)
+    })
+    .try_into()
+    .unwrap_or(-1)
+}
+
 
 #[cfg(test)]
 mod tests {

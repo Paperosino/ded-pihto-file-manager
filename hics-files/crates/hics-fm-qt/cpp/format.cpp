@@ -36,6 +36,35 @@ QString FormatHelper::number(double value, int decimals) const
     return QLocale().toString(value, 'f', decimals);
 }
 
+QString FormatHelper::elideToWidth(const QString& text, QVariantList prefixWidths,
+                                   qreal availableWidth) const
+{
+    if (availableWidth <= 0)
+        return {};
+    if (prefixWidths.isEmpty())
+        return text;
+    QVector<float> widths;
+    widths.reserve(prefixWidths.size());
+    for (const auto& value : prefixWidths)
+        widths.append(static_cast<float>(value.toDouble()));
+    // Reserve one cluster of the budget for the ellipsis, otherwise the result is wider
+    // than the space it was asked to fit (the ellipsis is not free).
+    const float perCluster = widths.size() > 1
+        ? widths.at(static_cast<int>(widths.size()) - 1) / static_cast<float>(widths.size() - 1)
+        : 0.0F;
+    const int cut = hics_cluster_cut(
+        text, rust::Slice<const float>(widths.constData(), static_cast<std::size_t>(widths.size())),
+        static_cast<float>(availableWidth) - perCluster);
+    if (cut <= 0)
+        return text;
+    if (cut >= text.size())
+        return text;
+    // `cut` is a byte offset inside the UTF-8 text; QString is UTF-16, so the prefix is
+    // taken from the same UTF-8 bytes to keep the boundary exact.
+    const QByteArray utf8 = text.toUtf8();
+    return QString::fromUtf8(utf8.constData(), cut) + QStringLiteral("\u2026");
+}
+
 QString FormatHelper::relativeTime(qint64 timestamp, int utcOffsetSeconds) const
 {
     // The bucket and its parameters come from the Rust layer, which owns the tested

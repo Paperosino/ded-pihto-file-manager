@@ -1,6 +1,9 @@
 #pragma once
 
 #include <QString>
+#include <cstdint>
+
+#include "rust/cxx.h"
 
 #include <cstdint>
 
@@ -21,3 +24,13 @@ QString hics_relative_time(std::int64_t timestamp,
                            const QString& date,
                            const QString& weekday) noexcept;
 
+/// Byte length of the longest prefix of `text` that keeps whole grapheme clusters and
+/// fits `availableWidth` (REQ-I18N-031/032).
+///
+/// QML measures each prefix with `TextMetrics.advanceWidth` and passes the advances as
+/// `prefixWidths`, so the real font decides what fits. The cluster boundaries stay in the
+/// tested Rust code (`src/relative_time.rs`).
+/// The slice type comes from the cxx bridge; the caller in `format.cpp` builds it.
+std::int32_t hics_cluster_cut(const QString& text,
+                              rust::Slice<const float> prefixWidths,
+                              float availableWidth) noexcept;

@@ -2,6 +2,7 @@
 
 #include <QObject>
 #include <QString>
+#include <QVariantList>
 
 /// Locale-aware formatting shared by QML views (REQ-I18N-011/012/013).
 ///
@@ -25,6 +26,12 @@ public:
 
     /// Integer or decimal number in the current locale.
     Q_INVOKABLE QString number(double value, int decimals = 0) const;
+
+    /// Truncate `text` to `availableWidth` without splitting a grapheme cluster
+    /// (REQ-I18N-031). Widths are measured with `TextMetrics` by the caller, so the real
+    /// font decides (REQ-I18N-032); the returned string already fits.
+    Q_INVOKABLE QString elideToWidth(const QString& text, QVariantList prefixWidths,
+                                     qreal availableWidth) const;
 
     /// Relative time for `timestamp` (Unix seconds) using the spec's §4.3 thresholds
     /// (REQ-I18N-014). `utcOffsetSeconds` is the caller's offset for that instant, so

@@ -1234,6 +1234,38 @@ void SmokeProbe::check() {
         std::fprintf(stderr, "PASS: RTL layout mirrored, path stays LTR\n");
         m_rtlChecked = true;
     }
+    // Truncation proof (REQ-I18N-031/032): a long name with a multi-code-point cluster is
+    // cut at a cluster boundary, and the cut respects the measured width.
+    if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_TRUNCATE") && !m_truncateChecked) {
+        FormatHelper format;
+        // "👍🏽" is base + skin-tone modifier: one cluster, two code points.
+        const QString name = QStringLiteral("👍🏽") + QString(40, QLatin1Char('a')) + QStringLiteral(".txt");
+        // Advances for 1..n clusters, one unit per cluster (a monospace stand-in).
+        QVariantList widths;
+        for (int clusters = 0; clusters <= 48; ++clusters)
+            widths.append(clusters);
+        const auto elided = format.elideToWidth(name, widths, 10.0);
+        const auto full = format.elideToWidth(name, widths, 1000.0);
+        std::fprintf(stderr, "TRUNCATE: elided=%s full_unchanged=%d\n", qPrintable(elided),
+            static_cast<int>(full == name));
+        if (full != name) { QCoreApplication::exit(534); return; }
+        if (!elided.endsWith(QStringLiteral("\u2026"))) { QCoreApplication::exit(535); return; }
+        // The emoji must survive whole: a cut between base and modifier would leave a
+        // stray modifier at the start.
+        if (!elided.startsWith(QStringLiteral("👍🏽"))) {
+            qWarning() << "truncate probe: cluster split" << elided;
+            QCoreApplication::exit(536); return;
+        }
+        // 10 clusters requested: the emoji is one cluster but two UTF-16 units, so the
+        // bound is on clusters, not on QString::size().
+        const int clusters = QString(elided).remove(QStringLiteral("\u2026")).size();
+        if (clusters > 12) {
+            qWarning() << "truncate probe: result too wide" << clusters;
+            QCoreApplication::exit(537); return;
+        }
+        std::fprintf(stderr, "PASS: truncation keeps clusters\n");
+        m_truncateChecked = true;
+    }
 
     // Translation proof (REQ-I18N-001/006): the UI must render in the language the
     // catalog was loaded for, not fall back to English or an empty string.

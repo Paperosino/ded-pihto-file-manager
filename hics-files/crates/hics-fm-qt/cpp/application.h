@@ -58,6 +58,7 @@ private:
     bool m_movePickerSeeded = false;
     bool m_languageChecked = false;
     bool m_rtlChecked = false;
+    bool m_truncateChecked = false;
     int m_languageRetries = 0;
     int m_moveRetries = 0;
     int m_panelStage = 0;
