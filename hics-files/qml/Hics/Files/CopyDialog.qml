@@ -202,6 +202,18 @@ Dialog {
                 }
             }
             Label { objectName: "copyPreflightProgress"; Layout.fillWidth: true; visible: job.busy && dialog.report.phase === 1; text: qsTr("Sources checked: %1 of %2").arg(dialog.report.checkedSources || 0).arg(dialog.report.total); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
+            // REQ-OPS-951: a direct copy is named, not folded into the total. "5 copied"
+            // must not hide that one of them could be incomplete after an interruption.
+            Label {
+                objectName: "copyDirectSummary"
+                Layout.fillWidth: true
+                visible: dialog.report.directCopies > 0
+                textFormat: Text.PlainText
+                color: Theme.error
+                wrapMode: Text.Wrap
+                Accessible.role: Accessible.AlertMessage
+                text: qsTr("%n file(s) were written without a staging copy and may be incomplete if the copy was interrupted.", "", Number(dialog.report.directCopies))
+            }
             Label { objectName: "copyHumanSummary"; Layout.fillWidth: true; visible: dialog.report.phase > 0 && dialog.report.phase !== 1 && dialog.report.phase !== 6; text: qsTr("Processed %1 of %2 · Copied %3 · Errors %4 · Warnings %5 · %6").arg(dialog.report.processed).arg(dialog.report.total).arg(dialog.report.copied).arg(dialog.report.failed).arg(dialog.report.warnings).arg(dialog.sizeText(dialog.report.bytes)); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
             Label {
                 objectName: "copyTransferProgress"

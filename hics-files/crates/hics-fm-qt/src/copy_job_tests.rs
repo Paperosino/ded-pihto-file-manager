@@ -310,7 +310,14 @@ async fn preflight_pause_finishes_inflight_stat_but_does_not_construct_next_requ
             assert_eq!(std::fs::read_dir(&target)?.count(), 0);
         } else {
             assert_eq!((report.phase, report.checked_sources, report.copied), (3, 2, 2));
-            assert_eq!(backend.space_calls.load(Ordering::SeqCst), 1);
+            // REQ-OPS-952: the up-front figure is a forecast, so the batch re-measures as it
+            // runs. One call at the start plus one per element is the expected shape; the
+            // exact count is asserted as "more than the single preflight" so the test keeps
+            // its meaning if the interval changes.
+            assert!(
+                backend.space_calls.load(Ordering::SeqCst) > 1,
+                "the batch must re-measure space as it runs, not only at the start"
+            );
             assert_eq!(std::fs::read(target.join("a"))?, b"a");
             assert_eq!(std::fs::read(target.join("b"))?, b"b");
             assert_eq!(journal.lines().count(), 6);

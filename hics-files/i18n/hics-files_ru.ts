@@ -237,6 +237,14 @@
             <source>Sources checked: %1 of %2</source>
             <translation>Проверено источников: %1 из %2</translation>
         </message>
+        <message numerus="yes">
+            <source>%n file(s) were written without a staging copy and may be incomplete if the copy was interrupted.</source>
+            <translation>
+                <numerusform>%n файл записан без промежуточной копии и может оказаться неполным, если копирование было прервано.</numerusform>
+                <numerusform>%n файла записаны без промежуточной копии и могут оказаться неполными, если копирование было прервано.</numerusform>
+                <numerusform>%n файлов записаны без промежуточной копии и могут оказаться неполными, если копирование было прервано.</numerusform>
+            </translation>
+        </message>
         <message>
             <source>Processed %1 of %2 · Copied %3 · Errors %4 · Warnings %5 · %6</source>
             <translation>Обработано %1 из %2 · Скопировано %3 · Ошибок %4 · Предупреждений %5 · %6</translation>
@@ -288,14 +296,6 @@
         <message>
             <source>The size of every file could not be determined, so free space is no guarantee. Continue?</source>
             <translation>Не удалось определить размеры всех файлов, поэтому свободное место ничего не гарантирует. Продолжить?</translation>
-        </message>
-        <message>
-            <source>Free space could not be measured. Continue without this check?</source>
-            <translation>Не удалось измерить свободное место. Продолжить без этой проверки?</translation>
-        </message>
-        <message>
-            <source>Not enough free space: %1 needed, %2 available. Continue?</source>
-            <translation>Недостаточно места: нужно %1, доступно %2. Продолжить?</translation>
         </message>
         <message>
             <source>The first 200 results are shown. Totals include every processed item.</source>

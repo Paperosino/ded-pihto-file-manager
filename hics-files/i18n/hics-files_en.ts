@@ -237,6 +237,12 @@
             <source>Sources checked: %1 of %2</source>
             <translation>Sources checked: %1 of %2</translation>
         </message>
+        <message numerus="yes">
+            <source>%n file(s) were written without a staging copy and may be incomplete if the copy was interrupted.</source>
+            <translation>
+                <numerusform>%n file(s) were written without a staging copy and may be incomplete if the copy was interrupted.</numerusform>
+            </translation>
+        </message>
         <message>
             <source>Processed %1 of %2 · Copied %3 · Errors %4 · Warnings %5 · %6</source>
             <translation>Processed %1 of %2 · Copied %3 · Errors %4 · Warnings %5 · %6</translation>
@@ -288,14 +294,6 @@
         <message>
             <source>The size of every file could not be determined, so free space is no guarantee. Continue?</source>
             <translation>The size of every file could not be determined, so free space is no guarantee. Continue?</translation>
-        </message>
-        <message>
-            <source>Free space could not be measured. Continue without this check?</source>
-            <translation>Free space could not be measured. Continue without this check?</translation>
-        </message>
-        <message>
-            <source>Not enough free space: %1 needed, %2 available. Continue?</source>
-            <translation>Not enough free space: %1 needed, %2 available. Continue?</translation>
         </message>
         <message>
             <source>The first 200 results are shown. Totals include every processed item.</source>

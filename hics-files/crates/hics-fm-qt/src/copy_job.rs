@@ -526,6 +526,11 @@ struct Report {
     /// Which warning the interface shows: "short", "unknown", "unreadable" or empty
     /// (REQ-OPS-948). A kind rather than text, so the message is translated in one place.
     space_warning_kind: String,
+    /// How many objects were written without a staging file (REQ-OPS-951).
+    ///
+    /// The interface names these, because "3 of 5 copied" hides that one of them may be
+    /// incomplete after an interruption.
+    direct_copies: usize,
     /// The mode this copy will run in: "safe" or "direct" (REQ-OPS-955).
     ///
     /// It starts at "safe" because staging is what the product does unless the measurement
@@ -555,6 +560,7 @@ impl Default for Report {
             required_bytes: None,
             available_bytes: None,
             space_warning_kind: String::new(),
+            direct_copies: 0,
             // Staging is what the product does unless the measurement says otherwise.
             copy_safety: "safe".to_string(),
         }
@@ -569,7 +575,7 @@ impl Report {
         self.snapshot_value(rows).to_string()
     }
     fn snapshot_value(&self, rows: bool) -> Value {
-        json!({"currentIsTree":self.current_is_tree,"checkedSources":self.checked_sources,"pauseStatus":match self.pause { PauseStatus::Running=>"running",PauseStatus::Requested=>"requested",PauseStatus::Paused=>"paused" },"currentSpeedBps":self.estimate.speed_bps,"currentEtaSeconds":self.estimate.eta_seconds,"currentStalled":self.estimate.stalled,"currentBytes":self.transfer.logical_bytes.to_string(),"currentTotalBytes":self.transfer.total_bytes.map(|n|n.to_string()),"currentStage":match self.transfer.stage { CopyStage::Preparing=>"preparing",CopyStage::Data=>"data",CopyStage::Finalizing=>"finalizing" },"requiredBytes":self.required_bytes.map(|n|n.to_string()),"availableBytes":self.available_bytes.map(|n|n.to_string()),"spaceWarningKind":self.space_warning_kind,"copySafety":self.copy_safety,"phase":self.phase,"total":self.total,"processed":self.processed,"copied":self.copied,"failed":self.failed,"warnings":self.warnings,"bytes":self.bytes.to_string(),"current":self.current,"error":self.error,"rows":if rows { self.rows.iter().take(200).map(|row| json!({"name":row["name"],"status":row["status"],"detail":row["detail"].as_str().unwrap_or_default().chars().take(512).collect::<String>()})).collect::<Vec<_>>() } else { Vec::new() },"truncated":self.processed>200})
+        json!({"currentIsTree":self.current_is_tree,"checkedSources":self.checked_sources,"pauseStatus":match self.pause { PauseStatus::Running=>"running",PauseStatus::Requested=>"requested",PauseStatus::Paused=>"paused" },"currentSpeedBps":self.estimate.speed_bps,"currentEtaSeconds":self.estimate.eta_seconds,"currentStalled":self.estimate.stalled,"currentBytes":self.transfer.logical_bytes.to_string(),"currentTotalBytes":self.transfer.total_bytes.map(|n|n.to_string()),"currentStage":match self.transfer.stage { CopyStage::Preparing=>"preparing",CopyStage::Data=>"data",CopyStage::Finalizing=>"finalizing" },"requiredBytes":self.required_bytes.map(|n|n.to_string()),"availableBytes":self.available_bytes.map(|n|n.to_string()),"spaceWarningKind":self.space_warning_kind,"directCopies":self.direct_copies,"copySafety":self.copy_safety,"phase":self.phase,"total":self.total,"processed":self.processed,"copied":self.copied,"failed":self.failed,"warnings":self.warnings,"bytes":self.bytes.to_string(),"current":self.current,"error":self.error,"rows":if rows { self.rows.iter().take(200).map(|row| json!({"name":row["name"],"status":row["status"],"detail":row["detail"].as_str().unwrap_or_default().chars().take(512).collect::<String>()})).collect::<Vec<_>>() } else { Vec::new() },"truncated":self.processed>200})
     }
     fn committed(
         &mut self,
@@ -925,8 +931,37 @@ async fn run_batch(
     report.current = sources.first().map(|source| source.uri.to_string()).unwrap_or_default();
     progress(&report);
     last = Instant::now();
-    for (captured, metadata) in sources.into_iter().zip(preflight) {
+    // REQ-OPS-952: the up-front figure is a forecast. Another program can fill the disk while
+    // this batch runs, and every remaining element would then fail. The space is therefore
+    // re-measured as the batch proceeds, and an element that no longer fits stops it with an
+    // honest report instead of a run of identical failures.
+    const SPACE_RECHECK_INTERVAL: usize = 16;
+    for (index, (captured, metadata)) in sources.into_iter().zip(preflight).enumerate() {
         let source = captured.uri;
+        let next_needed = metadata.as_ref().ok().and_then(|value| value.size).map_or(0, u128::from);
+        // A user who explicitly accepted low space has already made this decision; the
+        // re-check must not overrule it, or the confirmation would be meaningless.
+        let recheck = if index % SPACE_RECHECK_INTERVAL == 0 { index == 0 } else { false };
+        if !batch.allow_low_space && (recheck || next_needed > 0) {
+            let observed = backend
+                .filesystem_space(&target, context.child())
+                .await
+                .ok()
+                .map(|space| space.available_bytes);
+            match hics_fm_core::batch_space(index, SPACE_RECHECK_INTERVAL, next_needed, observed) {
+                hics_fm_core::BatchSpace::Stop => {
+                    report.space_warning_kind = "short".into();
+                    report.copy_safety = "direct".into();
+                    report.phase = 6;
+                    report.current.clear();
+                    return report;
+                },
+                hics_fm_core::BatchSpace::Unknown => {
+                    report.space_warning_kind = "unreadable".into()
+                },
+                hics_fm_core::BatchSpace::Room => {},
+            }
+        }
         if context.check().is_err() {
             report.phase = 4;
             break;
@@ -1117,6 +1152,14 @@ async fn run_batch(
         match result {
             Ok(receipt) => {
                 report.copied += 1;
+                // REQ-OPS-955/951: the report has to say which mode actually ran, per item.
+                // A direct copy is not hidden behind an aggregate count: the user needs to
+                // know which files could have been left incomplete.
+                if receipt.copied.is_some_and(|copy| copy.safety == hics_fm_vfs::CopySafety::Direct)
+                {
+                    report.copy_safety = "direct".into();
+                    report.direct_copies += 1;
+                }
                 let detail = if receipt.target == destination {
                     "Скопировано".into()
                 } else {

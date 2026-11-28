@@ -11377,7 +11377,8 @@
    "status": "partial",
    "implementation_evidence": [
     "[ops-950] A failed direct write now reports how many bytes were written and that the partial file was removed, instead of a bare errno.",
-    "[ops-951] The direct write reports how many bytes were written and that the partial file was removed; the dialog surface for a completed direct copy is not built yet, so this stays partial."
+    "[ops-951] The direct write reports how many bytes were written and that the partial file was removed; the dialog surface for a completed direct copy is not built yet, so this stays partial.",
+    "[ops-951] The report counts direct copies separately and CopyDialog shows \"%n file(s) were written without a staging copy and may be incomplete if the copy was interrupted\", so a total never hides which objects are at risk."
    ],
    "verification_evidence": [
     "[ops-950] No GUI probe yet shows this text to a user, so the requirement stays partial."
@@ -11388,9 +11389,13 @@
    "source": "docs/spec/07-file-operations.md",
    "line": 630,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[ops-952] run_batch re-measures the destination space as it runs: core::batch_space decides per element, an element larger than what is left stops the batch, and an unmeasured disk is reported as unknown rather than room. A batch the user explicitly allowed to proceed ignores the re-check, so the confirmation is not overruled."
+   ],
+   "verification_evidence": [
+    "[ops-952] copy_space::batch_tests (5): an element that no longer fits stops the batch, a large element is checked between intervals, an exact fit proceeds, an unmeasured disk is unknown, and a zero interval does not panic. copy_job tests assert the batch issues more than one space measurement."
+   ]
   },
   {
    "id": "REQ-OPS-953",

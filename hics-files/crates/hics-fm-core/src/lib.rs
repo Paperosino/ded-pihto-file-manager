@@ -26,7 +26,8 @@ pub use clipboard::{
     FileClipboard, FileClipboardError, FileClipboardOffer, parse_file_clipboard,
 };
 pub use copy_space::{
-    CopyMode, ModeDecision, ModeReason, choose_mode, direct_mode_allows, headroom, needed_bytes,
+    BatchSpace, CopyMode, ModeDecision, ModeReason, batch_space, choose_mode, direct_mode_allows,
+    headroom, needed_bytes,
 };
 pub use entry_meta::{EAGER, EntryMeta, MetaHave, Timestamp as MetaTimestamp};
 pub use filter::{DirFilter, EntryClass, FilterEntry, FilterError, MatchMode};

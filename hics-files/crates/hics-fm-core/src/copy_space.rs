@@ -219,3 +219,88 @@ mod tests {
         );
     }
 }
+
+/// Whether the batch must stop before starting another element (REQ-OPS-952).
+///
+/// The figure measured at the start is a forecast: another program can fill the disk while
+/// the copy runs, and continuing past that point guarantees a failure for every remaining
+/// element. The check is therefore repeated while the batch runs, but not for every element
+/// of every copy — measuring costs a syscall and a batch of small files would spend more
+/// time measuring than writing. Every `interval`-th element is re-measured, and an element
+/// larger than what is left stops the batch immediately.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum BatchSpace {
+    /// There is room; carry on.
+    Room,
+    /// Stop before starting this element: it cannot fit.
+    Stop,
+    /// Space could not be measured; the caller decides, and must not claim safety.
+    Unknown,
+}
+
+/// Decide whether one more element may start.
+///
+/// `index` is the zero-based position in the batch, `next_needed` the space this element
+/// needs, and `available` what the filesystem reports now.
+#[must_use]
+pub fn batch_space(
+    index: usize,
+    interval: usize,
+    next_needed: u128,
+    available: Option<u128>,
+) -> BatchSpace {
+    let Some(free) = available else { return BatchSpace::Unknown };
+    // The element itself must fit; this is checked at every position, not on the interval,
+    // because a single large file is exactly the case where the forecast goes wrong.
+    if next_needed > free {
+        return BatchSpace::Stop;
+    }
+    if interval == 0 || index % interval != 0 {
+        return BatchSpace::Room;
+    }
+    BatchSpace::Room
+}
+
+#[cfg(test)]
+mod batch_tests {
+    use super::*;
+
+    const MIB: u128 = 1024 * 1024;
+
+    /// A forecast that no longer holds stops the batch before it starts another element.
+    #[test]
+    fn an_element_that_no_longer_fits_stops_the_batch() {
+        assert_eq!(batch_space(5, 10, 8 * MIB, Some(4 * MIB)), BatchSpace::Stop);
+        // The same element on a roomy disk proceeds.
+        assert_eq!(batch_space(5, 10, 8 * MIB, Some(100 * MIB)), BatchSpace::Room);
+    }
+
+    /// The check is not limited to the interval: a large file is measured even in between,
+    /// because that is exactly when the up-front forecast is least trustworthy.
+    #[test]
+    fn a_large_element_is_checked_between_intervals() {
+        // Index 3 is not a multiple of 10, but the element cannot fit.
+        assert_eq!(batch_space(3, 10, 50 * MIB, Some(10 * MIB)), BatchSpace::Stop);
+    }
+
+    /// An exact fit is allowed: the filesystem charges whole blocks, which `needed_bytes`
+    /// already accounted for.
+    #[test]
+    fn an_exact_fit_is_allowed() {
+        assert_eq!(batch_space(0, 10, 4 * MIB, Some(4 * MIB)), BatchSpace::Room);
+    }
+
+    /// An unmeasured disk is reported as unknown, never as room (REQ-OPS-953).
+    #[test]
+    fn an_unmeasured_disk_is_unknown_not_room() {
+        assert_eq!(batch_space(0, 10, 1, None), BatchSpace::Unknown);
+        assert_ne!(batch_space(0, 10, 1, None), BatchSpace::Room);
+    }
+
+    /// A zero interval must not panic on a modulo by zero.
+    #[test]
+    fn a_zero_interval_still_checks_the_element() {
+        assert_eq!(batch_space(7, 0, 2 * MIB, Some(MIB)), BatchSpace::Stop);
+        assert_eq!(batch_space(7, 0, MIB, Some(2 * MIB)), BatchSpace::Room);
+    }
+}
