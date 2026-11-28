@@ -827,8 +827,14 @@ void SmokeProbe::check() {
             QMetaObject::invokeMethod(model,"selectedUrisJson",Q_RETURN_ARG(QString,selected));
             if(row<0 || !m_refreshIndex.isValid() || m_refreshIndex.row()!=row || view->property("currentIndex").toInt()!=row || model->property("selectedCount").toInt()!=1
                 || !uri.endsWith("/renamed-0060.txt") || projection->data(projection->index(row,0),projection->roleNames().key("entryUri")).toString()!=uri
-                || projection->data(projection->index(row,0),projection->roleNames().key("name")).toString()!="renamed-0060.txt"
-                || !selected.contains("renamed-0060.txt") || selected.contains("/item-0060.txt") || m_refreshResets){QCoreApplication::exit(338);return;}
+                || [&] {
+                       // The displayed name carries FSI…PDI isolates (REQ-I18N-025).
+                       QString shown = projection->data(projection->index(row,0),projection->roleNames().key("name")).toString();
+                       shown.remove(QChar(0x2068)).remove(QChar(0x2069));
+                       return shown != "renamed-0060.txt";
+                   }()
+                || !selected.contains("renamed-0060.txt") || selected.contains("/item-0060.txt") || m_refreshResets){
+                QCoreApplication::exit(338);return;}
             auto* menu=root->findChild<QObject*>("fileContextMenu");
             if(!menu || !menu->property("visible").toBool() || menu->property("targetRow").toInt()!=row){qWarning()<<"rename menu"<<(menu ? menu->property("visible") : QVariant())<<(menu ? menu->property("targetRow") : QVariant())<<row;QCoreApplication::exit(341);return;}
             QMetaObject::invokeMethod(menu,"close");
@@ -3230,6 +3236,17 @@ void SmokeProbe::check() {
         auto request = [&](int field, bool descending) {
             QMetaObject::invokeMethod(model, "sortBy", Q_ARG(int, field), Q_ARG(bool, descending));
         };
+        // Wait until the requested sort has committed. `sortBy` spawns work and returns, so
+        // the model's sortField still holds the previous value for a few turns; reading the
+        // projection before then compares the old order.
+        if (m_metadataSortStage != 0) {
+            const int expectedField = (m_metadataSortStage == 1 || m_metadataSortStage == 2)
+                ? 1 : (m_metadataSortStage == 3 || m_metadataSortStage == 4) ? 2 : 0;
+            const bool expectedDesc = m_metadataSortStage == 2 || m_metadataSortStage == 4;
+            if (model->property("sorting").toBool()
+                || model->property("sortField").toInt() != expectedField
+                || model->property("sortDescending").toBool() != expectedDesc) return;
+        }
         if (m_metadataSortStage == 0) {
             view->setProperty("currentIndex",1);
             QMetaObject::invokeMethod(model,"selectRow",Q_ARG(int,1),Q_ARG(int,0));
@@ -3238,10 +3255,17 @@ void SmokeProbe::check() {
             request(1,false);
             return;
         }
+        // Row names carry FSI…PDI isolates for display (REQ-I18N-025), so a comparison with
+        // a plain literal only works once they are removed.
+        auto plain = [&](int row) {
+            QString name = projection->data(projection->index(row, 0), nameRole).toString();
+            name.remove(QChar(0x2068)).remove(QChar(0x2069));
+            return name;
+        };
         const bool file10First = m_metadataSortStage == 1 || m_metadataSortStage == 4;
         const int expectedRow = file10First ? 2 : 1;
-        if (projection->data(projection->index(0,0),nameRole).toString() != "folder"
-            || projection->data(projection->index(1,0),nameRole).toString() != (file10First ? "file10.txt" : "file2.txt")
+        if (plain(0) != "folder"
+            || plain(1) != (file10First ? "file10.txt" : "file2.txt")
             || !m_metadataSortIndex.isValid() || m_metadataSortIndex.row()!=expectedRow
             || !m_metadataSortIndex.data(selectedRole).toBool()
             || view->property("currentIndex").toInt()!=expectedRow) {
@@ -3280,7 +3304,11 @@ void SmokeProbe::check() {
             || model->property("sortDescending").toBool()!=descending
             || !m_groupSortIndex.isValid() || m_groupSortIndex.row()!=row
             || !m_groupSortIndex.data(selectedRole).toBool() || view->property("currentIndex").toInt()!=row
-            || projection->data(projection->index(0,0),nameRole).toString()!=(mixed && !descending ? "file2.txt" : "folder")) {
+            || [&] {
+                   QString name = projection->data(projection->index(0,0),nameRole).toString();
+                   name.remove(QChar(0x2068)).remove(QChar(0x2069));
+                   return name != (mixed && !descending ? "file2.txt" : "folder");
+               }()) {
             QCoreApplication::exit(95); return;
         }
         ++m_groupSortStage;

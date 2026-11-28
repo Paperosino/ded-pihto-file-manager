@@ -281,6 +281,35 @@ def check_probe_registry() -> list[str]:
     return problems
 
 
+def check_probe_name_comparisons() -> list[str]:
+    """REQ-I18N-025: a probe must strip the bidi isolates before comparing a row name.
+
+    Displayed names are wrapped in FSI (U+2068) and PDI (U+2069) so their digits cannot
+    jump in a right-to-left layout. A probe that compares the raw role against a plain
+    literal therefore never matches — it failed SORT and REFRESH for several rounds while
+    looking like a product defect.
+    """
+    app = (CRATES / "hics-fm-qt" / "cpp" / "application.cpp").read_text()
+    problems: list[str] = []
+    for number, line in enumerate(app.splitlines(), 1):
+        # A name role read and compared on one line must have the isolates removed in the
+        # same expression; `plain(...)` and a helper that removes them both count.
+        if 'nameRole' not in line and 'roleNames().key("name")' not in line:
+            continue
+        if '"' not in line:
+            continue
+        if '0x2068' in line or 'remove(' in line or 'plain(' in line:
+            continue
+        if '!=' in line or '==' in line:
+            # A few probes deliberately compare raw byte names, which carry no isolates.
+            if 'raw-' in line or 'line\\nbreak' in line:
+                continue
+            problems.append(
+                f"crates/hics-fm-qt/cpp/application.cpp:{number}: name compared raw"
+            )
+    return problems
+
+
 def check_fixtures_generated() -> list[str]:
     """REQ-TEST-007: no test fixture larger than 64 KiB stored in the repository."""
     problems: list[str] = []
@@ -362,6 +391,7 @@ def main() -> int:
         ("REQ-ENG-004/005/007/011 workspace rules", check_workspace_rules),
         ("REQ-ENG-008 file sizes", check_file_sizes),
         ("probes have distinct flags", check_probe_registry),
+        ("REQ-I18N-025 probe names stripped", check_probe_name_comparisons),
     ]
     failed = False
     for name, check in checks:
