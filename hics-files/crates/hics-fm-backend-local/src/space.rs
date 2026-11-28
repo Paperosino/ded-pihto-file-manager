@@ -5,7 +5,6 @@ use std::{
     ffi::OsStr,
     fs::OpenOptions,
     future::Future,
-    mem::MaybeUninit,
     os::{
         fd::AsRawFd,
         unix::{ffi::OsStrExt, fs::OpenOptionsExt},
@@ -26,13 +25,9 @@ pub(crate) fn query(
             .custom_flags(libc::O_PATH | libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC)
             .open(OsStr::from_bytes(&path[..end]))
             .map_err(|error| VfsError::from_io(error, &uri))?;
-        let mut native = MaybeUninit::<libc::statvfs>::uninit();
-        // SAFETY: directory owns a live descriptor; native points to writable statvfs storage.
-        if unsafe { libc::fstatvfs(directory.as_raw_fd(), native.as_mut_ptr()) } != 0 {
-            return Err(VfsError::from_io(std::io::Error::last_os_error(), &uri));
-        }
-        // SAFETY: fstatvfs initialized the structure on success.
-        let native = unsafe { native.assume_init() };
+        // The unsafe call lives in `sys` (REQ-ENG-006).
+        let native = crate::sys::statvfs_at(directory.as_raw_fd())
+            .map_err(|error| VfsError::from_io(error, &uri))?;
         if native.f_frsize == 0 {
             return Err(VfsError::InvalidInput("filesystem returned zero allocation unit".into()));
         }

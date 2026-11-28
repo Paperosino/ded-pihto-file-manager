@@ -227,6 +227,46 @@ mod tests {
     }
 }
 
+/// `mkdirat`, confined to this module so the unsafe call has one home.
+pub(crate) fn mkdir_at(parent: RawFd, name: &std::ffi::CStr, mode: u32) -> io::Result<()> {
+    // SAFETY: `parent` is an open directory descriptor and `name` a NUL-terminated name
+    // that the caller keeps alive for the call; `mkdirat` retains neither.
+    if unsafe { libc::mkdirat(parent, name.as_ptr(), mode as libc::mode_t) } == 0 {
+        Ok(())
+    } else {
+        Err(io::Error::last_os_error())
+    }
+}
+
+/// `openat`, returning an owned file or the raw error.
+pub(crate) fn open_at(
+    parent: RawFd,
+    name: &std::ffi::CStr,
+    flags: i32,
+    mode: u32,
+) -> io::Result<std::os::fd::OwnedFd> {
+    // SAFETY: `parent` and `name` are valid for the call, and `O_CLOEXEC` is added so the
+    // descriptor cannot leak into a child process.
+    let fd = unsafe { libc::openat(parent, name.as_ptr(), flags | libc::O_CLOEXEC, mode) };
+    if fd < 0 {
+        return Err(io::Error::last_os_error());
+    }
+    // SAFETY: `fd` was just returned by openat and is not owned anywhere else.
+    Ok(unsafe { <std::os::fd::OwnedFd as std::os::fd::FromRawFd>::from_raw_fd(fd) })
+}
+
+/// `fstatvfs`, as the filesystem's allocation facts.
+pub(crate) fn statvfs_at(directory: RawFd) -> io::Result<libc::statvfs> {
+    let mut native = MaybeUninit::<libc::statvfs>::uninit();
+    // SAFETY: `directory` is an open descriptor; fstatvfs initializes the whole structure
+    // on success.
+    if unsafe { libc::fstatvfs(directory, native.as_mut_ptr()) } != 0 {
+        return Err(io::Error::last_os_error());
+    }
+    // SAFETY: the call above succeeded, so the structure is initialized.
+    Ok(unsafe { native.assume_init() })
+}
+
 #[cfg(test)]
 mod mask_tests {
     use super::*;

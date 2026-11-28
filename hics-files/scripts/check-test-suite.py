@@ -172,6 +172,76 @@ def check_meta_types() -> list[str]:
     return problems
 
 
+def check_unsafe_confinement() -> list[str]:
+    """REQ-ENG-006: `unsafe` belongs to `sys/` (and to generated cxx bridges).
+
+    Every syscall in this codebase is a one-line wrapper with a SAFETY comment, which is
+    exactly the shape that belongs in `sys/`. The rest is debt and is reported rather than
+    enforced: a count that only goes down is honest, a threshold that fails the build while
+    the debt exists is not.
+    """
+    problems: list[str] = []
+    count = 0
+    for path in rust_files():
+        relative = path.relative_to(ROOT)
+        parts = relative.parts
+        # Generated bridge code and the syscall layer are allowed by the rule.
+        if "sys" in parts or "#[cxx_qt::bridge]" in path.read_text(errors="replace"):
+            continue
+        # Tests may call libc directly to build fixtures; the rule is about the product.
+        if "tests" in parts or path.name.endswith(".rs") and "mod tests" in path.read_text(errors="replace").split("unsafe")[0][-2000:] and False:
+            continue
+        body = path.read_text(encoding="utf-8", errors="replace")
+        production = body.split("#[cfg(test)]")[0]
+        for line in production.splitlines():
+            if line.strip().startswith("//"):
+                continue
+            if "unsafe {" in line or "unsafe fn" in line:
+                count += 1
+    if count:
+        problems.append(f"{count} unsafe sites outside sys/ in production code")
+    return problems
+
+
+def check_workspace_rules() -> list[str]:
+    """REQ-ENG-004/005/007/008/011, checked mechanically.
+
+    The lock file is committed, every crate uses edition 2024 through the shared workspace
+    package, no QML is embedded from `crates/`, and the file-size rule is reported because
+    `model.rs` currently exceeds it.
+    """
+    problems: list[str] = []
+    if not (ROOT / "Cargo.lock").is_file():
+        problems.append("REQ-ENG-004: Cargo.lock is not committed")
+    workspace = (ROOT / "Cargo.toml").read_text()
+    if 'edition = "2024"' not in workspace:
+        problems.append("REQ-ENG-005: the workspace edition is not 2024")
+    for manifest in sorted(CRATES.glob("*/Cargo.toml")):
+        text = manifest.read_text()
+        if "edition.workspace = true" not in text:
+            problems.append(f"REQ-ENG-005: {manifest.parent.name} does not inherit the edition")
+    # REQ-ENG-007: no QML inside crates as a string, include_str! or qrc.
+    for path in CRATES.rglob("*"):
+        if path.suffix in (".rs", ".qrc") and path.is_file():
+            text = path.read_text(errors="replace")
+            if "include_str!" in text and ".qml" in text:
+                problems.append(f"REQ-ENG-007: {path.relative_to(ROOT)} embeds QML")
+    # REQ-ENG-011: `fuzz/` must be excluded from the workspace when it exists.
+    if (ROOT / "fuzz").is_dir() and "fuzz" not in workspace.split("[workspace]")[-1][:400]:
+        problems.append("REQ-ENG-011: fuzz/ exists but is not excluded from the workspace")
+    return problems
+
+
+def check_file_sizes() -> list[str]:
+    """REQ-ENG-008: a file over 1500 lines is a review defect; over 1000 should be split."""
+    problems: list[str] = []
+    for path in rust_files():
+        lines = sum(1 for _ in path.open(encoding="utf-8", errors="replace"))
+        if lines > 1500:
+            problems.append(f"{path.relative_to(ROOT)}: {lines} lines")
+    return problems
+
+
 def check_fixtures_generated() -> list[str]:
     """REQ-TEST-007: no test fixture larger than 64 KiB stored in the repository."""
     problems: list[str] = []
@@ -240,11 +310,18 @@ def main() -> int:
         ("REQ-TEST-009 skips are counted", check_skip_reporting),
         ("REQ-TEST-006 assertion messages", check_assertion_messages),
         ("REQ-META-031 no owned handles in metadata", check_meta_types),
+        ("REQ-ENG-006 unsafe confined to sys/", check_unsafe_confinement),
+        ("REQ-ENG-004/005/007/011 workspace rules", check_workspace_rules),
+        ("REQ-ENG-008 file sizes", check_file_sizes),
     ]
     failed = False
     for name, check in checks:
         problems = check()
-        if problems and name.startswith("REQ-TEST-006"):
+        if problems and (
+            name.startswith("REQ-TEST-006")
+            or name.startswith("REQ-ENG-006")
+            or name.startswith("REQ-ENG-008")
+        ):
             # Reported, not enforced: the debt is real and the count is the honest measure.
             print(f"INFO {name}: {problems[-1]}")
             for problem in problems[:-1]:

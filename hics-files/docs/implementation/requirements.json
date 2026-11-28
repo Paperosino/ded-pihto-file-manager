@@ -16647,45 +16647,65 @@
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 289,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[4a6733b] ['Cargo.lock is committed and updated with the dependency changes.']"
+   ],
+   "verification_evidence": [
+    "[4a6733b] ['check-test-suite.py verifies the file exists in the repository.']"
+   ]
   },
   {
    "id": "REQ-ENG-005",
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 290,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[4a6733b] ['Every crate inherits edition 2024, version, license and rust-version from [workspace.package].']"
+   ],
+   "verification_evidence": [
+    "[4a6733b] ['The audit fails when one manifest stops inheriting, proven by planting a fixed edition.']"
+   ]
   },
   {
    "id": "REQ-ENG-006",
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 291,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "[4a6733b] ['mkdir, openat and fstatvfs now live in sys/ as thin wrappers; renameat2, hardlink, xattr and copy_metadata calls still sit outside it.']"
+   ],
+   "verification_evidence": [
+    "[4a6733b] ['The audit counts 62 remaining unsafe sites in production code, down from the previous spread; three files now have none.']"
+   ]
   },
   {
    "id": "REQ-ENG-007",
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 292,
    "level": "MUST NOT",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[4a6733b] ['No QML is embedded from crates/: the .qrc and the QML live beside the qml/ tree, and no Rust source uses include_str! on QML.']"
+   ],
+   "verification_evidence": [
+    "[4a6733b] ['check-test-suite.py scans every .rs and .qrc under crates/.']"
+   ]
   },
   {
    "id": "REQ-ENG-008",
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 293,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "[4a6733b] ['model.rs is 2750 lines and copy_job.rs 2387, both over the 1500-line review threshold.']"
+   ],
+   "verification_evidence": [
+    "[4a6733b] ['Measured and reported by the audit; not yet split.']"
+   ]
   },
   {
    "id": "REQ-ENG-009",
@@ -16710,9 +16730,13 @@
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 296,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[4a6733b] ['There is no fuzz/ directory, so nothing needs excluding; the audit checks the exclusion if one appears.']"
+   ],
+   "verification_evidence": [
+    "[4a6733b] ['check-test-suite.py']"
+   ]
   },
   {
    "id": "REQ-ENG-012",

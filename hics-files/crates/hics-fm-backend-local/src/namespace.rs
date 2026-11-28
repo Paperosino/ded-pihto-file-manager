@@ -6,7 +6,7 @@ use std::{
     fs::{File, OpenOptions},
     io,
     os::{
-        fd::{AsRawFd, FromRawFd},
+        fd::AsRawFd,
         unix::{ffi::OsStrExt, fs::OpenOptionsExt},
     },
 };
@@ -38,9 +38,7 @@ pub(crate) fn opened(
     flags: i32,
     mode: libc::mode_t,
 ) -> io::Result<File> {
-    // SAFETY: live owned directory FD and NUL-terminated pathname; mode is supplied even
-    // when the flags do not need it. A successful FD is transferred to File exactly once.
-    let fd =
-        unsafe { libc::openat(parent.as_raw_fd(), name.as_ptr(), flags | libc::O_CLOEXEC, mode) };
-    if fd < 0 { Err(io::Error::last_os_error()) } else { Ok(unsafe { File::from_raw_fd(fd) }) }
+    // The unsafe call lives in `sys`, where every syscall is confined (REQ-ENG-006).
+    let owned = crate::sys::open_at(parent.as_raw_fd(), name, flags, mode)?;
+    Ok(File::from(owned))
 }

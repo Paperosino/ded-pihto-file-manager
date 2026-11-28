@@ -19,9 +19,8 @@ pub(crate) fn create(
         context.check()?;
         // SAFETY: parent owns a live directory FD; name is a validated single
         // NUL-terminated component. mkdirat neither follows nor replaces a leaf symlink.
-        let result =
-            unsafe { libc::mkdirat(parent.as_raw_fd(), name.as_ptr(), mode as libc::mode_t) };
-        if result == 0 {
+        let result = crate::sys::mkdir_at(parent.as_raw_fd(), &name, mode);
+        if result.is_ok() {
             Ok(())
         } else {
             Err(VfsError::from_io(std::io::Error::last_os_error(), &uri))
@@ -63,9 +62,8 @@ pub(crate) fn create_checked(
                 .map_err(|error| VfsError::from_io(error, &uri))?;
         context.blocking_copy_step()?;
         // SAFETY: held directory fd and validated single-component C name; no replacement.
-        if unsafe { libc::mkdirat(parent.as_raw_fd(), name.as_ptr(), mode as libc::mode_t) } != 0 {
-            return Err(VfsError::from_io(std::io::Error::last_os_error(), &uri));
-        }
+        crate::sys::mkdir_at(parent.as_raw_fd(), &name, mode)
+            .map_err(|error| VfsError::from_io(error, &uri))?;
         // Publication has happened. Never reinterpret any later failure as no mutation.
         let finish = || -> std::io::Result<hics_fm_vfs::LocalIdentity> {
             let child = crate::namespace::opened(
