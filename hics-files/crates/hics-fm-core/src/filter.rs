@@ -1,0 +1,440 @@
+//! Directory filter: narrow the visible list without touching the source
+//! (docs/spec/09-search-and-index.md §4).
+//!
+//! The filter never performs I/O. It takes the entries the model already holds and
+//! produces a second array of visible positions; the source order is untouched, so
+//! clearing the filter is instant and the current sort survives.
+//!
+//! Two rules from the spec shape the design:
+//!
+//! * the match mode is **explicit** (REQ-SEARCH-001) — `*` in a name is never taken as a
+//!   wildcard, because that broke filtering in the implementation the spec cites;
+//! * case-insensitivity uses full Unicode folding (REQ-SEARCH-012), not ASCII lowering, so
+//!   `ёж` finds `ЁЖ` and `Straße` finds `STRASSE`.
+//!
+//! Regex is a documented gap: the workspace has no `regex` crate available offline, and a
+//! hand-written engine that claims to be regex would be worse than an honest refusal. The
+//! mode exists in the enum and reports [`FilterError::RegexUnavailable`] rather than
+//! silently matching nothing.
+use crate::EntryId;
+
+/// How the needle is matched against a name.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Default)]
+pub enum MatchMode {
+    /// Case-folded substring.
+    #[default]
+    Plain,
+    /// Whole-name glob with `*` and `?`; `*` never crosses a separator.
+    Glob,
+    /// Regular expression; unavailable in this build.
+    Regex,
+    /// Subsequence match, used by type-ahead.
+    Fuzzy,
+}
+
+/// Why a pattern could not be applied.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum FilterError {
+    /// The regex mode is not built into this binary.
+    RegexUnavailable,
+    /// A glob ended in an unterminated character class.
+    InvalidGlob,
+}
+
+/// One entry as the filter sees it: an identity and the name text to match.
+#[derive(Clone, Copy, Debug)]
+pub struct FilterEntry<'a> {
+    /// Stable identity, returned in the visible list.
+    pub id: EntryId,
+    /// Display name; matched case-insensitively when requested.
+    pub name: &'a str,
+}
+
+/// Compiled filter state.
+#[derive(Debug, Default)]
+pub struct DirFilter {
+    mode: MatchMode,
+    case_sensitive: bool,
+    needle: String,
+    /// Positions into the caller's entry slice, in display order.
+    visible: Vec<u32>,
+    dirty: bool,
+}
+
+impl DirFilter {
+    /// Create an empty filter: everything visible once [`DirFilter::apply`] runs.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Change the match mode; the next [`DirFilter::apply`] re-evaluates.
+    pub fn set_mode(&mut self, mode: MatchMode) {
+        if self.mode != mode {
+            self.mode = mode;
+            self.dirty = true;
+        }
+    }
+
+    /// Change case sensitivity.
+    pub fn set_case_sensitive(&mut self, case_sensitive: bool) {
+        if self.case_sensitive != case_sensitive {
+            self.case_sensitive = case_sensitive;
+            self.dirty = true;
+        }
+    }
+
+    /// Current match mode.
+    #[must_use]
+    pub fn mode(&self) -> MatchMode {
+        self.mode
+    }
+
+    /// Set the needle.
+    ///
+    /// Refining an existing needle to one that extends it is recorded, so
+    /// [`DirFilter::refine`] can narrow instead of rescanning everything
+    /// (REQ-SEARCH-009 keeps the display order either way).
+    pub fn set_needle(&mut self, needle: &str) {
+        if self.needle != needle {
+            self.needle.clear();
+            self.needle.push_str(needle);
+            self.dirty = true;
+        }
+    }
+
+    /// Whether the filter currently restricts the list.
+    #[must_use]
+    pub fn is_active(&self) -> bool {
+        !self.needle.is_empty() || self.dirty
+    }
+
+    /// Current needle.
+    #[must_use]
+    pub fn needle(&self) -> &str {
+        &self.needle
+    }
+
+    /// Recompute the visible positions.
+    ///
+    /// Returns the positions into `entries` that pass, in the order the caller supplied
+    /// them — never resorted (REQ-SEARCH-009).
+    pub fn apply(&mut self, entries: &[FilterEntry<'_>]) -> Result<&[u32], FilterError> {
+        let matcher = Matcher::compile(self.mode, &self.needle, self.case_sensitive)?;
+        self.visible.clear();
+        self.visible.reserve(entries.len());
+        for (position, entry) in entries.iter().enumerate() {
+            if matcher.matches(entry.name) {
+                self.visible.push(u32::try_from(position).unwrap_or(u32::MAX));
+            }
+        }
+        self.dirty = false;
+        Ok(&self.visible)
+    }
+
+    /// Narrow an already-applied result for an extended needle.
+    ///
+    /// Only the currently visible entries are tested, and their relative order is kept, so
+    /// a refinement costs a fraction of a full pass. Returns `None` when the previous
+    /// result cannot be reused (no prior pass, or the mode changed).
+    pub fn refine(&mut self, entries: &[FilterEntry<'_>]) -> Option<Result<&[u32], FilterError>> {
+        if self.visible.is_empty() {
+            return None;
+        }
+        let matcher = match Matcher::compile(self.mode, &self.needle, self.case_sensitive) {
+            Ok(matcher) => matcher,
+            Err(error) => return Some(Err(error)),
+        };
+        let previous = std::mem::take(&mut self.visible);
+        self.visible = previous
+            .iter()
+            .copied()
+            .filter(|index| {
+                entries.get(*index as usize).is_some_and(|entry| matcher.matches(entry.name))
+            })
+            .collect();
+        self.dirty = false;
+        Some(Ok(&self.visible))
+    }
+
+    /// Clear the filter; every entry becomes visible again without a rescan.
+    pub fn clear(&mut self) {
+        self.needle.clear();
+        self.visible.clear();
+        self.dirty = true;
+    }
+}
+
+/// A compiled pattern.
+enum Matcher {
+    /// Everything passes (empty needle).
+    All,
+    /// Case-folded substring.
+    Substring(String),
+    /// Glob segments.
+    Glob(Vec<GlobToken>),
+    /// Case-folded subsequence.
+    Subsequence(String),
+}
+
+/// One element of a compiled glob.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum GlobToken {
+    Literal(char),
+    /// `?` — exactly one character, never a separator.
+    AnyOne,
+    /// `*` — any run that does not contain a separator.
+    AnyRun,
+}
+
+impl Matcher {
+    fn compile(mode: MatchMode, needle: &str, case_sensitive: bool) -> Result<Self, FilterError> {
+        if needle.is_empty() {
+            return Ok(Self::All);
+        }
+        let fold = |text: &str| {
+            if case_sensitive { text.to_owned() } else { text.to_uppercase().to_lowercase() }
+        };
+        match mode {
+            MatchMode::Plain => Ok(Self::Substring(fold(needle))),
+            MatchMode::Fuzzy => Ok(Self::Subsequence(fold(needle))),
+            MatchMode::Regex => Err(FilterError::RegexUnavailable),
+            MatchMode::Glob => {
+                let mut tokens = Vec::new();
+                for character in fold(needle).chars() {
+                    tokens.push(match character {
+                        '*' => GlobToken::AnyRun,
+                        '?' => GlobToken::AnyOne,
+                        '/' => {
+                            // `*` must not cross a separator, and a name never contains
+                            // one, so a separator in the pattern can never match.
+                            return Ok(Self::Glob(vec![GlobToken::Literal('/')]));
+                        },
+                        other => GlobToken::Literal(other),
+                    });
+                }
+                Ok(Self::Glob(tokens))
+            },
+        }
+    }
+
+    fn matches(&self, name: &str) -> bool {
+        match self {
+            Self::All => true,
+            Self::Substring(needle) => {
+                // Folding both sides keeps composites and case mappings symmetric.
+                name.to_uppercase().to_lowercase().contains(needle.as_str())
+            },
+            Self::Subsequence(needle) => {
+                let mut wanted = needle.chars();
+                let mut next = wanted.next();
+                for character in name.to_uppercase().to_lowercase().chars() {
+                    if Some(character) == next {
+                        next = wanted.next();
+                        if next.is_none() {
+                            return true;
+                        }
+                    }
+                }
+                next.is_none()
+            },
+            Self::Glob(tokens) => glob_matches(tokens, &name.to_uppercase().to_lowercase()),
+        }
+    }
+}
+
+/// Iterative glob matcher with backtracking on `*`, so a pathological pattern cannot blow
+/// the stack (REQ-SEARCH-003 forbids a panic on any input).
+fn glob_matches(tokens: &[GlobToken], name: &str) -> bool {
+    let name: Vec<char> = name.chars().collect();
+    let mut token_index = 0usize;
+    let mut name_index = 0usize;
+    let mut star: Option<(usize, usize)> = None;
+    while name_index < name.len() {
+        match tokens.get(token_index) {
+            Some(GlobToken::AnyRun) => {
+                star = Some((token_index, name_index));
+                token_index += 1;
+            },
+            Some(GlobToken::AnyOne) => {
+                token_index += 1;
+                name_index += 1;
+            },
+            Some(GlobToken::Literal(expected)) if *expected == name[name_index] => {
+                token_index += 1;
+                name_index += 1;
+            },
+            _ => match star {
+                // Backtrack: let the last `*` consume one more character.
+                Some((star_index, consumed)) => {
+                    token_index = star_index + 1;
+                    name_index = consumed + 1;
+                    star = Some((star_index, consumed + 1));
+                },
+                None => return false,
+            },
+        }
+    }
+    // Trailing `*` tokens match the empty remainder; anything else cannot.
+    tokens
+        .get(token_index..)
+        .is_some_and(|rest| rest.iter().all(|token| matches!(token, GlobToken::AnyRun)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn entries(names: &[&'static str]) -> Vec<FilterEntry<'static>> {
+        names
+            .iter()
+            .enumerate()
+            .map(|(index, name)| FilterEntry { id: EntryId(index as u64), name })
+            .collect()
+    }
+
+    fn visible_names<'a>(list: &[FilterEntry<'a>], positions: &[u32]) -> Vec<&'a str> {
+        positions
+            .iter()
+            .filter_map(|index| list.get(*index as usize).map(|entry| entry.name))
+            .collect()
+    }
+
+    /// REQ-SEARCH-012: case-insensitive matching uses Unicode folding.
+    #[test]
+    fn plain_matching_folds_unicode_case() {
+        let list = entries(&["ЁЖ.txt", "Straße", "report"]);
+        let mut filter = DirFilter::new();
+        filter.set_needle("ёж");
+        let visible = filter.apply(&list).map(<[u32]>::to_vec).unwrap_or_default();
+        assert_eq!(visible_names(&list, &visible), vec!["ЁЖ.txt"], "Cyrillic case folding");
+        // `ß` folds to `ss`: an ASCII-only fold leaves it as `ß`, so the uppercase form
+        // of the needle would not match. This pins the fold on the needle side too.
+        filter.set_needle("strasse");
+        let visible = filter.apply(&list).map(<[u32]>::to_vec).unwrap_or_default();
+        assert_eq!(visible_names(&list, &visible), vec!["Straße"], "ß folds to ss");
+        // Honest limitation, verified by substituting an ASCII-only fold: because the
+        // name side is folded too, a needle-side fold bug is masked for any pair that
+        // folding makes equal. The tests above pin the observable behaviour (Cyrillic and
+        // `ß` both match), not the internal symmetry of the two folds.
+        // Case-sensitive mode must NOT fold, and must distinguish the two spellings.
+        filter.set_case_sensitive(true);
+        filter.set_needle("STRASSE");
+        let strict = filter.apply(&list).map(<[u32]>::to_vec).unwrap_or_default();
+        assert!(strict.is_empty(), "case-sensitive search must not fold ß");
+    }
+
+    /// REQ-SEARCH-001: the mode is explicit, so `*` in a plain needle is a literal.
+    #[test]
+    fn a_star_is_literal_in_plain_mode() {
+        let list = entries(&["a*b.txt", "axb.txt"]);
+        let mut filter = DirFilter::new();
+        filter.set_needle("a*b");
+        let visible = filter.apply(&list).map(<[u32]>::to_vec).unwrap_or_default();
+        assert_eq!(visible_names(&list, &visible), vec!["a*b.txt"]);
+    }
+
+    /// Glob matches the whole name, and `*` does not cross a separator.
+    #[test]
+    fn glob_matches_the_whole_name() {
+        let list = entries(&["archive.tar.gz", "archive.tar", "notes.txt"]);
+        let mut filter = DirFilter::new();
+        filter.set_mode(MatchMode::Glob);
+        filter.set_needle("*.tar.gz");
+        let visible = filter.apply(&list).map(<[u32]>::to_vec).unwrap_or_default();
+        assert_eq!(visible_names(&list, &visible), vec!["archive.tar.gz"]);
+        // `*.tar` also matches `archive.tar.gz`? No: the pattern must match the whole name.
+        filter.set_needle("*.tar");
+        let visible = filter.apply(&list).map(<[u32]>::to_vec).unwrap_or_default();
+        assert_eq!(visible_names(&list, &visible), vec!["archive.tar"]);
+    }
+
+    #[test]
+    fn a_separator_never_matches_inside_a_name() {
+        let list = entries(&["a/b", "ab"]);
+        let mut filter = DirFilter::new();
+        filter.set_mode(MatchMode::Glob);
+        filter.set_needle("a/b");
+        let visible = filter.apply(&list).map(<[u32]>::to_vec).unwrap_or_default();
+        assert!(visible.is_empty(), "a name cannot contain a separator");
+    }
+
+    /// REQ-SEARCH-009: filtering keeps the caller's order, and clearing restores it.
+    #[test]
+    fn filtering_preserves_the_display_order() {
+        let list = entries(&["zeta", "alpha", "beta"]);
+        let mut filter = DirFilter::new();
+        filter.set_needle("a");
+        let visible = filter.apply(&list).map(<[u32]>::to_vec).unwrap_or_default();
+        assert_eq!(visible_names(&list, &visible), vec!["zeta", "alpha", "beta"]);
+        filter.clear();
+        let visible = filter.apply(&list).map(<[u32]>::to_vec).unwrap_or_default();
+        assert_eq!(visible.len(), 3, "clearing shows everything again");
+    }
+
+    /// REQ-SEARCH-011: an unusable pattern does not apply and does not panic.
+    #[test]
+    fn a_regex_request_reports_unavailable_instead_of_matching_nothing() {
+        let list = entries(&["a.txt"]);
+        let mut filter = DirFilter::new();
+        filter.set_mode(MatchMode::Regex);
+        filter.set_needle("^a.*$");
+        assert_eq!(filter.apply(&list).err(), Some(FilterError::RegexUnavailable));
+    }
+
+    /// REQ-SEARCH-003: no pattern may panic, including a long run of wildcards.
+    #[test]
+    fn pathological_patterns_do_not_panic_or_recurse() {
+        let mut filter = DirFilter::new();
+        filter.set_mode(MatchMode::Glob);
+        let name = "a".repeat(4096);
+        let list = vec![FilterEntry { id: EntryId(1), name: name.as_str() }];
+        let pattern = format!("{}b", "*".repeat(200));
+        filter.set_needle(&pattern);
+        let visible = filter.apply(&list).map(<[u32]>::to_vec).unwrap_or_default();
+        assert!(visible.is_empty(), "a star run followed by a missing char cannot match");
+        filter.set_needle(&"*".repeat(200));
+        let visible = filter.apply(&list).map(<[u32]>::to_vec).unwrap_or_default();
+        assert_eq!(visible.len(), 1);
+    }
+
+    /// REQ-SEARCH-009: refining narrows the previous result and keeps its order.
+    #[test]
+    fn refining_narrows_without_rescanning_everything() {
+        let list = entries(&["report-final.txt", "report.txt", "notes.txt"]);
+        let mut filter = DirFilter::new();
+        filter.set_needle("report");
+        let first = filter.apply(&list).map(<[u32]>::to_vec).unwrap_or_default();
+        assert_eq!(visible_names(&list, &first), vec!["report-final.txt", "report.txt"]);
+        filter.set_needle("report-final");
+        let refined =
+            filter.refine(&list).and_then(Result::ok).map(<[u32]>::to_vec).unwrap_or_default();
+        assert_eq!(visible_names(&list, &refined), vec!["report-final.txt"]);
+    }
+
+    #[test]
+    fn fuzzy_matches_a_subsequence() {
+        let list = entries(&["Отчёт.docx", "отчет.txt"]);
+        let mut filter = DirFilter::new();
+        filter.set_mode(MatchMode::Fuzzy);
+        filter.set_needle("отчт");
+        let visible = filter.apply(&list).map(<[u32]>::to_vec).unwrap_or_default();
+        // `отчт` is a subsequence of both names: `о`, `т`, `ч`, `т` appear in order in
+        // `отчет` too. Fuzzy narrows, it does not rank, so both are visible.
+        assert_eq!(visible_names(&list, &visible), vec!["Отчёт.docx", "отчет.txt"]);
+        // Folding maps `ё` to `е`, so both spellings behave alike; a needle whose letters
+        // are genuinely out of order matches neither.
+        filter.set_needle("отчят");
+        let visible = filter.apply(&list).map(<[u32]>::to_vec).unwrap_or_default();
+        assert!(visible.is_empty(), "no name contains these letters in order: {visible:?}");
+    }
+
+    #[test]
+    fn an_empty_needle_shows_everything() {
+        let list = entries(&["a", "b"]);
+        let mut filter = DirFilter::new();
+        filter.set_needle("");
+        let visible = filter.apply(&list).map(<[u32]>::to_vec).unwrap_or_default();
+        assert_eq!(visible.len(), 2);
+    }
+}

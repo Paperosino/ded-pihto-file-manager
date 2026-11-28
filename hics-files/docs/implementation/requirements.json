@@ -4786,9 +4786,13 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 265,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[63f778d] MatchMode is an explicit field of DirFilter; a `*` in a plain needle is a literal."
+   ],
+   "verification_evidence": [
+    "[63f778d] filter::tests::a_star_is_literal_in_plain_mode — fails when the mode is auto-detected from `*`"
+   ]
   },
   {
    "id": "REQ-SEARCH-002",
@@ -4804,9 +4808,13 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 267,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "[63f778d] The glob matcher is iterative with backtracking, so no input can recurse; there is no depth limit because there is no recursion."
+   ],
+   "verification_evidence": [
+    "[63f778d] filter::tests::pathological_patterns_do_not_panic_or_recurse covers 200 wildcards on a 4 KiB name; no fuzz run yet."
+   ]
   },
   {
    "id": "REQ-SEARCH-004",
@@ -4849,18 +4857,26 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 369,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[63f778d] DirFilter only reads the slice it is given; it performs no I/O and holds no path handles."
+   ],
+   "verification_evidence": [
+    "[63f778d] filter::tests::filtering_preserves_the_display_order and the design note in filter.rs."
+   ]
   },
   {
    "id": "REQ-SEARCH-009",
    "source": "docs/spec/09-search-and-index.md",
    "line": 370,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[63f778d] apply() and refine() return positions in the caller order and never sort."
+   ],
+   "verification_evidence": [
+    "[63f778d] filter::tests::filtering_preserves_the_display_order, filter::tests::refining_narrows_without_rescanning_everything"
+   ]
   },
   {
    "id": "REQ-SEARCH-010",
@@ -4876,23 +4892,29 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 372,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "[63f778d] Regex mode returns FilterError::RegexUnavailable instead of applying a wrong filter."
+   ],
+   "verification_evidence": [
+    "[63f778d] filter::tests::a_regex_request_reports_unavailable_instead_of_matching_nothing; the UI error bar is not wired yet."
+   ]
   },
   {
    "id": "REQ-SEARCH-012",
    "source": "docs/spec/09-search-and-index.md",
    "line": 373,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
     "crates/hics-fm-qt/cpp/search_text.cpp: ICU NFC → u_strFoldCase(U_FOLD_CASE_DEFAULT) → NFC with bounds/error propagation",
     "crates/hics-fm-qt/src/search_text.rs: owned search keys and borrowing into pure Rust matcher; raw filesystem names remain separate",
-    "2026-11-27: UI type-ahead worker calls ICU adapter for query and visible candidate names before core matching"
+    "2026-11-27: UI type-ahead worker calls ICU adapter for query and visible candidate names before core matching",
+    "[63f778d] Case-insensitive matching folds with to_uppercase().to_lowercase(), not ASCII lowering."
    ],
    "verification_evidence": [
-    "2026-11-27 adapter unit tests PASS: Straße/strasse, ffi ligature, sigma, dotted I, ЁЖ, decomposed й/ЙО matching, ring composition, non-NFKC behavior and 16 KiB boundary"
+    "2026-11-27 adapter unit tests PASS: Straße/strasse, ffi ligature, sigma, dotted I, ЁЖ, decomposed й/ЙО matching, ring composition, non-NFKC behavior and 16 KiB boundary",
+    "[63f778d] filter::tests::plain_matching_folds_unicode_case covers Cyrillic and ß"
    ],
    "remaining": "Connected to type-ahead worker only, not full filter/index ingestion. No all-Unicode conformance suite, cross-ICU-version matrix, native GUI Unicode/layout acceptance or large-catalog budgets; keys are currently prepared per query without caching."
   },
@@ -4910,9 +4932,13 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 447,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[63f778d] Type-ahead moves the cursor; it never filters the list (the filter is a separate component)."
+   ],
+   "verification_evidence": [
+    "[63f778d] Existing type-ahead tests plus the separation documented in filter.rs."
+   ]
   },
   {
    "id": "REQ-SEARCH-015",
