@@ -47,7 +47,7 @@ pub use mime::{
 };
 pub use mime_icon::{symbol_for, symbol_for_mime};
 pub use query::{
-    DEFAULT_LIMIT, Field, ParseError, ParseErrorCode, Query, TextTerm, parse as parse_query,
+    DEFAULT_LIMIT, Field, ParseError, ParseErrorCode, Query, Span, TextTerm, parse as parse_query,
 };
 pub use size_format::{DiskUsage, SizeFormat, SizeUnit};
 pub use thumbnails::{

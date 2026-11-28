@@ -1803,6 +1803,34 @@ Last observed location: %2
             <translation>Unicode filter text could not be normalized.</translation>
         </message>
         <message>
+            <source>A quoted search term is not closed.</source>
+            <translation>A quoted search term is not closed.</translation>
+        </message>
+        <message>
+            <source>A bracket is not closed.</source>
+            <translation>A bracket is not closed.</translation>
+        </message>
+        <message>
+            <source>A value is required after the colon.</source>
+            <translation>A value is required after the colon.</translation>
+        </message>
+        <message>
+            <source>A size needs a number with a known unit, such as 10M.</source>
+            <translation>A size needs a number with a known unit, such as 10M.</translation>
+        </message>
+        <message>
+            <source>A date needs the form YYYY-MM-DD or YYYY-MM-DDTHH:MM.</source>
+            <translation>A date needs the form YYYY-MM-DD or YYYY-MM-DDTHH:MM.</translation>
+        </message>
+        <message>
+            <source>The lower bound of a range is above the upper bound.</source>
+            <translation>The lower bound of a range is above the upper bound.</translation>
+        </message>
+        <message>
+            <source>The search has too many nested brackets.</source>
+            <translation>The search has too many nested brackets.</translation>
+        </message>
+        <message>
             <source>Invalid byte name. Use \xHH, \n, \r, \t, \u{HEX} or \\. A name cannot contain / or NUL.</source>
             <translation>Invalid byte name. Use \xHH, \n, \r, \t, \u{HEX} or \\. A name cannot contain / or NUL.</translation>
         </message>

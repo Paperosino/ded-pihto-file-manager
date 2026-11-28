@@ -1365,7 +1365,63 @@ void SmokeProbe::check() {
                 std::fprintf(stderr, "filter probe: clearing after a size bound failed\n");
                 QCoreApplication::exit(548); return;
             }
+            // A query that does not parse must reach the interface with the range it
+            // rejected (REQ-SEARCH-002): the model publishes byte-accurate UTF-16 offsets,
+            // the bar draws them, and an error with no range points at nothing.
+            // The bar is looked up the way the Ctrl+K probe does: by its object name.
+            auto* filterBar = root->findChild<QObject*>("filterBar");
+            auto* needleItem = filterBar ? filterBar->findChild<QObject*>("filterNeedle") : nullptr;
+            auto* wash = filterBar ? filterBar->findChild<QObject*>("filterErrorRange") : nullptr;
+            if (!needleItem || !wash) {
+                std::fprintf(stderr, "filter probe: the bar has no needle or no error range\n");
+                QCoreApplication::exit(900); return;
+            }
+            const QString badQuery = QStringLiteral("size:>10QQ");
+            needleItem->setProperty("text", badQuery);
+            QMetaObject::invokeMethod(filterBar, "applyNow");
+            const QString spanError = folder->property("filterError").toString();
+            const int spanStart = folder->property("filterErrorStart").toInt();
+            const int spanLength = folder->property("filterErrorLength").toInt();
+            std::fprintf(stderr, "filter: query error=%s start=%d length=%d\n",
+                qPrintable(spanError), spanStart, spanLength);
+            if (spanError.isEmpty() || badQuery.mid(spanStart, spanLength) != QStringLiteral(">10QQ")) {
+                std::fprintf(stderr, "filter probe: the parse error did not carry its range\n");
+                QCoreApplication::exit(901); return;
+            }
+            std::fprintf(stderr, "filter: range marked x=%f width=%f\n",
+                wash->property("x").toDouble(), wash->property("width").toDouble());
+            // Visibility, not transparent geometry: the bar may be closed at this point in
+            // the headless run, and a hidden bar showing nothing is not a failure of the
+            // range — a range that resolved to zero width would be.
+            if (wash->property("width").toDouble() <= 0.0 || wash->property("height").toDouble() <= 0.0) {
+                std::fprintf(stderr, "filter probe: the rejected range is not marked in the bar\n");
+                QCoreApplication::exit(902); return;
+            }
+            // The same needle with non-ASCII text before the operator: the offsets are
+            // UTF-16 units of the string, so the marked slice must still be the operator.
+            const QString wideQuery = QStringLiteral("name:отчёт size:>10QQ");
+            needleItem->setProperty("text", wideQuery);
+            QMetaObject::invokeMethod(filterBar, "applyNow");
+            const QString wideSlice = wideQuery.mid(
+                folder->property("filterErrorStart").toInt(),
+                folder->property("filterErrorLength").toInt());
+            std::fprintf(stderr, "filter: wide needle marked \"%s\"\n", qPrintable(wideSlice));
+            if (wideSlice != QStringLiteral(">10QQ")) {
+                std::fprintf(stderr, "filter probe: the range shifted on a non-ASCII needle\n");
+                QCoreApplication::exit(903); return;
+            }
+            // A failure about the whole pattern, not a range inside it, marks nothing.
+            QMetaObject::invokeMethod(folder, "setFilter",
+                Q_ARG(QString, QStringLiteral(".*")), Q_ARG(int, 2), Q_ARG(bool, false));
+            if (folder->property("filterError").toString().isEmpty()
+                || folder->property("filterErrorStart").toInt() != -1) {
+                std::fprintf(stderr, "filter probe: a range-less failure reported a range\n");
+                QCoreApplication::exit(904); return;
+            }
+            needleItem->setProperty("text", QString());
+            QMetaObject::invokeMethod(folder, "clearFilter");
             std::fprintf(stderr, "PASS: directory filter narrows, refuses wildcards and restores\n");
+            std::fprintf(stderr, "PASS: a parse error reaches the bar with its byte range\n");
             m_filterStage = 4;
             // Fall through so the run still captures a frame and reports its PASS lines.
         }

@@ -1815,6 +1815,34 @@ Last observed location: %2
             <translation>Не удалось нормализовать текст фильтра Unicode.</translation>
         </message>
         <message>
+            <source>A quoted search term is not closed.</source>
+            <translation>Термин в кавычках не закрыт.</translation>
+        </message>
+        <message>
+            <source>A bracket is not closed.</source>
+            <translation>Скобка не закрыта.</translation>
+        </message>
+        <message>
+            <source>A value is required after the colon.</source>
+            <translation>После двоеточия нужно значение.</translation>
+        </message>
+        <message>
+            <source>A size needs a number with a known unit, such as 10M.</source>
+            <translation>Для размера нужно число с известной единицей, например 10M.</translation>
+        </message>
+        <message>
+            <source>A date needs the form YYYY-MM-DD or YYYY-MM-DDTHH:MM.</source>
+            <translation>Дата задаётся в виде YYYY-MM-DD или YYYY-MM-DDTHH:MM.</translation>
+        </message>
+        <message>
+            <source>The lower bound of a range is above the upper bound.</source>
+            <translation>Нижняя граница диапазона больше верхней.</translation>
+        </message>
+        <message>
+            <source>The search has too many nested brackets.</source>
+            <translation>Слишком много вложенных скобок в запросе.</translation>
+        </message>
+        <message>
             <source>Invalid byte name. Use \xHH, \n, \r, \t, \u{HEX} or \\. A name cannot contain / or NUL.</source>
             <translation>Некорректное байтовое имя. Используйте \xHH, \n, \r, \t, \u{HEX} или \\. Имя не может содержать / и NUL.</translation>
         </message>
