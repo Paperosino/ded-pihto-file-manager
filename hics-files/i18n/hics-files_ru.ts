@@ -1017,8 +1017,16 @@
             <translation>Корзина</translation>
         </message>
         <message numerus="yes">
-            <source>Items: %n</source>
+            <source>Items: %n · %1</source>
             <extracomment>%n is the number of objects in the trash; use the plural form the language needs.</extracomment>
+            <translation>
+                <numerusform>Объект: %n · %1</numerusform>
+                <numerusform>Объектов: %n · %1</numerusform>
+                <numerusform>Объектов: %n · %1</numerusform>
+            </translation>
+        </message>
+        <message numerus="yes">
+            <source>Items: %n</source>
             <translation>
                 <numerusform>Объект: %n</numerusform>
                 <numerusform>Объектов: %n</numerusform>

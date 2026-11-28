@@ -6,7 +6,7 @@
 //! to pick an alternative name (REQ-OPS-065).
 use cxx_qt::Threading;
 use cxx_qt_lib::QString;
-use hics_fm_backend_local::trash;
+use hics_fm_backend_local::{trash, trash_sizes};
 use std::pin::Pin;
 use std::{
     os::unix::ffi::OsStrExt,
@@ -33,6 +33,10 @@ mod qobject {
         /// True while at least one entry exists; the empty-trash action stays visible but
         /// must be confirmed by the caller.
         #[qproperty(i32, count)]
+        /// Total disk space used by everything in the visible trash, in bytes; 0 when the
+        /// trash is empty or its size could not be determined (`hics-fm-backend-local`'s
+        /// `directorysizes` cache keeps this cheap).
+        #[qproperty(QString, total_size)]
         type TrashModel = super::TrashModelRust;
         /// Re-read the trash.
         #[qinvokable]
@@ -64,6 +68,7 @@ pub struct TrashModelRust {
     error: QString,
     busy: bool,
     count: i32,
+    total_size: QString,
 }
 
 /// One trash entry serialised for QML.
@@ -76,6 +81,15 @@ fn entry_json(entry: &trash::TrashEntry) -> serde_json::Value {
         "conflict": entry.original.exists(),
         "date": entry.deletion_date,
     })
+}
+
+/// Total disk space used by every visible trash, from the size cache.
+fn trash_total_size() -> String {
+    let mut total = 0_u64;
+    for location in trash::discover_all() {
+        total = total.saturating_add(trash_sizes::total_size(&location));
+    }
+    total.to_string()
 }
 
 /// Read every trash the user can see: the home trash and the per-mount ones.
@@ -175,12 +189,16 @@ impl qobject::TrashModel {
                 .await
                 .map_err(|error| error.to_string())
                 .and_then(|result| result);
+            // Uses the `directorysizes` cache, so this does not walk every tree on each
+            // refresh (Trash Specification §7).
+            let total = tokio::task::spawn_blocking(trash_total_size).await.unwrap_or_default();
             let _ =
                 qt.queue(move |mut model: Pin<&mut qobject::TrashModel>| {
                     match (outcome, snapshot) {
                         (Ok(()), Ok((entries, problems))) => {
                             model.as_mut().set_entries(QString::from(&entries.to_string()));
                             model.as_mut().set_problems(QString::from(&problems.to_string()));
+                            model.as_mut().set_total_size(QString::from(&total));
                             model.as_mut().set_count(
                                 entries.as_array().map_or(0, |rows| {
                                     i32::try_from(rows.len()).unwrap_or(i32::MAX)

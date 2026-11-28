@@ -77,11 +77,11 @@ pub struct TrashedObject {
     pub info: PathBuf,
 }
 
-fn invalid(message: impl Into<String>) -> VfsError {
+pub(crate) fn invalid(message: impl Into<String>) -> VfsError {
     VfsError::InvalidInput(message.into())
 }
 
-fn io_error(error: io::Error, path: &Path) -> VfsError {
+pub(crate) fn io_error(error: io::Error, path: &Path) -> VfsError {
     // The URI is only context for the message; a path the URI type rejects (for
     // example a one-line limit) must not hide the original io error.
     match Uri::from_absolute_bytes(path.as_os_str().as_bytes()) {
@@ -747,7 +747,7 @@ fn unescape_mount_path(field: &[u8]) -> Vec<u8> {
     out
 }
 
-fn percent_encode(path: &Path) -> String {
+pub(crate) fn percent_encode(path: &Path) -> String {
     let mut out = String::with_capacity(path.as_os_str().len());
     for &byte in path.as_os_str().as_bytes() {
         match byte {
@@ -766,7 +766,7 @@ fn percent_encode(path: &Path) -> String {
 /// sequence of bytes produced by the file system, with characters escaped as in URLs (as
 /// defined by RFC 2396, section 2).” Decoding therefore yields bytes, not a `String`: a
 /// name that is not valid UTF-8 survives the round trip.
-fn percent_decode(value: &str) -> Result<Vec<u8>, VfsError> {
+pub(crate) fn percent_decode(value: &str) -> Result<Vec<u8>, VfsError> {
     let bytes = value.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
     let mut index = 0;
@@ -1199,6 +1199,10 @@ pub fn trash(original: &Path) -> Result<TrashedObject, VfsError> {
     // The object has moved. A failed directory sync costs only the durability of this last
     // step, and reporting failure here would claim the object is still in place.
     let _ = sync_directory(&files_dir);
+    // Refresh the size cache so a directory entry can be shown with its size without
+    // walking the tree later (Trash Specification §7). A failure here costs only cache
+    // accuracy, never the trashing itself, so it is not reported as an error.
+    let _ = crate::trash_sizes::refresh(&location);
     Ok(TrashedObject { original, trashed: target, info: info_path })
 }
 

@@ -1013,8 +1013,14 @@
             <translation>Trash</translation>
         </message>
         <message numerus="yes">
-            <source>Items: %n</source>
+            <source>Items: %n · %1</source>
             <extracomment>%n is the number of objects in the trash; use the plural form the language needs.</extracomment>
+            <translation>
+                <numerusform>Items: %n · %1</numerusform>
+            </translation>
+        </message>
+        <message numerus="yes">
+            <source>Items: %n</source>
             <translation>
                 <numerusform>Items: %n</numerusform>
             </translation>

@@ -18,6 +18,7 @@ mod rename;
 mod space;
 mod symlink_copy;
 pub mod trash;
+pub mod trash_sizes;
 mod watch;
 mod xattr_fd;
 pub use prepare::{PreparedFile, PreparedOpen};
