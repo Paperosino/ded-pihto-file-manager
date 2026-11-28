@@ -60,6 +60,7 @@ private:
     bool m_rtlChecked = false;
     bool m_truncateChecked = false;
     int m_filterStage = 0;
+    bool m_quickViewChecked = false;
     int m_filterBaseline = 0;
     int m_languageRetries = 0;
     int m_moveRetries = 0;

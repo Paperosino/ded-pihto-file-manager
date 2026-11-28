@@ -900,6 +900,21 @@
         </message>
     </context>
     <context>
+        <name>QuickView</name>
+        <message>
+            <source>A folder. Open it to see what is inside.</source>
+            <translation>A folder. Open it to see what is inside.</translation>
+        </message>
+        <message>
+            <source>No preview is available for this type. Open the file to view it.</source>
+            <translation>No preview is available for this type. Open the file to view it.</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Close</translation>
+        </message>
+    </context>
+    <context>
         <name>RecoveryDialog</name>
         <message>
             <source>Some extended attributes were not preserved: the filesystem does not support them.</source>

@@ -146,6 +146,11 @@ FocusScope {
     }
     onActiveFocusChanged: if (!activeFocus) clearTypeAhead()
     property int currentIndex: -1
+    /// The row the keyboard cursor is on. REQ-SEL-022: a cursor exists whenever there are
+    /// rows, even with nothing selected, so a key pressed before any navigation still has
+    /// a target.
+    readonly property int cursorRow: currentIndex >= 0 ? currentIndex
+        : (directoryModel.count > 0 ? 0 : -1)
     readonly property Item currentItem: loader.item ? loader.item.currentItem : null
     readonly property int columns: icons ? Math.max(1, Math.floor(width / (iconSize + 80))) : 1
     readonly property real cellWidth: Math.floor(width / columns)
@@ -157,6 +162,8 @@ FocusScope {
     signal activationRequested(int row)
     /// Shift+Delete: permanent removal, always confirmed by the window.
     signal permanentDeleteRequested()
+    /// Space: preview the entry without launching anything (REQ-SEL-015).
+    signal quickViewRequested(int row)
     signal contextOpenRequested(int row, bool ask)
     signal propertiesRequested(int row)
     function activate(row) { activationRequested(row) }
@@ -443,7 +450,14 @@ FocusScope {
             else directoryModel.selectAll()
             break
         case Qt.Key_Space:
-            if (!(event.modifiers & (Qt.ControlModifier | Qt.ShiftModifier))) return
+            if (!(event.modifiers & (Qt.ControlModifier | Qt.ShiftModifier))) {
+                // Plain Space previews the entry and must never launch it (REQ-SEL-015).
+                // IME must win while a composition is active (REQ-SEL-018).
+                if (event.isAutoRepeat || typeInput.inputMethodComposing) return
+                if (cursorRow < 0) return
+                root.quickViewRequested(cursorRow)
+                break
+            }
             if (event.isAutoRepeat) { event.accepted = true; return }
             clearTypeAhead()
             if ((event.modifiers & Qt.ControlModifier) && (event.modifiers & Qt.ShiftModifier)) directoryModel.clearSelection()

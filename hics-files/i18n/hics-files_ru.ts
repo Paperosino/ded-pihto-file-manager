@@ -904,6 +904,21 @@
         </message>
     </context>
     <context>
+        <name>QuickView</name>
+        <message>
+            <source>A folder. Open it to see what is inside.</source>
+            <translation>Папка. Откройте её, чтобы увидеть содержимое.</translation>
+        </message>
+        <message>
+            <source>No preview is available for this type. Open the file to view it.</source>
+            <translation>Предпросмотр для этого типа недоступен. Откройте файл, чтобы посмотреть его.</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Закрыть</translation>
+        </message>
+    </context>
+    <context>
         <name>RecoveryDialog</name>
         <message>
             <source>Some extended attributes were not preserved: the filesystem does not support them.</source>

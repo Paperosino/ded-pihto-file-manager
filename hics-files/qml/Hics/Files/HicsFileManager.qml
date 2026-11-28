@@ -47,6 +47,10 @@ ApplicationWindow {
     }
     PropertiesDialog { id: properties; returnFocusItem: view }
     TrashModel { id: trashModel; objectName: "trashModel" }
+    QuickView {
+        id: quickView
+        returnFocusItem: view
+    }
     FilterBar {
         id: filterBar
         anchors.top: parent.top
@@ -387,9 +391,13 @@ ApplicationWindow {
             Layout.fillWidth: true
             Layout.fillHeight: true
             directoryModel: folder
-            externalModalOpen: properties.visible || riskDialog.visible || recoveryDialog.visible || copyDialog.visible || copyReport.visible || permanentDelete.visible || trashPanel.visible || moveDialog.visible
+            externalModalOpen: properties.visible || riskDialog.visible || recoveryDialog.visible || copyDialog.visible || copyReport.visible || permanentDelete.visible || trashPanel.visible || moveDialog.visible || quickView.visible
             onCopyToRequested: window.showCopyDialog()
             onMoveToRequested: window.showMoveDialog()
+            onQuickViewRequested: row => {
+                const uri = folder.rowUri(row)
+                if (uri.length && !folder.busy) quickView.showFor(folder.rowName(row), uri, folder.isDirectoryRow(row))
+            }
             onPermanentDeleteRequested: window.showPermanentDelete()
             onActivationRequested: row => window.activateRow(row, false)
             onContextOpenRequested: (row, ask) => window.activateRow(row, ask)

@@ -317,3 +317,80 @@ mod interaction_tests {
         assert_eq!(picked, vec![1, 3], "only the surviving identities remain");
     }
 }
+
+#[cfg(test)]
+mod anchor_tests {
+    use super::*;
+
+    fn ids(values: &[u64]) -> Vec<EntryId> {
+        values.iter().map(|value| EntryId(*value)).collect()
+    }
+
+    /// REQ-SEL-019: a Ctrl-click must not move the anchor, so a following Shift-click
+    /// still ranges from the original point.
+    #[test]
+    fn toggling_never_moves_the_anchor() {
+        let mut selection = Selection::default();
+        selection.replace(EntryId(2));
+        let anchor_before = selection.anchor();
+        selection.toggle(EntryId(5));
+        assert_eq!(selection.anchor(), anchor_before, "Ctrl-click keeps the anchor");
+        // The range that follows still starts at the original anchor.
+        selection.select_range(EntryId(4), &ids(&[1, 2, 3, 4, 5]));
+        let mut picked: Vec<u64> = selection.ids().map(|id| id.0).collect();
+        picked.sort_unstable();
+        assert_eq!(picked, vec![2, 3, 4], "the range starts at the anchor, not the toggle");
+    }
+
+    /// REQ-SEL-023: a range is computed over the display order, which the caller passes as
+    /// `order`; a list whose display order differs from its identity order proves it.
+    #[test]
+    fn a_range_uses_the_display_index_not_the_stored_order() {
+        let mut selection = Selection::default();
+        // Display order is 10, 40, 20, 30: ranging from 10 to 20 must take 10, 40 and 20.
+        // An identity-ordered span from 10 to 20 would take 10, 20 — a different set, so
+        // this distinguishes the two rules rather than merely accepting both.
+        let display = ids(&[10, 40, 20, 30]);
+        selection.replace(EntryId(10));
+        selection.select_range(EntryId(20), &display);
+        let mut picked: Vec<u64> = selection.ids().map(|id| id.0).collect();
+        picked.sort_unstable();
+        assert_eq!(picked, vec![10, 20, 40], "the span follows display positions");
+    }
+
+    /// REQ-SEL-024: "select all" covers exactly the visible set, and the caller can tell
+    /// how many of the total that is.
+    #[test]
+    fn select_all_covers_only_the_visible_set() {
+        let mut selection = Selection::default();
+        let visible = ids(&[1, 2, 3]);
+        selection.select_all(&visible);
+        assert_eq!(selection.ids().count(), 3);
+        // A filtered view selects only what the filter left visible.
+        let filtered = ids(&[2]);
+        selection.select_all(&filtered);
+        let picked: Vec<u64> = selection.ids().map(|id| id.0).collect();
+        assert_eq!(picked, vec![2], "select all must not resurrect filtered-out rows");
+    }
+
+    /// REQ-SEL-022: the cursor exists even with nothing selected.
+    #[test]
+    fn the_lead_can_exist_without_a_selection() {
+        let mut selection = Selection::default();
+        selection.replace(EntryId(1));
+        selection.toggle(EntryId(1));
+        assert_eq!(selection.ids().count(), 0, "nothing is selected");
+        assert_eq!(selection.lead(), Some(EntryId(1)), "the cursor survives");
+    }
+
+    /// Invert selects the complement of the visible set only.
+    #[test]
+    fn inverting_stays_inside_the_visible_set() {
+        let mut selection = Selection::default();
+        selection.replace(EntryId(99));
+        selection.invert(&ids(&[1, 2, 3]));
+        let mut picked: Vec<u64> = selection.ids().map(|id| id.0).collect();
+        picked.sort_unstable();
+        assert_eq!(picked, vec![1, 2, 3], "a stale identity is not part of the result");
+    }
+}

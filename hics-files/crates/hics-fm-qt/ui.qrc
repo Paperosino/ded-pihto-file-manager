@@ -23,6 +23,7 @@
 <file alias="TrashPanel.qml">../../qml/Hics/Files/TrashPanel.qml</file>
 <file alias="MoveDialog.qml">../../qml/Hics/Files/MoveDialog.qml</file>
 <file alias="FilterBar.qml">../../qml/Hics/Files/FilterBar.qml</file>
+<file alias="QuickView.qml">../../qml/Hics/Files/QuickView.qml</file>
 <file alias="BlobMembraneFixture.qml">../../qml/Hics/Files/BlobMembraneFixture.qml</file>
 <file alias="blob/dpfm_blob.vert.qsb">dpfm_blob.vert.qsb</file>
 <file alias="blob/dpfm_blob.frag.qsb">dpfm_blob.frag.qsb</file>

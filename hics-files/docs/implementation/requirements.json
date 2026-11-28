@@ -7740,9 +7740,13 @@
    "source": "docs/spec/13-interaction.md",
    "line": 210,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[adb17d7] QuickView.qml previews an entry; plain Space opens it and never launches the file."
+   ],
+   "verification_evidence": [
+    "[adb17d7] HICS_FM_SMOKE_QUICKVIEW: a real Space keypress opens the panel and no activation request appears."
+   ]
   },
   {
    "id": "REQ-SEL-016",
@@ -7781,9 +7785,13 @@
    "source": "docs/spec/13-interaction.md",
    "line": 344,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[adb17d7] toggle() deliberately leaves the anchor untouched."
+   ],
+   "verification_evidence": [
+    "[adb17d7] selection::anchor_tests::toggling_never_moves_the_anchor — fails when toggle sets the anchor"
+   ]
   },
   {
    "id": "REQ-SEL-020",
@@ -7808,12 +7816,14 @@
    "source": "docs/spec/13-interaction.md",
    "line": 347,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "2026-11-27: Ctrl+Space keyboard toggle/anchor bootstrap, Shift+Space range, Ctrl+Shift+Space clear, Ctrl+Shift+A visible-only inversion and mouse menu parity; default status N из M"
+    "2026-11-27: Ctrl+Space keyboard toggle/anchor bootstrap, Shift+Space range, Ctrl+Shift+Space clear, Ctrl+Shift+A visible-only inversion and mouse menu parity; default status N из M",
+    "[adb17d7] FileView.cursorRow falls back to the first row whenever rows exist, so a cursor always exists."
    ],
    "verification_evidence": [
-    "2026-11-27 both combined GUI smoke PASS: Ctrl-space autorepeat suppression, toggle last selected off, Ctrl-arrow cursor-only, Shift-space anchored range, empty-selection Shift-arrow, inversion/menu action, synthetic IME preedit Ctrl-space isolation and reentrant dataChanged selection count consistency"
+    "2026-11-27 both combined GUI smoke PASS: Ctrl-space autorepeat suppression, toggle last selected off, Ctrl-arrow cursor-only, Shift-space anchored range, empty-selection Shift-arrow, inversion/menu action, synthetic IME preedit Ctrl-space isolation and reentrant dataChanged selection count consistency",
+    "[adb17d7] Found by the quick-view probe: currentIndex was -1 before any navigation, which made Space do nothing."
    ],
    "remaining": "Current shared List/Grid model only. Full preview on plain Space, all other view modes/panes, native IME/global shortcut interactions, Orca and large-selection latency/memory budgets remain incomplete/unverified. Dedicated physical mouse menu, arbitrary filter and grid Ctrl-space acceptance are not established by the current list-fixture probe."
   },
@@ -7822,12 +7832,14 @@
    "source": "docs/spec/13-interaction.md",
    "line": 348,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "2026-11-27: Ctrl+Space keyboard toggle/anchor bootstrap, Shift+Space range, Ctrl+Shift+Space clear, Ctrl+Shift+A visible-only inversion and mouse menu parity; default status N из M"
+    "2026-11-27: Ctrl+Space keyboard toggle/anchor bootstrap, Shift+Space range, Ctrl+Shift+Space clear, Ctrl+Shift+A visible-only inversion and mouse menu parity; default status N из M",
+    "[adb17d7] select_range indexes the projected display order passed by the caller."
    ],
    "verification_evidence": [
-    "2026-11-27 both combined GUI smoke PASS: Ctrl-space autorepeat suppression, toggle last selected off, Ctrl-arrow cursor-only, Shift-space anchored range, empty-selection Shift-arrow, inversion/menu action, synthetic IME preedit Ctrl-space isolation and reentrant dataChanged selection count consistency"
+    "2026-11-27 both combined GUI smoke PASS: Ctrl-space autorepeat suppression, toggle last selected off, Ctrl-arrow cursor-only, Shift-space anchored range, empty-selection Shift-arrow, inversion/menu action, synthetic IME preedit Ctrl-space isolation and reentrant dataChanged selection count consistency",
+    "[adb17d7] selection::anchor_tests::a_range_uses_the_display_index_not_the_stored_order — fails when the order is sorted by identity"
    ],
    "remaining": "Current shared List/Grid model only. Full preview on plain Space, all other view modes/panes, native IME/global shortcut interactions, Orca and large-selection latency/memory budgets remain incomplete/unverified. Dedicated physical mouse menu, arbitrary filter and grid Ctrl-space acceptance are not established by the current list-fixture probe."
   },
@@ -7836,12 +7848,14 @@
    "source": "docs/spec/13-interaction.md",
    "line": 366,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "2026-11-27: Ctrl+Space keyboard toggle/anchor bootstrap, Shift+Space range, Ctrl+Shift+Space clear, Ctrl+Shift+A visible-only inversion and mouse menu parity; default status N из M"
+    "2026-11-27: Ctrl+Space keyboard toggle/anchor bootstrap, Shift+Space range, Ctrl+Shift+Space clear, Ctrl+Shift+A visible-only inversion and mouse menu parity; default status N из M",
+    "[adb17d7] select_all covers exactly the visible set given by the caller."
    ],
    "verification_evidence": [
-    "2026-11-27 both combined GUI smoke PASS: Ctrl-space autorepeat suppression, toggle last selected off, Ctrl-arrow cursor-only, Shift-space anchored range, empty-selection Shift-arrow, inversion/menu action, synthetic IME preedit Ctrl-space isolation and reentrant dataChanged selection count consistency"
+    "2026-11-27 both combined GUI smoke PASS: Ctrl-space autorepeat suppression, toggle last selected off, Ctrl-arrow cursor-only, Shift-space anchored range, empty-selection Shift-arrow, inversion/menu action, synthetic IME preedit Ctrl-space isolation and reentrant dataChanged selection count consistency",
+    "[adb17d7] selection::anchor_tests::select_all_covers_only_the_visible_set"
    ],
    "remaining": "Current shared List/Grid model only. Full preview on plain Space, all other view modes/panes, native IME/global shortcut interactions, Orca and large-selection latency/memory budgets remain incomplete/unverified. Dedicated physical mouse menu, arbitrary filter and grid Ctrl-space acceptance are not established by the current list-fixture probe."
   },

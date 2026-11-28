@@ -1294,6 +1294,39 @@ void SmokeProbe::check() {
         }
     }
 
+    // Quick view proof (REQ-SEL-015): Space previews the entry and must not launch it.
+    if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_QUICKVIEW") && !m_quickViewChecked) {
+        auto* folder = root->findChild<QObject*>("folderModel");
+        auto* view = root->findChild<QQuickItem*>("folderView");
+        auto* quick = root->findChild<QObject*>("quickView");
+        auto* window = qobject_cast<QQuickWindow*>(root);
+        if (!folder || !view || !quick || !window) { QCoreApplication::exit(550); return; }
+        if (folder->property("busy").toBool() || folder->property("count").toInt() < 1) return;
+        QMetaObject::invokeMethod(folder, "selectRow", Q_ARG(int, 1), Q_ARG(int, 0));
+        view->forceActiveFocus();
+        std::fprintf(stderr, "quick view: viewFocus=%d currentIndex=%d\n",
+            static_cast<int>(view->hasActiveFocus()), folder->property("currentIndex").toInt());
+        // Keys go to the window, which forwards them to the focused item.
+        QKeyEvent press(QEvent::KeyPress, Qt::Key_Space, Qt::NoModifier);
+        QCoreApplication::sendEvent(window, &press);
+        QKeyEvent release(QEvent::KeyRelease, Qt::Key_Space, Qt::NoModifier);
+        QCoreApplication::sendEvent(window, &release);
+        if (!quick->property("visible").toBool()) {
+            std::fprintf(stderr, "quick view probe: Space did not open the preview\n");
+            QCoreApplication::exit(551); return;
+        }
+        const auto body = quick->property("bodyText").toString();
+        std::fprintf(stderr, "quick view: opened, body=%s\n", qPrintable(body));
+        // The preview must never launch the file: no activation request is pending.
+        if (root->property("lastActivationUri").toString().length() > 0) {
+            std::fprintf(stderr, "quick view probe: Space launched the file\n");
+            QCoreApplication::exit(552); return;
+        }
+        QMetaObject::invokeMethod(quick, "close");
+        std::fprintf(stderr, "PASS: Space opens the quick view without launching\n");
+        m_quickViewChecked = true;
+    }
+
     // RTL proof (REQ-I18N-024/026/027): the layout mirrors, and the path field keeps its
     // left-to-right segment order.
     if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_RTL") && !m_rtlChecked) {
@@ -3490,7 +3523,8 @@ int run_gui_test(QQmlApplicationEngine& engine, const QString& output, int expec
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_MOVE") == 1
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_LANGUAGE")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_RTL")
-        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_FILTER");
+        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_FILTER")
+        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_QUICKVIEW");
     const int budget = long_flow ? 45000 : 10000;
     QTimer::singleShot(budget, &probe, &SmokeProbe::timed_out);
     return QCoreApplication::exec();

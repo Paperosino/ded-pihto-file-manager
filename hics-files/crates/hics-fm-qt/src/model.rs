@@ -156,6 +156,10 @@ mod qobject {
         #[qinvokable]
         #[cxx_name = "selectedUrisJson"]
         fn selected_uris_json(self: &FolderModel) -> QString;
+        /// Whether the row is a directory, for the quick view (REQ-SEL-015).
+        #[qinvokable]
+        #[cxx_name = "isDirectoryRow"]
+        fn is_directory_row(self: &FolderModel, row: i32) -> bool;
         #[qinvokable]
         #[cxx_name = "rowName"]
         fn row_name(self: &FolderModel, row: i32) -> QString;
@@ -620,6 +624,11 @@ impl qobject::FolderModel {
             self.start_listing(uri);
         }
     }
+    /// Whether the row is a directory (REQ-SEL-015: the quick view says which it is).
+    pub fn is_directory_row(&self, row: i32) -> bool {
+        self.entry_at_row(row).is_some_and(|entry| entry.kind == EntryKind::Directory)
+    }
+
     pub fn row_uri(&self, row: i32) -> QString {
         let uri = self.entry_at_row(row).and_then(|entry| {
             let mut bytes = self.rust().uri.as_ref()?.local_bytes().to_vec();
