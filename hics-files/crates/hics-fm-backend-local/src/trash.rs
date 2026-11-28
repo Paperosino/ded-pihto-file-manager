@@ -640,6 +640,21 @@ fn choose_trash_root(original: &Path) -> Result<TrashLocation, VfsError> {
     )))
 }
 
+/// The error reported when removing the source failed after the copy into the trash
+/// succeeded, and the removal may have deleted part of it.
+///
+/// The copy stays: it is the complete version of the data. The message has to say where the
+/// data is and what state the source is in, because the user is now the only one who can
+/// decide what to do with two partial-looking folders.
+fn partial_source_removal(error: std::io::Error, original: &Path, target: &Path) -> VfsError {
+    invalid(format!(
+        "the object was copied into the trash at `{}` but removing `{}` failed part-way ({error}); \
+         the copy was kept because the source may now be incomplete",
+        target.display(),
+        original.display()
+    ))
+}
+
 /// Copy one object into the trash, then remove the source (spec §5 failsafe method).
 ///
 /// The order matters: the copy is written and flushed first, its size checked against the
@@ -651,16 +666,34 @@ fn copy_into_trash(
     info_path: &Path,
     info_dir: &Path,
 ) -> Result<(), VfsError> {
+    copy_into_trash_with(original, target, info_path, info_dir, |path| fs::remove_dir_all(path))
+}
+
+/// `copy_into_trash` with the directory removal supplied by the caller.
+///
+/// The seam exists so a test can model a removal that deletes part of a tree and then
+/// fails — the case the rollback must not "fix" by deleting the copy. Production passes
+/// `fs::remove_dir_all` and behaviour is unchanged.
+fn copy_into_trash_with(
+    original: &Path,
+    target: &Path,
+    info_path: &Path,
+    info_dir: &Path,
+    remove_tree: impl FnOnce(&Path) -> std::io::Result<()>,
+) -> Result<(), VfsError> {
     let meta = fs::symlink_metadata(original).map_err(|error| io_error(error, original))?;
     if meta.is_dir() {
         // A tree is copied recursively; a failure removes the partial copy so the trash
         // never keeps half of someone's directory.
         return match copy_tree_into_trash(original, target) {
             Ok(()) => {
-                if let Err(error) = fs::remove_dir_all(original) {
-                    let _ = fs::remove_dir_all(target);
-                    rollback_claim(info_dir, info_path);
-                    return Err(io_error(error, original));
+                if let Err(error) = remove_tree(original) {
+                    // The removal may have deleted part of the source before failing. The
+                    // copy is then the only complete version of the data, so it is kept and
+                    // the trash entry stands: deleting it would destroy what is left. The
+                    // failure is reported with the direction of recovery, and the source is
+                    // left in whatever state the removal reached.
+                    return Err(partial_source_removal(error, original, target));
                 }
                 Ok(())
             },
@@ -1722,6 +1755,105 @@ mod copy_fallback_tests {
         assert!(source.is_dir(), "the source directory must be untouched");
         assert!(!info_path.exists(), "the claimed trashinfo must be rolled back");
         assert!(!target.exists(), "nothing may be created at the destination");
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod partial_removal_tests {
+    use super::*;
+
+    /// Run the tree branch of `copy_into_trash` with the source removal forced to fail, and
+    /// report what happened to the trashed copy.
+    ///
+    /// The removal is forced rather than provoked because `fs::remove_dir_all` pre-scans and
+    /// refuses up front on this platform, so a permission error cannot produce a removal
+    /// that deletes part of the tree and then fails. `copy_into_trash_with` exists only for
+    /// this: production keeps calling the real `fs::remove_dir_all`.
+    fn copy_with_failing_removal(
+        original: &Path,
+        target: &Path,
+        info_path: &Path,
+        info_dir: &Path,
+    ) -> Result<(), VfsError> {
+        copy_into_trash_with(original, target, info_path, info_dir, |path| {
+            // Model a removal that deleted the plain files and then failed: those files are
+            // gone from the source, which is what makes the copy irreplaceable.
+            let _ = fs::remove_file(path.join("a.txt"));
+            let _ = fs::remove_file(path.join("b.txt"));
+            Err(std::io::Error::new(
+                std::io::ErrorKind::PermissionDenied,
+                "simulated failure after deleting part of the tree",
+            ))
+        })
+    }
+
+    /// A source whose removal fails after deleting part of it must not take the trashed
+    /// copy with it.
+    ///
+    /// `remove_dir_all` deletes what it can before it fails, so after an error the source is
+    /// already damaged and the copy is the only complete version of the data. Deleting the
+    /// copy to "roll back" completes the loss the error just reported.
+    #[test]
+    fn a_partial_source_removal_keeps_the_trashed_copy() -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let original = root.path().join("source");
+        std::fs::create_dir(&original)?;
+        std::fs::write(original.join("a.txt"), b"first")?;
+        std::fs::write(original.join("b.txt"), b"second")?;
+        let target = root.path().join("trash").join("source");
+        let trash_dir = target.parent().ok_or("the target has no parent directory")?;
+        std::fs::create_dir_all(trash_dir)?;
+        let info_dir = root.path().join("info");
+        std::fs::create_dir(&info_dir)?;
+        let info_path = info_dir.join("source.trashinfo");
+        std::fs::write(&info_path, b"[Trash Info]\nPath=/x\n")?;
+
+        let reported = copy_with_failing_removal(&original, &target, &info_path, &info_dir)
+            .err()
+            .ok_or("the forced removal failure must surface as an error")?;
+
+        let message = reported.to_string();
+        assert!(
+            message.contains("the copy was kept"),
+            "the error must tell the user the copy survived: {message}"
+        );
+        assert!(
+            target.is_dir() && target.join("a.txt").is_file(),
+            "the trashed copy must stay: the source already lost those files"
+        );
+        assert!(
+            !original.join("a.txt").exists(),
+            "the fixture must really have removed part of the source, or this proves nothing"
+        );
+        assert!(
+            info_path.is_file(),
+            "the trash entry must stand, because the copy it describes still exists"
+        );
+        Ok(())
+    }
+
+    /// When the copy itself fails before the source is touched, the partial copy is removed
+    /// and the source is intact — the safe rollback, which must keep working.
+    #[test]
+    fn a_failed_copy_rolls_back_and_leaves_the_source_whole()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let source = root.path().join("file.txt");
+        std::fs::write(&source, b"payload")?;
+        let info_dir = root.path().join("info");
+        std::fs::create_dir(&info_dir)?;
+        let info_path = info_dir.join("file.txt.trashinfo");
+        std::fs::write(&info_path, b"[Trash Info]\nPath=/x\n")?;
+        let target = root.path().join("missing").join("file.txt");
+
+        let error = copy_into_trash(&source, &target, &info_path, &info_dir)
+            .err()
+            .ok_or("copying into a missing directory must fail")?;
+        assert!(!error.to_string().is_empty());
+        assert_eq!(std::fs::read(&source)?, b"payload", "the source is untouched");
+        assert!(!target.exists(), "no partial copy is left behind");
+        assert!(!info_path.exists(), "the trash info entry is rolled back");
         Ok(())
     }
 }

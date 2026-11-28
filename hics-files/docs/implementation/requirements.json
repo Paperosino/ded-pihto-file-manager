@@ -7427,12 +7427,14 @@
    "source": "docs/spec/12-views.md",
    "line": 170,
    "level": "MUST",
-   "status": "met",
+   "status": "partial",
    "implementation_evidence": [
-    "[0bf3ac5] Only the root listing is read; a collapsed node contributes one row and nothing is walked."
+    "[0bf3ac5] Only the root listing is read; a collapsed node contributes one row and nothing is walked.",
+    "[correction] The tree component exists and its model contract is tested, but TreeView.qml is not instantiated by the main window: there is no tree view in the product yet. The no-recursion property therefore holds for a component nobody can open."
    ],
    "verification_evidence": [
-    "[0bf3ac5] tree::tests::a_collapsed_tree_shows_only_the_first_level; the probe asserts no rows appear before children are delivered"
+    "[0bf3ac5] tree::tests::a_collapsed_tree_shows_only_the_first_level; the probe asserts no rows appear before children are delivered",
+    "[correction] The probe supplies synthetic child rows rather than reading a real directory, so it proves the model rule, not the feature."
    ]
   },
   {
@@ -7982,9 +7984,10 @@
    "source": "docs/spec/13-interaction.md",
    "line": 210,
    "level": "MUST",
-   "status": "met",
+   "status": "partial",
    "implementation_evidence": [
-    "[adb17d7] QuickView.qml previews an entry; plain Space opens it and never launches the file."
+    "[adb17d7] QuickView.qml previews an entry; plain Space opens it and never launches the file.",
+    "[correction] Space opens QuickView, but QuickView has no preview rendering: it shows \"No preview is available for this type\". The shortcut requirement holds; what the panel promises it cannot show."
    ],
    "verification_evidence": [
     "[adb17d7] HICS_FM_SMOKE_QUICKVIEW: a real Space keypress opens the panel and no activation request appears."

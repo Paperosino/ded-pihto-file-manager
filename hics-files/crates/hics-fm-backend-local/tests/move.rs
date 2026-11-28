@@ -275,9 +275,13 @@ async fn move_to_a_full_filesystem_is_refused_before_copying() -> TestResult {
         .filesystem_space(&uri(second.path())?, context())
         .await
         .map_err(|error| format!("space query failed: {error}"))?;
-    // Ask for more than the filesystem reports as available, without writing it: the
-    // check must refuse on the reported number alone.
-    let too_big = u64::try_from(space.available_bytes).unwrap_or(u64::MAX);
+    // Ask for far more than the filesystem could ever report as available, without writing
+    // it: the check must refuse on the reported number alone. "Far more" matters — asking
+    // for `available + 1` made the test depend on no other process freeing or taking a byte
+    // between the query and the move, which is exactly how it failed once under a parallel
+    // run and then passed three times alone.
+    let reported = u64::try_from(space.available_bytes).unwrap_or(u64::MAX);
+    let too_big = reported.saturating_mul(2).saturating_add(1 << 30);
     let source = dir.path().join("huge.bin");
     let file = fs::File::create(&source)?;
     file.set_len(too_big.saturating_add(1))?;
