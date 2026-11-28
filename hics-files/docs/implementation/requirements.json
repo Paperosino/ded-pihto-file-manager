@@ -11832,15 +11832,18 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 266,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
     "crates/hics-fm-core/src/query.rs ParseError/Span",
-    "FilterError/query error feeds Qt filterError",
-    "[audit] The parser reports a byte span, but the error is discarded with .ok() and filterError only carries glob/regex messages, so no range reaches the interface for highlighting."
+    "FilterError::QueryParse { code, span } — the filter no longer drops the parse error; query syntax is parsed only in Plain/Fuzzy, so a glob/regex needle stays literal",
+    "model.rs query_error_code + set_filter_error_span publish filterErrorStart/filterErrorLength in UTF-16 units of the displayed needle",
+    "qml/Hics/Files/FilterBar.qml marks the range in the field (filterErrorRange wash + underline, filterErrorRangeClick) and the message names the rule",
+    "HICS_FM_SMOKE_FILTER probe: start=5 length=5 on size:>10QQ; the same slice for a non-ASCII needle; -1 for a range-less failure"
    ],
    "verification_evidence": [
     "query::tests::a_bad_size_reports_the_span_of_the_value; unclosed quote/parenthesis tests",
-    "/tmp/hics-next-confirm-tests.log"
+    "filter::query_error_span_tests::a_bad_size_reports_the_span_of_the_operator_onwards — and the rest of query_error_span_tests, proven by two sabotages: the span forced to 0..0 and the error dropped with .ok() each fail 6 of the 8 tests",
+    "gui-smoke HICS_FM_SMOKE_FILTER: PASS: a parse error reaches the bar with its byte range"
    ],
    "previous_evidence": {
     "status": "met",
@@ -11852,9 +11855,9 @@
     ]
    },
    "review": {
-    "date": "2026-11-28",
+    "date": "2026-11-29",
     "report": "docs/implementation/audits/met-shard-1.json",
-    "reason": "Парсер возвращает byte Span ошибки; неверная единица имеет точный диапазон входа.",
+    "reason": "Span проходит весь путь: filter -> model (filterErrorStart/Length, UTF-16) -> QML фильтр-бар подсвечивает диапазон. Проверено unit-тестами с двумя саботажами и GUI-пробой.",
     "missing_assertions": []
    }
   },

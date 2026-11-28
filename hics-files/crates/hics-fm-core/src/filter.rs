@@ -16,7 +16,7 @@
 //! hand-written engine that claims to be regex would be worse than an honest refusal. The
 //! mode exists in the enum and reports [`FilterError::RegexUnavailable`] rather than
 //! silently matching nothing.
-use crate::EntryId;
+use crate::{EntryId, ParseErrorCode, Span};
 
 /// How the needle is matched against a name.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Default)]
@@ -41,6 +41,28 @@ pub enum FilterError {
     NormalizationFailed,
     /// A glob ended in an unterminated character class.
     InvalidGlob,
+    /// The needle uses query syntax (`size:`, `mtime:`, quotes, parentheses) and does not
+    /// parse. The code and the **byte** range into the needle are what the UI needs to
+    /// point at the offending text (REQ-SEARCH-002).
+    QueryParse {
+        /// Why the query did not parse.
+        code: ParseErrorCode,
+        /// Byte range into the needle; half-open, so a non-empty error is never empty.
+        span: Span,
+    },
+}
+
+impl FilterError {
+    /// Code plus byte range to highlight, when the failure points at a piece of the
+    /// needle (REQ-SEARCH-002). Errors about the mode or Unicode normalization point at
+    /// no particular bytes and return `None`.
+    #[must_use]
+    pub fn span(&self) -> Option<(ParseErrorCode, Span)> {
+        match self {
+            Self::QueryParse { code, span } => Some((*code, span.clone())),
+            Self::RegexUnavailable | Self::NormalizationFailed | Self::InvalidGlob => None,
+        }
+    }
 }
 
 /// One entry as the filter sees it: an identity and the name text to match.
@@ -173,6 +195,14 @@ impl DirFilter {
         &self.needle
     }
 
+    /// Whether the needle in `mode` is read as a query rather than as a raw pattern.
+    ///
+    /// Glob and regex take the whole needle literally as a pattern (spec §4.2), so a
+    /// field prefix or a quote there is part of the text being matched, never an error.
+    const fn query_applies(mode: MatchMode) -> bool {
+        matches!(mode, MatchMode::Plain | MatchMode::Fuzzy)
+    }
+
     /// Recompute the visible positions.
     ///
     /// Returns the positions into `entries` that pass, in the order the caller supplied
@@ -192,21 +222,30 @@ impl DirFilter {
         // parsed query intact. A later refinement must request a full pass instead.
         self.refinement_valid = false;
         let matcher = Matcher::compile(self.mode, &self.needle, self.case_sensitive)?;
-        // Field and negation syntax is read from the same needle; a plain needle parses to
-        // one term, so the two paths agree.
-        let mut query = crate::parse_query(&self.needle, self.mode).ok();
+        // Field and negation syntax is read from the same needle, but only in the plain
+        // and fuzzy modes: glob and regex treat the whole needle as a pattern, so
+        // `size:>10QQ` there is a name to find, not a query to parse. This matches the
+        // condition under which the terms are actually consulted below.
+        //
+        // A malformed query is reported with its byte span (REQ-SEARCH-002) instead of
+        // being silently dropped: dropping it rendered the raw text, hiding characters
+        // such as the quotes from `"отчёт`, and the UI had nothing to highlight. The
+        // previous projection stays in place, as for every other unusable pattern.
+        let mut query = if Self::query_applies(self.mode) {
+            crate::parse_query(&self.needle, self.mode)
+                .map_err(|error| FilterError::QueryParse { code: error.code, span: error.span })?
+        } else {
+            // A pattern needle is never rejected for query syntax: `size:` there is text.
+            crate::parse_query(&self.needle, self.mode).unwrap_or_default()
+        };
         let original_query = query.clone(); // Preserve raw spelling for UI/diagnostics.
-        if let Some(query) = query.as_mut() {
-            for term in query.terms.iter_mut().chain(query.negated.iter_mut()) {
-                term.text = matching_text(&term.text, self.case_sensitive)?;
-            }
+        for term in query.terms.iter_mut().chain(query.negated.iter_mut()) {
+            term.text = matching_text(&term.text, self.case_sensitive)?;
         }
-        let needs_path = query.as_ref().is_some_and(|query| {
-            query
-                .terms
-                .iter()
-                .any(|term| matches!(term.field, Some(crate::Field::Path | crate::Field::In)))
-        });
+        let needs_path = query
+            .terms
+            .iter()
+            .any(|term| matches!(term.field, Some(crate::Field::Path | crate::Field::In)));
         let mut visible = Vec::with_capacity(entries.len());
         if self.needle.is_empty() {
             visible
@@ -220,23 +259,22 @@ impl DirFilter {
                     None
                 };
                 let entry = FilterEntry { name: &name, path: path.as_deref(), ..*source };
-                let matches = match query.as_ref() {
+                let matches = if self.mode == MatchMode::Plain && !query.is_empty() {
                     // Glob and fuzzy modes match the needle as a pattern; query syntax only
                     // changes the meaning of the plain mode, where a field prefix or `-` is
                     // otherwise literal text.
-                    Some(query) if self.mode == MatchMode::Plain && !query.is_empty() => {
-                        term_matches(query, &entry)
-                    },
-                    _ => matcher.matches(entry.name),
+                    term_matches(&query, &entry)
+                } else {
+                    matcher.matches(entry.name)
                 };
-                let bounds_ok = query.as_ref().is_none_or(|query| bounds_match(query, &entry, now));
+                let bounds_ok = bounds_match(&query, &entry, now);
                 if matches && bounds_ok {
                     visible.push(u32::try_from(position).unwrap_or(u32::MAX));
                 }
             }
         }
         self.visible = visible;
-        self.query = original_query;
+        self.query = Some(original_query);
         self.refinement_valid = true;
         self.dirty = false;
         Ok(&self.visible)
@@ -256,6 +294,24 @@ impl DirFilter {
             Ok(matcher) => matcher,
             Err(error) => return Some(Err(error)),
         };
+        // The previous pass parsed, so this normally succeeds; a needle that is not a
+        // byte-wise extension of it (`o` → `or` no longer parses as a term) still reports
+        // its span rather than matching raw text.
+        let by_terms = self.mode == MatchMode::Plain
+            && self.query.as_ref().is_some_and(|query| !query.is_empty());
+        let query = if let Some(stored) = self.query.as_ref().filter(|_| by_terms) {
+            stored.clone()
+        } else {
+            match crate::parse_query(&self.needle, self.mode) {
+                Ok(query) => query,
+                Err(error) => {
+                    return Some(Err(FilterError::QueryParse {
+                        code: error.code,
+                        span: error.span,
+                    }));
+                },
+            }
+        };
         let mut visible = Vec::with_capacity(self.visible.len());
         // `refine` narrows the previous result only: the bounds and terms were already
         // satisfied by every visible entry, so re-testing the needle is enough.
@@ -265,7 +321,10 @@ impl DirFilter {
                 Ok(name) => name,
                 Err(error) => return Some(Err(error)),
             };
-            if matcher.matches(&name) {
+            let filter_entry = FilterEntry { name: &name, ..*entry };
+            let matches =
+                if by_terms { term_matches(&query, &filter_entry) } else { matcher.matches(&name) };
+            if matches {
                 visible.push(position);
             }
         }
@@ -1011,6 +1070,151 @@ mod unicode_regressions {
         filter.set_needle("alpha");
         assert!(filter.refine(&complete).is_none());
         assert_eq!(filter.apply(&complete)?, &[0, 1]);
+        Ok(())
+    }
+}
+
+/// REQ-SEARCH-002 end to end through the filter: a query that does not parse reaches the
+/// caller **with** its byte span, and the span cuts the offending text out of the needle.
+///
+/// Before this, `apply` dropped the parse error (`.ok()`), so the UI learned nothing and
+/// the broken needle was even matched as raw text. Each test below fails if the span is
+/// lost on the way out: the comparison is against the exact substring, not merely against
+/// "there is an error".
+#[cfg(test)]
+mod query_error_span_tests {
+    use super::*;
+
+    fn entries(names: &[&'static str]) -> Vec<FilterEntry<'static>> {
+        names
+            .iter()
+            .enumerate()
+            .map(|(index, name)| FilterEntry {
+                id: EntryId(index as u64),
+                name,
+                size: Some(1),
+                modified: Some(0),
+                kind: EntryClass::File,
+                path: None,
+            })
+            .collect()
+    }
+
+    /// The visible text a highlighter would select for `error` in `needle`.
+    fn highlighted<'a>(needle: &'a str, error: &FilterError) -> Option<&'a str> {
+        let (_, span) = error.span()?;
+        needle.get(span)
+    }
+
+    #[test]
+    fn a_bad_size_reports_the_span_of_the_operator_onwards() -> Result<(), FilterError> {
+        let list = entries(&["one.txt", "two.txt"]);
+        let mut filter = DirFilter::new();
+        filter.set_needle("size:>10QQ");
+        let error = filter.apply(&list).err().ok_or(FilterError::InvalidGlob)?;
+        assert_eq!(
+            error.span().map(|(code, _)| code),
+            Some(ParseErrorCode::BadNumber),
+            "the filter must carry the parser's error code"
+        );
+        // The spec's own acceptance example: the span points at `>` in `size:>10QQ`.
+        assert_eq!(highlighted("size:>10QQ", &error), Some(">10QQ"));
+        Ok(())
+    }
+
+    #[test]
+    fn a_span_is_in_bytes_so_non_ascii_text_before_it_does_not_shift_it() -> Result<(), FilterError>
+    {
+        let list = entries(&["отчёт.txt"]);
+        let needle = "name:отчёт size:>10QQ";
+        let mut filter = DirFilter::new();
+        filter.set_needle(needle);
+        let error = filter.apply(&list).err().ok_or(FilterError::InvalidGlob)?;
+        assert_eq!(highlighted(needle, &error), Some(">10QQ"));
+        // `отчёт` is two bytes per letter: a character-indexed span would land elsewhere.
+        let (_, span) = error.span().ok_or(FilterError::InvalidGlob)?;
+        assert_eq!(span.start, "name:отчёт size:".len());
+        Ok(())
+    }
+
+    #[test]
+    fn an_unclosed_quote_highlights_the_opening_quote_to_the_end() -> Result<(), FilterError> {
+        let list = entries(&["report.txt"]);
+        let needle = "\"отчёт";
+        let mut filter = DirFilter::new();
+        filter.set_needle(needle);
+        let error = filter.apply(&list).err().ok_or(FilterError::InvalidGlob)?;
+        assert_eq!(error.span().map(|(code, _)| code), Some(ParseErrorCode::UnclosedQuote));
+        assert_eq!(highlighted(needle, &error), Some("\"отчёт"));
+        Ok(())
+    }
+
+    #[test]
+    fn an_unbalanced_parenthesis_highlights_the_opening_one() -> Result<(), FilterError> {
+        let list = entries(&["report.txt"]);
+        let needle = "report or (draft";
+        let mut filter = DirFilter::new();
+        filter.set_needle(needle);
+        let error = filter.apply(&list).err().ok_or(FilterError::InvalidGlob)?;
+        assert_eq!(highlighted(needle, &error), Some("("));
+        Ok(())
+    }
+
+    /// Every span the filter reports must be a real range of the needle: half-open, in
+    /// order, and not past the end. A clobbered or swapped span cannot satisfy this.
+    #[test]
+    fn every_reported_span_lies_inside_the_needle() -> Result<(), FilterError> {
+        let list = entries(&["a.txt"]);
+        for needle in ["size:>10QQ", "\"open", "(draft", "tag:", "size:1M..1"] {
+            let mut filter = DirFilter::new();
+            filter.set_needle(needle);
+            let error = filter.apply(&list).err().ok_or(FilterError::InvalidGlob)?;
+            assert!(error.span().is_some(), "{needle}: parsed successfully, so no span");
+            let (_, span) = error.span().ok_or(FilterError::InvalidGlob)?;
+            assert!(span.end <= needle.len(), "{needle}: span {span:?} past the end");
+            assert!(span.start < span.end, "{needle}: empty span {span:?}");
+            assert!(needle.is_char_boundary(span.start) && needle.is_char_boundary(span.end));
+        }
+        Ok(())
+    }
+
+    /// A failure keeps the previous projection: reporting the span must not also blank
+    /// the list (REQ-SEARCH-011 keeps the same rule for glob and regex).
+    #[test]
+    fn a_span_error_keeps_the_previous_result() -> Result<(), FilterError> {
+        let list = entries(&["one.txt", "two.txt"]);
+        let mut filter = DirFilter::new();
+        filter.set_needle("one");
+        assert_eq!(filter.apply(&list)?, &[0]);
+        filter.set_needle("size:>10QQ");
+        assert!(filter.apply(&list).is_err());
+        assert_eq!(filter.visible, vec![0]);
+        Ok(())
+    }
+
+    /// Modes that do not interpret the needle keep it literal: `size:>10QQ` in Glob is a
+    /// pattern, not a query, so nothing is rejected and the one such entry is shown.
+    #[test]
+    fn a_pattern_mode_treats_range_syntax_as_literal_text() -> Result<(), FilterError> {
+        let list = entries(&["size:>10QQ", "other.txt"]);
+        let mut filter = DirFilter::new();
+        filter.set_mode(MatchMode::Glob);
+        filter.set_needle("size:>10QQ");
+        assert_eq!(filter.apply(&list)?, &[0]);
+        Ok(())
+    }
+
+    /// Refinement reports the span even when the previous pass left no stored query.
+    #[test]
+    fn a_refinement_of_a_bad_needle_reports_its_span() -> Result<(), FilterError> {
+        let list = entries(&["one.txt", "two.txt"]);
+        let mut filter = DirFilter::new();
+        filter.set_needle("one");
+        filter.apply(&list)?;
+        filter.set_needle("size:>10QQ");
+        let refined = filter.refine(&list).ok_or(FilterError::InvalidGlob)?;
+        let error = refined.err().ok_or(FilterError::InvalidGlob)?;
+        assert_eq!(highlighted("size:>10QQ", &error), Some(">10QQ"));
         Ok(())
     }
 }

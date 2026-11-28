@@ -82,6 +82,12 @@ pub(crate) mod qobject {
         #[qproperty(QString, error)]
         /// Reason the current filter pattern could not be applied; empty when it applied.
         #[qproperty(QString, filter_error, cxx_name = "filterError")]
+        /// Where the reported filter error starts in the *displayed* needle, counted in
+        /// UTF-16 code units the way QML's JavaScript strings are (REQ-SEARCH-002); -1
+        /// when the failure points at no particular text.
+        #[qproperty(i32, filter_error_start, cxx_name = "filterErrorStart")]
+        /// Length of the highlighted range, in the same units; 0 when there is none.
+        #[qproperty(i32, filter_error_length, cxx_name = "filterErrorLength")]
         #[qproperty(bool, busy)]
         #[qproperty(bool, refreshing)]
         #[qproperty(bool, watching)]
@@ -456,6 +462,8 @@ pub struct FolderModelRust {
     sort_cancellation: CancellationToken,
     show_hidden: bool,
     filter_error: QString,
+    filter_error_start: i32,
+    filter_error_length: i32,
     /// Directory filter (spec §09 level 1). It narrows the visible projection without
     /// touching `entries`, so clearing it needs no reload.
     filter: hics_fm_core::DirFilter,
@@ -1319,7 +1327,7 @@ impl qobject::FolderModel {
         QString::from(
             &self
                 .entry_at_row(row)
-                .map(|entry| entry.name.display_one_line().into_owned())
+                .map(|entry| String::from_utf8_lossy(entry.name.as_bytes()).into_owned())
                 .unwrap_or_default(),
         )
     }
@@ -1738,6 +1746,43 @@ impl qobject::FolderModel {
         self.as_mut().apply_filter();
     }
 
+    /// Publish the span of a filter error, converted from the parser's byte offsets into
+    /// the units a QML string uses.
+    ///
+    /// The text the user typed is passed through the same preparation the filter applies
+    /// to the needle, because the error's span indexes that prepared text. QML strings
+    /// count UTF-16 code units, so a non-ASCII needle would shift the highlight if the
+    /// byte offsets were taken as they are (REQ-SEARCH-002).
+    fn set_filter_error_span(mut self: Pin<&mut Self>, span: Option<hics_fm_core::Span>) {
+        let Some(span) = span else {
+            // Not every failure points at text: the regex mode is unavailable for the whole
+            // needle, and a normalization failure is not a range inside it.
+            self.as_mut().set_filter_error_start(-1);
+            self.as_mut().set_filter_error_length(0);
+            return;
+        };
+        let needle = match hics_fm_unicode::prepare(self.rust().filter.needle()) {
+            Ok(text) => text.original,
+            Err(_) => self.rust().filter.needle().to_owned(),
+        };
+        // A range that does not land on character boundaries is a programming error, not
+        // a user-facing one; it reports -1 rather than truncating a character.
+        let (start, length) = match needle.get(span.clone()) {
+            None => (-1_i64, 0_i64),
+            Some(text) => {
+                let before = needle.get(..span.start);
+                (
+                    before.map_or(0_i64, |text| text.encode_utf16().count() as i64),
+                    text.encode_utf16().count() as i64,
+                )
+            },
+        };
+        let start = i32::try_from(start).unwrap_or(-1);
+        let length = i32::try_from(length).unwrap_or(0);
+        self.as_mut().set_filter_error_start(start);
+        self.as_mut().set_filter_error_length(length);
+    }
+
     /// Clear the filter and show every entry again.
     pub fn clear_filter(mut self: Pin<&mut Self>) {
         self.as_mut().rust_mut().filter.clear();
@@ -1750,12 +1795,16 @@ impl qobject::FolderModel {
     /// reports the reason, rather than emptying the list (REQ-SEARCH-011).
     fn apply_filter(mut self: Pin<&mut Self>) {
         let before: Vec<EntryId> = self.rust().selection.ids().collect();
-        // The display name is a temporary, so it is materialised before the borrow.
-        let names: Vec<String> = self
+        // The name text is a temporary, so it is materialised before the borrow.
+        //
+        // It is the lossy text of the raw name bytes — what the row shows — rather than
+        // `display_one_line`, which adds visible `\\`, `\\n` and `\\u{FFFD}` escapes for
+        // controls and invalid bytes: a user typing the name they see must find the file.
+        let filter_names: Vec<String> = self
             .rust()
             .entries
             .iter()
-            .map(|entry| entry.name.display_one_line().into_owned())
+            .map(|entry| String::from_utf8_lossy(entry.name.as_bytes()).into_owned())
             .collect();
         // The projection must respect the same visibility rule the unfiltered list uses:
         // a hidden entry the model holds but does not show must not appear because a
@@ -1776,7 +1825,9 @@ impl qobject::FolderModel {
             bytes.extend_from_slice(entry.name.as_bytes());
             paths.push(String::from_utf8_lossy(&bytes).into_owned());
         }
-        for (index, (entry, name)) in self.rust().entries.iter().zip(names.iter()).enumerate() {
+        for (index, (entry, name)) in
+            self.rust().entries.iter().zip(filter_names.iter()).enumerate()
+        {
             if !show_hidden && entry.name.is_hidden() {
                 continue;
             }
@@ -1836,6 +1887,7 @@ impl qobject::FolderModel {
                 self.as_mut().clear_rows();
                 self.as_mut().append_rows(&rows);
                 self.as_mut().set_filter_error(QString::default());
+                self.as_mut().set_filter_error_span(None);
                 let present: BTreeSet<EntryId> = self
                     .rust()
                     .visible
@@ -1848,12 +1900,21 @@ impl qobject::FolderModel {
             Err(error) => {
                 // Keep the previous result: an unusable pattern must not blank the list.
                 self.as_mut().rust_mut().visible = previous;
-                let code = match error {
-                    hics_fm_core::FilterError::RegexUnavailable => "filter_regex_unavailable",
-                    hics_fm_core::FilterError::InvalidGlob => "filter_invalid_glob",
-                    hics_fm_core::FilterError::NormalizationFailed => "filter_normalization_failed",
+                let (code, span) = match (&error, error.span()) {
+                    (hics_fm_core::FilterError::QueryParse { code, .. }, Some((_, span))) => {
+                        (query_error_code(*code), Some(span))
+                    },
+                    (hics_fm_core::FilterError::RegexUnavailable, _) => {
+                        ("filter_regex_unavailable", None)
+                    },
+                    (hics_fm_core::FilterError::InvalidGlob, _) => ("filter_invalid_glob", None),
+                    _ => ("filter_normalization_failed", None),
                 };
+                // The range goes to QML so the bar can mark the offending text
+                // (REQ-SEARCH-002); without it the message alone would say "not a number"
+                // without saying which part of what the user typed is the number.
                 self.as_mut().set_filter_error(message(code, &[]));
+                self.as_mut().set_filter_error_span(span);
             },
         }
     }
@@ -2235,7 +2296,7 @@ impl qobject::FolderModel {
             .iter()
             .filter_map(|source| self.rust().entries.get(*source))
             .map(|entry| {
-                let name = entry.name.display_one_line().into_owned();
+                let name = String::from_utf8_lossy(entry.name.as_bytes()).into_owned();
                 match index {
                     // Size and date are short and fixed by the format; the name is the
                     // column that actually grows with its content.
@@ -3024,6 +3085,20 @@ pub(crate) mod codes {
     pub(crate) const MOVE_PARTIAL: &str = "move_partial";
     pub(crate) const MOVE_REFUSED: &str = "move_refused";
     pub(crate) const INTERNAL_STATE: &str = "internal_state";
+}
+
+/// Message code for a query parse failure (the text names which rule was broken).
+pub(crate) fn query_error_code(code: hics_fm_core::ParseErrorCode) -> &'static str {
+    use hics_fm_core::ParseErrorCode;
+    match code {
+        ParseErrorCode::UnclosedQuote => "filter_query_unclosed_quote",
+        ParseErrorCode::UnbalancedParen => "filter_query_unbalanced_paren",
+        ParseErrorCode::EmptyValue => "filter_query_empty_value",
+        ParseErrorCode::BadNumber => "filter_query_bad_number",
+        ParseErrorCode::BadDate => "filter_query_bad_date",
+        ParseErrorCode::BadRange => "filter_query_bad_range",
+        ParseErrorCode::TooDeep => "filter_query_too_deep",
+    }
 }
 
 /// Localized text for a message code, with optional positional parameters.

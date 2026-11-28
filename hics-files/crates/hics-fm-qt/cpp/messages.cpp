@@ -55,6 +55,13 @@ QString hics_message(const QString& code, const QString& arguments)
     if (key == QLatin1String("filter_regex_unavailable")) return tr("Regular expressions are not available in this build.");
     if (key == QLatin1String("filter_invalid_glob")) return tr("The glob pattern is not valid.");
     if (key == QLatin1String("filter_normalization_failed")) return tr("Unicode filter text could not be normalized.");
+    if (key == QLatin1String("filter_query_unclosed_quote")) return tr("A quoted search term is not closed.");
+    if (key == QLatin1String("filter_query_unbalanced_paren")) return tr("A bracket is not closed.");
+    if (key == QLatin1String("filter_query_empty_value")) return tr("A value is required after the colon.");
+    if (key == QLatin1String("filter_query_bad_number")) return tr("A size needs a number with a known unit, such as 10M.");
+    if (key == QLatin1String("filter_query_bad_date")) return tr("A date needs the form YYYY-MM-DD or YYYY-MM-DDTHH:MM.");
+    if (key == QLatin1String("filter_query_bad_range")) return tr("The lower bound of a range is above the upper bound.");
+    if (key == QLatin1String("filter_query_too_deep")) return tr("The search has too many nested brackets.");
     if (key == QLatin1String("invalid_byte_name")) {
         return tr("Invalid byte name. Use \\xHH, \\n, \\r, \\t, \\u{HEX} or \\\\. "
                   "A name cannot contain / or NUL.");

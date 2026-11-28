@@ -30,11 +30,35 @@ Item {
         // Escape clears the filter without touching the selection (REQ-SEARCH-019).
         visibleBar = false
         needle.text = ""
+        needle.deselect()
         directoryModel.clearFilter()
         if (returnFocusItem) returnFocusItem.forceActiveFocus()
     }
     function applyNow() {
         directoryModel.setFilter(needle.text, modeBox.currentIndex, caseSensitive)
+    }
+    /// Byte range of the failing text, already converted by the model into the units of
+    /// the needle string (REQ-SEARCH-002). -1 means "no particular text".
+    readonly property int errorStart: directoryModel.filterErrorStart
+    readonly property int errorLength: directoryModel.filterErrorLength
+    /// A query that did not parse (as opposed to an unavailable mode): the needle text
+    /// itself is wrong, so the offending characters are marked inside the field.
+    readonly property bool errorHasRange: errorStart >= 0 && errorLength > 0
+    /// Rectangle covering the marked range, in the needle field's coordinates.
+    function rangeRect(start, length) {
+        // A range that runs to the end of the text is drawn up to the last drawn
+        // character: an unclosed quote is highlighted from its opening quote onwards,
+        // and the edit cursor itself sits past that.
+        var x0 = Math.max(0, needle.positionToRectangle(start).x)
+        var x1 = start + length >= needle.text.length
+                ? needle.positionToRectangle(Math.max(0, needle.text.length - 1)).x
+                    + needle.cursorRectangle.width
+                : needle.positionToRectangle(start + length).x
+        return {
+            "x": x0,
+            "width": Math.max(2, x1 - x0),
+            "height": needle.contentHeight
+        }
     }
     RowLayout {
         id: row
@@ -50,6 +74,30 @@ Item {
             implicitHeight: needle.implicitHeight + 8
             radius: Theme.radiusSmall
             color: Theme.surfaceContainer
+            // The range the query parser rejected, marked like a spell-check squiggle:
+            // a translucent error wash under the text plus an error underline, so the
+            // caret and the text stay readable. Shown instead of the caret while the
+            // error stands, and clicking it puts the caret at the start of the problem.
+            Rectangle {
+                id: errorWash
+                objectName: "filterErrorRange"
+                visible: bar.errorHasRange
+                x: bar.errorHasRange ? needle.x + bar.rangeRect(bar.errorStart, bar.errorLength).x - 1 : 0
+                y: needle.y + (needle.height - bar.rangeRect(bar.errorStart, bar.errorLength).height) / 2
+                width: bar.errorHasRange ? bar.rangeRect(bar.errorStart, bar.errorLength).width + 2 : 0
+                height: bar.errorHasRange ? needle.contentHeight : 0
+                radius: Theme.radiusSmall
+                color: Theme.errorContainer
+
+                Rectangle {
+                    objectName: "filterErrorUnderline"
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    height: Math.max(1, Math.round(Theme.spaceXS / 2))
+                    color: Theme.error
+                }
+            }
             TextInput {
                 id: needle
                 objectName: "filterNeedle"
@@ -63,6 +111,15 @@ Item {
             font.pixelSize: Theme.fontLarger
                 verticalAlignment: TextInput.AlignVCenter
                 onTextChanged: debounce.restart()
+                /// Select the offending range so a click or F3-like navigation lands on
+                /// the text the message is about, then keep typing over it.
+                function focusError() {
+                    if (!bar.errorHasRange) return
+                    forceActiveFocus()
+                    cursorPosition = Math.min(bar.errorStart, text.length)
+                    select(Math.min(bar.errorStart, text.length),
+                        Math.min(bar.errorLength, Math.max(0, text.length - bar.errorStart)))
+                }
                 Keys.onEscapePressed: {
                     if (text.length > 0) {
                         text = ""
@@ -83,6 +140,20 @@ Item {
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontLarger
             }
+        }
+        // The marked range is also a mouse target: clicking it puts the caret there and
+        // selects the text the message is about. Declared directly under the field, not
+        // inside it — a child of the TextInput would override its `visible`.
+        MouseArea {
+            objectName: "filterErrorRangeClick"
+            x: needle.x + errorWash.x
+            y: needle.y + errorWash.y
+            width: errorWash.width
+            height: errorWash.height
+            enabled: bar.errorHasRange
+            visible: enabled
+            cursorShape: Qt.IBeamCursor
+            onClicked: needle.focusError()
         }
         //: Aa toggles case sensitivity; off means case-insensitive (the default).
         ToolbarButton {
@@ -107,6 +178,14 @@ Item {
             color: Theme.error
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSmall
+            // The sentence names the rule; the range inside the field shows where.
+            // Clicking the sentence reaches the same selection for keyboard/AT users.
+            MouseArea {
+                anchors.fill: parent
+                enabled: bar.errorHasRange
+                cursorShape: Qt.PointingHandCursor
+                onClicked: needle.focusError()
+            }
         }
     }
     Timer {
