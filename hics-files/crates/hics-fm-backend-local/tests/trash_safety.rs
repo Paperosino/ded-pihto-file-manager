@@ -460,7 +460,13 @@ fn read_info_never_reads_a_non_regular_body() -> TestResult {
             connected = true;
             break;
         }
-        std::thread::sleep(Duration::from_millis(25));
+        // Wait on the channel rather than sleeping: the writer signals as soon as it
+        // connects, so a short blocking receive is both faster and free of a fixed delay
+        // (REQ-TEST-008 forbids sleeps in the fast level).
+        if let Ok(()) = writer_ready.recv_timeout(Duration::from_millis(100)) {
+            connected = true;
+            break;
+        }
     }
     let (entries, problems) = trash::list(&layout.location())?;
     assert!(connected, "precondition: the FIFO has a live writer while the trash is listed");
