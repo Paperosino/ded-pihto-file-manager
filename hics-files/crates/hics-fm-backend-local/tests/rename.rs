@@ -26,7 +26,7 @@ async fn preserves_raw_name_inode_contents_and_symlink_object()
     fs::write(&source, b"unchanged contents")?;
     let inode = fs::metadata(&source)?.ino();
     LocalBackend.rename(&uri(&source)?, &uri(&target)?, RenameFlags::NoReplace, context()).await?;
-    assert!(!source.exists());
+    assert!(!source.exists(), "rename must remove the old name");
     assert_eq!(fs::metadata(&target)?.ino(), inode);
     assert_eq!(fs::read(&target)?, b"unchanged contents");
     let link = directory.path().join("dangling");
@@ -35,7 +35,10 @@ async fn preserves_raw_name_inode_contents_and_symlink_object()
     LocalBackend
         .rename(&uri(&link)?, &uri(&moved_link)?, RenameFlags::NoReplace, context())
         .await?;
-    assert!(fs::symlink_metadata(&link).is_err());
+    assert!(
+        fs::symlink_metadata(&link).is_err(),
+        "the moved symlink must not stay under its old name"
+    );
     assert_eq!(fs::read_link(&moved_link)?, std::path::Path::new("missing-target"));
     let folder = directory.path().join("folder");
     fs::create_dir(&folder)?;
@@ -64,12 +67,13 @@ async fn all_existing_destination_kinds_are_preserved() -> Result<(), Box<dyn st
             .rename(&uri(&source)?, &uri(target)?, RenameFlags::NoReplace, context())
             .await;
         assert!(
-            matches!(result, Err(VfsError::Io { source, .. }) if source.kind() == std::io::ErrorKind::AlreadyExists)
+            matches!(result, Err(VfsError::Io { ref source, .. }) if source.kind() == std::io::ErrorKind::AlreadyExists),
+            "NoReplace onto an existing destination must fail AlreadyExists: {result:?}"
         );
-        assert_eq!(fs::read(&source)?, b"source");
+        assert_eq!(fs::read(&source)?, b"source", "the source must survive every refusal");
     }
     assert_eq!(fs::read(&file)?, b"destination");
-    assert!(folder.is_dir());
+    assert!(folder.is_dir(), "an existing destination directory must not be replaced");
     assert_eq!(fs::read_link(&link)?, std::path::Path::new("missing"));
     assert_eq!(fs::read(&hardlink)?, b"source");
     Ok(())
@@ -89,20 +93,21 @@ async fn concurrent_destinations_have_exactly_one_winner() -> Result<(), Box<dyn
         LocalBackend.rename(&a_uri, &to_uri, RenameFlags::NoReplace, context()),
         LocalBackend.rename(&b_uri, &to_uri, RenameFlags::NoReplace, context()),
     );
-    assert_ne!(first.is_ok(), second.is_ok());
+    assert_ne!(first.is_ok(), second.is_ok(), "exactly one of two racing renames may win");
     let (loser, contents) = if first.is_ok() {
         assert_eq!(fs::read(&to)?, b"a");
-        assert!(!a.exists());
+        assert!(!a.exists(), "the winner's source name must be gone");
         (second, fs::read(&b)?)
     } else {
         assert_eq!(fs::read(&to)?, b"b");
-        assert!(!b.exists());
+        assert!(!b.exists(), "the winner's source name must be gone");
         (first, fs::read(&a)?)
     };
     assert!(
-        matches!(loser, Err(VfsError::Io { source, .. }) if source.kind() == std::io::ErrorKind::AlreadyExists)
+        matches!(loser, Err(VfsError::Io { ref source, .. }) if source.kind() == std::io::ErrorKind::AlreadyExists),
+        "the loser must fail with AlreadyExists: {loser:?}"
     );
-    assert!(contents == b"a" || contents == b"b");
+    assert!(contents == b"a" || contents == b"b", "the loser keeps its own contents: {contents:?}");
     Ok(())
 }
 
@@ -116,35 +121,54 @@ async fn invalid_cancelled_expired_and_missing_sources_do_not_mutate()
     for suffix in ["/", "/.", "/.."] {
         let invalid =
             Uri::from_absolute_bytes(format!("{}{suffix}", directory.path().display()).as_bytes())?;
-        assert!(matches!(
-            LocalBackend.rename(&uri(&source)?, &invalid, RenameFlags::NoReplace, context()).await,
-            Err(VfsError::InvalidInput(_))
-        ));
-        assert!(matches!(
-            LocalBackend.rename(&invalid, &uri(&target)?, RenameFlags::NoReplace, context()).await,
-            Err(VfsError::InvalidInput(_))
-        ));
+        assert!(
+            matches!(
+                LocalBackend
+                    .rename(&uri(&source)?, &invalid, RenameFlags::NoReplace, context())
+                    .await,
+                Err(VfsError::InvalidInput(_))
+            ),
+            "a destination ending in {suffix} is not a name and must be InvalidInput"
+        );
+        assert!(
+            matches!(
+                LocalBackend
+                    .rename(&invalid, &uri(&target)?, RenameFlags::NoReplace, context())
+                    .await,
+                Err(VfsError::InvalidInput(_))
+            ),
+            "a source ending in {suffix} must be InvalidInput, not a syscall"
+        );
     }
     let cancelled = context();
     cancelled.cancellation.cancel();
-    assert!(matches!(
-        LocalBackend
-            .rename(&uri(&source)?, &uri(&target)?, RenameFlags::NoReplace, cancelled)
-            .await,
-        Err(VfsError::Cancelled)
-    ));
+    assert!(
+        matches!(
+            LocalBackend
+                .rename(&uri(&source)?, &uri(&target)?, RenameFlags::NoReplace, cancelled)
+                .await,
+            Err(VfsError::Cancelled)
+        ),
+        "a pre-cancelled rename must not reach the syscall"
+    );
     let mut expired = context();
     expired.deadline = Some(Instant::now());
-    assert!(matches!(
-        LocalBackend.rename(&uri(&source)?, &uri(&target)?, RenameFlags::NoReplace, expired).await,
-        Err(VfsError::Timeout)
-    ));
+    assert!(
+        matches!(
+            LocalBackend
+                .rename(&uri(&source)?, &uri(&target)?, RenameFlags::NoReplace, expired)
+                .await,
+            Err(VfsError::Timeout)
+        ),
+        "an expired deadline must report Timeout before renaming"
+    );
     let missing = uri(&directory.path().join("missing"))?;
     assert!(
-        matches!(LocalBackend.rename(&missing, &uri(&target)?, RenameFlags::NoReplace, context()).await, Err(VfsError::NotFound { uri }) if uri == missing)
+        matches!(LocalBackend.rename(&missing, &uri(&target)?, RenameFlags::NoReplace, context()).await, Err(VfsError::NotFound { uri }) if uri == missing),
+        "a missing source must be reported as NotFound with its own URI"
     );
     assert_eq!(fs::read(&source)?, b"preserved");
-    assert!(!target.exists());
+    assert!(!target.exists(), "no refused rename may create the destination");
     Ok(())
 }
 
@@ -163,14 +187,15 @@ async fn distinct_parent_descriptors_support_same_filesystem_move_without_clobbe
     LocalBackend.rename(&uri(&source)?, &uri(&target)?, RenameFlags::NoReplace, context()).await?;
     let after = fs::metadata(&target)?;
     assert_eq!((before.dev(), before.ino()), (after.dev(), after.ino()));
-    assert!(!source.exists());
+    assert!(!source.exists(), "the moved name must be gone from the left directory");
     assert_eq!(fs::read(&target)?, b"move across directories");
     fs::write(&source, b"second source")?;
     let result = LocalBackend
         .rename(&uri(&source)?, &uri(&target)?, RenameFlags::NoReplace, context())
         .await;
     assert!(
-        matches!(result, Err(VfsError::Io { source, .. }) if source.kind() == std::io::ErrorKind::AlreadyExists)
+        matches!(result, Err(VfsError::Io { ref source, .. }) if source.kind() == std::io::ErrorKind::AlreadyExists),
+        "an occupied destination must refuse the second move: {result:?}"
     );
     assert_eq!(fs::read(&source)?, b"second source");
     assert_eq!(fs::read(&target)?, b"move across directories");
@@ -201,10 +226,13 @@ async fn guarded_rename_refuses_distinct_source_then_accepts_strengthened_observ
             context(),
         )
         .await;
-    assert!(matches!(result, Err(VfsError::SourceChanged { .. })));
+    assert!(
+        matches!(result, Err(VfsError::SourceChanged { .. })),
+        "a source replaced after observation must fail SourceChanged: {result:?}"
+    );
     assert_eq!(fs::read(&source)?, b"replacement");
     assert_eq!(fs::read(&saved)?, b"original");
-    assert!(!target.exists());
+    assert!(!target.exists(), "a refused checked rename must not create the target");
     let actual = LocalBackend
         .stat(&uri(&source)?, Follow::NoFollow, StatSync::Refresh, context())
         .await?
@@ -221,7 +249,7 @@ async fn guarded_rename_refuses_distinct_source_then_accepts_strengthened_observ
         )
         .await?;
     assert_eq!(fs::read(&target)?, b"replacement");
-    assert!(!source.exists());
+    assert!(!source.exists(), "the successful checked rename removes the source name");
     assert_eq!(fs::read(&saved)?, b"original");
     Ok(())
 }
@@ -240,19 +268,22 @@ async fn guarded_symlink_checks_link_object_without_following_its_target()
         .await?
         .local_identity
         .ok_or("missing identity")?;
-    assert!(matches!(
-        LocalBackend
-            .rename(
-                &uri(&link)?,
-                &uri(&target)?,
-                RenameFlags::NoReplaceChecked { expected_source: original },
-                context()
-            )
-            .await,
-        Err(VfsError::SourceChanged { .. })
-    ));
-    assert!(fs::symlink_metadata(&link)?.is_symlink());
-    assert!(!target.exists());
+    assert!(
+        matches!(
+            LocalBackend
+                .rename(
+                    &uri(&link)?,
+                    &uri(&target)?,
+                    RenameFlags::NoReplaceChecked { expected_source: original },
+                    context()
+                )
+                .await,
+            Err(VfsError::SourceChanged { .. })
+        ),
+        "the identity of the referent must not authorise moving the link"
+    );
+    assert!(fs::symlink_metadata(&link)?.is_symlink(), "the refused link must stay in place");
+    assert!(!target.exists(), "a refused checked rename must not create the target");
     let observed = LocalBackend
         .stat(&uri(&link)?, Follow::NoFollow, StatSync::Refresh, context())
         .await?
@@ -266,7 +297,10 @@ async fn guarded_symlink_checks_link_object_without_following_its_target()
             context(),
         )
         .await?;
-    assert!(fs::symlink_metadata(&target)?.is_symlink());
+    assert!(
+        fs::symlink_metadata(&target)?.is_symlink(),
+        "the moved object stays a symlink, unresolved"
+    );
     assert_eq!(fs::read_link(&target)?, outside);
     assert_eq!(fs::read(&outside)?, b"outside data");
     Ok(())
@@ -295,9 +329,15 @@ async fn captured_destination_parent_replacement_is_rejected_before_rename()
     let result = LocalBackend
         .rename(&uri(&source)?, &uri(&destination.join("source"))?, RenameFlags::NoReplace, request)
         .await;
-    assert!(matches!(result, Err(VfsError::DestinationChanged { .. })));
-    assert_eq!(fs::read(&source)?, b"source");
-    assert!(!destination.join("source").exists());
-    assert!(!old.join("source").exists());
+    assert!(
+        matches!(result, Err(VfsError::DestinationChanged { .. })),
+        "a replaced destination parent must fail DestinationChanged: {result:?}"
+    );
+    assert_eq!(fs::read(&source)?, b"source", "the source must survive the refusal");
+    assert!(
+        !destination.join("source").exists(),
+        "nothing may be written into the replacement parent"
+    );
+    assert!(!old.join("source").exists(), "nothing may be written into the old parent");
     Ok(())
 }

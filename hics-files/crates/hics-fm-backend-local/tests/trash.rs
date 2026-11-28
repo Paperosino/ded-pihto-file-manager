@@ -191,21 +191,36 @@ fn second_trash_of_same_name_gets_a_unique_entry() -> TestResult {
     assert_eq!(fs::read(&b.trashed)?, b"two");
 
     let (entries, problems) = trash::list(&sandbox.location())?;
-    assert!(problems.is_empty(), "{problems:?}");
+    assert!(problems.is_empty(), "two well-formed entries list cleanly: {problems:?}");
     assert_eq!(entries.len(), 2);
     let originals: Vec<_> = entries.iter().map(|entry| entry.original.clone()).collect();
-    assert!(originals.contains(&first));
-    assert!(originals.contains(&second));
+    assert!(originals.contains(&first), "the first original path must be listed: {originals:?}");
+    assert!(originals.contains(&second), "the second original path must be listed: {originals:?}");
     Ok(())
 }
 
 #[test]
 fn malformed_or_traversing_info_is_reported_not_guessed() -> TestResult {
-    assert!(trash::parse_info("[Trash Info]\nPath=relative/path\n").is_err());
-    assert!(trash::parse_info("[Trash Info]\nPath=/tmp/../etc/passwd\n").is_err());
-    assert!(trash::parse_info("[Trash Info]\nDeletionDate=2026-01-01T00:00:00\n").is_err());
-    assert!(trash::parse_info("[Other]\nPath=/tmp/x\n").is_err());
-    assert!(trash::parse_info("[Trash Info]\nPath=/tmp/%zz\n").is_err());
+    assert!(
+        trash::parse_info("[Trash Info]\nPath=relative/path\n").is_err(),
+        "a relative Path= outside the trash directory must be refused"
+    );
+    assert!(
+        trash::parse_info("[Trash Info]\nPath=/tmp/../etc/passwd\n").is_err(),
+        "a Path= with a parent component must be refused, not normalised"
+    );
+    assert!(
+        trash::parse_info("[Trash Info]\nDeletionDate=2026-01-01T00:00:00\n").is_err(),
+        "a body without Path= must be refused"
+    );
+    assert!(
+        trash::parse_info("[Other]\nPath=/tmp/x\n").is_err(),
+        "a body without the [Trash Info] group must be refused"
+    );
+    assert!(
+        trash::parse_info("[Trash Info]\nPath=/tmp/%zz\n").is_err(),
+        "an invalid percent escape must be refused instead of guessed"
+    );
 
     let (path, date) = trash::parse_info(
         "[Trash Info]\nPath=/home/user/a%20b.c\nDeletionDate=2026-11-27T21:00:00\n",
@@ -306,10 +321,10 @@ fn purge_removes_directory_contents_and_info() -> TestResult {
     let (entries, _) = trash::list(&sandbox.location())?;
     assert_eq!(entries.len(), 1);
     trash::purge(&entries[0])?;
-    assert!(!entries[0].object_path.exists());
-    assert!(!entries[0].info_path.exists());
+    assert!(!entries[0].object_path.exists(), "purge must delete the trashed object");
+    assert!(!entries[0].info_path.exists(), "purge must delete the .trashinfo sidecar");
     let (after, _) = trash::list(&sandbox.location())?;
-    assert!(after.is_empty());
+    assert!(after.is_empty(), "a purged trash lists nothing: {after:?}");
     Ok(())
 }
 // ---------------------------------------------------------------------------------------
@@ -357,8 +372,8 @@ fn non_utf8_object_name_survives_trash_list_restore_and_purge() -> TestResult {
     let (entries, _) = trash::list(&sandbox.location())?;
     assert_eq!(entries.len(), 1);
     trash::purge(&entries[0])?;
-    assert!(!entries[0].object_path.exists());
-    assert!(!entries[0].info_path.exists());
+    assert!(!entries[0].object_path.exists(), "permanent delete must remove the object");
+    assert!(!entries[0].info_path.exists(), "permanent delete must remove the sidecar");
     Ok(())
 }
 
@@ -376,10 +391,13 @@ fn lossy_utf8_names_are_listed_separately_and_resolved_by_bytes() -> TestResult 
     trash::trash(&second)?;
 
     let (entries, problems) = trash::list(&sandbox.location())?;
-    assert!(problems.is_empty(), "{problems:?}");
+    assert!(problems.is_empty(), "raw-byte names are valid entries: {problems:?}");
     assert_eq!(entries.len(), 2, "both entries must be listed");
     let origins: Vec<_> = entries.iter().map(|entry| entry.original.clone()).collect();
-    assert!(origins.contains(&first) && origins.contains(&second));
+    assert!(
+        origins.contains(&first) && origins.contains(&second),
+        "each lossy-colliding name keeps its own original path: {origins:?}"
+    );
 
     let first_entry = entries
         .iter()
@@ -412,10 +430,22 @@ fn recorded_path_with_parent_component_or_relative_form_is_rejected() -> TestRes
     // directory resides … it MUST not include a “..” directory, and for files not
     // “under” that directory, absolute pathnames must be used.” A `Path=` that would
     // escape its trash directory is never accepted, so no restore can be redirected.
-    assert!(trash::parse_info("[Trash Info]\nPath=relative/x\n").is_err());
-    assert!(trash::parse_info("[Trash Info]\nPath=/a/../etc/passwd\n").is_err());
-    assert!(trash::parse_info("[Trash Info]\nPath=/a/..\n").is_err());
-    assert!(trash::parse_info("[Trash Info]\nPath=\n").is_err());
+    assert!(
+        trash::parse_info("[Trash Info]\nPath=relative/x\n").is_err(),
+        "a relative Path= that leaves the trash directory must be refused"
+    );
+    assert!(
+        trash::parse_info("[Trash Info]\nPath=/a/../etc/passwd\n").is_err(),
+        "a Path= escaping through .. must be refused, not resolved"
+    );
+    assert!(
+        trash::parse_info("[Trash Info]\nPath=/a/..\n").is_err(),
+        "a Path= that is entirely .. must be refused"
+    );
+    assert!(
+        trash::parse_info("[Trash Info]\nPath=\n").is_err(),
+        "an empty Path= names no file and must be refused"
+    );
 
     // A path containing `..` must be resolved before anything is recorded, so the
     // `Path=` this module writes never contains `..` and a later restore cannot be
@@ -535,7 +565,10 @@ fn a_usable_shared_trash_takes_precedence_over_the_private_one() -> TestResult {
     let chosen = trash::mount_trash_for_tests(layout.path(), uid)
         .ok_or_else(|| "the shared trash must be chosen".to_owned())?;
     assert_eq!(chosen, shared.join(uid.to_string()));
-    assert!(chosen.join("files").is_dir() && chosen.join("info").is_dir());
+    assert!(
+        chosen.join("files").is_dir() && chosen.join("info").is_dir(),
+        "the shared trash needs both files/ and info/: {chosen:?}"
+    );
     remove_if_present(&shared.join(uid.to_string()))?;
     Ok(())
 }
@@ -550,7 +583,10 @@ fn without_a_shared_trash_the_private_one_is_created() -> TestResult {
     let chosen = trash::mount_trash_for_tests(layout.path(), uid)
         .ok_or_else(|| "the private trash must be created".to_owned())?;
     assert_eq!(chosen, layout.path().join(format!(".Trash-{uid}")));
-    assert!(chosen.join("files").is_dir() && chosen.join("info").is_dir());
+    assert!(
+        chosen.join("files").is_dir() && chosen.join("info").is_dir(),
+        "the private trash is created immediately with files/ and info/: {chosen:?}"
+    );
     Ok(())
 }
 
@@ -783,8 +819,11 @@ fn an_object_from_another_filesystem_is_copied_into_the_home_trash() -> TestResu
         trash::TrashLocation { root, mount_scoped: true }
     };
     let (entries, problems) = trash::list(&location)?;
-    assert!(problems.is_empty(), "{problems:?}");
-    assert!(entries.iter().any(|entry| entry.original == outside));
+    assert!(problems.is_empty(), "a trashed outside entry lists cleanly: {problems:?}");
+    assert!(
+        entries.iter().any(|entry| entry.original == outside),
+        "the outside original path must be listed: {entries:?}"
+    );
     // Leave no trace outside the sandbox.
     if !in_home {
         let _ = fs::remove_file(&trashed.trashed);
@@ -815,11 +854,18 @@ fn a_failed_cross_filesystem_copy_leaves_no_partial_entry() -> TestResult {
     let before = trash::list(&sandbox.location())?.0.len();
     match trash::trash(&tree) {
         Ok(trashed) => {
-            assert!(!tree.exists() || !trashed.trashed.starts_with(&tree));
+            assert!(
+                !tree.exists() || !trashed.trashed.starts_with(&tree),
+                "a trashed directory must move out of its own tree: {:?}",
+                trashed.trashed
+            );
             let _ = fs::remove_dir_all(&trashed.trashed);
             let _ = fs::remove_file(&trashed.info);
         },
-        Err(error) => assert!(!error.to_string().is_empty()),
+        Err(error) => assert!(
+            !error.to_string().is_empty(),
+            "a refused cross-filesystem object must explain itself"
+        ),
     }
     let (entries, _) = trash::list(&sandbox.location())?;
     assert_eq!(entries.len(), before, "no partial entry may appear: {entries:?}");

@@ -279,8 +279,11 @@ mod tests {
     fn a_collapsed_tree_shows_only_the_first_level() {
         let (root, state) = tree();
         let rows = state.rows(&root);
-        assert_eq!(rows.len(), 3);
-        assert!(rows.iter().all(|row| row.depth == 0));
+        assert_eq!(rows.len(), 3, "root with three children and nothing open: {rows:?}");
+        assert!(
+            rows.iter().all(|row| row.depth == 0),
+            "a collapsed tree must not show grandchildren: {rows:?}"
+        );
     }
 
     /// REQ-VIEW-040: opening a node returns "request needed" and shows a loading row, and
@@ -293,7 +296,7 @@ mod tests {
         assert!(!state.begin_expand(&folder), "no second request while loading");
         let rows = state.rows(&root);
         let row = rows.iter().find(|row| row.name == "a").ok_or("the folder row")?;
-        assert!(row.expanded);
+        assert!(row.expanded, "the requested node is open: {row:?}");
         assert!(row.loading, "the row shows that it is loading");
         assert_eq!(rows.len(), 3, "no children have arrived, so no extra rows");
         Ok(())
@@ -308,7 +311,7 @@ mod tests {
         let rows = state.rows(&root);
         assert_eq!(rows.len(), 4);
         let inner = rows.iter().find(|row| row.name == "inner.txt").ok_or("the child row")?;
-        assert_eq!(inner.depth, 1);
+        assert_eq!(inner.depth, 1, "the child sits one level under the root: {inner:?}");
         Ok(())
     }
 
@@ -335,7 +338,7 @@ mod tests {
         let row =
             state.rows(&root).into_iter().find(|row| row.name == "c").ok_or("the folder row")?;
         assert!(row.empty, "the user should see that it is empty, not a spinner");
-        assert!(!row.loading);
+        assert!(!row.loading, "a loaded empty folder must stop the spinner: {row:?}");
         assert!(!state.begin_expand(&folder), "an empty folder is not re-requested");
         Ok(())
     }
@@ -349,7 +352,7 @@ mod tests {
         state.set_failed(&folder);
         let row =
             state.rows(&root).into_iter().find(|row| row.name == "a").ok_or("the folder row")?;
-        assert!(!row.loading);
+        assert!(!row.loading, "a failed load must stop the spinner: {row:?}");
         Ok(())
     }
 
@@ -362,7 +365,7 @@ mod tests {
         let saved = state.expanded_uris();
         let mut restored = TreeState::new(root.clone(), vec![(EntryId(1), "a".to_owned(), true)]);
         restored.restore_expanded(&saved);
-        assert!(restored.is_expanded(&folder));
+        assert!(restored.is_expanded(&folder), "the saved expansion set must reopen the folder");
     }
 
     /// Stored paths are relative to the root, because row identities do not survive a
@@ -401,15 +404,18 @@ mod tests {
         let mut state = TreeState::new_raw(root.clone(), vec![(EntryId(7), raw, true)]);
         let row = state.rows(&root).into_iter().next().ok_or("root row")?;
         assert_eq!(row.uri.local_bytes(), b"/root/raw-\xff\n");
-        assert!(!row.name.contains('\n'));
-        assert!(state.begin_expand(&row.uri));
+        assert!(
+            !row.name.contains('\n'),
+            "the display name must not keep the raw newline: {row:?}"
+        );
+        assert!(state.begin_expand(&row.uri), "a raw-named directory must be expandable");
         state.set_children_raw(
             &row.uri,
             vec![(EntryId(8), EntryName::new(b"nested".to_vec())?, true)],
         );
         let nested = state.rows(&root).into_iter().find(|r| r.depth == 1).ok_or("nested row")?;
-        assert!(nested.directory);
-        assert!(state.begin_expand(&nested.uri));
+        assert!(nested.directory, "the nested raw entry is a directory: {nested:?}");
+        assert!(state.begin_expand(&nested.uri), "the nested raw directory must be expandable");
         state.set_children_raw(
             &nested.uri,
             vec![(EntryId(9), EntryName::new(b"file".to_vec())?, false)],
@@ -418,7 +424,7 @@ mod tests {
         assert_eq!(leaf.uri.local_bytes(), b"/root/raw-\xff\n/nested/file");
         state.collapse(&row.uri);
         assert_eq!(state.rows(&root).len(), 1);
-        assert!(!state.begin_expand(&row.uri));
+        assert!(!state.begin_expand(&row.uri), "the collapsed children are cached, so no reload");
         assert_eq!(state.rows(&root).len(), 3);
         Ok(())
     }
@@ -428,25 +434,30 @@ mod tests {
         let (root, mut state) = tree();
         let folder = uri("/root/a");
         state.restore_expanded(std::slice::from_ref(&folder));
-        assert!(state.begin_expand(&folder));
-        assert!(!state.begin_expand(&folder));
+        assert!(state.begin_expand(&folder), "a restored folder without children requests them");
+        assert!(!state.begin_expand(&folder), "a second open must not queue another request");
         state.set_failed(&folder);
-        assert!(!state.is_expanded(&folder));
+        assert!(!state.is_expanded(&folder), "a failed load must not stay expanded");
         assert!(
             state
                 .rows(&root)
                 .into_iter()
                 .find(|row| row.uri == folder)
-                .is_some_and(|row| row.failed && !row.empty && !row.loading)
+                .is_some_and(|row| row.failed && !row.empty && !row.loading),
+            "a failed load shows failed, never empty and never loading"
         );
-        assert!(state.begin_expand(&folder));
+        assert!(state.begin_expand(&folder), "a failed folder must be retryable");
         assert!(
             state
                 .rows(&root)
                 .into_iter()
                 .find(|row| row.uri == folder)
-                .is_some_and(|row| !row.failed)
+                .is_some_and(|row| !row.failed),
+            "a retry must clear the failed marker"
         );
-        assert!(state.rows(&root).iter().any(|row| row.loading));
+        assert!(
+            state.rows(&root).iter().any(|row| row.loading),
+            "a retry shows the spinner until the children arrive"
+        );
     }
 }

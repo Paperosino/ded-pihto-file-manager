@@ -638,14 +638,20 @@ mod tests {
                     assert_eq!(std::fs::read(&target)?, b"complete data");
                 },
                 1 => {
-                    assert!(matches!(result, Err(VfsError::Cancelled)));
+                    assert!(
+                        matches!(result, Err(VfsError::Cancelled)),
+                        "a cancelled copy must report Cancelled, got {result:?}"
+                    );
                     assert!(
                         !target.exists(),
                         "nothing may be published when the copy does not succeed"
                     );
                 },
                 _ => {
-                    assert!(matches!(result, Err(VfsError::SourceChanged { .. })));
+                    assert!(
+                        matches!(result, Err(VfsError::SourceChanged { .. })),
+                        "a replaced source must report SourceChanged, got {result:?}"
+                    );
                     assert!(
                         !target.exists(),
                         "nothing may be published when the copy does not succeed"
@@ -693,8 +699,14 @@ mod tests {
         }
         assert!(!target.exists(), "nothing may be published when the copy does not succeed");
         owner.abort();
-        assert!(owner.await.is_err_and(|error| error.is_cancelled()));
-        assert!(tokio::time::timeout(Duration::from_secs(3), completion).await??);
+        assert!(
+            owner.await.is_err_and(|error| error.is_cancelled()),
+            "aborting the owning task must surface as cancellation, not a panic"
+        );
+        assert!(
+            tokio::time::timeout(Duration::from_secs(3), completion).await??,
+            "the worker must finish (as cancelled) within 3 s of the owner abort"
+        );
         assert_ne!(pause.status(), PauseStatus::Paused);
         assert!(!target.exists(), "nothing may be published when the copy does not succeed");
         assert_eq!(std::fs::read_dir(root.path())?.count(), 1);
@@ -758,7 +770,10 @@ mod tests {
                     }
                 });
             assert!(staged, "the temporary file must exist before it is published");
-            assert!(matches!(result, Err(VfsError::Cancelled)));
+            assert!(
+                matches!(result, Err(VfsError::Cancelled)),
+                "cancellation at any checkpoint must report Cancelled"
+            );
             assert!(!target.exists(), "nothing may be published when the copy does not succeed");
             assert_eq!(std::fs::read_dir(root.path())?.count(), 1);
             assert_eq!(progress.snapshot().stage, CopyStage::Finalizing);
@@ -771,7 +786,10 @@ mod tests {
         let source = root.path().join("source");
         let target = root.path().join("target");
         std::fs::write(&source, b"complete data")?;
-        for stage in [Checkpoint::DataComplete, Checkpoint::BeforePublish] {
+        for (stage, stage_name) in [
+            (Checkpoint::DataComplete, "data-complete"),
+            (Checkpoint::BeforePublish, "before-publish"),
+        ] {
             let context = context();
             let result =
                 copy_inner(&uri(&source)?, &uri(&target)?, options(), roomy(), &context, |point| {
@@ -779,7 +797,10 @@ mod tests {
                         context.cancellation.cancel();
                     }
                 });
-            assert!(matches!(result, Err(VfsError::Cancelled)));
+            assert!(
+                matches!(result, Err(VfsError::Cancelled)),
+                "cancellation at the {stage_name} checkpoint must report Cancelled"
+            );
             assert!(!target.exists(), "nothing may be published when the copy does not succeed");
             assert_eq!(std::fs::read_dir(root.path())?.count(), 1);
             assert_eq!(std::fs::read(&source)?, b"complete data");
@@ -841,7 +862,10 @@ mod tests {
                 }
             });
         changed?;
-        assert!(matches!(result, Err(VfsError::SourceChanged { .. })));
+        assert!(
+            matches!(result, Err(VfsError::SourceChanged { .. })),
+            "a resized source must report SourceChanged, got {result:?}"
+        );
         assert!(!target.exists(), "nothing may be published when the copy does not succeed");
         assert_eq!(std::fs::read_dir(root.path())?.count(), 1);
         Ok(())
@@ -868,7 +892,9 @@ mod tests {
         changed?;
         match result {
             Ok(_) => assert_eq!(std::fs::read(&target)?, b"original"),
-            Err(VfsError::SourceChanged { .. }) => assert!(!target.exists()),
+            Err(VfsError::SourceChanged { .. }) => {
+                assert!(!target.exists(), "a replaced source must not leave a target behind")
+            },
             Err(error) => return Err(error.into()),
         }
         assert_eq!(std::fs::read(source)?, b"replacement");
@@ -888,12 +914,15 @@ mod tests {
             let mut paths = TransferPaths { cfr, sendfile, buffer: Vec::new() };
             let size = i64::try_from(bytes.len())?;
             let method = paths.transfer(&source, &target, 0, size, &context())?;
-            assert!(method == expected || (!sendfile && method == CopyMethod::Buffered));
+            assert!(
+                method == expected || (!sendfile && method == CopyMethod::Buffered),
+                "expected {expected:?} (sendfile={sendfile}), got {method:?}"
+            );
             let mut actual = vec![0; bytes.len()];
             target.read_exact_at(&mut actual, 0)?;
             assert_eq!(actual, bytes);
             assert!(
-                matches!(paths.transfer(&source, &target, size, size + 1, &context()), Err(VfsError::Io { source, .. }) if source.kind() == io::ErrorKind::UnexpectedEof)
+                matches!(paths.transfer(&source, &target, size, size + 1, &context()), Err(VfsError::Io { ref source, .. }) if source.kind() == io::ErrorKind::UnexpectedEof)
             );
         }
         Ok(())
@@ -964,7 +993,10 @@ mod tests {
                 }
             });
         assert_eq!(native_result, 0);
-        assert!(matches!(result, Err(VfsError::SourceChanged { .. })));
+        assert!(
+            matches!(result, Err(VfsError::SourceChanged { .. })),
+            "a source replaced mid-transfer must report SourceChanged, got {result:?}"
+        );
         assert!(!target.exists(), "nothing may be published when the copy does not succeed");
         assert_eq!(std::fs::read_dir(root.path())?.count(), 1);
         Ok(())

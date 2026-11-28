@@ -339,9 +339,15 @@ mod tests {
             decoded.after_overflow,
             Some(WatchEvent::Rescan { reason: RescanReason::Invalidated })
         );
-        assert!(decode(&records[..15], 4).is_err());
-        assert!(decode(&record(4, libc::IN_CREATE, b"x\0")[..17], 4).is_err());
-        assert!(decode(&record(5, libc::IN_CREATE, b""), 4).is_err());
+        assert!(decode(&records[..15], 4).is_err(), "a record shorter than the header is refused");
+        assert!(
+            decode(&record(4, libc::IN_CREATE, b"x\0")[..17], 4).is_err(),
+            "a record truncated inside the name is refused"
+        );
+        assert!(
+            decode(&record(5, libc::IN_CREATE, b""), 4).is_err(),
+            "an unterminated name is refused"
+        );
         assert_eq!(decode(&[], 4)?.event, None);
         Ok(())
     }
@@ -369,13 +375,16 @@ mod tests {
         for errno in
             [libc::ENOSPC, libc::EMFILE, libc::ENFILE, libc::ENOMEM, libc::ENOSYS, libc::EOPNOTSUPP]
         {
-            assert!(fallback_error(&VfsError::from_io(io::Error::from_raw_os_error(errno), &uri)));
+            assert!(
+                fallback_error(&VfsError::from_io(io::Error::from_raw_os_error(errno), &uri)),
+                "errno {errno} exhausts the instance budget and must select polling"
+            );
         }
-        assert!(!fallback_error(&VfsError::Cancelled));
-        assert!(!fallback_error(&VfsError::from_io(
-            io::Error::from_raw_os_error(libc::EACCES),
-            &uri
-        )));
+        assert!(!fallback_error(&VfsError::Cancelled), "cancellation must not select polling");
+        assert!(
+            !fallback_error(&VfsError::from_io(io::Error::from_raw_os_error(libc::EACCES), &uri)),
+            "a permission error must be reported, not silently downgraded to polling"
+        );
         Ok(())
     }
     #[tokio::test]
@@ -393,7 +402,7 @@ mod tests {
         let start = Instant::now();
         let event = tokio::time::timeout(Duration::from_secs(3), watch.next_event()).await??;
         assert_eq!(event, Some(WatchEvent::Rescan { reason: RescanReason::Changed }));
-        assert!(start.elapsed() >= WINDOW);
+        assert!(start.elapsed() >= WINDOW, "the first event must wait for the debounce window");
         assert!(tokio::time::timeout(Duration::from_millis(30), watch.next_event()).await.is_err());
         drop(watch);
         Ok(())
@@ -408,24 +417,33 @@ mod tests {
         let context = OpContext::new(DirGeneration(1));
         let mut watch = LocalBackend.watch(&uri, WatchMode::DirtyOnly, context.clone()).await?;
         context.cancellation.cancel();
-        assert!(matches!(watch.next_event().await, Err(VfsError::Cancelled)));
+        assert!(
+            matches!(watch.next_event().await, Err(VfsError::Cancelled)),
+            "a cancelled watch must report Cancelled"
+        );
         drop(watch);
-        assert!(matches!(
-            LocalBackend
-                .watch(
-                    &uri,
-                    WatchMode::Recursive { depth: 2, max_dirs: 2000 },
-                    OpContext::new(DirGeneration(1))
-                )
-                .await,
-            Err(VfsError::Unsupported { .. })
-        ));
+        assert!(
+            matches!(
+                LocalBackend
+                    .watch(
+                        &uri,
+                        WatchMode::Recursive { depth: 2, max_dirs: 2000 },
+                        OpContext::new(DirGeneration(1))
+                    )
+                    .await,
+                Err(VfsError::Unsupported { .. })
+            ),
+            "a depth above the inotify limit must be Unsupported, not a silent shallow watch"
+        );
         let mut expired = OpContext::new(DirGeneration(2));
         expired.deadline = Some(std::time::Instant::now());
-        assert!(matches!(
-            LocalBackend.watch(&uri, WatchMode::Shallow, expired).await,
-            Err(VfsError::Timeout)
-        ));
+        assert!(
+            matches!(
+                LocalBackend.watch(&uri, WatchMode::Shallow, expired).await,
+                Err(VfsError::Timeout)
+            ),
+            "an expired deadline must report Timeout instead of watching"
+        );
         let mut watch =
             LocalBackend.watch(&uri, WatchMode::Shallow, OpContext::new(DirGeneration(3))).await?;
         std::fs::remove_dir(&path)?;
@@ -476,21 +494,27 @@ mod transition_tests {
         let held = crate::blocking::SLOTS.clone().acquire_many_owned(8).await?;
         let mut receive = stream.next_event();
         std::future::poll_fn(|cx| {
-            assert!(receive.as_mut().poll(cx).is_pending());
+            assert!(
+                receive.as_mut().poll(cx).is_pending(),
+                "without a blocking slot the receive must stay pending"
+            );
             std::task::Poll::Ready(())
         })
         .await;
         drop(receive);
-        assert!(stream.inner.is_none());
-        assert!(stream.pending_event.is_some());
+        assert!(stream.inner.is_none(), "the inotify stream is taken while the event is pending");
+        assert!(
+            stream.pending_event.is_some(),
+            "the invalidation is held until it can be delivered"
+        );
         stream.set_poll_state(hics_fm_vfs::PollState::Visible);
         stream.touch();
         drop(held);
         let event = tokio::time::timeout(Duration::from_secs(5), stream.next_event()).await??;
         assert_eq!(event, Some(WatchEvent::Rescan { reason: RescanReason::Invalidated }));
         assert_eq!(stream.mechanism(), hics_fm_vfs::WatchMechanism::Polling);
-        assert!(stream.pending_event.is_none());
-        assert!(stream.inner.is_some());
+        assert!(stream.pending_event.is_none(), "the held event was delivered exactly once");
+        assert!(stream.inner.is_some(), "the inotify stream is restored after delivery");
         Ok(())
     }
 }
