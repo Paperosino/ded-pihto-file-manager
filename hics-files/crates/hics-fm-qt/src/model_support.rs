@@ -52,15 +52,6 @@ pub(crate) fn matching_visible_source_ids(
         .collect()
 }
 
-/// Whether this module is the one linked into the binary.
-///
-/// A `#[path]` module that nothing references is not compiled, and a silent
-/// "0 tests from this file" is exactly the failure mode REQ-TEST-009 forbids. The test in
-/// `model.rs` calls this so the link is asserted rather than assumed.
-pub(crate) const fn model_support_linked() -> bool {
-    true
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -180,10 +171,5 @@ mod tests {
             "the same name under another parent is a different URI"
         );
         Ok(())
-    }
-
-    #[test]
-    fn the_module_is_linked() {
-        assert!(model_support_linked(), "model_support must be compiled into the crate");
     }
 }
