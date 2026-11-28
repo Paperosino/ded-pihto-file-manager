@@ -1381,6 +1381,8 @@ impl qobject::FolderModel {
                             model.as_mut().set_error(QString::default());
                             model.as_mut().set_sort_field(field);
                             model.as_mut().set_sort_descending(descending);
+                            // The new sort is now this folder's view state (REQ-VIEW-001).
+                            model.as_mut().remember_view();
                             model.as_mut().sort_applied();
                         } else {
                             model.as_mut().rust_mut().row_by_id = old_map;
@@ -1660,6 +1662,8 @@ impl qobject::FolderModel {
         let selected = i32::try_from(self.rust().selection.len()).unwrap_or(i32::MAX);
         self.as_mut().set_selected_count(selected);
         self.as_mut().set_show_hidden(next);
+        // Remember the change for this folder (REQ-VIEW-001); the disk write is debounced.
+        self.as_mut().remember_view();
         let pending = self.as_mut().rust_mut().pending_navigation.take();
         if let Some(uri) = pending {
             self.start_listing(uri);
@@ -1667,7 +1671,46 @@ impl qobject::FolderModel {
         }
         cursor
     }
+    /// Apply the remembered view state for `uri`, or its nearest ancestor's (REQ-VIEW-002).
+    ///
+    /// Called before the first batch arrives so the listing is drawn in the right mode and
+    /// sort from the start, rather than being re-sorted after it appears.
+    fn apply_remembered_view(mut self: Pin<&mut Self>, uri: &Uri) {
+        let path = String::from_utf8_lossy(uri.local_bytes()).into_owned();
+        let home = std::env::var("HOME").unwrap_or_default();
+        let important = !home.is_empty() && (path == home || path.starts_with(&format!("{home}/")));
+        let key = hics_fm_core::FolderKey { path: &path, important };
+        let state = crate::view_store::store(|store| store.resolve(&key));
+        self.as_mut().rust_mut().sort_field = state.sort_field;
+        self.as_mut().rust_mut().sort_descending = state.sort_descending;
+        self.as_mut().rust_mut().show_hidden = state.show_hidden;
+        self.as_mut().set_show_hidden(state.show_hidden);
+        self.as_mut().set_sort_descending(state.sort_descending);
+    }
+
+    /// Record the current view state for the folder being shown (REQ-VIEW-001/006).
+    ///
+    /// The write is debounced by the caller; this only updates the in-memory store.
+    fn remember_view(self: Pin<&mut Self>) {
+        let Some(uri) = self.rust().uri.clone() else { return };
+        let path = String::from_utf8_lossy(uri.local_bytes()).into_owned();
+        let home = std::env::var("HOME").unwrap_or_default();
+        let important = !home.is_empty() && (path == home || path.starts_with(&format!("{home}/")));
+        let key = hics_fm_core::FolderKey { path: &path, important };
+        let state = hics_fm_core::ViewState {
+            sort_field: self.rust().sort_field,
+            sort_descending: self.rust().sort_descending,
+            show_hidden: self.rust().show_hidden,
+            ..hics_fm_core::ViewState::default()
+        };
+        let changed = crate::view_store::store(|store| store.remember_if_changed(&key, &state));
+        if changed {
+            crate::view_store::request_save();
+        }
+    }
+
     fn start_listing(mut self: Pin<&mut Self>, uri: Uri) {
+        self.as_mut().apply_remembered_view(&uri);
         if self.rust().pending_created.as_ref().is_some_and(|(parent, _, _)| parent != &uri) {
             self.as_mut().rust_mut().pending_created = None;
         }

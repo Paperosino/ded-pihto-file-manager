@@ -61,6 +61,10 @@ private:
     bool m_truncateChecked = false;
     int m_filterStage = 0;
     bool m_quickViewChecked = false;
+    bool m_viewStateChecked = false;
+    int m_viewStateStage = 0;
+    int m_viewStateRetries = 0;
+    QString m_viewStateHome;
     int m_filterBaseline = 0;
     int m_languageRetries = 0;
     int m_moveRetries = 0;

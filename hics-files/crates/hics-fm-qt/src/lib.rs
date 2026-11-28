@@ -14,6 +14,7 @@ pub mod search_text;
 mod transfer_estimate;
 mod trash_model;
 mod type_ahead;
+mod view_store;
 use std::sync::OnceLock;
 static RUNTIME: OnceLock<tokio::runtime::Handle> = OnceLock::new();
 

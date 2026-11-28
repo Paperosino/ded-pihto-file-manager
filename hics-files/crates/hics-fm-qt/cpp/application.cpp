@@ -1294,6 +1294,70 @@ void SmokeProbe::check() {
         }
     }
 
+    // View-state proof (REQ-VIEW-001/002): a folder's sort is remembered, and a subfolder
+    // with no state of its own inherits it.
+    if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_VIEWSTATE") && !m_viewStateChecked) {
+        auto* folder = root->findChild<QObject*>("folderModel");
+        if (!folder) { QCoreApplication::exit(560); return; }
+        auto quiet = [&] {
+            return !folder->property("busy").toBool() && !folder->property("sorting").toBool()
+                && !folder->property("refreshing").toBool();
+        };
+        switch (m_viewStateStage) {
+        case 0:
+            if (!quiet() || folder->property("count").toInt() < 2) return;
+            m_viewStateHome = folder->property("location").toString();
+            // The sort runs on the blocking pool, so the probe waits for `sorting` to clear.
+            QMetaObject::invokeMethod(folder, "sortBy", Q_ARG(int, 1), Q_ARG(bool, true));
+            m_viewStateStage = 1;
+            m_viewStateRetries = 0;
+            QTimer::singleShot(60, this, &SmokeProbe::check);
+            return;
+        case 1:
+            if (!quiet()) {
+                if (m_viewStateRetries++ < 200) { QTimer::singleShot(50, this, &SmokeProbe::check); return; }
+                std::fprintf(stderr, "viewstate probe: the sort never finished\n");
+                QCoreApplication::exit(563); return;
+            }
+            if (folder->property("sortField").toInt() != 1
+                || !folder->property("sortDescending").toBool()) {
+                std::fprintf(stderr, "viewstate probe: sort did not apply (%d/%d)\n",
+                    folder->property("sortField").toInt(),
+                    static_cast<int>(folder->property("sortDescending").toBool()));
+                QCoreApplication::exit(561); return;
+            }
+            m_viewStateRetries = 0;
+            QMetaObject::invokeMethod(folder, "openDirectory",
+                Q_ARG(QString, QStringLiteral("file://") + m_viewStateHome + QStringLiteral("/folder")));
+            m_viewStateStage = 2;
+            QTimer::singleShot(80, this, &SmokeProbe::check);
+            return;
+        default:
+            // The fixture subfolder is empty: an empty listing is a loaded one.
+            if (!quiet() || !folder->property("location").toString().endsWith(
+                    m_viewStateHome + QStringLiteral("/folder"))) {
+                if (m_viewStateRetries++ < 200) { QTimer::singleShot(50, this, &SmokeProbe::check); return; }
+                std::fprintf(stderr, "viewstate probe: the subfolder never loaded (%s)\n",
+                    qPrintable(folder->property("location").toString()));
+                QCoreApplication::exit(564); return;
+            }
+            std::fprintf(stderr, "viewstate: subfolder field=%d desc=%d\n",
+                folder->property("sortField").toInt(),
+                static_cast<int>(folder->property("sortDescending").toBool()));
+            if (folder->property("sortField").toInt() != 1
+                || !folder->property("sortDescending").toBool()) {
+                std::fprintf(stderr, "viewstate probe: the subfolder did not inherit the sort\n");
+                QCoreApplication::exit(562); return;
+            }
+            std::fprintf(stderr, "PASS: view state is remembered and inherited\n");
+            // Leave the fixture where the rest of the run expects it before finishing.
+            QMetaObject::invokeMethod(folder, "openDirectory",
+                Q_ARG(QString, QStringLiteral("file://") + m_viewStateHome));
+            m_viewStateChecked = true;
+            return;
+        }
+    }
+
     // Quick view proof (REQ-SEL-015): Space previews the entry and must not launch it.
     if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_QUICKVIEW") && !m_quickViewChecked) {
         auto* folder = root->findChild<QObject*>("folderModel");
@@ -3524,7 +3588,8 @@ int run_gui_test(QQmlApplicationEngine& engine, const QString& output, int expec
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_LANGUAGE")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_RTL")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_FILTER")
-        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_QUICKVIEW");
+        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_QUICKVIEW")
+        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_VIEWSTATE");
     const int budget = long_flow ? 45000 : 10000;
     QTimer::singleShot(budget, &probe, &SmokeProbe::timed_out);
     return QCoreApplication::exec();

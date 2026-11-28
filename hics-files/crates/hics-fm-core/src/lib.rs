@@ -18,6 +18,9 @@ pub use query::{
     DEFAULT_LIMIT, Field, ParseError, ParseErrorCode, Query, TextTerm, parse as parse_query,
 };
 pub use truncate::{cluster_boundaries, elide_middle, truncate_to_width};
+pub use view_state::{
+    DEFAULT_LIMIT as DEFAULT_VIEW_LIMIT, FolderKey, ViewMode, ViewState, ViewStore,
+};
 mod history;
 mod name;
 mod name_text;
@@ -26,6 +29,7 @@ mod sort;
 mod truncate;
 mod type_ahead;
 mod uri;
+mod view_state;
 
 pub use history::NavigationHistory;
 pub use name::{EntryName, NameError};

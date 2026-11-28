@@ -7027,18 +7027,26 @@
    "source": "docs/spec/12-views.md",
    "line": 63,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[39a6549] ViewStore keys state by folder; view_store.rs persists it to $XDG_CONFIG_HOME/hics-fm/views.json."
+   ],
+   "verification_evidence": [
+    "[39a6549] HICS_FM_SMOKE_VIEWSTATE sorts the home folder by size and reads it back; view_store round-trip test"
+   ]
   },
   {
    "id": "REQ-VIEW-002",
    "source": "docs/spec/12-views.md",
    "line": 64,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[39a6549] resolve() walks up to the nearest ancestor that has an entry and clears its scroll."
+   ],
+   "verification_evidence": [
+    "[39a6549] view_state::tests::a_new_folder_inherits_its_nearest_ancestor — fails when ancestor precedence is broken; GUI probe: the subfolder shows field=1, desc=1"
+   ]
   },
   {
    "id": "REQ-VIEW-003",
@@ -7054,23 +7062,29 @@
    "source": "docs/spec/12-views.md",
    "line": 66,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[39a6549] The store is bounded and evicts the least-recently-used folder, never an important place."
+   ],
+   "verification_evidence": [
+    "[39a6549] view_state::tests::the_store_evicts_the_least_recently_used_folder"
+   ]
   },
   {
    "id": "REQ-VIEW-005",
    "source": "docs/spec/12-views.md",
    "line": 67,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
     "2026-11-27: FileView captures first visible EntryId plus pixel offset and restores it after incremental same-directory refresh in list/grid. Missing anchor falls back to clamped position. See docs/implementation/REFRESH.md.",
-    "2026-11-27: unique complete physical rename observations retain ID; cache payload updates after Rust projection commit preserve row identity/selected state. Immutable rename target is invalidated when the observed raw source name changes; context menu resolves the new row after refresh."
+    "2026-11-27: unique complete physical rename observations retain ID; cache payload updates after Rust projection commit preserve row identity/selected state. Immutable rename target is invalidated when the observed raw source name changes; context menu resolves the new row after refresh.",
+    "[39a6549] Scroll is stored as (EntryId, offset)."
    ],
    "verification_evidence": [
     "127 workspace tests; refresh GUI list/grid × normal/narrow PASS, persistent index/selection/pixel anchor/draft preservation, controlled replacement, read failure/recovery and owned-copy refresh; software/offscreen acceptance.",
-    "136 workspace tests, native cache payload/roles/no-op/invalid-batch contract and manual/inotify/poll GUI rename-return/current URI/menu target checks PASS. Existing draft/replacement/read-error/owned-copy probes remain active; this is software/offscreen local-fixture acceptance."
+    "136 workspace tests, native cache payload/roles/no-op/invalid-batch contract and manual/inotify/poll GUI rename-return/current URI/menu target checks PASS. Existing draft/replacement/read-error/owned-copy probes remain active; this is software/offscreen local-fixture acceptance.",
+    "[39a6549] view_state::tests::scroll_survives_a_round_trip_as_identity_and_offset; view_store round-trip test"
    ],
    "remaining": "Sorting/filtering/navigation persistence, tree/columns and hardware/native performance acceptance remain incomplete."
   },
@@ -7079,9 +7093,13 @@
    "source": "docs/spec/12-views.md",
    "line": 68,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[39a6549] The write is a temporary file plus rename, and request_save debounces by 2 s superseding older writes."
+   ],
+   "verification_evidence": [
+    "[39a6549] view_store encode/parse tests; a malformed file yields no entries instead of panicking"
+   ]
   },
   {
    "id": "REQ-VIEW-020",
