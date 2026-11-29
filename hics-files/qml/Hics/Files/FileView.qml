@@ -486,7 +486,10 @@ FocusScope {
     /// stop sorting. Handing the grab back is the same thing the handler does when the
     /// gesture ends without a band.
     function bandPointerRelease() {
-        backgroundDrag.grabPointer = false
+        // `QQuickDragHandler` has no `grabPointer` property in Qt 6.12. Assigning it threw
+        // "Cannot assign to non-existent property", which aborted this handler mid-update,
+        // left the band unusable and is why the drag never published a rectangle. Ending
+        // the gesture is the handler's own business: `active` already went false.
         bandStart = Qt.point(0, 0)
         bandRect = Qt.rect(0, 0, 0, 0)
     }
