@@ -65,9 +65,38 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_INLINE_RENAME") == 1) {
     };
     auto wheel = [&](int direction) {
         const auto point = viewport->mapToScene(QPointF(viewport->width() * .8, viewport->height() * .7));
-        QWheelEvent event(point, point, QPoint(), QPoint(0, direction * 1200), Qt::NoButton,
+        // A real wheel gesture follows pointer entry. The window delivery agent must
+        // see the hover target; the previously focused editor is elsewhere.
+        static ulong timestamp = 2100000;
+        timestamp += 100;
+        const auto global = window->mapToGlobal(point);
+        QMouseEvent hover(QEvent::MouseMove, point, global, Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+        hover.setTimestamp(timestamp);
+        QCoreApplication::sendEvent(window, &hover);
+        QWheelEvent event(point, global, QPoint(), QPoint(0, direction * 1200), Qt::NoButton,
             Qt::NoModifier, Qt::NoScrollPhase, false);
-        QCoreApplication::sendEvent(window, &event); ++wheels;
+        event.setTimestamp(timestamp + 1);
+        event.setAccepted(false);
+        const auto beforeY = viewport->property("contentY").toReal();
+        const bool delivered = QCoreApplication::sendEvent(window, &event);
+        ++wheels;
+        if (wheels == 1 || wheels % 10 == 0) {
+            QString ancestors;
+            for (auto* item = viewport; item; item = item->parentItem()) {
+                ancestors += QStringLiteral("%1(%2 enabled=%3 visible=%4) <- ")
+                    .arg(item->objectName(), QString::fromLatin1(item->metaObject()->className()))
+                    .arg(item->isEnabled()).arg(item->isVisible());
+            }
+            auto* hit = window->contentItem();
+            while (auto* child = hit->childAt(hit->mapFromScene(point).x(), hit->mapFromScene(point).y())) hit = child;
+            qWarning() << "inline-rename wheel diagnostic" << "stage" << stage << "wheel" << wheels
+                << "point" << point << "global" << global << "sendEvent" << delivered << "accepted" << event.isAccepted()
+                << "beforeY" << beforeY << "afterY" << viewport->property("contentY") << "initialY" << initialY
+                << "height" << viewport->height() << "contentHeight" << viewport->property("contentHeight")
+                << "interactive" << viewport->property("interactive") << "enabled" << viewport->isEnabled()
+                << "visible" << viewport->isVisible() << "moving" << viewport->property("moving")
+                << "hit" << hit->objectName() << hit->metaObject()->className() << "ancestors" << ancestors;
+        }
     };
     if (stage == 0) {
         if (!QDir::homePath().startsWith("/var/tmp/dpfm/")
