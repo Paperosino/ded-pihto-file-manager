@@ -83,6 +83,15 @@ private:
     bool m_treeCopyDone = false;
     bool m_columnsDone = false;
     int m_columnsStage = 0;
+    bool m_viewModesDone = false;
+    int m_viewModesStage = 0;
+    int m_viewModesRetries = 0;
+    int m_columnsRow = -1;
+    int m_columnsShown = 0;
+    int m_headerRow = -1;
+    QVariant m_headerIdentity;
+    QString m_columnsSources;
+    QPointer<QObject> m_firstColumnModel;
     QPointer<QObject> m_columnsCachedModel;
     QSharedPointer<QQuickItemGrabResult> m_columnsGrab;
     bool m_treeRealDone = false;

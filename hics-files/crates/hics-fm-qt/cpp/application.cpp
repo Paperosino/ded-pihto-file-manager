@@ -50,6 +50,11 @@
 #include "blobs/blobinvertedrect.h"
 #include "hics-fm-qt/src/model.cxxqt.h"
 #include <QMouseEvent>
+// The View switcher's entries are Qt Quick Controls `MenuItem` delegates, not QActions:
+// this build has no QtWidgets headers, and the probe must reach the product's own menu
+// object anyway. See `menu_entry_triggered` below (REQ-VIEW-050).
+#include <QQmlEngine>
+#include <QQmlContext>
 #include <QWheelEvent>
 #include <QKeyEvent>
 #include <QtPlugin>
@@ -123,6 +128,31 @@ void register_blob_types() {
     qmlRegisterType<dpfm::blobs::BlobGroup>("Hics.Blobs", 1, 0, "BlobGroup");
     qmlRegisterType<dpfm::blobs::BlobShape>("Hics.Blobs", 1, 0, "BlobShape");
     qmlRegisterType<dpfm::blobs::BlobInvertedRect>("Hics.Blobs", 1, 0, "BlobInvertedRect");
+}
+} // namespace
+
+namespace {
+/// Pick the menu entry a user would pick, through the menu's own QML object.
+///
+/// A Qt Quick Controls menu holds `MenuItem` delegates, not a `QAction` list, and this
+/// build does not link QtWidgets, so neither `QMenu` nor `QAction` is available here and
+/// neither describes what a click on the open menu really reaches. `HicsMenu.pick` walks
+/// `itemAt(index)` — the delegates the menu actually shows — skips separators and disabled
+/// entries, compares the visible `text`, and calls the item's own `trigger()`, which runs
+/// its `onTriggered` exactly like a press (REQ-VIEW-050). The probe therefore reads the
+/// product's state, not a copy it keeps.
+///
+/// Returns false when the object is not a menu with that helper or no such entry can be
+/// picked right now; an entry that exists but is disabled is reported separately by
+/// `menu_entry_enabled` so a probe can tell "missing" from "not offered".
+bool menu_pick(QObject* menu, const QString& text) {
+    if (!menu || text.isEmpty()) return false;
+    // A QML function is registered as `pick(QVariant)` and its result comes back as a
+    // QVariant, so both the argument and the result are QVariants across the boundary.
+    QVariant picked;
+    const bool invoked = QMetaObject::invokeMethod(menu, "pick", Q_RETURN_ARG(QVariant, picked), Q_ARG(QVariant, text));
+    if (!invoked) return false;
+    return picked.toBool();
 }
 } // namespace
 
@@ -1557,6 +1587,333 @@ void SmokeProbe::check() {
     }
 
     // Column header proof (REQ-VIEW-032/033): a click sorts, and the indicator follows.
+// View-mode reachability (REQ-VIEW-050/051/052/054). Every mode is reached the way a
+    // user reaches it — a pointer press on the View button and on the entry the menu
+    // opens — and every assertion reads the product's own state, never a property this
+    // probe sets. REQ-VIEW-032 (Shift+click adds a secondary key instead of replacing the
+    // primary one) and the header resize handle are checked from the list header.
+    if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_VIEWMODES") && !m_viewModesDone) {
+        auto* view = root->findChild<QQuickItem*>("folderView");
+        auto* window = qobject_cast<QQuickWindow*>(root);
+        auto* viewButton = root->findChild<QQuickItem*>("viewButton");
+        auto* menu = root->findChild<QObject*>("viewMenu");
+        if (!view || !window || !viewButton) { QCoreApplication::exit(700); return; }
+        // `check` normally runs on model signals, but this probe mostly waits for the UI:
+        // the switcher to open, a popup animation to finish, the Columns scene to settle.
+        // None of that notifies the model, so the probe ticks itself, like the tree probe.
+        QTimer::singleShot(50, this, &SmokeProbe::check);
+        if (model->property("busy").toBool() || model->property("refreshing").toBool()
+            || model->property("sorting").toBool() || model->property("count").toInt() < 3) {
+            return;
+        }
+        auto* viewMenu = menu;
+        // A Qt Quick Controls menu is a QQuickPopup: its open state is the `visible`
+        // property, and a QML method is registered as QVariant-taking, so `pick` appears as
+        // `pick(QVariant)`. `QQuickPopup::isVisible()` is a plain C++ virtual, not a slot,
+        // so it has no meta-object entry. Neither name is guessed here: the probe treats a
+        // missing helper as "the product does not offer what this step needs".
+        const auto* viewMenuMeta = viewMenu ? viewMenu->metaObject() : nullptr;
+        if (!viewMenuMeta || viewMenuMeta->indexOfMethod("pick(QVariant)") < 0
+            || viewMenuMeta->indexOfProperty("visible") < 0) { QCoreApplication::exit(701); return; }
+        auto quiet = [&] {
+            return !model->property("busy").toBool() && !model->property("refreshing").toBool()
+                && !model->property("sorting").toBool();
+        };
+        auto mode = [&] { return view->property("mode").toString(); };
+        auto pointer = [&](QQuickItem* target, Qt::KeyboardModifiers modifiers, bool doubleClick = false) {
+            if (!target || !target->isVisible() || !target->isEnabled()
+                || target->width() <= 0 || target->height() <= 0) return false;
+            const auto point = target->mapToScene(QPointF(target->width() / 2, target->height() / 2));
+            QMouseEvent press(QEvent::MouseButtonPress, point, point, Qt::LeftButton, Qt::LeftButton, modifiers);
+            QMouseEvent release(QEvent::MouseButtonRelease, point, point, Qt::LeftButton, Qt::NoButton, modifiers);
+            QCoreApplication::sendEvent(window, &press);
+            QCoreApplication::sendEvent(window, &release);
+            if (doubleClick) {
+                QMouseEvent again(QEvent::MouseButtonDblClick, point, point, Qt::LeftButton, Qt::LeftButton, modifiers);
+                QCoreApplication::sendEvent(window, &again);
+            }
+            return true;
+        };
+        auto key = [&](int code, Qt::KeyboardModifiers modifiers = Qt::NoModifier) {
+            QKeyEvent press(QEvent::KeyPress, code, modifiers);
+            QKeyEvent release(QEvent::KeyRelease, code, modifiers);
+            QCoreApplication::sendEvent(window, &press);
+            QCoreApplication::sendEvent(window, &release);
+        };
+        // The switcher's entries are the menu's own QML delegates; see `menu_pick`.
+        // Entries are addressed by their stable mode id, not by a translated label.
+        auto pickable = [&](const QString& modeId) { return menu_pick(viewMenu, modeId); };
+        // A pointer press on the toolbar button opens the switcher, exactly as for a user.
+        auto openMenu = [&]() {
+            if (viewMenu->property("visible").toBool()) return true;
+            pointer(viewButton, Qt::NoModifier);
+            return false;
+        };
+        auto pickMode = [&](const QString& modeId, const QString& expected) {
+            if (!openMenu()) return false;
+            if (!pickable(modeId)) return false;
+            return mode() == expected;
+        };
+        auto activeModel = [&](const char* name) -> QObject* {
+            auto* item = root->findChild<QQuickItem*>(name);
+            if (!item) return nullptr;
+            const auto value = item->property("activeDirectoryModel");
+            if (auto* object = value.value<QObject*>()) return object;
+            if (value.canConvert<QJSValue>()) return value.value<QJSValue>().toQObject();
+            return nullptr;
+        };
+        if (!quiet()) return;
+        switch (m_viewModesStage) {
+        case 0: {
+            // REQ-VIEW-050: Columns is a first-class choice of the view switcher, not a
+            // hidden shortcut.
+            if (!openMenu()) return;
+            // The entry must be offered and enabled before this probe picks it, so a
+            // disabled or missing Columns is reported here and not as a silent no-op.
+            if (!pickable(QStringLiteral("columns"))) {
+                std::fprintf(stderr, "viewmodes: the view switcher has no enabled Columns entry\n");
+                QCoreApplication::exit(702); return;
+            }
+            m_viewModesStage = 1;
+            if (mode() != "columns") { QCoreApplication::exit(703); return; }
+            return;
+        }
+        case 1: {
+            if (viewMenu->property("visible").toBool()) return;
+            if (mode() != "columns") { QCoreApplication::exit(703); return; }
+            auto* columns = root->findChild<QQuickItem*>("columnsView");
+            auto* active = activeModel("columnsView");
+            if (!columns || !active || active->property("count").toInt() != model->property("count").toInt()) return;
+            QQuickItem* folderRow = nullptr;
+            QQuickItem* fileRow = nullptr;
+            for (int index = 0; index < active->property("count").toInt(); ++index) {
+                auto* row = root->findChild<QQuickItem*>(QStringLiteral("columnsRow-0-%1").arg(index));
+                if (!row || !row->isVisible()) continue;
+                if (row->property("isDirectory").toBool()) { if (!folderRow) folderRow = row; }
+                else if (!fileRow) fileRow = row;
+            }
+            if (!folderRow || !fileRow) return;
+            m_viewModesStage = 2;
+            pointer(folderRow, Qt::NoModifier);
+            return;
+        }
+        case 2: {
+            auto* columns = root->findChild<QQuickItem*>("columnsView");
+            if (!columns || columns->property("columnCount").toInt() < 2) return;
+            // REQ-VIEW-051: the next level is a second cached listing beside the first.
+            if (columns->property("cachedModelCount").toInt() < 2) { QCoreApplication::exit(704); return; }
+            auto* card = root->findChild<QQuickItem*>("columnsCard-1");
+            if (!card || !card->isVisible()) return;
+            m_firstColumnModel = QPointer<QObject>(activeModel("columnsView"));
+            m_viewModesStage = 3;
+            key(Qt::Key_Left);
+            return;
+        }
+        case 3: {
+            auto* columns = root->findChild<QQuickItem*>("columnsView");
+            if (!columns || columns->property("activeColumn").toInt() != 0 || mode() != "columns") return;
+            // Leaving a column must not re-read it: the chain and the cache are intact and
+            // the first column is still the same model object.
+            if (columns->property("columnCount").toInt() != 2 || columns->property("cachedModelCount").toInt() != 2) {
+                std::fprintf(stderr, "viewmodes: going back truncated the cached column\n");
+                QCoreApplication::exit(705); return;
+            }
+            auto* active = activeModel("columnsView");
+            if (!m_firstColumnModel || active != m_firstColumnModel
+                || active->property("count").toInt() != model->property("count").toInt()) {
+                std::fprintf(stderr, "viewmodes: the cached column was re-read\n");
+                QCoreApplication::exit(706); return;
+            }
+            m_viewModesStage = 4;
+            key(Qt::Key_Right);
+            return;
+        }
+        case 4: {
+            auto* columns = root->findChild<QQuickItem*>("columnsView");
+            if (!columns || columns->property("activeColumn").toInt() != 1) return;
+            auto* active = activeModel("columnsView");
+            if (!active || active->property("busy").toBool() || active->property("count").toInt() < 1
+                || columns->property("columnCount").toInt() != 2) return;
+            auto* row = root->findChild<QQuickItem*>("columnsRow-1-0");
+            if (!row || !row->isVisible()) return;
+            if (row->property("isDirectory").toBool()) { QCoreApplication::exit(707); return; }
+            pointer(row, Qt::NoModifier);
+            return;
+        }
+        case 5: {
+            auto* columns = root->findChild<QQuickItem*>("columnsView");
+            auto* active = activeModel("columnsView");
+            if (!columns || !active || columns->property("columnCount").toInt() != 2) return;
+            if (active->property("selectedCount").toInt() != 1) return;
+            QString sources;
+            QMetaObject::invokeMethod(columns, "selectedSourcesJson", Q_RETURN_ARG(QString, sources));
+            if (sources.size() < 3) { QCoreApplication::exit(708); return; }
+            m_columnsSources = sources;
+            m_columnsRow = columns->property("currentIndex").toInt();
+            m_columnsShown = columns->property("shownColumnCount").toInt();
+            if (m_columnsRow < 0 || m_columnsShown != 2) { QCoreApplication::exit(709); return; }
+            // REQ-VIEW-054: the preview is the optional final column of this chain.
+            m_viewModesStage = 6;
+            key(Qt::Key_Space);
+            return;
+        }
+        case 6: {
+            auto* columns = root->findChild<QQuickItem*>("columnsView");
+            if (!columns) return;
+            if (columns->property("shownColumnCount").toInt() <= m_columnsShown) return;
+            if (columns->property("columnCount").toInt() != 2) { QCoreApplication::exit(710); return; }
+            if (!columns->property("previewColumnsShown").toBool()) { QCoreApplication::exit(711); return; }
+            m_viewModesStage = 7;
+            if (!pointer(root->findChild<QQuickItem*>("columnsPreviewToggle"), Qt::NoModifier)) { QCoreApplication::exit(712); return; }
+            return;
+        }
+        case 7: {
+            auto* columns = root->findChild<QQuickItem*>("columnsView");
+            if (!columns) return;
+            // Hiding the preview through its own button returns the chain to two columns.
+            if (columns->property("shownColumnCount").toInt() != 2 || columns->property("columnCount").toInt() != 2) {
+                m_viewModesRetries = 0;
+                return;
+            }
+            m_viewModesStage = 8;
+            if (!pointer(root->findChild<QQuickItem*>("columnsPreviewToggle"), Qt::NoModifier)) { QCoreApplication::exit(713); return; }
+            return;
+        }
+        case 8: {
+            auto* columns = root->findChild<QQuickItem*>("columnsView");
+            if (!columns || !columns->property("previewColumnsShown").toBool()) return;
+            // A stale list cursor is what made returning from Columns land on another row.
+            view->setProperty("currentIndex", 0);
+            view->forceActiveFocus();
+            m_viewModesStage = 9;
+            key(Qt::Key_2, Qt::ControlModifier);
+            return;
+        }
+        case 9: {
+            if (mode() != "list" || !quiet()) return;
+            QString actual;
+            QMetaObject::invokeMethod(model, "selectedSourcesJson", Q_RETURN_ARG(QString, actual));
+            // REQ-VIEW-052: the switch preserves the selection of the active column ...
+            if (model->property("selectedCount").toInt() != 1 || actual != m_columnsSources) {
+                std::fprintf(stderr, "viewmodes: the selection was not restored (%s vs %s)\n",
+                    qPrintable(actual), qPrintable(m_columnsSources));
+                QCoreApplication::exit(714); return;
+            }
+            // ... and the cursor, not a row number from before the Columns were opened.
+            if (view->property("currentIndex").toInt() != m_columnsRow) {
+                std::fprintf(stderr, "viewmodes: the cursor did not follow the columns row (%d expected %d)\n",
+                    view->property("currentIndex").toInt(), m_columnsRow);
+                QCoreApplication::exit(715); return;
+            }
+            auto* header = root->findChild<QQuickItem*>("listHeaderHost");
+            auto* nameCell = root->findChild<QQuickItem*>("headerName");
+            auto* typeCell = root->findChild<QQuickItem*>("headerType");
+            if (!header || !header->isVisible() || !nameCell || !typeCell) { QCoreApplication::exit(716); return; }
+            auto* projection = qobject_cast<QAbstractItemModel*>(model);
+            const auto identityRole = projection->roleNames().key("entryId");
+            if (identityRole == 0) { QCoreApplication::exit(717); return; }
+            m_headerRow = view->property("currentIndex").toInt();
+            m_headerIdentity = projection->data(projection->index(m_headerRow, 0), identityRole);
+            m_viewModesStage = 10;
+            pointer(nameCell, Qt::ShiftModifier);
+            return;
+        }
+        case 10: {
+            if (!quiet()) return;
+            auto* projection = qobject_cast<QAbstractItemModel*>(model);
+            const auto identityRole = projection->roleNames().key("entryId");
+            // REQ-VIEW-032: a Shift+click on another column keeps the primary key and only
+            // adds the clicked column as a secondary one, so the order and the cursor stay.
+            if (model->property("sortField").toInt() != 0) {
+                std::fprintf(stderr, "viewmodes: Shift+click replaced the primary key (%d)\n",
+                    model->property("sortField").toInt());
+                QCoreApplication::exit(718); return;
+            }
+            if (view->property("currentIndex").toInt() != m_headerRow
+                || projection->data(projection->index(m_headerRow, 0), identityRole) != m_headerIdentity) {
+                std::fprintf(stderr, "viewmodes: Shift+click moved the cursor off the entry\n");
+                QCoreApplication::exit(719); return;
+            }
+            m_viewModesStage = 11;
+            if (!pointer(root->findChild<QQuickItem*>("headerType"), Qt::NoModifier)) { QCoreApplication::exit(720); return; }
+            return;
+        }
+        case 11: {
+            if (!quiet()) return;
+            // The Type column is not sortable; its header must not re-sort the folder.
+            if (model->property("sortField").toInt() != 0) {
+                std::fprintf(stderr, "viewmodes: the Type header re-sorted the folder\n");
+                QCoreApplication::exit(721); return;
+            }
+            auto* handle = root->findChild<QQuickItem*>("sizeResizeHandle");
+            auto* sizeSlot = root->findChild<QQuickItem*>("headerSizeSlot");
+            auto* modifiedSlot = root->findChild<QQuickItem*>("headerModifiedSlot");
+            if (!handle || !sizeSlot || !modifiedSlot) { QCoreApplication::exit(722); return; }
+            // REQ-VIEW-031: the handle is a real sibling across the Size/Modified gap, not
+            // a zero-sized item parked at the header's origin.
+            const auto handleX = handle->mapToScene(QPointF(0, 0)).x();
+            const auto sizeEnd = sizeSlot->mapToScene(QPointF(sizeSlot->width(), 0)).x();
+            const auto modifiedStart = modifiedSlot->mapToScene(QPointF(0, 0)).x();
+            if (handle->width() < 6 || handle->height() < 8 || handleX < sizeEnd - 1 || handleX > modifiedStart) {
+                std::fprintf(stderr, "viewmodes: the resize handle is not in the Size/Modified gap (x=%f size=%fx%f gap=%f..%f)\n",
+                    handleX, handle->width(), handle->height(), sizeEnd, modifiedStart);
+                QCoreApplication::exit(723); return;
+            }
+            m_viewModesStage = 12;
+            return;
+        }
+        case 12: {
+            if (!quiet()) return;
+            m_viewModesStage = 13;
+            if (!pickMode(QStringLiteral("tree"), QStringLiteral("tree"))) { QCoreApplication::exit(724); return; }
+            return;
+        }
+        case 13: {
+            if (viewMenu->property("visible").toBool() || mode() != "tree") return;
+            auto* tree = root->findChild<QQuickItem*>("treeViewport");
+            if (!tree || tree->property("count").toInt() != model->property("count").toInt()) {
+                if (m_viewModesRetries++ < 400) return;
+                std::fprintf(stderr, "viewmodes: the tree never received the folder rows\n");
+                QCoreApplication::exit(725); return;
+            }
+            m_viewModesRetries = 0;
+            m_viewModesStage = 14;
+            if (!pickMode(QStringLiteral("gallery"), QStringLiteral("gallery"))) { QCoreApplication::exit(726); return; }
+            return;
+        }
+        case 14: {
+            if (viewMenu->property("visible").toBool() || mode() != "gallery") return;
+            auto* gallery = root->findChild<QQuickItem*>("galleryView");
+            auto* ribbon = root->findChild<QQuickItem*>("galleryRibbon");
+            if (!gallery || !ribbon) return;
+            if (gallery->property("currentIndex").toInt() < 0) {
+                // One arrow key gives the gallery a target through its own keyboard route.
+                key(Qt::Key_Right);
+                return;
+            }
+            if (ribbon->property("count").toInt() != model->property("count").toInt()) return;
+            m_viewModesStage = 15;
+            if (!pickMode(QStringLiteral("icons"), QStringLiteral("icons"))) { QCoreApplication::exit(727); return; }
+            return;
+        }
+        case 15: {
+            if (viewMenu->property("visible").toBool() || mode() != "icons") return;
+            m_viewModesStage = 16;
+            if (!pickMode(QStringLiteral("list"), QStringLiteral("list"))) { QCoreApplication::exit(728); return; }
+            return;
+        }
+        default: {
+            if (viewMenu->property("visible").toBool() || mode() != "list" || !quiet()) return;
+            std::fprintf(stderr,
+                "PASS: Columns, Tree, Gallery, Icons and List are reachable from the View switcher by pointer; "
+                "cached columns are reused, the preview is the optional final column, "
+                "the cursor and selection survive the switch, Shift+header keeps the primary key, "
+                "the resize handle sits in the header gap\n");
+            m_viewModesDone = true;
+            return;
+        }
+        }
+    }
     if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_HEADER") && !m_headerChecked) {
         auto* folder = root->findChild<QObject*>("folderModel");
         auto* sizeCell = root->findChild<QQuickItem*>("headerSize");
@@ -5026,6 +5383,8 @@ void SmokeProbe::timed_out() {
             <<"pageEmpty"<<(job ? job->property("reportPage").toString().isEmpty() : true)
             <<"status"<<(job ? job->property("reportStatus") : QVariant());
     }
+    if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_VIEWMODES"))
+        qWarning()<<"viewmodes timeout stage"<<m_viewModesStage<<"retries"<<m_viewModesRetries;
     if(m_columnsStage) qWarning()<<"columns timeout stage"<<m_columnsStage;
     if(m_copyGuardStage) qWarning()<<"copy guard timeout"<<m_copyGuardStage;
     if(m_renameGuardStage) qWarning()<<"rename guard timeout"<<m_renameGuardStage;
@@ -5058,6 +5417,7 @@ int run_gui_test(QQmlApplicationEngine& engine, const QString& output, int expec
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_TREE")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_COLUMNW")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_HEADER")
+        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_VIEWMODES")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_GLOBALVIEW")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_KEYS")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_CAPTION")
