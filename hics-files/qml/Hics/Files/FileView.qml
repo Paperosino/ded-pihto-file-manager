@@ -261,11 +261,14 @@ FocusScope {
             }
         }
         if (snapshot.length) renameAdvance = { owner: owner, snapshot: snapshot,
-            location: owner.location, mode: mode, tree: treeActive, finished: false, phase: "awaitingCommit" }
+            sourceUri: renameTargetUri, generation: entryEditGeneration, location: owner.location, mode: mode, tree: treeActive, finished: false, phase: "awaitingCommit" }
     }
     function remapRenameAdvance(sourceUri, targetUri) {
         const next = renameAdvance
-        if (!next || next.owner !== entryEditOwner) return
+        if (!next || next.phase !== "awaitingCommit" || next.sourceUri !== sourceUri
+                || next.owner !== entryEditOwner || next.owner !== activeDirectoryModel
+                || next.generation !== entryEditGeneration || next.location !== next.owner.location
+                || next.mode !== mode || next.tree !== treeActive || !newFolderEditing || !renamingEntry) return
         // A renamed expanded directory moves its visible descendants. Preserve
         // the frozen identity; only the backend's committed URI mapping is trusted.
         if (next.tree) {
