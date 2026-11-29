@@ -225,36 +225,52 @@
    "source": "docs/spec/21-accessibility-i18n.md",
    "line": 285,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[a11y] `announceProgress` publishes one message per milestone: a start, up to three quarter crossings, and a completion; the per-file snapshot drives only the milestone, never a message per file."
+   ],
+   "verification_evidence": [
+    "[a11y] HICS_FM_SMOKE_A11Y: the real paste of the fixture announces one start and one completion, and the harness job over 1200 entries produces start=1 intermediate=0 finish=1. Removing the start announcement fails the probe with start=0, so it discriminates."
+   ]
   },
   {
    "id": "REQ-A11Y-026",
    "source": "docs/spec/21-accessibility-i18n.md",
    "line": 286,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[a11y] A completion carrying failures or an error is announced Assertive, and `RiskDialog`, `PermanentDeleteDialog` and the error banner carry `Accessible.role: Assertive`."
+   ],
+   "verification_evidence": [
+    "[a11y] The failing job finishes Assertive and the banner is an alert for AT; the frame shows it inset with its corners intact after the margin fix."
+   ]
   },
   {
    "id": "REQ-A11Y-027",
    "source": "docs/spec/21-accessibility-i18n.md",
    "line": 287,
    "level": "MUST NOT",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[a11y] The quarter crossings are gated on `a11y.verbose_progress`, which defaults off, so the default run speaks only the start and the completion."
+   ],
+   "verification_evidence": [
+    "[a11y] 900 of 1200 reported steps produce a single start message; the quarter milestones are spoken only when verbose progress is on, and 0 are spoken by default."
+   ]
   },
   {
    "id": "REQ-A11Y-028",
    "source": "docs/spec/21-accessibility-i18n.md",
    "line": 288,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[a11y] `progressMilestone` returns a stage only at a crossed quarter, and `announceProgress` drops a repeat of the same stage, so a 1200-entry job speaks at most four messages"
+   ],
+   "verification_evidence": [
+    "[a11y] With a11y.verbose_progress off the probe requires zero percentage announcements; with it on, at most three quarter crossings."
+   ]
   },
   {
    "id": "REQ-A11Y-029",
