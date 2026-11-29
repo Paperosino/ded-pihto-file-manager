@@ -241,16 +241,6 @@ ApplicationWindow {
         id: quickView
         returnFocusItem: view
     }
-    FilterBar {
-        id: filterBar
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.topMargin: 56
-        z: 10
-        directoryModel: folder
-        returnFocusItem: view
-    }
     MoveDialog {
         id: moveDialog
         returnFocusItem: view
@@ -889,6 +879,12 @@ ApplicationWindow {
             // announced Assertive so it interrupts progress instead of waiting behind it.
             Accessible.role: Accessible.AlertMessage
             Accessible.name: folder.error || folder.clipboardError || folder.watchError
+        }
+        FilterBar {
+            id: filterBar
+            Layout.fillWidth: true
+            directoryModel: folder
+            returnFocusItem: view
         }
         RowLayout {
             Layout.fillWidth: true

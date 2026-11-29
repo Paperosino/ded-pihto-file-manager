@@ -30,6 +30,7 @@ Item {
         // Escape clears the filter without touching the selection (REQ-SEARCH-019).
         visibleBar = false
         needle.text = ""
+        debounce.stop()
         needle.deselect()
         directoryModel.clearFilter()
         if (returnFocusItem) returnFocusItem.forceActiveFocus()
@@ -71,7 +72,8 @@ Item {
         MaterialIcon { symbol: "search"; color: Theme.primary; font.pixelSize: 18 }
         Rectangle {
             Layout.fillWidth: true
-            implicitHeight: needle.implicitHeight + 8
+            Layout.minimumWidth: 0
+            implicitHeight: needle.implicitHeight + Theme.spaceS
             radius: Theme.radiusSmall
             color: Theme.surfaceContainer
             // The range the query parser rejected, marked like a spell-check squiggle:
@@ -110,6 +112,7 @@ Item {
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontLarger
                 verticalAlignment: TextInput.AlignVCenter
+                clip: true
                 onTextChanged: debounce.restart()
                 /// Select the offending range so a click or F3-like navigation lands on
                 /// the text the message is about, then keep typing over it.
@@ -123,6 +126,7 @@ Item {
                 Keys.onEscapePressed: {
                     if (text.length > 0) {
                         text = ""
+                        debounce.stop()
                         directoryModel.clearFilter()
                     } else {
                         bar.close()
@@ -173,6 +177,8 @@ Item {
         }
         Label {
             objectName: "filterError"
+            Layout.maximumWidth: bar.width / 3
+            wrapMode: Text.Wrap
             visible: bar.directoryModel.filterError.length > 0
             text: bar.directoryModel.filterError
             color: Theme.error
