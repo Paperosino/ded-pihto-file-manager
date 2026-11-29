@@ -31,7 +31,10 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
             << "editing" << (pendingView ? pendingView->property("newFolderEditing") : QVariant())
             << "menuOpened" << (pendingMenu ? pendingMenu->property("opened") : QVariant())
             << "menuVisible" << (pendingMenu ? pendingMenu->property("visible") : QVariant())
-            << "focus" << window->activeFocusItem();
+            << "focus" << window->activeFocusItem()
+            << "owner" << (pendingView ? pendingView->property("entryEditOwner") : QVariant())
+            << "activeOwner" << (pendingView ? pendingView->property("activeDirectoryModel") : QVariant())
+            << "targetUri" << (pendingView ? pendingView->property("renameTargetUri") : QVariant());
         fail("own deadline"); return;
     }
     auto* view = root->findChild<QQuickItem*>("folderView");
@@ -335,19 +338,19 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
     }
     if (stage == 13) {
         auto* menu = root->findChild<QObject*>("fileContextMenu");
-        if (!menu || !menu->property("opened").toBool()
-            || qAbs(menu->property("opacity").toReal()-1) > 0.001
-            || qAbs(menu->property("scale").toReal()-1) > 0.001) {
-            barrierStage = -1; return;
-        }
-        // A merely visible popup may still be opening at scaled geometry.
-        // Observe its settled opening plus a rendered frame before pointer input.
+        // Preserve the first-frame pointer path; diagnostics distinguish an
+        // animated hit miss from a later editor focus handoff failure.
         if (!ready()) return;
         auto* action = root->findChild<QQuickItem*>("entryRenameAction");
         if (!action || !action->isVisible()) return;
-        qWarning() << "rename-projections settled menu click" << "opened" << menu->property("opened")
+        const auto clickPoint = action->mapToScene(QPointF(action->width()/2,action->height()/2));
+        auto* hit = window->contentItem();
+        while (auto* child = hit->childAt(hit->mapFromScene(clickPoint).x(),hit->mapFromScene(clickPoint).y())) hit = child;
+        qWarning() << "rename-projections first-frame menu click" << "opened" << menu->property("opened")
             << "opacity" << menu->property("opacity") << "scale" << menu->property("scale")
             << "actionFrame" << action->mapRectToScene(QRectF(0,0,action->width(),action->height()))
+            << "visible" << menu->property("visible") << "clickPoint" << clickPoint
+            << "deepestHit" << hit << hit->objectName() << hit->metaObject()->className()
             << "enabled" << action->isEnabled() << "editingBefore" << view->property("newFolderEditing");
         if (!click(action)) { fail("actual menu rename click failed"); return; }
         qWarning() << "rename-projections menu click dispatched" << "editingAfter" << view->property("newFolderEditing")
