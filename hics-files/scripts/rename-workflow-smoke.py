@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+"""Five-view rename workflow: real keys/pointer plus independent no-follow disk/journal oracle.
+
+The same driver must run against the baseline for RED evidence before the fix.
+Qt offscreen event injection is controlled input, not physical compositor input.
+"""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+from urllib.parse import quote_from_bytes
+
+from fixture_inventory import inventory
+
+VIEWS = ('icons', 'details', 'columns', 'tree', 'gallery')
+CASES = ('next', 'previous', 'same-name', 'last-boundary', 'first-boundary',
+         'focus-valid', 'focus-conflict', 'focus-invalid', 'cancel',
+         'latest-pointer', 'programmatic-focus', 'tree-parent-next')
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--binary', type=Path, required=True)
+parser.add_argument('--output', type=Path, required=True)
+parser.add_argument('--view', choices=VIEWS)
+parser.add_argument('--case', choices=CASES)
+parser.add_argument('--language', choices=('en', 'ru'), default='en')
+parser.add_argument('--narrow', action='store_true')
+parser.add_argument('--reduced', action='store_true')
+a = parser.parse_args()
+if a.case == 'tree-parent-next' and a.view and a.view != 'tree':
+    parser.error('tree-parent-next requires --view tree')
+
+
+def disk_path(path):
+    path = path.resolve()
+    if not path.is_relative_to('/var/tmp/dpfm'):
+        parser.error('all binary/output/scratch paths must be below /var/tmp/dpfm')
+    parent = path
+    while not parent.exists():
+        parent = parent.parent
+    fs = subprocess.check_output(['findmnt', '-n', '-o', 'FSTYPE', '-T', str(parent)], text=True).strip()
+    if not fs or fs in ('tmpfs', 'ramfs'):
+        parser.error('all fixture paths must be disk-backed')
+    return path
+
+
+output = disk_path(a.output)
+binary = disk_path(a.binary).resolve(strict=True)
+disk_path(Path('/var/tmp/dpfm/tmp')).mkdir(exist_ok=True)
+if output.exists():
+    parser.error('output must be fresh')
+output.mkdir(mode=0o700)
+result = dict(status='running', appSha256=hashlib.sha256(binary.read_bytes()).hexdigest(),
+              language=a.language, narrow=a.narrow, reduced=a.reduced, cases=[],
+              unproved=['native Wayland/IME/AT', 'window deactivate',
+                        'split-pane supersession', 'physical compositor input'])
+base = {k: v for k, v in os.environ.items() if not k.startswith('HICS_FM_')}
+try:
+    for view in (a.view,) if a.view else VIEWS:
+        for scenario in (a.case,) if a.case else CASES:
+            if scenario == 'tree-parent-next' and view != 'tree':
+                continue
+            case = output / (view + '-' + scenario)
+            home, runtime = case / 'home', case / 'run'
+            runtime.mkdir(parents=True, mode=0o700)
+            home.mkdir()
+            assert runtime.stat().st_mode & 0o777 == 0o700
+            (case / 'rename-workflow-fixture').write_text('owned workflow fixture\n')
+            names = (b'a.txt', b'b-\xff.txt', b'c.txt', b'd.txt')
+            if scenario == 'tree-parent-next':
+                (home / 'b-parent').mkdir()
+                (home / 'c-sibling').mkdir()
+                names = (b'b-parent/a-child.txt', b'b-parent/z-child.txt', b'd-root.txt')
+            for index, name in enumerate(names):
+                with open(os.fsencode(home) + b'/' + name, 'wb') as stream:
+                    stream.write(f'unique payload {index}\n'.encode())
+            # Entries outside the edited sequence prove a full no-follow namespace oracle.
+            if scenario != 'tree-parent-next':
+                os.symlink(b'missing-target', os.fsencode(home) + b'/y-symlink')
+                os.link(os.fsencode(home) + b'/a.txt', os.fsencode(home) + b'/x-hardlink')
+            source = names[1]
+            target = b'z-renamed.txt'
+            neighbor = names[2]
+            if scenario in ('previous', 'first-boundary'):
+                target, neighbor = b'00-renamed.txt', names[0]
+            if scenario == 'first-boundary':
+                source, neighbor = names[0], None
+            if scenario == 'last-boundary':
+                source, neighbor = b'y-symlink', None
+            if scenario == 'same-name':
+                # Valid UTF-8 is needed to type exactly the original bytes.
+                source, target, neighbor = names[2], names[2], names[3]
+            if scenario == 'focus-conflict':
+                target = names[2]
+            if scenario == 'tree-parent-next':
+                source, target, neighbor = b'b-parent', b'z-parent', b'b-parent/a-child.txt'
+            typed = 'bad/name' if scenario == 'focus-invalid' else os.fsdecode(target)
+            before = inventory(home)
+
+            def save_inventory(name, entries):
+                (case / name).write_text(json.dumps({key.hex(): [*value[:3],
+                    value[3].hex() if isinstance(value[3], bytes) else value[3]]
+                    for key, value in entries.items()}, indent=2) + '\n')
+
+            save_inventory('inventory-before.json', before)
+
+            def uri(name):
+                return 'file://' + quote_from_bytes(os.fsencode(home) + b'/' + name, safe='/')
+
+            env = base | dict(HOME=str(home), XDG_RUNTIME_DIR=str(runtime),
+                XDG_CONFIG_HOME=str(case / 'config'), XDG_DATA_HOME=str(case / 'data'),
+                XDG_STATE_HOME=str(case / 'state'), XDG_CACHE_HOME=str(case / 'cache'),
+                TMPDIR='/var/tmp/dpfm/tmp', DBUS_SESSION_BUS_ADDRESS='unix:path=' + str(case / 'absent-bus'),
+                QT_QPA_PLATFORM='offscreen', QT_QUICK_BACKEND='software', QT_FORCE_STDERR_LOGGING='1',
+                LANGUAGE=a.language, LANG=a.language + ('_RU.UTF-8' if a.language == 'ru' else '_US.UTF-8'),
+                HICS_FM_SMOKE_RENAME_WORKFLOW='1', HICS_FM_TEST_RENAME_VIEW=view,
+                HICS_FM_TEST_RENAME_WORKFLOW_CASE=scenario, HICS_FM_TEST_RENAME_SOURCE=uri(source),
+                HICS_FM_TEST_RENAME_TARGET=uri(target), HICS_FM_TEST_RENAME_TYPED=typed,
+                HICS_FM_EXPECTED_ROWS=str(3 if scenario == 'tree-parent-next' else len(before)), HICS_FM_SMOKE_OUTPUT=str(case / 'frame'))
+            env['LC_ALL'] = env['LANG']
+            if a.narrow:
+                env['HICS_FM_SMOKE_NARROW'] = '1'
+            if a.reduced:
+                env['HICS_FM_REDUCED_MOTION'] = '1'
+            completed = subprocess.run([str(binary), '--smoke-test'], env=env,
+                                       capture_output=True, text=True, timeout=36)
+            log = completed.stdout + completed.stderr
+            (case / 'app.log').write_text(log)
+            assert completed.returncode == 0, (view, scenario, completed.returncode, log[-6000:])
+            assert f'PASS: rename workflow view={view} case={scenario} ' in log, log
+            assert not any(error in log for error in ('hics-fm-qml:', 'ReferenceError:', 'TypeError:')), log
+            evidence = json.loads((case / 'frame.json').read_text())
+            for suffix in ('editor', 'result'):
+                png = (case / f'frame.{suffix}.png').read_bytes()
+                assert png.startswith(b'\x89PNG\r\n\x1a\n') and len(png) > 8
+            assert evidence['fieldWidth'] > 0 and evidence['fieldHeight'] > 0, evidence
+            original_uris = [uri(name) for name in sorted(before)]
+            assert [row['uri'] for row in evidence['rowsBefore']] == original_uris, evidence
+            assert evidence['sourceReceipt'][0]['uri'] == uri(source), evidence
+            assert 'identity' in evidence['sourceReceipt'][0], evidence
+            continuation = scenario in ('next', 'previous', 'same-name', 'tree-parent-next')
+            mutated = scenario in ('next', 'previous', 'first-boundary', 'last-boundary',
+                                   'focus-valid', 'latest-pointer', 'tree-parent-next')
+            expected = dict(before)
+            if mutated:
+                expected = {(target + name[len(source):] if name == source or name.startswith(source + b'/') else name): value
+                            for name, value in before.items()}
+            after = inventory(home)
+            save_inventory('inventory-after.json', after)
+            assert after == expected, (view, scenario)
+            assert sorted(row['uri'] for row in evidence['rowsAfter']) == sorted(uri(name) for name in expected), evidence
+            if continuation:
+                assert evidence['frozenNeighbor'] == uri(neighbor), evidence
+                expected_neighbor = target + neighbor[len(source):] if scenario == 'tree-parent-next' else neighbor
+                assert evidence['editorTarget'] == uri(expected_neighbor) and evidence['currentUri'] == uri(expected_neighbor), evidence
+                assert evidence['editorOpen'] and evidence['fieldFocus'], evidence
+                # The new editor must carry the neighbor's original receipt, not the renamed row's.
+                selected = evidence['selected']
+                original = next(row for row in evidence['rowsBefore'] if row['uri'] == uri(neighbor))
+                if view == 'tree':
+                    original = json.loads(original['sourceSnapshot'])[0]
+                assert selected[0]['uri'] == uri(expected_neighbor), evidence
+                assert selected[0]['identity'] == original['identity'], evidence
+                if scenario != 'tree-parent-next':
+                    assert selected == [original], evidence
+            journal = case / 'state/hics-fm/undo.jsonl'
+            records = [json.loads(line) for line in journal.read_text().splitlines()] if journal.exists() else []
+            if mutated or scenario == 'focus-conflict':
+                assert [r['k'] for r in records] == (['op.begin', 'op.abort'] if scenario == 'focus-conflict'
+                                                   else ['op.begin', 'step.done', 'op.commit']), records
+                assert len({r['op'] for r in records}) == 1 and records[0]['kind'] == 'rename', records
+                assert records[0]['source'] == uri(source) and records[0]['target'] == uri(target), records
+                if scenario == 'focus-conflict':
+                    assert records[1]['reason'].endswith('(os error 17)'), records
+                else:
+                    assert records[1]['created'] == uri(target), records
+            else:
+                assert records == [], records
+            result['cases'].append(dict(view=view, case=scenario, passed=True,
+                independentFullNamespaceInodePayloadJournal=True, exitCode=completed.returncode))
+            print('PASS independent rename workflow:', view, scenario, flush=True)
+    result['status'] = 'passed'
+except BaseException as error:
+    result['status'] = 'failed'
+    result['error'] = dict(type=type(error).__name__, message=str(error))
+    raise
+finally:
+    (output / 'result.json').write_text(json.dumps(result, indent=2) + '\n')

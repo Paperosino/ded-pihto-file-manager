@@ -1,0 +1,267 @@
+// Real window key/pointer input. The parent Python process owns the disk/journal oracle.
+if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
+    struct RenameWorkflowProbe {
+        int stage = 0, barrierStage = -1, revealWheels = 0;
+        quint64 frame = 0, barrier = 0;
+        ulong timestamp = 2100000;
+        bool connected = false, dispatching = false;
+        QElapsedTimer deadline;
+        QPointer<QObject> owner;
+        QPointer<QQuickItem> field;
+        QJsonArray before, receipt;
+        QString neighbor;
+    };
+    static RenameWorkflowProbe p;
+    if (!p.deadline.isValid()) p.deadline.start();
+    if (!p.connected) {
+        p.connected = true;
+        connect(window, &QQuickWindow::frameSwapped, this, [] { ++p.frame; }, Qt::QueuedConnection);
+    }
+    QTimer::singleShot(20, this, &SmokeProbe::check);
+    if (p.dispatching || p.stage < 0) return;
+    QScopedValueRollback<bool> dispatchGuard(p.dispatching, true);
+    auto fail = [&](const char* reason) {
+        qWarning() << "rename-workflow stage" << p.stage << reason << "focus" << window->activeFocusItem();
+        p.stage = -1; QCoreApplication::exit(907);
+    };
+    if (p.deadline.elapsed() > 30000) { fail("deadline"); return; }
+    auto object = [](QVariant value) -> QObject* {
+        if (auto* result = value.value<QObject*>()) return result;
+        return value.canConvert<QJSValue>() ? value.value<QJSValue>().toQObject() : nullptr;
+    };
+    auto* view = root->findChild<QQuickItem*>("folderView");
+    auto* owner = view ? object(view->property("activeDirectoryModel")) : nullptr;
+    if (!view || !owner) { fail("missing pane/owner"); return; }
+    auto* viewport = qobject_cast<QQuickItem*>(object(view->property("renameViewport")));
+    auto* field = view->findChild<QQuickItem*>("newFolderName");
+    auto* editor = view->findChild<QQuickItem*>("newFolderEditor");
+    auto* filter = root->findChild<QQuickItem*>("filterNeedle");
+    auto* crossfade = view->findChild<QObject*>("viewContentCrossfade");
+    if (!root->property("fontsReady").toBool() || owner->property("busy").toBool()
+        || owner->property("refreshing").toBool() || owner->property("sorting").toBool()
+        || view->property("switching").toBool() || (crossfade && crossfade->property("running").toBool())) return;
+    const auto mode = qEnvironmentVariable("HICS_FM_TEST_RENAME_VIEW");
+    const auto scenario = qEnvironmentVariable("HICS_FM_TEST_RENAME_WORKFLOW_CASE");
+    const auto source = qEnvironmentVariable("HICS_FM_TEST_RENAME_SOURCE");
+    const auto target = qEnvironmentVariable("HICS_FM_TEST_RENAME_TARGET");
+    const auto typed = qEnvironmentVariable("HICS_FM_TEST_RENAME_TYPED");
+    const bool backward = scenario == "previous" || scenario == "first-boundary";
+    const bool continuation = scenario == "next" || scenario == "previous" || scenario == "same-name" || scenario == "tree-parent-next";
+    const bool invalid = scenario == "focus-conflict" || scenario == "focus-invalid";
+    auto ready = [&] {
+        if (p.barrierStage != p.stage) { p.barrierStage = p.stage; p.barrier = p.frame; window->update(); return false; }
+        if (p.frame <= p.barrier) { window->update(); return false; }
+        return true;
+    };
+    auto frameRect = [](QQuickItem* item) {
+        return item ? item->mapRectToScene(QRectF(0, 0, item->width(), item->height())) : QRectF();
+    };
+    auto visibleRect = [&](QQuickItem* item) {
+        auto rect = frameRect(item).intersected(QRectF(0, 0, window->width(), window->height()));
+        for (auto* parent = item ? item->parentItem() : nullptr; parent; parent = parent->parentItem())
+            if (parent->clip()) rect = rect.intersected(frameRect(parent));
+        return rect;
+    };
+    auto key = [&](int code, Qt::KeyboardModifiers modifiers = Qt::NoModifier, const QString& text = {}) {
+        QKeyEvent press(QEvent::KeyPress, code, modifiers, text), release(QEvent::KeyRelease, code, modifiers, text);
+        QCoreApplication::sendEvent(window, &press); QCoreApplication::sendEvent(window, &release);
+    };
+    auto click = [&](QQuickItem* item) {
+        if (!item || !item->isVisible() || !item->isEnabled() || visibleRect(item).isEmpty()) return false;
+        const auto point = visibleRect(item).center();
+        const auto global = window->mapToGlobal(point);
+        for (auto type : {QEvent::MouseMove, QEvent::MouseButtonPress, QEvent::MouseButtonRelease}) {
+            QMouseEvent event(type, point, global, type == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton,
+                type == QEvent::MouseButtonPress ? Qt::LeftButton : Qt::NoButton, Qt::NoModifier);
+            event.setTimestamp(++p.timestamp); QCoreApplication::sendEvent(window, &event);
+        }
+        return true;
+    };
+    auto rows = [&] {
+        QJsonArray result;
+        if (mode == "tree") {
+            const auto raw = viewport ? viewport->property("rows") : QVariant();
+            const auto values = raw.canConvert<QJSValue>() ? raw.value<QJSValue>().toVariant().toList() : raw.toList();
+            for (const auto& value : values) result.append(QJsonObject::fromVariantMap(value.toMap()));
+        } else {
+            for (int row = 0; row < owner->property("count").toInt(); ++row) {
+                QString snapshot;
+                QMetaObject::invokeMethod(owner, "rowSourceSnapshot", Q_RETURN_ARG(QString, snapshot), Q_ARG(int, row));
+                const auto receipt = QJsonDocument::fromJson(snapshot.toUtf8()).array();
+                if (receipt.size() != 1) { fail("row source receipt missing"); return QJsonArray(); }
+                result.append(receipt[0]);
+            }
+        }
+        return result;
+    };
+    auto rowFor = [&](const QString& uri) -> QQuickItem* {
+        if (!viewport) return nullptr;
+        const auto entries = rows();
+        for (int index = 0; index < entries.size(); ++index) {
+            if (entries[index].toObject().value("uri").toString() != uri) continue;
+            QQuickItem* item = nullptr;
+            QMetaObject::invokeMethod(viewport, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, item), Q_ARG(int, index));
+            if (item && item->property("renameAnchorUri").toString() == uri && !visibleRect(item).isEmpty()) return item;
+        }
+        return nullptr;
+    };
+    auto selection = [&] {
+        QVariant value;
+        QMetaObject::invokeMethod(view, "selectionSourcesJson", Q_RETURN_ARG(QVariant, value));
+        return QJsonDocument::fromJson(value.toString().toUtf8()).array();
+    };
+    auto currentUri = [&] {
+        auto* projection = mode == "columns" ? view->findChild<QQuickItem*>("columnsView")
+            : mode == "gallery" ? view->findChild<QQuickItem*>("galleryView") : mode == "tree" ? viewport : view;
+        if (!projection) return QString();
+        if (mode == "tree" || mode == "columns" || mode == "gallery") return projection->property("currentUri").toString();
+        QString uri;
+        QMetaObject::invokeMethod(owner, "rowUri", Q_RETURN_ARG(QString, uri), Q_ARG(int, projection->property("currentIndex").toInt()));
+        return uri;
+    };
+    auto capture = [&](const QString& suffix, int nextStage) {
+        p.stage = 90;
+        m_copyJobGrab = window->contentItem()->grabToImage();
+        if (!m_copyJobGrab) { fail("capture unavailable"); return; }
+        const auto path = qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT") + suffix;
+        connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this, path, nextStage] {
+            const bool saved = m_copyJobGrab->saveToFile(path); m_copyJobGrab.clear();
+            if (!saved) { p.stage = -1; QCoreApplication::exit(908); return; }
+            p.stage = nextStage;
+        });
+    };
+    if (p.stage == 0) {
+        if (!QDir::homePath().startsWith("/var/tmp/dpfm/")
+            || !QFile::exists(QDir::homePath() + "/../rename-workflow-fixture")) { fail("not owned fixture"); return; }
+        if (!ready()) return;
+        // Actual toolbar click exposes a normal enabled focus target before editing.
+        if (!click(root->findChild<QQuickItem*>("filterButton"))) { fail("filter toolbar unavailable"); return; }
+        p.stage = 1; return;
+    }
+    if (p.stage == 1) {
+        if (!ready() || !filter || !filter->isVisible()) return;
+        auto* initial = view->findChild<QObject*>("listViewport");
+        QQuickItem* item = nullptr;
+        if (!initial || !QMetaObject::invokeMethod(initial, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, item), Q_ARG(int, 0)) || !click(item)) { fail("initial row unavailable"); return; }
+        key(mode == "icons" ? Qt::Key_1 : mode == "details" ? Qt::Key_2 : mode == "columns" ? Qt::Key_3 : mode == "tree" ? Qt::Key_4 : Qt::Key_5, Qt::ControlModifier);
+        p.stage = 2; return;
+    }
+    if (!viewport || viewport->property("moving").toBool()) return;
+    if (p.stage == 2) {
+        if (!ready()) return;
+        if (mode == "gallery" && visibleRect(viewport).height()+1 < viewport->height()) {
+            auto* scroll = view->findChild<QQuickItem*>("galleryScroll");
+            auto* flick = scroll ? qobject_cast<QQuickItem*>(object(scroll->property("contentItem"))) : nullptr;
+            if (!flick || flick->property("moving").toBool()) return;
+            if (++p.revealWheels > 8) { fail("Gallery ribbon not revealed by real outer wheel"); return; }
+            const auto outer = visibleRect(scroll);
+            if (outer.isEmpty()) { fail("Gallery outer scroll frame missing"); return; }
+            const auto point = QPointF(outer.center().x(), outer.top()+16);
+            const auto global = window->mapToGlobal(point);
+            QMouseEvent hover(QEvent::MouseMove, point, global, Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+            hover.setTimestamp(++p.timestamp); QCoreApplication::sendEvent(window, &hover);
+            QWheelEvent wheel(point, global, QPoint(), QPoint(0, -12000), Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+            wheel.setTimestamp(++p.timestamp); QCoreApplication::sendEvent(window, &wheel);
+            p.barrierStage = -1; return;
+        }
+        auto* item = rowFor(source);
+        if (!item) { fail("source has no actual visible delegate"); return; }
+        if (scenario == "tree-parent-next") {
+            const auto raw = item->property("modelData");
+            const auto metadata = raw.canConvert<QJSValue>() ? raw.value<QJSValue>().toVariant().toMap() : raw.toMap();
+            if (metadata.value("loading").toBool()) return;
+            if (!metadata.value("expanded").toBool()) {
+                const auto name = QStringLiteral("treeTwisty-%1").arg(item->property("index").toInt());
+                if (!click(item->findChild<QQuickItem*>(name))) { fail("parent actual twisty unavailable"); return; }
+                p.barrierStage = -1; return;
+            }
+            if (!rowFor(source + "/a-child.txt")) return;
+        }
+        p.before = rows();
+        for (int index = 0; index < p.before.size(); ++index) {
+            if (p.before[index].toObject().value("uri").toString() != source) continue;
+            const int adjacent = index + (backward ? -1 : 1);
+            p.neighbor = adjacent >= 0 && adjacent < p.before.size() ? p.before[adjacent].toObject().value("uri").toString() : QString();
+        }
+        if (!click(item)) { fail("source pointer click unavailable"); return; }
+        p.stage = 3; return;
+    }
+    if (p.stage == 3) {
+        if (!ready()) return;
+        p.receipt = selection(); p.owner = owner;
+        if (p.receipt.size() != 1 || p.receipt[0].toObject().value("uri").toString() != source
+            || !p.receipt[0].toObject().value("identity").isObject() || currentUri() != source) { fail("source selection/current receipt mismatch"); return; }
+        key(Qt::Key_F2); p.stage = 4; return;
+    }
+    if (p.stage == 4) {
+        if (!ready() || !field || !field->hasActiveFocus()) return;
+        if (!view->property("newFolderEditing").toBool() || view->property("renameTargetUri").toString() != source
+            || object(view->property("entryEditOwner")) != p.owner) { fail("F2 editor not bound to frozen source"); return; }
+        p.field = field;
+        key(Qt::Key_A, Qt::ControlModifier);
+        for (const auto ch : typed) key(ch.toUpper().unicode(), Qt::NoModifier, QString(ch));
+        p.stage = 5; return;
+    }
+    if (p.stage == 5) {
+        if (!ready()) return;
+        if (field != p.field || field->property("text").toString() != typed || visibleRect(field).isEmpty()) { fail("real text input/frame mismatch"); return; }
+        capture(".editor.png", 6); return;
+    }
+    if (p.stage == 6) {
+        if (!ready()) return;
+        p.stage = 7;
+        if (scenario == "cancel") key(Qt::Key_Escape);
+        else if (scenario.startsWith("focus-")) {
+            if (!click(filter)) { fail("actual outside filter click unavailable"); return; }
+        } else if (scenario == "programmatic-focus") {
+            // Deliberate negative control, explicitly not user focus-loss evidence.
+            filter->forceActiveFocus(Qt::OtherFocusReason);
+        } else {
+            key(backward ? Qt::Key_Backtab : Qt::Key_Tab, backward ? Qt::ShiftModifier : Qt::NoModifier);
+            if (scenario == "latest-pointer" && !click(filter)) { fail("newer actual pointer intent unavailable"); return; }
+        }
+        return;
+    }
+    if (p.stage == 7) {
+        if (!ready() || owner->property("creatingDirectory").toBool()) return;
+        if (owner != p.owner) { fail("operation changed pane owner"); return; }
+        if (invalid || scenario == "programmatic-focus") {
+            if (!view->property("newFolderEditing").toBool() || field != p.field
+                || field->property("text").toString() != typed || view->property("renameTargetUri").toString() != source) { fail("outside input discarded frozen draft"); return; }
+            if (invalid && (owner->property("creationError").toString().isEmpty() || !field->hasActiveFocus())) { fail("invalid outside click must retain inline error and refocus editor"); return; }
+            if (scenario == "programmatic-focus" && (!filter->hasActiveFocus() || !owner->property("creationError").toString().isEmpty())) { fail("programmatic focus incorrectly committed/refocused"); return; }
+            capture(".result.png", 8); return;
+        }
+        const auto expectedNeighbor = scenario == "tree-parent-next" ? target + p.neighbor.mid(source.size()) : p.neighbor;
+        const auto expected = continuation ? expectedNeighbor : scenario == "cancel" ? source : target;
+        const auto selected = selection();
+        if (continuation) {
+            if (p.neighbor.isEmpty() || !view->property("newFolderEditing").toBool()
+                || view->property("renameTargetUri").toString() != expectedNeighbor || !field->hasActiveFocus()) { fail("Tab must edit frozen neighbor after sort, with editor focus"); return; }
+        } else if (view->property("newFolderEditing").toBool()) { fail("finished/cancelled workflow left an editor open"); return; }
+        if (currentUri() != expected || selected.size() != 1 || selected[0].toObject().value("uri").toString() != expected
+            || !rowFor(expected)) { fail("result cursor/selection/visible delegate mismatch"); return; }
+        if ((scenario == "focus-valid" || scenario == "latest-pointer") && !filter->hasActiveFocus()) { fail("older completion stole latest outside pointer focus"); return; }
+        capture(".result.png", 8); return;
+    }
+    if (p.stage == 8) {
+        if (!ready()) return;
+        QJsonObject evidence{{"view", mode}, {"case", scenario}, {"rowsBefore", p.before}, {"rowsAfter", rows()},
+            {"sourceReceipt", p.receipt}, {"frozenNeighbor", p.neighbor}, {"currentUri", currentUri()},
+            {"selected", selection()}, {"editorTarget", view->property("renameTargetUri").toString()},
+            {"editorOpen", view->property("newFolderEditing").toBool()}, {"error", owner->property("creationError").toString()},
+            {"fieldWidth", field ? field->width() : 0}, {"fieldHeight", field ? field->height() : 0},
+            {"fieldFocus", field && field->hasActiveFocus()}, {"filterFocus", filter && filter->hasActiveFocus()}};
+        QFile output(qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT") + ".json");
+        if (!output.open(QIODevice::WriteOnly) || output.write(QJsonDocument(evidence).toJson()) < 0) { fail("evidence write failed"); return; }
+        output.close();
+        if (view->property("newFolderEditing").toBool()) key(Qt::Key_Escape);
+        p.stage = 9; return;
+    }
+    if (p.stage == 9) {
+        if (!ready() || view->property("newFolderEditing").toBool() || owner->property("creatingDirectory").toBool()) return;
+        std::fprintf(stderr, "PASS: rename workflow view=%s case=%s actual keys/pointer and frozen identity/current/delegate\n", qPrintable(mode), qPrintable(scenario));
+        p.stage = -1; QCoreApplication::exit(0); return;
+    }
+    return;
+}
