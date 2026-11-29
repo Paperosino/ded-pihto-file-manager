@@ -170,6 +170,8 @@ private:
     bool m_bandDone = false;
     int m_bandStage = 0;
     bool m_bandPressed = false;
+    /// How far through the stage-3 drag the probe is: one pointer sample per tick.
+    int m_bandDragStep = 0;
     QElapsedTimer m_bandDeadline;
     QSharedPointer<QQuickItemGrabResult> m_bandGrab;
     bool m_columnsDone = false;

@@ -20,47 +20,29 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BAND") == 1 && !m_bandDone) {
         std::fprintf(stderr, "band probe: 15 s deadline at stage %d\n", m_bandStage);
         QCoreApplication::exit(801); return;
     }
-    // Diagnostics only, never gating: count the mouse events that reach the window and
-    // whether the handler ever published a centroid, so a failure names the broken link.
-    static int bandMoves = 0;
-    static int bandPresses = 0;
+    // Diagnostics, never gating: HICS_FM_BAND_TRACE=1 reports the pointer events that reach
+    // the window and the drag handler's state at every step.
+    const bool bandTrace = qEnvironmentVariableIntValue("HICS_FM_BAND_TRACE") == 1;
     static bool bandTraced = false;
     if (!bandTraced) {
         bandTraced = true;
-        struct BandSpy final : QObject {
-            bool eventFilter(QObject*, QEvent* event) override {
-                if (!event) return false;
-                if (event->type() == QEvent::MouseMove) {
-                    ++bandMoves;
-                    auto* move = static_cast<QMouseEvent*>(event);
-                    std::fprintf(stderr, "band move %d scene=(%.1f,%.1f) buttons=%d\n", bandMoves,
-                        move->scenePosition().x(), move->scenePosition().y(),
-                        static_cast<int>(move->buttons()));
-                } else if (event->type() == QEvent::MouseButtonPress) {
-                    ++bandPresses;
-                }
-                return false;
-            }
-        };
-        window->installEventFilter(new BandSpy);
         if (auto* handler = root->findChild<QObject*>("rubberBandDrag")) {
-            std::fprintf(stderr, "band diag: drag handlers=%d rubberBands=%d folderViews=%d\n",
-                root->findChildren<QObject*>("rubberBandDrag").size(),
-                root->findChildren<QObject*>("rubberBand").size(),
-                root->findChildren<QObject*>("folderView").size() + root->findChildren<QObject*>("folderViewSecondary").size());
-            std::fprintf(stderr, "band diag: drag handler found, dragThreshold=%d enabled=%d active=%d\n",
-                handler->property("dragThreshold").toInt(),
-                static_cast<int>(handler->property("enabled").toBool()),
-                static_cast<int>(handler->property("active").toBool()));
-        } else {
+            if (bandTrace) {
+                std::fprintf(stderr, "band diag: handlers=%d rubberBands=%d threshold=%d enabled=%d\n",
+                    root->findChildren<QObject*>("rubberBandDrag").size(),
+                    root->findChildren<QObject*>("rubberBand").size(),
+                    handler->property("dragThreshold").toInt(),
+                    static_cast<int>(handler->property("enabled").toBool()));
+            }
+        } else if (bandTrace) {
             std::fprintf(stderr, "band diag: NO drag handler named rubberBandDrag\n");
         }
     }
     auto fail = [&](const char* reason, int code) {
         const auto* handler = root->findChild<QObject*>("rubberBandDrag");
         std::fprintf(stderr,
-            "band probe: %s (moves=%d presses=%d active=%d band=%d rect=(%.1f,%.1f,%.1f,%.1f))\n",
-            reason, bandMoves, bandPresses,
+            "band probe: %s (handlerActive=%d band=%d rect=(%.1f,%.1f,%.1f,%.1f))\n",
+            reason,
             handler ? static_cast<int>(handler->property("active").toBool()) : -1,
             view->property("band").isValid() ? 1 : 0,
             view->property("bandRect").toRectF().x(), view->property("bandRect").toRectF().y(),
@@ -102,7 +84,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BAND") == 1 && !m_bandDone) {
         m_bandPressed = view->property("bandActive").toBool();
         send(QEvent::MouseButtonPress, point, modifiers);
         auto* h = root->findChild<QObject*>("rubberBandDrag");
-        std::fprintf(stderr, "band step: press (%.1f,%.1f) -> handlerActive=%d bandNull=%d savedPressed=%d bandStart=(%.1f,%.1f)\n",
+        if (bandTrace) std::fprintf(stderr, "band step: press (%.1f,%.1f) -> handlerActive=%d bandNull=%d savedPressed=%d bandStart=(%.1f,%.1f)\n",
             point.x(), point.y(),
             h ? static_cast<int>(h->property("active").toBool()) : -1,
             view->property("band").isNull() ? 1 : 0,
@@ -154,13 +136,13 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BAND") == 1 && !m_bandDone) {
         if (!header) { fail("no column header", 804); return; }
         const auto headerRect = header->mapRectToItem(view, header->boundingRect());
         const auto headerStart = QPointF(headerRect.left() + 40, headerRect.center().y());
-        std::fprintf(stderr, "band step: header rect=(%.1f,%.1f,%.1f,%.1f) start=(%.1f,%.1f) headerOffset=%.1f\n",
+        if (bandTrace) std::fprintf(stderr, "band step: header rect=(%.1f,%.1f,%.1f,%.1f) start=(%.1f,%.1f) headerOffset=%.1f\n",
             headerRect.x(), headerRect.y(), headerRect.width(), headerRect.height(),
             headerStart.x(), headerStart.y(), view->property("headerOffset").toReal());
         press(headerStart);
         move(headerStart + QPointF(0, 80));
         const bool headerBand = view->property("bandActive").toBool();
-        std::fprintf(stderr, "band step: after header drag headerBand=%d bandActive=%d bandNull=%d rect=(%.1f,%.1f,%.1f,%.1f)\n",
+        if (bandTrace) std::fprintf(stderr, "band step: after header drag headerBand=%d bandActive=%d bandNull=%d rect=(%.1f,%.1f,%.1f,%.1f)\n",
             static_cast<int>(headerBand),
             static_cast<int>(view->property("bandActive").toBool()),
             view->property("band").isNull() ? 1 : 0,
@@ -178,12 +160,12 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BAND") == 1 && !m_bandDone) {
         // The row's own press: the left part of the row is the name cell, which the
         // delegate owns. The far right of a row may sit past the last column.
         const auto rowStart = QPointF(firstRow.left() + 120, firstRow.top() + firstRow.height() / 2);
-        std::fprintf(stderr, "band step: row 0 rect=(%.1f,%.1f,%.1f,%.1f) press at (%.1f,%.1f)\n",
+        if (bandTrace) std::fprintf(stderr, "band step: row 0 rect=(%.1f,%.1f,%.1f,%.1f) press at (%.1f,%.1f)\n",
             firstRow.x(), firstRow.y(), firstRow.width(), firstRow.height(), rowStart.x(), rowStart.y());
         press(rowStart);
         const bool rowBand = view->property("bandActive").toBool();
         release(rowStart);
-        std::fprintf(stderr, "band step: after row click selection=%s\n", qPrintable(selectionText()));
+        if (bandTrace) std::fprintf(stderr, "band step: after row click selection=%s\n", qPrintable(selectionText()));
         if (rowBand) { fail("a band started from a row", 807); return; }
         if (selectionText() != QStringLiteral("1:1,0,0")) { fail("the row press did not select its row", 808); return; }
         m_bandStage = 2;
@@ -204,27 +186,31 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BAND") == 1 && !m_bandDone) {
         tick(); return;
     }
     case 3: {
-        // The real drag: from the empty strip, up across the rows, while the button is down.
+        // The real drag, one pointer sample per tick. A DragHandler treats a press and the
+        // moves that follow as one gesture; sending the whole gesture inside a single
+        // callback folds every move into the activation sample and no centroid reaches the
+        // band, so each step below runs on its own event-loop turn, as real input does.
         const auto from = backgroundPoint(0.98);
         const auto last = rowRect(2);
         if (from.x() < 0 || last.isNull()) { fail("no room for the drag", 811); return; }
         const auto to = QPointF(last.right() - 8, last.top() + 2);
-        // A DragHandler only activates after `startDragDistance`, and the centroid updates
-        // that feed the band arrive after that. One intermediate move may fall inside the
-        // threshold and be ignored, so the drag is stepped: an explicit move well past the
-        // threshold, then the target, then one settle move so the last centroid is published.
-        press(from);
-        // Let the press settle: the handler claims the pointer and goes active during the
-        // press, and QML's activation handler runs after the centroid signal in the same
-        // delivery, so the next centroid can only arrive on a fresh event-loop turn.
-        QCoreApplication::processEvents();
-        move(QPointF(from.x(), (from.y() + to.y()) / 2));
-        QCoreApplication::processEvents();
-        move(to);
-        // Activation happens on the move that crosses the threshold and consumes it; only
-        // the *next* centroid update publishes a rectangle, so one settle move repeats the
-        // target after the handler is already active.
-        move(to + QPointF(0, 1));
+        if (m_bandDragStep == 0) {
+            press(from);
+            ++m_bandDragStep;
+            tick(); return;
+        }
+        if (m_bandDragStep == 1) {
+            // The move that crosses `startDragDistance`: it activates the handler, which
+            // anchors the band at the press position.
+            move(QPointF(from.x(), (from.y() + to.y()) / 2));
+            ++m_bandDragStep;
+            tick(); return;
+        }
+        if (m_bandDragStep == 2) {
+            move(to);
+            ++m_bandDragStep;
+            tick(); return;
+        }
         if (!view->property("bandActive").toBool() || !band->isVisible()) {
             fail("the drag did not publish a visible band", 812); return;
         }
@@ -246,6 +232,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BAND") == 1 && !m_bandDone) {
         });
         return;
     }
+
     case 4: {
         // REQ-SEL-037: Escape during the drag restores the selection as it stood at the
         // start — empty here — and drops the marker while the button is still held.
