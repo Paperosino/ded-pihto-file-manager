@@ -577,7 +577,23 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
                 << "selectionStart" << (field ? field->property("selectionStart") : QVariant()) << "expectedStart" << savedSelectionStart
                 << "selectionEnd" << (field ? field->property("selectionEnd") : QVariant()) << "expectedEnd" << savedSelectionEnd
                 << "editing" << view->property("newFolderEditing") << "targetUri" << (editor ? editor->property("targetUri") : QVariant())
-                << "enabled" << (field ? field->isEnabled() : false) << "focus" << window->activeFocusItem();
+                << "enabled" << (field ? field->isEnabled() : false)
+                << "readOnly" << (field ? field->property("readOnly") : QVariant()) << "focus" << window->activeFocusItem();
+            auto describeSubmission = [&](const char* label, const QVariant& value) {
+                const auto js = value.value<QJSValue>();
+                qWarning() << label << "rawVariant" << value
+                    << "json" << QJsonDocument::fromVariant(js.isUndefined() ? value : js.toVariant()).toJson(QJsonDocument::Compact)
+                    << "owner" << (js.isObject() ? js.property("owner").toQObject() : nullptr);
+            };
+            if (editor) {
+                describeSubmission("rename-projections editor submittedSelection",editor->property("submittedSelection"));
+                for (auto* child : editor->findChildren<QObject*>()) {
+                    if (!QString::fromLatin1(child->metaObject()->className()).contains("Timer")) continue;
+                    qWarning() << "rename-projections error focus timer" << child->objectName() << child->metaObject()->className()
+                        << "running" << child->property("running") << "interval" << child->property("interval");
+                    describeSubmission("rename-projections timer submission",child->property("submission"));
+                }
+            }
             fail("conflict lost draft or lacks error"); return;
         }
         if (!readableSupport()) return;
