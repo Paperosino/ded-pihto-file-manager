@@ -415,6 +415,7 @@ FocusScope {
     /// The dragged rectangle, normalised and already clipped to the viewport.
     property rect bandRect: Qt.rect(0, 0, 0, 0)
     readonly property bool bandActive: bandRect.width > 0 && bandRect.height > 0
+    property string bandCentroidLog: ""
     /// Move the band to a pointer position in viewport-local coordinates.
     ///
     /// The DragHandler converts the scene position into FileView's coordinates and calls
@@ -1011,7 +1012,12 @@ FocusScope {
                 const item = loader.item
                 if (!item) return
                 if (active) {
-                    const local = item.mapFromItem(root, centroid.scenePosition.x, centroid.scenePosition.y)
+                    // The band is anchored where the button went down, not where the
+                    // pointer is now: activation happens after `dragThreshold` of travel,
+                    // so `scenePosition` has already moved -- far enough, when the press
+                    // was on the column header, to land on the viewport background and
+                    // start a band from a press the header owns (REQ-SEL-038).
+                    const local = item.mapFromItem(root, centroid.pressPosition.x, centroid.pressPosition.y)
                     // The column header and the new-folder editor sit above the viewport in
                     // FileView, and a row claims its own press, so neither is the
                     // background where a band may start (REQ-SEL-038).
@@ -1037,6 +1043,7 @@ FocusScope {
                 if (!active || !item || !root.band) return
                 const local = item.mapFromItem(root, centroid.scenePosition.x, centroid.scenePosition.y)
                 root.bandPointer(local.x, local.y)
+                root.bandCentroidLog = (root.bandCentroidLog + "|" + centroid.scenePosition.x.toFixed(0) + "," + centroid.scenePosition.y.toFixed(0) + "=>" + root.bandRect.width.toFixed(0) + "x" + root.bandRect.height.toFixed(0))
             }
         }
         Rectangle {

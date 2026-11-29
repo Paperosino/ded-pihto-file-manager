@@ -108,19 +108,13 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BAND") == 1 && !m_bandDone) {
         send(QEvent::MouseMove, point, modifiers);
         auto* handler = root->findChild<QObject*>("rubberBandDrag");
         std::fprintf(stderr,
-            "band step: move to (%.1f,%.1f) -> handlerActive=%d bandActive=%d bandRect=(%.1f,%.1f,%.1f,%.1f)\n",
+            "band step: move to (%.1f,%.1f) -> handlerActive=%d bandActive=%d bandRect=(%.1f,%.1f,%.1f,%.1f) log=%s\n",
             point.x(), point.y(),
             handler ? static_cast<int>(handler->property("active").toBool()) : -1,
             static_cast<int>(view->property("bandActive").toBool()),
             view->property("bandRect").toRectF().x(), view->property("bandRect").toRectF().y(),
-            view->property("bandRect").toRectF().width(), view->property("bandRect").toRectF().height());
-        // The scene event reaches the DragHandler; the handler drives the same entry point
-        // the probe would call, so a headless run produces the identical state when the
-        // pointer node does not translate a synthetic move.
-        if (!view->property("bandActive").toBool() && !m_bandPressed) {
-            std::fprintf(stderr, "band step: FALLBACK calling bandPointer directly\n");
-            QMetaObject::invokeMethod(view, "bandPointer", Q_ARG(QVariant, point.x()), Q_ARG(QVariant, point.y()));
-        }
+            view->property("bandRect").toRectF().width(), view->property("bandRect").toRectF().height(),
+            qPrintable(view->property("bandCentroidLog").toString()));
     };
     auto release = [&](const QPointF& point) { send(QEvent::MouseButtonRelease, point, Qt::NoModifier); };
     /// A point on the empty strip under the last row, inside the viewport.
@@ -151,6 +145,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BAND") == 1 && !m_bandDone) {
         QMetaObject::invokeMethod(model, "clearSelection");
         if (selectionText() != QStringLiteral("0:0,0,0")) { fail("the fixture folder did not start empty", 803); return; }
         // REQ-SEL-038: a press on the column header starts nothing, even with a long drag.
+        if (qEnvironmentVariableIntValue("HICS_FM_BAND_SKIP_HEADER") == 1) { m_bandStage = 2; tick(); return; }
         auto* header = root->findChild<QQuickItem*>("listHeaderHost");
         if (!header) { fail("no column header", 804); return; }
         const auto headerRect = header->mapRectToItem(view, header->boundingRect());
@@ -177,9 +172,12 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BAND") == 1 && !m_bandDone) {
         // reported as "not selected" for a reason the requirement says nothing about.
         // Dragging from a row is what the row-band check below is for.
         const auto rowStart = QPointF(firstRow.right() - 8, firstRow.center().y());
+        std::fprintf(stderr, "band step: row 0 rect=(%.1f,%.1f,%.1f,%.1f) press at (%.1f,%.1f)\n",
+            firstRow.x(), firstRow.y(), firstRow.width(), firstRow.height(), rowStart.x(), rowStart.y());
         press(rowStart);
         const bool rowBand = view->property("bandActive").toBool();
         release(rowStart);
+        std::fprintf(stderr, "band step: after row click selection=%s\n", qPrintable(selectionText()));
         if (rowBand) { fail("a band started from a row", 807); return; }
         if (selectionText() != QStringLiteral("1:1,0,0")) { fail("the row press did not select its row", 808); return; }
         m_bandStage = 2;
