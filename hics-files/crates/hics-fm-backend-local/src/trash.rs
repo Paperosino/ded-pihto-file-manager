@@ -5,8 +5,8 @@
 //! * home trash: `$XDG_DATA_HOME/Trash/{files,info}` (falls back to `~/.local/share`);
 //! * removable volumes: `<mount>/.Trash/$uid/{files,info}` when `.Trash` exists there and
 //!   passes the spec's checks, or `<mount>/.Trash-$uid/{files,info}` otherwise;
-//! * every trashed object is one `.trashinfo` file: `[Trash Info]`, `Path=` (the absolute
-//!   original path, percent-encoded bytes) and `DeletionDate=` in local time.
+//! * every trashed object is one `.trashinfo` file: `[Trash Info]`, `Path=` (the original
+//!   path, percent-encoded bytes) and `DeletionDate=` in local time.
 //!
 //! What this module deliberately does **not** do: it never guesses an original path,
 //! never moves a file back from an unparsable `.trashinfo`, and never deletes a
@@ -43,7 +43,7 @@ const MAX_INFO_BYTES: u64 = 64 * 1024;
 pub struct TrashEntry {
     /// File name shared by `files/<name>` and `info/<name>.trashinfo`, exact bytes.
     pub name: OsString,
-    /// Absolute original path, exact bytes as recorded in `Path=`.
+    /// Absolute original path, decoded bytes resolved against a known base if relative.
     pub original: PathBuf,
     /// Local-time deletion stamp exactly as recorded.
     pub deletion_date: String,
@@ -90,34 +90,59 @@ pub(crate) fn io_error(error: io::Error, path: &Path) -> VfsError {
     }
 }
 
-/// Turn the decoded bytes of a `Path=` value into a path; refuse empty, relative and
-/// `..`-containing values.
-///
-/// Spec (<https://specifications.freedesktop.org/trash/1.0/#contents-of-a-trash-directory>):
-/// “The key “Path” contains the original location of the file/directory, as either an
-/// absolute pathname (starting with the slash character “/”) or a relative pathname
-/// (starting with any other character). A relative pathname is to be from the directory
-/// in which the trash directory resides (for example, from $XDG_DATA_HOME for the “home
-/// trash” directory); it MUST not include a “..” directory, and for files not “under”
-/// that directory, absolute pathnames must be used.”
-///
-/// This implementation writes only absolute paths and accepts only absolute paths, which
-/// the spec permits (“The system SHOULD support absolute pathnames only in the “home
-/// trash” directory, not in the directories under $topdir”): a relative path would have
-/// to be resolved against the directory holding the trash that recorded it, and this
-/// backend does not track a per-entry base directory, so accepting one would be guessing.
-fn recorded_path(bytes: Vec<u8>) -> Result<PathBuf, VfsError> {
-    if bytes.is_empty() {
-        return Err(invalid(".trashinfo Path is empty"));
-    }
-    if bytes[0] != b'/' {
-        return Err(invalid(".trashinfo Path must be absolute"));
+/// Validate decoded bytes before resolving an optional, explicitly known base.
+/// Trash spec 1.0 §6 uses XDG_DATA_HOME for home trash and the mount topdir for
+/// per-mount trash. Parent components are forbidden even when percent-encoded.
+fn recorded_path_with_base(bytes: Vec<u8>, base: Option<&Path>) -> Result<PathBuf, VfsError> {
+    if bytes.is_empty() || bytes.contains(&0) {
+        return Err(invalid(".trashinfo Path is empty or contains NUL"));
     }
     let path = PathBuf::from(OsString::from_vec(bytes));
     if path.components().any(|part| part == Component::ParentDir) {
         return Err(invalid(".trashinfo Path must not contain '..'"));
     }
-    Ok(path)
+    if path.is_absolute() {
+        return Ok(path);
+    }
+    let base = base.ok_or_else(|| invalid("relative .trashinfo Path has no known base"))?;
+    if !base.is_absolute()
+        || base.as_os_str().as_bytes().contains(&0)
+        || base.components().any(|part| part == Component::ParentDir)
+    {
+        return Err(invalid(".trashinfo base must be absolute and contain no '..'"));
+    }
+    if path.file_name().is_none() {
+        return Err(invalid(".trashinfo Path must name an object"));
+    }
+    Ok(base.join(path))
+}
+
+#[cfg(test)]
+fn recorded_path(bytes: Vec<u8>) -> Result<PathBuf, VfsError> {
+    recorded_path_with_base(bytes, None)
+}
+
+/// Resolve relative Paths only for a known home trash or a verified mount layout.
+/// Merely naming a directory `.Trash-UID` does not make its parent a mount topdir.
+fn relative_base(root: &Path) -> Option<PathBuf> {
+    let uid = current_uid();
+    if home_trash().as_deref() == Some(root) && usable_existing_trash(root, uid) {
+        return data_home().filter(|base| base.is_absolute());
+    }
+    let topdir = if root.file_name()? == OsStr::new(&format!(".Trash-{uid}")) {
+        root.parent()?
+    } else if root.file_name()? == OsStr::new(&uid.to_string())
+        && root.parent()?.file_name()? == ".Trash"
+        && topdir_trash_passes(root.parent()?, uid)
+    {
+        root.parent()?.parent()?
+    } else {
+        return None;
+    };
+    if !usable_existing_trash(root, uid) || mount_point_of(root).as_deref() != Some(topdir) {
+        return None;
+    }
+    Some(topdir.to_path_buf())
 }
 
 /// Move one name without ever replacing an existing destination.
@@ -1007,8 +1032,19 @@ fn deletion_date() -> String {
 /// several times, the first occurence is to be used.”
 ///
 /// A missing `Path`, a relative `Path` and a `Path` containing `..` are rejected; unknown
-/// keys are ignored, as the spec allows.
+/// keys are ignored, as the spec allows. Use [`parse_info_with_base`] when the
+/// originating trash location has been verified.
 pub fn parse_info(body: &str) -> Result<(PathBuf, String), VfsError> {
+    parse_info_at(body, None)
+}
+
+/// Parse with a caller-verified base (XDG_DATA_HOME or the mount topdir), never the
+/// `info/` directory or the parent of `.Trash/UID`. No filesystem mutation occurs.
+pub fn parse_info_with_base(body: &str, base: &Path) -> Result<(PathBuf, String), VfsError> {
+    parse_info_at(body, Some(base))
+}
+
+fn parse_info_at(body: &str, base: Option<&Path>) -> Result<(PathBuf, String), VfsError> {
     let mut path: Option<Vec<u8>> = None;
     let mut date: Option<String> = None;
     let mut in_group = false;
@@ -1033,23 +1069,31 @@ pub fn parse_info(body: &str) -> Result<(PathBuf, String), VfsError> {
         }
     }
     let path = path.ok_or_else(|| invalid(".trashinfo has no Path entry"))?;
-    Ok((recorded_path(path)?, date.unwrap_or_default()))
+    Ok((recorded_path_with_base(path, base)?, date.unwrap_or_default()))
 }
 
 /// The whole parse, including the “first line must be [Trash Info]” rule.
-fn parse_info_checked(body: &str) -> Result<(PathBuf, String, bool), VfsError> {
-    let (path, date) = parse_info(body)?;
+fn parse_info_checked(
+    body: &str,
+    base: Option<&Path>,
+) -> Result<(PathBuf, String, bool), VfsError> {
+    let (path, date) = parse_info_at(body, base)?;
     let first = body.lines().next().unwrap_or_default().trim();
     Ok((path, date, first.eq_ignore_ascii_case(GROUP_HEADER)))
 }
 
 /// Read one `.trashinfo` file: no symlink leaf, a regular single-link file, bounded size.
 fn read_info(info_path: &Path) -> Result<(PathBuf, String), VfsError> {
-    let (path, date, _) = read_info_checked(info_path)?;
+    let root = info_path.parent().and_then(Path::parent);
+    let base = root.and_then(relative_base);
+    let (path, date, _) = read_info_checked(info_path, base.as_deref())?;
     Ok((path, date))
 }
 
-fn read_info_checked(info_path: &Path) -> Result<(PathBuf, String, bool), VfsError> {
+fn read_info_checked(
+    info_path: &Path,
+    base: Option<&Path>,
+) -> Result<(PathBuf, String, bool), VfsError> {
     let file = OpenOptions::new()
         .read(true)
         .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC | libc::O_NONBLOCK)
@@ -1070,7 +1114,7 @@ fn read_info_checked(info_path: &Path) -> Result<(PathBuf, String, bool), VfsErr
     let mut body = String::new();
     let mut reader = &file;
     reader.read_to_string(&mut body).map_err(|error| io_error(error, info_path))?;
-    parse_info_checked(&body)
+    parse_info_checked(&body, base)
 }
 
 /// The `.trashinfo` suffix as bytes, so names never pass through text.
@@ -1085,6 +1129,7 @@ const INFO_SUFFIX: &[u8] = b".trashinfo";
 /// name to text. The result order is stable (newest first, then by raw name), so a caller
 /// that re-lists gets the same positions for the same entries.
 pub fn list(location: &TrashLocation) -> Result<(Vec<TrashEntry>, Vec<String>), VfsError> {
+    let base = relative_base(&location.root);
     let info_dir = location.root.join("info");
     let files_dir = location.root.join("files");
     let mut entries = Vec::new();
@@ -1112,13 +1157,14 @@ pub fn list(location: &TrashLocation) -> Result<(Vec<TrashEntry>, Vec<String>), 
             problems.push(format!("{info_path:?}: object name contains '/'"));
             continue;
         }
-        let (original, deletion_date, header_ok) = match read_info_checked(&info_path) {
-            Ok(parsed) => parsed,
-            Err(error) => {
-                problems.push(format!("{info_path:?}: {error}"));
-                continue;
-            },
-        };
+        let (original, deletion_date, header_ok) =
+            match read_info_checked(&info_path, base.as_deref()) {
+                Ok(parsed) => parsed,
+                Err(error) => {
+                    problems.push(format!("{info_path:?}: {error}"));
+                    continue;
+                },
+            };
         if !header_ok {
             problems.push(format!("{info_path:?}: first line must be {GROUP_HEADER}"));
         }
