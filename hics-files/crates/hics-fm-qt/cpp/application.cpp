@@ -1908,7 +1908,7 @@ void SmokeProbe::check() {
             QMetaObject::invokeMethod(columns, "selectedSourcesJson", Q_RETURN_ARG(QString, sources));
             if (sources.size() < 3) { QCoreApplication::exit(708); return; }
             m_columnsSources = sources;
-            columnsLocation = columns->property("activeLocation").toString();
+            columnsLocation = active->property("location").toString();
             if (columnsLocation.isEmpty()) { QCoreApplication::exit(708); return; }
             m_columnsRow = columns->property("currentIndex").toInt();
             m_columnsShown = columns->property("shownColumnCount").toInt();
@@ -1959,7 +1959,7 @@ void SmokeProbe::check() {
             }
             QString actual;
             QMetaObject::invokeMethod(model, "selectedSourcesJson", Q_RETURN_ARG(QString, actual));
-            // REQ-VIEW-052: the switch preserves the selection of the active column ...
+            // REQ-SEL-028: the switch preserves the selection of the active column ...
             if (model->property("selectedCount").toInt() != 1 || actual != m_columnsSources) {
                 std::fprintf(stderr, "viewmodes: the selection was not restored (%s vs %s)\n",
                     qPrintable(actual), qPrintable(m_columnsSources));
