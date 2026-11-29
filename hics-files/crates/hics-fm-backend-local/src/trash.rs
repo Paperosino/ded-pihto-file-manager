@@ -649,7 +649,7 @@ fn copy_into_trash(
     info_path: &Path,
     info_dir: &Path,
 ) -> Result<(), VfsError> {
-    copy_into_trash_with(original, target, info_path, info_dir, || {})
+    copy_into_trash_with(original, target, info_path, info_dir, || Ok(()))
 }
 
 /// Test barrier at the point where source replacement/addition used to be deleted.
@@ -658,7 +658,7 @@ fn copy_into_trash_with(
     target: &Path,
     info_path: &Path,
     info_dir: &Path,
-    after_copy: impl FnOnce(),
+    after_copy: impl FnOnce() -> io::Result<()>,
 ) -> Result<(), VfsError> {
     // Creation acknowledgement, not a pathname existence check: an EEXIST target
     // belongs to somebody else and must never acquire this operation's trashinfo.
@@ -682,7 +682,8 @@ fn copy_into_trash_with(
         rollback_claim(info_dir, info_path);
         return Err(error);
     }
-    after_copy();
+    // The seam has no production failure; tests propagate fixture I/O without panic.
+    let barrier_error = after_copy().err();
     // Preserve the info so the retained copy remains discoverable. Published is an
     // error, never a completed trash receipt. The copy is not a filesystem snapshot.
     Err(VfsError::Published {
@@ -690,7 +691,8 @@ fn copy_into_trash_with(
             .map_err(|error| invalid(error.to_string()))?,
         source: io::Error::other(format!(
             "cross-filesystem trash is incomplete: a copy was kept at `{}`; source `{}` \
-             was not removed and must be reviewed explicitly; the copy is not a snapshot",
+             was not removed and must be reviewed explicitly; the copy is not a snapshot; \
+             barrier status: {barrier_error:?}",
             target.display(),
             original.display()
         )),
@@ -1682,14 +1684,10 @@ mod tests {
 mod copy_fallback_tests {
     use super::*;
 
-    /// The copy-then-remove step in isolation (spec §5 failsafe).
-    ///
-    /// Reaching it through `trash()` needs two filesystems where the source's own mount
-    /// refuses a trash; that depends on the machine. The step itself is deterministic, so
-    /// its contract is pinned here: the copy is byte-identical, the source is removed, and
-    /// a failure leaves nothing behind.
+    /// Fallback copying retains the source and reports an explicit partial outcome.
+    /// A deterministic helper test exercises this without requiring two mounts.
     #[test]
-    fn copy_into_trash_copies_verifies_and_removes_the_source() -> Result<(), VfsError> {
+    fn copy_into_trash_retains_file_and_reports_partial() -> Result<(), VfsError> {
         let root = tempfile::tempdir().map_err(|error| invalid(error.to_string()))?;
         let info_dir = root.path().join("info");
         fs::create_dir_all(&info_dir).map_err(|error| io_error(error, &info_dir))?;
@@ -1700,15 +1698,17 @@ mod copy_fallback_tests {
         let info_path = info_dir.join("trashed.bin.trashinfo");
         fs::write(&info_path, b"[Trash Info]\n").map_err(|error| io_error(error, &info_path))?;
 
-        copy_into_trash(&source, &target, &info_path, &info_dir)?;
-        assert!(!source.exists(), "the source must be removed after the copy");
+        let result = copy_into_trash(&source, &target, &info_path, &info_dir);
+        assert!(matches!(result, Err(VfsError::Published { .. })));
+        assert_eq!(fs::read(&source).map_err(|error| io_error(error, &source))?, body);
+        assert!(info_path.is_file());
         let copied = fs::read(&target).map_err(|error| io_error(error, &target))?;
         assert_eq!(copied, body, "the copy must be byte-identical");
         Ok(())
     }
 
     #[test]
-    fn copy_into_trash_copies_a_whole_tree_and_removes_the_source() -> Result<(), VfsError> {
+    fn copy_into_trash_retains_tree_and_reports_partial() -> Result<(), VfsError> {
         let root = tempfile::tempdir().map_err(|error| invalid(error.to_string()))?;
         let info_dir = root.path().join("info");
         fs::create_dir_all(&info_dir).map_err(|error| io_error(error, &info_dir))?;
@@ -1725,8 +1725,13 @@ mod copy_fallback_tests {
         let info_path = info_dir.join("tree.trashinfo");
         fs::write(&info_path, b"[Trash Info]\n").map_err(|error| io_error(error, &info_path))?;
 
-        copy_into_trash(&source, &target, &info_path, &info_dir)?;
-        assert!(!source.exists(), "the tree must be removed only after the copy");
+        let result = copy_into_trash(&source, &target, &info_path, &info_dir);
+        assert!(matches!(result, Err(VfsError::Published { .. })));
+        assert_eq!(fs::read(source.join("a.txt")).map_err(|e| io_error(e, &source))?, b"alpha");
+        assert_eq!(fs::read(source.join("nested/b.txt")).map_err(|e| io_error(e, &source))?, b"beta");
+        assert_eq!(fs::read_link(source.join("nested/link")).ok(), Some(PathBuf::from("a.txt")));
+        assert!(source.join("nested/deeper").is_dir());
+        assert!(info_path.is_file());
         assert_eq!(fs::read(target.join("a.txt")).map_err(|e| io_error(e, &target))?, b"alpha");
         assert_eq!(
             fs::read(target.join("nested/b.txt")).map_err(|e| io_error(e, &target))?,
@@ -1783,8 +1788,8 @@ mod fallback_copy_tests {
         fs::write(&info, b"info")?;
         fs::write(&source, b"selected")?;
         let result = copy_into_trash_with(&source, &target, &info, &info_dir, || {
-            fs::rename(&source, &saved).unwrap();
-            fs::write(&source, b"replacement").unwrap();
+            fs::rename(&source, &saved)?;
+            fs::write(&source, b"replacement")
         });
         assert!(matches!(result, Err(VfsError::Published { .. })));
         assert_eq!(fs::read(&source)?, b"replacement");
@@ -1807,7 +1812,7 @@ mod fallback_copy_tests {
         fs::write(&info, b"info")?;
         fs::write(source.join("selected"), b"selected")?;
         let result = copy_into_trash_with(&source, &target, &info, &info_dir, || {
-            fs::write(source.join("new"), b"uncopied").unwrap();
+            fs::write(source.join("new"), b"uncopied")
         });
         assert!(matches!(result, Err(VfsError::Published { .. })));
         assert_eq!(fs::read(source.join("new"))?, b"uncopied");

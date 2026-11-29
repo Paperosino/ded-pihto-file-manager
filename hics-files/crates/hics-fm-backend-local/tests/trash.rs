@@ -796,8 +796,20 @@ fn an_object_from_another_filesystem_is_copied_into_the_home_trash() -> TestResu
     let body = b"object from another filesystem";
     write(&outside, body)?;
 
-    let trashed = trash::trash(&outside)?;
-    assert!(!outside.exists(), "the source must be gone after a verified copy");
+    let trashed = match trash::trash(&outside) {
+        Ok(trashed) => trashed,
+        Err(hics_fm_vfs::VfsError::Published { .. }) => {
+            assert_eq!(fs::read(&outside)?, body, "fallback retains the source");
+            let (entries, problems) = trash::list(&sandbox.location())?;
+            assert!(problems.is_empty());
+            let entry = entries.iter().find(|entry| entry.original == outside)
+                .ok_or("partial fallback must retain its discoverable info")?;
+            assert_eq!(fs::read(&entry.object_path)?, body);
+            return Ok(());
+        },
+        Err(error) => return Err(error.into()),
+    };
+    assert!(!outside.exists(), "same-filesystem per-mount rename removes the source");
     assert_eq!(fs::read(&trashed.trashed)?, body, "the copy must be byte-identical");
     // Either the per-mount trash took it (the normal priority) or, when this mount cannot
     // host one, the failsafe copy into the home trash did. Both are compliant; landing in
@@ -832,9 +844,9 @@ fn an_object_from_another_filesystem_is_copied_into_the_home_trash() -> TestResu
     Ok(())
 }
 
-/// A source that disappears mid-operation must leave the trash empty of that entry.
+/// A directory uses atomic per-mount rename or an explicit retained fallback.
 #[test]
-fn a_failed_cross_filesystem_copy_leaves_no_partial_entry() -> TestResult {
+fn a_directory_uses_per_mount_rename_or_retained_fallback() -> TestResult {
     use std::os::unix::fs::MetadataExt;
     let sandbox = Sandbox::new()?;
     let Some(second) = tempfile::Builder::new().prefix("dpfm-xfs2.").tempdir_in("/dev/shm").ok()
@@ -844,13 +856,11 @@ fn a_failed_cross_filesystem_copy_leaves_no_partial_entry() -> TestResult {
     if fs::metadata(second.path())?.dev() == fs::metadata(sandbox.work())?.dev() {
         return Ok(());
     }
-    // A directory is refused by the preflight, so nothing is ever copied: the promise is
-    // that an unsupported cross-filesystem object cannot leave a half-entry behind.
+    // Copying across filesystems must not authorize destructive source cleanup.
     let tree = second.path().join("tree");
     fs::create_dir_all(&tree)?;
     write(&tree.join("inner.txt"), b"inner")?;
-    // A directory may be refused, or trashed into a per-mount trash that can rename it.
-    // Either way it must not appear as a half entry in the home trash.
+    // Per-mount rename completes; home-trash fallback reports partial and retains data.
     let before = trash::list(&sandbox.location())?.0.len();
     match trash::trash(&tree) {
         Ok(trashed) => {
@@ -862,6 +872,15 @@ fn a_failed_cross_filesystem_copy_leaves_no_partial_entry() -> TestResult {
             let _ = fs::remove_dir_all(&trashed.trashed);
             let _ = fs::remove_file(&trashed.info);
         },
+        Err(hics_fm_vfs::VfsError::Published { .. }) => {
+            assert_eq!(fs::read(tree.join("inner.txt"))?, b"inner");
+            let (entries, problems) = trash::list(&sandbox.location())?;
+            assert!(problems.is_empty());
+            let entry = entries.iter().find(|entry| entry.original == tree)
+                .ok_or("retained fallback must be discoverable")?;
+            assert_eq!(fs::read(entry.object_path.join("inner.txt"))?, b"inner");
+            return Ok(());
+        },
         Err(error) => assert!(
             !error.to_string().is_empty(),
             "a refused cross-filesystem object must explain itself"
@@ -872,33 +891,34 @@ fn a_failed_cross_filesystem_copy_leaves_no_partial_entry() -> TestResult {
     Ok(())
 }
 
-/// A tree on a mount where no trash can be created goes to the home trash by copying.
+/// A trashless-mount fallback retains source and a discoverable copy, reporting partial.
 ///
 /// Skipped unless the machine provides such a mount: the test reads
 /// `HICS_FM_TEST_TRASHLESS_MOUNT` and returns early when it is unset or usable. The point
 /// is the *directory* path of the failsafe, which `/tmp` and `/dev/shm` cannot reach
 /// because both accept a per-mount trash.
 #[test]
-fn a_tree_from_a_mount_without_a_trash_is_copied_to_the_home_trash() -> TestResult {
+fn a_tree_from_a_trashless_mount_is_copied_but_source_retained() -> TestResult {
     let Ok(mount) = std::env::var("HICS_FM_TEST_TRASHLESS_MOUNT") else { return Ok(()) };
     let mount = PathBuf::from(mount);
     if !mount.is_dir() || trash::mount_candidates_available(&mount, trash::current_uid()) {
         return Ok(());
     }
     // The sandbox is held for its environment guard and its own cleanup, not used directly.
-    let _sandbox = Sandbox::new()?;
+    let sandbox = Sandbox::new()?;
     let tree = mount.join("src");
     assert!(tree.is_dir(), "the fixture tree must exist at {tree:?}");
-    let trashed = trash::trash(&tree)?;
-    let home = trash::home_trash().ok_or("home trash")?;
-    assert!(
-        trashed.trashed.starts_with(&home),
-        "without a mount trash the object belongs in the home trash: {trashed:?}"
-    );
-    assert!(!tree.exists(), "the source tree must be removed after a verified copy");
-    assert_eq!(fs::read(trashed.trashed.join("a.txt"))?, b"alpha\n");
-    assert_eq!(fs::read(trashed.trashed.join("nested/b.txt"))?, b"beta\n");
-    let link = fs::symlink_metadata(trashed.trashed.join("nested/link"))?;
-    assert!(link.file_type().is_symlink(), "a symlink inside the tree stays a link");
+    let result = trash::trash(&tree);
+    assert!(matches!(result, Err(hics_fm_vfs::VfsError::Published { .. })));
+    assert_eq!(fs::read(tree.join("a.txt"))?, b"alpha\n");
+    assert_eq!(fs::read(tree.join("nested/b.txt"))?, b"beta\n");
+    let (entries, problems) = trash::list(&sandbox.location())?;
+    assert!(problems.is_empty());
+    let entry = entries.iter().find(|entry| entry.original == tree)
+        .ok_or("outer trash must preserve info for the partial copy")?;
+    assert_eq!(fs::read(entry.object_path.join("a.txt"))?, b"alpha\n");
+    assert_eq!(fs::read(entry.object_path.join("nested/b.txt"))?, b"beta\n");
+    assert!(fs::symlink_metadata(entry.object_path.join("nested/link"))?.file_type().is_symlink());
+    assert!(fs::symlink_metadata(tree.join("nested/link"))?.file_type().is_symlink());
     Ok(())
 }
