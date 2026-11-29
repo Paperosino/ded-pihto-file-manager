@@ -20,8 +20,19 @@ Rectangle {
     property bool anchoredPlacement: true
     property real viewportHeight: 0
     property real viewportTop: 0
-    readonly property real supportRoomAbove: Math.max(0, y - viewportTop - Theme.small)
-    readonly property real supportRoomBelow: Math.max(0, viewportHeight - y - contents.implicitHeight - Theme.small)
+    property real viewportWidth: width
+    readonly property bool detachedActions: renameMode && !actionsInline
+    readonly property point inlineActionPosition: {
+        actionSlot.x; actionSlot.y; nameRow.x; nameRow.y; contents.x; contents.y
+        return actionSlot.mapToItem(editor, 0, 0)
+    }
+    readonly property bool actionsAbove: detachedActions
+        && y + fieldTop - viewportTop >= actionRow.height + Theme.small
+    readonly property real occupiedTop: detachedActions && actionsAbove ? actionRow.y : 0
+    readonly property real occupiedBottom: detachedActions && !actionsAbove
+        ? actionRow.y + actionRow.height : contents.implicitHeight
+    readonly property real supportRoomAbove: Math.max(0, y + occupiedTop - viewportTop - Theme.small)
+    readonly property real supportRoomBelow: Math.max(0, viewportHeight - y - occupiedBottom - Theme.small)
     readonly property bool supportAbove: renameMode && supportScroll.implicitHeight > supportRoomBelow
         && supportRoomAbove > supportRoomBelow
     readonly property real preferredRenameWidth: Math.min(Theme.spaceL * 24,
@@ -95,22 +106,49 @@ Rectangle {
                 Keys.onEnterPressed: event => { if (event.isAutoRepeat) { event.accepted = true; return }; if (inputMethodComposing) { event.accepted = false; return }; submit(); event.accepted = true }
                 Keys.onEscapePressed: event => { if (inputMethodComposing) { event.accepted = false; return }; if (!editor.directoryModel.creatingDirectory) editor.cancelRequested(); event.accepted = true }
             }
-            RowLayout {
-                id: actionRow
-                Layout.alignment: editor.actionsInline ? Qt.AlignVCenter : Qt.AlignRight
-                spacing: Theme.spaceXS
-                ToolbarButton { objectName: "createFolderConfirm"; text: editor.renameMode ? qsTr("Rename") : qsTr("Create folder"); symbol: "check"; compact: true; enabled: !editor.directoryModel.creatingDirectory && nameField.text.length > 0; onClicked: editor.submit() }
-                ToolbarButton { objectName: "createFolderCancel"; text: editor.renameMode ? qsTr("Discard rename") : qsTr("Discard folder creation"); symbol: "close"; compact: true; enabled: !editor.directoryModel.creatingDirectory; onClicked: editor.cancelRequested() }
+            Item {
+                id: actionSlot
+                visible: !editor.detachedActions
+                implicitWidth: actionRow.implicitWidth
+                implicitHeight: actionRow.implicitHeight
+                Layout.alignment: Qt.AlignVCenter
             }
         }
+    }
+    Rectangle {
+        x: actionRow.x
+        y: actionRow.y
+        width: actionRow.width
+        height: actionRow.height
+        visible: editor.detachedActions
+        color: Theme.surfaceContainerHigh
+        radius: Theme.radiusSmall
+    }
+    RowLayout {
+        id: actionRow
+        // Actions may be wider than an icon caption. They never size the field.
+        x: editor.detachedActions
+            ? Math.max(-editor.x, Math.min(0, editor.viewportWidth - editor.x - width))
+            : editor.inlineActionPosition.x
+        y: editor.detachedActions
+            ? editor.actionsAbove ? editor.fieldTop - height - Theme.small : editor.fieldBottom + Theme.small
+            : editor.inlineActionPosition.y
+        width: implicitWidth
+        height: implicitHeight
+        spacing: Theme.spaceXS
+        ToolbarButton { objectName: "createFolderConfirm"; text: editor.renameMode ? qsTr("Rename") : qsTr("Create folder"); symbol: "check"; compact: true; enabled: !editor.directoryModel.creatingDirectory && nameField.text.length > 0; onClicked: editor.submit() }
+        ToolbarButton { objectName: "createFolderCancel"; text: editor.renameMode ? qsTr("Discard rename") : qsTr("Discard folder creation"); symbol: "close"; compact: true; enabled: !editor.directoryModel.creatingDirectory; onClicked: editor.cancelRequested() }
     }
     ScrollView {
         id: supportScroll
         objectName: "renameSupportScroll"
         visible: (editor.renameMode && editor.directoryModel.renameEscaped)
             || editor.directoryModel.creatingDirectory || editor.directoryModel.creationError.length > 0
-        x: editor.renameMode ? 0 : Theme.small
-        width: editor.width - (editor.renameMode ? 0 : Theme.small * 2)
+        x: editor.detachedActions
+            ? Math.max(-editor.x, Math.min(0, editor.viewportWidth - editor.x - width))
+            : editor.renameMode ? 0 : Theme.small
+        width: editor.detachedActions ? Math.max(editor.width, Math.min(editor.viewportWidth, editor.preferredRenameWidth))
+            : editor.width - (editor.renameMode ? 0 : Theme.small * 2)
         padding: editor.renameMode ? Theme.small : 0
         // Basic/Fusion/Material put the bar over the control's right edge. Keep
         // its actual width reserved even while hidden, so wrapping cannot toggle it.
@@ -119,8 +157,8 @@ Rectangle {
         height: !visible ? 0 : editor.renameMode
             ? Math.min(implicitHeight, editor.supportAbove ? editor.supportRoomAbove : editor.supportRoomBelow)
             : implicitHeight
-        y: editor.supportAbove ? -height - Theme.small
-            : contents.implicitHeight + Theme.small + (editor.renameMode ? 0 : Theme.small)
+        y: editor.supportAbove ? editor.occupiedTop - height - Theme.small
+            : editor.occupiedBottom + Theme.small + (editor.renameMode ? 0 : Theme.small)
         clip: true
         contentWidth: availableWidth
         contentHeight: supportContents.implicitHeight
