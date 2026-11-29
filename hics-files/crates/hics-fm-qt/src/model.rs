@@ -1051,7 +1051,10 @@ impl qobject::FolderModel {
                 if model.rust().creation_serial != serial {
                     return;
                 }
-                if result.is_ok() && model.rust().uri.as_ref() == Some(&scope) {
+                if let Ok(receipt) = result.as_ref() {
+                    if model.rust().uri.as_ref() != Some(&scope) {
+                        return;
+                    }
                     if name.is_hidden() {
                         model.as_mut().set_show_hidden(true);
                     }
@@ -1078,7 +1081,6 @@ impl qobject::FolderModel {
                             });
                         }
                     };
-                    let receipt = result.as_ref().expect("successful namespace result");
                     let identity = namespace_receipt_identity(
                         receipt,
                         rename_target.as_ref().and_then(|frozen| frozen.identity),
@@ -4948,9 +4950,10 @@ mod publication_receipt_tests {
         }
     }
     #[test]
-    fn publication_requires_exact_uri_and_full_frozen_identity() {
-        let uri = Uri::parse("file:///a/new%FF").unwrap();
-        let other = Uri::parse("file:///a/other%FF").unwrap();
+    fn publication_requires_exact_uri_and_full_frozen_identity()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let uri = Uri::parse("file:///a/new%FF")?;
+        let other = Uri::parse("file:///a/other%FF")?;
         let expected = identity(7);
         assert!(publication_entry_matches(&uri, Some(&uri), expected, Some(expected)));
         assert!(!publication_entry_matches(&uri, Some(&other), expected, Some(expected)));
@@ -4969,12 +4972,14 @@ mod publication_receipt_tests {
         let optional = hics_fm_vfs::LocalIdentity { birth: None, mount_id: None, ..expected };
         assert!(publication_entry_matches(&uri, Some(&uri), optional, Some(optional)));
         assert!(!publication_entry_matches(&uri, Some(&uri), optional, Some(expected)));
+        Ok(())
     }
     #[test]
-    fn rename_migration_is_not_create_authority_and_newer_intent_wins() {
-        let old = Uri::parse("file:///a/old%FF").unwrap();
-        let new = Uri::parse("file:///a/new%FE").unwrap();
-        let other = Uri::parse("file:///a/other").unwrap();
+    fn rename_migration_is_not_create_authority_and_newer_intent_wins()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let old = Uri::parse("file:///a/old%FF")?;
+        let new = Uri::parse("file:///a/new%FE")?;
+        let other = Uri::parse("file:///a/other")?;
         let id = identity(7);
         let mut context = hics_fm_core::SelectionContext::default();
         context.navigate("file:///a".into());
@@ -4992,10 +4997,12 @@ mod publication_receipt_tests {
         context.finish_rename(&token, &old, &new, false);
         assert!(!publication_selection_admitted(&context, &new, &id, false, revision));
         assert!(!publication_selection_admitted(&context, &new, &id, true, revision));
+        Ok(())
     }
     #[test]
-    fn mkdir_admission_is_cancelled_even_by_external_selection_reconciliation() {
-        let uri = Uri::parse("file:///a/new").unwrap();
+    fn mkdir_admission_is_cancelled_even_by_external_selection_reconciliation()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let uri = Uri::parse("file:///a/new")?;
         let id = identity(7);
         let mut context = hics_fm_core::SelectionContext::default();
         context.navigate("file:///a".into());
@@ -5005,5 +5012,6 @@ mod publication_receipt_tests {
         let observation = context.begin_observation("file:///a");
         context.finish_observation(&observation, &[], true);
         assert!(!publication_selection_admitted(&context, &uri, &id, true, revision));
+        Ok(())
     }
 }

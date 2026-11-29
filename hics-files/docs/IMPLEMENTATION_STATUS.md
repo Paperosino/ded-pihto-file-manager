@@ -3747,3 +3747,16 @@ REQ-SEL-028/031 остаются partial с новым evidence, остальн�
 Miller LRU eviction, clipboard frozen identity, полная active-pane routing и
 остальные требования спецификации. Итоговые логи/hash текущей приёмки зафиксированы
 в отчёте среза: 741 тест, strict Clippy и два GPU runtime маршрута PASS.
+
+
+## 2026-11-30 — frozen-source rename continuation
+
+Tab/Shift+Tab фиксируют соседа до сортировки и продолжают rename только после
+авторитетного commit и публикации проекции; boundary/no-op/errors/repeat-submit/
+post-worker Escape проверены. F2 принимает следующий ввод без Timer(0).
+Публикация rename/mkdir проверяет frozen identity, owner и актуальность selection
+intent вместо выбора совпадения имени. 96 workflow GUI cases и 21 regression case
+прошли с независимым disk/journal oracle; общий suite: 771 tests PASS.
+Статусы требований остаются partial. Focus-loss commit и полная native IME/AT,
+filter/remote/VIS матрица остаются открыты. Подробности, red-first и ошибки setup:
+[RENAME_WORKFLOW_2026_11_30.md](implementation/RENAME_WORKFLOW_2026_11_30.md).
