@@ -432,6 +432,13 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
             for (const auto ch : qEnvironmentVariable("HICS_FM_TEST_RENAME_CHAIN_TYPED")) key(ch.toUpper().unicode(), Qt::NoModifier, QString(ch));
             p.stage = 10; return;
         }
+        if (scenario == "programmatic-focus") {
+            // The immutable result above proves the negative control with filter focus.
+            // Cleanup now uses actual editor input rather than sending Escape to the filter.
+            p.stage = 14;
+            if (!click(field)) { fail("post-evidence cleanup editor click unavailable"); return; }
+            return;
+        }
         if (view->property("newFolderEditing").toBool()) key(Qt::Key_Escape);
         p.stage = 9; return;
     }
@@ -464,6 +471,14 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         QFile output(qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT") + ".chain.json");
         if (!output.open(QIODevice::WriteOnly) || output.write(QJsonDocument(evidence).toJson()) < 0) { fail("chain evidence write failed"); return; }
         output.close(); p.stage = 9; return;
+    }
+    if (p.stage == 14) {
+        if (!ready()) return;
+        if (field != p.field || !field || !field->hasActiveFocus() || field->property("text").toString() != typed
+            || view->property("renameTargetUri").toString() != source || !view->property("newFolderEditing").toBool()
+            || owner != p.owner || selection() != p.receipt) { fail("post-evidence cleanup lost frozen editor before Escape"); return; }
+        std::fprintf(stderr, "CLEANUP AFTER EVIDENCE: actual editor click restores focus before editor Escape\n");
+        key(Qt::Key_Escape); p.stage = 9; return;
     }
     if (p.stage == 9) {
         if (!ready() || view->property("newFolderEditing").toBool() || owner->property("creatingDirectory").toBool()) return;

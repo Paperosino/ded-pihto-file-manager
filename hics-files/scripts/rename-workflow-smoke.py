@@ -150,6 +150,8 @@ try:
                 assert evidence['rapidInputSameDispatch'], evidence
                 assert typed.isascii(), typed
                 assert 'CONTROLLED ORDER: real F2/CtrlA/ASCII text in one dispatch with no focus wait' in log, log
+            if scenario == 'programmatic-focus':
+                assert 'CLEANUP AFTER EVIDENCE: actual editor click restores focus before editor Escape' in log, log
             if scenario in ('repeat-submit', 'repeat-submit-late'):
                 assert evidence['repeatPendingSeen'], evidence
                 assert evidence['error'] == '', evidence
