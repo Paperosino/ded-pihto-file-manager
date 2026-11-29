@@ -67,6 +67,7 @@ FocusScope {
     property string previewName: ""
     readonly property real contentX: 0
     readonly property real contentY: 0
+    signal interacted()
     signal activeDirectoryChanged(var directoryModel)
     signal activationRequested(int row)
     signal contextOpenRequested(int row, bool ask)
@@ -230,6 +231,32 @@ FocusScope {
         chain.setProperty(index, "selectionSources", entry.selectionSources)
         return true
     }
+    // Projection handoff targets the actual active listing, never the base model.
+    // Keep the cursor in the same cached identity state used by pooled cards.
+    function importSelectionSources(location, snapshot) {
+        const model = activeDirectoryModel
+        if (!model || locationKey(activeLocation) !== location || locationKey(model.location) !== location)
+            return -1
+        const entry = cached(activeLocation)
+        if (!entry || entry.folderModel !== model) return -1
+        entry.restoringSelection = true
+        let restored
+        try { restored = model.restoreSelectionSources(snapshot) }
+        finally { entry.restoringSelection = false }
+        if (restored < 0) return restored
+        entry.selectionRestorePending = false
+        captureSelection(activeColumn, "projectionHandoff")
+        const sources = JSON.parse(model.selectedSourcesJson() || "[]")
+        let row = -1
+        if (sources.length)
+            for (let i = 0; i < model.count; ++i)
+                if (model.rowUri(i) === sources[0].uri) { row = i; break }
+        copyState(activeColumn, row >= 0 ? model.rowSourceSnapshot(row) : "", "", 0)
+        const card = viewport.itemAtIndex(activeColumn)
+        if (card) card.setCursor(row)
+        currentIndex = row
+        return restored
+    }
     function makeRoom() {
         if (cache.length < cacheLimit) return true
         let victim = null
@@ -303,6 +330,7 @@ FocusScope {
         return model
     }
     function navigate(location) {
+        if (chain.count > 0) interacted()
         const uri = locationKey(location)
         if (!uri) { error = qsTr("Choose an absolute local folder."); return false }
         error = ""
@@ -331,6 +359,7 @@ FocusScope {
         syncActivity()
     }
     function activateColumn(index, takeFocus) {
+        if (takeFocus) interacted()
         if (index < 0 || index >= chain.count) return
         const changing = index !== activeColumn
         const previouslyLoaded = chain.get(index).folderModel !== null
@@ -399,6 +428,7 @@ FocusScope {
         return true
     }
     function choose(index, row, modifiers, follow) {
+        interacted()
         if (!interactionEnabled || index < 0 || index >= chain.count) return
         const model = ensureColumn(index)
         if (!model || model.busy || row < 0 || row >= model.count || !restorePendingSelection(index)) return
@@ -413,6 +443,7 @@ FocusScope {
         forceActiveFocus(Qt.MouseFocusReason)
     }
     function moveCursor(delta, edge, modifiers) {
+        interacted()
         const model = activeDirectoryModel
         if (!model || model.busy || model.count === 0) return
         const row = edge < 0 ? 0 : edge > 0 ? model.count - 1
@@ -433,6 +464,7 @@ FocusScope {
         if (card) card.revealCursor()
     }
     function openCurrent(ask) {
+        interacted()
         const model = activeDirectoryModel
         if (!model || model.busy || currentIndex < 0) return
         if (model.isDirectoryRow(currentIndex)) {
@@ -447,6 +479,7 @@ FocusScope {
         }
     }
     function goUp() {
+        interacted()
         if (activeColumn > 0) { activateColumn(activeColumn - 1, true); return true }
         if (!activeLocation || activeLocation === "file:///") return false
         const split = activeLocation.lastIndexOf("/")
@@ -914,6 +947,7 @@ FocusScope {
                                     acceptedButtons: Qt.RightButton
                                     enabled: columns.interactionEnabled
                                     onTapped: {
+                                        columns.interacted()
                                         columns.activateColumn(card.index, false)
                                         if (!row.isSelected) columns.choose(card.index, row.index, 0, false)
                                         else { card.setCursor(row.index); columns.currentIndex = row.index }

@@ -25,8 +25,9 @@ FocusScope {
         columnsHistoryIndex = visits.length - 1
     }
     onActiveLocationChanged: { cancelPendingOpen(false); recordColumnsLocation() }
-    onActiveDirectoryModelChanged: cancelPendingOpen(false)
+    onActiveDirectoryModelChanged: { cancelPendingOpen(false); Qt.callLater(root.restorePendingSelection) }
     function navigateHistory(delta) {
+        cancelSelectionRestore()
         if (!columnsActive) {
             if (delta < 0) directoryModel.goBack()
             else directoryModel.goForward()
@@ -57,6 +58,7 @@ FocusScope {
         else typeInput.forceActiveFocus()
     }
     function navigateTo(location) {
+        cancelSelectionRestore()
         return columnsActive && loader.item ? loader.item.navigate(location) : directoryModel.openDirectory(location)
     }
     function navigateHome() {
@@ -66,6 +68,7 @@ FocusScope {
         return false
     }
     function navigateUp() {
+        cancelSelectionRestore()
         if (columnsActive && loader.item) return loader.item.goUp()
         directoryModel.goUp()
         return true
@@ -76,7 +79,21 @@ FocusScope {
     }
     function restorePendingSelection() {
         if (preparingSelectionRestore || applyingSelectionRestore || !pendingSelectionRestore.length
-            || columnsActive || directoryModel.busy) return
+            || (columnsActive ? !readyColumnsItem || !readyColumnsItem.activeDirectoryModel : directoryModel.busy)) return
+        if (columnsActive) {
+            const model = readyColumnsItem.activeDirectoryModel
+            if (model.busy) return
+            if (directoryModel.canonicalLocation(model.location) !== pendingSelectionLocation || model.error.length) {
+                cancelSelectionRestore()
+                return
+            }
+            applyingSelectionRestore = true
+            try {
+                if (readyColumnsItem.importSelectionSources(pendingSelectionLocation, pendingSelectionRestore) >= 0)
+                    cancelSelectionRestore()
+            } finally { applyingSelectionRestore = false }
+            return
+        }
         if (directoryModel.canonicalLocation(directoryModel.location) !== pendingSelectionLocation || directoryModel.error.length) {
             cancelSelectionRestore()
             return
@@ -108,17 +125,29 @@ FocusScope {
         target: root.directoryModel
         function onBusyChanged() { root.restorePendingSelection() }
         function onLocationChanged() {
-            if (!root.preparingSelectionRestore && root.directoryModel.canonicalLocation(root.directoryModel.location) !== root.pendingSelectionLocation)
+            if (!root.columnsActive && !root.preparingSelectionRestore && root.directoryModel.canonicalLocation(root.directoryModel.location) !== root.pendingSelectionLocation)
                 root.cancelSelectionRestore()
         }
         function onSelectedCountChanged() {
-            if (!root.preparingSelectionRestore && !root.applyingSelectionRestore
+            if (!root.columnsActive && !root.preparingSelectionRestore && !root.applyingSelectionRestore
                 && !root.directoryModel.busy && root.directoryModel.selectedCount > 0)
                 root.cancelSelectionRestore()
         }
         function onRefreshApplied() { Qt.callLater(root.restorePendingSelection) }
         function onSortApplied() { Qt.callLater(root.restorePendingSelection) }
         function onCountChanged() { Qt.callLater(root.restorePendingSelection) }
+    }
+
+    readonly property var readyColumnsItem: columnsActive && loader.status === Loader.Ready
+        && loader.item instanceof ColumnsView ? loader.item : null
+    Connections {
+        target: root.readyColumnsItem ? root.readyColumnsItem.activeDirectoryModel : null
+        function onBusyChanged() { root.restorePendingSelection() }
+        function onRefreshingChanged() { root.restorePendingSelection() }
+        function onSortApplied() { Qt.callLater(root.restorePendingSelection) }
+        function onRefreshApplied() { Qt.callLater(root.restorePendingSelection) }
+        function onCountChanged() { Qt.callLater(root.restorePendingSelection) }
+        function onLocationChanged() { root.restorePendingSelection() }
     }
 
     /// Whether a context menu is logically open. `visible` stays true while the close
@@ -243,12 +272,13 @@ FocusScope {
         preparingSelectionRestore = true
         try {
             cancelSelectionRestore()
-            mode = value
-            if (!columnsActive && (previousColumns || previousTree || treeActive || hadPendingSelection)) {
+            // Stage before replacing the Loader: Columns reads its initial URI on completion.
+            if (value === "columns" || previousColumns || previousTree || value === "tree" || hadPendingSelection) {
                 pendingSelectionLocation = directoryModel.canonicalLocation(previousLocation)
                 pendingSelectionRestore = previousSelection
-                if (previousColumns && !directoryModel.openDirectory(previousLocation)) cancelSelectionRestore()
             }
+            mode = value
+            if (!columnsActive && previousColumns && !directoryModel.openDirectory(previousLocation)) cancelSelectionRestore()
         } finally { preparingSelectionRestore = false }
         restorePendingSelection()
         Qt.callLater(root.focusContent)
@@ -1019,7 +1049,8 @@ FocusScope {
         id: columnsViewComponent
         ColumnsView {
             id: columnsComponent
-            initialLocation: root.directoryModel.location
+            onInteracted: root.cancelSelectionRestore()
+            initialLocation: root.pendingSelectionRestore.length ? root.pendingSelectionLocation : root.directoryModel.location
             pathResolver: root.directoryModel
             watchActivity: root.watchActivity
             interactionEnabled: !root.externalModalOpen && !root.newFolderEditing
