@@ -49,7 +49,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
     const auto target = qEnvironmentVariable("HICS_FM_TEST_RENAME_TARGET");
     const auto typed = qEnvironmentVariable("HICS_FM_TEST_RENAME_TYPED");
     const bool backward = scenario == "previous" || scenario == "first-boundary";
-    const bool continuation = scenario == "next" || scenario == "previous" || scenario == "same-name" || scenario == "tree-parent-next";
+    const bool continuation = scenario == "next" || scenario == "next-chain" || scenario == "previous" || scenario == "same-name" || scenario == "tree-parent-next";
     const bool invalid = scenario == "focus-conflict" || scenario == "focus-invalid"
         || scenario == "tab-conflict" || scenario == "tab-invalid";
     auto ready = [&] {
@@ -316,8 +316,44 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         QFile output(qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT") + ".json");
         if (!output.open(QIODevice::WriteOnly) || output.write(QJsonDocument(evidence).toJson()) < 0) { fail("evidence write failed"); return; }
         output.close();
+        if (scenario == "next-chain") {
+            if (!field || !field->hasActiveFocus() || view->property("renameTargetUri").toString() != p.neighbor) { fail("chain second input not on frozen neighbor editor"); return; }
+            key(Qt::Key_A, Qt::ControlModifier);
+            for (const auto ch : qEnvironmentVariable("HICS_FM_TEST_RENAME_CHAIN_TYPED")) key(ch.toUpper().unicode(), Qt::NoModifier, QString(ch));
+            p.stage = 10; return;
+        }
         if (view->property("newFolderEditing").toBool()) key(Qt::Key_Escape);
         p.stage = 9; return;
+    }
+    if (p.stage == 10) {
+        if (!ready()) return;
+        if (!view->property("newFolderEditing").toBool() || !field || !field->hasActiveFocus()
+            || field->property("text").toString() != qEnvironmentVariable("HICS_FM_TEST_RENAME_CHAIN_TYPED")
+            || view->property("renameTargetUri").toString() != p.neighbor || selection().size() != 1
+            || selection()[0].toObject().value("identity") != p.neighborReceipt.value("identity")) { fail("second editor input lost frozen neighbor identity"); return; }
+        capture(".chain-editor.png", 11); return;
+    }
+    if (p.stage == 11) {
+        if (!ready()) return;
+        key(Qt::Key_Return); p.stage = 12; return;
+    }
+    if (p.stage == 12) {
+        if (!ready() || owner->property("creatingDirectory").toBool()) return;
+        const auto secondTarget = qEnvironmentVariable("HICS_FM_TEST_RENAME_CHAIN_TARGET");
+        const auto selected = selection();
+        if (view->property("newFolderEditing").toBool() || owner != p.owner || currentUri() != secondTarget
+            || selected.size() != 1 || selected[0].toObject().value("uri").toString() != secondTarget
+            || selected[0].toObject().value("identity") != p.neighborReceipt.value("identity") || !rowFor(secondTarget)
+            || !owner->property("creationError").toString().isEmpty()) { fail("second real commit did not rename frozen neighbor and restore visible cursor/selection"); return; }
+        capture(".chain-result.png", 13); return;
+    }
+    if (p.stage == 13) {
+        if (!ready()) return;
+        QJsonObject evidence{{"rowsAfter", rows()}, {"frozenNeighborReceipt", p.neighborReceipt},
+            {"currentUri", currentUri()}, {"selected", selection()}, {"editorOpen", view->property("newFolderEditing").toBool()}};
+        QFile output(qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT") + ".chain.json");
+        if (!output.open(QIODevice::WriteOnly) || output.write(QJsonDocument(evidence).toJson()) < 0) { fail("chain evidence write failed"); return; }
+        output.close(); p.stage = 9; return;
     }
     if (p.stage == 9) {
         if (!ready() || view->property("newFolderEditing").toBool() || owner->property("creatingDirectory").toBool()) return;

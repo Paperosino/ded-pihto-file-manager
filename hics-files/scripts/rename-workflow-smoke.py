@@ -15,7 +15,7 @@ from urllib.parse import quote_from_bytes
 from fixture_inventory import inventory
 
 VIEWS = ('icons', 'details', 'columns', 'tree', 'gallery')
-CASES = ('next', 'previous', 'same-name', 'last-boundary', 'first-boundary',
+CASES = ('next', 'next-chain', 'previous', 'same-name', 'last-boundary', 'first-boundary',
          'focus-valid', 'focus-conflict', 'focus-invalid', 'cancel',
          'tab-conflict', 'tab-invalid', 'latest-pointer', 'programmatic-focus', 'tree-parent-next')
 parser = argparse.ArgumentParser(description=__doc__)
@@ -81,6 +81,7 @@ try:
             source = names[1]
             target = b'z-renamed.txt'
             neighbor = names[2]
+            chain_target = b'aa-neighbor.txt'
             if scenario in ('previous', 'first-boundary'):
                 target, neighbor = b'00-renamed.txt', names[0]
             if scenario == 'first-boundary':
@@ -116,6 +117,7 @@ try:
                 HICS_FM_SMOKE_RENAME_WORKFLOW='1', HICS_FM_TEST_RENAME_VIEW=view,
                 HICS_FM_TEST_RENAME_WORKFLOW_CASE=scenario, HICS_FM_TEST_RENAME_SOURCE=uri(source),
                 HICS_FM_TEST_RENAME_TARGET=uri(target), HICS_FM_TEST_RENAME_TYPED=typed,
+                HICS_FM_TEST_RENAME_CHAIN_TARGET=uri(chain_target), HICS_FM_TEST_RENAME_CHAIN_TYPED=os.fsdecode(chain_target),
                 HICS_FM_EXPECTED_ROWS=str(3 if scenario == 'tree-parent-next' else len(before)), HICS_FM_SMOKE_OUTPUT=str(case / 'frame'))
             env['LC_ALL'] = env['LANG']
             if a.narrow:
@@ -130,7 +132,7 @@ try:
             assert f'PASS: rename workflow view={view} case={scenario} ' in log, log
             assert not any(error in log for error in ('hics-fm-qml:', 'ReferenceError:', 'TypeError:')), log
             evidence = json.loads((case / 'frame.json').read_text())
-            for suffix in ('editor', 'result'):
+            for suffix in ('editor', 'result') + (('chain-editor', 'chain-result') if scenario == 'next-chain' else ()):
                 png = (case / f'frame.{suffix}.png').read_bytes()
                 assert png.startswith(b'\x89PNG\r\n\x1a\n') and len(png) > 8
             assert evidence['fieldWidth'] > 0 and evidence['fieldHeight'] > 0, evidence
@@ -138,17 +140,25 @@ try:
             assert [row['uri'] for row in evidence['rowsBefore']] == original_uris, evidence
             assert evidence['sourceReceipt'][0]['uri'] == uri(source), evidence
             assert 'identity' in evidence['sourceReceipt'][0], evidence
-            continuation = scenario in ('next', 'previous', 'same-name', 'tree-parent-next')
-            mutated = scenario in ('next', 'previous', 'first-boundary', 'last-boundary',
+            continuation = scenario in ('next', 'next-chain', 'previous', 'same-name', 'tree-parent-next')
+            mutated = scenario in ('next', 'next-chain', 'previous', 'first-boundary', 'last-boundary',
                                    'focus-valid', 'latest-pointer', 'tree-parent-next')
             expected = dict(before)
             if mutated:
                 expected = {(target + name[len(source):] if name == source or name.startswith(source + b'/') else name): value
                             for name, value in before.items()}
+            assert sorted(row['uri'] for row in evidence['rowsAfter']) == sorted(uri(name) for name in expected), evidence
+            if scenario == 'next-chain':
+                expected[chain_target] = expected.pop(neighbor)
+                chain = json.loads((case / 'frame.chain.json').read_text())
+                assert chain['currentUri'] == uri(chain_target) and not chain['editorOpen'], chain
+                assert len(chain['selected']) == 1 and chain['selected'][0]['uri'] == uri(chain_target), chain
+                assert chain['selected'][0]['identity'] == chain['frozenNeighborReceipt']['identity'], chain
+                assert chain['frozenNeighborReceipt']['uri'] == uri(neighbor), chain
+                assert sorted(row['uri'] for row in chain['rowsAfter']) == sorted(uri(name) for name in expected), chain
             after = inventory(home)
             save_inventory('inventory-after.json', after)
             assert after == expected, (view, scenario)
-            assert sorted(row['uri'] for row in evidence['rowsAfter']) == sorted(uri(name) for name in expected), evidence
             if continuation:
                 assert evidence['frozenNeighbor'] == uri(neighbor), evidence
                 expected_neighbor = target + neighbor[len(source):] if scenario == 'tree-parent-next' else neighbor
@@ -166,7 +176,15 @@ try:
             journal = case / 'state/hics-fm/undo.jsonl'
             records = [json.loads(line) for line in journal.read_text().splitlines()] if journal.exists() else []
             conflict = scenario in ('focus-conflict', 'tab-conflict')
-            if mutated or conflict:
+            if scenario == 'next-chain':
+                assert [r['k'] for r in records] == ['op.begin', 'step.done', 'op.commit'] * 2, records
+                assert len({r['op'] for r in records}) == 2, records
+                for offset, old, new in ((0, source, target), (3, neighbor, chain_target)):
+                    group = records[offset:offset + 3]
+                    assert len({r['op'] for r in group}) == 1 and group[0]['kind'] == 'rename', records
+                    assert group[0]['source'] == uri(old) and group[0]['target'] == uri(new), records
+                    assert group[1]['created'] == uri(new), records
+            elif mutated or conflict:
                 assert [r['k'] for r in records] == (['op.begin', 'op.abort'] if conflict
                                                    else ['op.begin', 'step.done', 'op.commit']), records
                 assert len({r['op'] for r in records}) == 1 and records[0]['kind'] == 'rename', records
