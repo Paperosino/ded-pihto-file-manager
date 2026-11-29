@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Controls.Basic as Basic
 import QtQuick.Layouts
 import Hics.Files 1.0
 
@@ -167,9 +168,56 @@ Item {
             checked: bar.caseSensitive
             onClicked: { bar.caseSensitive = checked; bar.applyNow() }
         }
-        ComboBox {
+        Basic.ComboBox {
             id: modeBox
             objectName: "filterMode"
+            font.family: Theme.fontFamily
+            font.pointSize: Theme.menuTextPointSize
+            font.variableAxes: ({ "opsz": Theme.menuTextPointSize })
+            padding: Theme.spaceM
+            spacing: Theme.spaceS
+            hoverEnabled: true
+            palette.button: Theme.surfaceContainerHigh
+            palette.buttonText: Theme.mOnSurface
+            palette.base: Theme.surfaceContainerHigh
+            palette.text: Theme.mOnSurface
+            palette.window: Theme.surfaceContainerHigh
+            palette.windowText: Theme.mOnSurface
+            palette.highlight: Theme.primaryContainer
+            palette.highlightedText: Theme.mOnPrimaryContainer
+            palette.light: Theme.primaryContainer
+            palette.midlight: Theme.primaryContainer
+            palette.mid: Theme.outlineVariant
+            palette.dark: Theme.mOnSurface
+            indicator: MaterialIcon {
+                symbol: "expand_more"
+                width: Theme.iconSizes[1]
+                height: width
+                font.pixelSize: width
+                x: modeBox.mirrored ? modeBox.padding : modeBox.width - width - modeBox.padding
+                y: (modeBox.height - height) / 2
+                opacity: modeBox.enabled ? 1 : 0.38
+            }
+            background: Rectangle {
+                implicitWidth: Theme.space4XL * 3
+                implicitHeight: Theme.rowHeights[3]
+                color: Theme.surfaceContainerHigh
+                radius: modeBox.down ? Theme.radiusSmall : Theme.radiusMedium
+                border.width: modeBox.activeFocus ? Theme.focusStrokeWidth : 0
+                border.color: Theme.primary
+                Rectangle {
+                    anchors.fill: parent
+                    radius: parent.radius
+                    color: Theme.mOnSurface
+                    opacity: !modeBox.enabled ? 0 : modeBox.down ? 0.1 : modeBox.hovered ? 0.08 : 0
+                }
+            }
+            popup.background: Rectangle {
+                color: Theme.surfaceContainerHigh
+                radius: Theme.radiusMedium
+                border.width: 1
+                border.color: Theme.outlineVariant
+            }
             // Plain, Glob, Regex, Fuzzy — the mode is explicit, never guessed
             // (REQ-SEARCH-001).
             model: [qsTr("Plain"), qsTr("Glob"), qsTr("Regex"), qsTr("Fuzzy")]
