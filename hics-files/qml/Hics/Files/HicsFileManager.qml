@@ -600,6 +600,7 @@ ApplicationWindow {
                     symbol: view.iconsActive ? "grid_view" : view.columnsActive ? "view_column"
                         : view.galleryActive ? "gallery_thumbnail" : view.treeActive ? "account_tree" : "view_list"
                     compact: true
+                    checked: viewMenu.visible
                     onClicked: viewMenu.popup()
                     HicsMenu {
                         id: viewMenu

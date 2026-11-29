@@ -35,6 +35,19 @@ Menu {
     palette.highlight: Theme.primaryContainer
     palette.highlightedText: Theme.mOnPrimaryContainer
 
+    // Initialise only a fresh hidden→open cycle. Reopening during exit must
+    // retain the current frame; Qt cancels that exit before aboutToShow.
+    // Qt restores opacity/scale after closed, so initialise here, not in closed.
+    property bool _motionCycleActive: false
+    onAboutToShow: {
+        if (!_motionCycleActive) {
+            opacity = Motion.reduced ? 1.0 : 0.0
+            scale = Motion.reduced ? 1.0 : 0.96
+            _motionCycleActive = true
+        }
+    }
+    onClosed: _motionCycleActive = false
+
     // Popup chrome: the plate grows from the pointer/target corner.
     transformOrigin: Item.TopLeft
 
@@ -96,11 +109,11 @@ Menu {
         return false
     }
 
+    // Omit from: native Popup transitions sample the current value on retarget.
     enter: Transition {
         ParallelAnimation {
             NumberAnimation {
                 property: "opacity"
-                from: 0.0
                 to: 1.0
                 duration: Motion.popupEffectsDuration
                 easing.type: Easing.BezierSpline
@@ -108,7 +121,6 @@ Menu {
             }
             NumberAnimation {
                 property: "scale"
-                from: Motion.reduced ? 1.0 : 0.96
                 to: 1.0
                 duration: Motion.popupSpatialDuration
                 easing.type: Easing.BezierSpline
@@ -120,7 +132,6 @@ Menu {
         // Closing never waits for the spatial part: only the fade (VIS-172).
         NumberAnimation {
             property: "opacity"
-            from: 1.0
             to: 0.0
             duration: Motion.popupEffectsDuration
             easing.type: Easing.BezierSpline
