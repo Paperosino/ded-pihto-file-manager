@@ -15,7 +15,7 @@ from urllib.parse import quote_from_bytes
 from fixture_inventory import inventory
 
 VIEWS = ('icons', 'details', 'columns', 'tree', 'gallery')
-CASES = ('next', 'next-chain', 'previous', 'same-name', 'last-boundary', 'first-boundary',
+CASES = ('next', 'next-chain', 'repeat-submit', 'repeat-submit-late', 'previous', 'same-name', 'last-boundary', 'first-boundary',
          'focus-valid', 'focus-conflict', 'focus-invalid', 'cancel',
          'tab-conflict', 'tab-invalid', 'latest-pointer', 'programmatic-focus', 'tree-parent-next')
 parser = argparse.ArgumentParser(description=__doc__)
@@ -140,10 +140,18 @@ try:
             assert [row['uri'] for row in evidence['rowsBefore']] == original_uris, evidence
             assert evidence['sourceReceipt'][0]['uri'] == uri(source), evidence
             assert 'identity' in evidence['sourceReceipt'][0], evidence
-            continuation = scenario in ('next', 'next-chain', 'previous', 'same-name', 'tree-parent-next')
-            mutated = scenario in ('next', 'next-chain', 'previous', 'first-boundary', 'last-boundary',
+            assert evidence['preArmSnapshot']['text'] == typed and evidence['preArmSnapshot']['uri'] == uri(source), evidence
+            assert evidence['preArmSnapshot']['receipt'] == evidence['sourceReceipt'], evidence
+            continuation = scenario in ('next', 'next-chain', 'repeat-submit', 'repeat-submit-late', 'previous', 'same-name', 'tree-parent-next')
+            mutated = scenario in ('next', 'next-chain', 'repeat-submit', 'repeat-submit-late', 'previous', 'first-boundary', 'last-boundary',
                                    'focus-valid', 'latest-pointer', 'tree-parent-next')
             expected = dict(before)
+            if scenario in ('repeat-submit', 'repeat-submit-late'):
+                assert evidence['repeatPendingSeen'], evidence
+                assert evidence['error'] == '', evidence
+                if scenario == 'repeat-submit-late':
+                    assert evidence['repeatLateInjected'], evidence
+                    assert 'CONTROLLED ORDER: real Enter/Tab at creating=false with original continuationPending editor' in log, log
             if mutated:
                 expected = {(target + name[len(source):] if name == source or name.startswith(source + b'/') else name): value
                             for name, value in before.items()}

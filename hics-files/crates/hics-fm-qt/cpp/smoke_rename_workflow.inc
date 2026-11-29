@@ -5,11 +5,13 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         quint64 frame = 0, barrier = 0;
         ulong timestamp = 2100000;
         bool connected = false, dispatching = false, wakePending = false;
+        bool repeatConnected = false, repeatPendingSeen = false, repeatLateInjected = false;
         QElapsedTimer deadline;
         QPointer<QObject> owner;
         QPointer<QQuickItem> field;
         QJsonArray before, receipt;
         QJsonObject neighborReceipt;
+        QJsonObject preArmSnapshot;
         QString neighbor;
     };
     static RenameWorkflowProbe p;
@@ -39,17 +41,34 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
     auto* viewport = qobject_cast<QQuickItem*>(object(view->property("renameViewport")));
     auto* field = view->findChild<QQuickItem*>("newFolderName");
     auto* filter = root->findChild<QQuickItem*>("filterNeedle");
+    const auto scenario = qEnvironmentVariable("HICS_FM_TEST_RENAME_WORKFLOW_CASE");
+    // Controlled signal-order observation: actual keys at creating=false while
+    // the original editor still awaits its authoritative completion/continuation.
+    if (scenario == "repeat-submit-late" && p.stage == 7 && p.repeatPendingSeen && !p.repeatLateInjected
+        && !owner->property("creatingDirectory").toBool()) {
+        auto* editor = view->findChild<QQuickItem*>("newFolderEditor");
+        if (owner != p.owner || !field || field != p.field || !field->hasActiveFocus()
+            || field->property("text").toString() != qEnvironmentVariable("HICS_FM_TEST_RENAME_TYPED")
+            || view->property("renameTargetUri").toString() != qEnvironmentVariable("HICS_FM_TEST_RENAME_SOURCE")
+            || !editor || !editor->property("continuationPending").toBool()) { fail("late repeat did not observe original pending editor at creating=false"); return; }
+        p.repeatLateInjected = true;
+        for (const auto code : {Qt::Key_Return, Qt::Key_Tab}) {
+            QKeyEvent press(QEvent::KeyPress, code, Qt::NoModifier), release(QEvent::KeyRelease, code, Qt::NoModifier);
+            QCoreApplication::sendEvent(window, &press); QCoreApplication::sendEvent(window, &release);
+        }
+        std::fprintf(stderr, "CONTROLLED ORDER: real Enter/Tab at creating=false with original continuationPending editor\n");
+    }
     auto* crossfade = view->findChild<QObject*>("viewContentCrossfade");
     if (!root->property("fontsReady").toBool() || owner->property("busy").toBool()
         || owner->property("refreshing").toBool() || owner->property("sorting").toBool()
         || view->property("switching").toBool() || (crossfade && crossfade->property("running").toBool())) return;
     const auto mode = qEnvironmentVariable("HICS_FM_TEST_RENAME_VIEW");
-    const auto scenario = qEnvironmentVariable("HICS_FM_TEST_RENAME_WORKFLOW_CASE");
     const auto source = qEnvironmentVariable("HICS_FM_TEST_RENAME_SOURCE");
     const auto target = qEnvironmentVariable("HICS_FM_TEST_RENAME_TARGET");
     const auto typed = qEnvironmentVariable("HICS_FM_TEST_RENAME_TYPED");
     const bool backward = scenario == "previous" || scenario == "first-boundary";
-    const bool continuation = scenario == "next" || scenario == "next-chain" || scenario == "previous" || scenario == "same-name" || scenario == "tree-parent-next";
+    const bool continuation = scenario == "next" || scenario == "next-chain" || scenario == "repeat-submit"
+        || scenario == "repeat-submit-late" || scenario == "previous" || scenario == "same-name" || scenario == "tree-parent-next";
     const bool invalid = scenario == "focus-conflict" || scenario == "focus-invalid"
         || scenario == "tab-conflict" || scenario == "tab-invalid";
     auto ready = [&] {
@@ -270,6 +289,10 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
     if (p.stage == 5) {
         if (!ready()) return;
         if (field != p.field || field->property("text").toString() != typed || visibleRect(field).isEmpty()) { fail("real text input/frame mismatch"); return; }
+        p.preArmSnapshot = QJsonObject{{"text", field->property("text").toString()},
+            {"cursor", field->property("cursorPosition").toInt()}, {"selectionStart", field->property("selectionStart").toInt()},
+            {"selectionEnd", field->property("selectionEnd").toInt()}, {"uri", view->property("renameTargetUri").toString()},
+            {"receipt", selection()}};
         capture(".editor.png", 6); return;
     }
     if (p.stage == 6) {
@@ -282,7 +305,17 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
             // Deliberate negative control, explicitly not user focus-loss evidence.
             filter->forceActiveFocus(Qt::OtherFocusReason);
         } else {
+            if (scenario == "repeat-submit-late" && !p.repeatConnected) {
+                if (owner->metaObject()->indexOfSignal("creatingDirectoryChanged()") < 0
+                    || !connect(owner, SIGNAL(creatingDirectoryChanged()), this, SLOT(check()), Qt::DirectConnection)) { fail("late repeat signal observation unavailable"); return; }
+                p.repeatConnected = true;
+            }
             key(backward ? Qt::Key_Backtab : Qt::Key_Tab, backward ? Qt::ShiftModifier : Qt::NoModifier);
+            if (scenario == "repeat-submit" || scenario == "repeat-submit-late") {
+                p.repeatPendingSeen = owner->property("creatingDirectory").toBool();
+                if (!p.repeatPendingSeen) { fail("repeat-submit did not observe admitted pending mutation"); return; }
+                key(Qt::Key_Return); key(Qt::Key_Tab);
+            }
             if (scenario == "latest-pointer" && !click(filter)) { fail("newer actual pointer intent unavailable"); return; }
         }
         return;
@@ -315,8 +348,10 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         if (!ready()) return;
         QJsonObject evidence{{"view", mode}, {"case", scenario}, {"rowsBefore", p.before}, {"rowsAfter", rows()},
             {"sourceReceipt", p.receipt}, {"frozenNeighbor", p.neighbor}, {"currentUri", currentUri()},
+            {"preArmSnapshot", p.preArmSnapshot},
             {"selected", selection()}, {"editorTarget", view->property("renameTargetUri").toString()},
             {"editorOpen", view->property("newFolderEditing").toBool()}, {"error", owner->property("creationError").toString()},
+            {"repeatPendingSeen", p.repeatPendingSeen}, {"repeatLateInjected", p.repeatLateInjected},
             {"fieldWidth", field ? field->width() : 0}, {"fieldHeight", field ? field->height() : 0},
             {"fieldFocus", field && field->hasActiveFocus()}, {"filterFocus", filter && filter->hasActiveFocus()}};
         QFile output(qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT") + ".json");
