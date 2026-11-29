@@ -35,6 +35,11 @@ pub async fn initialize_view_state() -> std::io::Result<()> {
     view_store::initialize().await
 }
 
+/// Persist the final view snapshot after QML producers stop, within the exit budget.
+pub async fn flush_view_state(timeout: std::time::Duration) -> std::io::Result<()> {
+    view_store::flush(timeout).await
+}
+
 /// Application-owned inotify guard; shutdown is awaited before the runtime is dropped.
 pub use view_store::ImportantPlacesWatch;
 

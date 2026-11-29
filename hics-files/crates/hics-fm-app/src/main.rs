@@ -60,10 +60,14 @@ fn run() -> Result<(), Box<dyn Error>> {
     drop(app);
     let started = std::time::Instant::now();
     let budget = std::time::Duration::from_secs(2);
+    let views_saved = runtime.block_on(hics_fm_qt::flush_view_state(budget));
     let watch_stopped = match places_watch {
-        Some(watch) => {
-            runtime.block_on(async { tokio::time::timeout(budget, watch.shutdown()).await }).is_ok()
-        },
+        Some(watch) => runtime
+            .block_on(async {
+                tokio::time::timeout(budget.saturating_sub(started.elapsed()), watch.shutdown())
+                    .await
+            })
+            .is_ok(),
         None => true,
     };
     let drained =
@@ -72,6 +76,7 @@ fn run() -> Result<(), Box<dyn Error>> {
     if status != 0 {
         return Err(format!("GUI exited with status {status}").into());
     }
+    views_saved.map_err(|error| format!("view-state shutdown failed: {error}"))?;
     if !watch_stopped {
         return Err("XDG observation shutdown deadline exceeded".into());
     }

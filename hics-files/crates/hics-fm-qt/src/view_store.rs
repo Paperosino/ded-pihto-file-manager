@@ -58,19 +58,25 @@ pub fn save_with(
     let Some(path) = views_path() else {
         return Err(io::Error::new(io::ErrorKind::NotFound, "no configuration directory"));
     };
+    save_at(&path, entries, global, overrides)
+}
+
+fn save_at(
+    path: &std::path::Path,
+    entries: &[(String, ViewState)],
+    global: &ViewState,
+    overrides: &[(String, u16)],
+) -> io::Result<()> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
     }
-    let temporary = path.with_extension(format!("tmp.{}", std::process::id()));
-    {
-        let mut file = fs::File::create(&temporary)?;
-        file.write_all(encode_with(entries, global, overrides).as_bytes())?;
-        // Durability before the rename: a crash must leave either the old or the new file.
-        file.sync_all()?;
-    }
-    fs::rename(&temporary, &path).inspect_err(|_| {
-        let _ = fs::remove_file(&temporary);
-    })
+    // Exclusive random creation prevents following a pre-existing temp symlink.
+    let parent = path.parent().ok_or_else(|| io::Error::other("missing view-state parent"))?;
+    let mut temporary = tempfile::NamedTempFile::new_in(parent)?;
+    temporary.write_all(encode_with(entries, global, overrides).as_bytes())?;
+    temporary.as_file().sync_all()?;
+    temporary.persist(path).map_err(|error| error.error)?;
+    Ok(())
 }
 
 /// Encode the entries as the file's JSON document.
@@ -520,26 +526,32 @@ pub fn store<T>(with: impl FnOnce(&mut hics_fm_core::ViewStore) -> T) -> T {
     with(&mut guard.views)
 }
 
+static PENDING: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+static WRITE_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 /// Queue an atomic write of the store.
-///
-/// REQ-VIEW-006 asks for a two-second debounce so dragging a zoom slider does not rewrite
-/// the file on every tick. The write happens on the runtime's blocking pool.
+/// REQ-VIEW-006: debounce two seconds, with disk I/O on the blocking pool.
 pub fn request_save() {
     let Some(runtime) = crate::RUNTIME.get() else { return };
-    static PENDING: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    static WRITE_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
     let generation = PENDING.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
     runtime.spawn(async move {
         tokio::time::sleep(std::time::Duration::from_secs(2)).await;
-        // Slow storage must not allow overlapping writes to the same temporary file.
-        let _write_guard = WRITE_LOCK.lock().await;
-        // A newer request supersedes this one: write only the freshest state.
-        if PENDING.load(std::sync::atomic::Ordering::SeqCst) != generation {
-            return;
+        if let Err(error) = write_generation(generation).await {
+            eprintln!("hics view-state save failed: {error}");
         }
-        if INITIALIZED.get().is_none() {
-            return;
-        }
+    });
+}
+
+async fn write_generation(generation: u64) -> io::Result<()> {
+    let write_guard = WRITE_LOCK.lock().await;
+    if PENDING.load(std::sync::atomic::Ordering::SeqCst) != generation
+        || INITIALIZED.get().is_none()
+    {
+        return Ok(());
+    }
+    tokio::task::spawn_blocking(move || {
+        // The worker retains serialization even if its async waiter times out.
+        let _write_guard = write_guard;
         let (entries, global, overrides) = store(|store| {
             let mut entries = Vec::new();
             let mut overrides = Vec::new();
@@ -549,12 +561,23 @@ pub fn request_save() {
             }
             (entries, store.global().clone(), overrides)
         });
-        match tokio::task::spawn_blocking(move || save_with(&entries, &global, &overrides)).await {
-            Ok(Ok(())) => {},
-            Ok(Err(error)) => eprintln!("hics view-state save failed: {error}"),
-            Err(error) => eprintln!("hics view-state save worker failed: {error}"),
-        }
-    });
+        save_with(&entries, &global, &overrides)
+    })
+    .await
+    .map_err(io::Error::other)?
+}
+
+/// Flush after GUI producers stop, before shutting down the application runtime.
+/// Invalidates sleeping debounce jobs and waits for any in-flight writer. Failed
+/// initialization still disables publication, preserving the unreadable source.
+pub(crate) async fn flush(timeout: std::time::Duration) -> io::Result<()> {
+    if PENDING.load(std::sync::atomic::Ordering::SeqCst) == 0 {
+        return Ok(());
+    }
+    let generation = PENDING.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+    tokio::time::timeout(timeout, write_generation(generation)).await.map_err(|_| {
+        io::Error::new(io::ErrorKind::TimedOut, "view-state shutdown deadline exceeded")
+    })?
 }
 
 #[cfg(test)]
@@ -578,6 +601,24 @@ mod tests {
             ),
             ("/srv/data".to_owned(), ViewState::default()),
         ]
+    }
+
+    #[test]
+    fn atomic_save_does_not_follow_the_old_predictable_temporary_symlink()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("views.json");
+        let victim = root.path().join("unrelated");
+        fs::write(&victim, b"keep unrelated data")?;
+        let predictable = path.with_extension(format!("tmp.{}", std::process::id()));
+        std::os::unix::fs::symlink(&victim, &predictable)?;
+        fs::write(&path, b"old preferences")?;
+        save_at(&path, &sample(), &ViewState::default(), &[])?;
+        assert_eq!(fs::read(&victim)?, b"keep unrelated data");
+        let published = fs::read_to_string(&path)?;
+        assert_eq!(parse(&published).len(), 2);
+        assert_eq!(fs::read_link(&predictable)?, victim);
+        Ok(())
     }
 
     #[test]
