@@ -242,8 +242,10 @@ FocusScope {
         if (!uri) { error = qsTr("Choose an absolute local folder."); return false }
         error = ""
         for (let i = 0; i < chain.count; ++i) savePosition(i)
+        const previousModel = activeDirectoryModel
         const model = acquire(uri)
         if (!model) return false
+        if (previousModel && model !== previousModel && !model.copyFilterFrom(previousModel)) return false
         if (!representationOnly && !pathResolver.beginSelectionNavigation(uri)) return false
         const previous = stateFor(uri)
         chain.clear()
@@ -271,7 +273,10 @@ FocusScope {
         const changing = index !== activeColumn
         const previouslyLoaded = chain.get(index).folderModel !== null
         if (changing) savePosition(activeColumn)
-        if (!ensureColumn(index)) return
+        const previousModel = activeDirectoryModel
+        const target = ensureColumn(index)
+        if (!target) return
+        if (changing && previousModel && !target.copyFilterFrom(previousModel)) return
         if (changing && !pathResolver.beginSelectionNavigation(chain.get(index).uri)) return
         activeColumn = index
         const entry = cached(chain.get(index).uri)

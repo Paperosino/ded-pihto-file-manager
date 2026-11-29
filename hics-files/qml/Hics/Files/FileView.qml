@@ -28,6 +28,7 @@ FocusScope {
     onActiveLocationChanged: { cancelPendingOpen(false); recordColumnsLocation() }
     onActiveDirectoryModelChanged: cancelPendingOpen(false)
     function navigateHistory(delta) {
+        cancelBand()
         if (!columnsActive) {
             if (delta < 0) directoryModel.goBack()
             else directoryModel.goForward()
@@ -53,6 +54,7 @@ FocusScope {
         else typeInput.forceActiveFocus()
     }
     function navigateTo(location) {
+        cancelBand()
         return columnsActive && loader.item ? loader.item.navigate(location) : directoryModel.openDirectory(location)
     }
     function navigateHome() {
@@ -62,6 +64,7 @@ FocusScope {
         return false
     }
     function navigateUp() {
+        cancelBand()
         if (columnsActive && loader.item) return loader.item.goUp()
         directoryModel.goUp()
         return true
@@ -107,7 +110,7 @@ FocusScope {
     property bool renamingEntry: false
     property bool externalModalOpen: false
     signal disposing()
-    Component.onDestruction: disposing()
+    Component.onDestruction: { directoryModel.finishSelectionPreview(false); disposing() }
     signal pasteRequested()
     function closeContextMenus() {
         contextMenu.close()
@@ -207,11 +210,14 @@ FocusScope {
     readonly property bool galleryActive: mode === "gallery"
     function setMode(value) {
         if (mode === value || !["list", "icons", "tree", "columns", "gallery"].includes(value)) return
+        cancelBand()
         const previousLocation = activeLocation
         representationCursorUri = readyTreeItem ? readyTreeItem.currentUri : activeDirectoryModel.rowUri(currentIndex)
         beginViewCrossfade()
         clearTypeAhead()
-        if (columnsActive && value !== "columns" && !directoryModel.loadProjection(previousLocation)) return
+        if (columnsActive && value !== "columns") {
+            if (!directoryModel.copyFilterFrom(activeDirectoryModel) || !directoryModel.loadProjection(previousLocation)) return
+        }
         mode = value
         Qt.callLater(root.focusContent)
     }
@@ -555,6 +561,7 @@ FocusScope {
         if (bandCancelled || (modifiers & (Qt.AltModifier | Qt.MetaModifier))) return false
         const order = []
         for (let row = 0; row < activeDirectoryModel.count; ++row) order.push(activeDirectoryModel.rowUri(row))
+        if (!activeDirectoryModel.beginSelectionPreview(!!(modifiers & (Qt.ControlModifier | Qt.ShiftModifier)))) return false
         band = { startX: startX, startY: startY,
             base: JSON.parse(activeDirectoryModel.selectedSourcesJson()), order: order,
             modifiers: modifiers, hits: [] }
@@ -594,10 +601,8 @@ FocusScope {
         for (const source of hits) {
             if (!seen.has(source.uri)) { sources.push(source); seen.add(source.uri) }
         }
-        // The shared source decoder intentionally rejects an empty operation payload.
-        // An empty band selection is valid and must clear the previous frame explicitly.
-        if (sources.length) activeDirectoryModel.selectSources(JSON.stringify(sources))
-        else activeDirectoryModel.clearSelection()
+        // Empty hit sets are selection updates, never operation payloads.
+        activeDirectoryModel.selectSources(JSON.stringify(sources))
     }
     function endBand(commit) {
         const live = band
@@ -608,10 +613,11 @@ FocusScope {
         // Escape during the drag restores the selection as it stood at the start
         // (REQ-SEL-037). The rows were never modified, so this is an ordinary selection
         // write and leaves no journal record.
-        if (!commit) { if (activeDirectoryModel.restoreSelectionSources(JSON.stringify(live.base)) < 0) activeDirectoryModel.clearSelection(); return }
+        if (!commit) { activeDirectoryModel.finishSelectionPreview(false); return }
         if (live.modifiers & Qt.ControlModifier)
             applyBandSelection(live, live.modifiers & Qt.ShiftModifier
                 ? live.base : JSON.parse(activeDirectoryModel.selectedSourcesJson()))
+        activeDirectoryModel.finishSelectionPreview(true)
         const viewport = loader.item
         if (!viewport) return
         // The cursor follows the first entry the band caught; a band over empty space
