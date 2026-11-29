@@ -98,6 +98,10 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE") == 1) {
     auto location = [](QObject* directory) { return directory ? directory->property("location").toString() : QString(); };
     const auto home = QDir::homePath();
     const auto right = home + "/folder/right";
+    const bool copyFromPrimary = qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE_FROM_PRIMARY") == 1;
+    const auto expectedTargetFolder = copyFromPrimary ? right : home;
+    const auto expectedSourcePath = copyFromPrimary ? home + "/file2.txt" : right + "/right-note.txt";
+    const auto expectedTargetPath = expectedTargetFolder + (copyFromPrimary ? "/file2.txt" : "/right-note.txt");
     auto state = [](QObject* directory) {
         QString json;
         if (directory) QMetaObject::invokeMethod(directory, "filterStateJson", Q_RETURN_ARG(QString, json));
@@ -293,9 +297,11 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE") == 1) {
     if (stage == 27) {
         if (secondaryModel->property("count").toInt() != 2 || !frameReady()) return;
         if (state(model) != primaryFilter) { fail("secondary filter clear changed primary"); return; }
-        if (!click(row(secondary, secondaryModel, "/right-note.txt"))) return;
-        if (!QMetaObject::invokeMethod(secondaryModel, "selectedSourcesJson", Q_RETURN_ARG(QString, frozenSources))) {
-            fail("cannot freeze expected secondary sources"); return;
+        auto* sourceView = copyFromPrimary ? primary : secondary;
+        auto* sourceModel = copyFromPrimary ? model : secondaryModel;
+        if (!click(row(sourceView, sourceModel, copyFromPrimary ? "/file2.txt" : "/right-note.txt"))) return;
+        if (!QMetaObject::invokeMethod(sourceModel, "selectedSourcesJson", Q_RETURN_ARG(QString, frozenSources))) {
+            fail("cannot freeze expected active-pane sources"); return;
         }
         stage = 271; return;
     }
@@ -321,7 +327,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE") == 1) {
         const auto localPath = pathUrl.isLocalFile() ? pathUrl.toLocalFile() : actualPath;
         const auto destination = location(object(dialog, "copyDestinationModel"));
         const auto actualSources = dialog ? dialog->property("sourcesJson").toString() : QString();
-        const bool matches = destination == home && QDir::cleanPath(localPath) == home
+        const bool matches = destination == expectedTargetFolder && QDir::cleanPath(localPath) == expectedTargetFolder
             && QJsonDocument::fromJson(actualSources.toUtf8()) == QJsonDocument::fromJson(frozenSources.toUtf8());
         if (!matches) qWarning() << "active-pane copy snapshot" << "path" << actualPath
             << "destination" << destination << "sources" << actualSources << "expected" << frozenSources;
@@ -332,13 +338,13 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE") == 1) {
         if (!dialog || !dialog->property("opened").toBool() || !frameReady()) return;
         if (!copySnapshotMatches()) { fail("copy-to-other snapshot differs"); return; }
         // Modal shielding must prevent a pointer behind the dialog from retargeting it.
-        click(row(primary, model, "/file2.txt")); stage = 29; return;
+        click(copyFromPrimary ? row(secondary, secondaryModel, "/right-note.txt") : row(primary, model, "/file2.txt")); stage = 29; return;
     }
     if (stage == 29) {
         if (!frameReady()) return;
         if (!copySnapshotMatches()) { fail("copy destination retargeted"); return; }
         if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE_COPY") == 1) {
-            if (QFile::exists(home + "/right-note.txt")) { fail("copy target already exists"); return; }
+            if (QFile::exists(expectedTargetPath)) { fail("copy target already exists"); return; }
             if (!click(object(root, "copyStart"))) { fail("copy confirmation unavailable"); return; }
             stage = 291; return;
         }
@@ -355,7 +361,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE") == 1) {
             qWarning() << "active-pane copy report" << report;
             fail("copy did not complete exactly one source"); return;
         }
-        QFile source(right + "/right-note.txt"), destination(home + "/right-note.txt");
+        QFile source(expectedSourcePath), destination(expectedTargetPath);
         if (!source.open(QIODevice::ReadOnly) || !destination.open(QIODevice::ReadOnly)
             || source.size() > 4096 || destination.size() != source.size() || source.readAll() != destination.readAll()) {
             fail("copy bytes differ or source disappeared"); return;
@@ -374,9 +380,10 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE") == 1) {
             m_copyJobGrab.clear();
             stage = -1;
             if (!saved) { std::fprintf(stderr, "active-pane: PNG save failed\n"); QCoreApplication::exit(896); return; }
-            std::fprintf(stderr, "PASS: active-pane routed pointer/key commands, independent navigation/modes, editor cancellation, filter ownership and copy destination snapshot (%s; route=%s)\n",
+            std::fprintf(stderr, "PASS: active-pane routed pointer/key commands, independent navigation/modes, editor cancellation, filter ownership and copy destination snapshot (%s; route=%s; sourcePane=%s)\n",
                 qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE_COPY") == 1 ? "copy executed" : "no copy executed",
-                qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE_MOUSE") == 1 ? "mouse" : "keyboard");
+                qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE_MOUSE") == 1 ? "mouse" : "keyboard",
+                qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE_FROM_PRIMARY") == 1 ? "primary" : "secondary");
             QCoreApplication::exit(0);
         });
         return;
