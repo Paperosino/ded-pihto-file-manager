@@ -703,6 +703,28 @@ FocusScope {
         }
         onAutoFitRequested: index => root.activeDirectoryModel.autoFitColumn(index)
     }
+    /// REQ-A11Y-011: the tree's accessible container. Details publishes itself as the
+    /// Table through `listHost` and the icon grid as the List through `gridHost`; the tree
+    /// is a bare `ListView`, and `Accessible.role` on a `ListView` would replace its row
+    /// children, so the container is a sibling `AccessibilityHost` that names the mode
+    /// instead. It is created only in tree mode: the tree itself is never wrapped, because
+    /// its delegate twisty must stay a direct child of the `ListView` for
+    /// `delegateModel.itemsIndex` (a second tree anywhere inside the first would be in that
+    /// scope, and opening a row would open the wrong tree).
+    Loader {
+        id: treeContainerLoader
+        active: root.treeActive
+        anchors.fill: parent
+        sourceComponent: AccessibilityHost {
+            id: treeContainer
+            objectName: "viewAccessibilityHost"
+            role: root.accessibilityContainerRole
+            Accessible.name: root.accessibilityName
+            Accessible.description: root.accessibilityDescription
+            Accessible.focusable: true
+            viewport: loader.item
+        }
+    }
     Loader {
         id: loader
         anchors.fill: parent
@@ -754,6 +776,8 @@ FocusScope {
     }
     Component {
         id: tree
+        // REQ-A11Y-011: the tree's accessible container is `treeContainer`, created beside
+        // the view rather than around it (see its comment above).
         FolderTree {
             id: treeComponent
             directoryModel: root.directoryModel
