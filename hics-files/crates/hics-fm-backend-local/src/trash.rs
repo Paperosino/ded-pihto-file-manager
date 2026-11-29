@@ -1972,18 +1972,18 @@ mod info_bounds_tests {
         tempfile::tempdir_in("/var/tmp/dpfm")
     }
 
-    fn exact_limit_body() -> Vec<u8> {
+    fn exact_limit_body() -> Result<Vec<u8>, std::num::TryFromIntError> {
         let mut body =
             b"[Trash Info]\nPath=/original\nDeletionDate=2026-01-01T00:00:00\n#".to_vec();
-        body.resize(MAX_INFO_BYTES as usize, b'x');
-        body
+        body.resize(usize::try_from(MAX_INFO_BYTES)?, b'x');
+        Ok(body)
     }
 
     #[test]
     fn exact_byte_limit_is_accepted_and_parsed() -> Result<(), Box<dyn std::error::Error>> {
         let root = fixture()?;
         let path = root.path().join("entry.trashinfo");
-        let body = exact_limit_body();
+        let body = exact_limit_body()?;
         fs::write(&path, &body)?;
         let (original, date, canonical) = read_info_checked(&path, None)?;
         assert_eq!(original, Path::new("/original"));
@@ -1997,11 +1997,11 @@ mod info_bounds_tests {
     -> Result<(), Box<dyn std::error::Error>> {
         let root = fixture()?;
         let path = root.path().join("growing.trashinfo");
-        fs::write(&path, exact_limit_body())?;
+        fs::write(&path, exact_limit_body()?)?;
         let mut reader = File::open(&path)?;
         assert_eq!(reader.metadata()?.len(), MAX_INFO_BYTES);
         let mut writer = OpenOptions::new().append(true).open(&path)?;
-        writer.write_all(&vec![b'x'; MAX_INFO_BYTES as usize])?;
+        writer.write_all(&vec![b'x'; usize::try_from(MAX_INFO_BYTES)?])?;
         let error = read_info_body(&reader, &path).err().ok_or("growth must be refused")?;
         assert!(matches!(error, VfsError::InvalidInput(ref message)
             if message == "refusing an oversized .trashinfo"));
@@ -2019,7 +2019,7 @@ mod info_bounds_tests {
     -> Result<(), Box<dyn std::error::Error>> {
         let root = fixture()?;
         let path = root.path().join("oversized.trashinfo");
-        let mut body = exact_limit_body();
+        let mut body = exact_limit_body()?;
         body.push(b'x');
         fs::write(&path, &body)?;
         assert!(matches!(read_info_checked(&path, None),

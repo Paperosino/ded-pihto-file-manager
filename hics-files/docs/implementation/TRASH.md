@@ -111,3 +111,13 @@ Evidence: `/var/tmp/dpfm/trash-retirement-mutant.log` и patch рядом;
 сохраняются без попытки угадать базу. Все тесты сериализуют обращения к окружению.
 Реальное per-mount восстановление этим набором не доказано: parser проверен с
 explicit topdir, а ambient mount trash не создаётся и не изменяется ради теста.
+
+## Ограничение чтения info во время конкурентного роста
+
+Metadata size check — только предварительный фильтр. Сам read ограничен MAX_INFO_BYTES
++ одним sentinel byte; если файл вырос после stat, возвращается явный oversized отказ,
+а не чтение всего нового содержимого. Сохранены O_NOFOLLOW/O_NONBLOCK, descriptor
+file-type/nlink checks и прежняя классификация invalid UTF-8. Четыре unit tests
+проверяют точный лимит, исходный oversize, рост того же inode после metadata и
+фактический fd offset ровно 65537, а также UTF-8 error. Это bound чтения, не snapshot
+и не полная защита namespace/content races. Evidence: trash-info-bounds.log.
