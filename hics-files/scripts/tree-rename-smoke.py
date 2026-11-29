@@ -89,6 +89,8 @@ try:
         (case / 'app.log').write_text(log)
         assert completed.returncode == 0, (name, completed.returncode, log[-6000:])
         assert 'PASS: Tree rename real input case=' + kind in log, log
+        if kind == 'directory':
+            assert 'PASS: Tree rename preserves physical directory expansion and visible dangling child at new URI' in log, log
         assert not any(error in log for error in ('hics-fm-qml:', 'ReferenceError:', 'TypeError:')), log
         screenshots = ['editor', 'result'] + (['context'] if mouse else []) + (['error'] if kind in ('conflict', 'swap') else [])
         for suffix in screenshots:

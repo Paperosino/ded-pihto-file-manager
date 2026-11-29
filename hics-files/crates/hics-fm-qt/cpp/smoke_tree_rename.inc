@@ -116,7 +116,19 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_RENAME") == 1) {
     if (stage == 2) {
         auto* row = rowFor(firstUri);
         if (!row || !readyFrame()) return;
+        if (mode == "directory") {
+            stage = 20;
+            if (!click(row->findChild<QQuickItem*>(qPrintable(QStringLiteral("treeTwisty-%1").arg(row->property("index").toInt()))))) fail("directory physical twisty unavailable");
+            return;
+        }
         stage = 3; if (!click(row)) fail("nested row unavailable"); return;
+    }
+    if (stage == 20) {
+        if (!readyFrame()) return;
+        auto* row = rowFor(firstUri);
+        if (!row || metadata(row).value("loading").toBool()) return;
+        if (!metadata(row).value("expanded").toBool() || !rowFor(firstUri + "/dangling")) return;
+        stage = 3; if (!click(row)) fail("expanded directory selection unavailable"); return;
     }
     if (stage == 3) {
         auto* row = rowFor(firstUri);
@@ -176,6 +188,10 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_RENAME") == 1) {
         for (const auto entry : QJsonDocument::fromJson(rows.toUtf8()).array()) if (entry.toObject().value("loading").toBool()) return;
         auto* row = rowFor(targetUri);
         if (!row) return;
+        if (mode == "directory" && (!metadata(row).value("expanded").toBool() || !rowFor(targetUri + "/dangling"))) {
+            fail("rename lost expanded directory or remapped visible dangling child"); return;
+        }
+        if (mode == "directory") std::fprintf(stderr, "PASS: Tree rename preserves physical directory expansion and visible dangling child at new URI\n");
         QString lead;
         if (!QMetaObject::invokeMethod(model, "treeSelectionLeadUri", Q_RETURN_ARG(QString, lead)) || lead != targetUri) { fail("rename lost Tree selection lead"); return;
         if (!row->property("selected").toBool() || view->property("selectionCount").toInt() != 1 || view->property("retainedSelectionCount").toInt() != 1 || tree->property("currentUri").toString() != targetUri) { fail("rename lost selection or lead cursor"); return; }
