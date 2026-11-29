@@ -24,6 +24,7 @@ parser.add_argument('--weston-prefix', type=Path, required=True)
 parser.add_argument('--qt-wayland-runtime', type=Path, required=True)
 parser.add_argument('--output', type=Path, required=True)
 parser.add_argument('--single-click-open', action='store_true', help='Additionally require pending single-click opening, then its cancellation; default proves background selection clearing only')
+parser.add_argument('--view-mode', choices=('list', 'icons'), default='list', help='Projection configured before native pointer delivery')
 a = parser.parse_args()
 output = a.output.resolve()
 if not str(output).startswith('/var/tmp/dpfm/') or output.exists():
@@ -53,6 +54,7 @@ env = dict(PATH='/usr/bin:/bin', LANG='C.UTF-8', HOME=str(home),
            QT_WAYLAND_DISABLE_WINDOWDECORATION='1', QT_FORCE_STDERR_LOGGING='1',
            HICS_FM_SMOKE_NATIVE_BACKGROUND='1', HICS_FM_NATIVE_INPUT_STATE=str(state_path),
            HICS_FM_NATIVE_SINGLE_CLICK='1' if a.single_click_open else '0',
+           HICS_FM_NATIVE_VIEW_MODE=a.view_mode,
            HICS_FM_NATIVE_INPUT_SOCKET=str(control), HICS_FM_SMOKE_OUTPUT=str(output/'frame.png'),
            HICS_FM_EXPECTED_ROWS='3', WAYLAND_DEBUG='1',
            LD_LIBRARY_PATH=str(prefix/'lib')+':'+str(prefix/'lib/weston')+':'+qt.library_path,
@@ -64,7 +66,7 @@ if a.qt_input_trace:
 modules = list((prefix/'lib/libweston-15').glob('*.so')) + list((prefix/'lib/weston').glob('*.so'))
 env['WESTON_MODULE_MAP'] = ';'.join(p.name+'='+str(p) for p in modules)
 sha = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
-result = dict(status='running', qtInputTrace=a.qt_input_trace, mode='pending-open-cancellation' if a.single_click_open else 'background-selection-clearing',
+result = dict(status='running', qtInputTrace=a.qt_input_trace, viewMode=a.view_mode, mode='pending-open-cancellation' if a.single_click_open else 'background-selection-clearing',
               assertions=['native row selection', 'native background clears selection'] + (['pending open observed', 'background cancels pending open'] if a.single_click_open else []), scope='Controlled custom Weston15 input module, real wl_pointer protocol to actual hics root; not host Hyprland or physical hardware acceptance',
               appSha256=sha(binary), moduleSha256=sha(module), westonSha256=sha(prefix/'bin/weston'), snapshots=[], commands=[])
 process = None
@@ -102,6 +104,7 @@ try:
             env=env, stdout=log, stderr=log, start_new_session=True)
         ready = wait_state(lambda s: s['selectedCount'] == 0 and s['pendingOpenRow'] < 0)
         assert ready['singleClickOpen'] == a.single_click_open, 'app fixture mode differs from driver mode'
+        assert ready['viewMode'] == a.view_mode, 'app projection differs from requested projection'
         assert control.is_socket(), 'custom input module socket absent'
         command(f"move {ready['pid']} {ready['rowX']} {ready['rowY']}")
         command('button 1')

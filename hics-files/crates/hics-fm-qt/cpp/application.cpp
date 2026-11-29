@@ -55,6 +55,7 @@
 #include "blobs/blobshape.h"
 #include "blobs/blobinvertedrect.h"
 #include "hics-fm-qt/src/model.cxxqt.h"
+#include "hics-fm-qt/src/preferences.cxxqt.h"
 #include <QMouseEvent>
 // The View switcher's entries are Qt Quick Controls `MenuItem` delegates, not QActions:
 // this build has no QtWidgets headers, and the probe must reach the product's own menu
@@ -264,7 +265,9 @@ void load_ui(QQmlApplicationEngine& engine) {
     // `view.single_click_open` (spec 13 §3.2, REQ-SEL-002/003). The application's settings
     // surface is an environment variable until the settings window owns it; QML reads the
     // exported window property, and the probe writes it below.
-    engine.rootContext()->setContextProperty("hicsSingleClickOpen", qEnvironmentVariableIntValue("HICS_FM_SINGLE_CLICK_OPEN") == 1);
+    auto* preferences = new hics::PreferencesModel(&engine);
+    engine.rootContext()->setContextProperty("hicsPreferences", preferences);
+    preferences->initialize();
     engine.rootContext()->setContextProperty("hicsBlobProbe", qEnvironmentVariableIntValue("HICS_FM_SMOKE_BLOB") == 1);
     {
         // VIS-188: the membrane degrades to rounded rectangles without shader support.
@@ -685,6 +688,7 @@ void SmokeProbe::check() {
 #include "smoke_columns_stress.inc"
 #include "smoke_rubber_band.inc"
 #include "smoke_pending_open.inc"
+#include "smoke_preferences.inc"
     // Separate process probe: load the explicitly saved snapshot through actual UI controls.
     if(qEnvironmentVariableIntValue("HICS_FM_SMOKE_RESTORE_REPORT")==1) {
         auto* recovery=root->findChild<QObject*>("recoveryDialog");
@@ -6225,6 +6229,7 @@ int run_gui_test(QQmlApplicationEngine& engine, const QString& output, int expec
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_TREE_COPY")
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_BAND") == 1
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_PENDING_OPEN") == 1
+        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_PREFERENCES")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_RETAINED_HISTORY")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_RECOVERY_NAV")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_CROSSFS_MOVE");

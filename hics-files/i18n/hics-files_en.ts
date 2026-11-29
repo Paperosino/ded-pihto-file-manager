@@ -1166,7 +1166,47 @@
             <source>Quick view</source>
             <translation>Quick view</translation>
         </message>
-    </context>
+        <message>
+        <source>Open files and folders with one click</source>
+        <translation>Open files and folders with one click</translation>
+    </message>
+    <message>
+        <source>Saving preferences…</source>
+        <translation>Saving preferences…</translation>
+    </message>
+    <message>
+        <source>Loading preferences…</source>
+        <translation>Loading preferences…</translation>
+    </message>
+    <message>
+        <source>Preferences are invalid. Defaults are used; changing this setting will save a backup.</source>
+        <translation>Preferences are invalid. Defaults are used; changing this setting will save a backup.</translation>
+    </message>
+    <message>
+        <source>Preferences use an unsupported version. Defaults are used; changing this setting will save a backup.</source>
+        <translation>Preferences use an unsupported version. Defaults are used; changing this setting will save a backup.</translation>
+    </message>
+    <message>
+        <source>Preferences are too large to load. Reduce config.toml to 1 MiB or less.</source>
+        <translation>Preferences are too large to load. Reduce config.toml to 1 MiB or less.</translation>
+    </message>
+    <message>
+        <source>Could not read preferences. The previous setting is still active.</source>
+        <translation>Could not read preferences. The previous setting is still active.</translation>
+    </message>
+    <message>
+        <source>Could not save preferences. The previous setting is still active.</source>
+        <translation>Could not save preferences. The previous setting is still active.</translation>
+    </message>
+    <message>
+        <source>Preferences worker is unavailable. Retry loading preferences.</source>
+        <translation>Preferences worker is unavailable. Retry loading preferences.</translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation>Retry</translation>
+    </message>
+</context>
     <context>
         <name>ListHeader</name>
         <message>

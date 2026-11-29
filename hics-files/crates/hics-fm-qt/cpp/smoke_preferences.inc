@@ -1,0 +1,130 @@
+// Separate-process real-root acceptance. The external driver owns disk/restart oracles.
+if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PREFERENCES")) {
+    static int stage = 0;
+    static bool dispatching = false;
+    static int navigationMoves = 0;
+    static QElapsedTimer lifetime;
+    if (!lifetime.isValid()) lifetime.start();
+    if (lifetime.elapsed() > 12000) { QCoreApplication::exit(860); return; }
+    QTimer::singleShot(25, this, &SmokeProbe::check);
+    if (dispatching) return;
+    QScopedValueRollback<bool> dispatchGuard(dispatching, true);
+    auto fail = [&](const char* message) {
+        std::fprintf(stderr, "preferences stage %d: %s\n", stage, message);
+        QCoreApplication::exit(861);
+    };
+    const QString phase = qEnvironmentVariable("HICS_FM_SMOKE_PREFERENCES");
+    const bool initial = qEnvironmentVariableIntValue("HICS_FM_PREF_EXPECTED") == 1;
+    auto* preferences = m_engine.rootContext()->contextProperty("hicsPreferences").value<QObject*>();
+    auto* view = root->findChild<QQuickItem*>("folderView");
+    auto* menu = root->findChild<QObject*>("viewMenu");
+    auto* button = root->findChild<QQuickItem*>("viewButton");
+    auto* action = root->findChild<QQuickItem*>("singleClickOpenAction");
+    if (!preferences || !view || !menu || !button || !action) { fail("missing product control"); return; }
+    auto pointer = [&](QQuickItem* target) {
+        if (!target || !target->isVisible() || !target->isEnabled() || !target->window()) return false;
+        const auto point = target->mapToScene(QPointF(target->width()/2, target->height()/2));
+        static ulong timestamp = 90000;
+        timestamp += 1000;
+        QMouseEvent hover(QEvent::MouseMove, point, point, Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+        QMouseEvent press(QEvent::MouseButtonPress, point, point, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+        QMouseEvent release(QEvent::MouseButtonRelease, point, point, Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+        hover.setTimestamp(timestamp++); press.setTimestamp(timestamp++); release.setTimestamp(timestamp++);
+        QCoreApplication::sendEvent(target->window(), &hover);
+        QCoreApplication::sendEvent(target->window(), &press);
+        QCoreApplication::sendEvent(target->window(), &release);
+        return true;
+    };
+    if (stage == 0) {
+        if (!QDir::homePath().startsWith("/var/tmp/dpfm/") || !QFile::exists(QDir::homePath() + "/../preferences-fixture")) {
+            fail("not a private preferences fixture"); return;
+        }
+        if (phase != "write" && phase != "keyboard" && phase != "read" && phase != "failure") { fail("unknown phase"); return; }
+        if (!preferences->property("ready").toBool() || preferences->property("busy").toBool()
+            || model->property("count").toInt() != 3 || !root->property("fontsReady").toBool()) return;
+        if (preferences->property("singleClickOpen").toBool() != initial || view->property("singleClickOpen").toBool() != initial) {
+            fail("loaded preference differs from disk oracle"); return;
+        }
+        stage = 1;
+        view->forceActiveFocus();
+        QKeyEvent press(QEvent::KeyPress, Qt::Key_E, Qt::ControlModifier | Qt::ShiftModifier);
+        QKeyEvent release(QEvent::KeyRelease, Qt::Key_E, Qt::ControlModifier | Qt::ShiftModifier);
+        QCoreApplication::sendEvent(window, &press); QCoreApplication::sendEvent(window, &release);
+        return;
+    }
+    auto* secondary = root->findChild<QQuickItem*>("folderViewSecondary");
+    if (!secondary) return;
+    if (stage == 1) {
+        if (!root->property("splitOpen").toBool() || secondary->property("singleClickOpen").toBool() != initial) {
+            fail("second panel did not inherit the preference"); return;
+        }
+        if (!pointer(button)) { fail("cannot click View toolbar"); return; }
+        stage = 2; return;
+    }
+    if (stage == 2) {
+        if (!menu->property("opened").toBool()) return;
+        if (action->property("checked").toBool() != initial) { fail("menu check differs from effective policy"); return; }
+        if (phase == "read") { stage = 5; return; }
+        stage = 3;
+        if (phase == "keyboard") {
+            // Qt 6.12 QQuickMenu implements Up/Down, not End. Navigate the actual
+            // menu until its delegate owns focus; never force focus or call its slot.
+            stage = 20;
+            return;
+        }
+        if (!pointer(action)) { fail("cannot click actual menu item"); return; }
+        return;
+    }
+    if (stage == 20) {
+        const bool focused = action->property("activeFocus").toBool();
+        if (!focused && ++navigationMoves > menu->property("count").toInt() + 2) {
+            fail("arrow navigation did not reach the preference"); return;
+        }
+        const int code = focused ? Qt::Key_Space : Qt::Key_Down;
+        if (focused) stage = 3;
+        QKeyEvent press(QEvent::KeyPress, code, Qt::NoModifier);
+        QKeyEvent release(QEvent::KeyRelease, code, Qt::NoModifier);
+        QCoreApplication::sendEvent(window, &press); QCoreApplication::sendEvent(window, &release);
+        return;
+    }
+    if (stage == 3) {
+        if (preferences->property("busy").toBool()) return;
+        const bool expected = phase == "failure" ? initial : !initial;
+        if (preferences->property("singleClickOpen").toBool() != expected
+            || view->property("singleClickOpen").toBool() != expected
+            || secondary->property("singleClickOpen").toBool() != expected) {
+            fail("save result did not reach both views"); return;
+        }
+        const bool error = !preferences->property("error").toString().isEmpty();
+        if (error != (phase == "failure")) { fail("save failure/success was misreported"); return; }
+        if (error) {
+            auto* label = root->findChild<QQuickItem*>("preferencesErrorLabel");
+            if (!label || !label->isVisible() || label->property("text").toString().isEmpty()) {
+                fail("save failure has no visible explanation"); return;
+            }
+        }
+        stage = 4; return;
+    }
+    if (stage == 4) {
+        if (!menu->property("visible").toBool()) {
+            if (!pointer(button)) { fail("cannot reopen View menu"); return; }
+        }
+        if (!menu->property("opened").toBool()) return;
+        stage = 5; return;
+    }
+    if (stage == 5) {
+        const bool expected = (phase == "write" || phase == "keyboard") ? !initial : initial;
+        if (action->property("checked").toBool() != expected) { fail("reopened menu lost persisted state"); return; }
+        stage = 6;
+        m_copyJobGrab = window->contentItem()->grabToImage();
+        if (!m_copyJobGrab) { fail("cannot grab actual preferences UI"); return; }
+        connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this, phase] {
+            const bool saved = m_copyJobGrab->saveToFile(qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT"));
+            m_copyJobGrab.clear();
+            if (!saved) { QCoreApplication::exit(862); return; }
+            std::fprintf(stderr, "PASS: preferences %s through real menu and shared split views\n", qPrintable(phase));
+            QCoreApplication::exit(0);
+        });
+    }
+    return;
+}

@@ -3265,3 +3265,53 @@ fail-closed при отсутствующей границе; отдельная
 Визуальные runtime исходники после уже принятых CLICKOPEN/PENDING/BAND/native
 запусков не менялись; их бинарник и SHA приведены выше. Новые изменения затронули
 только backend test isolation/source gate и документацию. Установка и shell не менялись.
+
+## 2026-11-29 — persisted view policy, relative Trash Path, catalog gates
+
+Три независимых среза реализованы в отдельных worktree; оркестратор собирал,
+интегрировал и проверял результат. Дополнительный read-only review нашёл граничный
+рост сериализованного конфига; root также нашёл блокирующее открытие FIFO. Оба
+исправлены с негативными тестами. `config.toml` version1 хранит boolean
+view.single_click_open, default false; один async PreferencesModel управляет обеими
+панелями. Сохраняются unknown keys/comments, invalid/version bytes сохраняются в
+no-clobber backup перед явным repair. Автоматическая startup migration, другие
+семейства настроек и interprocess writer lock пока не реализованы.
+
+Функциональная приёмка на SHA256
+`3dd1c24fc1e1453a911033515015c8963e5848d338d2cd0e0ba235473a9ff62d`:
+- `/var/tmp/dpfm/pref4/result.json` (en normal), pref6/result.json и pref7/result.json
+  (ru 640x480): фактический клик меню, Down/Space с наблюдением activeFocus,
+  separate-process readback, обе split-панели, explicit version repair с byte-exact
+  backup oracle, failed-save banner и сохранение прежней effective policy.
+- pref5 read-process превысил 18s timeout во время concurrent suite. Лог до probe
+  пуст; причина не установлена. Два отдельных serial прогона pref6/pref7 прошли;
+  это не основание объявлять причину найденной или обещать отсутствие startup flake.
+- Первый клавиатурный trial pref3 FAIL: root ошибочно предположил End navigation.
+  По исходнику Qt6.12 меню реализует Up/Down; проба исправлена без изменения product
+  behavior. Этот trial не считается acceptance evidence.
+- `preferences-unit-final.log`: 5 PASS, включая точный лимит1MiB, growth refusal без
+  замены source, FIFO без writer/nonregular refusal, unknown/comments, backup/reload.
+- `trash-relative-path.log` и suite: 3 contextual Path tests PASS. Home raw-name
+  list→reread→restore проверяет реальные bytes; unknownbase не угадывается. Actual
+  per-mount restore не проверен. Детали в TRASH.md.
+- `pref-final-clickopen.log`, `pref-final-pending.log`, `pref-final-band.log`: PASS
+  на финальном бинарнике. Native Icons ng3/ng4 result.json terminal passed в обоих
+  режимах single-click; реальный wl_pointer, контролируемый custom Weston, не host.
+  Отмена после перемещения на фон не изолирует BackgroundTap от hover exit.
+
+Full suite `preferences-suite-final.log` terminal0: 716 libtest ok, ignored0,
+8.1s test phase/18.5s prebuild, observed SKIPPED4 включает helper self-test, точный
+aggregate conditional skip count пока недоступен. Строгий Clippy
+`preferences-clippy-final.log` terminal0; старые C++ unused probe warnings остаются.
+Fmt, diff-check, требования, motion, contrast, symbols, 8 catalog regression fixtures,
+7 suite-helper и 10 runtime tests PASS. lrelease без warnings: 517 messages per
+language, общий translation gate1034. Gate учитывает Qt identity/disambiguation/ID,
+en2/ru3 и полные placeholders; не заменяет lrelease.
+
+Реестр: 55 met, 248 partial, 1575 unassessed из1878. CFG001/002/003/005/006/007
+оценены как partial, новых met нет. Кадры меню и ошибки просмотрены: функционально
+доступны в normal/narrow, но **визуальная приёмка переключателя режимов не пройдена**.
+Пользователь прямо отверг стандартные checkbox-пункты режимов как несоответствующие
+Material3 Expressive. Это обязательный следующий визуальный срез; текущие PASS
+не означают полного VIS или визуальной завершённости settings/menu. Требование
+усилено в AGENTS.md. Никаких установок, shell changes или push не выполнялось.

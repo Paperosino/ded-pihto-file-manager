@@ -1172,7 +1172,47 @@
             <source>Quick view</source>
             <translation>Быстрый просмотр</translation>
         </message>
-    </context>
+        <message>
+        <source>Open files and folders with one click</source>
+        <translation>Открывать файлы и папки одним щелчком</translation>
+    </message>
+    <message>
+        <source>Saving preferences…</source>
+        <translation>Сохранение настроек…</translation>
+    </message>
+    <message>
+        <source>Loading preferences…</source>
+        <translation>Загрузка настроек…</translation>
+    </message>
+    <message>
+        <source>Preferences are invalid. Defaults are used; changing this setting will save a backup.</source>
+        <translation>Настройки повреждены. Используются значения по умолчанию; при изменении этой настройки будет сохранена резервная копия.</translation>
+    </message>
+    <message>
+        <source>Preferences use an unsupported version. Defaults are used; changing this setting will save a backup.</source>
+        <translation>Версия настроек не поддерживается. Используются значения по умолчанию; при изменении этой настройки будет сохранена резервная копия.</translation>
+    </message>
+    <message>
+        <source>Preferences are too large to load. Reduce config.toml to 1 MiB or less.</source>
+        <translation>Файл настроек слишком велик. Уменьшите config.toml до 1 МиБ или менее.</translation>
+    </message>
+    <message>
+        <source>Could not read preferences. The previous setting is still active.</source>
+        <translation>Не удалось прочитать настройки. Предыдущая настройка остаётся активной.</translation>
+    </message>
+    <message>
+        <source>Could not save preferences. The previous setting is still active.</source>
+        <translation>Не удалось сохранить настройки. Предыдущая настройка остаётся активной.</translation>
+    </message>
+    <message>
+        <source>Preferences worker is unavailable. Retry loading preferences.</source>
+        <translation>Обработчик настроек недоступен. Повторите загрузку настроек.</translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation>Повторить</translation>
+    </message>
+</context>
     <context>
         <name>ListHeader</name>
         <message>

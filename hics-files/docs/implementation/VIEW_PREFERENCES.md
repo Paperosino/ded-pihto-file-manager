@@ -19,7 +19,9 @@ Opening the View menu also cancels a pending activation through focus loss.
 
 One application-owned `PreferencesModel` is exposed as `hicsPreferences`.
 `initialize()` queues a bounded read (maximum 1 MiB) on the runtime's blocking
-pool. `ready`, `busy`, `error` and `details` describe the asynchronous result;
+pool. The descriptor must be a regular file; a FIFO is opened nonblocking and
+refused without waiting for a writer. Symlinks to regular files remain readable.
+`ready`, `busy`, `error` and `details` describe the asynchronous result;
 `requestSingleClickOpen(bool)` serializes changes while busy. Qt callbacks use
 the bridge's weak-owner queue. No disk access happens on the UI thread. A
 failed save retains the committed in-memory setting and shows an error with
@@ -27,7 +29,8 @@ a retry-loading action. The checkbox reflects committed state while saving.
 
 Writes reread the document, retain unknown keys and comments through
 `toml_edit`, sync a private temporary file beside the target, then atomically
-replace the target. Temporary files are removed on failure. This guarantees
+replace the target. Serialized output is checked against the same 1 MiB limit
+before publication, so a successful save stays readable. Temporary files are removed on failure. This guarantees
 atomic publication, not survival of every power failure after rename; there
 is no post-rename error incorrectly claiming that the old policy is active.
 There is no interprocess writer lock: independent concurrent applications or
@@ -45,23 +48,13 @@ Other configuration families are outside this slice.
 
 ## Integration and acceptance
 
-The integration owner must add `src/preferences.rs` to `build.rs`'s QML
-`rust_files`, then in `application.cpp` include
-`hics-fm-qt/src/preferences.cxxqt.h` and replace the production environment
-setting with:
-
-```cpp
-auto* preferences = new hics::PreferencesModel(&engine);
-engine.rootContext()->setContextProperty("hicsPreferences", preferences);
-preferences->initialize();
-```
-
-No resource or qmldir additions are needed. Update Cargo.lock for
-`toml_edit =0.22.27`. The old `FileView.setSingleClickOpen(bool)` remains a
-synchronous probe hook; calling it breaks that view's binding and is not a
-production settings path. Any private probe using `HICS_FM_SINGLE_CLICK_OPEN`
-should explicitly invoke that hook; the environment never replaces persisted
-production state.
+The bridge is registered through `build.rs` and the application creates it once,
+exports it as `hicsPreferences`, then starts asynchronous initialization. Cargo.lock
+pins `toml_edit =0.22.27`; comment and unknown-key preservation is why a TOML document
+editor is used. No resource or qmldir additions were needed.
+The old `FileView.setSingleClickOpen(bool)` remains a synchronous probe hook;
+calling it breaks that view's binding and is not a production settings path.
+The former environment-only setting no longer replaces persisted production state.
 
 Stable GUI targets: `viewButton` → `viewMenu` → `singleClickOpenAction`;
 status/error: `preferencesStatus`, `preferencesStatusLabel`,
@@ -73,8 +66,13 @@ parser errors include byte spans rather than potentially sensitive TOML text.
 Rust checks in `preferences::tests` exercise saved-state reload, unknown-key
 and comment preservation, no-clobber recovery backups, invalid boolean/version/
 UTF-8, atomic rename failure cleanup, read errors and the file-size bound.
-They were authored but not executed by the slice owner (Cargo/build/GUI belongs
-to the integration owner). Acceptance additionally needs real mouse and
-keyboard toggle, write/read in separate processes, both split panels,
-failed-write UI state, malformed-config repair and fresh visual inspection in
-ru/en. Do not mark REQ-SEL-002/003 met solely from these persistence tests.
+The slice owner does not run Cargo; integration results are recorded in
+`docs/IMPLEMENTATION_STATUS.md`. `scripts/preferences-smoke.py` uses actual mouse
+menu activation, Down/Space navigation, separate-process reload, split bindings,
+explicit unsupported-version repair with a byte-for-byte backup oracle and a
+non-writable-as-config destination. It supports ru/en and minimum window size.
+Screenshots still require visual inspection; passing script output alone is insufficient. Do not mark REQ-SEL-002/003 met solely from these persistence tests.
+
+Keyboard fixture follows the pinned Qt 6.12 menu implementation (Up/Down):
+https://github.com/qt/qtdeclarative/blob/v6.12.0/src/quicktemplates/qquickmenu.cpp
+The earlier End-key trial failed and is not acceptance evidence.

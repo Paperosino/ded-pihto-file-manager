@@ -6,7 +6,14 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_NATIVE_BACKGROUND") == 1) {
     const QString statePath = qEnvironmentVariable("HICS_FM_NATIVE_INPUT_STATE");
     if (!statePath.startsWith(QStringLiteral("/var/tmp/dpfm/"))) { QCoreApplication::exit(850); return; }
     auto* view = root->findChild<QQuickItem*>("folderView");
-    auto* viewport = root->findChild<QQuickItem*>("listViewport");
+    const QString viewMode = qEnvironmentVariable("HICS_FM_NATIVE_VIEW_MODE", "list");
+    if (viewMode != QStringLiteral("list") && viewMode != QStringLiteral("icons")) { QCoreApplication::exit(859); return; }
+    if (view && view->property("mode").toString() != viewMode) {
+        view->setProperty("mode", viewMode);
+        QTimer::singleShot(10, this, &SmokeProbe::check);
+        return;
+    }
+    auto* viewport = root->findChild<QQuickItem*>(viewMode == QStringLiteral("icons") ? "gridViewport" : "listViewport");
     auto* projection = qobject_cast<QAbstractItemModel*>(model);
     if (!initialized) { lifetime.start(); initialized = true; }
     if (lifetime.elapsed() > 15000) { QCoreApplication::exit(851); return; }
@@ -56,6 +63,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_NATIVE_BACKGROUND") == 1) {
                 {"selectedCount", model->property("selectedCount").toInt()},
                 {"pendingOpenRow", view->property("pendingOpenRow").toInt()},
                 {"singleClickOpen", view->property("singleClickOpen").toBool()},
+                {"viewMode", view->property("mode").toString()},
                 {"location", model->property("location").toString()},
                 {"doubleClickInterval", QGuiApplication::styleHints()->mouseDoubleClickInterval()},
                 {"elapsed", lifetime.elapsed()}

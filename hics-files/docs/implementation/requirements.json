@@ -2004,27 +2004,39 @@
    "source": "docs/spec/04-architecture.md",
    "line": 259,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "[2026-11-29 preferences] One application-owned async PreferencesModel stores version=1 view.single_click_open boolean (default false) in config.toml, preserves comments/unknown fields, publishes via private temporary file + atomic rename, and updates both panels after successful save. Invalid/unsupported documents use defaults and are backed up without clobber before explicit repair; unsupported version is not automatically migrated/backed up at startup. Only this setting is implemented; other config families and interprocess writer locking remain gaps. See docs/implementation/VIEW_PREFERENCES.md."
+   ],
+   "verification_evidence": [
+    "[2026-11-29] /var/tmp/dpfm/preferences-unit-final.log: 5 unit PASS, including serialized size growth, FIFO/nonregular refusal, unknown preservation, reload, byte-exact backups and failed atomic publication. pref4/result.json and pref6/result.json: real pointer menu + Down/Space, separate-process readback, both split panels, explicit version repair and failed-save UI; en normal/ru 640x480 screenshots inspected. pref5 read process timed out during concurrent suite; cause unproven, serial pref6 passed. Broader configuration and crash/recovery matrix not covered."
+   ]
   },
   {
    "id": "REQ-CFG-002",
    "source": "docs/spec/04-architecture.md",
    "line": 260,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "[2026-11-29 preferences] One application-owned async PreferencesModel stores version=1 view.single_click_open boolean (default false) in config.toml, preserves comments/unknown fields, publishes via private temporary file + atomic rename, and updates both panels after successful save. Invalid/unsupported documents use defaults and are backed up without clobber before explicit repair; unsupported version is not automatically migrated/backed up at startup. Only this setting is implemented; other config families and interprocess writer locking remain gaps. See docs/implementation/VIEW_PREFERENCES.md."
+   ],
+   "verification_evidence": [
+    "[2026-11-29] /var/tmp/dpfm/preferences-unit-final.log: 5 unit PASS, including serialized size growth, FIFO/nonregular refusal, unknown preservation, reload, byte-exact backups and failed atomic publication. pref4/result.json and pref6/result.json: real pointer menu + Down/Space, separate-process readback, both split panels, explicit version repair and failed-save UI; en normal/ru 640x480 screenshots inspected. pref5 read process timed out during concurrent suite; cause unproven, serial pref6 passed. Broader configuration and crash/recovery matrix not covered."
+   ]
   },
   {
    "id": "REQ-CFG-003",
    "source": "docs/spec/04-architecture.md",
    "line": 261,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "[2026-11-29 preferences] One application-owned async PreferencesModel stores version=1 view.single_click_open boolean (default false) in config.toml, preserves comments/unknown fields, publishes via private temporary file + atomic rename, and updates both panels after successful save. Invalid/unsupported documents use defaults and are backed up without clobber before explicit repair; unsupported version is not automatically migrated/backed up at startup. Only this setting is implemented; other config families and interprocess writer locking remain gaps. See docs/implementation/VIEW_PREFERENCES.md."
+   ],
+   "verification_evidence": [
+    "[2026-11-29] /var/tmp/dpfm/preferences-unit-final.log: 5 unit PASS, including serialized size growth, FIFO/nonregular refusal, unknown preservation, reload, byte-exact backups and failed atomic publication. pref4/result.json and pref6/result.json: real pointer menu + Down/Space, separate-process readback, both split panels, explicit version repair and failed-save UI; en normal/ru 640x480 screenshots inspected. pref5 read process timed out during concurrent suite; cause unproven, serial pref6 passed. Broader configuration and crash/recovery matrix not covered."
+   ]
   },
   {
    "id": "REQ-CFG-004",
@@ -2040,27 +2052,39 @@
    "source": "docs/spec/04-architecture.md",
    "line": 263,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "[2026-11-29 preferences] One application-owned async PreferencesModel stores version=1 view.single_click_open boolean (default false) in config.toml, preserves comments/unknown fields, publishes via private temporary file + atomic rename, and updates both panels after successful save. Invalid/unsupported documents use defaults and are backed up without clobber before explicit repair; unsupported version is not automatically migrated/backed up at startup. Only this setting is implemented; other config families and interprocess writer locking remain gaps. See docs/implementation/VIEW_PREFERENCES.md."
+   ],
+   "verification_evidence": [
+    "[2026-11-29] /var/tmp/dpfm/preferences-unit-final.log: 5 unit PASS, including serialized size growth, FIFO/nonregular refusal, unknown preservation, reload, byte-exact backups and failed atomic publication. pref4/result.json and pref6/result.json: real pointer menu + Down/Space, separate-process readback, both split panels, explicit version repair and failed-save UI; en normal/ru 640x480 screenshots inspected. pref5 read process timed out during concurrent suite; cause unproven, serial pref6 passed. Broader configuration and crash/recovery matrix not covered."
+   ]
   },
   {
    "id": "REQ-CFG-006",
    "source": "docs/spec/04-architecture.md",
    "line": 264,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "[2026-11-29 preferences] One application-owned async PreferencesModel stores version=1 view.single_click_open boolean (default false) in config.toml, preserves comments/unknown fields, publishes via private temporary file + atomic rename, and updates both panels after successful save. Invalid/unsupported documents use defaults and are backed up without clobber before explicit repair; unsupported version is not automatically migrated/backed up at startup. Only this setting is implemented; other config families and interprocess writer locking remain gaps. See docs/implementation/VIEW_PREFERENCES.md."
+   ],
+   "verification_evidence": [
+    "[2026-11-29] /var/tmp/dpfm/preferences-unit-final.log: 5 unit PASS, including serialized size growth, FIFO/nonregular refusal, unknown preservation, reload, byte-exact backups and failed atomic publication. pref4/result.json and pref6/result.json: real pointer menu + Down/Space, separate-process readback, both split panels, explicit version repair and failed-save UI; en normal/ru 640x480 screenshots inspected. pref5 read process timed out during concurrent suite; cause unproven, serial pref6 passed. Broader configuration and crash/recovery matrix not covered."
+   ]
   },
   {
    "id": "REQ-CFG-007",
    "source": "docs/spec/04-architecture.md",
    "line": 265,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "[2026-11-29 preferences] One application-owned async PreferencesModel stores version=1 view.single_click_open boolean (default false) in config.toml, preserves comments/unknown fields, publishes via private temporary file + atomic rename, and updates both panels after successful save. Invalid/unsupported documents use defaults and are backed up without clobber before explicit repair; unsupported version is not automatically migrated/backed up at startup. Only this setting is implemented; other config families and interprocess writer locking remain gaps. See docs/implementation/VIEW_PREFERENCES.md."
+   ],
+   "verification_evidence": [
+    "[2026-11-29] /var/tmp/dpfm/preferences-unit-final.log: 5 unit PASS, including serialized size growth, FIFO/nonregular refusal, unknown preservation, reload, byte-exact backups and failed atomic publication. pref4/result.json and pref6/result.json: real pointer menu + Down/Space, separate-process readback, both split panels, explicit version repair and failed-save UI; en normal/ru 640x480 screenshots inspected. pref5 read process timed out during concurrent suite; cause unproven, serial pref6 passed. Broader configuration and crash/recovery matrix not covered."
+   ]
   },
   {
    "id": "REQ-ENG-001",
@@ -4090,7 +4114,8 @@
     "i18n/hics-files_ru.ts plural messages"
    ],
    "verification_evidence": [
-    "Read-only XML inventory in this audit: 7 %n messages, 0 missing/empty/incorrect-count forms; no build/test execution"
+    "Read-only XML inventory in this audit: 7 %n messages, 0 missing/empty/incorrect-count forms; no build/test execution",
+    "[2026-11-29] scripts/test-check-translations.py: 8 fixtures PASS for en2/ru3, missing numerus, empty forms, Qt content/disambiguation/global IDs and %10/%L1/%Ln tokens. Current catalogs 1034 messages PASS, lrelease 517 per language without warnings. Supplemental static check, not full runtime localization acceptance."
    ],
    "previous_evidence": {
     "status": "met",
@@ -4886,7 +4911,8 @@
     "scripts/check-translations.py placeholders() and check_catalog list equality"
    ],
    "verification_evidence": [
-    "Read-only algorithm inspection verifies multiplicity and order comparison for %1…%9; no new executable test run"
+    "Read-only algorithm inspection verifies multiplicity and order comparison for %1…%9; no new executable test run",
+    "[2026-11-29] scripts/test-check-translations.py: 8 fixtures PASS for en2/ru3, missing numerus, empty forms, Qt content/disambiguation/global IDs and %10/%L1/%Ln tokens. Current catalogs 1034 messages PASS, lrelease 517 per language without warnings. Supplemental static check, not full runtime localization acceptance."
    ],
    "previous_evidence": {
     "status": "met",
@@ -10653,10 +10679,12 @@
    "status": "partial",
    "implementation_evidence": [
     "crates/hics-fm-backend-local/src/trash.rs implements freedesktop trash-spec 1.0: Trash/{files,info}, info/<name>.trashinfo with percent-encoded absolute Path and local-time DeletionDate, 0600 mode, O_NOFOLLOW, unique names, per-mount .Trash/$uid verification. See docs/implementation/TRASH.md.",
-    "[2026-11-29 retained fallback] Cross-filesystem trash fallback keeps source and created copy/info and returns Published, never completed success. See docs/implementation/TRASH.md for current contract and gaps."
+    "[2026-11-29 retained fallback] Cross-filesystem trash fallback keeps source and created copy/info and returns Published, never completed success. See docs/implementation/TRASH.md for current contract and gaps.",
+    "[2026-11-29 relative Path] list/read/original_path_of resolve relative bytes against verified home/topdir base; unknown layouts are refused. parse_info remains absolute-only; contextual parse_info_with_base is explicit. Own writing remains absolute."
    ],
    "verification_evidence": [
-    "[2026-11-29] /var/tmp/dpfm/: trash-retained-unit2.log passes 13 unit tests; trash-retirement-mutant.log fails both source-retention assertions after deliberate dangerous-step mutation (not old HEAD reproduction). Full trash compatibility remains partial: relative Path parsing, metadata fidelity, namespace races, info claim ownership, crash durability and retirement/review journal."
+    "[2026-11-29] /var/tmp/dpfm/: trash-retained-unit2.log passes 13 unit tests; trash-retirement-mutant.log fails both source-retention assertions after deliberate dangerous-step mutation (not old HEAD reproduction). Full trash compatibility remains partial: relative Path parsing, metadata fidelity, namespace races, info claim ownership, crash durability and retirement/review journal.",
+    "[2026-11-29] trash-relative-path.log: 3 PASS (home raw-name list/reread/restore with disk oracle, parser traversal/NUL/one-decode, unknown layouts retained); final suite includes serialized-environment fixture. Actual per-mount restore remains unverified. Supersedes earlier absolute-only parser gap for contextual reads, not other trash gaps."
    ]
   },
   {
@@ -13516,10 +13544,12 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "[2026-11-29 accepted input integration] Default single-click selects without activation; actual ListView/GridView viewport owns shared BackgroundTap."
+    "[2026-11-29 accepted input integration] Default single-click selects without activation; actual ListView/GridView viewport owns shared BackgroundTap.",
+    "[2026-11-29 preferences] View menu offers persisted single-click activation policy shared by both panels; busy and policy changes cancel pending activation. Production no longer depends on environment-only preference."
    ],
    "verification_evidence": [
-    "[2026-11-29] /var/tmp/dpfm/: wave-final-clickopen.log and nb8/result.json: offscreen default mode plus controlled native wl_pointer selection/clear. Other projections, host HICS and physical hardware remain unverified."
+    "[2026-11-29] /var/tmp/dpfm/: wave-final-clickopen.log and nb8/result.json: offscreen default mode plus controlled native wl_pointer selection/clear. Other projections, host HICS and physical hardware remain unverified.",
+    "[2026-11-29] pref4/result.json and pref6/result.json prove menu policy persistence, keyboard toggle, restart and failed-save state. pref-final-clickopen.log full PASS. ng3/result.json native Icons selected 0->1->0 and pending cancellation after leaving row; native positive activation/drag/model-replacement and all projections remain incomplete. The native scenario does not isolate background-click cancellation from hover exit."
    ]
   },
   {
@@ -13529,10 +13559,12 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "[2026-11-29 accepted input integration] Delayed activation captures model plus raw URI/identity snapshot and resolves the matching row at timeout; inside-row hover updates keep it armed, leaving bounds cancels. Model/location/sort/refresh/mode changes cancel."
+    "[2026-11-29 accepted input integration] Delayed activation captures model plus raw URI/identity snapshot and resolves the matching row at timeout; inside-row hover updates keep it armed, leaving bounds cancels. Model/location/sort/refresh/mode changes cancel.",
+    "[2026-11-29 preferences] View menu offers persisted single-click activation policy shared by both panels; busy and policy changes cancel pending activation. Production no longer depends on environment-only preference."
    ],
    "verification_evidence": [
-    "[2026-11-29] /var/tmp/dpfm/: Supersedes earlier FAIL 835 and row-index-only diagnosis: wave-final-clickopen.log and wave-final-pending_open.log PASS cancellation and positive exactly-once activation. nb9/result.json proves native selection/clear and pending cancellation after pointer leaves row; does not isolate BackgroundTap cancellation from hover exit. Settings UI, all projections and replacement before model refresh remain gaps."
+    "[2026-11-29] /var/tmp/dpfm/: Supersedes earlier FAIL 835 and row-index-only diagnosis: wave-final-clickopen.log and wave-final-pending_open.log PASS cancellation and positive exactly-once activation. nb9/result.json proves native selection/clear and pending cancellation after pointer leaves row; does not isolate BackgroundTap cancellation from hover exit. Settings UI, all projections and replacement before model refresh remain gaps.",
+    "[2026-11-29] pref4/result.json and pref6/result.json prove menu policy persistence, keyboard toggle, restart and failed-save state. pref-final-clickopen.log full PASS. ng3/result.json native Icons selected 0->1->0 and pending cancellation after leaving row; native positive activation/drag/model-replacement and all projections remain incomplete. The native scenario does not isolate background-click cancellation from hover exit."
    ]
   },
   {

@@ -163,6 +163,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             uri: "Hics.Files",
             rust_files: &[
                 "src/model.rs",
+                "src/preferences.rs",
                 "src/properties.rs",
                 "src/preview.rs",
                 "src/activation.rs",
