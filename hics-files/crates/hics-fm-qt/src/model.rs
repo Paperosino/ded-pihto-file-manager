@@ -134,6 +134,9 @@ pub(crate) mod qobject {
         #[cxx_name = "prepareRename"]
         fn prepare_rename(self: Pin<&mut FolderModel>) -> bool;
         #[qinvokable]
+        #[cxx_name = "prepareTreeRename"]
+        fn prepare_tree_rename(self: Pin<&mut FolderModel>, snapshot: &QString) -> bool;
+        #[qinvokable]
         #[cxx_name = "renameEntry"]
         fn rename_entry(self: Pin<&mut FolderModel>, name: &QString);
         #[qinvokable]
@@ -529,6 +532,7 @@ use tokio_util::sync::CancellationToken;
 #[derive(Clone)]
 struct RenameTarget {
     id: EntryId,
+    tree_scope: Option<(Uri, u64)>,
     identity: Option<hics_fm_vfs::LocalIdentity>,
     parent: Uri,
     source: Uri,
@@ -764,6 +768,7 @@ impl qobject::FolderModel {
         let directory = entry.kind == EntryKind::Directory;
         self.as_mut().rust_mut().rename_target = Some(RenameTarget {
             id: entry.id,
+            tree_scope: None,
             identity: entry.local_identity,
             parent: parent.clone(),
             source,
@@ -774,6 +779,42 @@ impl qobject::FolderModel {
         self.as_mut().set_rename_directory(directory);
         self.rust().uri.as_ref() == Some(&parent) && !self.rust().busy
     }
+    pub fn prepare_tree_rename(mut self: Pin<&mut Self>, snapshot: &QString) -> bool {
+        if self.rust().creating_directory || self.rust().busy {
+            return false;
+        }
+        let Some(root) = self.rust().uri.clone() else { return false };
+        let Some((source, identity, parent, name)) = tree_rename_source(&snapshot.to_string())
+        else {
+            return false;
+        };
+        // Admission uses the frozen selection receipt and current visible tree row. Never
+        // acquire a replacement identity from a later observation of the same pathname.
+        if self.tree_selected_receipts() != vec![(source.to_string(), identity)] {
+            return false;
+        }
+        let directory = tree_state(self.rust())
+            .rows(&root)
+            .iter()
+            .find(|row| row.uri == source)
+            .map(|row| row.directory);
+        let Some(directory) = directory else { return false };
+        let display = QString::from(name.edit_text().as_ref());
+        let escaped = name.needs_escaped_edit();
+        let generation = self.rust().generation;
+        self.as_mut().rust_mut().rename_target = Some(RenameTarget {
+            id: EntryId(0),
+            tree_scope: Some((root, generation)),
+            identity: Some(identity),
+            parent,
+            source,
+            name,
+        });
+        self.as_mut().set_rename_escaped(escaped);
+        self.as_mut().set_rename_name(display);
+        self.as_mut().set_rename_directory(directory);
+        true
+    }
     pub fn rename_entry(mut self: Pin<&mut Self>, name: &QString) {
         if self.rust().creating_directory || self.rust().busy {
             return;
@@ -782,7 +823,7 @@ impl qobject::FolderModel {
             self.as_mut().set_creation_error(message(codes::FOLDER_MOVED_OUT, &[""]));
             return;
         };
-        if self.rust().uri.as_ref() != Some(&target.parent) {
+        if !rename_scope_matches(&target, self.rust().uri.as_ref(), self.rust().generation) {
             let name = target.name.display_one_line().into_owned();
             self.set_creation_error(message(codes::FOLDER_MOVED_OUT, &[&name]));
             return;
@@ -842,9 +883,13 @@ impl qobject::FolderModel {
             self.set_creation_error(message(codes::BIDI_CONTROLS_IN_NAME, &[]));
             return;
         }
-        let Some(parent) = self.rust().uri.clone() else {
-            return;
-        };
+        let Some(scope) = self.rust().uri.clone() else { return };
+        let rename_target = self.rust().rename_target.clone().filter(|_| source.is_some());
+        let parent = rename_target
+            .as_ref()
+            .map(|target| target.parent.clone())
+            .unwrap_or_else(|| scope.clone());
+        let generation = self.rust().generation;
         if name.as_bytes().len() > 255 {
             self.set_creation_error(QString::from(&format!(
                 "Имя длиннее 255 байт: {} байт, {} символов.",
@@ -916,18 +961,41 @@ impl qobject::FolderModel {
                         }
                     ),
                 };
+                let tree_generation_current = model.rust().generation == generation;
                 model.as_mut().set_creation_error(QString::from(&error));
                 model.as_mut().set_creating_directory(false);
                 if model.rust().creation_serial != serial {
                     return;
                 }
-                if result.is_ok() && model.rust().uri.as_ref() == Some(&parent) {
+                if result.is_ok() && model.rust().uri.as_ref() == Some(&scope) {
                     if name.is_hidden() {
                         model.as_mut().set_show_hidden(true);
                     }
                     if model.rust().creation_serial != serial
-                        || model.rust().uri.as_ref() != Some(&parent)
+                        || model.rust().uri.as_ref() != Some(&scope)
                     {
+                        return;
+                    }
+                    if let Some(frozen) = rename_target.as_ref().filter(|target| target.tree_scope.is_some()) {
+                        // A navigation or intervening refresh must not transplant state into
+                        // a newer projection. The filesystem result remains committed.
+                        if !tree_generation_current { return; }
+                        let Ok(destination) = child_uri(&parent, &name) else { return };
+                        if let Some(identity) = frozen.identity {
+                            model.rust().selection_context.lock()
+                                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                                .rename_receipt(frozen.source.as_str(), destination.as_str(), &identity);
+                        }
+                        {
+                            let mut tree = tree_state(model.rust());
+                            let expanded = tree.expanded_uris().into_iter()
+                                .filter_map(|uri| remap_tree_uri(&uri, &frozen.source, &destination))
+                                .collect::<Vec<_>>();
+                            tree.restore_expanded(&expanded);
+                        }
+                        model.as_mut().rust_mut().rename_target = None;
+                        model.as_mut().sync_selection_context();
+                        model.refresh();
                         return;
                     }
                     // The committed rename is ours, so its old row disappearing is expected.
@@ -4556,5 +4624,111 @@ mod tree_delete_selection_tests {
         intent.apply(&intent.owner, 7, &order[1..2], None, false);
         let context = selection(&intent.owner);
         assert_eq!(context.lead(), Some(order[0].0.as_str()));
+    }
+}
+
+// A Tree rename carries one frozen identity and splits raw bytes, never display text.
+fn tree_rename_source(snapshot: &str) -> Option<(Uri, hics_fm_vfs::LocalIdentity, Uri, EntryName)> {
+    let mut sources = crate::copy_sources::decode(snapshot).ok()?;
+    if sources.len() != 1 {
+        return None;
+    }
+    let source = sources.pop()?;
+    let identity = source.expected?;
+    let bytes = source.uri.local_bytes();
+    let at = bytes.iter().rposition(|byte| *byte == b'/')?;
+    let parent = Uri::from_absolute_bytes(if at == 0 { b"/" } else { &bytes[..at] }).ok()?;
+    let name = EntryName::new(bytes[at + 1..].to_vec()).ok()?;
+    Some((source.uri, identity, parent, name))
+}
+fn rename_scope_matches(target: &RenameTarget, uri: Option<&Uri>, generation: u64) -> bool {
+    match &target.tree_scope {
+        Some((root, frozen_generation)) => uri == Some(root) && generation == *frozen_generation,
+        None => uri == Some(&target.parent),
+    }
+}
+fn remap_tree_uri(uri: &Uri, from: &Uri, to: &Uri) -> Option<Uri> {
+    let raw = uri.local_bytes();
+    let prefix = from.local_bytes();
+    if raw == prefix || (raw.starts_with(prefix) && raw.get(prefix.len()) == Some(&b'/')) {
+        let mut mapped = to.local_bytes().to_vec();
+        mapped.extend_from_slice(&raw[prefix.len()..]);
+        Uri::from_absolute_bytes(&mapped).ok()
+    } else {
+        Some(uri.clone())
+    }
+}
+
+#[cfg(test)]
+mod tree_rename_tests {
+    use super::*;
+    fn identity() -> hics_fm_vfs::LocalIdentity {
+        hics_fm_vfs::LocalIdentity {
+            device_major: 1,
+            device_minor: 2,
+            inode: 3,
+            mount_id: None,
+            birth: None,
+        }
+    }
+    #[test]
+    fn frozen_single_source_uses_raw_leaf_and_actual_parent()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let uri = Uri::from_absolute_bytes(b"/root/nested/raw-\xff\n")?;
+        let source = crate::copy_sources::Source { uri: uri.clone(), expected: Some(identity()) };
+        let encoded = crate::copy_sources::encode(&[source.clone()])?;
+        let (decoded, expected, parent, name) = tree_rename_source(&encoded).ok_or("source")?;
+        assert_eq!(decoded, uri);
+        assert_eq!(expected, identity());
+        assert_eq!(parent.local_bytes(), b"/root/nested");
+        assert_eq!(name.as_bytes(), b"raw-\xff\n");
+        assert!(name.needs_escaped_edit());
+        assert_eq!(EntryName::from_escaped_text(name.edit_text().as_ref())?, name);
+        assert!(
+            tree_rename_source(&crate::copy_sources::encode(&[source.clone(), source.clone()])?)
+                .is_none()
+        );
+        assert!(
+            tree_rename_source(&crate::copy_sources::encode(&[crate::copy_sources::Source {
+                expected: None,
+                ..source
+            }])?)
+            .is_none()
+        );
+        Ok(())
+    }
+    #[test]
+    fn tree_scope_is_separate_from_destination_parent() -> Result<(), Box<dyn std::error::Error>> {
+        let root = Uri::parse("file:///root")?;
+        let parent = Uri::parse("file:///root/nested")?;
+        let source = Uri::parse("file:///root/nested/old")?;
+        let mut target = RenameTarget {
+            id: EntryId(1),
+            identity: Some(identity()),
+            tree_scope: Some((root.clone(), 8)),
+            parent: parent.clone(),
+            source,
+            name: EntryName::new(b"old".to_vec())?,
+        };
+        assert!(rename_scope_matches(&target, Some(&root), 8));
+        assert!(!rename_scope_matches(&target, Some(&parent), 8));
+        assert!(!rename_scope_matches(&target, Some(&root), 9));
+        target.tree_scope = None;
+        assert!(rename_scope_matches(&target, Some(&parent), 9));
+        Ok(())
+    }
+    #[test]
+    fn expansion_remap_has_component_boundaries_and_raw_bytes()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let from = Uri::from_absolute_bytes(b"/root/old-\xff")?;
+        let to = Uri::from_absolute_bytes(b"/root/new-\n")?;
+        let child = Uri::from_absolute_bytes(b"/root/old-\xff/child")?;
+        assert_eq!(
+            remap_tree_uri(&child, &from, &to).ok_or("mapped")?.local_bytes(),
+            b"/root/new-\n/child"
+        );
+        let sibling = Uri::from_absolute_bytes(b"/root/old-\xff-other")?;
+        assert_eq!(remap_tree_uri(&sibling, &from, &to), Some(sibling));
+        Ok(())
     }
 }
