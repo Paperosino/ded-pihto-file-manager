@@ -65,10 +65,6 @@ MenuItem {
     background: Rectangle {
         color: control.checked ? Theme.tertiaryContainer : "transparent"
         radius: control.down ? Theme.radiusSmall : control.checked ? Theme.radiusMedium : Theme.radiusXS
-        // Focus is independent of the filled current-choice surface. The 2-unit
-        // outline is the shared HICS control focus exception to the spacing scale.
-        border.width: control.enabled && control.activeFocus ? 2 : 0
-        border.color: Theme.primary
         Rectangle {
             anchors.fill: parent
             radius: parent.radius
@@ -78,6 +74,17 @@ MenuItem {
                 enabled: Motion.effectsEnabled
                 NumberAnimation { duration: Motion.hoverDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.hoverCurve }
             }
+        }
+        // An inset ring has the same surface on both sides of its stroke; the
+        // selected foreground keeps its contrast against the tertiary fill.
+        Rectangle {
+            anchors.fill: parent
+            anchors.margins: Theme.spaceXS
+            radius: Math.max(0, parent.radius - Theme.spaceXS)
+            color: "transparent"
+            visible: control.enabled && control.activeFocus
+            border.width: 2 // Shared HICS control focus stroke.
+            border.color: control.checked ? Theme.onTertiaryContainer : Theme.primary
         }
         Behavior on radius {
             enabled: Motion.effectsEnabled
