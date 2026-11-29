@@ -2639,3 +2639,41 @@ git worktree с последующей интеграцией.
 «Текстовый докум…» эллипсится корректно, «Plain text document» влезает целиком.
 
 658 тестов, 0 падений, строгий Clippy, все гейты PASS. Реестр: **43 met**.
+
+## Shift+Delete и предупреждение анкора (29.11.2026)
+
+### REQ-OPS-062 → met: причина найдена
+
+`event.matches(StandardKey.Cut)` на этой платформе совпадает с **Shift+Delete**,
+поэтому ветка вырезания съедала жест постоянного удаления до `case Qt.Key_Delete`.
+Диалог не открывался, и Delete молча не делал ничего.
+
+Доказательство бисекцией (агент wave2-c):
+```
+key 16777223 mods 0        -> cut? false -> доходит до case Delete -> PASS
+key 16777223 mods 33554432 -> cut? true  -> return, case Delete НЕ достигнут
+```
+
+Фикс: `Key_Delete` минует проверку Cut; Ctrl+X не изменился.
+`HICS_FM_SMOKE_TRASH`: **1 PASS → 4 PASS**.
+
+Мои прошлые гипотезы (`Keys.onShortcutOverride`, `Keys.priority`, самописная
+маршрутизация в `FileView.qml`) оказались неверны и откачены: я искал, кто съедает
+событие в Qt, тогда как его съедал **собственный** `StandardKey.Cut` в продукте.
+
+### Предупреждение анкора блокировало все пробы
+
+`ListHeader.qml` ставил `anchors` на ребёнка `RowLayout` и анкорился на сиблинга
+ячейки. Предупреждение `Detected anchors on an item that is managed by a layout`
+уходило в warnings-гейт, и **ни одна** GUI-проба не давала PASS.
+
+Фикс (агент wave3-d): handle вынесен сиблингом layout-контейнера, позиция считается
+через `mapToItem`; `headerTypeSlot` возвращён внутрь `RowLayout`.
+
+Проверено: `VIEWS` 2 PASS (было 0), `TRASH` 4, `COLUMNW` 2, `GALLERY` 2, `TREE` 2,
+`FILE_CLIPBOARD` 2, `KEYS` 2, `MOVE` 2.
+
+### Открыто
+
+`CUT_VISUALS` таймаутит, и **не** из-за правки Cut: проверено на отдельном worktree
+с коммита до фикса — там тоже таймаут. Дефект существовал раньше.
