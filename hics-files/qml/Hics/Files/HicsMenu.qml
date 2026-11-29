@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import Hics.Blobs
+import Hics.Native 1.0
 
 // HICS-styled menu for the file manager.
 //
@@ -13,7 +14,7 @@ import Hics.Blobs
 // the anchor), closing uses M03 effects only. Under reduced motion the duration is 0
 // and the menu appears at its final geometry (VIS-171/174/181): the semantic state and
 // focus never wait for the animation.
-Menu {
+MenuControl {
     id: control
 
     // Replacing a style background removes its implicit size. Measure menu items
@@ -26,6 +27,20 @@ Menu {
         }
         const overlay = Overlay.overlay
         return Math.min(widest, overlay ? Math.max(0, overlay.width - Theme.spaceL) : widest)
+    }
+    implicitHeight: implicitContentHeight + topPadding + bottomPadding
+    margins: 0
+    overlap: 1
+    delegate: MenuItem {}
+    // MenuControl retains native Menu semantics; supply the style's ordinary
+    // scrolling viewport explicitly because its base is the Menu template.
+    contentItem: ListView {
+        implicitHeight: contentHeight
+        model: control.contentModel
+        currentIndex: control.currentIndex
+        clip: true
+        interactive: contentHeight + control.topPadding + control.bottomPadding > control.height
+        ScrollIndicator.vertical: ScrollIndicator {}
     }
     padding: Theme.spaceM
     font.family: Theme.fontFamily

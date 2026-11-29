@@ -114,8 +114,40 @@ fn compile_preview_helper(mut compiler: Command) -> Result<(), Box<dyn std::erro
     Ok(())
 }
 
+/// MenuControl uses Qt Quick Templates classes, whose private headers must match
+/// the installed SDK. Pass the same include roots to C++ and moc.
+fn menu_private_includes() -> Result<Vec<std::path::PathBuf>, Box<dyn std::error::Error>> {
+    let mut includes = Vec::new();
+    for module in ["Core", "Gui", "Qml", "QmlModels", "Quick", "QuickTemplates2"] {
+        let package = format!("Qt6{module}");
+        let qt = pkg_config::Config::new()
+            .cargo_metadata(false)
+            .atleast_version("6.9")
+            .probe(&package)?;
+        let name = format!("Qt{module}");
+        let root = std::path::PathBuf::from(pkg_config::get_variable(&package, "includedir")?)
+            .join(&name)
+            .join(&qt.version);
+        let private_root = root.join(&name);
+        if !private_root.join("private").is_dir() {
+            return Err(format!(
+                "MenuControl requires matching {package} {} private development headers at {}",
+                qt.version,
+                private_root.display()
+            )
+            .into());
+        }
+        includes.push(root);
+        includes.push(private_root);
+    }
+    Ok(includes)
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     track_blob_sources();
+    let menu_includes = menu_private_includes()?;
+    println!("cargo:rerun-if-changed=cpp/menu_control.h");
+    println!("cargo:rerun-if-changed=cpp/menu_control.cpp");
     // Track the whole C++ directory rather than a hand-kept list. The list used to name
     // individual smoke_*.inc files and missed `application.cpp` itself, so editing the main
     // C++ source did not trigger a rebuild: cargo reported "Finished" and the previous
@@ -156,6 +188,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut preview_build = Ok(());
     let builder = cxx_qt_build::CxxQtBuilder::library(cxx_qt_build::Interface::default())
         .qt_module("Quick")
+        .qt_module("QuickTemplates2")
         .qt_module("Concurrent")
         .qt_module("DBus")
         .file("src/clipboard.rs")
@@ -180,6 +213,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .qrc("ui.qrc")
         .qobject_header("cpp/folder_model_shim.h")
         .qobject_header("cpp/application.h")
+        .qobject_header(cxx_qt_build::QObjectHeaderOpts::from("cpp/menu_control.h").moc_arguments(
+            cxx_qt_build::MocArguments::default().include_paths(menu_includes.clone()),
+        ))
         .qobject_header("cpp/palette.h")
         .qobject_header("cpp/portal_client.h")
         .qobject_header("cpp/clipboard_reader.h")
@@ -190,6 +226,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .qobject_header("cpp/blob_raster.h")
         .qobject_header("cpp/format.h")
         .cc_builder(|cc| {
+            for path in &menu_includes {
+                cc.include(path);
+            }
             for path in &wayland.include_paths {
                 cc.include(path);
             }
@@ -198,6 +237,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .include("cpp")
                 .file("cpp/folder_model_shim.cpp")
                 .file("cpp/application.cpp")
+                .file("cpp/menu_control.cpp")
                 .file("cpp/palette.cpp")
                 .file("cpp/portal_client.cpp")
                 .file("cpp/clipboard_reader.cpp")
