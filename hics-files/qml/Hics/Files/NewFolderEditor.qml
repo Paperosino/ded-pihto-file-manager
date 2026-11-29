@@ -69,41 +69,42 @@ Rectangle {
     property var submittedSelection: null
     function discardSubmittedSelection() {
         submittedSelection = null
-        if (errorFocus) { errorFocus.stop(); errorFocus.submission = null }
+        if (errorFocus) errorFocus.stop()
     }
     onDirectoryModelChanged: discardSubmittedSelection()
     onTargetUriChanged: discardSubmittedSelection()
     onRenameModeChanged: discardSubmittedSelection()
     onVisibleChanged: if (!visible) discardSubmittedSelection()
     function focusExisting() { nameField.forceActiveFocus() }
-    function focusAfterError() { errorFocus.submission = submittedSelection; errorFocus.restart() }
+    function restoreRenameSelection() {
+        const saved = submittedSelection
+        if (!renameMode || !visible || directoryModel.creatingDirectory
+                || !directoryModel.creationError.length || nameField.readOnly
+                || nameField.inputMethodComposing || !saved || saved !== submittedSelection
+                || saved.owner !== directoryModel || saved.target !== targetUri
+                || saved.text !== nameField.text) return
+        let focusOwner = editor.Window.window ? editor.Window.window.activeFocusItem : null
+        while (focusOwner && focusOwner !== editor) focusOwner = focusOwner.parent
+        if (focusOwner !== editor) return
+        nameField.forceActiveFocus()
+        // Qt 6.12 emits readOnlyChanged after its cursor reset. Restore here,
+        // before the first error frame, including the selection's active edge.
+        if (saved.start === saved.end) nameField.cursorPosition = saved.cursor
+        else if (saved.cursor === saved.start) nameField.select(saved.end, saved.start)
+        else nameField.select(saved.start, saved.end)
+        discardSubmittedSelection()
+    }
+    function focusAfterError() {
+        if (renameMode) restoreRenameSelection()
+        else errorFocus.restart()
+    }
     Timer {
         id: errorFocus
         interval: 0
-        property var submission: null
         onTriggered: {
-            if (!editor.visible || editor.directoryModel.creatingDirectory
-                    || !editor.directoryModel.creationError.length || nameField.readOnly
-                    || nameField.inputMethodComposing) return
-            const saved = submission
-            if (editor.renameMode && (!saved || saved !== editor.submittedSelection
-                    || saved.owner !== editor.directoryModel || saved.target !== editor.targetUri
-                    || saved.text !== nameField.text)) return
-            if (editor.renameMode) {
-                let focusOwner = editor.Window.window ? editor.Window.window.activeFocusItem : null
-                while (focusOwner && focusOwner !== editor) focusOwner = focusOwner.parent
-                if (focusOwner !== editor) return
-            }
+            if (editor.renameMode || !editor.visible || editor.directoryModel.creatingDirectory
+                    || !editor.directoryModel.creationError.length || nameField.inputMethodComposing) return
             nameField.forceActiveFocus()
-            if (editor.renameMode) {
-                // Qt 6.12 setReadOnly moves the cursor to end on both transitions.
-                // select() accepts reverse endpoints, preserving the active edge.
-                if (saved.start === saved.end) nameField.cursorPosition = saved.cursor
-                else if (saved.cursor === saved.start) nameField.select(saved.end, saved.start)
-                else nameField.select(saved.start, saved.end)
-            }
-            editor.submittedSelection = null
-            submission = null
         }
     }
     function focusName() {
@@ -148,6 +149,7 @@ Rectangle {
                 Layout.minimumWidth: editor.renameMode ? 0 : 100
                 enabled: editor.renameMode || !editor.directoryModel.creatingDirectory
                 readOnly: editor.renameMode && editor.directoryModel.creatingDirectory
+                onReadOnlyChanged: if (!readOnly) editor.restoreRenameSelection()
                 selectByMouse: true
                 onTextEdited: editor.discardSubmittedSelection()
                 color: Theme.mOnSurface
