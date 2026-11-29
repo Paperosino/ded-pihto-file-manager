@@ -82,6 +82,13 @@ class CatalogGateTests(unittest.TestCase):
         self.assertTrue(any("unfinished" in p for p in self.check(
             '<message><source>Open</source><translation type="unfinished">Open</translation></message>')))
 
+    def test_nul_byte_nodes_and_corrupt_markup_are_rejected(self):
+        for value in ('<byte value="x0"/>HH', '&lt;byte value="x0"/&gt;HH'):
+            with self.subTest(value=value):
+                self.assertTrue(any('NUL' in p for p in self.check(message('Byte name: ' + value))))
+                self.assertTrue(any('NUL' in p for p in self.check(message(translation=value))))
+        self.assertEqual([], self.check(message(r'Byte name: \xHH', r'Byte name: \xHH')))
+
 
 if __name__ == "__main__":
     unittest.main()

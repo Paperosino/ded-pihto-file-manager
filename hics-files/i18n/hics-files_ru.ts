@@ -640,7 +640,7 @@
         </message>
         <message>
             <source>Rename</source>
-            <translation>Переименование</translation>
+            <translation>Переименовать</translation>
         </message>
         <message>
             <source>Move to…</source>
@@ -1159,12 +1159,6 @@
             <translation>Выбранную запись не удалось удалить окончательно.</translation>
         </message>
         <message>
-            <source>Byte name: <byte value="x0" />HH — one byte, 
- — newline, \ — backslash. Escape sequences keep the original bytes.</source>
-            <translation>Byte name: HH — one byte, 
- — newline, \ — backslash. Escape sequences keep the original bytes.</translation>
-        </message>
-        <message>
             <source>Quick view: %1</source>
             <translation>Быстрый просмотр: %1</translation>
         </message>
@@ -1358,8 +1352,8 @@
             <translation>Отменить создание папки</translation>
         </message>
         <message>
-            <source>Byte name: &lt;byte value="x0"/&gt;HH — one byte, \n — newline, \\ — backslash. Escape sequences keep the original bytes.</source>
-            <translation>Байтовое имя: HH — один байт, \n — перевод строки, \\ — обратная косая черта. Escape-последовательности сохраняют исходные байты.</translation>
+            <source>Byte name: \xHH — one byte, \n — newline, \\ — backslash. Escape sequences keep the original bytes.</source>
+            <translation>Байтовое имя: \xHH — один байт, \n — перевод строки, \\ — обратная косая черта. Экранирование сохраняет исходные байты.</translation>
         </message>
         <message>
             <source>Renaming…</source>

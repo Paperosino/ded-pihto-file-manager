@@ -70,8 +70,15 @@ def check_catalog(path: Path, language: str, problems: list[str]) -> int:
             problems.append(f"{path}: message without source or translation")
             continue
         checked += 1
-        # ElementTree stops at a child element (`<byte value="x0"/>`), so the text of
-        # the whole element, tag markup included, is what lupdate actually wrote.
+        # itertext omits Qt byte nodes; reject corrupted NUL keys before flattening.
+        # Literal escaped markup was also left by an earlier broken hint migration.
+        for element in (source_el, translation_el):
+            nul_node = any(re.fullmatch(r"x0+|0+", byte.get("value", ""), re.I)
+                           for byte in element.iter("byte"))
+            nul_markup = re.search(r'''<byte\b[^>]*\bvalue\s*=\s*["'](?:x0+|0+)["']''',
+                                   "".join(element.itertext()), re.I)
+            if nul_node or nul_markup:
+                problems.append(f"{path}: corrupt NUL byte in catalog source/translation")
         source = "".join(source_el.itertext()) or ""
         translation = "".join(translation_el.itertext()) or ""
 

@@ -173,7 +173,8 @@ impl qobject::FolderModel {
         let mime_rows = Arc::clone(&self.rust().mime_rows);
         runtime.spawn(async move {
             let result = async {
-                let incoming = collect(&uri, context.child(), sort, true, Arc::clone(&mime_rows)).await?;
+                let incoming =
+                    collect(&uri, context.child(), sort, true, Arc::clone(&mime_rows)).await?;
                 tokio::task::spawn_blocking(move || {
                     context.check()?;
                     let (entries, entry_serial) = reconcile(&old, incoming, entry_serial)?;
@@ -207,13 +208,24 @@ impl qobject::FolderModel {
                             })
                         })
                         .collect::<Result<Vec<_>, VfsError>>()?;
-                    let old_by_id:BTreeMap<_,_>=old.iter().map(|entry|(entry.id,entry)).collect();
+                    let old_by_id: BTreeMap<_, _> =
+                        old.iter().map(|entry| (entry.id, entry)).collect();
                     // Every surviving payload is rebuilt from worker observations. MIME can
                     // change even if name/size/mtime were deliberately restored; the
                     // native shim suppresses dataChanged for identical UiRow fields.
-                    let updates=visible.iter().enumerate().filter(|(_,i)|old_by_id.contains_key(&entries[**i].id)).map(|(row,&i)| {
-                        Ok(qobject::RowInsertion{row:i32::try_from(row).map_err(|error|VfsError::InvalidInput(error.to_string()))?,entry:make_row(&uri,&entries[i], &mime_rows).map_err(|error|VfsError::InvalidInput(error.to_string()))?})
-                    }).collect::<Result<Vec<_>,VfsError>>()?;
+                    let updates = visible
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, i)| old_by_id.contains_key(&entries[**i].id))
+                        .map(|(row, &i)| {
+                            Ok(qobject::RowInsertion {
+                                row: i32::try_from(row)
+                                    .map_err(|error| VfsError::InvalidInput(error.to_string()))?,
+                                entry: make_row(&uri, &entries[i], &mime_rows)
+                                    .map_err(|error| VfsError::InvalidInput(error.to_string()))?,
+                            })
+                        })
+                        .collect::<Result<Vec<_>, VfsError>>()?;
                     let by_id = visible
                         .iter()
                         .enumerate()
@@ -261,9 +273,20 @@ impl qobject::FolderModel {
                         if token.is_cancelled() || model.rust().generation != generation {
                             return;
                         }
-                        if model.rust().rename_target.as_ref().is_some_and(|target| target.tree_scope.is_none() && (!present.contains(&target.id) || by_id.get(&target.id).and_then(|row|usize::try_from(*row).ok()).and_then(|row|visible.get(row)).and_then(|index|entries.get(*index)).is_none_or(|entry|entry.name!=target.name))) {
-                            model.as_mut().rust_mut().rename_target=None;
-                            model.as_mut().set_creation_error(message(codes::RENAME_DRAFT_STALE, &[]));
+                        if model.rust().rename_target.as_ref().is_some_and(|target| {
+                            target.tree_scope.is_none()
+                                && (!present.contains(&target.id)
+                                    || by_id
+                                        .get(&target.id)
+                                        .and_then(|row| usize::try_from(*row).ok())
+                                        .and_then(|row| visible.get(row))
+                                        .and_then(|index| entries.get(*index))
+                                        .is_none_or(|entry| entry.name != target.name))
+                        }) {
+                            model.as_mut().rust_mut().rename_target = None;
+                            model
+                                .as_mut()
+                                .set_creation_error(message(codes::RENAME_DRAFT_STALE, &[]));
                         }
                         model.as_mut().rust_mut().projecting = true;
                         let applied = model.as_mut().patch_rows(&removed, &inserted)
@@ -284,14 +307,34 @@ impl qobject::FolderModel {
                         // for a unique strong physical identity. Carry its frozen URI receipt,
                         // never adopt a replacement merely because its name/row matches.
                         if let Some(parent) = model.rust().uri.as_ref() {
-                            let old: BTreeMap<_, _> = model.rust().entries.iter().map(|entry| (entry.id, entry)).collect();
-                            let mut selection = model.rust().selection_context.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+                            let old: BTreeMap<_, _> = model
+                                .rust()
+                                .entries
+                                .iter()
+                                .map(|entry| (entry.id, entry))
+                                .collect();
+                            let mut selection = model
+                                .rust()
+                                .selection_context
+                                .lock()
+                                .unwrap_or_else(std::sync::PoisonError::into_inner);
                             for entry in entries.iter() {
                                 let Some(previous) = old.get(&entry.id) else { continue };
-                                if previous.name == entry.name { continue; }
-                                if let Some(identity) = strong_identity(previous).filter(|identity| Some(*identity) == strong_identity(entry)) {
-                                    if let (Ok(from), Ok(to)) = (child_uri(parent, &previous.name), child_uri(parent, &entry.name)) {
-                                        selection.rename_receipt(from.as_str(), to.as_str(), &identity);
+                                if previous.name == entry.name {
+                                    continue;
+                                }
+                                if let Some(identity) = strong_identity(previous)
+                                    .filter(|identity| Some(*identity) == strong_identity(entry))
+                                {
+                                    if let (Ok(from), Ok(to)) = (
+                                        child_uri(parent, &previous.name),
+                                        child_uri(parent, &entry.name),
+                                    ) {
+                                        selection.rename_receipt(
+                                            from.as_str(),
+                                            to.as_str(),
+                                            &identity,
+                                        );
                                     }
                                 }
                             }
@@ -303,11 +346,16 @@ impl qobject::FolderModel {
                         model.as_mut().rust_mut().entry_serial = entry_serial;
                         // Projection absence is not removal (hidden/filter retention).
                         model.as_mut().observe_selection_parent();
-                        let updated=model.as_mut().update_rows(&updates);
+                        let updated = model.as_mut().update_rows(&updates);
                         model.as_mut().rust_mut().projecting = false;
                         if !updated {
-                            if let Some(uri)=model.rust().uri.clone() {model.as_mut().start_listing(uri);}
-                            model.as_mut().set_error(QString::from("Ошибка обновления строк. Каталог перечитывается."));return;
+                            if let Some(uri) = model.rust().uri.clone() {
+                                model.as_mut().start_listing(uri);
+                            }
+                            model.as_mut().set_error(QString::from(
+                                "Ошибка обновления строк. Каталог перечитывается.",
+                            ));
+                            return;
                         }
                         model.rust().type_ahead_cancellation.cancel();
                         model.as_mut().rust_mut().type_ahead_pending = None;
@@ -316,8 +364,10 @@ impl qobject::FolderModel {
                                 "Список обновлён; F3 повторит поиск.",
                             ));
                         }
-                        if model.rust().type_ahead_identity.is_some_and(|id| !present.contains(&id) || updates.iter().any(|update|update.entry.id==id.0))
-                        {
+                        if model.rust().type_ahead_identity.is_some_and(|id| {
+                            !present.contains(&id)
+                                || updates.iter().any(|update| update.entry.id == id.0)
+                        }) {
                             model.as_mut().rust_mut().type_ahead_identity = None;
                             model.as_mut().set_type_ahead_match(QString::default());
                             model.as_mut().set_type_ahead_error(QString::from(
@@ -331,8 +381,11 @@ impl qobject::FolderModel {
                         }
                         model.as_mut().set_error(QString::default());
                         model.as_mut().refresh_applied();
-                        if let Some((parent, name, _)) =
-                            model.as_mut().rust_mut().pending_created.take_if(|(_, _, after)| generation > *after)
+                        if let Some((parent, name, _)) = model
+                            .as_mut()
+                            .rust_mut()
+                            .pending_created
+                            .take_if(|(_, _, after)| generation > *after)
                         {
                             if model.rust().uri.as_ref() == Some(&parent) {
                                 let row = model
@@ -354,9 +407,14 @@ impl qobject::FolderModel {
                         "Не удалось обновить каталог; показан предыдущий снимок: {error}"
                     ))),
                 }
-                if token.is_cancelled() || model.rust().generation!=generation {return;}
-                let pending=model.as_mut().rust_mut().pending_navigation.take();
-                if let Some((uri, projection))=pending {model.resume_listing(uri, projection);return;}
+                if token.is_cancelled() || model.rust().generation != generation {
+                    return;
+                }
+                let pending = model.as_mut().rust_mut().pending_navigation.take();
+                if let Some((uri, projection)) = pending {
+                    model.resume_listing(uri, projection);
+                    return;
+                }
                 model.as_mut().set_refreshing(false);
                 // Destination pickers need the same coalesced drain without a FileView host.
                 model.flush_refresh();

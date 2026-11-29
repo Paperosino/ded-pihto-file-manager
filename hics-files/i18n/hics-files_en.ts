@@ -1153,12 +1153,6 @@
             <translation>The selected entry could not be deleted permanently.</translation>
         </message>
         <message>
-            <source>Byte name: <byte value="x0" />HH — one byte, 
- — newline, \ — backslash. Escape sequences keep the original bytes.</source>
-            <translation>Byte name: HH — one byte, 
- — newline, \ — backslash. Escape sequences keep the original bytes.</translation>
-        </message>
-        <message>
             <source>Quick view: %1</source>
             <translation>Quick view: %1</translation>
         </message>
@@ -1352,8 +1346,8 @@
             <translation>Discard folder creation</translation>
         </message>
         <message>
-            <source>Byte name: &lt;byte value="x0"/&gt;HH — one byte, \n — newline, \\ — backslash. Escape sequences keep the original bytes.</source>
-            <translation>Byte name: &lt;byte value="x0"/&gt;HH — one byte, \n — newline, \\ — backslash. Escape sequences keep the original bytes.</translation>
+            <source>Byte name: \xHH — one byte, \n — newline, \\ — backslash. Escape sequences keep the original bytes.</source>
+            <translation>Byte name: \xHH — one byte, \n — newline, \\ — backslash. Escape sequences keep the original bytes.</translation>
         </message>
         <message>
             <source>Renaming…</source>

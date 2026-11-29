@@ -885,10 +885,10 @@ impl qobject::FolderModel {
             .map(|target| target.parent.clone())
             .unwrap_or_else(|| scope.clone());
         if name.as_bytes().len() > 255 {
-            self.set_creation_error(message(codes::ENTRY_NAME_TOO_LONG, &[
-                &name.as_bytes().len().to_string(),
-                &name.display().chars().count().to_string(),
-            ]));
+            self.set_creation_error(message(
+                codes::ENTRY_NAME_TOO_LONG,
+                &[&name.as_bytes().len().to_string(), &name.display().chars().count().to_string()],
+            ));
             return;
         }
         let target = match child_uri(&parent, &name) {
@@ -920,39 +920,51 @@ impl qobject::FolderModel {
                 if model.rust().creation_serial != serial {
                     return;
                 }
-                let error = match &result {
-                    Ok(_) => QString::default(),
-                    Err(hics_fm_ops::OperationError::Backend(VfsError::Io { source, .. }))
-                        if source.kind() == std::io::ErrorKind::AlreadyExists =>
-                    {
-                        message(codes::DESTINATION_EXISTS, &[name.display_one_line().as_ref()])
-                    },
-                    Err(hics_fm_ops::OperationError::Backend(VfsError::PermissionDenied { .. })) => {
-                        message(if renaming { codes::RENAME_PERMISSION } else { codes::CREATE_DIRECTORY_PERMISSION }, &[])
-                    },
-                    Err(hics_fm_ops::OperationError::Backend(VfsError::SourceChanged { .. })) if renaming => {
-                        message(codes::RENAME_SOURCE_CHANGED, &[])
-                    },
-                    Err(hics_fm_ops::OperationError::Backend(VfsError::NotFound { .. })) if renaming => {
-                        message(codes::RENAME_SOURCE_MISSING, &[])
-                    },
-                    Err(hics_fm_ops::OperationError::Uncertain { op, detail }) => {
-                        message(codes::NAMESPACE_UNCERTAIN, &[&op.to_string(), detail])
-                    },
-                    Err(hics_fm_ops::OperationError::Worker(error)) => {
-                        message(codes::NAMESPACE_WORKER_FAILED, &[error])
-                    },
-                    Err(hics_fm_ops::OperationError::RecoveryRequired) => {
-                        message(codes::NAMESPACE_RECOVERY_REQUIRED, &[])
-                    },
-                    Err(hics_fm_ops::OperationError::Journal(error)) => {
-                        message(codes::NAMESPACE_JOURNAL_FAILED, &[&error.to_string()])
-                    },
-                    Err(error) => message(
-                        if renaming { codes::RENAME_FAILED } else { codes::CREATE_DIRECTORY_FAILED },
-                        &[&error.to_string()],
-                    ),
-                };
+                let error =
+                    match &result {
+                        Ok(_) => QString::default(),
+                        Err(hics_fm_ops::OperationError::Backend(VfsError::Io {
+                            source, ..
+                        })) if source.kind() == std::io::ErrorKind::AlreadyExists => {
+                            message(codes::DESTINATION_EXISTS, &[name.display_one_line().as_ref()])
+                        },
+                        Err(hics_fm_ops::OperationError::Backend(VfsError::PermissionDenied {
+                            ..
+                        })) => message(
+                            if renaming {
+                                codes::RENAME_PERMISSION
+                            } else {
+                                codes::CREATE_DIRECTORY_PERMISSION
+                            },
+                            &[],
+                        ),
+                        Err(hics_fm_ops::OperationError::Backend(VfsError::SourceChanged {
+                            ..
+                        })) if renaming => message(codes::RENAME_SOURCE_CHANGED, &[]),
+                        Err(hics_fm_ops::OperationError::Backend(VfsError::NotFound {
+                            ..
+                        })) if renaming => message(codes::RENAME_SOURCE_MISSING, &[]),
+                        Err(hics_fm_ops::OperationError::Uncertain { op, detail }) => {
+                            message(codes::NAMESPACE_UNCERTAIN, &[&op.to_string(), detail])
+                        },
+                        Err(hics_fm_ops::OperationError::Worker(error)) => {
+                            message(codes::NAMESPACE_WORKER_FAILED, &[error])
+                        },
+                        Err(hics_fm_ops::OperationError::RecoveryRequired) => {
+                            message(codes::NAMESPACE_RECOVERY_REQUIRED, &[])
+                        },
+                        Err(hics_fm_ops::OperationError::Journal(error)) => {
+                            message(codes::NAMESPACE_JOURNAL_FAILED, &[&error.to_string()])
+                        },
+                        Err(error) => message(
+                            if renaming {
+                                codes::RENAME_FAILED
+                            } else {
+                                codes::CREATE_DIRECTORY_FAILED
+                            },
+                            &[&error.to_string()],
+                        ),
+                    };
                 model.as_mut().set_creation_error(error);
                 model.as_mut().set_creating_directory(false);
                 if model.rust().creation_serial != serial {
@@ -967,22 +979,35 @@ impl qobject::FolderModel {
                     {
                         return;
                     }
-                    if let Some(frozen) = rename_target.as_ref().filter(|target| target.tree_scope.is_some()) {
+                    if let Some(frozen) =
+                        rename_target.as_ref().filter(|target| target.tree_scope.is_some())
+                    {
                         if let Ok(destination) = child_uri(&parent, &name) {
                             // A listing refresh is not a new rename authority. Migrate only
                             // this frozen receipt; rename_receipt refuses a replacement.
                             // Hidden retained descendant receipts are not migrated.
                             if let Some(identity) = frozen.identity {
-                                model.rust().selection_context.lock()
+                                model
+                                    .rust()
+                                    .selection_context
+                                    .lock()
                                     .unwrap_or_else(std::sync::PoisonError::into_inner)
-                                    .rename_receipt(frozen.source.as_str(), destination.as_str(), &identity);
+                                    .rename_receipt(
+                                        frozen.source.as_str(),
+                                        destination.as_str(),
+                                        &identity,
+                                    );
                             }
                             // Rename the current expansion paths, not an old captured
                             // projection. A branch collapsed meanwhile stays collapsed.
                             {
                                 let mut tree = tree_state(model.rust());
-                                let expanded = tree.expanded_uris().into_iter()
-                                    .filter_map(|uri| remap_tree_uri(&uri, &frozen.source, &destination))
+                                let expanded = tree
+                                    .expanded_uris()
+                                    .into_iter()
+                                    .filter_map(|uri| {
+                                        remap_tree_uri(&uri, &frozen.source, &destination)
+                                    })
                                     .collect::<Vec<_>>();
                                 tree.restore_expanded(&expanded);
                             }
@@ -1285,7 +1310,7 @@ impl qobject::FolderModel {
             self.as_mut().set_trash_error(message(codes::DIRECTORY_BUSY, &[]));
             return;
         }
-        let sources = tree_trash_sources(&sources_json.to_string()).and_then(|sources| {
+        let sources = strict_tree_sources(&sources_json.to_string()).and_then(|sources| {
             sources
                 .into_iter()
                 .map(|source| {
@@ -3752,9 +3777,9 @@ fn destructive_sources(text: &str) -> Result<Vec<crate::copy_sources::Source>, S
     Ok(sources)
 }
 
-/// Tree Trash refuses repeated records rather than inheriting the clipboard
-/// decoder's deduplication policy. Other destructive APIs retain their existing policy.
-fn tree_trash_sources(text: &str) -> Result<Vec<crate::copy_sources::Source>, String> {
+/// Tree destructive snapshots refuse repeated records rather than inheriting the
+/// clipboard decoder's deduplication policy. Other APIs retain their existing policy.
+fn strict_tree_sources(text: &str) -> Result<Vec<crate::copy_sources::Source>, String> {
     let sources = destructive_sources(text)?;
     let records: Vec<serde_json::Value> =
         serde_json::from_str(text).map_err(|error| error.to_string())?;
@@ -3800,7 +3825,7 @@ mod destructive_sources_tests {
             }),
         };
         let duplicate = crate::copy_sources::encode(&[source.clone(), source.clone()])?;
-        assert!(tree_trash_sources(&duplicate).is_err());
+        assert!(strict_tree_sources(&duplicate).is_err());
         // The shared decoder's established clipboard/flat behavior is unchanged.
         assert_eq!(destructive_sources(&duplicate)?, vec![source.clone()]);
         let mut conflict = source.clone();
@@ -3809,10 +3834,11 @@ mod destructive_sources_tests {
             identity
         });
         assert!(
-            tree_trash_sources(&crate::copy_sources::encode(&[source.clone(), conflict])?).is_err()
+            strict_tree_sources(&crate::copy_sources::encode(&[source.clone(), conflict])?)
+                .is_err()
         );
         assert_eq!(
-            tree_trash_sources(&crate::copy_sources::encode(&[source.clone()])?)?,
+            strict_tree_sources(&crate::copy_sources::encode(&[source.clone()])?)?,
             vec![source]
         );
         Ok(())
@@ -4637,7 +4663,7 @@ mod tree_delete_selection_tests {
 
 // A Tree rename carries one frozen identity and splits raw bytes, never display text.
 fn tree_rename_source(snapshot: &str) -> Option<(Uri, hics_fm_vfs::LocalIdentity, Uri, EntryName)> {
-    let mut sources = crate::copy_sources::decode(snapshot).ok()?;
+    let mut sources = strict_tree_sources(snapshot).ok()?;
     if sources.len() != 1 {
         return None;
     }

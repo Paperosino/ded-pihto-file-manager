@@ -153,6 +153,27 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_RENAME") == 1) {
         if (!field || !field->hasActiveFocus() || !view->property("newFolderEditing").toBool() || !readyFrame()) return;
         if (!view->property("renamingEntry").toBool()) { fail("editor is not rename editor"); return; }
         if (mode == "bytes" && !model->property("renameEscaped").toBool()) { fail("byte-name editor missing"); return; }
+        if (mode == "bytes") {
+            auto* hint = root->findChild<QQuickItem*>("byteRenameHint");
+            const auto text = hint ? hint->property("text").toString() : QString();
+            const auto prefix = qEnvironmentVariable("LANGUAGE").startsWith("ru")
+                ? QStringLiteral("Байтовое имя:") : QStringLiteral("Byte name:");
+            if (!hint || !hint->isVisible() || !text.startsWith(prefix)
+                || !text.contains(QStringLiteral("\\xHH")) || !text.contains(QStringLiteral("\\n"))
+                || !text.contains(QStringLiteral("\\\\ —")) || text.contains(QStringLiteral("\\\\xHH"))
+                || text.contains(QStringLiteral("\\\\n")) || text.contains(QChar(u'\0'))) {
+                qWarning() << "byte hint translation/escape contract" << text;
+                fail("byte hint is untranslated, corrupt or overescaped"); return;
+            }
+        }
+        const bool directoryName = mode == "directory" || mode == "directory-refresh";
+        const QString originalText = mode == "bytes" ? QStringLiteral("bad-\\xFF.txt") : QStringLiteral("a.txt");
+        const QString selectedText = directoryName ? originalText
+            : mode == "bytes" ? QStringLiteral("bad-\\xFF") : QStringLiteral("a");
+        if (field->property("text").toString() != originalText
+            || field->property("selectedText").toString() != selectedText) {
+            fail("initial basename/directory/escaped-name selection mismatch"); return;
+        }
         capture(".editor.png", 7); return;
     }
     if (stage == 7) {
