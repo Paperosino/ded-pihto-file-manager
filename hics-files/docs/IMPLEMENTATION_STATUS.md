@@ -2,7 +2,7 @@
 
 Цель: полная реализация всего входного ТЗ на Rust + QML и соответствие оформлению/анимациям HICS. Цель не заменяется готовностью одного среза. Дата начала: 27.11.2026.
 
-## Переименование остальных проекций — текущая работа, 30.11.2026
+## Переименование остальных проекций и focus lifecycle, 30.11.2026
 
 Исправлены минимальная ширина поля Icons/Gallery, независимая читаемая панель
 ошибки, фактический viewport Columns и потеря cursor после успешного rename
@@ -11,11 +11,18 @@
 commit/cancel/conflict и en normal commit прошли, кадры просмотрены.
 
 Сохранение направленного text selection после backend error использует точный
-post-native readOnlyChanged, без rename Timer0; прежняя гонка первого кадра
-зафиксирована диагностикой. Полная ru/narrow/reduced матрица9 прошла до последнего
-исправления центрирования. EN normal menu-route пока не принят: поздний focus
-lifecycle исследуется без ожидания конца анимации ради зелёной пробы.
-Статусы реестра не повышены. [Протокол и открытые проверки](implementation/RENAME_PROJECTIONS_2026_11_30.md).
+post-native readOnlyChanged, без rename Timer0. Context menu передают focus до
+native exit; поздние callbacks не забирают более новый focus. Visible-lifecycle
+guard не позволяет фоновому band/row input отменять нажатие пункта меню во время
+enter. Эти дефекты доказаны red-first; анимации и ранний input сохранены.
+
+Icons/Columns/Gallery: 18 en/ru сценариев, menu-only, filter-focus supersession
+и 8 повторов conflict прошли. Shared Details/Tree: 2 persistent-editor и 20 Tree
+сценариев прошли. Background Create folder отдельно воспроизвёл тот же exit bug;
+после handoff en/ru проходят ранний draft/selection, Escape и прежний mkdir suite
+с независимым namespace/journal oracle. Финальные 768 Rust-тестов, строгий Clippy,
+статические gates и GUI-перепроверка прошли; кадры просмотрены.
+Статусы остаются partial. [Протокол и открытые проверки](implementation/RENAME_PROJECTIONS_2026_11_30.md).
 
 ## Редактор в области имени, 30.11.2026
 

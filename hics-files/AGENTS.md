@@ -451,6 +451,13 @@ git diff --check
   Особенно при reduced motion перед координатным кликом ждать новый frame после
   открытия. Для keyboard traversal сверять реальную семантику Qt: hover уже может
   сменить currentIndex, а стрелки меню не обязаны обходить пункты по кругу.
+- Pointer admission под context menu учитывать по всему `visible` lifecycle,
+  включая enter/exit: `opened=false` не разрешает фоновому band/row handler
+  забирать нажатие меню. `pressed=false` после sendEvent не доказывает недоставку:
+  записать pressedChanged/canceled и арбитраж grab — press мог прийти и тут же
+  отмениться. Не маскировать это ожиданием анимации. Поздний native popup handback
+  проверять отдельно от QML callbacks; передача focus может синхронно уничтожить
+  объект, поэтому после неё повторно проверять lifetime перед вызовом базового API.
 - Для Qt-поведения проверять цепочку overrides реального concrete-типа: корректный
   guard базового Popup не доказывает поведение Menu, который может возвращаться
   раньше него. При native-адаптере на revisioned Qt base проверять реальную QML

@@ -1,139 +1,138 @@
-# Переименование в Icons, Columns и Gallery — незавершённая приёмка
+# Постоянный редактор имени во всех проекциях — 30.11.2026
 
-Продолжение постоянного редактора области имени из
-[предыдущего среза](INLINE_RENAME_2026_11_29.md). Нормативный контракт:
-`docs/spec/13-interaction.md` §4.2, §9; REQ-SEL-022/028/931/932/934/935/939/940.
-Этот отчёт не повышает статусы требований и не объявляет виды принятыми.
+Продолжение [редактора List/Tree](INLINE_RENAME_2026_11_29.md).
+Нормативный контракт: `docs/spec/13-interaction.md` §4.2 и §9,
+REQ-SEL-022/034/931/932/934/935/939/940, визуальные требования VIS-111…119.
+Полный §9 и полная спецификация не объявляются выполненными; статусы остаются partial.
 
-## Подтверждённые исправления геометрии
+## Итоговое поведение
 
-Реальный Ctrl-minus до минимального размера Icons обнаружил поле шириной100
-при слоте имени78. Gallery после прокрутки внешнего viewport также имел поле100
-при caption88. Минимальная ширина кнопок больше не расширяет поле имени:
-в узкой области кнопки и заголовок находятся на отдельной поверхности вне
-исходной карточки. Иконка и тип исходного объекта сохраняются.
+Один pane-owned TextField существует вне recycled delegates и привязан к live
+name slot по frozen URI. Прокрутка и controlled refresh сохраняют поле, draft,
+cursor/selection и владельца. Вне viewport используется компактный fallback.
+Поле не заменяет всю строку: иконка, тип и metadata исходного объекта сохраняются.
 
-Подсказка/ошибка использует свободное место сбоку от группы редактирования,
-если его достаточно; иначе ограниченную область сверху/снизу. Проверяется
-реальная высота viewport supporting text относительно высоты строки шрифта,
-границы pane/clip ancestors и отсутствие пересечения с исходной карточкой
-и полной поверхностью действий. Само наличие ScrollView не доказывает чтение
-конца переполненного текста.
+Минимальная ширина кнопок больше не расширяет поле узкой подписи Icons/Gallery.
+В узкой области заголовок и действия размещаются отдельно вне исходной карточки;
+above/below блок центрируется по фактическому полю с pane clamp. Пользовательский
+дефект Gallery center 64 против center 70 устранён: теперь оба center 64.
+Supporting/error panel использует читаемую свободную боковую область либо
+bounded область сверху/снизу. Реальная высота text viewport не меньше строки
+шрифта; проверяются pane/clip bounds и отсутствие перекрытия исходного объекта.
+Это использует существующие Theme/Motion и native TextField, без смены motion.
 
-Columns предоставляет фактический nullable viewport активного столбца.
-Появление его делегата учитывается реактивно. Явный null больше не подменяется
-логическим контейнером, у которого нет itemAtIndex.
+Columns предоставляет фактический nullable viewport активного столбца, реактивный
+к появлению его делегата. Явный null не подменяется логическим wrapper.
+После rename Columns обновляет подтверждённый cursor snapshot и отсутствующий
+anchor, показывает результат и сохраняет позицию; pending (-1) отличается от
+missing/replaced (-2). Owner/URI/column и новые действия ограничивают восстановление.
+Gallery использует существующий publication lifecycle с новым cursor snapshot.
+Успех на диске отдельно проверяется против видимого selected delegate, cursor,
+current URI и возвращённого focus владельца проекции.
 
-## Проверки и незакрытые дефекты
+## Native focus, ошибка и ввод
 
-Драйвер `scripts/rename-projections-smoke.py` создаёт приватные дисковые HOME/XDG,
-проверяет весь namespace, payload, inode и journal независимым процессом.
-Первый источник имеет невалидный UTF-8. Проба использует реальные shortcut/menu,
-F2, колесо, Enter/кнопку и Escape. Refresh и намеренная передача фокуса Gallery
-являются контролируемыми seams, не естественным воспроизведением watcher race.
+Qt 6.12 `setReadOnly` перемещает cursor в конец при обоих переходах.
+Перед submit сохраняется направленное выделение; после ошибки оно восстанавливается
+синхронно через post-native readOnlyChanged(false), с owner/URI/text/attempt,
+IME, visibility и актуальным focus owner guards. Повторная операция заблокирована.
+Rename не использует Timer(0) для обязательного состояния первого error frame.
+[Первичный исходник Qt](https://github.com/qt/qtdeclarative/blob/v6.12.0/src/quick/items/qquicktextinput.cpp#L672-L687).
 
-Gallery Right во время редактирования не должен менять файловый cursor/selection,
-owner и draft. Намеренная передача фокуса нативно снимает текстовое выделение;
-после возврата фокуса новая baseline устанавливается настоящими End/Shift-Left.
-Последующие проверки прокрутки сохраняют строгий cursor/selection oracle.
+Qt Popup запоминает необходимость handback до exit transition и возвращает focus
+перед closed. MenuControl имеет явный opt-in exitFocusTarget: пока menu ещё владеет
+focus, он передаётся действующему внешнему target того же окна до native prepareExit.
+Так поздний handback не вооружается. QPointer защищает target и повторно проверяет
+само меню после синхронных focus callbacks. Entry/tree/background context menu
+настроены постоянно; поздние onClosed refocus удалены. Reopen override сохранён,
+другие меню и анимации не изменены.
+[Порядок Qt Popup](https://github.com/qt/qtdeclarative/blob/v6.12.0/src/quicktemplates/qquickpopup.cpp#L818-L856).
 
-Последняя матрица ru+narrow+reduced: Icons commit и cancel прошли. Conflict не
-принят: после реального op.abort AlreadyExists не прошла совмещённая проверка
-сохранности поля/выделения/ошибки. Добавлена точная диагностика без ослабления
-assertions. Лог: `/var/tmp/dpfm/rename-projections-matrix-ru.log`.
-Диагностический повтор подтвердил: error, draft, owner, URI, QObject и cursor
-сохранились, но selection8..11 превратился в8..8 после временного disabled поля.
-Это реальная потеря текстового выделения, не отсутствие сообщения об ошибке.
-Лог: `/var/tmp/dpfm/rename-projections-conflict-diagnostic/icons-conflict/app.log`.
+Отложенный initial entry focus принадлежит локальному Timer и проверяет admission
+generation, owner/URI/mode/tree, видимость/доступность pane и неизменность текущего
+focus owner. Cancel/new admission или новый пользовательский focus отклоняют его.
+Это отдельно доказано настоящим кликом по enabled filterNeedle до deferred callback.
 
-Columns commit выполнил rename на диске, но UI потерял cursor (-1). Старые
-cursor/anchor snapshots относятся к прежнему URI, а FileView completion меняет
-только flat currentIndex. Исправление должно обновлять состояние владельца
-проекции, не снимать identity guards. Лог:
-`/var/tmp/dpfm/rename-projections-columns-current.log`.
-Такой же final UI oracle выявил cursor=-1 после успешного Gallery commit;
-лог `/var/tmp/dpfm/rename-projections-gallery-current.log`. Таким образом,
-disk success недостаточно для приёмки обеих проекций.
+Фоновые drag/tap и flat row pointer handlers выключаются на всём visible lifecycle
+контекстных меню, включая enter/exit. Отдельная opened-семантика focus не меняется.
+Это предотвращает отмену уже полученного MenuItem press нижележащим обработчиком;
+ожидание окончания анимации и post-grab отказ не применяются.
 
-Дополнительное замечание пользователя: кнопки Gallery смещены вправо. Измерение
-RU narrow: field x20/w88/center64, action surface x20/w100/center70. Причина —
-левое выравнивание более широкой панели. Исправление центрирует above/below
-панель по полю с pane clamp; боковое размещение сохраняется. Финальная проверка
-центрирования прошла для Gallery ru+narrow+reduced commit/cancel/conflict и
-en normal commit. Root просмотрел editor/error кадры; фактические field center64
-и action center64 совпадают, independent frame oracle допускает1px.
-Артефакты `/var/tmp/dpfm/rename-projections-centered-gallery-ru/` и
-`/var/tmp/dpfm/rename-projections-centered-gallery-en/`.
+## Проверки продукта и независимые oracles
 
-EN normal cancel остаётся непринятым: ранний menu click действительно запускает
-rename (editingAfter=true), editor сохраняет правильный draft и selection на
-stage20, но после controlled Gallery focus seam следующий stage3 теряет stable
-состояние ещё до wheel. Поздний lifecycle focus меню исследуется отдельно;
-не подменять это ожиданием конца анимации ради зелёной пробы.
+`scripts/rename-projections-smoke.py`: Icons/Columns/Gallery × commit/cancel/conflict,
+en normal и ru narrow/reduced — 18 сценариев. Настоящие Ctrl1/3/5, F2/меню,
+подтверждение мышью/Enter, Escape и wheel с уходом исходного delegate; read refresh
+явно controlled. Первый source имеет невалидный UTF-8. Другой процесс сверяет весь
+no-follow namespace, payload/inode и журнал. После ошибки настоящий ввод заменяет
+суффикс txt на log, затем Escape отменяет draft. Conflict требует ровно begin→abort
+с одним op и точными URI; errno17 проверяется по текстовому suffix, поскольку журнал
+не содержит структурированного error kind.
 
-Интегрированы исправления (runtime ещё проверяется):
+Дополнительно прошли menu-only Gallery без controlled focus seam, Gallery seam
+с реальным End/Shift-Left rebaseline, filter focus supersession и 8 повторов
+минимального Icons conflict. Seam не выдаётся за естественное воспроизведение.
+FilterBar открывается контролируемым setup до меню; сам новый focus получается
+настоящим кликом. Disabled addressField не является допустимой целью этого теста.
 
-- Pending rename использует readOnly вместо disabled; submit защищён от повторной
-  операции и активной IME composition. Create-folder сохраняет прежний disabled.
-  Повторный runtime показал, что этого недостаточно: Qt6.12 setReadOnly сам
-  перемещает cursor в конец при обоих переходах. Прежний selection oracle упал
-  снова. Последующее исправление фиксирует pre-submit cursor/selection и
-  восстанавливает направление выделения после ошибки, проверяя same-attempt,
-  owner/URI/text, отсутствие IME и сохранение фокуса внутри редактора.
-  Новый admission/hide/text edit отменяет сохранённую попытку.
-  [Исходник Qt6.12 setReadOnly](https://github.com/qt/qtdeclarative/blob/v6.12.0/src/quick/items/qquicktextinput.cpp#L672-L687).
-  Финальная сборка и runtime этого исправления ещё проверяются.
-  Диагностический бинарник прошёл все9 ru/narrow/reduced сценариев, но повтор3
-  из8 запланированных Icons-conflict снова упал: сохранённый snapshot8/8/11
-  корректен, поле уже readOnly=false, а QQmlTimer.running=true. Первый кадр ошибки
-  предшествовал Timer0, поэтому один PASS матрицы недостаточен. Точная причина:
-  `/var/tmp/dpfm/rename-projections-repeat-3/icons-conflict/app.log`.
-  Строгий oracle не изменён. Финальное исправление использует синхронный
-  post-native readOnlyChanged(false), без rename Timer; callback ошибки также
-  вызывает тот же guarded restore на случай обратного порядка bindings.
-  Первый успешный вызов потребляет snapshot. Timer остаётся только у mkdir.
-- Columns completion фиксирует новый snapshot до окончания refresh, разрешает
-  его после публикации, обновляет cursor/cache и отсутствующий anchor, показывает
-  результат. Pending (-1) отличается от missing/replaced (-2). Новое действие,
-  смена модели/расположения отменяет ожидающее восстановление.
-- Gallery заменяет старый pending cursor snapshot подтверждённым результатом
-  внутри существующего publication lifecycle; дополнительных фоновых таймеров нет.
+Shared-editor регрессия: 2 Details/Tree wheel/recycle случая и 10 Tree сценариев
+на каждом языке, включая raw names, retained descendants, source replacement,
+conflict/error tail и Escape. Background Create folder дополнительно вводит draft
+и выделение во время ещё видимого exit, сохраняет их через closed и следующий кадр,
+затем отменяет. После него проходят прежние shortcut/button/IME/validation/creation
+проверки на en/ru. Parent проверяет отсутствие background-draft через lexists,
+маркеры и ровно 5 ожидаемых journal records; это записи, а не пять commits.
+Default-name oracle использует точный перевод FileView/New folder вместо русского
+литерала в английском интерфейсе.
 
-Оба исправления completion прошли отдельные реальные commit-сценарии
-ru+narrow+reduced с независимым disk/journal и final UI oracle:
-`/var/tmp/dpfm/rename-projections-columns-fixed.log`,
-`/var/tmp/dpfm/rename-projections-gallery-fixed.log`. Кадр Columns editor просмотрен.
+Root просмотрел реальные editor/error кадры всех трёх видов на en normal и
+ru narrow/reduced, а также mkdir на обоих языках. Проверена геометрия рамок через
+width/height, не TextInput.boundingRect (у него text ink bounds). Layout снимается
+после crossfade, input menu намеренно сохраняет ранний путь во время enter.
+Финальная GUI-перепроверка после общих gates прошла: signed-off en/ru матрицы,
+filter supersession и background mkdir. Root повторно просмотрел финальные кадры
+Gallery, Columns, Icons и Tree error; mkdir en/ru также просмотрены.
 
-Conflict probe дополнительно действительно редактирует suffix через End/Shift-Left
-и ввод `log`, затем отменяет draft Escape. Журнал должен быть ровно begin→abort,
-с одним op и правильными URI; errno17 проверяется по suffix текстового reason,
-поскольку отдельного структурированного error kind в текущем журнале нет.
+## Red-first доказательства
 
-Свежая регрессия Details/Tree на текущем бинарнике прошла: real F2/wheel/refresh,
-сохранение draft и независимый disk/journal oracle. Кадр Details editor просмотрен:
-поле только у имени, metadata и иконка сохранены. Артефакты:
-`/var/tmp/dpfm/list-user-regression-20261130/`.
+- Поле100 при Icons name slot 78 и Gallery caption 88: minimum-icons-red и
+  gallery-toolbar-red; первый функциональный green визуально отклонён из-за
+  перекрытия собственной иконки/типа, исправлена композиция.
+- Columns/Gallery commit на диске при UI cursor=-1: columns-current/gallery-current.
+- Error snapshot 8/8/11, но Timer(0) ещё running на первом error frame:
+  repeat-3/icons-conflict/app.log. Это устраняется точным native signal, не sleep.
+- Late FocusOut OtherFocusReason 7 после menu exit снимает selection; focus-gallery и
+  pointer-gallery (последний без controlled focus seam).
+- Filter click сначала получает focus, затем старый callback его отбирает:
+  filter-supersession/gallery-cancel/app.log.
+- Native MenuItem press достигает local100/16.5 и pressed=true, затем canceled
+  при underlying pointer arbitration: button-spy/icons-cancel/app.log, строки4975…5005.
+  Flickable и Overlay child filters в этом press возвращали false.
+- Background mkdir baseline 13/13/16 во время visible menu exit теряется на старом
+  коде phase3; background-red.log. С handoff en/ru проходят тот же строгий oracle.
 
-Полная приёмка всех девяти сценариев en и ru/narrow/reduced на окончательном
-layout и shared-editor mkdir regression ещё впереди. Общие gates текущего
-checkpoint приведены ниже; отдельные просмотренные кадры перечислены выше.
-Tab/Shift-Tab, focus-loss commit, native IME/AT и filter persistence остаются
-отдельными незавершёнными частями исходной спецификации.
+Полные имена этих групп имеют prefix `rename-projections-` в `/var/tmp/dpfm/`.
+Логи и JSON/JSONL перенесены в
+`/var/tmp/dpfm/evidence-rename-projections-20261130/` с сохранением имён/структуры.
+Manifest каждой rename группы содержит SHA256 бинарника и независимые inventories.
+359 файлов evidence проверены по SHA256 manifest; 64 private fixture группы,
+PNG и оба чистых agent worktree удалены согласно AGENTS.md. Shared target сохранён.
+`acceptance.json` фиксирует source HEAD, SHA256 бинарника, версии и exit codes gates.
 
-## Общие gates текущего checkpoint
+## Границы и gates
 
-На e384031: app build, cargo fmt, 768 libtest ok, строгий workspace/all-targets/
-all-features Clippy offline/locked прошли. Audit наблюдает5 сообщений SKIPPED,
-включая self-test helper; точное число условно пропущенных тестов не выводится.
-Вторая ФС задана явным дисковым путём; RAM fixtures не применяются.
-Логи `/var/tmp/dpfm/rename-projections-current-suite.log` и
-`/var/tmp/dpfm/rename-projections-current-clippy.log`.
-Native C++ сборка сохраняет унаследованные warnings; Clippy PASS не означает
-нулевых C++ warnings. Qt6 parsing изменённых QML и diff check прошли.
-Статические requirements/translations/motion/contrast/symbols, 7 suite-parser,
-9 translation-checker и10 qt-wayland-runtime Python проверок прошли;
-`/var/tmp/dpfm/rename-projections-static-gates.log`.
+На замороженном текущем коде: app build, 768 libtest ok, ignored 0; наблюдаются 5
+условных SKIPPED сообщений, включая self-test helper (точное число пропусков
+из сообщений не выводится). Дисковая вторая ФС задана явно; RAM fixtures нет.
+Строгий workspace/all-targets/all-features Clippy offline/locked, cargo fmt и
+статические gates translations/motion/contrast/symbols прошли; также 7 suite-parser,
+9 translation-checker и 10 qt-wayland-runtime Python проверок, Qt6 parsing шести
+QML-файлов и --help обоих GUI-драйверов. Логи final-suite/final-clippy/final-static
+с тем же prefix находятся в evidence archive.
+Native C++ имеет унаследованные warnings; Clippy PASS не означает zero C++ warnings.
 
-Срез остаётся открытым из-за normal-motion menu/focus и полной shared-editor
-регрессии. Worktrees и приватные GUI fixtures пока сохраняются для диагностики;
-после приёмки волны их нужно архивировать/убрать по AGENTS.md.
+Открыты slow second click, Tab/Shift-Tab commit-next, focus-loss commit, basename
+preference, полная filter/remote watcher и native IME/AT матрица, крупный текст и
+полная high-contrast проверка. Слишком подробный timestamp Gallery не считается
+визуально принятым этим rename-срезом. Наличие кода и зелёные локальные тесты
+не доказывают полноту этих требований; реестр не повышается до met.

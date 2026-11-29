@@ -13924,9 +13924,10 @@
     "FileView.qml:cursorRow/moveCursor; GalleryView.qml:currentIndex/locationChanged/finishPublication; FolderTree cursor"
    ],
    "verification_evidence": [
-    "/tmp/hics-accept-gallery.log Shift keyboard range PASS; не initial empty-selection Gallery cursor"
+    "2026-11-30 RENAME_PROJECTIONS_2026_11_30.md: Icons/Columns/Gallery en normal and ru narrow/reduced commit/cancel/conflict, real wheel/recycling, controlled refresh, same field/draft/selection, independent no-follow disk/journal and final visible selected delegate/cursor/focus. Native menu handback, underlying pointer arbitration and newer filter-focus supersession have red/green evidence. Full workflow/filter/native matrices remain partial.",
+    "[Historical receipt, not re-run] /tmp/hics-accept-gallery.log Shift keyboard range PASS; не initial empty-selection Gallery cursor"
    ],
-   "remaining": "Current shared List/Grid model only. Full preview on plain Space, all other view modes/panes, native IME/global shortcut interactions, Orca and large-selection latency/memory budgets remain incomplete/unverified. Dedicated physical mouse menu, arbitrary filter and grid Ctrl-space acceptance are not established by the current list-fixture probe.",
+   "remaining": "Always-present cursor and Shift+Down bootstrap from empty selection across all views, operations, arbitrary filter/sort and native accessibility remain to be verified. Post-rename current URI and actual visible selected delegate are covered by RENAME_PROJECTIONS_2026_11_30.md.",
    "previous_evidence": {
     "status": "met",
     "implementation_evidence": [
@@ -14123,12 +14124,13 @@
     "FileView.beginRename and NewFolderEditor.renameMode: F2/toolbar/context menu, basename selection, IME guard and cancel"
    ],
    "verification_evidence": [
-    "2026-11-30 INLINE_RENAME_2026_11_29.md: Details/Tree real F2, wheel/recycling, same field/draft/selection after controlled refresh, real Enter and mouse confirmation; 10 Tree cases en and ru narrow/reduced with exact disk/journal oracle. Red-first selected-name alignment and error displacement; bounded error tail reached by real wheel. Other-view/native matrices remain open.",
+    "2026-11-30 RENAME_PROJECTIONS_2026_11_30.md: Icons/Columns/Gallery en normal and ru narrow/reduced commit/cancel/conflict, real wheel/recycling, controlled refresh, same field/draft/selection, independent no-follow disk/journal and final visible selected delegate/cursor/focus. Native menu handback, underlying pointer arbitration and newer filter-focus supersession have red/green evidence. Full workflow/filter/native matrices remain partial.",
+    "[Historical pre-projection checkpoint] 2026-11-30 INLINE_RENAME_2026_11_29.md: Details/Tree real F2, wheel/recycling, same field/draft/selection after controlled refresh, real Enter and mouse confirmation; 10 Tree cases en and ru narrow/reduced with exact disk/journal oracle. Red-first selected-name alignment and error displacement; bounded error tail reached by real wheel. Other-view/native matrices remain open.",
     "2026-11-29 retained Tree directory rename: controlled old-production GUI red at expansion, then fixed owner/token migration of frozen descendant receipts. Exact scope and acceptance are in docs/implementation/TREE_RENAME_SELECTION_2026_11_29.md; full requirement remains partial.",
     "Standalone HICS_FM_SMOKE_RENAME PASS: basename cases, Escape/no-op, multi-selection guard, synthetic IME, too-long UTF-8, conflict contents preserved, real rename and reveal",
     "Final full combined normal and narrow/reduced-motion with all 12 GUI probes PASS; rename draft and success frames visually inspected"
    ],
-   "remaining": "Full Icons/Columns/Gallery rename runtime matrices, Tab/focus-loss workflow and native input/accessibility acceptance remain unverified. Persistent name-slot placement and separately scrollable errors are proven in the documented Details/Tree scope."
+   "remaining": "Tab/Shift-Tab commit-next, slow second click, focus-loss workflow, basename preference and full filtering/remote/native input/accessibility acceptance remain open. Name-slot placement, scroll/controlled refresh, errors and local commit/cancel are covered in all five documented projections."
   },
   {
    "id": "REQ-SEL-035",
@@ -15132,16 +15134,17 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "2026-11-30: one pane-owned native TextField follows live name slots by frozen URI, without belonging to a recycled delegate. Details/Tree wheel-scroll, source recycling, controlled refresh, return and submit preserve field/draft/selection. Hidden flat drafts use complete snapshots. Filter/native IME and remaining-view matrices are not fully proven; see INLINE_RENAME_2026_11_29.md.",
+    "[Historical pre-projection checkpoint] 2026-11-30: one pane-owned native TextField follows live name slots by frozen URI, without belonging to a recycled delegate. Details/Tree wheel-scroll, source recycling, controlled refresh, return and submit preserve field/draft/selection. Hidden flat drafts use complete snapshots. Filter/native IME and remaining-view matrices are not fully proven; see INLINE_RENAME_2026_11_29.md.",
     "2026-11-27: unique complete physical rename observations retain ID; cache payload updates after Rust projection commit preserve row identity/selected state. Immutable rename target is invalidated when the observed raw source name changes; context menu resolves the new row after refresh."
    ],
    "verification_evidence": [
-    "2026-11-30 INLINE_RENAME_2026_11_29.md: Details/Tree real F2, wheel/recycling, same field/draft/selection after controlled refresh, real Enter and mouse confirmation; 10 Tree cases en and ru narrow/reduced with exact disk/journal oracle. Red-first selected-name alignment and error displacement; bounded error tail reached by real wheel. Other-view/native matrices remain open.",
+    "2026-11-30 RENAME_PROJECTIONS_2026_11_30.md: Icons/Columns/Gallery en normal and ru narrow/reduced commit/cancel/conflict, real wheel/recycling, controlled refresh, same field/draft/selection, independent no-follow disk/journal and final visible selected delegate/cursor/focus. Native menu handback, underlying pointer arbitration and newer filter-focus supersession have red/green evidence. Full workflow/filter/native matrices remain partial.",
+    "[Historical pre-projection checkpoint] 2026-11-30 INLINE_RENAME_2026_11_29.md: Details/Tree real F2, wheel/recycling, same field/draft/selection after controlled refresh, real Enter and mouse confirmation; 10 Tree cases en and ru narrow/reduced with exact disk/journal oracle. Red-first selected-name alignment and error displacement; bounded error tail reached by real wheel. Other-view/native matrices remain open.",
     "Historical pre-inline checkpoint: TREE_RENAME_2026_11_29.md covered eight Tree rename cases with a top-form editor. Superseded placement evidence is in INLINE_RENAME_2026_11_29.md; descendant receipt migration is separately covered by TREE_RENAME_SELECTION_2026_11_29.md.",
     "Refresh list/grid normal/narrow probes preserve draft/focus; controlled replacement preserves draft but blocks mutation. Filtering/offscreen/native IME lifecycle is not fully covered.",
     "136 workspace tests, native cache payload/roles/no-op/invalid-batch contract and manual/inotify/poll GUI rename-return/current URI/menu target checks PASS. Existing draft/replacement/read-error/owned-copy probes remain active; this is software/offscreen local-fixture acceptance."
    ],
-   "remaining": "Complete filtering, hidden changes, offscreen delegates, remote watcher and native input/accessibility matrix remain required."
+   "remaining": "Complete filtering/hidden-change and remote watcher scenarios plus native input/accessibility remain required. Local wheel/recycling/offscreen and controlled-refresh cases are covered in all five documented projections."
   },
   {
    "id": "REQ-SEL-935",
@@ -15228,11 +15231,12 @@
     "FileView.beginRename and NewFolderEditor.renameMode: F2/toolbar/context menu, basename selection, IME guard and cancel"
    ],
    "verification_evidence": [
-    "2026-11-30 INLINE_RENAME_2026_11_29.md: Details/Tree real F2, wheel/recycling, same field/draft/selection after controlled refresh, real Enter and mouse confirmation; 10 Tree cases en and ru narrow/reduced with exact disk/journal oracle. Red-first selected-name alignment and error displacement; bounded error tail reached by real wheel. Other-view/native matrices remain open.",
+    "2026-11-30 RENAME_PROJECTIONS_2026_11_30.md: Icons/Columns/Gallery en normal and ru narrow/reduced commit/cancel/conflict, real wheel/recycling, controlled refresh, same field/draft/selection, independent no-follow disk/journal and final visible selected delegate/cursor/focus. Native menu handback, underlying pointer arbitration and newer filter-focus supersession have red/green evidence. Full workflow/filter/native matrices remain partial.",
+    "[Historical pre-projection checkpoint] 2026-11-30 INLINE_RENAME_2026_11_29.md: Details/Tree real F2, wheel/recycling, same field/draft/selection after controlled refresh, real Enter and mouse confirmation; 10 Tree cases en and ru narrow/reduced with exact disk/journal oracle. Red-first selected-name alignment and error displacement; bounded error tail reached by real wheel. Other-view/native matrices remain open.",
     "Standalone HICS_FM_SMOKE_RENAME PASS: basename cases, Escape/no-op, multi-selection guard, synthetic IME, too-long UTF-8, conflict contents preserved, real rename and reveal",
     "Final full combined normal and narrow/reduced-motion with all 12 GUI probes PASS; rename draft and success frames visually inspected"
    ],
-   "remaining": "Full Icons/Columns/Gallery rename runtime matrices, Tab/focus-loss workflow and native input/accessibility acceptance remain unverified. Persistent name-slot placement and separately scrollable errors are proven in the documented Details/Tree scope."
+   "remaining": "Tab/Shift-Tab commit-next, slow second click, focus-loss workflow, basename preference and full filtering/remote/native input/accessibility acceptance remain open. Name-slot placement, scroll/controlled refresh, errors and local commit/cancel are covered in all five documented projections."
   },
   {
    "id": "REQ-SEL-941",
