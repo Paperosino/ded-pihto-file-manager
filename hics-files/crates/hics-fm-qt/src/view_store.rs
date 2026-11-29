@@ -91,24 +91,22 @@ fn save_at(
 }
 
 /// Encode the entries as the file's JSON document.
-#[must_use]
-#[allow(dead_code)]
-pub fn encode(entries: &[(String, ViewState)]) -> String {
+#[cfg(test)]
+fn encode(entries: &[(String, ViewState)]) -> io::Result<String> {
     encode_with(entries, &ViewState::default(), &[])
 }
 
 /// Encode the file including the global default and each folder's override bits
 /// (REQ-VIEW-003).
-#[must_use]
-pub fn encode_with(
+#[cfg(test)]
+fn encode_with(
     entries: &[(String, ViewState)],
     global: &ViewState,
     overrides: &[(String, u16)],
-) -> String {
+) -> io::Result<String> {
     let mut document = serde_json::json!({});
-    merge_document(&mut document, entries, global, overrides)
-        .expect("view states must obey the persistent schema");
-    document.to_string()
+    merge_document(&mut document, entries, global, overrides)?;
+    Ok(document.to_string())
 }
 
 fn invalid(error: impl std::fmt::Display) -> io::Error {
@@ -192,14 +190,17 @@ fn merge_state(
     mut old: serde_json::Value,
     state: &ViewState,
     bits: Option<u16>,
-) -> serde_json::Value {
+) -> io::Result<serde_json::Value> {
     if !old.is_object() {
         old = serde_json::json!({});
     }
-    old.as_object_mut()
-        .expect("object")
-        .extend(state_value(state, bits).as_object().expect("object").clone());
-    old
+    old.as_object_mut().ok_or_else(|| invalid("invalid state object"))?.extend(
+        state_value(state, bits)
+            .as_object()
+            .ok_or_else(|| invalid("invalid encoded state object"))?
+            .clone(),
+    );
+    Ok(old)
 }
 
 const STATE_KEYS: &[&str] = &[
@@ -262,7 +263,7 @@ fn merge_document(
         let canonical = canonical_folder_key(key).ok_or_else(|| invalid("invalid folder key"))?;
         let bits = overrides.iter().find(|(path, _)| path == key).map(|(_, bits)| *bits);
         let value =
-            merge_state(old.remove(&canonical).unwrap_or(serde_json::Value::Null), state, bits);
+            merge_state(old.remove(&canonical).unwrap_or(serde_json::Value::Null), state, bits)?;
         parse_state(&value)?;
         views.insert(key.clone(), value);
     }
@@ -270,7 +271,7 @@ fn merge_document(
         document.get("global").cloned().unwrap_or(serde_json::Value::Null),
         global,
         None,
-    );
+    )?;
     parse_state(&global)?;
     document["global"] = global;
     document["views"] = views.into();
@@ -279,14 +280,14 @@ fn merge_document(
 }
 
 #[cfg(test)]
-fn parse(body: &str) -> Vec<(String, ViewState)> {
-    let Ok(document) = decode_document(body.as_bytes()) else { return Vec::new() };
+fn parse(body: &str) -> io::Result<Vec<(String, ViewState)>> {
+    let document = decode_document(body.as_bytes())?;
     document
         .get("views")
         .and_then(serde_json::Value::as_object)
         .into_iter()
         .flatten()
-        .map(|(path, value)| (path.clone(), parse_state(value).expect("validated")))
+        .map(|(path, value)| Ok((path.clone(), parse_state(value)?)))
         .collect()
 }
 
@@ -478,13 +479,13 @@ fn read_store_at(
     let Some(path) = path else { return Ok(runtime) };
     let Some(body) = read_bounded(&path, VIEWS_BUDGET)? else { return Ok(runtime) };
     let document = decode_document(&body)?;
-    import_document(&mut runtime, &document);
+    import_document(&mut runtime, &document)?;
     Ok(runtime)
 }
 
-fn import_document(runtime: &mut RuntimeStore, document: &serde_json::Value) {
+fn import_document(runtime: &mut RuntimeStore, document: &serde_json::Value) -> io::Result<()> {
     if let Some(global) = document.get("global").filter(|value| value.is_object()) {
-        runtime.views.set_global(&parse_state(global).expect("validated document"));
+        runtime.views.set_global(&parse_state(global)?);
     }
     let mut saved = std::collections::BTreeMap::new();
     if let Some(entries) = document.get("views").and_then(serde_json::Value::as_object) {
@@ -502,7 +503,7 @@ fn import_document(runtime: &mut RuntimeStore, document: &serde_json::Value) {
                 .and_then(serde_json::Value::as_u64)
                 .and_then(|bits| u16::try_from(bits).ok())
                 .map(hics_fm_core::ViewOverrides::from_bits);
-            saved.insert(path, (parse_state(value).expect("validated document"), bits));
+            saved.insert(path, (parse_state(value)?, bits));
         }
     }
     // Protection was installed before any import can evict. used=0 legacy entries
@@ -510,6 +511,7 @@ fn import_document(runtime: &mut RuntimeStore, document: &serde_json::Value) {
     for (path, (state, bits)) in saved {
         runtime.views.import(path, state, bits);
     }
+    Ok(())
 }
 
 /// Load disk state on a blocking worker before constructing QML objects.
@@ -639,15 +641,15 @@ mod tests {
         save_at(&path, &sample(), &ViewState::default(), &[])?;
         assert_eq!(fs::read(&victim)?, b"keep unrelated data");
         let published = fs::read_to_string(&path)?;
-        assert_eq!(parse(&published).len(), 2);
+        assert_eq!(parse(&published)?.len(), 2);
         assert_eq!(fs::read_link(&predictable)?, victim);
         Ok(())
     }
 
     #[test]
-    fn a_round_trip_preserves_every_field() {
-        let encoded = encode(&sample());
-        let parsed = parse(&encoded);
+    fn a_round_trip_preserves_every_field() -> io::Result<()> {
+        let encoded = encode(&sample())?;
+        let parsed = parse(&encoded)?;
         assert_eq!(parsed.len(), 2);
         let (path, state) = parsed.first().cloned().unwrap_or_default();
         assert_eq!(path, "/home/anna/work");
@@ -658,21 +660,24 @@ mod tests {
         assert!(state.show_hidden);
         assert_eq!(state.scroll, Some((EntryId(11), -64)));
         assert_eq!(state.column_widths, [320, 90, 140, 60], "widths survive the file");
+        Ok(())
     }
 
     #[test]
-    fn a_path_with_quotes_and_newlines_round_trips() {
+    fn a_path_with_quotes_and_newlines_round_trips() -> io::Result<()> {
         let entries = vec![("/a/\"q\"\nb".to_owned(), ViewState::default())];
-        let parsed = parse(&encode(&entries));
+        let parsed = parse(&encode(&entries)?)?;
         assert_eq!(parsed.first().map(|(path, _)| path.as_str()), Some("/a/\"q\"\nb"));
+        Ok(())
     }
 
     #[test]
-    fn a_malformed_file_yields_no_entries_instead_of_panicking() {
+    fn a_malformed_file_yields_no_entries_instead_of_panicking() -> io::Result<()> {
         for body in ["", "not json", "{\"views\":{", "{\"views\":{\"a\":{}"] {
-            let _ = parse(body);
+            assert!(parse(body).is_err());
         }
-        assert!(parse("{\"views\":{}}").is_empty());
+        assert!(parse("{\"views\":{}}")?.is_empty());
+        Ok(())
     }
 
     #[test]
@@ -729,7 +734,7 @@ mod protected_places_tests {
             "file:///raw-%EF%BF%BD": {"zoom":32}
         }});
         let mut runtime = RuntimeStore::with_places(["file:///home/user".into()].into());
-        import_document(&mut runtime, &body);
+        import_document(&mut runtime, &body)?;
         let entries = runtime.views.snapshot();
         assert_eq!(entries.len(), 3);
         let home = entries
@@ -746,14 +751,14 @@ mod protected_places_tests {
             .into_iter()
             .map(|(path, state, bits)| ((path.clone(), state), (path, bits.bits())))
             .unzip();
-        let encoded = encode_with(&states, runtime.views.global(), &bits);
-        let decoded = parse(&encoded);
+        let encoded = encode_with(&states, runtime.views.global(), &bits)?;
+        let decoded = parse(&encoded)?;
         assert!(decoded.iter().any(|(path, state)| path == "file:///raw-%FF" && state.used == 9));
         assert!(
             decoded.iter().any(|(path, state)| path == "file:///raw-%EF%BF%BD" && state.used == 0)
         );
         let max = ViewState { used: u64::MAX, ..ViewState::default() };
-        assert_eq!(parse(&encode(&[("file:///max".into(), max)]))[0].1.used, u64::MAX);
+        assert_eq!(parse(&encode(&[("file:///max".into(), max)])?)?[0].1.used, u64::MAX);
         Ok(())
     }
     #[test]
@@ -863,7 +868,7 @@ mod document_integrity_tests {
             .snapshot()
             .into_iter()
             .find(|(key, _, _)| key == "file:///kept")
-            .expect("kept");
+            .ok_or_else(|| invalid("kept record missing"))?;
         assert_eq!(kept.1.zoom, 32);
         assert_eq!(kept.1.used, 7);
         assert_eq!(loaded.views.global().zoom, 16);
@@ -881,7 +886,10 @@ mod document_integrity_tests {
             source["views"]["/kept"]["legacyExtra"]
         );
         assert_eq!(saved["views"]["file:///kept"]["zoom"], 48);
-        assert_eq!(saved["views"].as_object().expect("views").len(), 1);
+        assert_eq!(
+            saved["views"].as_object().ok_or_else(|| invalid("views object missing"))?.len(),
+            1
+        );
         assert!(
             decode_document(br#"{"views":{"/a":{"future":1},"file:///a":{"future":2}}}"#).is_err()
         );
