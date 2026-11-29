@@ -10612,15 +10612,17 @@
    "source": "docs/spec/07-file-operations.md",
    "line": 188,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
     "qml/Hics/Files/FileView.qml Key_Delete and permanentDeleteRequested",
     "qml/Hics/Files/HicsFileManager.qml::showPermanentDelete reads folder.selectedNamesJson",
-    "qml/Hics/Files/PermanentDeleteDialog.qml"
+    "qml/Hics/Files/PermanentDeleteDialog.qml",
+    "[ops-062] Shift+Delete reaches the permanent-delete confirmation: the Cut shortcut match no longer swallows Key_Delete, which on this platform is bound to QKeySequence::Cut. Ctrl+X is unchanged."
    ],
    "verification_evidence": [
     "application.cpp existing permanent-delete probes and model guarded-removal tests",
-    "/tmp/hics-accept-menu-*.log proves menu visibility/copy path, not Tree destructive operations"
+    "/tmp/hics-accept-menu-*.log proves menu visibility/copy path, not Tree destructive operations",
+    "[ops-062] HICS_FM_SMOKE_TRASH now reports 3 PASS (was 1): the trash, the confirmation and the permanent removal each checked against the disk. The probe is red on the previous commit, so it discriminates."
    ],
    "previous_evidence": {
     "status": "met",
