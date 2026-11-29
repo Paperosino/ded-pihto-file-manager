@@ -951,7 +951,7 @@ ApplicationWindow {
                         readOnly: true
                         selectByMouse: true
                         textFormat: TextEdit.PlainText
-                        wrapMode: TextEdit.WrapAnywhere
+                        wrapMode: TextEdit.WrapAtWordBoundaryOrAnywhere
                         color: Theme.mOnErrorContainer
                         selectedTextColor: Theme.mOnPrimary
                         selectionColor: Theme.mPrimary
@@ -1177,16 +1177,16 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     color: Theme.mOnErrorContainer
                     textFormat: Text.PlainText
-                    wrapMode: Text.WrapAnywhere
+                    wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                     maximumLineCount: 4
                     elide: Text.ElideRight
                     font.family: Theme.fontFamily
                 }
                 RowLayout {
                     Layout.fillWidth: true
-                    ToolbarButton { objectName: "errorOperationJournal"; text: qsTr("Operation journal"); symbol: "history"; onClicked: recoveryDialog.open() }
+                    ToolbarButton { objectName: "errorOperationJournal"; contentColor: Theme.mOnErrorContainer; text: qsTr("Operation journal"); symbol: "history"; onClicked: recoveryDialog.open() }
                     Item { Layout.fillWidth: true }
-                    ToolbarButton { objectName: "closeOperationError"; text: qsTr("Close"); symbol: "close"; compact: true; onClicked: trashErrorBanner.visible = false }
+                    ToolbarButton { objectName: "closeOperationError"; contentColor: Theme.mOnErrorContainer; text: qsTr("Close"); symbol: "close"; compact: true; onClicked: trashErrorBanner.visible = false }
                 }
             }
         }
