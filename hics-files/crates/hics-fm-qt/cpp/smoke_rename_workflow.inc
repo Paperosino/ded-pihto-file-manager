@@ -7,6 +7,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         bool connected = false, dispatching = false, wakePending = false;
         bool repeatConnected = false, repeatPendingSeen = false, repeatLateInjected = false;
         bool cancelLateInjected = false;
+        bool rapidInputSameDispatch = false;
         QElapsedTimer deadline;
         QPointer<QObject> owner;
         QPointer<QQuickItem> field;
@@ -284,7 +285,17 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
             diagnoseGallery("stage3 mismatch", rowFor(source));
             fail("source selection/current receipt mismatch"); return;
         }
-        key(Qt::Key_F2); p.stage = 4; return;
+        key(Qt::Key_F2);
+        if (scenario == "rapid-input") {
+            // Intentionally no frame, timer, focus check or callback between F2 and typing.
+            p.field = view->findChild<QQuickItem*>("newFolderName");
+            key(Qt::Key_A, Qt::ControlModifier);
+            for (const auto ch : typed) key(ch.toUpper().unicode(), Qt::NoModifier, QString(ch));
+            p.rapidInputSameDispatch = true;
+            std::fprintf(stderr, "CONTROLLED ORDER: real F2/CtrlA/ASCII text in one dispatch with no focus wait\n");
+            p.stage = 5; return;
+        }
+        p.stage = 4; return;
     }
     if (p.stage == 4) {
         if (!ready() || !field || !field->hasActiveFocus()) return;
@@ -297,6 +308,14 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
     }
     if (p.stage == 5) {
         if (!ready()) return;
+        if (scenario == "rapid-input" && (!field || !field->hasActiveFocus()
+            || field->property("text").toString() != typed || !view->property("newFolderEditing").toBool()
+            || view->property("renameTargetUri").toString() != source || object(view->property("entryEditOwner")) != p.owner)) {
+            qWarning() << "rename-workflow rapid input" << "expectedText" << typed << "actualText" << (field ? field->property("text") : QVariant())
+                << "fieldFocus" << (field && field->hasActiveFocus()) << "activeFocus" << window->activeFocusItem()
+                << "expectedUri" << source << "editorUri" << view->property("renameTargetUri");
+            fail("immediate input after F2 must reach the active frozen-source field"); return;
+        }
         if (field != p.field || field->property("text").toString() != typed || visibleRect(field).isEmpty()) { fail("real text input/frame mismatch"); return; }
         p.preArmSnapshot = QJsonObject{{"text", field->property("text").toString()},
             {"cursor", field->property("cursorPosition").toInt()}, {"selectionStart", field->property("selectionStart").toInt()},
@@ -308,6 +327,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         if (!ready()) return;
         p.stage = 7;
         if (scenario == "cancel") key(Qt::Key_Escape);
+        else if (scenario == "rapid-input") key(Qt::Key_Return);
         else if (scenario.startsWith("focus-")) {
             if (!click(filter)) { fail("actual outside filter click unavailable"); return; }
         } else if (scenario == "programmatic-focus") {
@@ -366,6 +386,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
             {"editorOpen", view->property("newFolderEditing").toBool()}, {"error", owner->property("creationError").toString()},
             {"repeatPendingSeen", p.repeatPendingSeen}, {"repeatLateInjected", p.repeatLateInjected},
             {"cancelLateInjected", p.cancelLateInjected}, {"lateWindow", p.lateWindow},
+            {"rapidInputSameDispatch", p.rapidInputSameDispatch},
             {"fieldWidth", field ? field->width() : 0}, {"fieldHeight", field ? field->height() : 0},
             {"fieldFocus", field && field->hasActiveFocus()}, {"filterFocus", filter && filter->hasActiveFocus()}};
         QFile output(qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT") + ".json");

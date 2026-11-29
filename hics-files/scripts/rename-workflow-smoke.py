@@ -15,7 +15,7 @@ from urllib.parse import quote_from_bytes
 from fixture_inventory import inventory
 
 VIEWS = ('icons', 'details', 'columns', 'tree', 'gallery')
-CASES = ('next', 'next-chain', 'repeat-submit', 'repeat-submit-late', 'cancel-after-worker', 'previous', 'same-name', 'last-boundary', 'first-boundary',
+CASES = ('next', 'next-chain', 'repeat-submit', 'repeat-submit-late', 'cancel-after-worker', 'rapid-input', 'previous', 'same-name', 'last-boundary', 'first-boundary',
          'focus-valid', 'focus-conflict', 'focus-invalid', 'cancel',
          'tab-conflict', 'tab-invalid', 'latest-pointer', 'programmatic-focus', 'tree-parent-next')
 parser = argparse.ArgumentParser(description=__doc__)
@@ -143,9 +143,13 @@ try:
             assert evidence['preArmSnapshot']['text'] == typed and evidence['preArmSnapshot']['uri'] == uri(source), evidence
             assert evidence['preArmSnapshot']['receipt'] == evidence['sourceReceipt'], evidence
             continuation = scenario in ('next', 'next-chain', 'repeat-submit', 'repeat-submit-late', 'previous', 'same-name', 'tree-parent-next')
-            mutated = scenario in ('next', 'next-chain', 'repeat-submit', 'repeat-submit-late', 'cancel-after-worker', 'previous', 'first-boundary', 'last-boundary',
+            mutated = scenario in ('next', 'next-chain', 'repeat-submit', 'repeat-submit-late', 'cancel-after-worker', 'rapid-input', 'previous', 'first-boundary', 'last-boundary',
                                    'focus-valid', 'latest-pointer', 'tree-parent-next')
             expected = dict(before)
+            if scenario == 'rapid-input':
+                assert evidence['rapidInputSameDispatch'], evidence
+                assert typed.isascii(), typed
+                assert 'CONTROLLED ORDER: real F2/CtrlA/ASCII text in one dispatch with no focus wait' in log, log
             if scenario in ('repeat-submit', 'repeat-submit-late'):
                 assert evidence['repeatPendingSeen'], evidence
                 assert evidence['error'] == '', evidence
