@@ -977,21 +977,24 @@ impl qobject::FolderModel {
                         return;
                     }
                     if let Some(frozen) = rename_target.as_ref().filter(|target| target.tree_scope.is_some()) {
-                        // A navigation or intervening refresh must not transplant state into
-                        // a newer projection. The filesystem result remains committed.
-                        if !tree_generation_current { return; }
-                        let Ok(destination) = child_uri(&parent, &name) else { return };
-                        if let Some(identity) = frozen.identity {
-                            model.rust().selection_context.lock()
-                                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                                .rename_receipt(frozen.source.as_str(), destination.as_str(), &identity);
-                        }
-                        {
-                            let mut tree = tree_state(model.rust());
-                            let expanded = tree.expanded_uris().into_iter()
-                                .filter_map(|uri| remap_tree_uri(&uri, &frozen.source, &destination))
-                                .collect::<Vec<_>>();
-                            tree.restore_expanded(&expanded);
+                        // An intervening refresh must not transplant state into a newer
+                        // projection. Even then the committed filesystem change requires
+                        // another listing: the earlier read may predate this nested rename.
+                        if tree_generation_current {
+                            if let Ok(destination) = child_uri(&parent, &name) {
+                                // Only the exact receipt follows this rename. Hidden retained
+                                // descendant receipts are not migrated by this operation.
+                                if let Some(identity) = frozen.identity {
+                                    model.rust().selection_context.lock()
+                                        .unwrap_or_else(std::sync::PoisonError::into_inner)
+                                        .rename_receipt(frozen.source.as_str(), destination.as_str(), &identity);
+                                }
+                                let mut tree = tree_state(model.rust());
+                                let expanded = tree.expanded_uris().into_iter()
+                                    .filter_map(|uri| remap_tree_uri(&uri, &frozen.source, &destination))
+                                    .collect::<Vec<_>>();
+                                tree.restore_expanded(&expanded);
+                            }
                         }
                         model.as_mut().rust_mut().rename_target = None;
                         model.as_mut().sync_selection_context();
