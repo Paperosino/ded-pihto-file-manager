@@ -42,6 +42,18 @@ Rectangle {
     readonly property real occupiedTop: detachedActions ? Math.min(0, entryTop, actionBlockY) : 0
     readonly property real occupiedBottom: detachedActions
         ? Math.max(contents.implicitHeight, entryBottom, actionBlockY + actionBlockHeight) : contents.implicitHeight
+    // A narrow caption must not reduce supporting text to a one-word column or
+    // a strip above the card. Use free pane space beside the whole editing group.
+    readonly property real supportGroupLeft: Math.min(x,
+        sourceEntryRect.width > 0 ? sourceEntryRect.x : x, x + actionRow.x)
+    readonly property real supportGroupRight: Math.max(x + width,
+        sourceEntryRect.width > 0 ? sourceEntryRect.x + sourceEntryRect.width : x + width,
+        x + actionRow.x + actionRow.width)
+    readonly property real supportRoomLeft: Math.max(0, supportGroupLeft - Theme.small)
+    readonly property real supportRoomRight: Math.max(0, viewportWidth - supportGroupRight - Theme.small)
+    readonly property bool supportOnRight: detachedActions && supportRoomRight >= Theme.spaceL * 10
+    readonly property bool supportBeside: supportOnRight
+        || (detachedActions && supportRoomLeft >= Theme.spaceL * 10)
     readonly property real supportRoomAbove: Math.max(0, y + occupiedTop - viewportTop - Theme.small)
     readonly property real supportRoomBelow: Math.max(0, viewportHeight - y - occupiedBottom - Theme.small)
     readonly property bool supportAbove: renameMode && supportScroll.implicitHeight > supportRoomBelow
@@ -171,21 +183,30 @@ Rectangle {
         objectName: "renameSupportScroll"
         visible: (editor.renameMode && editor.directoryModel.renameEscaped)
             || editor.directoryModel.creatingDirectory || editor.directoryModel.creationError.length > 0
-        x: editor.detachedActions
-            ? Math.max(-editor.x, Math.min(0, editor.viewportWidth - editor.x - width))
-            : editor.renameMode ? 0 : Theme.small
-        width: editor.detachedActions ? Math.max(editor.width, Math.min(editor.viewportWidth, editor.preferredRenameWidth))
-            : editor.width - (editor.renameMode ? 0 : Theme.small * 2)
+        x: editor.supportBeside
+            ? editor.supportOnRight ? editor.supportGroupRight + Theme.small - editor.x
+                : editor.supportGroupLeft - Theme.small - width - editor.x
+            : editor.detachedActions
+                ? Math.max(-editor.x, Math.min(0, editor.viewportWidth - editor.x - width))
+                : editor.renameMode ? 0 : Theme.small
+        width: editor.supportBeside
+            ? Math.min(editor.preferredRenameWidth, editor.supportOnRight ? editor.supportRoomRight : editor.supportRoomLeft)
+            : editor.detachedActions ? Math.max(editor.width, Math.min(editor.viewportWidth, editor.preferredRenameWidth))
+                : editor.width - (editor.renameMode ? 0 : Theme.small * 2)
         padding: editor.renameMode ? Theme.small : 0
         // Basic/Fusion/Material put the bar over the control's right edge. Keep
         // its actual width reserved even while hidden, so wrapping cannot toggle it.
         rightPadding: editor.renameMode ? Theme.small + supportScroll.ScrollBar.vertical.width : 0
         implicitHeight: supportContents.implicitHeight + topPadding + bottomPadding
-        height: !visible ? 0 : editor.renameMode
-            ? Math.min(implicitHeight, editor.supportAbove ? editor.supportRoomAbove : editor.supportRoomBelow)
-            : implicitHeight
-        y: editor.supportAbove ? editor.occupiedTop - height - Theme.small
-            : editor.occupiedBottom + Theme.small + (editor.renameMode ? 0 : Theme.small)
+        height: !visible ? 0 : editor.supportBeside
+            ? Math.min(implicitHeight, Math.max(0, editor.viewportHeight - editor.viewportTop))
+            : editor.renameMode
+                ? Math.min(implicitHeight, editor.supportAbove ? editor.supportRoomAbove : editor.supportRoomBelow)
+                : implicitHeight
+        y: editor.supportBeside
+            ? Math.max(editor.viewportTop, Math.min(editor.y + editor.entryTop, editor.viewportHeight - height)) - editor.y
+            : editor.supportAbove ? editor.occupiedTop - height - Theme.small
+                : editor.occupiedBottom + Theme.small + (editor.renameMode ? 0 : Theme.small)
         clip: true
         contentWidth: availableWidth
         contentHeight: supportContents.implicitHeight
