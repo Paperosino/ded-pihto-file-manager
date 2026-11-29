@@ -257,6 +257,11 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "isDirectoryRow"]
         fn is_directory_row(self: &FolderModel, row: i32) -> bool;
+        /// Whether the visible row is part of the selection (the rubber band moves the
+        /// cursor to the first row it caught, REQ-SEL-021).
+        #[qinvokable]
+        #[cxx_name = "isRowSelected"]
+        fn is_row_selected(self: &FolderModel, row: i32) -> bool;
         #[qinvokable]
         #[cxx_name = "rowName"]
         fn row_name(self: &FolderModel, row: i32) -> QString;
@@ -293,6 +298,11 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "selectAll"]
         fn select_all(self: Pin<&mut FolderModel>);
+        /// Replace the selection with the given URIs, if they are visible rows
+        /// (REQ-SEL-036/040: the rubber band decides hits itself and only reports them).
+        #[qinvokable]
+        #[cxx_name = "selectSources"]
+        fn select_sources(self: Pin<&mut FolderModel>, sources_json: &QString) -> i32;
         #[qinvokable]
         #[cxx_name = "anchorRange"]
         fn anchor_range(self: Pin<&mut FolderModel>, row: i32);
@@ -797,6 +807,9 @@ impl qobject::FolderModel {
     /// Whether the row is a directory (REQ-SEL-015: the quick view says which it is).
     pub fn is_directory_row(&self, row: i32) -> bool {
         self.entry_at_row(row).is_some_and(|entry| entry.kind == EntryKind::Directory)
+    }
+    pub fn is_row_selected(&self, row: i32) -> bool {
+        self.entry_at_row(row).is_some_and(|entry| self.rust().selection.contains(entry.id))
     }
 
     pub fn row_uri(&self, row: i32) -> QString {
@@ -1388,6 +1401,43 @@ impl qobject::FolderModel {
         if let Some(id) = self.entry_at_row(row).map(|entry| entry.id) {
             self.as_mut().rust_mut().selection.anchor_if_absent(id);
         }
+    }
+    /// Replace the selection with the visible rows named by `sources_json`.
+    ///
+    /// The rubber band already knows which rows it intersects; this only maps those
+    /// URIs onto the current projection, so the hit test stays where the rectangles are
+    /// and the model never guesses geometry. Unmatched URIs are dropped rather than
+    /// selected by name, and the empty set is a legitimate result of a band over empty
+    /// space (REQ-SEL-037 restores through `restore_selection_sources`).
+    pub fn select_sources(mut self: Pin<&mut Self>, sources_json: &QString) -> i32 {
+        if self.rust().busy || self.rust().projecting {
+            return -1;
+        }
+        let Some(parent) = self.rust().uri.clone() else {
+            return -1;
+        };
+        let Ok(wanted) = crate::copy_sources::decode(&sources_json.to_string()) else {
+            return -1;
+        };
+        let wanted: BTreeSet<String> =
+            wanted.into_iter().map(|source| source.uri.to_string()).collect();
+        let order = self.visible_order();
+        let selected: Vec<EntryId> = order
+            .iter()
+            .filter(|id| {
+                self.rust()
+                    .row_by_id
+                    .get(id)
+                    .and_then(|row| self.entry_at_row(i32::try_from(*row).ok()?))
+                    .and_then(|entry| child_uri(&parent, &entry.name).ok())
+                    .is_some_and(|uri| wanted.contains(uri.as_str()))
+            })
+            .copied()
+            .collect();
+        let before = self.rust().selection.ids().collect();
+        self.as_mut().rust_mut().selection.select_all(&selected);
+        self.publish_selection(before);
+        i32::try_from(selected.len()).unwrap_or(i32::MAX)
     }
     pub fn select_all(mut self: Pin<&mut Self>) {
         if self.rust().busy || self.rust().projecting {

@@ -298,6 +298,24 @@ Rectangle {
     // The view owns the keyboard focus; this flag tells AT which row the cursor is on.
     Accessible.focused: controller.cursorRow === index && controller.activeFocus
     // REQ-A11Y-010: one sentence at most.
+    // Interaction spec §5, REQ-SEL-036: the row decides whether the live rubber band
+    // intersects it, from the rectangle it actually occupies. The band therefore hits by
+    // intersection and not by the row's centre, and it never measures a delegate that is
+    // not laid out. `bandRevision` is the rectangle's version, so a drag re-evaluates
+    // every visible row without a per-frame walk of the view.
+    readonly property bool bandTouched: {
+        const live = row.controller.band
+        if (!live) return false
+        // The read below is what makes the binding depend on the revision: a drag bumps
+        // it, so every visible row re-evaluates without a per-frame walk of the view.
+        if (row.controller.bandRevision < 0) return false
+        const rectangle = row.controller.bandRect
+        const dot = row.mapToItem(row.controller, 0, 0)
+        const hit = rectangle.x < dot.x + row.width && dot.x < rectangle.x + rectangle.width
+            && rectangle.y < dot.y + row.height && dot.y < rectangle.y + rectangle.height
+        row.controller.bandHits[row.index] = hit
+        return hit
+    }
     HoverHandler { id: pointer }
     TapHandler {
         onTapped: {

@@ -401,10 +401,100 @@ FocusScope {
     readonly property int selectionCount: treeActive ? treeSelectionCount : activeDirectoryModel.selectedCount
     readonly property int entryCount: treeActive ? (readyTreeItem ? readyTreeItem.count : 0) : activeDirectoryModel.count
     readonly property string treeCurrentName: readyTreeItem ? readyTreeItem.currentName : ""
+    // Section 5 of the interaction spec: the rubber band. Details and Icons only — the
+    // tree, Miller columns and the gallery each need their own rule for what a rectangle
+    // means (REQ-SEL-044/045), so they keep the current behaviour instead of silently
+    // gaining a band with an undefined hit test.
+    readonly property bool bandAvailable: !treeActive && !columnsActive && !galleryActive
+    /// Where the band started, in viewport content coordinates.
+    readonly property point bandStart: Qt.point(0, 0)
+    /// The dragged rectangle, normalised and already clipped to the viewport.
+    readonly property rect bandRect: Qt.rect(0, 0, 0, 0)
+    readonly property bool bandActive: bandRect.width > 0 && bandRect.height > 0
+    /// Escape during a band: restore the selection as it stood when the drag began and
+    /// drop the marker, without waiting for the button release (REQ-SEL-037).
+    function cancelBand() {
+        if (!band) { bandCancelled = false; return }
+        endBand(false)
+        bandCancelled = true
+    }
     function selectAllVisible() { if (treeActive) { if (readyTreeItem) readyTreeItem.selectAll() } else activeDirectoryModel.selectAll() }
     function invertVisibleSelection() { if (treeActive) { if (readyTreeItem) readyTreeItem.invertSelection() } else activeDirectoryModel.invertSelection() }
     function clearVisibleSelection() { if (treeActive) { if (readyTreeItem) readyTreeItem.clearSelection() } else activeDirectoryModel.clearSelection() }
 
+    /// Live state of one rubber-band drag (interaction spec §5).
+    ///
+    /// `base` is the selection at the moment the drag started: Escape restores it
+    /// (REQ-SEL-037) and `Shift` adds to it (REQ-SEL-039). The hit test runs over the
+    /// delegates that are already laid out, so the band never reads the filesystem
+    /// (REQ-SEL-040) and only intersects rows instead of testing their centres
+    /// (REQ-SEL-036).
+    property var band: null
+    /// Set by Escape during a drag: the release then restores the start selection instead
+    /// of committing the band (REQ-SEL-037).
+    property bool bandCancelled: false
+    /// Bumped on every band update so a row's binding on its own hit is re-evaluated.
+    property int bandRevision: 0
+    /// Height of the column header above the scrolling viewport: the band starts only
+    /// from the list's background, never from the header (REQ-SEL-038).
+    readonly property real headerOffset: mode === "list" && listHeader ? listHeader.height : 0
+    /// Rows caught by the live band, as a sparse array indexed by display row. Each
+    /// delegate writes its own entry and reads it back, so the rows decide their own hit
+    /// from the rectangle they actually occupy (REQ-SEL-036) and nothing is measured from
+    /// an estimated row height.
+    property var bandHits: []
+    function beginBand(startX, startY, modifiers) {
+        const viewport = loader.item
+        if (!viewport || !bandAvailable || newFolderEditing || activeDirectoryModel.busy) return false
+        // Shift+click on the background extends the range to the last entry (§3.3), and
+        // Ctrl+click on the background changes nothing on Linux (§3.3). Neither starts a
+        // band, exactly as they change nothing else (REQ-SEL-039).
+        if (modifiers & Qt.ShiftModifier) { activeDirectoryModel.selectRow(activeDirectoryModel.count - 1, selectionModifiers(Qt.ShiftModifier)); return false }
+        if (modifiers & Qt.ControlModifier) return false
+        const order = []
+        for (let row = 0; row < activeDirectoryModel.count; ++row) order.push(activeDirectoryModel.rowUri(row))
+        band = { startX: startX, startY: startY, base: JSON.parse(activeDirectoryModel.selectedSourcesJson()), order: order }
+        bandHits = []
+        bandStart = Qt.point(startX, startY)
+        bandRect = Qt.rect(0, 0, 0, 0)
+        return true
+    }
+    /// Publish where the pointer is now. The delegates have already written
+    /// `bandHits` from their own rectangles; this collects them in display order so the
+    /// model receives a `ViewIndex`-ordered set (REQ-SEL-023), and touches no disk
+    /// (REQ-SEL-040).
+    function updateBand(currentX, currentY) {
+        const live = band
+        if (!live) return
+        bandRect = Qt.rect(Math.min(live.startX, currentX), Math.min(live.startY, currentY),
+            Math.abs(currentX - live.startX), Math.abs(currentY - live.startY))
+        // Raise the generation so every row re-evaluates against the new rectangle.
+        ++bandRevision
+        const hit = []
+        for (let row = 0; row < live.order.length; ++row)
+            if (bandHits[row]) hit.push(live.order[row])
+        batchSelectSources(JSON.stringify(hit))
+    }
+    function batchSelectSources(sourcesJson) { activeDirectoryModel.selectSources(sourcesJson) }
+    function endBand(commit) {
+        const live = band
+        band = null
+        bandHits = []
+        ++bandRevision
+        bandStart = Qt.point(0, 0)
+        bandRect = Qt.rect(0, 0, 0, 0)
+        if (!live) return
+        // Escape during the drag restores the selection as it stood at the start
+        // (REQ-SEL-037). The rows were never modified, so this is an ordinary selection
+        // write and leaves no journal record.
+        if (!commit) { if (activeDirectoryModel.restoreSelectionSources(JSON.stringify(live.base)) < 0) activeDirectoryModel.clearSelection(); return }
+        const viewport = loader.item
+        if (!viewport) return
+        // The cursor follows the first entry the band caught; a band over empty space
+        // leaves both the selection and the anchor empty.
+        for (let row = 0; row < activeDirectoryModel.count; ++row)
+            if (activeDirectoryModel.isRowSelected(row)) { currentIndex = row; viewport.positionViewAtIndex(row, ListView.Contain); return }
+    }
     function selectionSourcesJson() { return treeActive ? treeSelectedSourcesJson() : activeDirectoryModel.selectedSourcesJson() }
     function copySelectedFiles() {
         if (treeActive) { if (readyTreeItem) activeDirectoryModel.copyUris(readyTreeItem.selectedUris, 2) }
@@ -847,22 +937,85 @@ FocusScope {
         }
         }
     }
-    TapHandler {
+    /// The background of the view: a plain click clears the selection (§3.3) and a drag
+    /// from it draws the rubber band (§5). Both belong to the viewport, never to a row,
+    /// the column header or a hover button, because those use their own handlers above.
+    Item {
+        id: backgroundSurface
+        objectName: "viewBackground"
+        anchors.fill: parent
         enabled: !root.newFolderEditing && !root.columnsActive && !root.treeActive && !root.galleryActive
-        onTapped: {
-            const item = loader.item
-            if (!item) return
-            // The header/editor offset belongs to FileView, not the scrolling viewport.
-            // Test only visible canvas coordinates before converting to content space.
-            const local = item.mapFromItem(root, point.position.x, point.position.y)
-            if (local.x < 0 || local.y < 0 || local.x >= item.width || local.y >= item.height) return
-            if (item.indexAt(local.x + item.contentX, local.y + item.contentY) >= 0) return
-            if (point.modifiers & (Qt.AltModifier | Qt.MetaModifier)) return
-            root.clearTypeAhead()
-            if (point.modifiers & Qt.ShiftModifier)
-                root.activeDirectoryModel.selectRow(root.activeDirectoryModel.count - 1, root.selectionModifiers(point.modifiers))
-            else if (!(point.modifiers & Qt.ControlModifier))
-                root.activeDirectoryModel.clearSelection()
+        TapHandler {
+            id: backgroundTap
+            onTapped: {
+                const item = loader.item
+                if (!item) return
+                // The header/editor offset belongs to FileView, not the scrolling viewport.
+                // Test only visible canvas coordinates before converting to content space.
+                const local = item.mapFromItem(root, point.position.x, point.position.y)
+                if (local.x < 0 || local.y < 0 || local.x >= item.width || local.y >= item.height) return
+                if (item.indexAt(local.x + item.contentX, local.y + item.contentY) >= 0) return
+                if (point.modifiers & (Qt.AltModifier | Qt.MetaModifier)) return
+                root.clearTypeAhead()
+                root.forceActiveFocus()
+                if (point.modifiers & Qt.ShiftModifier)
+                    root.activeDirectoryModel.selectRow(root.activeDirectoryModel.count - 1, root.selectionModifiers(point.modifiers))
+                else if (!(point.modifiers & Qt.ControlModifier))
+                    root.activeDirectoryModel.clearSelection()
+            }
+        }
+        DragHandler {
+            id: backgroundDrag
+            objectName: "rubberBandDrag"
+            target: null
+            // The band starts only from the viewport background: a press on a row, the
+            // header or a hover button is claimed by that item's own handler first, and
+            // this handler takes over only a press nobody else wanted (REQ-SEL-038).
+            dragThreshold: Qt.styleHints.startDragDistance
+            enabled: root.bandAvailable
+            onActiveChanged: {
+                const item = loader.item
+                if (!item) return
+                if (active) {
+                    const local = item.mapFromItem(root, centroid.scenePosition.x, centroid.scenePosition.y)
+                    // The column header and the new-folder editor sit above the viewport in
+                    // FileView, and a row claims its own press, so neither is the
+                    // background where a band may start (REQ-SEL-038).
+                    const inside = local.y >= root.headerOffset && local.x >= 0 && local.y >= 0
+                        && local.x < item.width && local.y < item.height
+                        && item.indexAt(local.x + item.contentX, local.y + item.contentY) < 0
+                    if (inside) {
+                        root.forceActiveFocus()
+                        if (!root.beginBand(local.x + item.contentX, local.y + item.contentY, centroid.modifiers)) return
+                    }
+                } else if (root.band) {
+                    // Releasing the button commits. Escape cancels the band before this
+                    // runs (REQ-SEL-037), so the release only reports what is left.
+                    if (root.bandCancelled) root.endBand(false)
+                    else root.endBand(true)
+                    root.bandCancelled = false
+                }
+            }
+            onCentroidChanged: {
+                const item = loader.item
+                if (!active || !item || !root.band) return
+                const local = item.mapFromItem(root, centroid.scenePosition.x, centroid.scenePosition.y)
+                root.updateBand(local.x + item.contentX, local.y + item.contentY)
+            }
+        }
+        Rectangle {
+            id: rubberBand
+            objectName: "rubberBand"
+            visible: root.bandActive
+            x: root.bandRect.x - (loader.item ? loader.item.contentX : 0)
+            y: root.bandRect.y - (loader.item ? loader.item.contentY : 0)
+            width: root.bandRect.width
+            height: root.bandRect.height
+            color: Theme.primaryContainer
+            opacity: 0.35
+            radius: Theme.radiusSmall
+            border.color: Theme.primary
+            border.width: 1
         }
     }
     Keys.onPressed: event => {
@@ -1011,6 +1164,9 @@ FocusScope {
             // is one action either way.
             else if (layer === 5 || layer === 6) { cancelNewFolder() }
             else if (layer === 8 || layer === 0) {
+                // A band in progress is the innermost layer: Escape restores the selection
+                // it started from and keeps everything else untouched (REQ-SEL-037).
+                if (root.band) { root.cancelBand(); event.accepted = true; return }
                 if (!cutLifecycle.cancelCut()) {
                     if (root.treeActive) { if (root.readyTreeItem) root.readyTreeItem.clearSelection() }
                     else if (layer === 8) activeDirectoryModel.clearSelection()
