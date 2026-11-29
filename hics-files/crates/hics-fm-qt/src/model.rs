@@ -217,6 +217,11 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "selectedUrisJson"]
         fn selected_uris_json(self: &FolderModel) -> QString;
+        /// Snapshot the given visible rows as `selectSources` expects them: a band hit is a
+        /// set of rows, not the current selection, and `decode` rejects bare URIs.
+        #[qinvokable]
+        #[cxx_name = "sourcesSnapshotForRows"]
+        fn sources_snapshot_for_rows(self: &FolderModel, rows_json: &QString) -> QString;
         /// Whether the row is a directory, for the quick view (REQ-SEL-015).
         /// Rebuild the tree root from the current listing (called when the tree view opens
         /// or the folder changes).
@@ -876,6 +881,35 @@ impl qobject::FolderModel {
             return QString::default();
         }
         rows.sort_unstable();
+        let mut sources = Vec::with_capacity(rows.len());
+        let mut bytes = 0usize;
+        for row in rows {
+            let Some(entry) = self.entry_at_row(row) else {
+                return QString::default();
+            };
+            let Ok(uri) = child_uri(parent, &entry.name) else {
+                return QString::default();
+            };
+            bytes += uri.as_str().len();
+            if bytes > crate::copy_sources::MAX_BYTES {
+                return QString::default();
+            }
+            sources.push(crate::copy_sources::Source { uri, expected: entry.local_identity });
+        }
+        QString::from(&crate::copy_sources::encode(&sources).unwrap_or_default())
+    }
+    /// The same snapshot shape as `selected_sources_json`, for an explicit list of rows.
+    ///
+    /// The rubber band decides its hits itself and then needs them in the form
+    /// `selectSources` accepts; passing plain URIs made `decode` reject the snapshot and the
+    /// model answered `-1` without selecting anything.
+    pub fn sources_snapshot_for_rows(&self, rows_json: &QString) -> QString {
+        let Some(parent) = self.rust().uri.as_ref() else {
+            return QString::from("[]");
+        };
+        let Ok(rows) = serde_json::from_str::<Vec<i32>>(&rows_json.to_string()) else {
+            return QString::default();
+        };
         let mut sources = Vec::with_capacity(rows.len());
         let mut bytes = 0usize;
         for row in rows {

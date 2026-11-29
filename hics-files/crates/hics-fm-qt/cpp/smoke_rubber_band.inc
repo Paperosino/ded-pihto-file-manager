@@ -44,6 +44,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BAND") == 1 && !m_bandDone) {
         // specifiers than arguments, which is undefined behaviour and made every reading
         // from this line untrustworthy.
         std::fprintf(stderr, "band log: %s\n", qPrintable(view->property("bandLog").toString()));
+        std::fprintf(stderr, "band diag: %s\n", qPrintable(view->property("bandDiag").toString()));
         const auto rect = view->property("bandRect").toRectF();
         std::fprintf(stderr,
             "band probe: %s (handlerActive=%d band=%d avail=%d threshold=%d rect=(%.1f,%.1f,%.1f,%.1f))\n",

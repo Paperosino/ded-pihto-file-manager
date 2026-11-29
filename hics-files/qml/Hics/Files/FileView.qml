@@ -556,14 +556,27 @@ FocusScope {
         if (!live) return
         bandRect = Qt.rect(Math.min(live.startX, currentX), Math.min(live.startY, currentY),
             Math.abs(currentX - live.startX), Math.abs(currentY - live.startY))
-        // Raise the generation so every row re-evaluates against the new rectangle.
-        ++bandRevision
+        // The hit test is done here, against the rectangle that was just computed, rather
+        // than read from the delegates: their bindings re-evaluate after this function
+        // returns, so the array still holds the previous frame — and the last update of a
+        // drag, the one that decides the selection, always saw an empty one.
         const hit = []
-        for (let row = 0; row < live.order.length; ++row)
-            if (bandHits[row]) hit.push(live.order[row])
-        batchSelectSources(JSON.stringify(hit))
+        const viewport = loader.item
+        for (let row = 0; row < live.order.length; ++row) {
+            const item = viewport ? viewport.itemAtIndex(row) : null
+            if (!item) continue
+            const origin = item.mapToItem(root, 0, 0)
+            if (bandRect.x < origin.x + item.width && origin.x < bandRect.x + bandRect.width
+                && bandRect.y < origin.y + item.height && origin.y < bandRect.y + bandRect.height)
+                hit.push(row)
+        }
+        batchSelectRows(JSON.stringify(hit))
     }
-    function batchSelectSources(sourcesJson) { activeDirectoryModel.selectSources(sourcesJson) }
+    /// `selectSources` takes an identity snapshot, not bare URIs, so the rows the band
+    /// touched are snapshotted first and then handed over whole.
+    function batchSelectRows(rowsJson) {
+        activeDirectoryModel.selectSources(activeDirectoryModel.sourcesSnapshotForRows(rowsJson))
+    }
     function endBand(commit) {
         const live = band
         band = null
