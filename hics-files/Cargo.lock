@@ -469,6 +469,7 @@ dependencies = [
  "hics-fm-vfs",
  "libc",
  "pkg-config",
+ "serde",
  "serde_json",
  "tempfile",
  "tokio",
