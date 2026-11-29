@@ -60,7 +60,6 @@ fn run() -> Result<(), Box<dyn Error>> {
     drop(app);
     let started = std::time::Instant::now();
     let budget = std::time::Duration::from_secs(2);
-    let views_saved = runtime.block_on(hics_fm_qt::flush_view_state(budget));
     let watch_stopped = match places_watch {
         Some(watch) => runtime
             .block_on(async {
@@ -72,16 +71,19 @@ fn run() -> Result<(), Box<dyn Error>> {
     };
     let drained =
         runtime.block_on(hics_fm_qt::drain_operations(budget.saturating_sub(started.elapsed())));
+    // Namespace jobs retain priority over preference persistence within the exit budget.
+    let views_saved =
+        runtime.block_on(hics_fm_qt::flush_view_state(budget.saturating_sub(started.elapsed())));
     runtime.shutdown_timeout(budget.saturating_sub(started.elapsed()));
     if status != 0 {
         return Err(format!("GUI exited with status {status}").into());
     }
-    views_saved.map_err(|error| format!("view-state shutdown failed: {error}"))?;
     if !watch_stopped {
         return Err("XDG observation shutdown deadline exceeded".into());
     }
     if !drained {
         return Err("operation shutdown deadline exceeded; journal reconciliation required".into());
     }
+    views_saved.map_err(|error| format!("view-state shutdown failed: {error}"))?;
     Ok(())
 }
