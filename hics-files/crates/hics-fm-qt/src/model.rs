@@ -839,9 +839,7 @@ impl qobject::FolderModel {
             match EntryName::new(name.to_string().into_bytes()) {
                 Ok(name) => name,
                 Err(_) => {
-                    self.set_creation_error(QString::from(
-                        "Имя не может быть пустым, «.», «..» или содержать / и NUL.",
-                    ));
+                    self.set_creation_error(message(codes::INVALID_ENTRY_NAME, &[]));
                     return;
                 },
             }
@@ -865,9 +863,7 @@ impl qobject::FolderModel {
         let name = match EntryName::new(name.to_string().into_bytes()) {
             Ok(name) => name,
             Err(_) => {
-                self.set_creation_error(QString::from(
-                    "Имя не может быть пустым, «.», «..» или содержать / и NUL.",
-                ));
+                self.set_creation_error(message(codes::INVALID_ENTRY_NAME, &[]));
                 return;
             },
         };
@@ -889,11 +885,10 @@ impl qobject::FolderModel {
             .map(|target| target.parent.clone())
             .unwrap_or_else(|| scope.clone());
         if name.as_bytes().len() > 255 {
-            self.set_creation_error(QString::from(&format!(
-                "Имя длиннее 255 байт: {} байт, {} символов.",
-                name.as_bytes().len(),
-                name.display().chars().count()
-            )));
+            self.set_creation_error(message(codes::ENTRY_NAME_TOO_LONG, &[
+                &name.as_bytes().len().to_string(),
+                &name.display().chars().count().to_string(),
+            ]));
             return;
         }
         let target = match child_uri(&parent, &name) {
@@ -926,40 +921,39 @@ impl qobject::FolderModel {
                     return;
                 }
                 let error = match &result {
-                    Ok(_) => String::new(),
+                    Ok(_) => QString::default(),
                     Err(hics_fm_ops::OperationError::Backend(VfsError::Io { source, .. }))
                         if source.kind() == std::io::ErrorKind::AlreadyExists =>
                     {
-                        "Объект с таким именем уже существует. Выберите другое имя.".into()
+                        message(codes::DESTINATION_EXISTS, &[name.display_one_line().as_ref()])
                     },
                     Err(hics_fm_ops::OperationError::Backend(VfsError::PermissionDenied { .. })) => {
-                        if renaming {
-                            "Нет прав на переименование в этом каталоге.".into()
-                        } else {
-                            "Нет прав на создание папки в этом каталоге.".into()
-                        }
+                        message(if renaming { codes::RENAME_PERMISSION } else { codes::CREATE_DIRECTORY_PERMISSION }, &[])
                     },
                     Err(hics_fm_ops::OperationError::Backend(VfsError::SourceChanged { .. })) if renaming => {
-                        "Исходный объект изменился или его идентичность не подтверждена. Переименование не выполнялось. Черновик сохранён; отмените ввод, обновите каталог и выберите объект заново.".into()
+                        message(codes::RENAME_SOURCE_CHANGED, &[])
                     },
                     Err(hics_fm_ops::OperationError::Backend(VfsError::NotFound { .. })) if renaming => {
-                        "Элемент больше не существует. Отмените редактирование и обновите каталог."
-                            .into()
+                        message(codes::RENAME_SOURCE_MISSING, &[])
                     },
-                    Err(hics_fm_ops::OperationError::Uncertain { op, detail }) => format!("Результат операции {op} не подтверждён. Файлы могли измениться. Отмените редактирование и обновите каталог. {detail}"),
-                    Err(hics_fm_ops::OperationError::Worker(error)) => format!("Движок не подтвердил результат. Отмените редактирование и обновите каталог. {error}"),
-                    Err(hics_fm_ops::OperationError::RecoveryRequired) => "Журнал требует восстановления. Новое изменение файлов не запускалось.".into(),
-                    Err(hics_fm_ops::OperationError::Journal(error)) => format!("Журнал операций недоступен; изменение файлов не запускалось. {error}"),
-                    Err(error) => format!(
-                        "{}: {error}",
-                        if renaming {
-                            "Не удалось переименовать"
-                        } else {
-                            "Не удалось создать папку"
-                        }
+                    Err(hics_fm_ops::OperationError::Uncertain { op, detail }) => {
+                        message(codes::NAMESPACE_UNCERTAIN, &[&op.to_string(), detail])
+                    },
+                    Err(hics_fm_ops::OperationError::Worker(error)) => {
+                        message(codes::NAMESPACE_WORKER_FAILED, &[error])
+                    },
+                    Err(hics_fm_ops::OperationError::RecoveryRequired) => {
+                        message(codes::NAMESPACE_RECOVERY_REQUIRED, &[])
+                    },
+                    Err(hics_fm_ops::OperationError::Journal(error)) => {
+                        message(codes::NAMESPACE_JOURNAL_FAILED, &[&error.to_string()])
+                    },
+                    Err(error) => message(
+                        if renaming { codes::RENAME_FAILED } else { codes::CREATE_DIRECTORY_FAILED },
+                        &[&error.to_string()],
                     ),
                 };
-                model.as_mut().set_creation_error(QString::from(&error));
+                model.as_mut().set_creation_error(error);
                 model.as_mut().set_creating_directory(false);
                 if model.rust().creation_serial != serial {
                     return;
@@ -4377,6 +4371,20 @@ mod tree_listing_tests {
 /// parameters goes to `hics_message`, which produces the localized sentence from the
 /// catalog context `Hics::Files::Errors`.
 pub(crate) mod codes {
+    pub(crate) const INVALID_ENTRY_NAME: &str = "invalid_entry_name";
+    pub(crate) const ENTRY_NAME_TOO_LONG: &str = "entry_name_too_long";
+    pub(crate) const RENAME_PERMISSION: &str = "rename_permission";
+    pub(crate) const CREATE_DIRECTORY_PERMISSION: &str = "create_directory_permission";
+    pub(crate) const RENAME_SOURCE_CHANGED: &str = "rename_source_changed";
+    pub(crate) const RENAME_SOURCE_MISSING: &str = "rename_source_missing";
+    pub(crate) const NAMESPACE_UNCERTAIN: &str = "namespace_uncertain";
+    pub(crate) const NAMESPACE_WORKER_FAILED: &str = "namespace_worker_failed";
+    pub(crate) const NAMESPACE_RECOVERY_REQUIRED: &str = "namespace_recovery_required";
+    pub(crate) const NAMESPACE_JOURNAL_FAILED: &str = "namespace_journal_failed";
+    pub(crate) const RENAME_FAILED: &str = "rename_failed";
+    pub(crate) const CREATE_DIRECTORY_FAILED: &str = "create_directory_failed";
+    pub(crate) const RENAME_DRAFT_STALE: &str = "rename_draft_stale";
+    pub(crate) const DESTINATION_EXISTS: &str = "destination_exists";
     pub(crate) const SOURCE_CHANGED: &str = "source_changed";
     pub(crate) const INVALID_BYTE_NAME: &str = "invalid_byte_name";
     pub(crate) const MISSING_SOURCE_IDENTITY: &str = "missing_source_identity";

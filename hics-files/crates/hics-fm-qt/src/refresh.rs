@@ -263,7 +263,7 @@ impl qobject::FolderModel {
                         }
                         if model.rust().rename_target.as_ref().is_some_and(|target| target.tree_scope.is_none() && (!present.contains(&target.id) || by_id.get(&target.id).and_then(|row|usize::try_from(*row).ok()).and_then(|row|visible.get(row)).and_then(|index|entries.get(*index)).is_none_or(|entry|entry.name!=target.name))) {
                             model.as_mut().rust_mut().rename_target=None;
-                            model.as_mut().set_creation_error(QString::from("Исходный объект изменился или исчез. Черновик сохранён; отмените ввод и выберите объект заново."));
+                            model.as_mut().set_creation_error(message(codes::RENAME_DRAFT_STALE, &[]));
                         }
                         model.as_mut().rust_mut().projecting = true;
                         let applied = model.as_mut().patch_rows(&removed, &inserted)

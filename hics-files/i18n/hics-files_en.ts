@@ -2292,5 +2292,57 @@ Details: %2</source>
             <translation>The object may have moved to %1, but its identity could not be confirmed. Check the original location and the trash before continuing.
 Details: %2</translation>
         </message>
+        <message>
+            <source>A name cannot be empty, be “.” or “..”, or contain / or NUL.</source>
+            <translation>A name cannot be empty, be “.” or “..”, or contain / or NUL.</translation>
+        </message>
+        <message>
+            <source>The name exceeds 255 bytes: %1 bytes, %2 characters.</source>
+            <translation>The name exceeds 255 bytes: %1 bytes, %2 characters.</translation>
+        </message>
+        <message>
+            <source>You do not have permission to rename items in this folder.</source>
+            <translation>You do not have permission to rename items in this folder.</translation>
+        </message>
+        <message>
+            <source>You do not have permission to create a folder here.</source>
+            <translation>You do not have permission to create a folder here.</translation>
+        </message>
+        <message>
+            <source>The source changed or its identity could not be confirmed. The rename was refused. Your draft was kept; cancel editing, refresh the folder and select the object again.</source>
+            <translation>The source changed or its identity could not be confirmed. The rename was refused. Your draft was kept; cancel editing, refresh the folder and select the object again.</translation>
+        </message>
+        <message>
+            <source>The item no longer exists. Cancel editing and refresh the folder.</source>
+            <translation>The item no longer exists. Cancel editing and refresh the folder.</translation>
+        </message>
+        <message>
+            <source>The outcome of operation %1 is unconfirmed. Files may have changed. Cancel editing and refresh the folder. %2</source>
+            <translation>The outcome of operation %1 is unconfirmed. Files may have changed. Cancel editing and refresh the folder. %2</translation>
+        </message>
+        <message>
+            <source>The engine did not confirm the outcome. Files may have changed. Cancel editing and refresh the folder. %1</source>
+            <translation>The engine did not confirm the outcome. Files may have changed. Cancel editing and refresh the folder. %1</translation>
+        </message>
+        <message>
+            <source>The journal needs recovery. No new file change was started.</source>
+            <translation>The journal needs recovery. No new file change was started.</translation>
+        </message>
+        <message>
+            <source>The operation journal is unavailable; no file change was started. %1</source>
+            <translation>The operation journal is unavailable; no file change was started. %1</translation>
+        </message>
+        <message>
+            <source>Could not rename: %1</source>
+            <translation>Could not rename: %1</translation>
+        </message>
+        <message>
+            <source>Could not create the folder: %1</source>
+            <translation>Could not create the folder: %1</translation>
+        </message>
+        <message>
+            <source>The source changed or disappeared. Your draft was kept; cancel editing and select the object again.</source>
+            <translation>The source changed or disappeared. Your draft was kept; cancel editing and select the object again.</translation>
+        </message>
 </context>
 </TS>

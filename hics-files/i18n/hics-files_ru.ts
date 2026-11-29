@@ -2305,5 +2305,57 @@ Details: %2</source>
             <translation>Возможно, объект перемещён в %1, но подтвердить его идентичность не удалось. Перед продолжением проверьте исходное расположение и корзину.
 Подробности: %2</translation>
         </message>
+        <message>
+            <source>A name cannot be empty, be “.” or “..”, or contain / or NUL.</source>
+            <translation>Имя не может быть пустым, «.», «..» или содержать / и NUL.</translation>
+        </message>
+        <message>
+            <source>The name exceeds 255 bytes: %1 bytes, %2 characters.</source>
+            <translation>Имя длиннее 255 байт: %1 байт, %2 символов.</translation>
+        </message>
+        <message>
+            <source>You do not have permission to rename items in this folder.</source>
+            <translation>Нет прав на переименование в этом каталоге.</translation>
+        </message>
+        <message>
+            <source>You do not have permission to create a folder here.</source>
+            <translation>Нет прав на создание папки в этом каталоге.</translation>
+        </message>
+        <message>
+            <source>The source changed or its identity could not be confirmed. The rename was refused. Your draft was kept; cancel editing, refresh the folder and select the object again.</source>
+            <translation>Исходный объект изменился или его идентичность не подтверждена. Переименование отклонено. Черновик сохранён; отмените ввод, обновите каталог и выберите объект заново.</translation>
+        </message>
+        <message>
+            <source>The item no longer exists. Cancel editing and refresh the folder.</source>
+            <translation>Элемент больше не существует. Отмените редактирование и обновите каталог.</translation>
+        </message>
+        <message>
+            <source>The outcome of operation %1 is unconfirmed. Files may have changed. Cancel editing and refresh the folder. %2</source>
+            <translation>Результат операции %1 не подтверждён. Файлы могли измениться. Отмените редактирование и обновите каталог. %2</translation>
+        </message>
+        <message>
+            <source>The engine did not confirm the outcome. Files may have changed. Cancel editing and refresh the folder. %1</source>
+            <translation>Движок не подтвердил результат. Файлы могли измениться. Отмените редактирование и обновите каталог. %1</translation>
+        </message>
+        <message>
+            <source>The journal needs recovery. No new file change was started.</source>
+            <translation>Журнал требует восстановления. Новое изменение файлов не запускалось.</translation>
+        </message>
+        <message>
+            <source>The operation journal is unavailable; no file change was started. %1</source>
+            <translation>Журнал операций недоступен; изменение файлов не запускалось. %1</translation>
+        </message>
+        <message>
+            <source>Could not rename: %1</source>
+            <translation>Не удалось переименовать: %1</translation>
+        </message>
+        <message>
+            <source>Could not create the folder: %1</source>
+            <translation>Не удалось создать папку: %1</translation>
+        </message>
+        <message>
+            <source>The source changed or disappeared. Your draft was kept; cancel editing and select the object again.</source>
+            <translation>Исходный объект изменился или исчез. Черновик сохранён; отмените ввод и выберите объект заново.</translation>
+        </message>
 </context>
 </TS>

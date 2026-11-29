@@ -41,6 +41,19 @@ QString hics_message(const QString& code, const QString& arguments)
     const QStringList parts =
         arguments.isEmpty() ? QStringList() : arguments.split(QLatin1String(kArgSeparator));
 
+    if (key == QLatin1String("invalid_entry_name")) return tr("A name cannot be empty, be “.” or “..”, or contain / or NUL.");
+    if (key == QLatin1String("entry_name_too_long")) return tr("The name exceeds 255 bytes: %1 bytes, %2 characters.").arg(parts.value(0), parts.value(1));
+    if (key == QLatin1String("rename_permission")) return tr("You do not have permission to rename items in this folder.");
+    if (key == QLatin1String("create_directory_permission")) return tr("You do not have permission to create a folder here.");
+    if (key == QLatin1String("rename_source_changed")) return tr("The source changed or its identity could not be confirmed. The rename was refused. Your draft was kept; cancel editing, refresh the folder and select the object again.");
+    if (key == QLatin1String("rename_source_missing")) return tr("The item no longer exists. Cancel editing and refresh the folder.");
+    if (key == QLatin1String("namespace_uncertain")) return tr("The outcome of operation %1 is unconfirmed. Files may have changed. Cancel editing and refresh the folder. %2").arg(parts.value(0), parts.value(1));
+    if (key == QLatin1String("namespace_worker_failed")) return tr("The engine did not confirm the outcome. Files may have changed. Cancel editing and refresh the folder. %1").arg(parts.value(0));
+    if (key == QLatin1String("namespace_recovery_required")) return tr("The journal needs recovery. No new file change was started.");
+    if (key == QLatin1String("namespace_journal_failed")) return tr("The operation journal is unavailable; no file change was started. %1").arg(parts.value(0));
+    if (key == QLatin1String("rename_failed")) return tr("Could not rename: %1").arg(parts.value(0));
+    if (key == QLatin1String("create_directory_failed")) return tr("Could not create the folder: %1").arg(parts.value(0));
+    if (key == QLatin1String("rename_draft_stale")) return tr("The source changed or disappeared. Your draft was kept; cancel editing and select the object again.");
     if (key == QLatin1String("paste_failed")) return tr("Could not paste this item.\n%1").arg(parts.value(0));
     if (key == QLatin1String("source_changed")) return tr("The source has changed. Refresh the folder and select the object again.");
     if (key == QLatin1String("paste_source_unavailable")) return tr("The source is unavailable or its identity could not be confirmed. This item was skipped.");
