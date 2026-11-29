@@ -24,8 +24,8 @@ FocusScope {
         columnsHistory = visits
         columnsHistoryIndex = visits.length - 1
     }
-    onActiveLocationChanged: { cancelPendingOpen(); recordColumnsLocation() }
-    onActiveDirectoryModelChanged: cancelPendingOpen()
+    onActiveLocationChanged: { cancelPendingOpen(false); recordColumnsLocation() }
+    onActiveDirectoryModelChanged: cancelPendingOpen(false)
     function navigateHistory(delta) {
         if (!columnsActive) {
             if (delta < 0) directoryModel.goBack()
@@ -235,7 +235,8 @@ FocusScope {
             && loader.item instanceof ColumnsView ? loader.item : null
         const previousTree = readyTreeItem
         const hadPendingSelection = pendingSelectionRestore.length > 0
-        const previousLocation = previousColumns ? previousColumns.activeLocation : directoryModel.location
+        const previousLocation = hadPendingSelection ? pendingSelectionLocation
+            : previousColumns ? previousColumns.activeLocation : directoryModel.location
         const previousSelection = pendingSelectionRestore.length ? pendingSelectionRestore
             : previousTree ? previousTree.selectedSourcesJson() : activeDirectoryModel.selectedSourcesJson()
         clearTypeAhead()
@@ -423,10 +424,10 @@ FocusScope {
     /// cancel that waiting activation (REQ-SEL-003). The stored setting is published by
     /// one application-owned PreferencesModel, including both split panels.
     property bool singleClickOpen: typeof hicsPreferences !== "undefined" && hicsPreferences.singleClickOpen
-    onSingleClickOpenChanged: cancelPendingOpen()
+    onSingleClickOpenChanged: cancelPendingOpen(false)
     Connections {
         target: typeof hicsPreferences !== "undefined" ? hicsPreferences : null
-        function onBusyChanged() { if (hicsPreferences.busy) root.cancelPendingOpen() }
+        function onBusyChanged() { if (hicsPreferences.busy) root.cancelPendingOpen(false) }
     }
     /// The row waiting out the interval, or -1. Only one click can be pending at a time.
     property int pendingOpenRow: -1
@@ -444,7 +445,12 @@ FocusScope {
         cancelPendingOpen()
         return singleClickOpen
     }
-    function cancelPendingOpen() {
+    function cancelPendingOpen(cancelSelection) {
+        // Delegates call this on pointer press before mutating selection. Count
+        // notifications miss Ctrl-deselect-to-zero and same-count replacements.
+        // Internal lifecycle invalidation passes false to retain an async handoff.
+        if (cancelSelection !== false && !preparingSelectionRestore && !applyingSelectionRestore)
+            cancelSelectionRestore()
         pendingOpenRow = -1
         pendingOpenModel = null
         pendingOpenSource = ""
@@ -489,7 +495,7 @@ FocusScope {
     // New presses, wheel/scroll and keys retain their separate cancellation paths.
     HoverHandler {
         onPointChanged: root.checkPendingOpenPointer(point.position.x, point.position.y)
-        onHoveredChanged: if (!hovered) root.cancelPendingOpen()
+        onHoveredChanged: if (!hovered) root.cancelPendingOpen(false)
     }
     WheelHandler { onWheel: root.cancelPendingOpen() }
     property int currentIndex: -1
@@ -817,7 +823,7 @@ FocusScope {
     }
     Connections {
         target: root.activeDirectoryModel
-        function onLocationChanged() { root.cancelPendingOpen(); backgroundContext.close(); contextMenu.close(); ++root.zoomGeneration; root.clearTypeAhead(); root.reloadColumnWidths(); if (!root.activeDirectoryModel.creatingDirectory) root.newFolderEditing = false }
+        function onLocationChanged() { root.cancelPendingOpen(false); backgroundContext.close(); contextMenu.close(); ++root.zoomGeneration; root.clearTypeAhead(); root.reloadColumnWidths(); if (!root.activeDirectoryModel.creatingDirectory) root.newFolderEditing = false }
         function onCreatingDirectoryChanged() {
             if (!root.activeDirectoryModel.creatingDirectory) Qt.callLater(() => root.activeDirectoryModel.flushRefresh())
             if (!root.activeDirectoryModel.creatingDirectory && !root.activeDirectoryModel.creationError.length) {
@@ -842,8 +848,8 @@ FocusScope {
             if (contextMenu.opened && !root.newFolderEditing) contextMenu.close()
             if (!root.activeDirectoryModel.refreshing) { ++root.zoomGeneration; root.clearTypeAhead() }
         }
-        function onBusyChanged() { if (root.activeDirectoryModel.busy) root.cancelPendingOpen(); else root.activeDirectoryModel.flushRefresh() }
-        function onRefreshingChanged() { if (root.activeDirectoryModel.refreshing) root.cancelPendingOpen(); else root.activeDirectoryModel.flushRefresh() }
+        function onBusyChanged() { if (root.activeDirectoryModel.busy) root.cancelPendingOpen(false); else root.activeDirectoryModel.flushRefresh() }
+        function onRefreshingChanged() { if (root.activeDirectoryModel.refreshing) root.cancelPendingOpen(false); else root.activeDirectoryModel.flushRefresh() }
         function onRefreshAboutToApply() { root.captureRefreshAnchor() }
         function onRefreshApplied() {
             contextMenu.refreshRevision = (contextMenu.refreshRevision + 1) % 1048576
@@ -854,7 +860,7 @@ FocusScope {
             if (typeInput.text.length && (root.activeDirectoryModel.typeAheadSearching || !root.activeDirectoryModel.typeAheadMatch.length || root.activeDirectoryModel.typeAheadError.length))
                 root.searchPrefix(root.typeAheadIncludeCurrent, false, root.typeAheadReverse)
         }
-        function onSortingChanged() { if (root.activeDirectoryModel.sorting) { root.cancelPendingOpen(); root.clearTypeAhead() } else root.activeDirectoryModel.flushRefresh() }
+        function onSortingChanged() { if (root.activeDirectoryModel.sorting) { root.cancelPendingOpen(false); root.clearTypeAhead() } else root.activeDirectoryModel.flushRefresh() }
         function onTypeAheadFound(row) {
             if (!root.activeFocus || typeInput.inputMethodComposing || !typeInput.text.length) return
             ++root.zoomGeneration
@@ -897,7 +903,7 @@ FocusScope {
     }
     /// One place that performs the switch, whatever the target mode.
     onModeChanged: {
-        cancelPendingOpen()
+        cancelPendingOpen(false)
         clearTypeAhead()
         const generation = ++viewGeneration
         switching = true
