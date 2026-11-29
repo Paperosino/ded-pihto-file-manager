@@ -1,11 +1,13 @@
+//! Descriptor-anchored single-entry observation and extended-ACL lookup.
 use hics_fm_core::Uri;
-use hics_fm_vfs::{Follow, OpContext, StatSync, StatxLike, VfsError};
+use hics_fm_vfs::{AclSnapshot, Follow, OpContext, StatSync, StatxLike, VfsError};
 use std::{
-    ffi::OsStr,
-    fs::OpenOptions,
+    ffi::{CString, OsStr},
+    fs::{File, OpenOptions},
+    io,
     future::Future,
     os::{
-        fd::AsRawFd,
+        fd::{AsRawFd, FromRawFd},
         unix::{ffi::OsStrExt, fs::OpenOptionsExt},
     },
     pin::Pin,
@@ -17,29 +19,146 @@ pub(crate) fn stat(
     sync: StatSync,
     context: OpContext,
 ) -> Pin<Box<dyn Future<Output = Result<StatxLike, VfsError>> + Send>> {
-    crate::blocking::run(context, move || stat_blocking(&uri, follow, sync))
+    crate::blocking::run(context, move || {
+        observe(&uri, follow, sync).map_err(|error| VfsError::from_io(error, &uri))
+    })
 }
 
-fn stat_blocking(uri: &Uri, follow: Follow, sync: StatSync) -> Result<StatxLike, VfsError> {
-    let path = uri.local_bytes();
-    let split = path
-        .iter()
-        .rposition(|byte| *byte == b'/')
-        .ok_or_else(|| VfsError::InvalidInput("stat requires an absolute path".into()))?;
-    let name = &path[split + 1..];
-    let (parent, name) = if name.is_empty() {
-        (path, b".".as_slice())
-    } else {
-        (if split == 0 { b"/".as_slice() } else { &path[..split] }, name)
+/// The extended access ACL of one entry, read by the properties panel (REQ-META-118).
+pub(crate) fn access_acl(
+    uri: Uri,
+    context: OpContext,
+) -> Pin<Box<dyn Future<Output = Result<AclSnapshot, VfsError>> + Send>> {
+    crate::blocking::run(context.clone(), move || read_acl(&uri, &context))
+}
+
+/// One named entry, addressed through its parent directory's descriptor.
+///
+/// The parent and the name are resolved **once**: every later call (`statx`, `openat`)
+/// uses the pair, so a rename between two calls cannot make the second one describe a
+/// different object than the first. `AT_FDCWD`-relative path walks would re-resolve the
+/// whole string each time and are what the descriptor discipline removes.
+struct EntryPath {
+    parent: File,
+    name: CString,
+}
+
+impl EntryPath {
+    fn new(path: &[u8]) -> io::Result<Self> {
+        let split = path
+            .iter()
+            .rposition(|byte| *byte == b'/')
+            .ok_or_else(|| io::Error::other("stat requires an absolute path"))?;
+        let name = &path[split + 1..];
+        let (parent, name) = if name.is_empty() {
+            (path, b".".as_slice())
+        } else {
+            (if split == 0 { b"/".as_slice() } else { &path[..split] }, name)
+        };
+        // O_PATH needs search permission, not read permission on the parent directory.
+        let parent = OpenOptions::new()
+            .read(true)
+            .custom_flags(libc::O_PATH | libc::O_DIRECTORY | libc::O_CLOEXEC)
+            .open(OsStr::from_bytes(parent))?;
+        let name = CString::new(name).map_err(io::Error::other)?;
+        Ok(Self { parent, name })
+    }
+
+    /// Open the entry itself, without following a final symbolic link.
+    ///
+    /// REQ-META-037: the observation is about the link, not its target, so `O_NOFOLLOW` is
+    /// not an optimisation — an opened *target* would report the target's mode, size and
+    /// xattrs under the link's name. `O_PATH` avoids needing read permission.
+    fn open_entry(&self) -> io::Result<File> {
+        // SAFETY: live parent descriptor, terminated single component, kernel flags.
+        let fd = unsafe {
+            libc::openat(
+                self.parent.as_raw_fd(),
+                self.name.as_ptr(),
+                libc::O_PATH | libc::O_NOFOLLOW | libc::O_CLOEXEC,
+            )
+        };
+        if fd < 0 {
+            return Err(io::Error::last_os_error());
+        }
+        // SAFETY: `fd` was just returned by openat and is owned by this value only.
+        Ok(unsafe { File::from_raw_fd(fd) })
+    }
+
+    /// Open the entry for an attribute read, which needs a real descriptor.
+    ///
+    /// `fgetxattr` rejects an `O_PATH` descriptor with `EBADF`, so the ACL lookup opens a
+    /// readable descriptor instead. `O_NOFOLLOW` still refuses to open a symlink (the kernel
+    /// answers `ELOOP`), which is the right refusal: the ACL of a link is not the ACL of its
+    /// target, and the caller reports "no ACL stored" for it rather than the target's.
+    fn open_entry_readable(&self) -> io::Result<File> {
+        // SAFETY: live parent descriptor, terminated single component, kernel flags.
+        let fd = unsafe {
+            libc::openat(
+                self.parent.as_raw_fd(),
+                self.name.as_ptr(),
+                libc::O_RDONLY | libc::O_NOFOLLOW | libc::O_CLOEXEC | libc::O_NONBLOCK,
+            )
+        };
+        if fd < 0 {
+            return Err(io::Error::last_os_error());
+        }
+        // SAFETY: `fd` was just returned by openat and is owned by this value only.
+        Ok(unsafe { File::from_raw_fd(fd) })
+    }
+
+    /// The `statx` view of the entry the descriptor pin is about.
+    fn observe(&self, follow: Follow, sync: StatSync) -> io::Result<StatxLike> {
+        let entry = self.open_entry()?;
+        match follow {
+            // With no follow, the held descriptor *is* the link: asking `statx` about an
+            // empty name on it reports the link itself, with no second path lookup.
+            Follow::NoFollow => super::sys::stat_at(entry.as_raw_fd(), b"", follow, sync),
+            Follow::Follow => {
+                super::sys::stat_at(self.parent.as_raw_fd(), self.name.as_bytes(), follow, sync)
+            },
+        }
+    }
+}
+
+fn observe(uri: &Uri, follow: Follow, sync: StatSync) -> io::Result<StatxLike> {
+    EntryPath::new(uri.local_bytes())?.observe(follow, sync)
+}
+
+fn read_acl(uri: &Uri, context: &OpContext) -> Result<AclSnapshot, VfsError> {
+    let io_error = |error: io::Error| VfsError::from_io(error, uri);
+    let path = EntryPath::new(uri.local_bytes()).map_err(io_error)?;
+    let entry = match path.open_entry_readable() {
+        Ok(entry) => entry,
+        // A symbolic link cannot be opened without following it. Its own xattrs are empty
+        // on virtually every filesystem, and the caller shows the plain mode.
+        Err(error) if error.raw_os_error() == Some(libc::ELOOP) => {
+            let observed = path.observe(Follow::NoFollow, StatSync::Cached).map_err(io_error)?;
+            return Ok(AclSnapshot::mirrors_mode(observed.mode.unwrap_or_default()));
+        },
+        // O_RDONLY needs read permission a filesystem may deny while still allowing the
+        // listing. Falling back to the descriptor-less observation keeps the row correct
+        // instead of turning a permission rule into "no ACL" or into an error.
+        Err(error)
+            if matches!(error.kind(), std::io::ErrorKind::PermissionDenied)
+                || error.raw_os_error() == Some(libc::EACCES) =>
+        {
+            let observed = path.observe(Follow::NoFollow, StatSync::Cached).map_err(io_error)?;
+            return Ok(AclSnapshot::mirrors_mode(observed.mode.unwrap_or_default()));
+        },
+        Err(error) => return Err(io_error(error)),
     };
-    // O_PATH needs search permission, not read permission on the parent directory.
-    let directory = OpenOptions::new()
-        .read(true)
-        .custom_flags(libc::O_PATH | libc::O_DIRECTORY | libc::O_CLOEXEC)
-        .open(OsStr::from_bytes(parent))
-        .map_err(|error| VfsError::from_io(error, uri))?;
-    super::sys::stat_at(directory.as_raw_fd(), name, follow, sync)
-        .map_err(|error| VfsError::from_io(error, uri))
+    match crate::acl::access_acl(&entry, context)? {
+        Some(snapshot) => Ok(snapshot),
+        // The mount stores no ACLs. "We did not look" is reported as the mode projection
+        // with the marker off, so a caller can still show the permissions it knows.
+        None => {
+            let observed = super::sys::stat_at(entry.as_raw_fd(), b"", Follow::NoFollow, StatSync::Cached)
+                .map_err(io_error)?;
+            let mode = observed.mode.unwrap_or_default();
+            Ok(AclSnapshot::mirrors_mode(mode))
+        },
+    }
 }
 
 #[cfg(test)]

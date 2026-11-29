@@ -16,6 +16,11 @@ mod qobject {
         #[qproperty(bool, busy)]
         #[qproperty(QString, size)]
         #[qproperty(QString, permissions)]
+        // REQ-META-118: the entries of an extended access ACL, one per line, empty when the
+        // file has no ACL that grants anything beyond its mode.
+        #[qproperty(QString, acl, cxx_name = "acl")]
+        // REQ-META-013: the number of hard links, "1" for a file with a single name.
+        #[qproperty(QString, links)]
         #[qproperty(QString, owner)]
         #[qproperty(QString, modified)]
         #[qproperty(u32, modified_nsec, cxx_name = "modifiedNsec")]
@@ -55,6 +60,8 @@ pub struct PropertiesModelRust {
     busy: bool,
     size: QString,
     permissions: QString,
+    acl: QString,
+    links: QString,
     owner: QString,
     modified: QString,
     modified_nsec: u32,
@@ -88,6 +95,8 @@ impl qobject::PropertiesModel {
         self.as_mut().set_error(QString::default());
         self.as_mut().set_size(QString::default());
         self.as_mut().set_permissions(QString::default());
+        self.as_mut().set_acl(QString::default());
+        self.as_mut().set_links(QString::default());
         self.as_mut().set_owner(QString::default());
         self.as_mut().set_modified(QString::default());
         self.as_mut().set_modified_nsec(0);
@@ -141,6 +150,34 @@ impl qobject::PropertiesModel {
                 },
                 _ => None,
             };
+            // REQ-META-006/007: NSS may be served by a remote directory (sssd, LDAP,
+            // winbind) and take seconds to answer. The two lookups therefore run here, on
+            // the async worker, so a stalled name service delays one row of the dialog
+            // instead of freezing the interface that is waiting for it.
+            let owner = match &result {
+                Ok(meta) => match (meta.uid, meta.gid) {
+                    (Some(uid), Some(gid)) => {
+                        let user = hics_fm_core::Owner::resolve(uid, lookup_user);
+                        let group = hics_fm_core::Owner::resolve(gid, lookup_group);
+                        hics_fm_core::Owner::pair(&user, &group)
+                    },
+                    _ => String::new(),
+                },
+                Err(_) => String::new(),
+            };
+            let acl = match &result {
+                Ok(meta) if meta.kind == hics_fm_vfs::EntryKind::Symlink => {
+                    // A link has no ACL of its own to read: the kernel refuses to open it
+                    // without following, and following would answer for the target.
+                    None
+                },
+                Ok(_) => {
+                    let mut acl_context = OpContext::new(DirGeneration(generation));
+                    acl_context.deadline = Some(Instant::now() + Duration::from_secs(5));
+                    LocalBackend.access_acl(&parsed, acl_context).await.ok().filter(|acl| acl.extended)
+                },
+                Err(_) => None,
+            };
             let _ = qt.queue(move |mut model| {
                 if cancellation.is_cancelled() || model.rust().generation != generation {
                     return;
@@ -153,25 +190,30 @@ impl qobject::PropertiesModel {
                         // REQ-META-005: the symbolic form is what people read; the octal
                         // stays available in the same string so a tooltip needs no second
                         // lookup.
+                        // REQ-META-118: the `+` a shell would show. A mode-only file gains
+                        // no marker, and an ACL that only repeats the mode is not extended.
                         model.as_mut().set_permissions(QString::from(&meta.mode.map_or_else(
                             String::new,
                             |n| {
                                 format!(
                                     "{} ({})",
-                                    hics_fm_core::symbolic_mode(n),
+                                    hics_fm_core::symbolic_mode_with_acl(
+                                        n,
+                                        acl.as_ref().is_some_and(|acl| acl.extended)
+                                    ),
                                     hics_fm_core::octal_mode(n)
                                 )
                             },
                         )));
+                        model.as_mut().set_acl(QString::from(
+                            &acl.map(|acl| acl_text(&acl, lookup_acl_id)).unwrap_or_default(),
+                        ));
+                        // REQ-META-013: the number of names the inode has. Shown for every
+                        // kind because a directory's two is also a fact worth having.
+                        model.as_mut().set_links(QString::from(
+                            &meta.nlink.map_or_else(String::new, |n| n.to_string()),
+                        ));
                         // REQ-META-006/007: a name when NSS knows it, the number otherwise.
-                        let owner = match (meta.uid, meta.gid) {
-                            (Some(uid), Some(gid)) => {
-                                let user = hics_fm_core::Owner::resolve(uid, lookup_user);
-                                let group = hics_fm_core::Owner::resolve(gid, lookup_group);
-                                hics_fm_core::Owner::pair(&user, &group)
-                            },
-                            _ => String::new(),
-                        };
                         model.as_mut().set_owner(QString::from(&owner));
                         model.as_mut().set_modified(QString::from(
                             &meta.mtime.map(|time| time.sec.to_string()).unwrap_or_default(),
@@ -236,6 +278,61 @@ impl qobject::PropertiesModel {
             });
         });
     }
+}
+
+/// The ACL entries as one line each, the way `getfacl` writes them.
+///
+/// The dialog shows this text verbatim: it is what a person compares against
+/// `getfacl` output in a terminal, so it is not translated and keeps the `user:`/`group:`
+/// keywords (REQ-META-118). The permissions are the entry's own, before the mask; the
+/// kernel applies the mask, so a reader who needs the effective grant sees it in the
+/// `mask::` line right below.
+fn acl_text(acl: &hics_fm_vfs::AclSnapshot, lookup: impl Fn(bool, u32) -> Option<String>) -> String {
+    let permission = |bits: u16| {
+        [
+            if bits & 0o4 != 0 { 'r' } else { '-' },
+            if bits & 0o2 != 0 { 'w' } else { '-' },
+            if bits & 0o1 != 0 { 'x' } else { '-' },
+        ]
+        .into_iter()
+        .collect::<String>()
+    };
+    acl.entries
+        .iter()
+        .map(|entry| {
+            let (kind, id) = match entry.tag {
+                0x01 => ("user", String::new()),
+                0x02 => ("user", acl_id(entry.id, false, &lookup)),
+                0x04 => ("group", String::new()),
+                0x08 => ("group", acl_id(entry.id, true, &lookup)),
+                0x10 => ("mask", String::new()),
+                _ => ("other", String::new()),
+            };
+            if id.is_empty() {
+                format!("{kind}::{}", permission(entry.permissions))
+            } else {
+                format!("{kind}:{id}:{}", permission(entry.permissions))
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// One named ACL entry's identity: the name when NSS knows it, the number otherwise.
+///
+/// A named entry is the reason a file shows `+` at all, so it has to be readable: a person
+/// comparing this with `getfacl` in a terminal sees the same `user:nobody:` spelling, and a
+/// deleted user still shows as a number rather than as nothing (REQ-META-006/007/118).
+fn acl_id(id: Option<u32>, group: bool, lookup: &impl Fn(bool, u32) -> Option<String>) -> String {
+    match id {
+        Some(id) => lookup(group, id).unwrap_or_else(|| id.to_string()),
+        None => String::new(),
+    }
+}
+
+/// Resolve an ACL entry's id through the same name service the owner row uses.
+fn lookup_acl_id(group: bool, id: u32) -> Option<String> {
+    if group { lookup_group(id) } else { lookup_user(id) }
 }
 
 /// Resolve a uid to a name, or `None` when the system does not know it.
