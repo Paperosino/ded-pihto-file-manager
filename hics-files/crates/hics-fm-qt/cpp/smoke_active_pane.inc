@@ -1,0 +1,267 @@
+// Routed-window acceptance for REQ-VIEW-061/062 and spec 14 active-pane commands.
+// Include before the generic readiness returns: the second model owns its readiness.
+if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE") == 1) {
+    static int stage = 0, barrierStage = -1, copyTabs = 0;
+    static bool dispatching = false, observingFrames = false;
+    static QElapsedTimer deadline;
+    static quint64 frames = 0, barrier = 0;
+    static QString primaryMode, secondaryFilter, primaryFilter;
+    if (!deadline.isValid()) deadline.start();
+    if (!observingFrames) {
+        observingFrames = true;
+        connect(window, &QQuickWindow::frameSwapped, this, [] { ++frames; }, Qt::QueuedConnection);
+    }
+    if (dispatching) return;
+    QScopedValueRollback<bool> guard(dispatching, true);
+    QTimer::singleShot(24, this, &SmokeProbe::check);
+    auto fail = [&](const char* reason) {
+        std::fprintf(stderr, "active-pane stage=%d: %s\n", stage, reason);
+        stage = -1; QCoreApplication::exit(895);
+    };
+    if (stage < 0) return;
+    if (deadline.elapsed() > 45000) { fail("deadline (including secondary readiness)"); return; }
+    auto object = [](QObject* owner, const char* name) -> QObject* {
+        return owner ? owner->findChild<QObject*>(QString::fromLatin1(name)) : nullptr;
+    };
+    auto valueObject = [](QObject* owner, const char* name) -> QObject* {
+        return owner ? owner->property(name).value<QObject*>() : nullptr;
+    };
+    auto* primary = object(root, "folderView");
+    auto* secondary = valueObject(valueObject(object(root, "secondaryPanelLoader"), "item"), "fileView");
+    auto* secondaryModel = valueObject(secondary, "activeDirectoryModel");
+    auto* bar = object(root, "filterBar");
+    auto* needle = object(bar, "filterNeedle");
+    auto ready = [](QObject* item) {
+        return item && !item->property("busy").toBool() && !item->property("sorting").toBool()
+            && !item->property("refreshing").toBool();
+    };
+    auto frameReady = [&] {
+        if (barrierStage != stage) { barrierStage = stage; barrier = frames; window->update(); return false; }
+        if (frames <= barrier) { window->update(); return false; }
+        return true;
+    };
+    auto key = [&](int code, Qt::KeyboardModifiers modifiers = Qt::NoModifier, const QString& text = {}) {
+        QKeyEvent down(QEvent::KeyPress, code, modifiers, text), up(QEvent::KeyRelease, code, modifiers, text);
+        QCoreApplication::sendEvent(window, &down); QCoreApplication::sendEvent(window, &up);
+    };
+    auto type = [&](const QString& text) {
+        for (const auto ch : text) key(ch.toUpper().unicode(), Qt::NoModifier, QString(ch));
+    };
+    auto click = [&](QObject* object) {
+        auto* item = qobject_cast<QQuickItem*>(object);
+        if (!item || !item->isVisible() || !item->isEnabled()) return false;
+        const auto point = item->mapToScene(QPointF(item->width()/2, item->height()/2));
+        if (!QRectF(0, 0, window->width(), window->height()).contains(point)) return false;
+        static ulong timestamp = 900000;
+        timestamp += 1000;
+        for (auto eventType : {QEvent::MouseMove, QEvent::MouseButtonPress, QEvent::MouseButtonRelease}) {
+            QMouseEvent event(eventType, point, point, eventType == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton,
+                eventType == QEvent::MouseButtonPress ? Qt::LeftButton : Qt::NoButton, Qt::NoModifier);
+            event.setTimestamp(timestamp++); QCoreApplication::sendEvent(window, &event);
+        }
+        return true;
+    };
+    auto row = [&](QObject* view, QObject* directory, const QString& suffix) -> QQuickItem* {
+        auto* viewport = object(view, "listViewport");
+        if (!viewport || !directory) return nullptr;
+        for (int index = 0; index < directory->property("count").toInt(); ++index) {
+            QString uri;
+            if (!QMetaObject::invokeMethod(directory, "rowUri", Q_RETURN_ARG(QString, uri), Q_ARG(int, index))) return nullptr;
+            if (!uri.endsWith(suffix)) continue;
+            QQuickItem* delegate = nullptr;
+            if (!QMetaObject::invokeMethod(viewport, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, delegate), Q_ARG(int, index))) return nullptr;
+            return delegate && delegate->property("entryUri").toString() == uri ? delegate : nullptr;
+        }
+        return nullptr;
+    };
+    auto location = [](QObject* directory) { return directory ? directory->property("location").toString() : QString(); };
+    const auto home = QDir::homePath();
+    const auto right = home + "/folder/right";
+    auto state = [](QObject* directory) {
+        QString json;
+        if (directory) QMetaObject::invokeMethod(directory, "filterStateJson", Q_RETURN_ARG(QString, json));
+        return json;
+    };
+    auto* address = object(root, "addressField");
+    auto navigateAddress = [&](const QString& target) {
+        key(Qt::Key_L, Qt::ControlModifier); key(Qt::Key_A, Qt::ControlModifier); type(target); key(Qt::Key_Return);
+    };
+    if (!primary || !ready(model) || !root->property("fontsReady").toBool()) return;
+    if (stage == 0) {
+        if (!home.startsWith("/var/tmp/dpfm/") || !QFile::exists(home + "/../active-pane-fixture")) {
+            fail("requires private active-pane fixture"); return;
+        }
+        if (location(model) != home || !row(primary, model, "/file2.txt")) return;
+        primaryMode = primary->property("mode").toString();
+        stage = 1; key(Qt::Key_E, Qt::ControlModifier | Qt::ShiftModifier); return;
+    }
+    if (!secondary || !ready(secondaryModel)) return;
+    if (stage == 1) {
+        if (!root->property("splitOpen").toBool() || !frameReady()) return;
+        auto* target = row(secondary, secondaryModel, "/file2.txt");
+        if (!target) return;
+        if (!click(target)) { fail("secondary pointer activation unavailable"); return; }
+        stage = 2; return;
+    }
+    if (stage == 2) {
+        if (!root->property("secondaryActive").toBool() || valueObject(root, "activeFileView") != secondary) {
+            fail("pointer did not activate secondary"); return;
+        }
+        stage = 3; navigateAddress(right); return;
+    }
+    if (stage == 3) {
+        if (location(secondaryModel) != right || !frameReady()) return;
+        if (location(model) != home) { fail("address navigated primary"); return; }
+        if (!click(row(secondary, secondaryModel, "/right-note.txt"))) return;
+        stage = 4; return;
+    }
+    // Open and select the actual toolbar menu, with a frame after every popup lifecycle.
+    if (stage == 4 || stage == 7 || stage == 10) {
+        if (!frameReady()) return;
+        if (!click(object(root, "viewButton"))) { fail("view toolbar unavailable"); return; }
+        ++stage; return;
+    }
+    if (stage == 5 || stage == 8 || stage == 11) {
+        auto* menu = object(root, "viewMenu");
+        if (!menu || !menu->property("opened").toBool() || !frameReady()) return;
+        const char* name = stage == 5 ? "viewMode-tree" : stage == 8 ? "viewMode-columns" : "viewMode-list";
+        if (!click(object(menu, name))) { fail("view mode mouse action unavailable"); return; }
+        ++stage; return;
+    }
+    if (stage == 6 || stage == 9 || stage == 12) {
+        if (object(root, "viewMenu")->property("visible").toBool() || !frameReady()) return;
+        const auto expected = stage == 6 ? "tree" : stage == 9 ? "columns" : "list";
+        if (secondary->property("mode").toString() != expected || primary->property("mode").toString() != primaryMode) {
+            fail("toolbar changed wrong pane mode"); return;
+        }
+        ++stage;
+        if (stage == 13) key(Qt::Key_Up, Qt::AltModifier);
+        return;
+    }
+    if (stage == 13) {
+        if (location(secondaryModel) != home + "/folder" || !frameReady()) return;
+        if (location(model) != home) { fail("Up changed primary"); return; }
+        stage = 14; key(Qt::Key_Left, Qt::AltModifier); return;
+    }
+    if (stage == 14) {
+        if (location(secondaryModel) != right || !frameReady()) return;
+        stage = 15; key(Qt::Key_Right, Qt::AltModifier); return;
+    }
+    if (stage == 15) {
+        if (location(secondaryModel) != home + "/folder" || !frameReady()) return;
+        stage = 16; navigateAddress(right); return;
+    }
+    if (stage == 16) {
+        if (location(secondaryModel) != right || !frameReady()) return;
+        if (!click(row(secondary, secondaryModel, "/right-note.txt"))) return;
+        stage = 17; key(Qt::Key_F2); return;
+    }
+    if (stage == 17) {
+        if (!secondary->property("newFolderEditing").toBool()) return;
+        if (!secondary->property("renamingEntry").toBool() || primary->property("newFolderEditing").toBool()
+            || secondaryModel->property("renameName").toString() != "right-note.txt") { fail("F2 wrong editor owner"); return; }
+        stage = 18; key(Qt::Key_Escape); return;
+    }
+    if (stage == 18) {
+        if (secondary->property("newFolderEditing").toBool() || !frameReady()) return;
+        stage = 19; key(Qt::Key_F7); return;
+    }
+    if (stage == 19) {
+        if (!secondary->property("newFolderEditing").toBool()) return;
+        if (secondary->property("renamingEntry").toBool() || primary->property("newFolderEditing").toBool()) { fail("F7 wrong editor owner"); return; }
+        stage = 20; key(Qt::Key_Escape); return;
+    }
+    if (stage == 20) {
+        if (secondary->property("newFolderEditing").toBool() || !frameReady()) return;
+        stage = 21; key(Qt::Key_K, Qt::ControlModifier); return;
+    }
+    if (stage == 21) {
+        if (!needle || !needle->property("activeFocus").toBool() || !frameReady()) return;
+        if (!click(object(bar, "filterCase"))) { fail("filter case control unavailable"); return; }
+        if (!click(object(bar, "filterMode"))) { fail("filter mode control unavailable"); return; }
+        stage = 211; return;
+    }
+    if (stage == 211) {
+        if (!frameReady()) return;
+        key(Qt::Key_Down); key(Qt::Key_Return); stage = 212; return;
+    }
+    if (stage == 212) {
+        if (!frameReady()) return;
+        if (!click(needle)) { fail("filter needle unavailable"); return; }
+        type("right-note"); stage = 22; return;
+    }
+    if (stage == 22) {
+        if (secondaryModel->property("count").toInt() != 1 || !frameReady()) return;
+        secondaryFilter = state(secondaryModel);
+        if (QJsonDocument::fromJson(secondaryFilter.toUtf8()).object().value("text").toString() != "right-note") return;
+        // A new pending edit belongs to secondary; changing pane must never apply it to primary.
+        key(Qt::Key_A, Qt::ControlModifier); type("pending-secondary");
+        if (!click(row(primary, model, "/file2.txt"))) { fail("primary activation unavailable"); return; }
+        stage = 23; return;
+    }
+    if (stage == 23) {
+        if (root->property("secondaryActive").toBool() || !frameReady()) return;
+        primaryFilter = state(model);
+        if (QJsonDocument::fromJson(primaryFilter.toUtf8()).object().value("text").toString() != ""
+            || model->property("count").toInt() != 3) { fail("old filter debounce reached primary"); return; }
+        stage = 24; key(Qt::Key_K, Qt::ControlModifier); return;
+    }
+    if (stage == 24) {
+        if (!needle->property("activeFocus").toBool() || !frameReady()) return;
+        key(Qt::Key_A, Qt::ControlModifier); type("file2"); stage = 25; return;
+    }
+    if (stage == 25) {
+        if (model->property("count").toInt() != 1 || !frameReady()) return;
+        primaryFilter = state(model);
+        // Return to secondary by its background, avoiding any pooled delegate.
+        if (!click(object(secondary, "viewBackground"))) { fail("secondary background unavailable"); return; }
+        stage = 26; return;
+    }
+    if (stage == 26) {
+        if (!root->property("secondaryActive").toBool() || !frameReady()) return;
+        const auto secondaryState = QJsonDocument::fromJson(state(secondaryModel).toUtf8()).object();
+        const auto retainedState = QJsonDocument::fromJson(secondaryFilter.toUtf8()).object();
+        if (state(model) != primaryFilter || needle->property("text").toString() != secondaryState.value("text").toString()
+            || secondaryState.value("mode") != retainedState.value("mode")
+            || secondaryState.value("caseSensitive") != retainedState.value("caseSensitive")
+            || !secondaryState.value("caseSensitive").toBool()) { fail("filter UI/state did not follow owner"); return; }
+        // Escape clears only the active pane; restore a selectable secondary row for copy.
+        key(Qt::Key_K, Qt::ControlModifier); key(Qt::Key_Escape); stage = 27; return;
+    }
+    if (stage == 27) {
+        if (secondaryModel->property("count").toInt() != 2 || !frameReady()) return;
+        if (state(model) != primaryFilter) { fail("secondary filter clear changed primary"); return; }
+        if (!click(row(secondary, secondaryModel, "/right-note.txt"))) return;
+        stage = 271; return;
+    }
+    if (stage == 271) {
+        // Discover the real toolbar control through keyboard traversal, then activate it.
+        auto* button = object(root, "copyToOtherPanelButton");
+        if (!button) { fail("copy-to-other toolbar button missing"); return; }
+        if (button->property("activeFocus").toBool()) {
+            stage = 28; key(Qt::Key_Space, Qt::NoModifier, QStringLiteral(" ")); return;
+        }
+        if (++copyTabs > 80) { fail("copy-to-other unreachable by Tab"); return; }
+        key(Qt::Key_Tab); return;
+    }
+    if (stage == 28) {
+        auto* dialog = object(root, "copyDialog");
+        if (!dialog || !dialog->property("opened").toBool() || !frameReady()) return;
+        if (object(dialog, "copyDestinationPath")->property("text").toString() != home
+            || !dialog->property("sourcesJson").toString().contains("right-note.txt")) { fail("copy-to-other snapshot differs"); return; }
+        // Modal shielding must prevent a pointer behind the dialog from retargeting it.
+        click(row(primary, model, "/file2.txt")); stage = 29; return;
+    }
+    if (stage == 29) {
+        if (!frameReady()) return;
+        if (object(root, "copyDestinationPath")->property("text").toString() != home) { fail("copy destination retargeted"); return; }
+        stage = 30; key(Qt::Key_Escape); return;
+    }
+    if (stage == 30) {
+        if (object(root, "copyDialog")->property("visible").toBool() || !frameReady()) return;
+        if (location(model) != home || location(secondaryModel) != right || state(model) != primaryFilter) { fail("inactive pane state changed"); return; }
+        std::fprintf(stderr, "PASS: active-pane routed pointer/key commands, independent navigation/modes, editor cancellation, filter ownership and copy destination snapshot (no copy executed)\n");
+        stage = -1; QCoreApplication::exit(0); return;
+    }
+    return;
+}
