@@ -96,6 +96,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BAND") == 1 && !m_bandDone) {
         QMouseEvent event(type, scene, scene, Qt::LeftButton,
             type == QEvent::MouseButtonPress || type == QEvent::MouseMove ? Qt::LeftButton : Qt::NoButton,
             modifiers);
+        event.setTimestamp(bandStamp += 10);
         QCoreApplication::sendEvent(window, &event);
     };
     auto press = [&](const QPointF& point, Qt::KeyboardModifiers modifiers = Qt::NoModifier) {
@@ -212,7 +213,12 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BAND") == 1 && !m_bandDone) {
         // threshold and be ignored, so the drag is stepped: an explicit move well past the
         // threshold, then the target, then one settle move so the last centroid is published.
         press(from);
+        // Let the press settle: the handler claims the pointer and goes active during the
+        // press, and QML's activation handler runs after the centroid signal in the same
+        // delivery, so the next centroid can only arrive on a fresh event-loop turn.
+        QCoreApplication::processEvents();
         move(QPointF(from.x(), (from.y() + to.y()) / 2));
+        QCoreApplication::processEvents();
         move(to);
         // Activation happens on the move that crosses the threshold and consumes it; only
         // the *next* centroid update publishes a rectangle, so one settle move repeats the
