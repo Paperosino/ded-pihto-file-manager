@@ -15,7 +15,14 @@ Rectangle {
         return nameField.mapToItem(editor, nameField.width / 2, nameField.height / 2)
     }
     readonly property real fieldTop: fieldCenter.y - nameField.height / 2
+    readonly property real fieldBottom: fieldCenter.y + nameField.height / 2
     property bool renameMode: false
+    property bool anchoredPlacement: true
+    property real viewportHeight: 0
+    readonly property real supportRoomAbove: Math.max(0, y - Theme.small)
+    readonly property real supportRoomBelow: Math.max(0, viewportHeight - y - contents.implicitHeight - Theme.small)
+    readonly property bool supportAbove: renameMode && supportScroll.implicitHeight > supportRoomBelow
+        && supportRoomAbove > supportRoomBelow
     readonly property real preferredRenameWidth: Math.min(Theme.spaceL * 24,
         Math.max(Theme.spaceL * 10, nameMeasure.advanceWidth + Theme.spaceL * 2))
         + actionRow.implicitWidth + Theme.small
@@ -34,10 +41,11 @@ Rectangle {
         if (renameMode) directoryModel.renameEntry(nameField.text)
         else directoryModel.createDirectory(nameField.text)
     }
-    height: contents.implicitHeight + (renameMode ? 0 : Theme.small * 2)
-    color: renameMode ? "transparent" : Theme.surfaceContainerHigh
+    height: renameMode ? contents.implicitHeight
+        : contents.implicitHeight + Theme.small * 2 + (supportScroll.visible ? Theme.small + supportScroll.height : 0)
+    color: renameMode && anchoredPlacement ? "transparent" : Theme.surfaceContainerHigh
     radius: Theme.radiusMedium
-    border.width: renameMode ? 0 : 1
+    border.width: renameMode && anchoredPlacement ? 0 : 1
     border.color: Theme.outlineVariant
     ColumnLayout {
         id: contents
@@ -94,8 +102,37 @@ Rectangle {
                 ToolbarButton { objectName: "createFolderCancel"; text: editor.renameMode ? qsTr("Discard rename") : qsTr("Discard folder creation"); symbol: "close"; compact: true; enabled: !editor.directoryModel.creatingDirectory; onClicked: editor.cancelRequested() }
             }
         }
-        Label { padding: editor.renameMode ? Theme.small : 0; background: Rectangle { visible: editor.renameMode; color: Theme.surfaceContainerHigh; radius: Theme.radiusSmall } objectName: "byteRenameHint"; Layout.fillWidth: true; visible: editor.renameMode && editor.directoryModel.renameEscaped; text: qsTr("Byte name: \\xHH — one byte, \\n — newline, \\\\ — backslash. Escape sequences keep the original bytes."); textFormat: Text.PlainText; color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
-        Label { padding: editor.renameMode ? Theme.small : 0; background: Rectangle { visible: editor.renameMode; color: Theme.surfaceContainerHigh; radius: Theme.radiusSmall } wrapMode: Text.Wrap; Layout.fillWidth: true; visible: editor.directoryModel.creatingDirectory; text: editor.renameMode ? qsTr("Renaming…") : qsTr("Creating folder…"); color: Theme.mOnSurfaceVariant }
-        Label { padding: editor.renameMode ? Theme.small : 0; background: Rectangle { visible: editor.renameMode; color: Theme.surfaceContainerHigh; radius: Theme.radiusSmall } Layout.fillWidth: true; visible: editor.directoryModel.creationError.length > 0; text: editor.directoryModel.creationError; textFormat: Text.PlainText; color: Theme.error; wrapMode: Text.Wrap; Accessible.role: Accessible.AlertMessage }
+    }
+    ScrollView {
+        id: supportScroll
+        objectName: "renameSupportScroll"
+        visible: (editor.renameMode && editor.directoryModel.renameEscaped)
+            || editor.directoryModel.creatingDirectory || editor.directoryModel.creationError.length > 0
+        x: editor.renameMode ? 0 : Theme.small
+        width: editor.width - (editor.renameMode ? 0 : Theme.small * 2)
+        padding: editor.renameMode ? Theme.small : 0
+        implicitHeight: supportContents.implicitHeight + topPadding + bottomPadding
+        height: !visible ? 0 : editor.renameMode
+            ? Math.min(implicitHeight, editor.supportAbove ? editor.supportRoomAbove : editor.supportRoomBelow)
+            : implicitHeight
+        y: editor.supportAbove ? -height - Theme.small
+            : contents.implicitHeight + Theme.small + (editor.renameMode ? 0 : Theme.small)
+        clip: true
+        contentWidth: availableWidth
+        contentHeight: supportContents.implicitHeight
+        ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+        background: Rectangle {
+            visible: editor.renameMode
+            color: Theme.surfaceContainerHigh
+            radius: Theme.radiusSmall
+        }
+        ColumnLayout {
+            id: supportContents
+            width: supportScroll.availableWidth
+            spacing: Theme.small
+            Label { objectName: "byteRenameHint"; Layout.fillWidth: true; visible: editor.renameMode && editor.directoryModel.renameEscaped && !editor.directoryModel.creatingDirectory && !editor.directoryModel.creationError.length; text: qsTr("Byte name: \\xHH — one byte, \\n — newline, \\\\ — backslash. Escape sequences keep the original bytes."); textFormat: Text.PlainText; color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
+            Label { wrapMode: Text.Wrap; Layout.fillWidth: true; visible: editor.directoryModel.creatingDirectory && !editor.directoryModel.creationError.length; text: editor.renameMode ? qsTr("Renaming…") : qsTr("Creating folder…"); color: Theme.mOnSurfaceVariant }
+            Label { Layout.fillWidth: true; visible: editor.directoryModel.creationError.length > 0; text: editor.directoryModel.creationError; textFormat: Text.PlainText; color: Theme.error; wrapMode: Text.Wrap; Accessible.role: Accessible.AlertMessage }
+        }
     }
 }

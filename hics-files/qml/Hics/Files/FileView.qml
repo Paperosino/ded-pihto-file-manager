@@ -243,12 +243,16 @@ FocusScope {
         readonly property string targetUri: root.renameTargetUri
         readonly property rect targetRect: root.renameTargetRect
         readonly property bool anchored: renameMode && targetRect.width > 0
-        x: anchored ? Math.max(0, Math.min(root.width - width, targetRect.x)) : 0
+        x: anchored ? Math.max(0, Math.min(root.width - width, targetRect.x)) : renameMode ? Theme.small : 0
         // Keep the input frame inside the viewport; the taller action row may
         // use the existing gap above the pane without displacing the name.
-        y: anchored ? Math.max(-fieldTop, Math.min(root.height - height,
-            targetRect.y + targetRect.height / 2 - fieldCenter.y)) : 0
-        width: anchored ? Math.min(root.width, targetRect.width, preferredRenameWidth) : root.width
+        y: anchored ? Math.max(-fieldTop, Math.min(root.height - fieldBottom,
+            targetRect.y + targetRect.height / 2 - fieldCenter.y))
+            : renameMode ? loader.y + Theme.small : 0
+        width: anchored ? Math.min(root.width, targetRect.width, preferredRenameWidth)
+            : renameMode ? Math.min(Math.max(0, root.width - Theme.small * 2), preferredRenameWidth) : root.width
+        anchoredPlacement: anchored
+        viewportHeight: root.height
         visible: root.newFolderEditing
         directoryModel: root.entryEditOwner || root.activeDirectoryModel
         renameMode: root.renamingEntry
