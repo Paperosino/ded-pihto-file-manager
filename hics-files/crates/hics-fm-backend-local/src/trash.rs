@@ -675,7 +675,8 @@ fn copy_into_trash_with(
                 source: io::Error::other(format!(
                     "cross-filesystem trash is incomplete: source `{}` was not removed; \
                      a possibly partial copy at `{}` was retained: {error}",
-                    original.display(), target.display()
+                    original.display(),
+                    target.display()
                 )),
             });
         }
@@ -707,11 +708,7 @@ fn copy_into_trash_with(
 /// Symlinks are recreated as symlinks and never followed: a link inside the trashed tree
 /// must stay a link, both for fidelity and because following it could copy data from
 /// outside the tree into the trash.
-fn copy_tree_into_trash(
-    source: &Path,
-    target: &Path,
-    created: &mut bool,
-) -> Result<(), VfsError> {
+fn copy_tree_into_trash(source: &Path, target: &Path, created: &mut bool) -> Result<(), VfsError> {
     let meta = fs::symlink_metadata(source).map_err(|error| io_error(error, source))?;
     if meta.file_type().is_symlink() {
         let link = fs::read_link(source).map_err(|error| io_error(error, source))?;
@@ -723,14 +720,20 @@ fn copy_tree_into_trash(
         if !meta.is_file() {
             return Err(invalid("special files cannot be copied into the fallback trash"));
         }
-        let mut input = OpenOptions::new().read(true)
-            .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK).open(source)
+        let mut input = OpenOptions::new()
+            .read(true)
+            .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+            .open(source)
             .map_err(|error| io_error(error, source))?;
         if !input.metadata().map_err(|error| io_error(error, source))?.is_file() {
             return Err(invalid("source changed to a non-regular file during trash copy"));
         }
-        let mut output = OpenOptions::new().write(true).create_new(true).mode(0o600)
-            .open(target).map_err(|error| io_error(error, target))?;
+        let mut output = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o600)
+            .open(target)
+            .map_err(|error| io_error(error, target))?;
         *created = true;
         io::copy(&mut input, &mut output).map_err(|error| io_error(error, target))?;
         // Permissions are applied after the copy so a read-only source stays copyable.
@@ -1736,7 +1739,10 @@ mod copy_fallback_tests {
         let result = copy_into_trash(&source, &target, &info_path, &info_dir);
         assert!(matches!(result, Err(VfsError::Published { .. })));
         assert_eq!(fs::read(source.join("a.txt")).map_err(|e| io_error(e, &source))?, b"alpha");
-        assert_eq!(fs::read(source.join("nested/b.txt")).map_err(|e| io_error(e, &source))?, b"beta");
+        assert_eq!(
+            fs::read(source.join("nested/b.txt")).map_err(|e| io_error(e, &source))?,
+            b"beta"
+        );
         assert_eq!(fs::read_link(source.join("nested/link")).ok(), Some(PathBuf::from("a.txt")));
         assert!(source.join("nested/deeper").is_dir());
         assert!(info_path.is_file());
@@ -1808,8 +1814,7 @@ mod fallback_copy_tests {
     }
 
     #[test]
-    fn crossfs_copy_retains_uncopied_tree_addition()
-    -> Result<(), Box<dyn std::error::Error>> {
+    fn crossfs_copy_retains_uncopied_tree_addition() -> Result<(), Box<dyn std::error::Error>> {
         let root = tempfile::tempdir()?;
         let source = root.path().join("source");
         let target = root.path().join("target");
@@ -1852,8 +1857,8 @@ mod fallback_copy_tests {
     }
 
     #[test]
-    fn occupied_directory_does_not_acquire_a_trash_entry()
-    -> Result<(), Box<dyn std::error::Error>> {
+    fn occupied_directory_does_not_acquire_a_trash_entry() -> Result<(), Box<dyn std::error::Error>>
+    {
         let root = tempfile::tempdir()?;
         let source = root.path().join("source");
         let target = root.path().join("target");

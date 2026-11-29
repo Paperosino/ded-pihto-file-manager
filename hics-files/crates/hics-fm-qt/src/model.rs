@@ -2884,6 +2884,9 @@ fn describe_move_error(error: &VfsError) -> QString {
 /// in the Qt catalog, so no display text lives in Rust.
 fn describe_trash_error(error: &VfsError) -> QString {
     match error {
+        VfsError::Published { uri, source } => {
+            message(codes::TRASH_COPY_RETAINED, &[uri.as_str(), &source.to_string()])
+        },
         VfsError::PermissionDenied { .. } => message(codes::TRASH_PERMISSION, &[]),
         VfsError::NotFound { .. } => message(codes::TRASH_MISSING, &[]),
         VfsError::InvalidInput(_) => message(codes::TRASH_REFUSED, &[error_message(error)]),
@@ -2895,6 +2898,29 @@ fn describe_trash_error(error: &VfsError) -> QString {
             _ => message(codes::TRASH_REFUSED, &[&source.to_string()]),
         },
         other => message(codes::TRASH_REFUSED, &[&other.to_string()]),
+    }
+}
+
+#[cfg(test)]
+mod trash_partial_message_tests {
+    use super::*;
+
+    #[test]
+    fn retained_copy_is_explained_as_partial_with_its_location_and_reason()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let uri = Uri::from_absolute_bytes(b"/var/tmp/dpfm/retained-copy")?;
+        let error = VfsError::Published {
+            uri: uri.clone(),
+            source: std::io::Error::other("copy interrupted"),
+        };
+        let text = describe_trash_error(&error).to_string();
+        assert!(
+            text.contains("The source was kept"),
+            "a partial copy must not look like a no-op refusal"
+        );
+        assert!(text.contains(uri.as_str()), "the retained copy must remain locatable");
+        assert!(text.contains("copy interrupted"), "keep the underlying diagnostic");
+        Ok(())
     }
 }
 
@@ -3059,6 +3085,7 @@ pub(crate) mod codes {
     pub(crate) const DIRECTORY_BUSY: &str = "directory_busy";
     pub(crate) const FOLDER_MOVED_OUT: &str = "folder_moved_out";
     pub(crate) const TRASH_REFUSED: &str = "trash_refused";
+    pub(crate) const TRASH_COPY_RETAINED: &str = "trash_copy_retained";
     pub(crate) const OPERATION_CANCELLED: &str = "operation_cancelled";
     pub(crate) const MOVE_DIRECTORY_ACROSS_FILESYSTEMS: &str = "move_directory_across_filesystems";
     pub(crate) const TRASH_PERMISSION: &str = "trash_permission";

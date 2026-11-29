@@ -104,6 +104,11 @@ QString hics_message(const QString& code, const QString& arguments)
         return tr("An object with this name already exists in the destination: %1")
             .arg(parts.value(0));
     }
+    if (key == QLatin1String("trash_copy_retained")) {
+        //: %1 is the retained copy URI; %2 is a technical diagnostic.
+        return tr("The source was kept. A possibly incomplete copy remains in the trash at %1. "
+                  "Review both locations before continuing.\nDetails: %2").arg(parts.value(0), parts.value(1));
+    }
     if (key == QLatin1String("trash_refused")) {
         //: %1 is the file name or path that was refused.
         return tr("The trash refused this object: %1").arg(parts.value(0));

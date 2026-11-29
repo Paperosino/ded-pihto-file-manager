@@ -3184,3 +3184,84 @@ fixtures PASS. У C++ остаются старые warnings unused probe locals
 о полностью warning-free C++ build. CLICKOPEN FAIL 835 указан выше и не скрывается
 этими зелёными gates. Никаких установок/перезапуска оболочки/push не выполнялось.
 Бинарник GUI: SHA256 `8487141b67fdff8699c0aba64fdae66e69d64252cc82644f90f8717ee1dec44f`.
+
+## 2026-11-29 — identity-bound delayed opening, native background input, retained Trash
+
+Этот раздел supersedes предыдущий FAIL 835 и диагноз «pending хранит только индекс».
+Сохранены model + raw URI/identity snapshot, строка разрешается на timeout; sort,
+refresh, navigation и смена проекции отменяют ожидание. HoverHandler.pointChanged
+обновляется также от кнопок: обновление внутри captured delegate больше не отменяет
+нормальный delayed click. Уход за реальные границы отменяет его.
+
+Native trace показал не потерю события, а DECLINES после exclusive grab ListView.
+Общий BackgroundTap теперь имеет экземпляр в каждом фактическом viewport List/Grid,
+где handlers обрабатываются до mousePressEvent списка. Loader не равен viewport.
+Временные counters удалены; build tracking включает новые .inc автоматически.
+
+Приёмка на бинарнике SHA256
+`760c9bc32e5589330f11d64d0be2d63246e26f711b18c6997d8e85b400228857`:
+- `/var/tmp/dpfm/wave-final-clickopen.log`: полный CLICKOPEN PASS, включая default
+  select-only, cancellations, одно delayed opening и ровно одно double-click opening.
+- `wave-final-pending_open.log`: actual row click, sort с изменением URI строки,
+  replacement+refresh, mode, navigation не активируют устаревший объект; затем
+  положительный контроль открывает нужный каталог ровно один раз.
+- `wave-final-band.log`: существующая строгая рамочная проба PASS без ослабления oracle.
+- `nb8/result.json` и `nb9/result.json`: terminal passed/app exit0, реальные wl_pointer
+  от контролируемого custom Weston15 модуля к actual root, selection 0→1→0 и PNG.
+  Кадр nb9 просмотрен: читаемый интерфейс, focus outline отличается от selection,
+  Selected 0 of 3. Это не host Hyprland/физическое устройство, native Grid/drag или GPU.
+  В nb9 движение со строки уже отменяет pending: причинность именно BackgroundTap
+  этим сценарием не изолирована. Native positive opening/double-click не проверены.
+
+Субагенты дали независимый review кода и реестра. Новых met нет: 55 met, 242 partial,
+1581 unassessed. Settings UI, все проекции, замена объекта до model refresh и прежняя
+расширенная матрица рамки остаются открытыми. Исторические свидетельства не удалены.
+
+Cross-FS Trash больше не удаляет источник по изменяемому pathname после копирования.
+Fallback сохраняет source + созданную copy/info, возвращает Published, не success;
+Qt объясняет сохранённый источник, потенциально неполную копию, URI и причину на ru/en.
+Creation ownership начинается только после успешного создания, initial EEXIST не
+присваивает чужой объект. Для directory fsync используется читаемый directory FD,
+не O_PATH. Детали и нерешённые namespace/metadata/crash/claim/retirement/relative-Path
+контракты описаны в `docs/implementation/TRASH.md`; полного trash-spec PASS нет.
+13 unit tests PASS (`trash-retained-unit2.log`). В изолированном checkout намеренная
+мутация опасного удаления после copy заставила обе retention проверки упасть на
+source/replacement assertions (`trash-retirement-mutant.log`); это класс-мутация,
+не естественное воспроизведение исходного HEAD. Мутация снята, checkout восстановлен.
+
+lrelease обоих каталогов без предупреждений; устранены duplicate Owner и неверные
+английские plural forms (en2, ru3); QM обновлены. Translations PASS 1014 messages.
+Fmt, requirements, Motion, contrast, symbols, 7 suite-helper и 10 runtime unit tests
+PASS. Строгий workspace/all-targets/all-features Clippy terminal0
+(`/var/tmp/dpfm/wave-identity-clippy.log`); старые C++ unused probe warnings остаются.
+Первая полная suite (`wave-identity-suite.log`) FAIL: старый cross-FS тест ожидал
+только refusal вместо Published. При разборе найден опасный cleanup целого mount
+trash root; его изоляция исправляется отдельно до повторного запуска. Этот FAIL
+не маскируется локальными PASS. Итог повторного прогона фиксируется ниже.
+
+### Итог приёмки на окончательных исходниках
+
+Опасный cleanup mount trash удалён. Sandbox — уникальный TempDir с восстановлением
+XDG_DATA_HOME и mutex до завершения cleanup. Cross-FS integration использует дисковые
+workspace/var-tmp каталоги, проверяет недоступность ambient mount trash без мутации;
+неизвестное окружение пропускается через общий test_support counter. Предполагается
+отсутствие concurrent admin mutation mount root. В текущем окружении file и directory
+fallback реально выполнены, Published/source/copy/info oracle PASS; explicit external
+tree fixture пропущена, потому что HICS_FM_TEST_TRASHLESS_MOUNT не задан.
+`trash-isolated-final.log`: 26 libtest ok, из них один условный skip; один прежний
+дублирующий file test удалён. Это не 26 доказанных пользовательских сценариев.
+
+Второй suite выявил falsepositive source audit: suffix от trash() до EOF включал
+fs::rename из identity-swap unit fixture. Gate ограничен rustfmt top-level body,
+fail-closed при отсутствующей границе; отдельная lexical negative fixture проверяет,
+что production rename после вложенного блока по-прежнему обнаруживается. Это не
+полный Rust parser и не runtime race proof; behavioral no-clobber tests сохранены.
+
+Финальный `wave-identity-suite-accepted.log`: terminal0, 708 libtest ok, ignored0,
+7.9s test phase, 1.0s prebuild; observed SKIPPED messages4 включают helper self-test,
+точный aggregate conditional skip count пока недоступен. Итоговый строгий Clippy
+`wave-identity-clippy-accepted.log`: terminal0. Fmt/diff-check PASS. Message-route
+`trash-partial-message.log`: 1 PASS с source-kept + URI + diagnostic assertions.
+Визуальные runtime исходники после уже принятых CLICKOPEN/PENDING/BAND/native
+запусков не менялись; их бинарник и SHA приведены выше. Новые изменения затронули
+только backend test isolation/source gate и документацию. Установка и shell не менялись.

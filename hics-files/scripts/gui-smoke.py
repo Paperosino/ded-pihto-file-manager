@@ -60,6 +60,8 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
     private = Path(directory)
     home = private / "home"
     home.mkdir()
+    if os.environ.get("HICS_FM_SMOKE_PENDING_OPEN") == "1":
+        (private / "pending-open-fixture").write_text("hics-pending-open-fixture\n")
     (home / "file2.txt").write_text("second file")
     (home / "file10.txt").write_text("#!/bin/sh\n")
     # REQ-META-004: the sparse probe needs a file whose holes make it far bigger than it

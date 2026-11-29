@@ -10652,9 +10652,12 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "crates/hics-fm-backend-local/src/trash.rs implements freedesktop trash-spec 1.0: Trash/{files,info}, info/<name>.trashinfo with percent-encoded absolute Path and local-time DeletionDate, 0600 mode, O_NOFOLLOW, unique names, per-mount .Trash/$uid verification. See docs/implementation/TRASH.md."
+    "crates/hics-fm-backend-local/src/trash.rs implements freedesktop trash-spec 1.0: Trash/{files,info}, info/<name>.trashinfo with percent-encoded absolute Path and local-time DeletionDate, 0600 mode, O_NOFOLLOW, unique names, per-mount .Trash/$uid verification. See docs/implementation/TRASH.md.",
+    "[2026-11-29 retained fallback] Cross-filesystem trash fallback keeps source and created copy/info and returns Published, never completed success. See docs/implementation/TRASH.md for current contract and gaps."
    ],
-   "verification_evidence": []
+   "verification_evidence": [
+    "[2026-11-29] /var/tmp/dpfm/: trash-retained-unit2.log passes 13 unit tests; trash-retirement-mutant.log fails both source-retention assertions after deliberate dangerous-step mutation (not old HEAD reproduction). Full trash compatibility remains partial: relative Path parsing, metadata fidelity, namespace races, info claim ownership, crash durability and retirement/review journal."
+   ]
   },
   {
    "id": "REQ-OPS-062",
@@ -10702,9 +10705,12 @@
    "status": "partial",
    "implementation_evidence": [
     "trash.rs reports EACCES/ENOENT/EROFS per operation with the affected path; immutable-flag (FS_IMMUTABLE_FL) detection and the dedicated UI messages are not implemented yet.",
-    "Trash failures map EACCES/EROFS/EBUSY/EXDEV/ENOENT to distinct Russian messages shown in the trash error banner; FS_IMMUTABLE_FL detection is still missing."
+    "Trash failures map EACCES/EROFS/EBUSY/EXDEV/ENOENT to distinct Russian messages shown in the trash error banner; FS_IMMUTABLE_FL detection is still missing.",
+    "[2026-11-29 retained fallback] Qt maps Published trash outcome to localized retained-source/incomplete-copy explanation with destination URI and underlying reason; completed count is not incremented."
    ],
-   "verification_evidence": []
+   "verification_evidence": [
+    "[2026-11-29] /var/tmp/dpfm/: Rust message-route assertion added; overall errno/immutable acceptance and durable partial UI remain incomplete. Current suite result recorded separately in IMPLEMENTATION_STATUS.md."
+   ]
   },
   {
    "id": "REQ-OPS-064",
@@ -13510,10 +13516,10 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "[2026-11-29 root integration] Default single-click selects without activation in real QML root offscreen fixture."
+    "[2026-11-29 accepted input integration] Default single-click selects without activation; actual ListView/GridView viewport owns shared BackgroundTap."
    ],
    "verification_evidence": [
-    "[2026-11-29] /var/tmp/dpfm/root-source-final-band.log and root-source-final-clickopen.log; controlled offscreen Qt input, not host HICS acceptance. Gap: Other projections and native desktop input remain unverified."
+    "[2026-11-29] /var/tmp/dpfm/: wave-final-clickopen.log and nb8/result.json: offscreen default mode plus controlled native wl_pointer selection/clear. Other projections, host HICS and physical hardware remain unverified."
    ]
   },
   {
@@ -13523,10 +13529,10 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "[2026-11-29 root integration] Existing row/background TapHandlers now cancel pending activation on press; fixture observes the actual FileView signal and distinguishes cancellation from a new click."
+    "[2026-11-29 accepted input integration] Delayed activation captures model plus raw URI/identity snapshot and resolves the matching row at timeout; inside-row hover updates keep it armed, leaving bounds cancels. Model/location/sort/refresh/mode changes cancel."
    ],
    "verification_evidence": [
-    "[2026-11-29] /var/tmp/dpfm/root-source-final-band.log and root-source-final-clickopen.log; controlled offscreen Qt input, not host HICS acceptance. Gap: CLICKOPEN remains FAIL 835: background press delivery is unresolved; delayed opening still uses row index, settings UI and full cancellation parity are incomplete."
+    "[2026-11-29] /var/tmp/dpfm/: Supersedes earlier FAIL 835 and row-index-only diagnosis: wave-final-clickopen.log and wave-final-pending_open.log PASS cancellation and positive exactly-once activation. nb9/result.json proves native selection/clear and pending cancellation after pointer leaves row; does not isolate BackgroundTap cancellation from hover exit. Settings UI, all projections and replacement before model refresh remain gaps."
    ]
   },
   {

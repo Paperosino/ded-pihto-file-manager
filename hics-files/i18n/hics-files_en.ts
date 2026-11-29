@@ -240,9 +240,8 @@
         <message numerus="yes">
             <source>%n file(s) were written without a staging copy and may be incomplete if the copy was interrupted.</source>
             <translation>
-                <numerusform>%n file(s) were written without a staging copy and may be incomplete if the copy was interrupted.</numerusform>
-                <numerusform>%n file(s) were written without a staging copy and may be incomplete if the copy was interrupted.</numerusform>
-                <numerusform>%n file(s) were written without a staging copy and may be incomplete if the copy was interrupted.</numerusform>
+                <numerusform>%n file was written without a staging copy and may be incomplete if the copy was interrupted.</numerusform>
+                <numerusform>%n files were written without a staging copy and may be incomplete if the copy was interrupted.</numerusform>
             </translation>
         </message>
         <message>
@@ -1101,8 +1100,7 @@
         <message numerus="yes">
             <source>%n entries</source>
             <translation>
-                <numerusform>%n entries</numerusform>
-                <numerusform>%n entries</numerusform>
+                <numerusform>%n entry</numerusform>
                 <numerusform>%n entries</numerusform>
             </translation>
         </message>
@@ -1113,8 +1111,7 @@
         <message numerus="yes">
             <source>Copying %n entries started</source>
             <translation>
-                <numerusform>Copying %n entries started</numerusform>
-                <numerusform>Copying %n entries started</numerusform>
+                <numerusform>Copying %n entry started</numerusform>
                 <numerusform>Copying %n entries started</numerusform>
             </translation>
         </message>
@@ -1125,24 +1122,21 @@
         <message numerus="yes">
             <source>Copying finished with errors, %n entries processed</source>
             <translation>
-                <numerusform>Copying finished with errors, %n entries processed</numerusform>
-                <numerusform>Copying finished with errors, %n entries processed</numerusform>
+                <numerusform>Copying finished with errors, %n entry processed</numerusform>
                 <numerusform>Copying finished with errors, %n entries processed</numerusform>
             </translation>
         </message>
         <message numerus="yes">
             <source>Copying finished, %n entries</source>
             <translation>
-                <numerusform>Copying finished, %n entries</numerusform>
-                <numerusform>Copying finished, %n entries</numerusform>
+                <numerusform>Copying finished, %n entry</numerusform>
                 <numerusform>Copying finished, %n entries</numerusform>
             </translation>
         </message>
         <message numerus="yes">
             <source>Copying %1, %n entries processed</source>
             <translation>
-                <numerusform>Copying %1, %n entries processed</numerusform>
-                <numerusform>Copying %1, %n entries processed</numerusform>
+                <numerusform>Copying %1, %n entry processed</numerusform>
                 <numerusform>Copying %1, %n entries processed</numerusform>
             </translation>
         </message>
@@ -1282,13 +1276,11 @@
             <translation>
                 <numerusform>To be deleted: %n — %1</numerusform>
                 <numerusform>To be deleted: %n — %1</numerusform>
-                <numerusform>To be deleted: %n — %1</numerusform>
             </translation>
         </message>
         <message numerus="yes">
             <source>To be deleted: %n</source>
             <translation>
-                <numerusform>To be deleted: %n</numerusform>
                 <numerusform>To be deleted: %n</numerusform>
                 <numerusform>To be deleted: %n</numerusform>
             </translation>
@@ -1423,10 +1415,6 @@
         <message>
             <source>Execute</source>
             <translation>Execute</translation>
-        </message>
-        <message>
-            <source>Owner</source>
-            <translation>Owner</translation>
         </message>
         <message>
             <source>Group</source>
@@ -1804,16 +1792,14 @@
             <source>Items: %n · %1</source>
             <extracomment>%n is the number of objects in the trash; use the plural form the language needs.</extracomment>
             <translation>
-                <numerusform>Items: %n · %1</numerusform>
-                <numerusform>Items: %n · %1</numerusform>
+                <numerusform>Item: %n · %1</numerusform>
                 <numerusform>Items: %n · %1</numerusform>
             </translation>
         </message>
         <message numerus="yes">
             <source>Items: %n</source>
             <translation>
-                <numerusform>Items: %n</numerusform>
-                <numerusform>Items: %n</numerusform>
+                <numerusform>Item: %n</numerusform>
                 <numerusform>Items: %n</numerusform>
             </translation>
         </message>
@@ -1821,8 +1807,7 @@
             <source>%n records could not be read: they are listed below without restore.</source>
             <extracomment>%n is the number of unreadable records; the list below is shown without restore.</extracomment>
             <translation>
-                <numerusform>%n records could not be read: they are listed below without restore.</numerusform>
-                <numerusform>%n records could not be read: they are listed below without restore.</numerusform>
+                <numerusform>%n record could not be read: it is listed below without restore.</numerusform>
                 <numerusform>%n records could not be read: they are listed below without restore.</numerusform>
             </translation>
         </message>
@@ -2129,8 +2114,7 @@ Last observed location: %2
             <source>%n minutes ago</source>
             <extracomment>%n is the number of minutes since the object changed.</extracomment>
             <translation>
-                <numerusform>%n minutes ago</numerusform>
-                <numerusform>%n minutes ago</numerusform>
+                <numerusform>%n minute ago</numerusform>
                 <numerusform>%n minutes ago</numerusform>
             </translation>
         </message>
@@ -2138,8 +2122,7 @@ Last observed location: %2
             <source>in %n minutes</source>
             <extracomment>%n is the number of minutes until the object changes.</extracomment>
             <translation>
-                <numerusform>in %n minutes</numerusform>
-                <numerusform>in %n minutes</numerusform>
+                <numerusform>in %n minute</numerusform>
                 <numerusform>in %n minutes</numerusform>
             </translation>
         </message>
@@ -2184,6 +2167,12 @@ Last observed location: %2
             <source>An unexpected problem occurred (%1). Please report it.</source>
             <extracomment>%1 is the untranslated message code, kept for bug reports.</extracomment>
             <translation>An unexpected problem occurred (%1). Please report it.</translation>
+        </message>
+        <message>
+            <source>The source was kept. A possibly incomplete copy remains in the trash at %1. Review both locations before continuing.
+Details: %2</source>
+            <translation>The source was kept. A possibly incomplete copy remains in the trash at %1. Review both locations before continuing.
+Details: %2</translation>
         </message>
     </context>
 </TS>

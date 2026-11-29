@@ -1,5 +1,7 @@
 #include <algorithm>
 #include <QImage>
+#include <QSaveFile>
+#include <QScopedValueRollback>
 #include <cstdlib>
 #include <functional>
 #include <limits>
@@ -615,6 +617,7 @@ void SmokeProbe::check() {
     if (!root) return;
     if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_NARROW") == 1) { root->setProperty("width", 640); root->setProperty("height", 480); }
     if (!model || !window) { QCoreApplication::exit(2); return; }
+#include "smoke_native_background.inc"
     if (!m_connected) {
         connect(model, SIGNAL(busyChanged()), this, SLOT(check()));
         connect(model, SIGNAL(creatingDirectoryChanged()), this, SLOT(check()), Qt::QueuedConnection);
@@ -681,6 +684,7 @@ void SmokeProbe::check() {
 #include "smoke_mime.inc"
 #include "smoke_columns_stress.inc"
 #include "smoke_rubber_band.inc"
+#include "smoke_pending_open.inc"
     // Separate process probe: load the explicitly saved snapshot through actual UI controls.
     if(qEnvironmentVariableIntValue("HICS_FM_SMOKE_RESTORE_REPORT")==1) {
         auto* recovery=root->findChild<QObject*>("recoveryDialog");
@@ -4077,7 +4081,9 @@ void SmokeProbe::check() {
             // Leaving the row and coming back: neither move may open the row that was
             // clicked, and the arm that follows starts from a clean state.
             hover(inside, QPointF(std::min(2.0, drag / 4.0), 0));
-            if (pending() >= 0) { QCoreApplication::exit(821); return; }
+            // The specification cancels on leaving the clicked item, not movement
+            // or button-state updates that keep the pointer inside it.
+            if (pending() != 0) { QCoreApplication::exit(821); return; }
             // Leaving the row reaches every row's hover, so it is the move to prove here.
             const auto outside = item->mapToScene(QPointF(std::min(150.0, item->width() / 2), item->height() + 40));
             if (!click(0, Qt::NoModifier) || pending() != 0) { QCoreApplication::exit(844); return; }
@@ -6218,6 +6224,7 @@ int run_gui_test(QQmlApplicationEngine& engine, const QString& output, int expec
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_COLUMNS_STRESS")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_TREE_COPY")
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_BAND") == 1
+        || qEnvironmentVariableIntValue("HICS_FM_SMOKE_PENDING_OPEN") == 1
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_RETAINED_HISTORY")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_RECOVERY_NAV")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_CROSSFS_MOVE");

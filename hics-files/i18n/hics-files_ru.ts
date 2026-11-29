@@ -1425,10 +1425,6 @@
             <translation>Выполнение</translation>
         </message>
         <message>
-            <source>Owner</source>
-            <translation>Владелец</translation>
-        </message>
-        <message>
             <source>Group</source>
             <translation>Группа</translation>
         </message>
@@ -2184,6 +2180,12 @@ Last observed location: %2
             <source>An unexpected problem occurred (%1). Please report it.</source>
             <extracomment>%1 is the untranslated message code, kept for bug reports.</extracomment>
             <translation>Произошла непредвиденная ошибка (%1). Сообщите о ней.</translation>
+        </message>
+        <message>
+            <source>The source was kept. A possibly incomplete copy remains in the trash at %1. Review both locations before continuing.
+Details: %2</source>
+            <translation>Исходный объект сохранён. В корзине по адресу %1 осталась копия, которая может быть неполной. Проверьте оба расположения перед продолжением.
+Подробности: %2</translation>
         </message>
     </context>
 </TS>
