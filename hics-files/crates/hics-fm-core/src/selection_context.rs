@@ -7,10 +7,19 @@ struct Scope<I> {
     admitted: BTreeMap<String, u64>,
     anchor: Option<String>,
     lead: Option<String>,
+    anchor_admitted: u64,
+    lead_admitted: u64,
 }
 impl<I> Default for Scope<I> {
     fn default() -> Self {
-        Self { items: BTreeMap::new(), admitted: BTreeMap::new(), anchor: None, lead: None }
+        Self {
+            items: BTreeMap::new(),
+            admitted: BTreeMap::new(),
+            anchor: None,
+            lead: None,
+            anchor_admitted: 0,
+            lead_admitted: 0,
+        }
     }
 }
 /// A parent listing's removal authority. Newer selections and scopes are protected.
@@ -49,8 +58,22 @@ impl<I> Default for SelectionContext<I> {
 }
 impl<I: Clone + Eq> SelectionContext<I> {
     fn changed(&mut self, before: Scope<I>) {
+        // Restoring a preview may copy an older cursor stamp. Identical cursor values
+        // are a no-op and must keep their latest admission authority.
+        if before.anchor == self.current.anchor {
+            self.current.anchor_admitted = before.anchor_admitted;
+        }
+        if before.lead == self.current.lead {
+            self.current.lead_admitted = before.lead_admitted;
+        }
         if before != self.current {
             self.revision = self.revision.saturating_add(1);
+            if before.anchor != self.current.anchor {
+                self.current.anchor_admitted = self.revision;
+            }
+            if before.lead != self.current.lead {
+                self.current.lead_admitted = self.revision;
+            }
             self.current.admitted.retain(|uri, _| self.current.items.contains_key(uri));
             for (uri, receipt) in &self.current.items {
                 if before.items.get(uri) != Some(receipt) {
@@ -150,6 +173,7 @@ impl<I: Clone + Eq> SelectionContext<I> {
         }
         self.current.lead = Some(uri);
         self.revision = self.revision.saturating_add(1);
+        self.current.lead_admitted = self.revision;
     }
     /// Establish a keyboard range anchor without selecting its URI or moving the lead.
     pub fn anchor_if_absent(&mut self, uri: String) {
@@ -313,14 +337,16 @@ impl<I: Clone + Eq> SelectionContext<I> {
                 || observed.get(uri.as_str()).is_some_and(|actual| *actual == &*identity)
         });
         scope.admitted.retain(|uri, _| scope.items.contains_key(uri));
-        for cursor in [&mut scope.anchor, &mut scope.lead] {
-            if cursor.as_ref().is_some_and(|uri| {
-                direct(uri)
-                    && !observed.contains_key(uri.as_str())
-                    && !scope.items.contains_key(uri)
-            }) {
-                *cursor = None;
-            }
+        let missing = |uri: &String| {
+            direct(uri) && !observed.contains_key(uri.as_str()) && !scope.items.contains_key(uri)
+        };
+        if scope.anchor_admitted <= observation.revision
+            && scope.anchor.as_ref().is_some_and(missing)
+        {
+            scope.anchor = None;
+        }
+        if scope.lead_admitted <= observation.revision && scope.lead.as_ref().is_some_and(missing) {
+            scope.lead = None;
         }
     }
 }
@@ -462,5 +488,34 @@ mod tests {
         assert_eq!(context.len(), 2);
         assert!(context.contains(&a.0, &1));
         assert!(context.contains(&b.0, &2));
+    }
+    #[test]
+    fn old_observation_cannot_clear_new_unselected_cursor_or_anchor() {
+        let mut context = SelectionContext::default();
+        context.select_all(&[item("file:///a/old", 1)]);
+        let observation = context.begin_observation("file:///a");
+        context.move_lead("file:///a/new".into());
+        let lead_stamp = context.current.lead_admitted;
+        context.move_lead("file:///a/new".into());
+        assert_eq!(context.current.lead_admitted, lead_stamp);
+        context.finish_observation(&observation, &[], true);
+        assert!(context.is_empty(), "an old receipt is pruned independently of the newer cursor");
+        assert_eq!(context.lead(), Some("file:///a/new"));
+        assert_eq!(context.current.anchor, None);
+        let next = context.begin_observation("file:///a");
+        context.anchor_if_absent("file:///a/new".into());
+        let anchor_stamp = context.current.anchor_admitted;
+        context.anchor_if_absent("file:///a/new".into());
+        assert_eq!(context.current.anchor_admitted, anchor_stamp);
+        context.finish_observation(&next, &[], true);
+        assert_eq!(
+            context.lead(),
+            None,
+            "a fresh observation may prune the previously moved cursor"
+        );
+        assert_eq!(context.current.anchor.as_deref(), Some("file:///a/new"));
+        let next = context.begin_observation("file:///a");
+        context.finish_observation(&next, &[], true);
+        assert_eq!(context.current.anchor, None);
     }
 }
