@@ -19,6 +19,7 @@ from runtime_validation import validate_runtime
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--binary', type=Path, required=True)
 parser.add_argument('--module', type=Path, required=True)
+parser.add_argument('--qt-input-trace', action='store_true', help='Enable Qt pointer routing diagnostics only in the private fixture')
 parser.add_argument('--weston-prefix', type=Path, required=True)
 parser.add_argument('--qt-wayland-runtime', type=Path, required=True)
 parser.add_argument('--output', type=Path, required=True)
@@ -56,10 +57,14 @@ env = dict(PATH='/usr/bin:/bin', LANG='C.UTF-8', HOME=str(home),
            HICS_FM_EXPECTED_ROWS='3', WAYLAND_DEBUG='1',
            LD_LIBRARY_PATH=str(prefix/'lib')+':'+str(prefix/'lib/weston')+':'+qt.library_path,
            QT_QPA_PLATFORM_PLUGIN_PATH=str(qt.qpa_platform_plugin_path))
+if a.qt_input_trace:
+    env['QT_LOGGING_RULES'] = ';'.join(category+'=true' for category in (
+        'qt.quick.handler.dispatch', 'qt.quick.pointer', 'qt.quick.pointer.localization',
+        'qt.quick.mouse.target', 'qt.quick.mouse', 'qt.quick.handler.tap'))
 modules = list((prefix/'lib/libweston-15').glob('*.so')) + list((prefix/'lib/weston').glob('*.so'))
 env['WESTON_MODULE_MAP'] = ';'.join(p.name+'='+str(p) for p in modules)
 sha = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
-result = dict(status='running', mode='pending-open-cancellation' if a.single_click_open else 'background-selection-clearing',
+result = dict(status='running', qtInputTrace=a.qt_input_trace, mode='pending-open-cancellation' if a.single_click_open else 'background-selection-clearing',
               assertions=['native row selection', 'native background clears selection'] + (['pending open observed', 'background cancels pending open'] if a.single_click_open else []), scope='Controlled custom Weston15 input module, real wl_pointer protocol to actual hics root; not host Hyprland or physical hardware acceptance',
               appSha256=sha(binary), moduleSha256=sha(module), westonSha256=sha(prefix/'bin/weston'), snapshots=[], commands=[])
 process = None
