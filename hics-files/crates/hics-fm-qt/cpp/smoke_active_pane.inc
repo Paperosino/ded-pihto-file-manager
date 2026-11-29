@@ -5,7 +5,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE") == 1) {
     static bool dispatching = false, observingFrames = false;
     static QElapsedTimer deadline;
     static quint64 frames = 0, barrier = 0;
-    static QString primaryMode, secondaryFilter, primaryFilter;
+    static QString primaryMode, secondaryFilter, primaryFilter, frozenSources;
     if (!deadline.isValid()) deadline.start();
     if (!observingFrames) {
         observingFrames = true;
@@ -24,7 +24,10 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE") == 1) {
         return owner ? owner->findChild<QObject*>(QString::fromLatin1(name)) : nullptr;
     };
     auto valueObject = [](QObject* owner, const char* name) -> QObject* {
-        return owner ? owner->property(name).value<QObject*>() : nullptr;
+        if (!owner) return nullptr;
+        const auto value = owner->property(name);
+        if (auto* result = value.value<QObject*>()) return result;
+        return value.canConvert<QJSValue>() ? value.value<QJSValue>().toQObject() : nullptr;
     };
     auto* primary = object(root, "folderView");
     auto* secondary = valueObject(valueObject(object(root, "secondaryPanelLoader"), "item"), "fileView");
@@ -182,18 +185,19 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE") == 1) {
         stage = 211; return;
     }
     if (stage == 211) {
-        if (!frameReady()) return;
+        auto* popup = valueObject(object(bar, "filterMode"), "popup");
+        if (!popup || !popup->property("opened").toBool() || !frameReady()) return;
         key(Qt::Key_Down); key(Qt::Key_Return); stage = 212; return;
     }
     if (stage == 212) {
         if (!frameReady()) return;
         if (!click(needle)) { fail("filter needle unavailable"); return; }
-        type("right-note"); stage = 22; return;
+        type("right-*"); stage = 22; return;
     }
     if (stage == 22) {
         if (secondaryModel->property("count").toInt() != 1 || !frameReady()) return;
         secondaryFilter = state(secondaryModel);
-        if (QJsonDocument::fromJson(secondaryFilter.toUtf8()).object().value("text").toString() != "right-note") return;
+        if (QJsonDocument::fromJson(secondaryFilter.toUtf8()).object().value("text").toString() != "right-*") return;
         // A new pending edit belongs to secondary; changing pane must never apply it to primary.
         key(Qt::Key_A, Qt::ControlModifier); type("pending-secondary");
         if (!click(row(primary, model, "/file2.txt"))) { fail("primary activation unavailable"); return; }
@@ -232,6 +236,9 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE") == 1) {
         if (secondaryModel->property("count").toInt() != 2 || !frameReady()) return;
         if (state(model) != primaryFilter) { fail("secondary filter clear changed primary"); return; }
         if (!click(row(secondary, secondaryModel, "/right-note.txt"))) return;
+        if (!QMetaObject::invokeMethod(secondaryModel, "selectedSourcesJson", Q_RETURN_ARG(QString, frozenSources))) {
+            fail("cannot freeze expected secondary sources"); return;
+        }
         stage = 271; return;
     }
     if (stage == 271) {
@@ -247,21 +254,37 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE") == 1) {
     if (stage == 28) {
         auto* dialog = object(root, "copyDialog");
         if (!dialog || !dialog->property("opened").toBool() || !frameReady()) return;
-        if (object(dialog, "copyDestinationPath")->property("text").toString() != home
-            || !dialog->property("sourcesJson").toString().contains("right-note.txt")) { fail("copy-to-other snapshot differs"); return; }
+        if (location(object(dialog, "copyDestinationModel")) != home
+            || QUrl(object(dialog, "copyDestinationPath")->property("text").toString()).toLocalFile() != home
+            || QJsonDocument::fromJson(dialog->property("sourcesJson").toString().toUtf8())
+                != QJsonDocument::fromJson(frozenSources.toUtf8())) { fail("copy-to-other snapshot differs"); return; }
         // Modal shielding must prevent a pointer behind the dialog from retargeting it.
         click(row(primary, model, "/file2.txt")); stage = 29; return;
     }
     if (stage == 29) {
         if (!frameReady()) return;
-        if (object(root, "copyDestinationPath")->property("text").toString() != home) { fail("copy destination retargeted"); return; }
+        if (location(object(root, "copyDestinationModel")) != home
+            || QUrl(object(root, "copyDestinationPath")->property("text").toString()).toLocalFile() != home
+            || QJsonDocument::fromJson(object(root, "copyDialog")->property("sourcesJson").toString().toUtf8())
+                != QJsonDocument::fromJson(frozenSources.toUtf8())) { fail("copy destination retargeted"); return; }
         stage = 30; key(Qt::Key_Escape); return;
     }
     if (stage == 30) {
         if (object(root, "copyDialog")->property("visible").toBool() || !frameReady()) return;
         if (location(model) != home || location(secondaryModel) != right || state(model) != primaryFilter) { fail("inactive pane state changed"); return; }
-        std::fprintf(stderr, "PASS: active-pane routed pointer/key commands, independent navigation/modes, editor cancellation, filter ownership and copy destination snapshot (no copy executed)\n");
-        stage = -1; QCoreApplication::exit(0); return;
+        stage = 31;
+        m_copyJobGrab = window->contentItem()->grabToImage();
+        if (!m_copyJobGrab) { fail("capture failed"); return; }
+        connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this] {
+            if (stage != 31) return;
+            const bool saved = m_copyJobGrab->saveToFile(qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT"));
+            m_copyJobGrab.clear();
+            stage = -1;
+            if (!saved) { std::fprintf(stderr, "active-pane: PNG save failed\n"); QCoreApplication::exit(896); return; }
+            std::fprintf(stderr, "PASS: active-pane routed pointer/key commands, independent navigation/modes, editor cancellation, filter ownership and copy destination snapshot (no copy executed)\n");
+            QCoreApplication::exit(0);
+        });
+        return;
     }
     return;
 }
