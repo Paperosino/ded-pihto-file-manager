@@ -296,6 +296,7 @@ ApplicationWindow {
         sourceView.closeContextMenus()
         pasteCutReceipt = ""
         pasteView = sourceView
+        copyDialog.returnFocusItem = sourceView
         pasteLocation = sourceView.activeLocation
         trashErrorBanner.visible = false
         pasteJob.begin(model.canonicalLocation(pasteLocation))
@@ -1032,7 +1033,7 @@ ApplicationWindow {
                     id: secondaryFolder
                     objectName: "folderModelSecondary"
                     Component.onCompleted: {
-                        if (window.secondaryLocation.length) openDirectory("file://" + window.secondaryLocation)
+                        if (window.secondaryLocation.length) openDirectory(canonicalLocation(window.secondaryLocation))
                     }
                 }
             }
