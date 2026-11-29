@@ -100,7 +100,7 @@ try:
         if scenario == 'conflict':
             assert 'PASS: conflict editor real End/ShiftLeft/text edits draft before Escape without retry submission' in log, log
         if mode == 'gallery':
-            marker = ('PASS: Gallery natural menu path omits controlled focus seam; strict draft stability remains active'
+            marker = ('PASS: Gallery path omits controlled focus seam; strict draft stability remains active'
                       if a.skip_gallery_focus_seam else 'PASS: Gallery controlled focus/Right protects file state and draft;')
             assert marker in log, log
         assert not any(error in log for error in ('hics-fm-qml:', 'ReferenceError:', 'TypeError:')), log

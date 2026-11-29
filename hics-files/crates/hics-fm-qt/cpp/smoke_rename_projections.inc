@@ -572,7 +572,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
             std::fprintf(stderr,"PASS: Gallery controlled focus/Right protects file state and draft; native focus deselection followed by real End/ShiftLeft baseline\n");
         }
         if (mode == "gallery" && qEnvironmentVariableIntValue("HICS_FM_TEST_SKIP_GALLERY_FOCUS_SEAM") == 1)
-            std::fprintf(stderr,"PASS: Gallery natural menu path omits controlled focus seam; strict draft stability remains active\n");
+            std::fprintf(stderr,"PASS: Gallery path omits controlled focus seam; strict draft stability remains active\n");
         stage = 3; return;
     }
     if (stage == 3) {
