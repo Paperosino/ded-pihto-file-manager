@@ -158,7 +158,8 @@ FocusScope {
         onTriggered: {
             const pending = request
             request = null
-            if (!pending || pending.generation !== root.entryEditGeneration || !root.newFolderEditing
+            if (!pending || !root.visible || !root.enabled
+                    || pending.generation !== root.entryEditGeneration || !root.newFolderEditing
                     || pending.owner !== root.entryEditOwner || pending.owner !== root.activeDirectoryModel
                     || pending.rename !== root.renamingEntry || pending.tree !== root.treeActive
                     || pending.viewMode !== root.mode
