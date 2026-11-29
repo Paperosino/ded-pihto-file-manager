@@ -400,9 +400,29 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
             QMetaObject::invokeMethod(owner,"selectedSourcesJson",Q_RETURN_ARG(QString,selection));
             if (!gallery) { fail("Gallery focus guard unavailable"); return; }
             // Deliberate focus seam: no activation key and no launch of an external app.
+            qWarning() << "rename-projections Gallery controlled focus before"
+                << "interactionEnabled" << gallery->property("interactionEnabled")
+                << "cursorUri" << cursor << "sources" << selection << "owner" << owner
+                << "entryEditOwner" << objectValue(view->property("entryEditOwner"))
+                << "savedField" << savedField.data() << "field" << field
+                << "text" << field->property("text") << "cursor" << field->property("cursorPosition")
+                << "selection" << field->property("selectionStart") << field->property("selectionEnd")
+                << "savedCursorSelection" << savedCursor << savedSelectionStart << savedSelectionEnd;
             gallery->forceActiveFocus(); key(Qt::Key_Right);
             QString after;
             QMetaObject::invokeMethod(owner,"selectedSourcesJson",Q_RETURN_ARG(QString,after));
+            auto* focused = window->activeFocusItem();
+            qWarning() << "rename-projections Gallery controlled focus after Right"
+                << "interactionEnabled" << gallery->property("interactionEnabled")
+                << "cursorUri" << gallery->property("currentUri") << "sources" << after << "owner" << owner
+                << "entryEditOwner" << objectValue(view->property("entryEditOwner"))
+                << "savedField" << savedField.data() << "field" << field
+                << "text" << field->property("text") << "cursor" << field->property("cursorPosition")
+                << "selection" << field->property("selectionStart") << field->property("selectionEnd")
+                << "savedCursorSelection" << savedCursor << savedSelectionStart << savedSelectionEnd
+                << "editing" << view->property("newFolderEditing") << "targetUri" << editor->property("targetUri")
+                << "focus" << focused << (focused ? focused->objectName() : QString())
+                << (focused ? focused->metaObject()->className() : "none") << "stable" << stable();
             if (selection != after || cursor != gallery->property("currentUri").toString() || !stable()) {
                 fail("controlled Gallery focus/Right changed frozen editor target or selection"); return;
             }
