@@ -2,7 +2,7 @@
 if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
     static int stage = 0, barrierStage = -1, wheels = 0;
     static quint64 frame = 0, barrier = 0;
-    static bool connected = false, dispatching = false;
+    static bool connected = false, dispatching = false, compactSent = false;
     static QElapsedTimer deadline;
     static QPointer<QQuickItem> savedField;
     static qreal initialY = 0;
@@ -141,7 +141,16 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
         return;
     }
     if (!viewport) return;
+    if (stage == 14) {
+        if (!ready()) return;
+        stage = 1; return;
+    }
     if (stage == 1) {
+        if (mode == "icons" && qEnvironmentVariableIntValue("HICS_FM_SMOKE_NARROW") == 1 && !compactSent) {
+            if (!ready()) return;
+            compactSent = true; stage = 14;
+            key(Qt::Key_Minus, Qt::ControlModifier); return;
+        }
         QQuickItem* row = nullptr;
         if (!ready() || !QMetaObject::invokeMethod(viewport, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, row), Q_ARG(int, 0)) || !row) return;
         if (row->property("renameAnchorUri").toString() != source) { fail("first live row is not frozen raw source"); return; }
@@ -271,7 +280,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
             auto* action = view->findChild<QQuickItem*>(name);
             if (!action || !action->isVisible() || !action->isEnabled()) { fail("rename action missing"); return; }
             const auto actionFrame = action->mapRectToScene(QRectF(0,0,action->width(),action->height()));
-            auto available = viewportRect;
+            auto available = view->mapRectToScene(QRectF(0,0,view->width(),view->height()))
+                .intersected(QRectF(0,0,window->width(),window->height()));
             for (auto* parent = action->parentItem(); parent; parent = parent->parentItem())
                 if (parent->clip()) available = available.intersected(parent->mapRectToScene(QRectF(0,0,parent->width(),parent->height())));
             if (!available.contains(actionFrame) || actionFrame.intersects(fieldRect)) {
