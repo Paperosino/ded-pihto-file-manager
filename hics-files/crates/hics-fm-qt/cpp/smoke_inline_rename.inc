@@ -224,6 +224,32 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_INLINE_RENAME") == 1) {
     if (stage == 20) {
         if (!ready()) return;
         if (!stable()) { fail("settled editor lost draft before capture"); return; }
+        QVariant slotValue;
+        if (!QMetaObject::invokeMethod(view, "renameNameSlot", Q_RETURN_ARG(QVariant, slotValue), Q_ARG(QVariant, QVariant(source)))) {
+            fail("settled live name slot lookup unavailable"); return;
+        }
+        auto* slotObject = slotValue.value<QObject*>();
+        if (!slotObject && slotValue.canConvert<QJSValue>()) slotObject = slotValue.value<QJSValue>().toQObject();
+        auto* slot = qobject_cast<QQuickItem*>(slotObject);
+        QQuickItem* row = nullptr;
+        QMetaObject::invokeMethod(viewport, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, row), Q_ARG(int, 0));
+        if (!slot || !row) { fail("settled real name slot/row unavailable"); return; }
+        const auto fieldRect = field->mapRectToScene(field->boundingRect());
+        const auto slotRect = slot->mapRectToScene(slot->boundingRect());
+        const auto rowRect = row->mapRectToScene(row->boundingRect());
+        const auto viewportRect = viewport->mapRectToScene(viewport->boundingRect())
+            .intersected(QRectF(0, 0, window->width(), window->height()));
+        const auto minimumCenter = viewportRect.top() + fieldRect.height() / 2;
+        const auto maximumCenter = viewportRect.bottom() - fieldRect.height() / 2;
+        if (minimumCenter > maximumCenter) { fail("field taller than real viewport"); return; }
+        const auto expectedCenter = qBound(minimumCenter, slotRect.center().y(), maximumCenter);
+        const bool clamped = expectedCenter != slotRect.center().y();
+        qWarning() << "inline-rename settled geometry" << "field" << fieldRect << "nameSlot" << slotRect
+            << "row" << rowRect << "viewport" << viewportRect << "expectedFieldCenterY" << expectedCenter
+            << "viewportClamped" << clamped;
+        if (qAbs(fieldRect.center().y() - expectedCenter) > 1) {
+            fail("settled field center does not align with real name slot within viewport"); return;
+        }
         capture(".editor.png", 3); return;
     }
     if (stage == 3) {
