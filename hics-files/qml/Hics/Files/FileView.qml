@@ -5,6 +5,7 @@ import QtQuick.Window
 import Hics.Files 1.0
 FocusScope {
     id: root
+    property real paneFrameRadius: 0
     required property var directoryModel
     readonly property bool columnsActive: mode === "columns"
     readonly property var activeDirectoryModel: columnsActive && loader.item
@@ -1030,6 +1031,7 @@ FocusScope {
     // The list view carries a column header (REQ-VIEW-032); the icon grid has none.
     ListHeader {
         id: listHeader
+        paneFrameRadius: root.paneFrameRadius
         objectName: "listHeaderHost"
         anchors.top: parent.top
         anchors.left: parent.left

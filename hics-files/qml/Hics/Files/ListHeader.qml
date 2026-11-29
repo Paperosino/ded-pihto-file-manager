@@ -13,6 +13,7 @@ Item {
     id: header
     objectName: "listHeader"
     required property var directoryModel
+    property real paneFrameRadius: 0
     implicitHeight: 28
     /// Column widths, remembered per folder (REQ-VIEW-031). 0 means "the default".
     property var widths: [0, 0, 0, 0]
@@ -42,6 +43,8 @@ Item {
         // REQ-A11Y-012: the header's plate is a background, not an element to step onto.
         Accessible.ignored: true
         color: Theme.surfaceContainer
+        topLeftRadius: header.paneFrameRadius
+        topRightRadius: header.paneFrameRadius
     }
     // The column cells live in their own layout item, and the resize handle is a sibling of
     // that item rather than a child of it. Neither placement may be undone:

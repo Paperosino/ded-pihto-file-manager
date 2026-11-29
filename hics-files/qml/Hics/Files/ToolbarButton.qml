@@ -8,10 +8,33 @@ Button {
     property string symbol: ""
     property bool compact: false
     property bool wrapText: false
-    property color contentColor: Theme.mOnSurface
-    ToolTip.visible: hovered && compact
-    ToolTip.text: text
-    ToolTip.delay: 700
+    property color contentColor: checked ? Theme.onPrimaryContainer : Theme.onSurface
+    ToolTip {
+        id: toolTip
+        objectName: "toolbarToolTip"
+        parent: control
+        popupType: Popup.Item
+        visible: control.hovered && control.compact
+        text: control.text
+        delay: 700
+        width: Math.min(implicitWidth, control.Window.window
+            ? Math.max(0, control.Window.window.width - 2 * margins) : implicitWidth)
+        padding: Theme.small
+        margins: Theme.small
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.fontNormal
+        contentItem: Text {
+            text: toolTip.text
+            font: toolTip.font
+            color: Theme.inverseOnSurface
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+        }
+        background: Rectangle {
+            color: Theme.inverseSurface
+            radius: Theme.radiusSmall
+        }
+    }
     implicitHeight: wrapText ? Math.max(Theme.rowHeights[3], contentItem.implicitHeight + topPadding + bottomPadding) : 40
     horizontalPadding: Theme.medium
     focusPolicy: Qt.StrongFocus

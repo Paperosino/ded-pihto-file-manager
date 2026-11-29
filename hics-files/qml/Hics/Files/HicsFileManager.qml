@@ -785,7 +785,7 @@ ApplicationWindow {
                     onClicked: filterBar.visible ? filterBar.close() : filterBar.open()
                 }
                 ToolbarButton { objectName: "splitPanelButton"; text: qsTr("Split view"); symbol: "view_column"; compact: true; checked: window.splitOpen; onClicked: window.toggleSplit() }
-                ToolbarButton { objectName: "copyToOtherPanelButton"; text: qsTr("Copy to other panel"); symbol: "file_copy"; compact: true; visible: window.splitOpen; enabled: activeFileView.selectionCount > 0 && !folder.busy && window.otherFileView && !window.otherFileView.activeDirectoryModel.busy && window.otherFileView.activeDirectoryModel.location.length > 0 && !window.anyModalOpen; onClicked: window.sendToOtherPanel() }
+                ToolbarButton { objectName: "copyToOtherPanelButton"; text: qsTr("Copy to other panel: %1").arg(window.otherFileView ? window.otherFileView.activeLocation : ""); symbol: "file_copy"; compact: true; visible: window.splitOpen; enabled: activeFileView.selectionCount > 0 && !folder.busy && window.otherFileView && !window.otherFileView.activeDirectoryModel.busy && window.otherFileView.activeDirectoryModel.location.length > 0 && !window.anyModalOpen; onClicked: window.sendToOtherPanel() }
                 ToolbarButton { objectName: "propertiesButton"; text: qsTr("Properties"); symbol: "info"; compact: true; enabled: (activeFileView.treeActive ? activeFileView.treeCurrentUri.length > 0 : activeFileView.currentIndex >= 0 && activeFileView.currentIndex < folder.count) && !folder.busy; onClicked: window.showProperties() }
                 ToolbarButton { objectName: "trashButton"; text: qsTr("Trash"); symbol: "delete"; compact: true; onClicked: trashPanel.open() }
                 ToolbarButton { objectName: "recoveryButton"; text: qsTr("Operation journal"); symbol: "history"; compact: true; onClicked: recoveryDialog.open() }
@@ -947,6 +947,7 @@ ApplicationWindow {
             spacing: 0
         FileView {
             id: view
+            paneFrameRadius: window.splitOpen ? Theme.radiusMedium : 0
             objectName: "folderView"
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -1000,6 +1001,7 @@ ApplicationWindow {
                 property alias fileView: secondaryView
                 FileView {
                     id: secondaryView
+                    paneFrameRadius: Theme.radiusMedium
                     objectName: "folderViewSecondary"
                     anchors.fill: parent
                     Rectangle {
