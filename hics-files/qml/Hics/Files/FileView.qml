@@ -261,21 +261,25 @@ FocusScope {
             }
         }
         if (snapshot.length) renameAdvance = { owner: owner, snapshot: snapshot,
-            location: owner.location, mode: mode, tree: treeActive, finished: false }
+            location: owner.location, mode: mode, tree: treeActive, finished: false, phase: "awaitingCommit" }
     }
     function remapRenameAdvance(sourceUri, targetUri) {
         const next = renameAdvance
-        if (!next || !next.tree || next.owner !== entryEditOwner) return
+        if (!next || next.owner !== entryEditOwner) return
         // A renamed expanded directory moves its visible descendants. Preserve
         // the frozen identity; only the backend's committed URI mapping is trusted.
-        const sources = JSON.parse(next.snapshot)
-        for (const source of sources) {
-            if (source.uri === sourceUri || source.uri.startsWith(sourceUri + "/"))
-                source.uri = targetUri + source.uri.slice(sourceUri.length)
+        if (next.tree) {
+            const sources = JSON.parse(next.snapshot)
+            for (const source of sources) {
+                if (source.uri === sourceUri || source.uri.startsWith(sourceUri + "/"))
+                    source.uri = targetUri + source.uri.slice(sourceUri.length)
+            }
+            next.snapshot = JSON.stringify(sources)
         }
-        next.snapshot = JSON.stringify(sources)
+        next.phase = "awaitingProjection"
+        renameContinuation.restart()
     }
-    function finishEntryEdit() {
+    function finishEntryEdit(noop = false) {
         const next = renameAdvance
         if (!next) {
             newFolderEditing = false
@@ -284,6 +288,7 @@ FocusScope {
             return
         }
         next.finished = true
+        if (noop) next.phase = "awaitingProjection"
         // The native success callback still has to reset its rename target and
         // start publication. Never admit a new rename reentrantly inside it.
         renameContinuation.restart()
@@ -295,7 +300,7 @@ FocusScope {
     }
     function continueRename() {
         const next = renameAdvance
-        if (!next || !next.finished) return
+        if (!next || !next.finished || next.phase !== "awaitingProjection") return
         if (!newFolderEditing || entryEditOwner !== next.owner || activeDirectoryModel !== next.owner
                 || next.location !== next.owner.location || next.mode !== mode || next.tree !== treeActive
                 || externalModalOpen || contextMenuVisible || !root.activeFocus || !visible || !enabled) {
@@ -1060,7 +1065,7 @@ FocusScope {
                 creationEditor.focusAfterError()
             }
         }
-        function onEntryEditFinished() { root.finishEntryEdit() }
+        function onEntryEditFinished() { root.finishEntryEdit(true) }
         function onRenameCommitted(sourceUri, targetUri) { root.remapRenameAdvance(sourceUri, targetUri) }
         function onRefreshApplied() { renameContinuation.restart() }
         function onSortApplied() { renameContinuation.restart() }
