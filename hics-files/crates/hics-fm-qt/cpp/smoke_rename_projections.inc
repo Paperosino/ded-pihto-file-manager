@@ -261,6 +261,12 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
             std::fprintf(stderr,"CONTROLLED SETUP: FilterBar.open exposes empty filter input before menu; supersession later uses real click\n");
             return;
         }
+        if (qEnvironmentVariableIntValue("HICS_FM_TEST_FOCUS_SUPERSESSION") == 1) {
+            auto* input = root->findChild<QQuickItem*>("filterNeedle");
+            if (!input || !input->property("text").toString().isEmpty()) {
+                fail("supersession setup requires unchanged empty filter text"); return;
+            }
+        }
         if (!QDir::homePath().startsWith("/var/tmp/dpfm/")
             || !QFile::exists(QDir::homePath() + "/../rename-projections-fixture")) { fail("not owned fixture"); return; }
         auto* initial = view->findChild<QQuickItem*>("listViewport");
