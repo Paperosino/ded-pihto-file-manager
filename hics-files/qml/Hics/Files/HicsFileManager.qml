@@ -910,8 +910,8 @@ ApplicationWindow {
             // is false at the default width (REQ-I18N-042).
             readonly property bool truncated: contentWidth > width + 1
             Layout.fillWidth: true; textFormat: Text.PlainText; elide: Text.ElideRight; text: view.typeAheadStatus || (folder.busy ? qsTr("Reading folder…") : folder.clipboardBusy ? qsTr("Preparing clipboard…") : folder.sorting ? qsTr("Sorting…") : folder.refreshing ? qsTr("Refreshing folder…") : (folder.watchMechanism === "polling"
-            ? qsTr("Selected: %1 of %2 · auto-refresh by polling").arg(view.selectionCount).arg(view.entryCount)
-            : qsTr("Selected: %1 of %2").arg(view.selectionCount).arg(view.entryCount))); color: Theme.mOnSurfaceVariant }
+            ? qsTr("Selected: %1 of %2 · auto-refresh by polling").arg(view.selectionCount).arg(view.statusTotal)
+            : qsTr("Selected: %1 of %2").arg(view.selectionCount).arg(view.statusTotal))); color: Theme.mOnSurfaceVariant }
     }
     TapHandler { enabled: !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible; acceptedButtons: Qt.BackButton; onTapped: view.navigateBack() }
     TapHandler { enabled: !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible; acceptedButtons: Qt.ForwardButton; onTapped: view.navigateForward() }

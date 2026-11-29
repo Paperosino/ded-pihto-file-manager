@@ -107,6 +107,13 @@ pub(crate) mod qobject {
         #[qproperty(bool, mix_directories, cxx_name = "mixDirectories")]
         #[qproperty(bool, show_hidden, cxx_name = "showHidden")]
         #[qproperty(i32, selected_count, cxx_name = "selectedCount")]
+        /// How many entries the folder holds in total, hidden and filtered ones included.
+        ///
+        /// The status line reports the selection against `<count>` entries, so a filter
+        /// that hides rows has to say how many it is hiding: REQ-SEL-024 requires the
+        /// "N of M" wording, and `M` must be the folder, not the projection, or a hidden
+        /// row would silently stop counting as "not selected".
+        #[qproperty(i32, total_count, cxx_name = "totalCount")]
         #[qproperty(bool, can_back, cxx_name = "canBack")]
         #[qproperty(bool, can_forward, cxx_name = "canForward")]
         #[qproperty(bool, trashing, cxx_name = "trashing")]
@@ -481,6 +488,7 @@ pub struct FolderModelRust {
     pending_navigation: Option<Uri>,
     visible: Vec<usize>,
     selected_count: i32,
+    total_count: i32,
     selection: Selection,
     row_by_id: BTreeMap<EntryId, i32>,
     can_back: bool,
@@ -1439,6 +1447,18 @@ impl qobject::FolderModel {
         self.publish_selection(before);
         i32::try_from(selected.len()).unwrap_or(i32::MAX)
     }
+    /// Republish how many entries the folder holds.
+    ///
+    /// The count changes on a listing, on a hidden toggle and on a filter, so every path
+    /// that rebuilds `visible` or `entries` ends here; QML compares it for the "of M"
+    /// part of REQ-SEL-024 and nothing else reads it.
+    pub(crate) fn refresh_total_count(mut self: Pin<&mut Self>) {
+        self.as_mut().publish_total_count();
+    }
+    fn publish_total_count(mut self: Pin<&mut Self>) {
+        let total = i32::try_from(self.rust().entries.len()).unwrap_or(i32::MAX);
+        self.as_mut().set_total_count(total);
+    }
     pub fn select_all(mut self: Pin<&mut Self>) {
         if self.rust().busy || self.rust().projecting {
             return;
@@ -1480,6 +1500,7 @@ impl qobject::FolderModel {
         // dataChanged subscribers may synchronously change selection again.
         let current_count = i32::try_from(self.rust().selection.len()).unwrap_or(i32::MAX);
         self.as_mut().set_selected_count(current_count);
+        self.as_mut().publish_total_count();
     }
     /// One captured URI/identity observation; never resolve metadata on the UI thread.
     pub fn row_source_snapshot(&self, row: i32) -> QString {
@@ -1745,6 +1766,7 @@ impl qobject::FolderModel {
                         model.as_mut().rust_mut().projecting = false;
                         if applied {
                             model.as_mut().rust_mut().entries = published_entries;
+                            model.as_mut().publish_total_count();
                             model.as_mut().set_mix_directories(mixed);
                             model.as_mut().set_error(QString::default());
                             model.as_mut().set_sort_field(field);
@@ -1837,6 +1859,11 @@ impl qobject::FolderModel {
     pub fn clear_filter(mut self: Pin<&mut Self>) {
         self.as_mut().rust_mut().filter.clear();
         self.as_mut().apply_filter();
+    }
+    /// Entries the folder holds, hidden ones included: the "of M" of REQ-SEL-024.
+    #[must_use]
+    pub fn total_rows(&self) -> i32 {
+        i32::try_from(self.rust().entries.len()).unwrap_or(i32::MAX)
     }
 
     /// Rebuild the visible projection with the current filter applied.
@@ -2436,6 +2463,7 @@ impl qobject::FolderModel {
         self.as_mut().rust_mut().selection.clear();
         self.as_mut().rust_mut().row_by_id.clear();
         self.as_mut().set_selected_count(0);
+        self.as_mut().set_total_count(0);
         self.as_mut().clear_rows();
         self.as_mut().set_busy(true);
         self.as_mut().set_location(QString::from(location_text(&uri)));

@@ -400,6 +400,10 @@ FocusScope {
     function treeSelectedSourcesJson() { return readyTreeItem ? readyTreeItem.selectedSourcesJson() : "[]" }
     readonly property int selectionCount: treeActive ? treeSelectionCount : activeDirectoryModel.selectedCount
     readonly property int entryCount: treeActive ? (readyTreeItem ? readyTreeItem.count : 0) : activeDirectoryModel.count
+    /// The "of M" the status line reports (REQ-SEL-024): the folder's own entry count,
+    /// hidden and filtered rows included, so a filter visibly narrows how much of the
+    /// folder the "select all" covers instead of silently redefining "all".
+    readonly property int statusTotal: treeActive || !activeDirectoryModel.totalCount ? entryCount : activeDirectoryModel.totalCount
     readonly property string treeCurrentName: readyTreeItem ? readyTreeItem.currentName : ""
     // Section 5 of the interaction spec: the rubber band. Details and Icons only — the
     // tree, Miller columns and the gallery each need their own rule for what a rectangle
