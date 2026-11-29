@@ -22,7 +22,7 @@ QtObject {
             return 0
         switch (passport) {
         case "M01": return Theme.fastEffectsDuration
-        case "M02": return Theme.fastEffectsDuration
+        case "M02": return Theme.effectsDuration
         case "M03": return Theme.fastSpatialDuration
         case "M04": return Theme.fastSpatialDuration
         case "M05": return Theme.defaultSpatialDuration
@@ -42,7 +42,9 @@ QtObject {
     function curve(passport) {
         switch (passport) {
         case "M01": return Theme.fastEffectsCurve
-        case "M02": return Theme.fastEffectsCurve
+        // The concrete HICS ButtonBase radius uses DefaultEffects (200 ms),
+        // distinct from StateLayer's standard-curve ripple. Follow that M02 branch.
+        case "M02": return Theme.effectsCurve
         case "M03": return Theme.fastSpatialCurve
         case "M04": return Theme.fastSpatialCurve
         case "M05": return Theme.defaultSpatialCurve

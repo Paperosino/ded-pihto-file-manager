@@ -37,6 +37,9 @@ PAIRS = [
     ("outline", "surface", 3.0, "significant outline against the canvas"),
     ("error", "surface", 3.0, "error icon against the canvas"),
     ("onSurface", "primaryContainer", 4.5, "selected row text"),
+    ("onTertiaryContainer", "tertiaryContainer", 4.5, "selected HICS menu label/check"),
+    ("onTertiaryContainer", "tertiaryContainer", 3.0, "inset focus ring inside selected menu row"),
+    ("primary", "surfaceContainerHigh", 3.0, "inset focus ring inside unselected menu row"),
 ]
 
 ROLE = re.compile(r'readonly property color m(\w+): role\("[^"]*",\s*"(#[0-9a-fA-F]{6})"\)')

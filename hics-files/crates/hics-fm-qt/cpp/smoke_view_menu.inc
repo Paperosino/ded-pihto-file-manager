@@ -1,0 +1,156 @@
+// Actual native MenuItems: pointer/keyboard reachability, exclusive state and motion.
+if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_MENU") == 1) {
+    static int stage = 0, choice = 0, arrows = 0;
+    static bool dispatching = false, intermediate = false, fontStressConfigured = false;
+    static QElapsedTimer lifetime;
+    if (!lifetime.isValid()) lifetime.start();
+    if (lifetime.elapsed() > 20000) {
+        std::fprintf(stderr, "view-menu timeout stage=%d choice=%d\n", stage, choice);
+        QCoreApplication::exit(870); return;
+    }
+    if (dispatching) return;
+    QScopedValueRollback<bool> guard(dispatching, true);
+    QTimer::singleShot(16, this, &SmokeProbe::check);
+    if (stage == -1) return;
+    if (stage == 11) { QCoreApplication::exit(0); return; }
+    const QStringList modes{"icons", "list", "columns", "gallery", "tree", "list"};
+    const QStringList symbols{"grid_view", "view_list", "view_column", "gallery_thumbnail", "account_tree", "view_list"};
+    auto* view = root->findChild<QQuickItem*>("folderView");
+    auto* menu = root->findChild<QObject*>("viewMenu");
+    auto* button = root->findChild<QQuickItem*>("viewButton");
+    auto* item = root->findChild<QQuickItem*>(("viewMode-" + modes[choice]).toUtf8().constData());
+    auto fail = [&](const char* why) {
+        std::fprintf(stderr, "view-menu stage %d choice %d: %s\n", stage, choice, why);
+        QCoreApplication::exit(871);
+    };
+    if (!view || !menu || !button || !item) { fail("missing actual menu control"); return; }
+    if (!root->property("fontsReady").toBool() || model->property("busy").toBool()) return;
+    auto mouse = [&](QQuickItem* target, QEvent::Type type, Qt::MouseButtons buttons) {
+        if (!target->window() || !target->isVisible() || !target->isEnabled()) return false;
+        const auto point = target->mapToScene(QPointF(target->width()/2, target->height()/2));
+        if (!QRectF(0, 0, target->window()->width(), target->window()->height()).contains(point)) return false;
+        QMouseEvent event(type, point, point, type == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton, buttons, Qt::NoModifier);
+        static ulong stamp = 120000;
+        if (type == QEvent::MouseMove) stamp += 1000;
+        event.setTimestamp(stamp++);
+        QCoreApplication::sendEvent(target->window(), &event);
+        return true;
+    };
+    auto click = [&](QQuickItem* target) {
+        return mouse(target, QEvent::MouseMove, Qt::NoButton)
+            && mouse(target, QEvent::MouseButtonPress, Qt::LeftButton)
+            && mouse(target, QEvent::MouseButtonRelease, Qt::NoButton);
+    };
+    auto key = [&](int code) {
+        QKeyEvent press(QEvent::KeyPress, code, Qt::NoModifier), release(QEvent::KeyRelease, code, Qt::NoModifier);
+        QCoreApplication::sendEvent(window, &press); QCoreApplication::sendEvent(window, &release);
+    };
+    auto frame = [&](const QString& suffix, int next) {
+        stage = -1;
+        m_copyJobGrab = window->contentItem()->grabToImage();
+        if (!m_copyJobGrab) { fail("capture failed"); return; }
+        connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this, suffix, next] {
+            const bool saved = m_copyJobGrab->saveToFile(qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT") + suffix);
+            m_copyJobGrab.clear();
+            if (!saved) { QCoreApplication::exit(872); return; }
+            stage = next;
+        });
+    };
+    if (stage == 0) {
+        if (!fontStressConfigured && qEnvironmentVariableIntValue("HICS_FM_SMOKE_MENU_LARGE_TEXT") == 1) {
+            fontStressConfigured = true;
+            for (int index = 0; index < menu->property("count").toInt(); ++index) {
+                QQuickItem* row = nullptr;
+                if (!QMetaObject::invokeMethod(menu, "itemAt", Q_RETURN_ARG(QQuickItem*, row), Q_ARG(int, index))) { fail("cannot inspect menu text"); return; }
+                // Separators are Controls too, but are not text-bearing entries.
+                if (!row || !row->property("text").isValid() || !row->property("font").isValid()) continue;
+                QFont font = row->property("font").value<QFont>();
+                if (font.pixelSize() > 0) font.setPixelSize(font.pixelSize() * 2);
+                else if (font.pointSizeF() > 0) font.setPointSizeF(font.pointSizeF() * 2);
+                else { fail("menu font has no resolved size"); return; }
+                row->setProperty("font", font);
+            }
+            // Controlled component-level 200% text stress, not a claim that the
+            // product already exposes a global text-scale setting.
+            return;
+        }
+        // Escape starts an exit transition; a press while it is still visible is
+        // outside-dismiss input, not a fresh click on the underlying toolbar.
+        if (menu->property("visible").toBool()) return;
+        QAccessible::setActive(true);
+        if (!click(button)) { fail("View button not clickable"); return; }
+        stage = 1; return;
+    }
+    if (stage == 1) {
+        if (!menu->property("opened").toBool()) return;
+        if (choice == 5) { stage = 10; return; }
+        if (!click(item)) { fail("mode item not clickable"); return; }
+        stage = 2; return;
+    }
+    if (stage == 10) {
+        if (item->property("activeFocus").toBool()) { stage = 2; key(Qt::Key_Space); return; }
+        if (++arrows > menu->property("count").toInt() + 2) { fail("keyboard cannot reach mode"); return; }
+        key(Qt::Key_Down); return;
+    }
+    if (stage == 2) {
+        if (menu->property("visible").toBool()) return;
+        if (view->property("mode").toString() != modes[choice] || button->property("symbol").toString() != symbols[choice]) {
+            fail("activation/toolbar glyph differs from chosen mode"); return;
+        }
+        if (!click(button)) { fail("cannot reopen menu"); return; }
+        stage = 3; return;
+    }
+    if (stage == 3) {
+        if (!menu->property("opened").toBool()) return;
+        int checked = 0;
+        for (int index = 0; index < 5; ++index) {
+            auto* candidate = root->findChild<QQuickItem*>(("viewMode-" + modes[index]).toUtf8().constData());
+            if (!candidate || candidate->property("indicator").value<QObject*>() != nullptr) { fail("native checkbox indicator remains"); return; }
+            const bool selected = candidate->property("checked").toBool();
+            checked += selected;
+            auto* accessible = QAccessible::queryAccessibleInterface(candidate);
+            if (!accessible || accessible->role() != QAccessible::RadioButton || accessible->state().checked != selected) {
+                fail("single-choice accessibility differs from visual state"); return;
+            }
+        }
+        if (checked != 1 || !item->property("checked").toBool()) { fail("mode choices are not exclusive"); return; }
+        frame(".menu-" + modes[choice] + ".png", choice == 0 ? 4 : 8);
+        return;
+    }
+    if (stage == 4) {
+        if (!mouse(item, QEvent::MouseMove, Qt::NoButton) || !mouse(item, QEvent::MouseButtonPress, Qt::LeftButton) || !item->property("down").toBool()) { fail("press not delivered immediately"); return; }
+        stage = 5; return;
+    }
+    if (stage == 5) {
+        auto* background = qobject_cast<QQuickItem*>(item->property("background").value<QObject*>());
+        if (!background || !item->property("down").toBool()) { fail("lost held press"); return; }
+        const double radius = background->property("radius").toDouble();
+        // Theme.radiusSmall=8 and radiusMedium=12, read the actual token through QML.
+        QQmlExpression small(qmlContext(item), item, QStringLiteral("Theme.radiusSmall"));
+        QQmlExpression medium(qmlContext(item), item, QStringLiteral("Theme.radiusMedium"));
+        const double target = small.evaluate().toDouble(), start = medium.evaluate().toDouble();
+        if (small.hasError() || medium.hasError()) { fail("cannot read shape tokens"); return; }
+        if (radius > target + 0.01 && radius < start - 0.01) intermediate = true;
+        if (qAbs(radius - target) > 0.01) return;
+        const bool reduced = m_engine.rootContext()->contextProperty("hicsReducedMotion").toBool();
+        if (!reduced && !intermediate) { fail("normal press shape skipped every intermediate state"); return; }
+        frame(".menu-pressed.png", 6); return;
+    }
+    if (stage == 6) {
+        if (!mouse(item, QEvent::MouseButtonRelease, Qt::NoButton)) { fail("release not delivered"); return; }
+        stage = 7; return;
+    }
+    if (stage == 7) {
+        if (menu->property("visible").toBool()) return;
+        if (!item->property("checked").toBool()) { fail("pressing current mode unchecked it"); return; }
+        stage = 8;
+    }
+    if (stage == 8) {
+        key(Qt::Key_Escape);
+        if (++choice < static_cast<int>(modes.size())) { stage = 0; return; }
+        std::fprintf(stderr, "PASS: five native HICS view choices, exclusive radio semantics, pointer/key activation, glyphs and press motion\n");
+        stage = 9;
+        frame(QString(), 11); return;
+    }
+    return;
+}

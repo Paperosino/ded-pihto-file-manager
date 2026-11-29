@@ -256,6 +256,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
     # Multi-step probes that need more than the default wall clock.
     structure_probe = os.environ.get("HICS_FM_SMOKE_TREE") == "1"
     view_probes = any(os.environ.get(name) == "1" for name in (
+        "HICS_FM_SMOKE_VIEW_MENU",
         "HICS_FM_SMOKE_RETAINED_HISTORY", "HICS_FM_SMOKE_FILE_TYPES", "HICS_FM_SMOKE_RECOVERY_NAV", "HICS_FM_SMOKE_HEADER", "HICS_FM_SMOKE_COLUMNW", "HICS_FM_SMOKE_GLOBALVIEW",
         "HICS_FM_SMOKE_CAPTION", "HICS_FM_SMOKE_VIEWSTATE", "HICS_FM_SMOKE_QUICKVIEW",
         "HICS_FM_SMOKE_SPLIT", "HICS_FM_SMOKE_TREE", "HICS_FM_SMOKE_ESCAPE",

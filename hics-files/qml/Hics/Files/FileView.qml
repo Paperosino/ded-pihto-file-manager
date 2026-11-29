@@ -195,14 +195,15 @@ FocusScope {
     readonly property bool galleryActive: mode === "gallery"
     function setMode(value) {
         if (mode === value || !["list", "icons", "tree", "columns", "gallery"].includes(value)) return
-        // Leaving Columns returns to the folder the chain was opened on (column 0), not
-        // to the level the Columns cursor reached. The cursor can be a subfolder several
-        // columns deep; opening that would silently move the whole window downwards,
-        // so the folder the user was looking at would seem to have been replaced by a
-        // child of it. The selection still comes from the cursor's own column, which
-        // is what makes the highlighted entry survive the switch (REQ-VIEW-052).
-        const previousLocation = columnsActive && loader.item ? loader.item.rootLocation : ""
-        const previousSelection = columnsActive && loader.item && loader.item.activeDirectoryModel ? loader.item.activeDirectoryModel.selectedSourcesJson() : ""
+        // A representation change keeps the active directory and its identity-bound
+        // selection (REQ-SEL-028). A file selected in a child column cannot be
+        // restored into column 0's different listing. Capture the canonical URI
+        // before replacing the Columns component.
+        const previousColumns = columnsActive && loader.status === Loader.Ready
+            && loader.item instanceof ColumnsView ? loader.item : null
+        const previousLocation = previousColumns ? previousColumns.activeLocation : ""
+        const previousSelection = previousColumns && previousColumns.activeDirectoryModel
+            ? previousColumns.activeDirectoryModel.selectedSourcesJson() : ""
         clearTypeAhead()
         mode = value
         if (previousLocation.length) {
@@ -932,7 +933,9 @@ FocusScope {
             Accessible.name: root.accessibilityName
             Accessible.description: root.accessibilityDescription
             Accessible.focusable: true
-            viewport: loader.item
+            // The mode changes before Loader replaces the previous projection.
+            // Only a ready FolderTree implements this viewport contract.
+            viewport: root.readyTreeItem
         }
     }
     Loader {

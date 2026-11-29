@@ -19,6 +19,7 @@
 <file alias="Motion.qml">../../qml/Hics/Files/Motion.qml</file>
 <file alias="BlobPopup.qml">../../qml/Hics/Files/BlobPopup.qml</file>
 <file alias="HicsMenu.qml">../../qml/Hics/Files/HicsMenu.qml</file>
+<file alias="HicsMenuItem.qml">../../qml/Hics/Files/HicsMenuItem.qml</file>
 <file alias="PermanentDeleteDialog.qml">../../qml/Hics/Files/PermanentDeleteDialog.qml</file>
 <file alias="TrashPanel.qml">../../qml/Hics/Files/TrashPanel.qml</file>
 <file alias="MoveDialog.qml">../../qml/Hics/Files/MoveDialog.qml</file>

@@ -3,6 +3,8 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PREFERENCES")) {
     static int stage = 0;
     static bool dispatching = false;
     static int navigationMoves = 0;
+    static int scrollMoves = 0;
+    static ulong inputTimestamp = 90000;
     static QElapsedTimer lifetime;
     if (!lifetime.isValid()) lifetime.start();
     if (lifetime.elapsed() > 12000) { QCoreApplication::exit(860); return; }
@@ -24,16 +26,16 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PREFERENCES")) {
     auto pointer = [&](QQuickItem* target) {
         if (!target || !target->isVisible() || !target->isEnabled() || !target->window()) return false;
         const auto point = target->mapToScene(QPointF(target->width()/2, target->height()/2));
-        static ulong timestamp = 90000;
-        timestamp += 1000;
+        inputTimestamp += 1000;
         QMouseEvent hover(QEvent::MouseMove, point, point, Qt::NoButton, Qt::NoButton, Qt::NoModifier);
         QMouseEvent press(QEvent::MouseButtonPress, point, point, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
         QMouseEvent release(QEvent::MouseButtonRelease, point, point, Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
-        hover.setTimestamp(timestamp++); press.setTimestamp(timestamp++); release.setTimestamp(timestamp++);
+        hover.setTimestamp(inputTimestamp++); press.setTimestamp(inputTimestamp++); release.setTimestamp(inputTimestamp++);
         QCoreApplication::sendEvent(target->window(), &hover);
         QCoreApplication::sendEvent(target->window(), &press);
+        const bool delivered = target->property("down").toBool();
         QCoreApplication::sendEvent(target->window(), &release);
-        return true;
+        return delivered;
     };
     if (stage == 0) {
         if (!QDir::homePath().startsWith("/var/tmp/dpfm/") || !QFile::exists(QDir::homePath() + "/../preferences-fixture")) {
@@ -65,6 +67,34 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PREFERENCES")) {
         if (!menu->property("opened").toBool()) return;
         if (action->property("checked").toBool() != initial) { fail("menu check differs from effective policy"); return; }
         if (phase == "read") { stage = 5; return; }
+        if (phase != "keyboard") {
+            auto* viewport = qobject_cast<QQuickItem*>(menu->property("contentItem").value<QObject*>());
+            if (!viewport || !viewport->window()) { fail("missing menu viewport"); return; }
+            // A click during kinetic scrolling first stops Flickable. Wait for the
+            // observed end of movement before targeting a stable menu row.
+            if (viewport->property("moving").toBool()) return;
+            const auto clip = viewport->mapRectToScene(viewport->boundingRect());
+            const auto row = action->mapRectToScene(action->boundingRect());
+            if (!clip.contains(row.center())) {
+                if (++scrollMoves > menu->property("count").toInt()) {
+                    qWarning() << "menu wheel state" << viewport->property("contentY") << viewport->property("contentHeight")
+                        << viewport->height() << viewport->property("interactive") << clip << row;
+                    fail("wheel did not reveal preference"); return;
+                }
+                const auto point = viewport->mapToScene(QPointF(viewport->width()/2, viewport->height()/2));
+                const int direction = row.center().y() > clip.bottom() ? -1 : 1;
+                inputTimestamp += 120;
+                QMouseEvent hover(QEvent::MouseMove, point, point, Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+                hover.setTimestamp(inputTimestamp++);
+                QCoreApplication::sendEvent(viewport->window(), &hover);
+                // Physical mouse wheels have angle deltas and NoScrollPhase.
+                // An immediate ScrollEnd cancels Flickable's timeline before a frame.
+                QWheelEvent wheel(point, point, QPoint(), QPoint(0, direction * 120), Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+                wheel.setTimestamp(inputTimestamp++);
+                QCoreApplication::sendEvent(viewport->window(), &wheel);
+                return;
+            }
+        }
         stage = 3;
         if (phase == "keyboard") {
             // Qt 6.12 QQuickMenu implements Up/Down, not End. Navigate the actual

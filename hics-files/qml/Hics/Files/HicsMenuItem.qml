@@ -22,7 +22,8 @@ MenuItem {
     horizontalPadding: Theme.padL
     spacing: Theme.spaceM
     font.family: Theme.fontFamily
-    font.pixelSize: Theme.fontNormal
+    font.pointSize: Theme.menuTextPointSize
+    font.variableAxes: ({ "opsz": Theme.menuTextPointSize })
     implicitWidth: labelMetrics.advanceWidth + horizontalPadding * 2
         + Theme.iconSizes[1] * 2 + spacing * 2
     implicitHeight: Math.max(Theme.space4XL, contentItem.implicitHeight + topPadding + bottomPadding)

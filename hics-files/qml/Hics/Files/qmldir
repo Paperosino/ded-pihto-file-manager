@@ -15,6 +15,7 @@ CopyReportDialog 1.0 CopyReportDialog.qml
 HicsBlob 1.0 HicsBlob.qml
 BlobPopup 1.0 BlobPopup.qml
 HicsMenu 1.0 HicsMenu.qml
+HicsMenuItem 1.0 HicsMenuItem.qml
 PermanentDeleteDialog 1.0 PermanentDeleteDialog.qml
 TrashPanel 1.0 TrashPanel.qml
 MoveDialog 1.0 MoveDialog.qml
