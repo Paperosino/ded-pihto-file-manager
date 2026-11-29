@@ -164,12 +164,16 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         QMetaObject::invokeMethod(owner, "rowUri", Q_RETURN_ARG(QString, uri), Q_ARG(int, projection->property("currentIndex").toInt()));
         return uri;
     };
+    auto sourceClickTarget = [&](QQuickItem* row) -> QQuickItem* {
+        return mode == "gallery" ? (row ? qobject_cast<QQuickItem*>(object(row->property("renameNameSlot"))) : nullptr) : row;
+    };
     auto diagnoseGallery = [&](const char* phase, QQuickItem* item) {
         if (mode != "gallery") return;
         auto* gallery = view->findChild<QQuickItem*>("galleryView");
         auto* scroll = view->findChild<QQuickItem*>("galleryScroll");
         auto* flick = scroll ? qobject_cast<QQuickItem*>(object(scroll->property("contentItem"))) : nullptr;
-        const auto point = visibleRect(item).center();
+        auto* chosenTarget = sourceClickTarget(item);
+        const auto point = visibleRect(chosenTarget).center();
         auto* hit = window->contentItem();
         while (auto* child = hit->childAt(hit->mapFromScene(point).x(), hit->mapFromScene(point).y())) hit = child;
         QString hitChain;
@@ -207,7 +211,9 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
             << "item" << item << "itemUri" << (item ? item->property("renameAnchorUri") : QVariant())
             << "itemIndex" << (item ? item->property("index") : QVariant())
             << "itemSelected" << (item ? item->property("isSelected") : QVariant())
-            << "itemFrame" << frameRect(item) << "itemVisible" << visibleRect(item) << "clickPoint" << point
+            << "itemFrame" << frameRect(item) << "itemVisible" << visibleRect(item)
+            << "chosenClickTarget" << chosenTarget << "chosenClickFrame" << frameRect(chosenTarget)
+            << "chosenClickVisible" << visibleRect(chosenTarget) << "clickPoint" << point
             << "viewportFrame" << frameRect(viewport) << "viewportVisible" << visibleRect(viewport)
             << "ribbonMoving" << viewport->property("moving") << "ribbonX" << viewport->property("contentX")
             << "outerMoving" << (flick ? flick->property("moving") : QVariant())
@@ -306,8 +312,23 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
             }
         }
         if (scenario == "tree-parent-next" && p.neighbor != source + "/a-child.txt") { fail("expanded parent next must freeze its actual visible child"); return; }
+        auto* chosenTarget = sourceClickTarget(item);
+        if (mode == "gallery") {
+            if (!chosenTarget || !chosenTarget->isVisible() || !chosenTarget->isEnabled() || visibleRect(chosenTarget).isEmpty()) { fail("Gallery source live caption is not a reachable click target"); return; }
+            const auto point = visibleRect(chosenTarget).center();
+            bool coveredByButton = false;
+            std::function<void(QQuickItem*)> checkButton = [&](QQuickItem* node) {
+                if (qobject_cast<QQuickAbstractButton*>(node) && node->isVisible() && node->isEnabled() && visibleRect(node).contains(point)) {
+                    coveredByButton = true;
+                    qWarning() << "rename-workflow source caption covered by enabled descendant button" << node << node->property("text") << frameRect(node) << point;
+                }
+                for (auto* child : node->childItems()) checkButton(child);
+            };
+            checkButton(item);
+            if (coveredByButton) { fail("Gallery source caption point overlaps an enabled descendant button"); return; }
+        }
         diagnoseGallery("before source click", item);
-        if (!click(item)) { fail("source pointer click unavailable"); return; }
+        if (!click(chosenTarget)) { fail("source pointer click unavailable"); return; }
         diagnoseGallery("after source click", item);
         p.stage = 3; return;
     }
