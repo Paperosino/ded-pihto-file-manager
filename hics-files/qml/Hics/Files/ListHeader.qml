@@ -16,10 +16,22 @@ Item {
     implicitHeight: 28
     /// Column widths, remembered per folder (REQ-VIEW-031). 0 means "the default".
     property var widths: [0, 0, 0, 0]
-    /// Which columns exist; the widths default to values that match the delegate.
-    readonly property int sizeWidth: widths[1] > 0 ? widths[1] : 90
-    readonly property int modifiedWidth: widths[2] > 0 ? widths[2] : 140
-    readonly property int typeWidth: widths[3] > 0 ? widths[3] : 150
+    /// Gap between columns; the rows use the same number (REQ-VIEW-031).
+    property int columnGap: Theme.medium
+    /// Width of the resize handle between Size and Modified. It is part of the Size column,
+    /// not an extra slot: the rows have no handle, so a handle with its own width would
+    /// push every column after Size outwards (REQ-VIEW-031).
+    property int handleWidth: 8
+    /// The Name column's own width, from the same view source the rows read.
+    property int nameWidth: 512
+    /// The default for each column, supplied by the view that also gives it to the rows.
+    property var columnDefaults: [90, 140, 150]
+    // Kept as plain per-column bindings rather than one indexed helper: a function call in a
+    // binding that runs before `columnDefaults` arrives evaluates to `undefined`, and QML
+    // would quietly turn that into an int warning instead of the column's default.
+    readonly property int sizeWidth: widths[1] > 0 ? widths[1] : (columnDefaults[0] || 90)
+    readonly property int modifiedWidth: widths[2] > 0 ? widths[2] : (columnDefaults[1] || 140)
+    readonly property int typeWidth: widths[3] > 0 ? widths[3] : (columnDefaults[2] || 150)
     /// The controller's arrow keys and the view's rows both read this for alignment.
     readonly property bool showColumns: true
     Rectangle {
@@ -30,25 +42,61 @@ Item {
         anchors.fill: parent
         anchors.leftMargin: Theme.medium
         anchors.rightMargin: Theme.medium
-        spacing: Theme.medium
+        spacing: header.columnGap
         // Same mirroring rule as the rows: the header never flips.
         LayoutMirroring.enabled: false
         LayoutMirroring.childrenInherit: false
-        // `name` is the flexible column, matching the delegate's name label.
+        // Name is the flexible column. Its width is the view's `nameColumnWidth`, but it
+        // also accepts the space left over, so the header and the rows both end up with the
+        // same fractional width instead of drifting apart by padding differences
+        // (REQ-VIEW-031).
         Item {
+            id: nameSlot
+            objectName: "headerNameSlot"
             Layout.fillWidth: true
+            Layout.preferredWidth: header.nameWidth
+            Layout.minimumWidth: 0
+            // The left half of the row's slack (the right half falls into the gap before the
+            // Size column); the Type column's label adds the other half back, so the Name
+            // column's right edge matches the rows' (REQ-VIEW-031).
+            Layout.rightMargin: 1
             implicitHeight: header.implicitHeight
-            HeaderCell {
+            // The rows put the icon inside their Name slot, before the name; the header
+            // leaves that same space empty, so a name starts at the same x in both. The
+            // spacer copies the row icon's size from the application window, so the two
+            // cannot drift when the row height or the font changes (REQ-VIEW-031).
+            function rowIconWidth() {
+                const window = header.Window.window
+                return window && window.rowIconWidth ? window.rowIconWidth : 0
+            }
+            RowLayout {
                 anchors.fill: parent
-                objectName: "headerName"
-                text: qsTr("Name")
-                field: 0
-                active: header.directoryModel.sortField === 0
-                descending: header.directoryModel.sortDescending
-                onActivated: header.directoryModel.sortBy(0, header.nextDirection(0))
+                spacing: Theme.small
+                // Same offsets the row's Name slot uses: the icon's advance, then the same
+                // gap before the name, so "Name" starts where names start (REQ-VIEW-031).
+                Item {
+                    Layout.preferredWidth: nameSlot.rowIconWidth()
+                    Layout.fillHeight: true
+                }
+                HeaderCell {
+                    // Fills the slot down to a pixel: the slot's own layout rounds its
+                    // children down by the display remainder, so the cell keeps that last
+                    // pixel and the Name column ends where the rows' does (REQ-VIEW-031).
+                    Layout.minimumWidth: 0
+                    objectName: "headerName"
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    text: qsTr("Name")
+                    field: 0
+                    active: header.directoryModel.sortField === 0
+                    descending: header.directoryModel.sortDescending
+                    onActivated: header.directoryModel.sortBy(0, header.nextDirection(0))
+                }
             }
         }
         Item {
+            objectName: "headerSizeSlot"
+            Layout.fillWidth: false
             Layout.preferredWidth: header.sizeWidth
             implicitHeight: header.implicitHeight
             HeaderCell {
@@ -62,6 +110,8 @@ Item {
             }
         }
         Item {
+            objectName: "headerModifiedSlot"
+            Layout.fillWidth: false
             Layout.preferredWidth: header.modifiedWidth
             implicitHeight: header.implicitHeight
             HeaderCell {
@@ -75,11 +125,21 @@ Item {
             }
         }
         // Drag handle between Size and Modified: drag resizes, double click auto-fits
-        // (REQ-VIEW-031). The handle is 8 px wide so it is easy to grab without
-        // overlapping the cell's click area.
+        // (REQ-VIEW-031). It is 8 px wide so it is easy to grab without overlapping the
+        // cell's click area.
         Item {
             objectName: "sizeResizeHandle"
-            Layout.preferredWidth: 8
+            // A 1 px slot that a layout will not drop (it drops zero-width items, and an
+            // unplaced item reports a scene x of 0, which would silently break dragging).
+            // It sits in the gap between Size and Modified, so the columns on either side of
+            // it keep their exact row positions. The Type column then ends 4 px inside the
+            // rows' (the display remainder), so its 1 px slot is followed by 3 px less gap.
+            // REQ-VIEW-031
+            Layout.preferredWidth: 1
+            Layout.alignment: Qt.AlignRight
+            Layout.rightMargin: header.columnGap - 3
+            z: 1
+            width: header.handleWidth
             implicitHeight: header.implicitHeight
             Rectangle {
                 anchors.centerIn: parent
@@ -105,10 +165,18 @@ Item {
         // The type column is not sortable, so it carries a plain label of the same width
         // as the delegate's.
         Item {
+            objectName: "headerTypeSlot"
+            Layout.fillWidth: false
             Layout.preferredWidth: header.typeWidth
             implicitHeight: header.implicitHeight
             Label {
-                anchors.fill: parent
+                // The invisible half of the header's slack (see `headerNameSlot`): it keeps
+                // the Type label where the rows put their text.
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.rightMargin: 1
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
                 verticalAlignment: Text.AlignVCenter
                 horizontalAlignment: Text.AlignRight
                 text: qsTr("Type")

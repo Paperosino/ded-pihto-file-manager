@@ -153,9 +153,18 @@ FocusScope {
         onCancelRequested: root.cancelNewFolder()
     }
     /// Remembered column widths for this folder (REQ-VIEW-031): [name, size, modified,
-    /// type]. A zero means "use the default". The header writes it and the rows read it,
-    /// so both always lay out on the same numbers.
+    /// type]. A zero means "use the default". The header writes it and the rows read it.
     property var columnWidths: [0, 0, 0, 0]
+    // The one place a column gets its width. The header and the rows both draw from these,
+    // so a stored width cannot reach one of them and miss the other: previously the header
+    // read `columnWidths` while a row cell kept its own fallback until the view was
+    // recreated, and a default edited in one file never reached the other.
+    readonly property int nameColumnWidth: columnWidths[0] > 0 ? columnWidths[0] : 512
+    readonly property int sizeColumnWidth: columnWidths[1] > 0 ? columnWidths[1] : 90
+    readonly property int modifiedColumnWidth: columnWidths[2] > 0 ? columnWidths[2] : 140
+    readonly property int typeColumnWidth: columnWidths[3] > 0 ? columnWidths[3] : 150
+    /// Gap between the columns of the header and of every row.
+    readonly property int columnGap: Theme.medium
     /// Bumped by the model when the folder's stored widths should be re-read.
     property int reloadTick: 0
     onReloadTickChanged: reloadColumnWidths()
@@ -205,6 +214,16 @@ FocusScope {
     property int zoomLevel: Theme.defaultZoom
     readonly property int iconSize: Theme.iconSizes[zoomLevel]
     readonly property int rowHeight: Theme.rowHeights[zoomLevel]
+    /// Width of a row's type icon. The header leaves the same space empty in its Name
+    /// column, so a name starts at the same x in the header and in every row
+    /// (REQ-VIEW-031). It is measured on the row's own symbol font, not assumed.
+    TextMetrics {
+        id: rowIconMetrics
+        text: "folder"
+        font.family: Theme.symbolFamily
+        font.pixelSize: Math.min(24, rowHeight - 6)
+    }
+    readonly property int rowIconWidth: Math.ceil(rowIconMetrics.advanceWidth)
     property real wheelRemainder: 0
     property int zoomGeneration: 0
     function changeZoom(steps) { setZoom(zoomLevel + steps) }
@@ -616,6 +635,9 @@ FocusScope {
         // `root.columnWidths`, so a resize moves them together instead of leaving the
         // header on the new width and the cells on their old built-in defaults.
         widths: root.columnWidths
+        columnGap: root.columnGap
+        nameWidth: root.nameColumnWidth
+        columnDefaults: [root.sizeColumnWidth, root.modifiedColumnWidth, root.typeColumnWidth]
         onColumnWidthsChanged: widths => {
             // The rows read this same value, so a resize moves the cells with the header
             // (REQ-VIEW-031) instead of leaving them on their built-in defaults.
