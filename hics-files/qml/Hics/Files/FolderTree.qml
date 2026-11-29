@@ -190,6 +190,10 @@ ListView {
             // The owning FileView handles Escape layers, including cut before selection.
             return false
         case Qt.Key_Delete:
+            // The owning FileView captures URI/identity receipts for confirmation.
+            if (event.modifiers & Qt.ShiftModifier) return false
+            notice = qsTr("Operations on a nested selection are not available yet.")
+            return true
         case Qt.Key_F2:
             notice = qsTr("Operations on a nested selection are not available yet.")
             return true

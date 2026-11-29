@@ -1,0 +1,184 @@
+// Actual Tree input and real confirmation. The driver owns the independent
+// namespace/bytes/inode/journal oracle; no action is invoked directly here.
+if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_DESTRUCTIVE") == 1) {
+    static int stage = 0, barrierStage = -1;
+    static bool dispatching = false, connected = false;
+    static quint64 frame = 0, barrier = 0;
+    static QElapsedTimer deadline;
+    static QString captured;
+    if (!deadline.isValid()) deadline.start();
+    if (!connected) {
+        connected = true;
+        connect(window, &QQuickWindow::frameSwapped, this, [] { ++frame; }, Qt::QueuedConnection);
+    }
+    if (dispatching) return;
+    QScopedValueRollback<bool> guard(dispatching, true);
+    QTimer::singleShot(24, this, &SmokeProbe::check);
+    auto fail = [&](const char* why) {
+        std::fprintf(stderr, "tree-destructive stage=%d: %s; error=%s\n", stage, why,
+            qPrintable(model->property("trashError").toString()));
+        stage = -1; QCoreApplication::exit(903);
+    };
+    if (stage == -1) return;
+    if (deadline.elapsed() > 35000) { fail("own deadline"); return; }
+    const bool move = qEnvironmentVariable("HICS_FM_TEST_TREE_DESTRUCTIVE_KIND") == "move";
+    const bool mouseDelete = qEnvironmentVariableIntValue("HICS_FM_TEST_TREE_DELETE_MOUSE") == 1;
+    const QString home = QDir::homePath();
+    const auto uri = [&](const QString& path) { return QUrl::fromLocalFile(home + path).toString(QUrl::FullyEncoded); };
+    const QString firstUri = uri("/one/a.txt"), secondUri = uri("/two/b.txt");
+    auto object = [](QVariant value) -> QObject* {
+        if (auto* result = value.value<QObject*>()) return result;
+        return value.canConvert<QJSValue>() ? value.value<QJSValue>().toQObject() : nullptr;
+    };
+    auto* view = root->findChild<QQuickItem*>("folderView");
+    auto* loader = view ? view->findChild<QObject*>("activeViewLoader") : nullptr;
+    auto* projection = loader ? object(loader->property("item")) : nullptr;
+    auto* tree = projection && projection->objectName() == "treeViewport" ? projection : nullptr;
+    auto* menu = root->findChild<QObject*>("treeContextMenu");
+    auto* dialog = root->findChild<QObject*>(move ? "moveDialog" : "permanentDeleteDialog");
+    if (!view || !menu || !dialog) { fail("missing real controls"); return; }
+    if (!root->property("fontsReady").toBool() || model->property("busy").toBool()
+        || model->property("refreshing").toBool() || model->property("sorting").toBool()
+        || view->property("switching").toBool()) return;
+    auto readyFrame = [&] {
+        if (barrierStage != stage) { barrierStage = stage; barrier = frame; window->update(); return false; }
+        if (frame <= barrier) { window->update(); return false; }
+        return true;
+    };
+    auto click = [&](QQuickItem* item, Qt::KeyboardModifiers modifiers = Qt::NoModifier,
+                     Qt::MouseButton button = Qt::LeftButton) {
+        if (!item || !item->isVisible() || !item->isEnabled()) return false;
+        auto visible = item->mapRectToScene(item->boundingRect())
+            .intersected(QRectF(0, 0, window->width(), window->height()));
+        for (auto* parent = item->parentItem(); parent; parent = parent->parentItem())
+            if (parent->clip()) visible = visible.intersected(parent->mapRectToScene(parent->boundingRect()));
+        if (visible.isEmpty()) return false;
+        const auto point = visible.center();
+        static ulong timestamp = 1800000; timestamp += 1000;
+        for (auto type : {QEvent::MouseMove, QEvent::MouseButtonPress, QEvent::MouseButtonRelease}) {
+            QMouseEvent event(type, point, point, type == QEvent::MouseMove ? Qt::NoButton : button,
+                type == QEvent::MouseButtonPress ? button : Qt::NoButton, modifiers);
+            event.setTimestamp(timestamp++); QCoreApplication::sendEvent(window, &event);
+        }
+        return true;
+    };
+    auto key = [&](int code, Qt::KeyboardModifiers modifiers = Qt::NoModifier, const QString& text = {}) {
+        QKeyEvent press(QEvent::KeyPress, code, modifiers, text), release(QEvent::KeyRelease, code, modifiers, text);
+        QCoreApplication::sendEvent(window, &press); QCoreApplication::sendEvent(window, &release);
+    };
+    auto metadata = [](QQuickItem* row) {
+        const auto value = row ? row->property("modelData") : QVariant();
+        return value.canConvert<QJSValue>() ? value.value<QJSValue>().toVariant().toMap() : value.toMap();
+    };
+    auto rowFor = [&](const QString& wanted) -> QQuickItem* {
+        if (!tree) return nullptr;
+        for (int index = 0; index < tree->property("count").toInt(); ++index) {
+            QQuickItem* row = nullptr;
+            if (!QMetaObject::invokeMethod(tree, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, row), Q_ARG(int, index))) return nullptr;
+            if (row && row->property("index").toInt() == index && metadata(row).value("uri").toString() == wanted) return row;
+        }
+        return nullptr;
+    };
+    auto sources = [&] {
+        QVariant value;
+        if (!QMetaObject::invokeMethod(view, "selectionSourcesJson", Q_RETURN_ARG(QVariant, value))) return QString();
+        return value.toString();
+    };
+    if (stage == 0) {
+        if (!home.startsWith("/var/tmp/dpfm/") || !QFile::exists(home + "/../tree-destructive-fixture")) { fail("not owned fixture"); return; }
+        auto* viewport = view->findChild<QObject*>("listViewport");
+        QQuickItem* row = nullptr;
+        if (!viewport || !QMetaObject::invokeMethod(viewport, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, row), Q_ARG(int, 0))
+            || !row || !readyFrame()) return;
+        stage = 1;
+        if (!click(row)) { fail("initial delegate not reachable"); return; }
+        key(Qt::Key_4, Qt::ControlModifier); return;
+    }
+    if (stage == 1 || stage == 2) {
+        if (!tree || !readyFrame()) return;
+        auto* row = rowFor(uri(stage == 1 ? "/one" : "/two"));
+        if (!row || metadata(row).value("loading").toBool()) return;
+        if (metadata(row).value("expanded").toBool()) { ++stage; return; }
+        auto* twisty = row->findChild<QQuickItem*>(qPrintable(QStringLiteral("treeTwisty-%1").arg(row->property("index").toInt())));
+        ++stage;
+        if (!click(twisty)) fail("physical tree twisty unavailable");
+        return;
+    }
+    if (stage == 3) {
+        auto* a = rowFor(firstUri); auto* b = rowFor(secondUri);
+        if (!a || !b || !readyFrame()) return;
+        stage = 4; if (!click(a)) fail("first nested delegate unavailable"); return;
+    }
+    if (stage == 4) {
+        auto* a = rowFor(firstUri); auto* b = rowFor(secondUri);
+        if (!a || !b || !readyFrame()) return;
+        if (view->property("selectionCount").toInt() != 1 || !a->property("selected").toBool()) { fail("first nested selection missing"); return; }
+        stage = 5; if (!click(b, Qt::ControlModifier)) fail("Ctrl-click second nested delegate unavailable"); return;
+    }
+    if (stage == 5) {
+        auto* a = rowFor(firstUri); auto* b = rowFor(secondUri);
+        if (!a || !b || !readyFrame()) return;
+        if (view->property("selectionCount").toInt() != 2 || view->property("retainedSelectionCount").toInt() != 2
+            || !a->property("selected").toBool() || !b->property("selected").toBool()) { fail("actual mixed-parent selection missing"); return; }
+        captured = sources();
+        const auto receipts = QJsonDocument::fromJson(captured.toUtf8()).array();
+        QStringList observed;
+        for (const auto receipt : receipts) {
+            if (!receipt.toObject().value("identity").isObject()) { fail("missing frozen identity"); return; }
+            observed.append(receipt.toObject().value("uri").toString());
+        }
+        if (observed.size() != 2 || !observed.contains(firstUri) || !observed.contains(secondUri)) { fail("snapshot differs from selected nested URIs"); return; }
+        stage = move || mouseDelete ? 6 : 8;
+        if (move || mouseDelete) { if (!click(b, Qt::NoModifier, Qt::RightButton)) fail("tree context not mouse reachable"); }
+        else key(Qt::Key_Delete, Qt::ShiftModifier);
+        return;
+    }
+    if (stage == 6) {
+        if (!menu->property("opened").toBool() || !readyFrame()) return;
+        if (sources() != captured) { fail("context click changed mixed selection"); return; }
+        stage = 8;
+        if (!click(root->findChild<QQuickItem*>(move ? "treeMoveToAction" : "treeDeletePermanentlyAction"))) fail("tree action not mouse reachable");
+        return;
+    }
+    if (stage == 8) {
+        if (!dialog->property("opened").toBool() || menu->property("visible").toBool() || !readyFrame()) return;
+        if (dialog->property("sourcesJson").toString() != captured) { fail("dialog did not freeze exact mixed receipts"); return; }
+        stage = 9;
+        if (move) {
+            if (!click(dialog->findChild<QQuickItem*>("moveDestinationInput"))) { fail("destination input unavailable"); return; }
+            key(Qt::Key_A, Qt::ControlModifier);
+            for (const auto ch : home + "/destination") key(ch.toUpper().unicode(), Qt::NoModifier, QString(ch));
+            key(Qt::Key_Return);
+        }
+        return;
+    }
+    if (stage == 9) {
+        if (move) {
+            auto* picker = dialog->findChild<QObject*>("moveDestinationModel");
+            if (!picker || picker->property("busy").toBool() || picker->property("location").toString() != home + "/destination") return;
+        }
+        if (!readyFrame()) return;
+        if (dialog->property("sourcesJson").toString() != captured) { fail("confirmation receipts changed"); return; }
+        stage = 10;
+        if (!click(dialog->findChild<QQuickItem*>(move ? "moveConfirm" : "permanentDeleteConfirm"))) fail("real confirmation unavailable");
+        return;
+    }
+    if (stage == 10) {
+        if (dialog->property("visible").toBool() || model->property("trashing").toBool() || !readyFrame()) return;
+        if (model->property("trashDone").toInt() != 2 || model->property("trashTotal").toInt() != 2
+            || !model->property("trashError").toString().isEmpty()) { fail("mixed-parent operation incomplete"); return; }
+        stage = -1;
+        m_copyJobGrab = window->contentItem()->grabToImage();
+        if (!m_copyJobGrab) { fail("capture unavailable"); return; }
+        connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this, move, mouseDelete] {
+            const bool saved = m_copyJobGrab->saveToFile(qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT"));
+            m_copyJobGrab.clear();
+            if (!saved) { QCoreApplication::exit(904); return; }
+            std::fprintf(stderr, "PASS: tree mixed-parent %s via %s; physical twisties and Ctrl-selection; exact frozen receipts confirmed\n",
+                move ? "move" : "delete", move || mouseDelete ? "context mouse" : "Shift+Delete");
+            QCoreApplication::exit(0);
+        });
+        return;
+    }
+    return;
+}

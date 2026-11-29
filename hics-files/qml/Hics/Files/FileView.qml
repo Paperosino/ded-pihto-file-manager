@@ -702,6 +702,8 @@ FocusScope {
         MenuItem { objectName: "treeCutFilesAction"; text: qsTr("Cut"); enabled: root.selectionCount > 0 && !root.activeDirectoryModel.busy; onTriggered: root.cutSelectedFiles() }
         MenuItem { objectName: "treePasteFilesAction"; text: qsTr("Paste"); enabled: root.pasteEnabled; onTriggered: root.requestPaste() }
         MenuItem { text: qsTr("Copy to…"); enabled: root.selectionCount > 0; onTriggered: root.copyToRequested() }
+        MenuItem { objectName: "treeMoveToAction"; text: qsTr("Move to…"); enabled: root.selectionCount > 0 && !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing; onTriggered: root.moveToRequested() }
+        MenuItem { objectName: "treeDeletePermanentlyAction"; text: qsTr("Delete permanently…"); enabled: root.selectionCount > 0 && !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing; onTriggered: root.permanentDeleteRequested() }
         MenuItem { text: qsTr("Copy path"); enabled: root.selectionCount > 0; onTriggered: root.copySelectedText(false) }
         MenuItem { text: qsTr("Copy name"); enabled: root.selectionCount > 0; onTriggered: root.copySelectedText(true) }
         MenuSeparator {}
@@ -1510,7 +1512,7 @@ FocusScope {
             // permanent and therefore goes through an explicit confirmation dialog
             // opened by the window; the view only reports the intent.
             if (event.isAutoRepeat) { event.accepted = true; return }
-            if (typeInput.text.length || activeDirectoryModel.selectedCount === 0) return
+            if (typeInput.text.length || root.selectionCount === 0) return
             clearTypeAhead()
             if (event.modifiers & Qt.ShiftModifier) root.permanentDeleteRequested()
             else activeDirectoryModel.trashSelection()
