@@ -41,6 +41,48 @@ Item {
         anchors.fill: parent
         color: Theme.surfaceContainer
     }
+            Item {
+                objectName: "sizeResizeHandle"
+                anchors.left: modifiedSlot.left
+                anchors.leftMargin: -header.columnGap / 2 - header.handleWidth / 2
+                // A 1 px slot that a layout will not drop (it drops zero-width items, and an
+                // unplaced item reports a scene x of 0, which would silently break dragging).
+                // It sits in the gap between Size and Modified, so the columns on either side of
+                // it keep their exact row positions. The Type column then ends 4 px inside the
+                // rows' (the display remainder), so its 1 px slot is followed by 3 px less gap.
+                // REQ-VIEW-031
+                // REQ-VIEW-031: the handle is absolutely placed, so it takes no room in either
+                // layout. The previous 1 px slot with `rightMargin: columnGap - 3` was hand
+                // arithmetic that only approximately cancelled itself, and it left the header's
+                // columns 22 px off the rows'.
+                width: header.handleWidth
+                Layout.preferredWidth: 0
+                Layout.maximumWidth: 0
+                Layout.leftMargin: 0
+                Layout.rightMargin: 0
+                z: 1
+                implicitHeight: header.implicitHeight
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: 1
+                    height: parent.height - 8
+                    color: handle.containsMouse ? Theme.primary : Theme.outlineVariant
+                }
+                MouseArea {
+                    id: handle
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.SplitHCursor
+                    property real startX: 0
+                    property int startWidth: 0
+                    onPressed: mouse => { startX = mouse.x; startWidth = header.sizeWidth }
+                    onPositionChanged: mouse => {
+                        if (!pressed) return
+                        header.setColumnWidth(1, startWidth + (mouse.x - startX))
+                    }
+                    onDoubleClicked: header.autoFit(1)
+                }
+            }
     RowLayout {
         anchors.fill: parent
         anchors.leftMargin: Theme.medium
@@ -75,20 +117,20 @@ Item {
                 // Name→Size gap and the row's agree and every column starts on the same x.
                 // The row's Name slot is 24 px wider than the name it shows, because the
                 // view's Name width covers the icon; the icon spacer contains that.
+                // REQ-VIEW-031: the row draws its icon *before* its Name slot, so the
+                // header's Name column starts at the same x without any spacer here. The
+                // spacer that used to sit inside the slot made the header's Name 36 px wider
+                // than the row's; the columns after it then drifted by that amount.
                 Item {
-                    // The row's Name slot skips the gap after the icon when the name is the
-                    // only thing in it; this padding is the view's measured icon width, so
-                    // the header starts its name at the same x.
-                    Layout.preferredWidth: header.iconWidth
+                    Layout.preferredWidth: 0
                     Layout.fillHeight: true
                 }
                 HeaderCell {
-                    // Ends one pixel short of the slot: the rows lose the same pixel, and
-                    // every column after Name then starts and ends on the rows' numbers
-                    // (REQ-VIEW-031).
+                    // The cell fills whatever the spacer left, exactly as the row's name
+                    // label fills what its icon left. A hand-computed maximum (the previous
+                    // `- iconWidth - small - 1`) made the slot 14 px wider than the row's
+                    // and every column after Name started 22 px to the left.
                     Layout.minimumWidth: 0
-                    Layout.maximumWidth: nameSlot.width - header.iconWidth - Theme.small - 1
-                    Layout.preferredWidth: Layout.maximumWidth
                     objectName: "headerName"
                     Layout.fillWidth: true
                     Layout.fillHeight: true
@@ -116,6 +158,7 @@ Item {
             }
         }
         Item {
+            id: modifiedSlot
             objectName: "headerModifiedSlot"
             Layout.fillWidth: false
             Layout.preferredWidth: header.modifiedWidth
@@ -133,41 +176,6 @@ Item {
         // Drag handle between Size and Modified: drag resizes, double click auto-fits
         // (REQ-VIEW-031). It is 8 px wide so it is easy to grab without overlapping the
         // cell's click area.
-        Item {
-            objectName: "sizeResizeHandle"
-            // A 1 px slot that a layout will not drop (it drops zero-width items, and an
-            // unplaced item reports a scene x of 0, which would silently break dragging).
-            // It sits in the gap between Size and Modified, so the columns on either side of
-            // it keep their exact row positions. The Type column then ends 4 px inside the
-            // rows' (the display remainder), so its 1 px slot is followed by 3 px less gap.
-            // REQ-VIEW-031
-            Layout.preferredWidth: 1
-            Layout.alignment: Qt.AlignRight
-            Layout.rightMargin: header.columnGap - 3
-            z: 1
-            width: header.handleWidth
-            implicitHeight: header.implicitHeight
-            Rectangle {
-                anchors.centerIn: parent
-                width: 1
-                height: parent.height - 8
-                color: handle.containsMouse ? Theme.primary : Theme.outlineVariant
-            }
-            MouseArea {
-                id: handle
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.SplitHCursor
-                property real startX: 0
-                property int startWidth: 0
-                onPressed: mouse => { startX = mouse.x; startWidth = header.sizeWidth }
-                onPositionChanged: mouse => {
-                    if (!pressed) return
-                    header.setColumnWidth(1, startWidth + (mouse.x - startX))
-                }
-                onDoubleClicked: header.autoFit(1)
-            }
-        }
         // The type column is not sortable, so it carries a plain label of the same width
         // as the delegate's.
         Item {

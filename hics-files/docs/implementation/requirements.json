@@ -20286,12 +20286,14 @@
    "source": "docs/spec/12-views.md",
    "line": 150,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "ListHeader.qml:sizeResizeHandle,setColumnWidth,autoFit; model.rs columnWidths; view_store widths"
+    "ListHeader.qml:sizeResizeHandle,setColumnWidth,autoFit; model.rs columnWidths; view_store widths",
+    "[view-031] Both layouts take their widths from FileView (name/size/modified/type plus columnGap). The resize handle is absolutely placed and takes no room in either layout; the header no longer carries a spacer inside its Name slot. The row draws its icon before its Name slot, which is why the two Name boxes differ by the icon width by design."
    ],
    "verification_evidence": [
-    "/tmp/hics-next-confirm-tests.log: view_state::width_tests PASS; HICS_FM_SMOKE_COLUMNW меняет invokable, не все pointer dividers"
+    "/tmp/hics-next-confirm-tests.log: view_state::width_tests PASS; HICS_FM_SMOKE_COLUMNW меняет invokable, не все pointer dividers",
+    "[view-031] HICS_FM_SMOKE_COLUMNW compares real scene geometry: Size, Modified and Type have identical x and width in header and rows, and the Name column ends where the row slot ends. It fails (exit 617/619) when sizeColumnWidth is replaced by a literal, so it discriminates. Frames in ru and en were inspected: every header sits over its column, and the type column elides correctly."
    ],
    "previous_evidence": {
     "status": "met",

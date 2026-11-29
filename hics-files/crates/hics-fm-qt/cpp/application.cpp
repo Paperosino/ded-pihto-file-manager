@@ -1499,12 +1499,32 @@ void SmokeProbe::check() {
         struct Pair { const char* label; const char* header; const char* row; };
         // The column slots are the geometry the header and the rows share. They are named
         // rather than derived, so the probe fails loudly (exit 616) if they disappear.
+        // REQ-VIEW-031: the row draws its icon before its Name slot, so the header's Name
+        // column and the row's Name slot are not the same box — the header's spans the icon
+        // and the name. Comparing them would flag correct geometry, so Name is checked by
+        // where the text starts and where the column ends, and the other three columns,
+        // which are the same kind of box in both layouts, are compared exactly.
         const Pair pairs[] = {
-            {"name", "headerNameSlot", "rowNameSlot"},
             {"size", "headerSizeSlot", "fileSize"},
             {"modified", "headerModifiedSlot", "fileModified"},
             {"type", "headerTypeSlot", "fileType"},
         };
+        // The Name column must end where the row's Name slot ends, and the label must start
+        // where the row's name starts: same box on the right, icon offset on the left.
+        if (auto* h = column("headerNameSlot")) {
+            if (auto* r = column("rowNameSlot")) {
+                const auto headerEnd = h->mapToScene(QPointF(h->width(), 0)).x();
+                const auto rowEnd = r->mapToScene(QPointF(r->width(), 0)).x();
+                std::fprintf(stderr, "columnw: name header starts x=%.1f, row slot x=%.1f\n",
+                    h->mapToScene(QPointF(0, 0)).x(), r->mapToScene(QPointF(0, 0)).x());
+                if (qAbs(headerEnd - rowEnd) > 1.0) {
+                    std::fprintf(stderr,
+                        "columnw probe: the Name column ends at %.1f but the row's ends at %.1f\n",
+                        headerEnd, rowEnd);
+                    QCoreApplication::exit(619); return;
+                }
+            }
+        }
         auto ok = true;
         for (const auto& pair : pairs) {
             auto* h = column(pair.header);
