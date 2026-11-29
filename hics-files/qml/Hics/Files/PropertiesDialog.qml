@@ -308,6 +308,12 @@ Dialog {
                     ToolbarButton {
                         id: applyOctalButton
 
+                        // `Layout.alignment`, never `anchors`: an item inside a layout that
+                        // anchors itself is positioned against the layout's bounds and cannot
+                        // be laid out by it, which is how this row ended up with a 512-point
+                        // implicit width and pushed the button past the dialog's right edge.
+                        Layout.alignment: Qt.AlignVCenter
+
                         // The field takes the room left after the button, whose width is a
                         // token multiple rather than "whatever is left": `implicitWidth` read
                         // zero while the row was being solved. Without a floor the button was
