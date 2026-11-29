@@ -533,6 +533,9 @@ use tokio_util::sync::CancellationToken;
 struct RenameTarget {
     id: EntryId,
     tree_scope: Option<Uri>,
+    selection_rename: Option<hics_fm_core::SelectionRename<hics_fm_vfs::LocalIdentity>>,
+    selection_owner: Option<TreeSelectionOwner>,
+    subtree: bool,
     identity: Option<hics_fm_vfs::LocalIdentity>,
     parent: Uri,
     source: Uri,
@@ -769,6 +772,9 @@ impl qobject::FolderModel {
         self.as_mut().rust_mut().rename_target = Some(RenameTarget {
             id: entry.id,
             tree_scope: None,
+            selection_rename: None,
+            selection_owner: None,
+            subtree: directory,
             identity: entry.local_identity,
             parent: parent.clone(),
             source,
@@ -801,9 +807,17 @@ impl qobject::FolderModel {
         let Some(directory) = directory else { return false };
         let display = QString::from(name.edit_text().as_ref());
         let escaped = name.needs_escaped_edit();
+        let selection_owner = self.rust().selection_context.clone();
+        let selection_rename = selection_owner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .begin_rename();
         self.as_mut().rust_mut().rename_target = Some(RenameTarget {
             id: EntryId(0),
             tree_scope: Some(root),
+            selection_rename: Some(selection_rename),
+            selection_owner: Some(selection_owner),
+            subtree: directory,
             identity: Some(identity),
             parent,
             source,
@@ -983,19 +997,21 @@ impl qobject::FolderModel {
                         rename_target.as_ref().filter(|target| target.tree_scope.is_some())
                     {
                         if let Ok(destination) = child_uri(&parent, &name) {
-                            // A listing refresh is not a new rename authority. Migrate only
-                            // this frozen receipt; rename_receipt refuses a replacement.
-                            // Hidden retained descendant receipts are not migrated.
-                            if let Some(identity) = frozen.identity {
+                            if let Some(admission) = frozen.selection_rename.as_ref().filter(|_| {
+                                frozen.selection_owner.as_ref().is_some_and(|owner| {
+                                    Arc::ptr_eq(owner, &model.rust().selection_context)
+                                })
+                            }) {
                                 model
                                     .rust()
                                     .selection_context
                                     .lock()
                                     .unwrap_or_else(std::sync::PoisonError::into_inner)
-                                    .rename_receipt(
-                                        frozen.source.as_str(),
-                                        destination.as_str(),
-                                        &identity,
+                                    .finish_rename(
+                                        admission,
+                                        &frozen.source,
+                                        &destination,
+                                        frozen.subtree,
                                     );
                             }
                             // Rename the current expansion paths, not an old captured
@@ -4742,6 +4758,9 @@ mod tree_rename_tests {
             id: EntryId(1),
             identity: Some(identity()),
             tree_scope: Some(root.clone()),
+            selection_rename: None,
+            selection_owner: None,
+            subtree: false,
             parent: parent.clone(),
             source,
             name: EntryName::new(b"old".to_vec())?,

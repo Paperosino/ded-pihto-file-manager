@@ -105,4 +105,4 @@ pub struct VolumeId(pub u32);
 pub struct EntryIndex(pub u32);
 
 mod selection_context;
-pub use selection_context::{SelectionContext, SelectionObservation};
+pub use selection_context::{SelectionContext, SelectionObservation, SelectionRename};

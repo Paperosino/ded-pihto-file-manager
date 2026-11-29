@@ -30,6 +30,14 @@ pub struct SelectionObservation {
     epoch: u64,
     revision: u64,
 }
+/// Frozen selection authority admitted when a rename editor opens.
+#[derive(Clone, Debug)]
+pub struct SelectionRename<I> {
+    current: Scope<I>,
+    preview: Option<Scope<I>>,
+    epoch: u64,
+    revision: u64,
+}
 /// `I` is a frozen backend identity receipt, not a row ID.
 #[derive(Debug)]
 pub struct SelectionContext<I> {
@@ -262,6 +270,81 @@ impl<I: Clone + Eq> SelectionContext<I> {
         }
         self.changed(before);
     }
+    /// Capture receipts and their admission stamps, without observing the filesystem.
+    pub fn begin_rename(&self) -> SelectionRename<I> {
+        SelectionRename {
+            current: self.current.clone(),
+            preview: self.preview.as_ref().map(|(_, state, _)| state.clone()),
+            epoch: self.epoch,
+            revision: self.revision,
+        }
+    }
+    /// Follow a confirmed rename for captured identities still retained at their source.
+    /// Removing then reselecting the same identity follows that physical object too.
+    /// A directory includes byte-component descendants. An older destination receipt is
+    /// stale after a successful no-replace rename; a newer destination selection wins.
+    /// In that collision the old source receipt is retired, never left at its obsolete URI.
+    pub fn finish_rename(
+        &mut self,
+        admission: &SelectionRename<I>,
+        from: &crate::Uri,
+        to: &crate::Uri,
+        subtree: bool,
+    ) {
+        if admission.epoch != self.epoch || from == to {
+            return;
+        }
+        let remap = |uri: &str| -> Option<String> {
+            let uri = crate::Uri::parse(uri).ok()?;
+            let raw = uri.local_bytes();
+            let prefix = from.local_bytes();
+            if raw != prefix
+                && !(subtree && raw.starts_with(prefix) && raw.get(prefix.len()) == Some(&b'/'))
+            {
+                return None;
+            }
+            let mut mapped = to.local_bytes().to_vec();
+            mapped.extend_from_slice(&raw[prefix.len()..]);
+            crate::Uri::from_absolute_bytes(&mapped).ok().map(|uri| uri.to_string())
+        };
+        let migrate = |scope: &mut Scope<I>, captured: &Scope<I>| {
+            for (uri, identity) in &captured.items {
+                let Some(destination) = remap(uri) else { continue };
+                if scope.items.get(uri) != Some(identity) {
+                    continue;
+                }
+                scope.items.remove(uri);
+                let stamp = scope.admitted.remove(uri);
+                if scope.admitted.get(&destination).is_some_and(|stamp| *stamp > admission.revision)
+                {
+                    continue;
+                }
+                scope.items.insert(destination.clone(), identity.clone());
+                if let Some(stamp) = stamp {
+                    scope.admitted.insert(destination, stamp);
+                }
+            }
+            if scope.anchor == captured.anchor && scope.anchor_admitted == captured.anchor_admitted
+            {
+                if let Some(mapped) = scope.anchor.as_deref().and_then(&remap) {
+                    scope.anchor = Some(mapped);
+                }
+            }
+            if scope.lead == captured.lead && scope.lead_admitted == captured.lead_admitted {
+                if let Some(mapped) = scope.lead.as_deref().and_then(&remap) {
+                    scope.lead = Some(mapped);
+                }
+            }
+        };
+        let before = self.current.clone();
+        migrate(&mut self.current, &admission.current);
+        if let Some((epoch, state, _)) = &mut self.preview {
+            if *epoch == self.epoch {
+                migrate(state, admission.preview.as_ref().unwrap_or(&admission.current));
+            }
+        }
+        self.changed(before);
+    }
     /// Admit one scope-bound rubber-band transaction, returning false if one is active.
     /// Its complete receipt/anchor/lead base stays internal; additive updates retain that base.
     pub fn begin_preview(&mut self, additive: bool) -> bool {
@@ -485,6 +568,128 @@ mod tests {
         assert!(context.contains("file:///a/new", &7));
         assert!(!context.contains("file:///a/replacement", &8));
         assert_eq!(context.lead(), Some("file:///a/new"));
+    }
+    fn rename(
+        context: &mut SelectionContext<u64>,
+        token: &SelectionRename<u64>,
+        subtree: bool,
+    ) -> Result<(), crate::UriError> {
+        context.finish_rename(
+            token,
+            &crate::Uri::parse("file:///a/old%FF")?,
+            &crate::Uri::parse("file:///a/new%FE")?,
+            subtree,
+        );
+        Ok(())
+    }
+    #[test]
+    fn directory_rename_preserves_encoded_hidden_descendants_and_component_boundaries()
+    -> Result<(), crate::UriError> {
+        let mut context = SelectionContext::default();
+        context.select_all(&[
+            item("file:///a/old%FF", 1),
+            item("file:///a/old%FF/.hidden/%25%80", 2),
+            item("file:///a/old%FF-sibling/child", 3),
+        ]);
+        context.begin_preview(false);
+        let token = context.begin_rename();
+        rename(&mut context, &token, true)?;
+        assert!(context.contains("file:///a/new%FE", &1));
+        assert!(context.contains("file:///a/new%FE/.hidden/%25%80", &2));
+        assert!(context.contains("file:///a/old%FF-sibling/child", &3));
+        context.finish_preview(false);
+        assert!(context.contains("file:///a/new%FE/.hidden/%25%80", &2));
+        assert_eq!(context.receipt("file:///a/old%FF"), None);
+        Ok(())
+    }
+    #[test]
+    fn rename_follows_reselected_identity_without_reviving_removed_or_replaced_receipts()
+    -> Result<(), crate::UriError> {
+        let mut context = SelectionContext::default();
+        let root = item("file:///a/old%FF", 1);
+        let removed = item("file:///a/old%FF/removed", 2);
+        let replaced = item("file:///a/old%FF/replaced", 3);
+        context.select_all(&[root.clone(), removed, replaced]);
+        let token = context.begin_rename();
+        context.clear();
+        context.select_all(&[root, item("file:///a/old%FF/replaced", 4)]);
+        context.move_lead("file:///elsewhere/new-intent".into());
+        rename(&mut context, &token, true)?;
+        assert!(context.contains("file:///a/new%FE", &1));
+        assert_eq!(context.receipt("file:///a/new%FE/removed"), None);
+        assert_eq!(context.receipt("file:///a/new%FE/replaced"), None);
+        assert!(context.contains("file:///a/old%FF/replaced", &4));
+        assert_eq!(context.lead(), Some("file:///elsewhere/new-intent"));
+        Ok(())
+    }
+    #[test]
+    fn rename_does_not_overwrite_a_newer_cursor_even_at_the_same_source_uri()
+    -> Result<(), crate::UriError> {
+        let mut context = SelectionContext::default();
+        let source = item("file:///a/old%FF", 1);
+        context.select_all(&[source.clone()]);
+        let token = context.begin_rename();
+        context.clear();
+        context.select_all(&[source]);
+        rename(&mut context, &token, true)?;
+        assert!(context.contains("file:///a/new%FE", &1));
+        assert_eq!(context.lead(), Some("file:///a/old%FF"));
+        assert_eq!(context.current.anchor.as_deref(), Some("file:///a/old%FF"));
+        Ok(())
+    }
+    #[test]
+    fn rename_replaces_stale_destination_but_preserves_newer_destination_selection()
+    -> Result<(), crate::UriError> {
+        let mut context = SelectionContext::default();
+        let source = item("file:///a/old%FF", 1);
+        let destination = item("file:///a/new%FE", 9);
+        context.select_all(&[source.clone(), destination.clone()]);
+        let token = context.begin_rename();
+        rename(&mut context, &token, false)?;
+        assert!(context.contains(&destination.0, &1));
+        assert_eq!(context.len(), 1);
+        context.select_all(&[source.clone()]);
+        let token = context.begin_rename();
+        context.select(&destination, 1, &[source, destination.clone()]);
+        rename(&mut context, &token, false)?;
+        assert!(context.contains(&destination.0, &9));
+        assert_eq!(context.receipt("file:///a/old%FF"), None);
+        assert_eq!(context.lead(), Some(destination.0.as_str()));
+        Ok(())
+    }
+    #[test]
+    fn preview_started_after_admission_cannot_restore_old_paths_or_removed_receipts()
+    -> Result<(), crate::UriError> {
+        let mut context = SelectionContext::default();
+        context.select_all(&[item("file:///a/old%FF", 1), item("file:///a/old%FF/gone", 2)]);
+        let token = context.begin_rename();
+        let observation = context.begin_observation("file:///a/old%FF");
+        context.finish_observation(&observation, &[], true);
+        context.begin_preview(false);
+        context.select_all(&[]);
+        rename(&mut context, &token, true)?;
+        context.finish_preview(false);
+        assert!(context.contains("file:///a/new%FE", &1));
+        assert_eq!(context.receipt("file:///a/old%FF"), None);
+        assert_eq!(context.receipt("file:///a/new%FE/gone"), None);
+        assert_eq!(context.len(), 1);
+        Ok(())
+    }
+    #[test]
+    fn file_rename_is_exact_and_navigation_invalidates_directory_authority()
+    -> Result<(), crate::UriError> {
+        let mut context = SelectionContext::default();
+        context.select_all(&[item("file:///a/old%FF", 1), item("file:///a/old%FF/child", 2)]);
+        let token = context.begin_rename();
+        rename(&mut context, &token, false)?;
+        assert!(context.contains("file:///a/new%FE", &1));
+        assert!(context.contains("file:///a/old%FF/child", &2));
+        let token = context.begin_rename();
+        context.navigate("file:///other".into());
+        context.select_all(&[item("file:///a/old%FF", 3)]);
+        rename(&mut context, &token, true)?;
+        assert!(context.contains("file:///a/old%FF", &3));
+        Ok(())
     }
     #[test]
     fn explicit_cursor_movement_preserves_frozen_selection_and_range_anchor() {
