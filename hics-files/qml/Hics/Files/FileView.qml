@@ -444,9 +444,21 @@ FocusScope {
             if (row >= 0) root.activate(row)
         }
     }
-    // The gestures that cancel a waiting activation: pointer movement, a new press, a
-    // wheel scroll and leaving the row. Keys are cancelled in `Keys.onPressed`.
-    HoverHandler { onPointChanged: if (root.pendingOpenRow >= 0) root.cancelPendingOpen("hover-point:x=" + point.position.x + ",y=" + point.position.y + ",buttons=" + point.pressedButtons) }
+    // pointChanged also reports button/state updates. Only leaving the captured
+    // entry cancels: movement or a release inside it must keep the pending click.
+    function checkPendingOpenPointer(x, y) {
+        if (pendingOpenRow < 0) return
+        const model = pendingOpenModel
+        if (!model || model !== activeDirectoryModel) { cancelPendingOpen("hover-model-changed"); return }
+        const row = model.rowForSourceSnapshot(pendingOpenSource)
+        const item = row >= 0 && loader.item ? loader.item.itemAtIndex(row) : null
+        if (!item || !item.contains(item.mapFromItem(root, x, y))) cancelPendingOpen("hover-outside-entry")
+    }
+    // New presses, wheel/scroll and keys retain their separate cancellation paths.
+    HoverHandler {
+        onPointChanged: root.checkPendingOpenPointer(point.position.x, point.position.y)
+        onHoveredChanged: if (!hovered) root.cancelPendingOpen("hover-left-view")
+    }
     WheelHandler { onWheel: root.cancelPendingOpen() }
     property int currentIndex: -1
     /// The row the keyboard cursor is on. REQ-SEL-022: a cursor exists whenever there are
