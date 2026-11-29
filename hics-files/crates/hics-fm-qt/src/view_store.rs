@@ -474,6 +474,10 @@ static STARTUP_ERROR: std::sync::OnceLock<Option<String>> = std::sync::OnceLock:
 
 /// Memory-only startup diagnostic. Empty after successful startup (or before initialization).
 pub(crate) fn startup_error() -> &'static str {
+    // A successful explicit retry before constructing QML supersedes the failure.
+    if INITIALIZED.get().is_some() {
+        return "";
+    }
     STARTUP_ERROR.get().and_then(Option::as_deref).unwrap_or_default()
 }
 
@@ -657,10 +661,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn startup_diagnostic_never_echoes_config_values_and_preserves_safe_causes() {
+    fn startup_diagnostic_never_echoes_config_values_and_preserves_safe_causes()
+    -> Result<(), Box<dyn std::error::Error>> {
         let failure = decode_document(br#"{"global":{"zoom":"private-config-value"}}"#)
             .err()
-            .expect("wrong typed view state must fail");
+            .ok_or("wrong typed view state must fail")?;
         let diagnostic = startup_diagnostic(&failure);
         assert!(diagnostic.contains("InvalidData"));
         assert!(!diagnostic.contains("private-config-value"));
@@ -674,6 +679,7 @@ mod tests {
                 .contains("PermissionDenied")
         );
         assert!(startup_diagnostic(&invalid("x".repeat(VIEWS_BUDGET))).len() < 256);
+        Ok(())
     }
 
     #[test]
