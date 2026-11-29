@@ -1,6 +1,6 @@
 // Actual Ctrl1/3/5 + F2/menu + wheel input; the Python driver verifies the complete disk namespace and journal.
 if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
-    static int stage = 0, barrierStage = -1, wheels = 0;
+    static int stage = 0, barrierStage = -1, wheels = 0, revealWheels = 0;
     static quint64 frame = 0, barrier = 0;
     static bool connected = false, dispatching = false, compactSent = false;
     static QElapsedTimer deadline;
@@ -150,6 +150,38 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
             if (!ready()) return;
             compactSent = true; stage = 14;
             key(Qt::Key_Minus, Qt::ControlModifier); return;
+        }
+        if (mode == "gallery") {
+            auto* scroll = view->findChild<QQuickItem*>("galleryScroll");
+            auto* flick = scroll ? qobject_cast<QQuickItem*>(objectValue(scroll->property("contentItem"))) : nullptr;
+            if (!scroll || !flick) { fail("Gallery outer scroll unavailable"); return; }
+            if (!ready() || flick->property("moving").toBool()) return;
+            auto available = scroll->mapRectToScene(QRectF(0,0,scroll->width(),scroll->height()))
+                .intersected(view->mapRectToScene(QRectF(0,0,view->width(),view->height())))
+                .intersected(QRectF(0,0,window->width(),window->height()));
+            for (auto* parent = scroll->parentItem(); parent; parent = parent->parentItem())
+                if (parent->clip()) available = available.intersected(parent->mapRectToScene(QRectF(0,0,parent->width(),parent->height())));
+            const auto ribbon = viewport->mapRectToScene(QRectF(0,0,viewport->width(),viewport->height()));
+            if (!available.adjusted(-1,-1,1,1).contains(ribbon)) {
+                if (++revealWheels > 8) { fail("real outer wheel did not reveal Gallery ribbon"); return; }
+                // Hit the outer vertical scrollbar edge, never the nested read-only
+                // text preview. This is ordinary pointer/wheel delivery, not a
+                // direct contentY write or ensureItemVisible instrumentation.
+                const auto point = QPointF(available.right()-2, available.center().y());
+                const auto global = window->mapToGlobal(point);
+                static ulong revealTimestamp = 1700000;
+                revealTimestamp += 100;
+                QMouseEvent hover(QEvent::MouseMove,point,global,Qt::NoButton,Qt::NoButton,Qt::NoModifier);
+                hover.setTimestamp(revealTimestamp); QCoreApplication::sendEvent(window,&hover);
+                QWheelEvent event(point,global,QPoint(),QPoint(0,-12000),Qt::NoButton,Qt::NoModifier,Qt::NoScrollPhase,false);
+                event.setTimestamp(revealTimestamp+1); event.setAccepted(false);
+                QCoreApplication::sendEvent(window,&event);
+                qWarning() << "rename-projections Gallery outer reveal wheel" << revealWheels
+                    << "point" << point << "available" << available << "ribbon" << ribbon
+                    << "contentY" << flick->property("contentY") << "contentHeight" << flick->property("contentHeight")
+                    << "accepted" << event.isAccepted();
+                barrierStage = -1; return;
+            }
         }
         QQuickItem* row = nullptr;
         if (!ready() || !QMetaObject::invokeMethod(viewport, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, row), Q_ARG(int, 0)) || !row) return;
