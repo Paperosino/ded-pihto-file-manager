@@ -1,7 +1,9 @@
 //! Bounded, lossless transport for the selection captured when opening Copy To.
 use hics_fm_core::{ClipboardEffect, FileClipboard, Uri};
 use hics_fm_vfs::LocalIdentity;
-use serde_json::{Value, json};
+use serde_json::{json, value::RawValue};
+#[cfg(test)]
+use serde_json::Value;
 use std::collections::BTreeMap;
 pub(crate) const MAX_BYTES: usize = 4 * 1024 * 1024;
 const MAX_ITEMS: usize = 10_000;
@@ -31,47 +33,47 @@ pub(crate) fn encode(sources: &[Source]) -> Result<String, String> {
     output.push(']');
     Ok(output)
 }
-fn schema(object: &serde_json::Map<String, Value>, fields: &[&str]) -> Result<(), String> {
+fn schema(object: &BTreeMap<String, Box<RawValue>>, fields: &[&str]) -> Result<(), String> {
     if object.len() != fields.len() || fields.iter().any(|field| !object.contains_key(*field)) {
         return Err("Некорректные поля снимка источника.".into());
     }
     Ok(())
 }
-fn unsigned(value: &Value) -> Result<u64, String> {
-    let text = value.as_str().ok_or("Идентификатор должен быть десятичной строкой.")?;
+fn unsigned(value: &RawValue) -> Result<u64, String> {
+    let text: String = serde_json::from_str(value.get())
+        .map_err(|_| "Идентификатор должен быть десятичной строкой.")?;
     if text.is_empty() || text.len() > 20 || !text.bytes().all(|byte| byte.is_ascii_digit()) {
         return Err("Некорректный идентификатор.".into());
     }
     text.parse().map_err(|_| "Идентификатор вне диапазона.".into())
 }
-fn identity(value: &Value) -> Result<Option<LocalIdentity>, String> {
-    if value.is_null() {
+fn identity(value: &RawValue) -> Result<Option<LocalIdentity>, String> {
+    if value.get() == "null" {
         return Ok(None);
     }
-    let object = value.as_object().ok_or("Некорректная идентичность источника.")?;
-    schema(object, &["deviceMajor", "deviceMinor", "inode", "mount", "birth"])?;
-    let device = |field| {
-        object[field]
-            .as_u64()
-            .and_then(|value| u32::try_from(value).ok())
-            .ok_or_else(|| "Некорректное устройство источника.".to_string())
+    let object: BTreeMap<String, Box<RawValue>> = serde_json::from_str(value.get())
+        .map_err(|_| "Некорректная идентичность источника.")?;
+    schema(&object, &["deviceMajor", "deviceMinor", "inode", "mount", "birth"])?;
+    let device = |field: &str| {
+        serde_json::from_str::<u32>(object[field].get())
+            .map_err(|_| "Некорректное устройство источника.".to_string())
     };
-    let mount_id = if object["mount"].is_null() { None } else { Some(unsigned(&object["mount"])?) };
-    let birth = if object["birth"].is_null() {
+    let mount_id = if object["mount"].get() == "null" { None } else { Some(unsigned(&object["mount"])?) };
+    let birth = if object["birth"].get() == "null" {
         None
     } else {
-        let birth = object["birth"].as_object().ok_or("Некорректное время создания.")?;
-        schema(birth, &["sec", "nsec"])?;
-        let sec = birth["sec"]
-            .as_str()
-            .filter(|text| !text.is_empty() && text.len() <= 20)
-            .ok_or("Некорректные секунды создания.")?
-            .parse::<i64>()
+        let birth: BTreeMap<String, Box<RawValue>> = serde_json::from_str(object["birth"].get())
+            .map_err(|_| "Некорректное время создания.")?;
+        schema(&birth, &["sec", "nsec"])?;
+        let text: String = serde_json::from_str(birth["sec"].get())
+            .map_err(|_| "Некорректные секунды создания.")?;
+        if text.is_empty() || text.len() > 20 {
+            return Err("Некорректные секунды создания.".into());
+        }
+        let sec = text.parse::<i64>()
             .map_err(|_| "Секунды создания вне диапазона.")?;
-        let nsec = birth["nsec"]
-            .as_u64()
-            .filter(|nsec| *nsec < 1_000_000_000)
-            .and_then(|nsec| u32::try_from(nsec).ok())
+        let nsec = serde_json::from_str::<u32>(birth["nsec"].get())
+            .ok().filter(|nsec| *nsec < 1_000_000_000)
             .ok_or("Наносекунды создания вне диапазона.")?;
         Some((sec, nsec))
     };
@@ -87,17 +89,19 @@ pub(crate) fn decode(text: &str) -> Result<Vec<Source>, String> {
     if text.len() > MAX_BYTES {
         return Err("Снимок выделения слишком велик.".into());
     }
-    let value: Value = serde_json::from_str(text).map_err(|_| "Некорректный снимок выделения.")?;
-    let values = value
-        .as_array()
-        .filter(|values| !values.is_empty() && values.len() <= MAX_ITEMS)
-        .ok_or("Недопустимое число источников.")?;
+    // Raw object fields keep serde_json's private RawValue marker ordinary input.
+    let values: Vec<BTreeMap<String, Box<RawValue>>> = serde_json::from_str(text)
+        .map_err(|_| "Некорректный снимок выделения.")?;
+    if values.is_empty() || values.len() > MAX_ITEMS {
+        return Err("Недопустимое число источников.".into());
+    }
     let mut expected = BTreeMap::new();
     let mut uris = Vec::with_capacity(values.len());
-    for value in values {
-        let record = value.as_object().ok_or("Нужен снимок источника, а не только его путь.")?;
-        schema(record, &["uri", "identity"])?;
-        let uri = Uri::parse(record["uri"].as_str().ok_or("Некорректный URI источника.")?)
+    for record in values {
+        schema(&record, &["uri", "identity"])?;
+        let uri_text: String = serde_json::from_str(record["uri"].get())
+            .map_err(|_| "Некорректный URI источника.")?;
+        let uri = Uri::parse(&uri_text)
             .map_err(|_| "Некорректный URI источника.")?;
         let captured = identity(&record["identity"])?;
         if let Some(previous) = expected.insert(uri.to_string(), captured) {
@@ -139,6 +143,23 @@ mod tests {
         Ok(())
     }
     #[test]
+    fn private_raw_value_wrappers_do_not_substitute_wire_objects() -> Result<(), String> {
+        let birth = json!({"sec":"0","nsec":1});
+        let identity = json!({"deviceMajor":1,"deviceMinor":2,"inode":"3","mount":null,"birth":birth});
+        let record = json!({"uri":"file:///a","identity":identity});
+        let wrap = |value: &Value| json!({"$serde_json::private::RawValue":value.to_string()});
+        let valid = json!([record]);
+        assert!(decode(&valid.to_string()).is_ok());
+        let mut wrapped_identity = record.clone();
+        wrapped_identity["identity"] = wrap(&identity);
+        let mut wrapped_birth = record.clone();
+        wrapped_birth["identity"]["birth"] = wrap(&birth);
+        for invalid in [wrap(&valid), json!([wrap(&record)]), json!([wrapped_identity]), json!([wrapped_birth])] {
+            assert!(decode(&invalid.to_string()).is_err(), "accepted {invalid}");
+        }
+        Ok(())
+    }
+    #[test]
     fn malformed_or_conflicting_records_do_not_downgrade_to_unguarded_paths() -> Result<(), String>
     {
         let source = Source {
@@ -162,6 +183,11 @@ mod tests {
         ] {
             let mut invalid = base.clone();
             invalid[0]["identity"][field] = value;
+            assert!(decode(&invalid.to_string()).is_err());
+        }
+        for field in ["mount", "birth"] {
+            let mut invalid = base.clone();
+            invalid[0]["identity"].as_object_mut().ok_or("identity")?.remove(field);
             assert!(decode(&invalid.to_string()).is_err());
         }
         let mut conflict = base.clone();
