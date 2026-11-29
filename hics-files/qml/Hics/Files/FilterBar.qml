@@ -212,6 +212,7 @@ Item {
                     opacity: !modeBox.enabled ? 0 : modeBox.down ? 0.1 : modeBox.hovered ? 0.08 : 0
                 }
             }
+            popup.padding: Theme.spaceS
             popup.background: Rectangle {
                 color: Theme.surfaceContainerHigh
                 radius: Theme.radiusMedium
