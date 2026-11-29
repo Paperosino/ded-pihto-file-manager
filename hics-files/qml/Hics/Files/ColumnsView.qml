@@ -73,6 +73,7 @@ FocusScope {
     readonly property real contentX: 0
     readonly property real contentY: 0
     signal interacted()
+    onInteracted: cancelEntryCompletion()
     signal viewportShrunk(var viewport, real previousHeight)
     signal activeDirectoryChanged(var directoryModel)
     signal activationRequested(int row)
@@ -462,6 +463,62 @@ FocusScope {
         const card = viewport.itemAtIndex(activeColumn)
         if (card) card.positionViewAtIndex(index, mode)
     }
+    function cancelEntryCompletion() {
+        if (!entryCompletion) return
+        entryCompletion.stop()
+        entryCompletion.snapshot = ""
+        entryCompletion.owner = null
+    }
+    function completeEntryEdit(owner, row) {
+        if (!owner || owner !== activeDirectoryModel || activeColumn < 0 || activeColumn >= chain.count) return
+        const snapshot = owner.rowSourceSnapshot(row)
+        if (!snapshot.length) return
+        entryCompletion.owner = owner
+        entryCompletion.column = activeColumn
+        entryCompletion.uri = chain.get(activeColumn).uri
+        entryCompletion.snapshot = snapshot
+        entryCompletion.restart()
+    }
+    Timer {
+        id: entryCompletion
+        interval: 0
+        property var owner: null
+        property int column: -1
+        property string uri: ""
+        property string snapshot: ""
+        onTriggered: {
+            if (!snapshot.length) return
+            if (!owner || owner !== columns.activeDirectoryModel || column !== columns.activeColumn
+                    || column < 0 || column >= chain.count || chain.get(column).uri !== uri
+                    || chain.get(column).folderModel !== owner) { snapshot = ""; owner = null; return }
+            // directoryCreated can precede refreshing=false. Resolve the captured
+            // new identity only after publication, never reuse its transient row.
+            const row = owner.rowForSourceSnapshot(snapshot)
+            if (row === -1) return
+            const state = chain.get(column)
+            const anchor = state.anchorIdentity.length ? owner.rowForSourceSnapshot(state.anchorIdentity) : -2
+            if (anchor === -1) return
+            if (row >= 0) {
+                columns.copyState(column, snapshot, anchor >= 0 ? state.anchorIdentity : snapshot,
+                    anchor >= 0 ? state.offset : 0)
+                columns.ensureVisible(column)
+                const card = viewport.itemAtIndex(column)
+                if (card && card.ownsSlot() && card.folderModel === owner) {
+                    card.restorePosition()
+                    card.setCursor(row)
+                    columns.currentIndex = row
+                    card.revealCursor()
+                    card.savePosition()
+                } else {
+                    // A future live card must restore the completed entry visibly.
+                    columns.copyState(column, snapshot, snapshot, 0)
+                    columns.currentIndex = row
+                }
+            }
+            snapshot = ""
+            owner = null
+        }
+    }
     function forceLayout() { viewport.forceLayout() }
     function refresh() { if (activeDirectoryModel) activeDirectoryModel.refresh() }
     function setWatchActivity(state) { watchActivity = state; syncActivity() }
@@ -472,15 +529,19 @@ FocusScope {
         // A single-selection change need not change selectedCount. Re-evaluate
         // after the whole model publication, including identity/projection updates.
         function onDataChanged() { previewInvalidation.restart() }
-        function onRefreshApplied() { previewInvalidation.restart() }
-        function onSortApplied() { previewInvalidation.restart() }
+        function onRefreshApplied() { previewInvalidation.restart(); if (entryCompletion.snapshot.length) entryCompletion.restart() }
+        function onSortApplied() { previewInvalidation.restart(); if (entryCompletion.snapshot.length) entryCompletion.restart() }
+        function onBusyChanged() { if (entryCompletion.snapshot.length) entryCompletion.restart() }
+        function onRefreshingChanged() { if (entryCompletion.snapshot.length) entryCompletion.restart() }
+        function onSortingChanged() { if (entryCompletion.snapshot.length) entryCompletion.restart() }
     }
     onCurrentIndexChanged: {
         const card = viewport.itemAtIndex(activeColumn)
         if (card && activeDirectoryModel && currentIndex >= -1 && currentIndex < activeDirectoryModel.count)
             card.setCursor(currentIndex)
     }
-    onActiveDirectoryModelChanged: activeDirectoryChanged(activeDirectoryModel)
+    onActiveDirectoryModelChanged: { cancelEntryCompletion(); activeDirectoryChanged(activeDirectoryModel) }
+    onActiveLocationChanged: cancelEntryCompletion()
     onWatchActivityChanged: syncActivity()
     onVisibleChanged: {
         if (!visible) for (const entry of cache) entry.folderModel.setWatchActivity(3)

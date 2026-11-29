@@ -956,6 +956,10 @@ FocusScope {
         function onDirectoryCreated(row) {
             if (root.entryEditOwner !== root.activeDirectoryModel) return
             ++root.zoomGeneration
+            if (root.columnsActive && loader.item) {
+                loader.item.completeEntryEdit(root.entryEditOwner, row)
+                return
+            }
             root.currentIndex = row
             if (loader.item) loader.item.positionViewAtIndex(row, ListView.Contain)
         }
