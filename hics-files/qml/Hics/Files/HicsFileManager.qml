@@ -643,10 +643,20 @@ ApplicationWindow {
                     compact: true
                     checked: viewMenu.visible
                     contentColor: checked ? Theme.onPrimaryContainer : Theme.onSurface
-                    onClicked: viewMenu.popup()
+                    onClicked: viewMenu.open()
                     HicsMenu {
                         id: viewMenu
                         objectName: "viewMenu"
+                        // Toolbar menus open below their owner, not at the cursor
+                        // position used by the context-menu popup() overload.
+                        parent: viewButton
+                        x: 0
+                        y: viewButton.height + Theme.spaceXS
+                        // Qt keeps the menu in the viewport and reports its effective
+                        // x/y; grow from the corresponding corner after clamping.
+                        transformOrigin: y < 0
+                            ? (x < 0 ? Item.BottomRight : Item.BottomLeft)
+                            : (x < 0 ? Item.TopRight : Item.TopLeft)
                         property bool modeFocusRequested: false
                         property var chosenModeView: null
                         function chooseMode(value) {
