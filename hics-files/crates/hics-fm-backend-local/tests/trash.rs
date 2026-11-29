@@ -1,18 +1,10 @@
 //! freedesktop trash-spec 1.0 behaviour on real temporary directories.
 //!
-//! Every test points XDG_DATA_HOME at a private directory, so the developer's real trash
-//! is never touched. The environment is shared per process, so the tests serialise on a
-//! mutex instead of re-initialising the trash between cases.
-//!
-//! The sandbox places `$XDG_DATA_HOME` (and therefore `$XDG_DATA_HOME/Trash`) at the
-//! temporary top directory `$TMPDIR` and the objects in a directory inside it, so the
-//! home trash is on the same filesystem as the objects. That is what the spec asks for, not a convenience: “Files that the user
-//! trashes from the same file system (device/partition) SHOULD be stored here” in the
-//! home trash, and an object from another filesystem goes to that mount's
-//! `.Trash-$uid`. With `XDG_DATA_HOME` on one filesystem and the object on another, a
-//! spec-following implementation must NOT use the home trash, so a test expecting it
-//! would either fail or pass only because the implementation is wrong. A real home
-//! directory works here only because `/home` is a separate mount from `/tmp`.
+//! Every test points XDG_DATA_HOME at a fresh private TempDir on the objects' filesystem.
+//! Only those owned temporary directories are cleaned up. Mount-trash selection is
+//! tested with private layouts; cross-filesystem integration runs only when a read-only
+//! inspection proves both real mount-trash candidates unavailable, otherwise it prints
+//! a skip reason. No test probes availability by creating a real mount trash.
 //!
 //! The workspace lint policy denies `expect`/`unwrap`/`panic` even in tests, therefore
 //! every helper returns `Result` and failures propagate with `?`.
@@ -29,34 +21,25 @@ type TestResult = Result<(), Box<dyn Error>>;
 /// Serialise every test: they share the XDG_DATA_HOME environment variable.
 static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
-/// A sandbox whose home trash is `$TMPDIR/Trash` (from `$XDG_DATA_HOME`) and whose
-/// objects live in `$TMPDIR`, the top directory of the filesystem they are on.
+/// A sandbox whose home trash is in its private `$XDG_DATA_HOME` and whose
+/// objects live beside it in the same owned temporary directory.
 struct Sandbox {
     _guard: std::sync::MutexGuard<'static, ()>,
-    /// `$TMPDIR/.Trash/$uid` written by an earlier run is removed once per process.
-    _cleanup: TopdirTrashCleanup,
+    _directory: tempfile::TempDir,
+    previous_data_home: Option<std::ffi::OsString>,
     data: PathBuf,
     work: PathBuf,
 }
 
 impl Drop for Sandbox {
-    /// Remove this sandbox's own directories. A suite that leaves them behind fills the
-    /// 16 GB tmpfs `/tmp` after enough runs, which stops every later build on the machine.
     fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.data);
-        let _ = fs::remove_dir_all(&self.work);
-    }
-}
-
-/// Remove the per-user trash inside the shared `$TMPDIR/.Trash` that this suite may have
-/// created — but never the shared `.Trash` itself, which may belong to the system.
-struct TopdirTrashCleanup;
-
-impl Drop for TopdirTrashCleanup {
-    fn drop(&mut self) {
-        let uid = trash::current_uid();
-        let shared_user = std::env::temp_dir().join(".Trash").join(uid.to_string());
-        let _ = fs::remove_dir_all(shared_user);
+        // SAFETY: the environment guard remains held throughout Drop.
+        unsafe {
+            match &self.previous_data_home {
+                Some(previous) => std::env::set_var("XDG_DATA_HOME", previous),
+                None => std::env::remove_var("XDG_DATA_HOME"),
+            }
+        }
     }
 }
 
@@ -65,18 +48,17 @@ impl Sandbox {
         // Poisoning is tolerated: one failing test must not turn the rest into
         // "lock poisoned".
         let guard = ENV_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        let topdir = std::env::temp_dir();
-        let data = home_data_home(&topdir);
-        remove_if_present(&data)?;
-        fs::create_dir_all(&data)?;
-        let work = topdir.join(format!("hics-trash-work-{}", std::process::id()));
-        remove_if_present(&work)?;
-        fs::create_dir_all(&work)?;
+        let directory = tempfile::Builder::new().prefix("hics-trash-test-").tempdir()?;
+        let data = directory.path().join("data");
+        fs::create_dir(&data)?;
+        let work = directory.path().join("work");
+        fs::create_dir(&work)?;
+        let previous_data_home = std::env::var_os("XDG_DATA_HOME");
         // SAFETY: the mutex serialises access; no other test mutates the environment.
         unsafe {
             std::env::set_var("XDG_DATA_HOME", &data);
         }
-        Ok(Self { _guard: guard, _cleanup: TopdirTrashCleanup, data, work })
+        Ok(Self { _guard: guard, _directory: directory, previous_data_home, data, work })
     }
 
     fn data(&self) -> &Path {
@@ -101,14 +83,37 @@ fn remove_if_present(path: &Path) -> Result<(), Box<dyn Error>> {
     }
 }
 
-/// `$XDG_DATA_HOME` inside the temporary top directory.
-///
-/// It must be a directory of its own: pointing it at `$TMPDIR` itself would make the trash
-/// root the shared sticky `/tmp`, which this implementation (correctly) refuses to chmod
-/// to `0700`. Being a child keeps the home trash on the same filesystem as the objects,
-/// which is the property the tests actually depend on.
-fn home_data_home(topdir: &Path) -> PathBuf {
-    topdir.join(format!("hics-trash-data-{}", std::process::id()))
+/// Inspect only: never call `mount_candidates_available` on a real mount, since it
+/// creates/chmods trash directories. Existing regular files block both candidates.
+/// Alternatively, an unprivileged uid cannot create missing candidates in a foreign
+/// non-writable topdir (the group mode includes the POSIX ACL mask). This assumes no
+/// concurrent administrator changes the mount root, just as other filesystem fixtures
+/// assume their parents remain stable. Unknown/inaccessible metadata means skip.
+fn mount_trash_is_blocked(path: &Path) -> bool {
+    let Some(topdir) = trash::mount_point_of(path) else {
+        eprintln!("SKIP cross-filesystem trash: no mount root for {path:?}");
+        return false;
+    };
+    let candidates =
+        [topdir.join(".Trash"), topdir.join(format!(".Trash-{}", trash::current_uid()))];
+    let regular_files = candidates.iter().all(|candidate| {
+        fs::symlink_metadata(candidate).is_ok_and(|metadata| metadata.file_type().is_file())
+    });
+    let absent = candidates.iter().all(|candidate| {
+        fs::symlink_metadata(candidate).is_err_and(|error| error.kind() == io::ErrorKind::NotFound)
+    });
+    let unwritable = trash::current_uid() != 0
+        && fs::metadata(&topdir).is_ok_and(|metadata| {
+            metadata.uid() != trash::current_uid() && metadata.mode() & 0o022 == 0
+        });
+    if regular_files || (absent && unwritable) {
+        true
+    } else {
+        eprintln!(
+            "SKIP cross-filesystem trash: cannot prove mount trash unavailable at {topdir:?}"
+        );
+        false
+    }
 }
 
 fn write(path: &Path, body: &[u8]) -> Result<(), Box<dyn Error>> {
@@ -633,61 +638,37 @@ fn mount_discovery_ignores_devices_shared_by_other_mounts() -> TestResult {
 }
 
 #[test]
-fn an_object_from_another_filesystem_uses_that_mount_not_the_home_trash() -> TestResult {
-    // Spec §5: “Files that the user trashes from the same file system (device/partition)
-    // SHOULD be stored here [the home trash]” — which makes the converse the rule for a
-    // different filesystem. The temp directory and the workspace live on different
-    // mounts here (`tmpfs` and `btrfs`), so the object must go to a top-directory trash.
+fn an_object_from_another_filesystem_retains_source_in_home_fallback() -> TestResult {
     let sandbox = Sandbox::new()?;
-    let home_facts =
-        trash::mount_facts(&sandbox.location().root).ok_or_else(|| "home facts".to_owned())?;
     let elsewhere = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let object_facts =
-        trash::mount_facts(&elsewhere).ok_or_else(|| "workspace facts".to_owned())?;
-    if object_facts.same_filesystem(&home_facts) {
-        // One filesystem for everything: nothing to separate, and the home trash is right.
+    if !mount_trash_is_blocked(&elsewhere) {
         return Ok(());
     }
     let work = tempfile::tempdir_in(&elsewhere)?;
     let object = work.path().join("far-away.txt");
-    write(&object, b"x")?;
-    let home = trash::home_trash().ok_or_else(|| "home trash".to_owned())?;
-    let topdir = trash::mount_point_of(&object).ok_or_else(|| "top directory".to_owned())?;
-    // The rule is that the home trash is not used *when a top-directory trash can be
-    // created*. When it cannot (an unwritable root, for instance), spec §5 explicitly
-    // allows the failsafe copy into the home trash instead.
-    let topdir_writable = trash::mount_candidates_available(&topdir, trash::current_uid());
-    let outcome = trash::trash(&object);
-    match outcome {
-        Ok(trashed) => {
-            if topdir_writable {
-                assert!(
-                    trashed.trashed.starts_with(&topdir),
-                    "a creatable top-directory trash must be used, not the home trash: {:?}",
-                    trashed.trashed
-                );
-            } else {
-                // The failsafe: the object is copied into the home trash and the source is
-                // removed only after a verified copy.
-                assert!(
-                    trashed.trashed.starts_with(&home),
-                    "without a top-directory trash the object belongs in the home trash: {:?}",
-                    trashed.trashed
-                );
-            }
-            // Leave no trace on the real volume.
-            let root =
-                trashed.trashed.parent().and_then(Path::parent).ok_or("trash root")?.to_path_buf();
-            fs::remove_file(&trashed.trashed)?;
-            fs::remove_file(&trashed.info)?;
-            remove_if_present(&root)?;
-        },
-        Err(error) => {
-            // Allowed by the spec: “the implementation MUST either trash the file into
-            // the user's “home trash” or refuse to trash it.”
-            assert!(error.to_string().contains("no usable trash directory"), "{error}");
-        },
+    assert_retained_file_fallback(&sandbox, &object)
+}
+
+fn assert_retained_file_fallback(sandbox: &Sandbox, outside: &Path) -> TestResult {
+    let home_facts = trash::mount_facts(sandbox.data()).ok_or("home mount facts")?;
+    let outside_facts =
+        trash::mount_facts(outside.parent().ok_or("source parent")?).ok_or("source mount facts")?;
+    if home_facts.same_filesystem(&outside_facts) {
+        eprintln!("SKIP cross-filesystem trash: source and home share a filesystem");
+        return Ok(());
     }
+    let body = b"object from another filesystem";
+    write(outside, body)?;
+    let result = trash::trash(outside);
+    assert!(matches!(result, Err(hics_fm_vfs::VfsError::Published { .. })), "{result:?}");
+    assert_eq!(fs::read(outside)?, body, "fallback retains the original bytes");
+    let (entries, problems) = trash::list(&sandbox.location())?;
+    assert!(problems.is_empty(), "{problems:?}");
+    assert_eq!(entries.len(), 1, "fallback must publish exactly one discoverable copy");
+    let entry = &entries[0];
+    assert_eq!(entry.original, outside);
+    assert!(entry.object_path.starts_with(sandbox.location().root));
+    assert_eq!(fs::read(&entry.object_path)?, body);
     Ok(())
 }
 
@@ -776,118 +757,44 @@ fn discovery_does_not_create_missing_trash_directories() -> TestResult {
     Ok(())
 }
 
-/// Trashing an object from another filesystem into the home trash (spec §5 failsafe).
-///
-/// Needs two real filesystems whose free space the test can reason about; `/tmp` and
-/// `/dev/shm` are separate tmpfs mounts on Linux.
+/// Runs only where real mount trash cannot be used; never creates one in /dev/shm.
 #[test]
 fn an_object_from_another_filesystem_is_copied_into_the_home_trash() -> TestResult {
-    use std::os::unix::fs::MetadataExt;
     let sandbox = Sandbox::new()?;
-    let Some(second) = tempfile::Builder::new().prefix("dpfm-xfs.").tempdir_in("/dev/shm").ok()
-    else {
+    if !mount_trash_is_blocked(Path::new("/dev/shm")) {
         return Ok(());
-    };
-    let home_filesystem = fs::metadata(sandbox.work())?.dev();
-    if fs::metadata(second.path())?.dev() == home_filesystem {
-        return Ok(()); // same filesystem here: nothing cross-filesystem to test
     }
-    let outside = second.path().join("outside.txt");
-    let body = b"object from another filesystem";
-    write(&outside, body)?;
-
-    let trashed = match trash::trash(&outside) {
-        Ok(trashed) => trashed,
-        Err(hics_fm_vfs::VfsError::Published { .. }) => {
-            assert_eq!(fs::read(&outside)?, body, "fallback retains the source");
-            let (entries, problems) = trash::list(&sandbox.location())?;
-            assert!(problems.is_empty());
-            let entry = entries.iter().find(|entry| entry.original == outside)
-                .ok_or("partial fallback must retain its discoverable info")?;
-            assert_eq!(fs::read(&entry.object_path)?, body);
-            return Ok(());
-        },
-        Err(error) => return Err(error.into()),
-    };
-    assert!(!outside.exists(), "same-filesystem per-mount rename removes the source");
-    assert_eq!(fs::read(&trashed.trashed)?, body, "the copy must be byte-identical");
-    // Either the per-mount trash took it (the normal priority) or, when this mount cannot
-    // host one, the failsafe copy into the home trash did. Both are compliant; landing in
-    // a trash on the object's own filesystem is what must never happen silently wrong.
-    let home = trash::home_trash().ok_or("home trash")?;
-    let topdir = trash::mount_point_of(&outside).ok_or("top directory")?;
-    let in_home = trashed.trashed.starts_with(&home);
-    let in_topdir = trashed.trashed.starts_with(&topdir);
-    assert!(in_home || in_topdir, "the object must land in some trash: {trashed:?}");
-    if trash::mount_candidates_available(&topdir, trash::current_uid()) {
-        assert!(in_topdir && !in_home, "a usable per-mount trash has priority: {trashed:?}");
-    }
-    // The recorded original path is the real source either way.
-    let location = if in_home {
-        trash::TrashLocation { root: home, mount_scoped: false }
-    } else {
-        let root =
-            trashed.trashed.parent().and_then(Path::parent).ok_or("trash root")?.to_path_buf();
-        trash::TrashLocation { root, mount_scoped: true }
-    };
-    let (entries, problems) = trash::list(&location)?;
-    assert!(problems.is_empty(), "a trashed outside entry lists cleanly: {problems:?}");
-    assert!(
-        entries.iter().any(|entry| entry.original == outside),
-        "the outside original path must be listed: {entries:?}"
-    );
-    // Leave no trace outside the sandbox.
-    if !in_home {
-        let _ = fs::remove_file(&trashed.trashed);
-        let _ = fs::remove_file(&trashed.info);
-    }
-    Ok(())
+    let second = tempfile::Builder::new().prefix("dpfm-xfs.").tempdir_in("/dev/shm")?;
+    assert_retained_file_fallback(&sandbox, &second.path().join("outside.txt"))
 }
 
-/// A directory uses atomic per-mount rename or an explicit retained fallback.
+/// Directory fallback must retain both trees and publish discoverable metadata.
 #[test]
-fn a_directory_uses_per_mount_rename_or_retained_fallback() -> TestResult {
-    use std::os::unix::fs::MetadataExt;
+fn a_directory_uses_retained_fallback_on_a_trashless_mount() -> TestResult {
     let sandbox = Sandbox::new()?;
-    let Some(second) = tempfile::Builder::new().prefix("dpfm-xfs2.").tempdir_in("/dev/shm").ok()
-    else {
-        return Ok(());
-    };
-    if fs::metadata(second.path())?.dev() == fs::metadata(sandbox.work())?.dev() {
+    if !mount_trash_is_blocked(Path::new("/dev/shm")) {
         return Ok(());
     }
-    // Copying across filesystems must not authorize destructive source cleanup.
+    let second = tempfile::Builder::new().prefix("dpfm-xfs2.").tempdir_in("/dev/shm")?;
+    let home_facts = trash::mount_facts(sandbox.data()).ok_or("home mount facts")?;
+    let source_facts = trash::mount_facts(second.path()).ok_or("source mount facts")?;
+    if home_facts.same_filesystem(&source_facts) {
+        eprintln!("SKIP cross-filesystem directory: source and home share a filesystem");
+        return Ok(());
+    }
     let tree = second.path().join("tree");
-    fs::create_dir_all(&tree)?;
+    fs::create_dir(&tree)?;
     write(&tree.join("inner.txt"), b"inner")?;
-    // Per-mount rename completes; home-trash fallback reports partial and retains data.
-    let before = trash::list(&sandbox.location())?.0.len();
-    match trash::trash(&tree) {
-        Ok(trashed) => {
-            assert!(
-                !tree.exists() || !trashed.trashed.starts_with(&tree),
-                "a trashed directory must move out of its own tree: {:?}",
-                trashed.trashed
-            );
-            let _ = fs::remove_dir_all(&trashed.trashed);
-            let _ = fs::remove_file(&trashed.info);
-        },
-        Err(hics_fm_vfs::VfsError::Published { .. }) => {
-            assert_eq!(fs::read(tree.join("inner.txt"))?, b"inner");
-            let (entries, problems) = trash::list(&sandbox.location())?;
-            assert!(problems.is_empty());
-            let entry = entries.iter().find(|entry| entry.original == tree)
-                .ok_or("retained fallback must be discoverable")?;
-            assert_eq!(fs::read(entry.object_path.join("inner.txt"))?, b"inner");
-            return Ok(());
-        },
-        Err(error) => assert!(
-            !error.to_string().is_empty(),
-            "a refused cross-filesystem object must explain itself"
-        ),
-    }
-    let (entries, _) = trash::list(&sandbox.location())?;
-    assert_eq!(entries.len(), before, "no partial entry may appear: {entries:?}");
+    let result = trash::trash(&tree);
+    assert!(matches!(result, Err(hics_fm_vfs::VfsError::Published { .. })), "{result:?}");
+    assert_eq!(fs::read(tree.join("inner.txt"))?, b"inner");
+    let (entries, problems) = trash::list(&sandbox.location())?;
+    assert!(problems.is_empty(), "{problems:?}");
+    assert_eq!(entries.len(), 1, "fallback publishes exactly one discoverable tree");
+    let entry = &entries[0];
+    assert_eq!(entry.original, tree);
+    assert!(entry.object_path.starts_with(sandbox.location().root));
+    assert_eq!(fs::read(entry.object_path.join("inner.txt"))?, b"inner");
     Ok(())
 }
 
@@ -895,17 +802,25 @@ fn a_directory_uses_per_mount_rename_or_retained_fallback() -> TestResult {
 ///
 /// Skipped unless the machine provides such a mount: the test reads
 /// `HICS_FM_TEST_TRASHLESS_MOUNT` and returns early when it is unset or usable. The point
-/// is the *directory* path of the failsafe, which `/tmp` and `/dev/shm` cannot reach
-/// because both accept a per-mount trash.
+/// is the *directory* path of the failsafe. The fixture must be on a different filesystem
+/// with both mount-trash candidates provably blocked; this test never creates blockers.
 #[test]
 fn a_tree_from_a_trashless_mount_is_copied_but_source_retained() -> TestResult {
-    let Ok(mount) = std::env::var("HICS_FM_TEST_TRASHLESS_MOUNT") else { return Ok(()) };
+    let Ok(mount) = std::env::var("HICS_FM_TEST_TRASHLESS_MOUNT") else {
+        eprintln!("SKIP cross-filesystem tree: HICS_FM_TEST_TRASHLESS_MOUNT is unset");
+        return Ok(());
+    };
     let mount = PathBuf::from(mount);
-    if !mount.is_dir() || trash::mount_candidates_available(&mount, trash::current_uid()) {
+    if !mount.is_dir() || !mount_trash_is_blocked(&mount) {
         return Ok(());
     }
-    // The sandbox is held for its environment guard and its own cleanup, not used directly.
     let sandbox = Sandbox::new()?;
+    let home_facts = trash::mount_facts(sandbox.data()).ok_or("home mount facts")?;
+    let mount_facts = trash::mount_facts(&mount).ok_or("source mount facts")?;
+    if home_facts.same_filesystem(&mount_facts) {
+        eprintln!("SKIP cross-filesystem tree: fixture and home share a filesystem");
+        return Ok(());
+    }
     let tree = mount.join("src");
     assert!(tree.is_dir(), "the fixture tree must exist at {tree:?}");
     let result = trash::trash(&tree);
@@ -914,7 +829,9 @@ fn a_tree_from_a_trashless_mount_is_copied_but_source_retained() -> TestResult {
     assert_eq!(fs::read(tree.join("nested/b.txt"))?, b"beta\n");
     let (entries, problems) = trash::list(&sandbox.location())?;
     assert!(problems.is_empty());
-    let entry = entries.iter().find(|entry| entry.original == tree)
+    let entry = entries
+        .iter()
+        .find(|entry| entry.original == tree)
         .ok_or("outer trash must preserve info for the partial copy")?;
     assert_eq!(fs::read(entry.object_path.join("a.txt"))?, b"alpha\n");
     assert_eq!(fs::read(entry.object_path.join("nested/b.txt"))?, b"beta\n");
