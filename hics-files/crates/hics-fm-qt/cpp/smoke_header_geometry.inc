@@ -12,6 +12,10 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_HEADER_GEOMETRY") == 1) {
     static bool observingFrames = false;
     static quint64 frameSerial = 0, barrierSerial = 0;
     static int barrierStage = -1;
+    static QString horizontalWidths, horizontalSelection;
+    static QPointF horizontalPress, horizontalTarget;
+    static double horizontalStartX = 0;
+    const bool horizontalProbe = qEnvironmentVariableIntValue("HICS_FM_SMOKE_HEADER_HORIZONTAL") == 1;
     if (!observingFrames) {
         observingFrames = true;
         // frameSwapped may originate on the render thread; keep the counter and check()
@@ -28,7 +32,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_HEADER_GEOMETRY") == 1) {
         std::fprintf(stderr, "header-geometry stage=%d: %s\n", stage, why);
         QCoreApplication::exit(880);
     };
-    if (lifetime.elapsed() > 20000) { fail("timeout"); return; }
+    if (lifetime.elapsed() > (horizontalProbe ? 40000 : 20000)) { fail("timeout"); return; }
     if (stage == -1) return;
     if (stage == 20) { QCoreApplication::exit(0); return; }
     auto* view = root->findChild<QQuickItem*>("folderView");
@@ -157,6 +161,126 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_HEADER_GEOMETRY") == 1) {
         if (!matches) trace("model-width-failed", expected, true);
         return matches;
     };
+    if (stage >= 21 && stage <= 28) {
+        auto object = [](QVariant value) -> QObject* {
+            if (auto* result = value.value<QObject*>()) return result;
+            return value.canConvert<QJSValue>() ? value.value<QJSValue>().toQObject() : nullptr;
+        };
+        auto* loader = view->findChild<QObject*>("activeViewLoader");
+        auto* projection = loader ? object(loader->property("item")) : nullptr;
+        auto* viewport = projection ? qobject_cast<QQuickItem*>(object(projection->property("viewport"))) : nullptr;
+        auto* scrollbar = view->findChild<QQuickItem*>("detailsHorizontalScrollBar");
+        auto frameReady = [&] {
+            if (barrierStage != stage) { barrierStage = stage; barrierSerial = frameSerial; window->update(); return false; }
+            if (frameSerial <= barrierSerial) { window->update(); return false; }
+            return true;
+        };
+        auto liveRow = [&]() -> QQuickItem* {
+            QQuickItem* row = nullptr;
+            if (viewport) QMetaObject::invokeMethod(viewport, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, row), Q_ARG(int, 0));
+            return row && row->property("index").toInt() == 0 && !row->property("entryUri").toString().isEmpty() ? row : nullptr;
+        };
+        auto aligned = [&] {
+            auto* row = liveRow();
+            if (!row) return false;
+            for (const auto& pair : {qMakePair("rowNameSlot", "headerNameSlot"), qMakePair("fileSize", "headerSizeSlot"), qMakePair("fileModified", "headerModifiedSlot"), qMakePair("fileType", "headerTypeSlot")}) {
+                auto* cell = row->findChild<QQuickItem*>(pair.first);
+                auto* slot = header->findChild<QQuickItem*>(pair.second);
+                if (!cell || !slot || qAbs(cell->width()-slot->width()) > 0.75
+                    || qAbs(cell->mapToScene(QPointF()).x()-slot->mapToScene(QPointF()).x()) > 0.75) return false;
+            }
+            return true;
+        };
+        auto unchanged = [&] {
+            QString widths, selection;
+            return QMetaObject::invokeMethod(model, "columnWidthsJson", Q_RETURN_ARG(QString, widths))
+                && QMetaObject::invokeMethod(model, "selectedSourcesJson", Q_RETURN_ARG(QString, selection))
+                && widths == horizontalWidths && selection == horizontalSelection
+                && !view->property("bandActive").toBool();
+        };
+        if (stage == 28) return;
+        if (!frameReady()) return;
+        if (stage == 21) {
+            if (window->width() != 640 || !root->property("splitOpen").toBool()) return;
+            if (!viewport || !scrollbar || !scrollbar->isVisible() || !aligned()) { fail("narrow split lacks aligned live row and horizontal scrollbar"); return; }
+            auto* row = liveRow();
+            auto* label = row ? row->findChild<QQuickItem*>("cutVisualName") : nullptr;
+            auto* slot = row ? row->findChild<QQuickItem*>("rowNameSlot") : nullptr;
+            if (!label || !slot || slot->width() < 48 || label->width() <= 0
+                || label->property("text").toString().isEmpty()
+                || (label->property("measured").toDouble() > label->width() + 1 && !label->property("truncated").toBool())) { fail("narrow split erased the filename"); return; }
+            // Establish a nonempty real selection before testing scrollbar admission.
+            const auto point = row->mapToScene(QPointF(24, row->height()/2));
+            send(QEvent::MouseMove, point, Qt::NoButton);
+            send(QEvent::MouseButtonPress, point, Qt::LeftButton);
+            send(QEvent::MouseButtonRelease, point, Qt::NoButton);
+            stage = 22; return;
+        }
+        if (stage == 22) {
+            if (!liveRow() || !liveRow()->property("isSelected").toBool()
+                || !QMetaObject::invokeMethod(model, "columnWidthsJson", Q_RETURN_ARG(QString, horizontalWidths))
+                || !QMetaObject::invokeMethod(model, "selectedSourcesJson", Q_RETURN_ARG(QString, horizontalSelection))
+                || horizontalSelection == "[]") { fail("horizontal fixture has no selected live row"); return; }
+            auto* thumb = qobject_cast<QQuickItem*>(object(scrollbar->property("contentItem")));
+            if (!thumb || thumb->width() <= 0 || thumb->width() >= scrollbar->width()) { fail("horizontal thumb has no travel"); return; }
+            horizontalStartX = viewport->property("contentX").toDouble();
+            horizontalPress = thumb->mapToScene(QPointF(thumb->width()/2, thumb->height()/2));
+            horizontalTarget = horizontalPress + QPointF(qMin(60.0, (scrollbar->width()-thumb->width())/2), 0);
+            send(QEvent::MouseMove, horizontalPress, Qt::NoButton);
+            send(QEvent::MouseButtonPress, horizontalPress, Qt::LeftButton);
+            stage = 23; return;
+        }
+        if (stage == 23) {
+            if (!unchanged()) { fail("horizontal scrollbar press changed selection/preferences"); return; }
+            send(QEvent::MouseMove, horizontalTarget, Qt::LeftButton);
+            stage = 24; return;
+        }
+        if (stage == 24) {
+            if (!viewport || viewport->property("contentX").toDouble() <= horizontalStartX + 1
+                || !aligned() || !unchanged()) { fail("real horizontal thumb drag failed scrolling/alignment/selection"); return; }
+            send(QEvent::MouseButtonRelease, horizontalTarget, Qt::NoButton);
+            stage = 25; return;
+        }
+        if (stage == 25) {
+            if (!unchanged() || !aligned()) { fail("horizontal release changed selection/preferences/alignment"); return; }
+            QList<QPointF> corners;
+            for (const auto* name : {"folderView", "folderViewSecondary"}) {
+                auto* pane = root->findChild<QQuickItem*>(name);
+                if (!pane || pane->property("paneFrameRadius").toDouble() <= 3) { fail("split pane corner token missing"); return; }
+                corners << pane->mapToScene(QPointF(1, 1)) << pane->mapToScene(QPointF(pane->width()-2, 1));
+            }
+            QQmlExpression expression(qmlContext(root), root, QStringLiteral("Theme.surface"));
+            const auto color = expression.evaluate();
+            if (expression.hasError() || !color.canConvert<QColor>()) { fail("canvas color unavailable"); return; }
+            const QColor surface = color.value<QColor>();
+            const QSize logicalSize(window->width(), window->height());
+            m_copyJobGrab = window->contentItem()->grabToImage();
+            if (!m_copyJobGrab) { fail("horizontal corner capture unavailable"); return; }
+            stage = 28;
+            connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this, window, corners, surface, logicalSize] {
+                const QImage pixels = m_copyJobGrab->image();
+                const bool saved = m_copyJobGrab->saveToFile(qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT") + ".horizontal.png");
+                m_copyJobGrab.clear();
+                bool clear = saved;
+                for (const auto& point : corners) {
+                    const QPoint pixel(int(point.x()*pixels.width()/logicalSize.width()), int(point.y()*pixels.height()/logicalSize.height()));
+                    clear = clear && pixels.rect().contains(pixel) && pixels.pixelColor(pixel) == surface;
+                }
+                if (!clear) { std::fprintf(stderr, "header-horizontal: scrolled split corner plate bleed or capture failure\n"); stage = -1; QCoreApplication::exit(882); return; }
+                std::fprintf(stderr, "PASS: narrow scrolled split header corner plates preserve rounded canvas corners\n");
+                window->resize(originalWindowWidth, window->height());
+                stage = 26;
+            });
+            return;
+        }
+        if (stage == 26) {
+            if (window->width() != originalWindowWidth) return;
+            if (!unchanged() || !aligned()) { fail("restoring width changed column preferences/selection/alignment"); return; }
+            std::fprintf(stderr, "PASS: narrow split640 retains live filenames; real horizontal scrollbar mouse drag scrolls aligned header/rows without selection or preference mutation; restored window width\n");
+            stage = 27; return;
+        }
+        if (stage == 27) stage = 18;
+    }
     if (stage == 0) {
         if (menu->property("visible").toBool()) return;
         if (!click("viewButton")) { fail("View button unavailable"); return; }
@@ -206,7 +330,11 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_HEADER_GEOMETRY") == 1) {
     if (stage == 7) {
         if (window->width() != originalWindowWidth + 120) return;
         if (!widthIs(startWidth + 40) || !geometry()) { fail("window resize moved handle away from gap or changed width"); return; }
-        if (qAbs(handleItem->mapToScene(QPointF(handleItem->width()/2, 0)).x() - centreBeforeResize) < 60) {
+        // A minimum-width Details canvas intentionally keeps column coordinates fixed
+        // while the viewport grows below that minimum. A flexible canvas must move.
+        const bool constrainedCanvas = view->property("detailsContentWidth").isValid()
+            && view->property("detailsContentWidth").toDouble() > view->width() + 1;
+        if (!constrainedCanvas && qAbs(handleItem->mapToScene(QPointF(handleItem->width()/2, 0)).x() - centreBeforeResize) < 60) {
             fail("window resize fixture did not move the column gap"); return;
         }
         // Controlled stress: resize the window during a held drag, then deliver a
@@ -308,6 +436,15 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_HEADER_GEOMETRY") == 1) {
         if (model->property("location").toString() != parentLocation || model->property("count").toInt() == 0) return;
         if (!navigationFrameReady()) return;
         if (!widthIs(fitted) || !geometry() || !rowAligned()) { fail("second Back lost parent width/alignment"); return; }
+        if (horizontalProbe) {
+            originalWindowWidth = window->width();
+            window->resize(640, window->height());
+            if (!root->property("splitOpen").toBool() && !click("splitPanelButton")) { fail("split button unavailable"); return; }
+            stage = 21; return;
+        }
+        stage = 18;
+    }
+    if (stage == 18) {
         std::fprintf(stderr, "PASS: reactive header gap; actual two-move drag, stationary pointer, controlled held window resize, double-click estimate auto-fit and per-folder Back/Forward model widths; %d -> %d -> %d; child=%d\n", startWidth, startWidth + 40, fitted, childWidth);
         stage = -1;
         m_copyJobGrab = window->contentItem()->grabToImage();
