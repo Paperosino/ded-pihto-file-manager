@@ -7,6 +7,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
     static QPointer<QQuickItem> savedField;
     static QPointer<QObject> savedOwner;
     static QPointer<QObject> focusTrace;
+    static QPointer<QQuickItem> supersessionField;
+    static QString supersessionDraft;
     static QJsonValue savedIdentity;
     static qreal initialY = 0;
     static int savedCursor = -1, savedSelectionStart = -1, savedSelectionEnd = -1;
@@ -276,6 +278,22 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
         fail("loaded Columns renameViewport is not an actual itemAtIndex row view"); return;
     }
     if (stage == 14) {
+        if (qEnvironmentVariableIntValue("HICS_FM_TEST_FOCUS_SUPERSESSION") == 1) {
+            if (!ready()) return;
+            auto* address = root->findChild<QQuickItem*>("addressField");
+            auto* menu = root->findChild<QObject*>("fileContextMenu");
+            if (!address || !address->hasActiveFocus() || !supersessionField || field != supersessionField
+                || owner != savedOwner || objectValue(view->property("entryEditOwner")) != savedOwner
+                || !view->property("newFolderEditing").toBool() || editor->property("targetUri").toString() != source
+                || field->property("text").toString() != supersessionDraft) {
+                qWarning() << "rename-projections focus supersession failure" << "addressFocus" << (address && address->hasActiveFocus())
+                    << "activeFocus" << window->activeFocusItem() << "menuVisible" << (menu ? menu->property("visible") : QVariant());
+                fail("older rename/menu callback stole newer address-field focus or changed frozen editor"); return;
+            }
+            if (!menu || menu->property("visible").toBool()) return;
+            std::fprintf(stderr,"PASS: newer real address-field click supersedes deferred rename/menu focus; controlled return to rename field follows\n");
+            field->forceActiveFocus(); stage = 2; return;
+        }
         if (!ready()) return;
         stage = 1; return;
     }
@@ -394,6 +412,28 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
         qWarning() << "rename-projections menu click dispatched" << "editingAfter" << view->property("newFolderEditing")
             << "renaming" << view->property("renamingEntry") << "targetUri" << view->property("renameTargetUri")
             << "menuOpened" << menu->property("opened") << "menuVisible" << menu->property("visible");
+        if (qEnvironmentVariableIntValue("HICS_FM_TEST_FOCUS_SUPERSESSION") == 1) {
+            auto* address = root->findChild<QQuickItem*>("addressField");
+            auto* initialField = view->findChild<QQuickItem*>("newFolderName");
+            if (!address || !initialField || !view->property("newFolderEditing").toBool()) {
+                fail("supersession requires actual menu rename and real address field"); return;
+            }
+            supersessionField = initialField; supersessionDraft = initialField->property("text").toString();
+            auto frame = address->mapRectToScene(QRectF(0,0,address->width(),address->height()))
+                .intersected(QRectF(0,0,window->width(),window->height()));
+            for (auto* parent = address->parentItem(); parent; parent = parent->parentItem())
+                if (parent->clip()) frame = frame.intersected(parent->mapRectToScene(QRectF(0,0,parent->width(),parent->height())));
+            if (frame.isEmpty() || !address->isEnabled()) { fail("address field has no actual click area"); return; }
+            const auto point = frame.center();
+            // Same dispatch turn as menu activation: precedes deferred focus work.
+            for (auto type : {QEvent::MouseMove,QEvent::MouseButtonPress,QEvent::MouseButtonRelease}) {
+                QMouseEvent event(type,point,point,type == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton,
+                    type == QEvent::MouseButtonPress ? Qt::LeftButton : Qt::NoButton,Qt::NoModifier);
+                QCoreApplication::sendEvent(window,&event);
+            }
+            if (!address->hasActiveFocus()) { fail("real address-field click did not take focus"); return; }
+            stage = 14; return;
+        }
         stage = 2; return;
     }
     if (stage == 2) {
