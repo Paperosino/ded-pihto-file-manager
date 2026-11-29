@@ -1208,6 +1208,25 @@ impl qobject::FolderModel {
             self.as_mut().set_trash_error(internal_state("trash_serial_exhausted"));
             return;
         };
+        // Capture the published Tree order, never reconstruct a deleted cursor from a URI.
+        // The operation owns this intent only until its single completion callback.
+        let selection_owner = Arc::clone(&self.rust().selection_context);
+        let (selection_revision, lead) = {
+            let context = selection_owner.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            (context.revision(), context.lead().map(str::to_owned))
+        };
+        let order = if self.rust().tree.get().is_some() {
+            self.tree_context_order()
+        } else {
+            Vec::new()
+        };
+        let target_uris: BTreeSet<_> = targets.iter().map(|source| source.uri.to_string()).collect();
+        let candidates: Vec<_> = lead.as_ref()
+            .and_then(|lead| order.iter().position(|(uri, _)| uri == lead))
+            .map(|index| order[index + 1..].iter().chain(order[..index].iter().rev())
+                .filter(|(uri, _)| !target_uris.contains(uri))
+                .cloned().collect())
+            .unwrap_or_default();
         let cancellation = CancellationToken::new();
         self.as_mut().rust_mut().trash_serial = serial;
         self.as_mut().rust_mut().trash_cancellation = cancellation.clone();
@@ -1219,6 +1238,7 @@ impl qobject::FolderModel {
         let qt = self.qt_thread();
         runtime.spawn(async move {
             let mut done = 0i32;
+            let mut removed = Vec::new();
             let mut failures: Vec<String> = Vec::new();
             // Refuse the entire batch if it contains a real directory, as the legacy
             // selection API did. Observe only on the worker; links are not followed.
@@ -1250,9 +1270,30 @@ impl qobject::FolderModel {
                 let outcome =
                     tokio::task::spawn_blocking(move || remove_entry_by_path(&attempt, expected)).await;
                 match outcome {
-                    Ok(Ok(())) => done += 1,
+                    Ok(Ok(())) => {
+                        done += 1;
+                        removed.push((uri.to_string(), expected));
+                    },
                     Ok(Err(error)) => failures.push(format!("{uri}: {}", describe_move_error(&error))),
                     Err(error) => failures.push(format!("{uri}: {error}")),
+                }
+            }
+            let mut successor = None;
+            if !cancellation.is_cancelled()
+                && lead.as_ref().is_some_and(|lead| removed.iter().any(|(uri, _)| uri == lead))
+            {
+                for (uri, expected) in candidates {
+                    if cancellation.is_cancelled() { break; }
+                    let Ok(parsed) = Uri::parse(&uri) else { continue };
+                    let context = OpContext::new(DirGeneration(generation));
+                    if let Ok(metadata) = backend.stat(&parsed, hics_fm_vfs::Follow::NoFollow,
+                        hics_fm_vfs::StatSync::Refresh, context).await
+                    {
+                        if metadata.local_identity == Some(expected) {
+                            successor = Some((uri, expected));
+                            break;
+                        }
+                    }
                 }
             }
             let summary = failures.join("\n");
@@ -1260,6 +1301,38 @@ impl qobject::FolderModel {
                 if model.rust().trash_serial != serial {
                     return;
                 }
+                if !order.is_empty() && model.rust().generation == generation
+                    && Arc::ptr_eq(&selection_owner, &model.rust().selection_context)
+                {
+                    let mut context = selection_owner.lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner);
+                    if context.revision() == selection_revision {
+                        for receipt in &removed {
+                            if context.contains(&receipt.0, &receipt.1) {
+                                context.select(receipt, 1, &[]);
+                            }
+                        }
+                        if !removed.is_empty() {
+                            let lead_removed = lead.as_ref().is_some_and(|lead|
+                                removed.iter().any(|(uri, _)| uri == lead));
+                            if !lead_removed {
+                                if let Some(lead) = &lead { context.move_lead(lead.clone()); }
+                            } else if context.is_empty() {
+                                context.clear();
+                                if !cancellation.is_cancelled() {
+                                    if let Some(successor) = successor {
+                                        context.select(&successor, 0, &[]);
+                                    }
+                                }
+                            } else if let Some((uri, _)) = order.iter()
+                                .find(|(uri, identity)| context.contains(uri, identity))
+                            {
+                                context.move_lead(uri.clone());
+                            }
+                        }
+                    }
+                }
+                model.as_mut().sync_selection_context();
                 model.as_mut().set_trash_done(done);
                 model.as_mut().set_trashing(false);
                 if !summary.is_empty() {

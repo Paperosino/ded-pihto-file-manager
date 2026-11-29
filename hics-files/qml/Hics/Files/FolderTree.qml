@@ -82,13 +82,25 @@ ListView {
         // treeReset also reaches refresh directly, without a treeRowsChanged signal.
         ++treeProjectionRevision
         const visible = new Set(rows.map(row => row.uri))
-        if (!visible.has(currentUri)) currentUri = rows.length ? rows[0].uri : ""
+        const lead = directoryModel.treeSelectionLeadUri()
+        if (visible.has(lead)) currentUri = lead
+        // Reset temporarily omits expanded children until their async listing arrives.
+        // Keep the owner's frozen cursor through this partial projection.
+        else if (!visible.has(currentUri) && !rows.some(row => row.loading))
+            currentUri = rows.length ? rows[0].uri : ""
         currentIndex = indexOfUri(currentUri)
         restoring = false
     }
     Connections {
         target: treeView.directoryModel
         function onTreeRowsChanged() { treeView.refresh() }
+        function onSelectionLeadUriChanged() {
+            const lead = treeView.directoryModel.treeSelectionLeadUri()
+            if (treeView.indexOfUri(lead) >= 0) {
+                treeView.currentUri = lead
+                treeView.currentIndex = treeView.indexOfUri(lead)
+            }
+        }
     }
     onCurrentIndexChanged: {
         if (!restoring && rows[currentIndex]) currentUri = rows[currentIndex].uri
