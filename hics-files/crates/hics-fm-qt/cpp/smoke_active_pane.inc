@@ -65,7 +65,9 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE") == 1) {
         return true;
     };
     auto row = [&](QObject* view, QObject* directory, const QString& suffix) -> QQuickItem* {
-        auto* viewport = object(view, "listViewport");
+        auto* projection = valueObject(object(view, "activeViewLoader"), "item");
+        auto* viewport = valueObject(projection, "viewport");
+        if (!viewport) viewport = object(projection, "listViewport");
         if (!viewport || !directory) return nullptr;
         for (int index = 0; index < directory->property("count").toInt(); ++index) {
             QString uri;
@@ -73,7 +75,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE") == 1) {
             if (!uri.endsWith(suffix)) continue;
             QQuickItem* delegate = nullptr;
             if (!QMetaObject::invokeMethod(viewport, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, delegate), Q_ARG(int, index))) return nullptr;
-            return delegate && delegate->property("entryUri").toString() == uri ? delegate : nullptr;
+            return delegate && delegate->property("index").toInt() == index
+                && delegate->property("entryUri").toString() == uri ? delegate : nullptr;
         }
         return nullptr;
     };
