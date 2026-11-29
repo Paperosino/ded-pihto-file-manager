@@ -714,7 +714,19 @@ FocusScope {
         property string targetUri: ""
         property string targetName: ""
         property bool targetDirectory: false
-        onClosed: if (!root.externalModalOpen) root.focusContent()
+        onClosed: {
+            if (root.newFolderEditing) {
+                const owner = root.activeDirectoryModel
+                const tree = root.treeActive
+                const rename = root.renamingEntry
+                Qt.callLater(() => {
+                    if (owner === root.activeDirectoryModel && tree === root.treeActive
+                        && root.newFolderEditing && rename === root.renamingEntry
+                        && !root.externalModalOpen && !root.contextMenuVisible)
+                        creationEditor.focusName()
+                })
+            } else if (!root.externalModalOpen && !root.contextMenuVisible) root.focusContent()
+        }
         HicsMenuItem { text: qsTr("Open"); symbol: "folder_open"; onTriggered: root.treeActivationRequested(treeContext.targetUri, treeContext.targetName) }
         HicsMenuItem { text: qsTr("Open with…"); symbol: "open_in_new"; enabled: !treeContext.targetDirectory; onTriggered: root.treeOpenWithRequested(treeContext.targetUri, treeContext.targetName) }
         HicsMenuItem { text: qsTr("Quick preview"); symbol: "visibility"; onTriggered: root.treeQuickViewRequested(treeContext.targetUri, treeContext.targetName, treeContext.targetDirectory) }
