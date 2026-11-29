@@ -11,8 +11,26 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_NATIVE_BACKGROUND") == 1) {
     if (!initialized) { lifetime.start(); initialized = true; }
     if (lifetime.elapsed() > 15000) { QCoreApplication::exit(851); return; }
     if (QFile::exists(statePath + QStringLiteral(".finish"))) {
-        std::fprintf(stderr, "PASS: controlled native background input fixture completed; external driver owns assertions\n");
-        QCoreApplication::exit(0); return;
+        static bool capturing = false;
+        if (capturing) return;
+        capturing = true;
+        const QString framePath = qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT");
+        if (!framePath.startsWith(QStringLiteral("/var/tmp/dpfm/"))) { QCoreApplication::exit(855); return; }
+        // The probe owns this asynchronous grab; receiver lifetime disconnects ready,
+        // and the member releases the image on probe destruction or completion.
+        m_copyJobGrab = window->contentItem()->grabToImage();
+        if (!m_copyJobGrab) { QCoreApplication::exit(856); return; }
+        connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this, framePath] {
+            const bool saved = m_copyJobGrab->saveToFile(framePath);
+            m_copyJobGrab.clear();
+            if (!saved) { QCoreApplication::exit(857); return; }
+            std::fprintf(stderr, "PASS: controlled native background input fixture completed; external driver owns assertions\n");
+            QCoreApplication::exit(0);
+        });
+        QTimer::singleShot(2000, this, [this] {
+            if (m_copyJobGrab) { m_copyJobGrab.clear(); QCoreApplication::exit(858); }
+        });
+        return;
     }
     if (view && viewport && projection && projection->rowCount() == 3 && !model->property("busy").toBool() && window->isExposed()) {
         static bool connected = false;

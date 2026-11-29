@@ -69,8 +69,6 @@ result = dict(status='running', qtInputTrace=a.qt_input_trace, mode='pending-ope
               appSha256=sha(binary), moduleSha256=sha(module), westonSha256=sha(prefix/'bin/weston'), snapshots=[], commands=[])
 process = None
 sock = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
-sock.bind(str(client))
-sock.settimeout(2)
 
 def wait_state(predicate, seconds=5):
     deadline = time.monotonic()+seconds
@@ -95,6 +93,8 @@ def command(text):
     assert reply.startswith('OK '), reply
 
 try:
+    sock.bind(str(client))
+    sock.settimeout(2)
     with (output/'session.log').open('w') as log:
         process = subprocess.Popen([str(prefix/'bin/weston'), '--backend=headless', '--renderer=pixman', '--fake-seat',
             '--shell=kiosk-shell.so', '--width=1100', '--height=760', '--idle-time=0', '--no-config',
@@ -120,18 +120,32 @@ try:
     assert 'PASS: controlled native background input fixture completed' in text
     assert 'wl_pointer' in text and '.button(' in text, 'missing actual pointer protocol trace'
     assert 'hics-fm-qml:' not in text and 'hics-fm-app: GUI exited' not in text
+    assert (output/'frame.png').read_bytes().startswith(b'\x89PNG\r\n\x1a\n'), 'missing actual app PNG frame'
+    result['frameSha256'] = sha(output/'frame.png')
     result['status'] = 'passed'
     if a.single_click_open:
         print('PASS: actual root received native row click, background cancelled observed pending open and cleared selection')
     else:
         print('PASS: actual root received native row click and background cleared selection; single-click opening disabled')
+except BaseException as error:
+    result['status'] = 'failed'
+    result['error'] = dict(type=type(error).__name__, message=str(error))
+    try:
+        result['lastAppState'] = json.loads(state_path.read_text())
+    except (OSError, ValueError) as state_error:
+        result['lastAppStateError'] = str(state_error)
+    raise
 finally:
+    result['cleanupSignal'] = None
     if process is not None and process.poll() is None:
+        result['cleanupSignal'] = 'SIGTERM'
         os.killpg(process.pid, signal.SIGTERM)
         try:
             process.wait(timeout=5)
         except subprocess.TimeoutExpired:
+            result['cleanupSignal'] = 'SIGKILL'
             os.killpg(process.pid, signal.SIGKILL)
             process.wait(timeout=5)
+    result['process'] = dict(pid=process.pid, returncode=process.poll(), terminal=process.poll() is not None) if process is not None else dict(started=False, terminal=True)
     sock.close()
     (output/'result.json').write_text(json.dumps(result, indent=2)+'\n')
