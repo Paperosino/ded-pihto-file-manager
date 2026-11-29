@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""Narrow regression fixtures for catalog integrity; not an lrelease replacement."""
+import importlib.util
+from pathlib import Path
+import tempfile
+import unittest
+
+spec = importlib.util.spec_from_file_location("check_translations", Path(__file__).with_name("check-translations.py"))
+gate = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(gate)
+
+
+def message(source="Open", translation="Open", attrs="", comment=""):
+    return (f'<message {attrs}><source>{source}</source>{comment}'
+            f'<translation>{translation}</translation></message>')
+
+
+def forms(count, text="%n files"):
+    return "".join(f"<numerusform>{text}</numerusform>" for _ in range(count))
+
+
+class CatalogGateTests(unittest.TestCase):
+    def check(self, messages, language="en_US", other_context=""):
+        # Keep fixture files on the repository's required disk scratch location.
+        with tempfile.TemporaryDirectory(dir="/var/tmp/dpfm", prefix="catalog-test-") as directory:
+            path = Path(directory) / "fixture.ts"
+            path.write_text(f'<TS language="{language}"><context><name>Fixture</name>{messages}</context><context><name>Other</name>{other_context}</context></TS>')
+            problems = []
+            gate.check_catalog(path, "", problems)
+            return problems
+
+    def test_plural_counts_and_empty_forms(self):
+        for language, count in (("en_US", 2), ("ru_RU", 3)):
+            with self.subTest(language=language):
+                self.assertEqual([], self.check(message("%n files", forms(count), 'numerus="yes"'), language))
+                self.assertTrue(any("needs" in p for p in self.check(
+                    message("%n files", forms(3 if count == 2 else 2), 'numerus="yes"'), language)))
+                self.assertTrue(any("empty plural form" in p for p in self.check(
+                    message("%n files", forms(count - 1) + "<numerusform> </numerusform>", 'numerus="yes"'), language)))
+                self.assertTrue(any("needs" in p for p in self.check(
+                    message("%n files", "%n files", 'numerus="yes"'), language)))
+
+    def test_missing_numerus_metadata(self):
+        self.assertTrue(any("without numerus=yes" in p for p in self.check(message("%n files", forms(2)))))
+
+    def test_plural_does_not_require_visible_count(self):
+        self.assertEqual([], self.check(message("Files", forms(2, "Files"), 'numerus="yes"')))
+
+    def test_duplicate_content_and_disambiguation(self):
+        self.assertTrue(any("duplicate" in p for p in self.check(message() * 2)))
+        self.assertEqual([], self.check(message(comment="<comment>verb</comment>")
+                                       + message(comment="<comment>adjective</comment>")))
+        self.assertTrue(any("duplicate" in p for p in self.check(
+            message(comment="<extracomment>verb</extracomment>") + message())))
+        # Numerus is metadata, not another lookup key.
+        self.assertTrue(any("duplicate" in p for p in self.check(
+            message() + message(translation=forms(2, "Open"), attrs='numerus="yes"'))))
+
+    def test_context_and_global_id(self):
+        self.assertEqual([], self.check(message(), other_context=message()))
+        self.assertTrue(any("duplicate" in p for p in self.check(
+            message(attrs='id="same"'),
+            other_context=message(source="Different", attrs='id="same"'))))
+
+    def test_id_identity(self):
+        self.assertEqual([], self.check(message(attrs='id="one"') + message(attrs='id="two"')))
+        self.assertTrue(any("duplicate" in p for p in self.check(
+            message(attrs='id="one"') + message(source="Other", attrs='id="one"'))))
+        self.assertTrue(any("duplicate" in p for p in self.check(message(attrs='id="one"') + message())))
+
+    def test_placeholders_preserve_full_token_order_and_count(self):
+        self.assertEqual(["%10", "%1", "%L1", "%Ln", "%99"], gate.placeholders("%10 %1 %L1 %Ln %99"))
+        for translation in ("%1", "%10 %10", "%L10", "%2 %10"):
+            with self.subTest(translation=translation):
+                self.assertTrue(any("placeholder mismatch" in p for p in self.check(message("%10 %2", translation))))
+        self.assertEqual([], self.check(message("%L1 %10", "%L1 %10")))
+        self.assertEqual([], self.check(message("%Ln files", forms(2, "%Ln files"), 'numerus="yes"')))
+
+    def test_unfinished_and_empty_translation(self):
+        for translation in ("", " "):
+            self.assertTrue(any("unfinished" in p for p in self.check(message(translation=translation))))
+        self.assertTrue(any("unfinished" in p for p in self.check(
+            '<message><source>Open</source><translation type="unfinished">Open</translation></message>')))
+
+
+if __name__ == "__main__":
+    unittest.main()

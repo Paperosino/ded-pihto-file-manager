@@ -5,11 +5,10 @@ Rules enforced (each names the requirement it implements):
 
 * REQ-I18N-006 — no unfinished translations in `ru` for menu/dialog/error strings.
   This catalog has no "level" attribute, so every unfinished message fails.
-* REQ-I18N-041 — `%1…%9` placeholders must match the source exactly in count, order
-  and spelling.
-* REQ-I18N-008 — a Russian translation must have all non-empty plural forms the source
-  has (the `.ts` numerusform rule); this catalog uses no `%n`, so a numerusform entry
-  appearing without `%n` in the source is itself an error.
+* REQ-I18N-041 — placeholders must match the source exactly in count, order
+  and spelling (also recognize Qt %10..%99, %L1..%L99 and %Ln).
+* REQ-I18N-008 — numerus messages need non-empty forms: Russian 3, English 2.
+  Check numerus metadata and duplicate Qt message identities as catalog integrity gates.
 * REQ-I18N-038/040 — the normative glossary: `Trash` must not become «мусор», `folder`
   must not become «директория», and `eject`/`extract` must not collapse to one word
   (REQ-I18N-039).
@@ -26,7 +25,9 @@ import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-PLACEHOLDER = re.compile(r"%[1-9]|%n|%%")
+# QString::arg accepts %1..%99 and localized %L1..%L99; numerus uses %n/%Ln.
+# A percent sign is not a general escape in Qt ("% " remains ordinary text).
+PLACEHOLDER = re.compile(r"%L?(?:[1-9][0-9]?|n)")
 
 # REQ-I18N-038/040: forbidden Russian renderings per the normative glossary.
 FORBIDDEN = [
@@ -44,7 +45,7 @@ FORBIDDEN = [
 
 
 def placeholders(text: str) -> list[str]:
-    return [token for token in PLACEHOLDER.findall(text) if token != "%%"]
+    return PLACEHOLDER.findall(text)
 
 
 def check_catalog(path: Path, language: str, problems: list[str]) -> int:
@@ -55,7 +56,13 @@ def check_catalog(path: Path, language: str, problems: list[str]) -> int:
         problems.append(f"{path}: not valid XML: {error}")
         return 0
     root = tree.getroot()
+    # TS language metadata is authoritative; retain the caller's filename fallback.
+    language = root.get("language", language).replace("-", "_").split("_")[0]
     checked = 0
+    ids: set[str] = set()
+    contents: dict[tuple[str, str, str], set[str]] = {}
+    contexts = {message: context.findtext("name", "")
+                for context in root.findall("context") for message in context.findall("message")}
     for message in root.iter("message"):
         source_el = message.find("source")
         translation_el = message.find("translation")
@@ -67,6 +74,34 @@ def check_catalog(path: Path, language: str, problems: list[str]) -> int:
         # the whole element, tag markup included, is what lupdate actually wrote.
         source = "".join(source_el.itertext()) or ""
         translation = "".join(translation_el.itertext()) or ""
+
+        # Qt Translator::resolveDuplicates: numerus is not part of identity;
+        # distinct nonempty IDs may share content. <extracomment> is not disambiguation.
+        # https://code.qt.io/cgit/qt/qttools.git/tree/src/linguist/shared/translator.cpp
+        identity = (contexts.get(message, ""), source,
+                    message.findtext("comment", "") if source else "")
+        message_id = message.get("id", "")
+        previous = contents.setdefault(identity, set())
+        if ((message_id and message_id in ids)
+                or (previous and (not message_id or "" in previous))):
+            problems.append(f"{path}: duplicate message identity {identity!r}, id={message_id!r}")
+        previous.add(message_id)
+        if message_id:
+            ids.add(message_id)
+
+        numerus = translation_el.findall("numerusform")
+        plural = message.get("numerus") == "yes"
+        has_n = any(token in ("%n", "%Ln") for token in placeholders(source))
+        if (numerus or has_n) and not plural:
+            problems.append(f"{path}: plural message without numerus=yes for {source!r} (REQ-I18N-008)")
+        expected = {"en": 2, "ru": 3}.get(language)
+        if plural and expected is not None and len(numerus) != expected:
+            problems.append(
+                f"{path}: {language} needs {expected} plural forms, got {len(numerus)} "
+                f"for {source!r} (REQ-I18N-008)"
+            )
+        if numerus and any(not "".join(form.itertext()).strip() for form in numerus):
+            problems.append(f"{path}: empty plural form for {source!r} (REQ-I18N-008)")
 
         if translation_el.get("type") == "unfinished" or not translation.strip():
             problems.append(f"{path}: unfinished translation for {source!r} (REQ-I18N-006)")
@@ -81,19 +116,6 @@ def check_catalog(path: Path, language: str, problems: list[str]) -> int:
                     f"{path}: placeholder mismatch for {source!r} → {form!r} "
                     f"({placeholders(source)} vs {placeholders(form)}, REQ-I18N-041)"
                 )
-
-        numerus = translation_el.findall("numerusform")
-        if numerus and "%n" not in source:
-            problems.append(
-                f"{path}: numerusform without %n in {source!r} (REQ-I18N-008)"
-            )
-        if numerus and any(not (form.text or "").strip() for form in numerus):
-            problems.append(f"{path}: empty plural form for {source!r} (REQ-I18N-008)")
-        if "%n" in source and language == "ru" and len(numerus) != 3:
-            problems.append(
-                f"{path}: Russian needs 3 plural forms, got {len(numerus)} for {source!r} "
-                f"(REQ-I18N-008)"
-            )
 
         if language == "ru":
             for pattern, hint in FORBIDDEN:
