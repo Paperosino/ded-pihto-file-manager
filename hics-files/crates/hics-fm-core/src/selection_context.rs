@@ -175,6 +175,33 @@ impl<I: Clone + Eq> SelectionContext<I> {
         }
         self.changed(before);
     }
+    /// Follow a confirmed unique physical rename without changing its receipt.
+    pub fn rename_receipt(&mut self, from: &str, to: &str, identity: &I) {
+        fn migrate<I: Clone + Eq>(scope: &mut Scope<I>, from: &str, to: &str, identity: &I) {
+            if scope.items.get(from) == Some(identity) && !scope.items.contains_key(to) {
+                if let Some(receipt) = scope.items.remove(from) {
+                    scope.items.insert(to.to_string(), receipt);
+                }
+                if let Some(revision) = scope.admitted.remove(from) {
+                    scope.admitted.insert(to.to_string(), revision);
+                }
+            }
+            if scope.anchor.as_deref() == Some(from) {
+                scope.anchor = Some(to.to_string());
+            }
+            if scope.lead.as_deref() == Some(from) {
+                scope.lead = Some(to.to_string());
+            }
+        }
+        let before = self.current.clone();
+        migrate(&mut self.current, from, to, identity);
+        if let Some((epoch, state, _)) = &mut self.preview {
+            if *epoch == self.epoch {
+                migrate(state, from, to, identity);
+            }
+        }
+        self.changed(before);
+    }
     pub fn begin_preview(&mut self, additive: bool) -> bool {
         if self.preview.is_some() {
             return false;
@@ -341,5 +368,19 @@ mod tests {
         context.finish_observation(&observation, &[], true);
         context.finish_preview(false);
         assert!(context.is_empty(), "Escape cannot resurrect a confirmed deletion");
+    }
+    #[test]
+    fn confirmed_rename_keeps_receipt_and_preview_without_adopting_replacement() {
+        let mut context = SelectionContext::default();
+        context.select_all(&[item("file:///a/old", 7)]);
+        context.begin_preview(false);
+        context.rename_receipt("file:///a/old", "file:///a/new", &7);
+        assert!(context.contains("file:///a/new", &7));
+        assert_eq!(context.lead(), Some("file:///a/new"));
+        context.finish_preview(false);
+        assert!(context.contains("file:///a/new", &7));
+        context.rename_receipt("file:///a/new", "file:///a/replacement", &8);
+        assert!(context.contains("file:///a/new", &7));
+        assert!(!context.contains("file:///a/replacement", &8));
     }
 }

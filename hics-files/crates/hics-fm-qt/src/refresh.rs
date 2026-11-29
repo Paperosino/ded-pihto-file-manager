@@ -280,6 +280,22 @@ impl qobject::FolderModel {
                             ));
                             return;
                         }
+                        // The worker's reconciler preserves an EntryId across a rename only
+                        // for a unique strong physical identity. Carry its frozen URI receipt,
+                        // never adopt a replacement merely because its name/row matches.
+                        if let Some(parent) = model.rust().uri.as_ref() {
+                            let old: BTreeMap<_, _> = model.rust().entries.iter().map(|entry| (entry.id, entry)).collect();
+                            let mut selection = model.rust().selection_context.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+                            for entry in entries.iter() {
+                                let Some(previous) = old.get(&entry.id) else { continue };
+                                if previous.name == entry.name { continue; }
+                                if let Some(identity) = strong_identity(previous).filter(|identity| Some(*identity) == strong_identity(entry)) {
+                                    if let (Ok(from), Ok(to)) = (child_uri(parent, &previous.name), child_uri(parent, &entry.name)) {
+                                        selection.rename_receipt(from.as_str(), to.as_str(), &identity);
+                                    }
+                                }
+                            }
+                        }
                         model.as_mut().rust_mut().entries = entries;
                         model.as_mut().refresh_total_count();
                         model.as_mut().rust_mut().visible = visible;
