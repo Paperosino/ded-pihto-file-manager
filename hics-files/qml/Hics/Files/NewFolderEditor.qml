@@ -14,6 +14,7 @@ Rectangle {
         nameRow.x; nameRow.y; contents.x; contents.y
         return nameField.mapToItem(editor, nameField.width / 2, nameField.height / 2)
     }
+    readonly property real fieldTop: fieldCenter.y - nameField.height / 2
     property bool renameMode: false
     readonly property real preferredRenameWidth: Math.min(Theme.spaceL * 24,
         Math.max(Theme.spaceL * 10, nameMeasure.advanceWidth + Theme.spaceL * 2))
