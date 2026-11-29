@@ -123,6 +123,34 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         QMetaObject::invokeMethod(owner, "rowUri", Q_RETURN_ARG(QString, uri), Q_ARG(int, projection->property("currentIndex").toInt()));
         return uri;
     };
+    auto diagnoseGallery = [&](const char* phase, QQuickItem* item) {
+        if (mode != "gallery") return;
+        auto* gallery = view->findChild<QQuickItem*>("galleryView");
+        auto* scroll = view->findChild<QQuickItem*>("galleryScroll");
+        auto* flick = scroll ? qobject_cast<QQuickItem*>(object(scroll->property("contentItem"))) : nullptr;
+        const auto point = visibleRect(item).center();
+        auto* hit = window->contentItem();
+        while (auto* child = hit->childAt(hit->mapFromScene(point).x(), hit->mapFromScene(point).y())) hit = child;
+        QString hitChain;
+        for (auto* node = hit; node; node = node->parentItem())
+            hitChain += QStringLiteral("%1(%2) <- ").arg(node->objectName(), QString::fromLatin1(node->metaObject()->className()));
+        qWarning() << "rename-workflow Gallery diagnostic" << phase
+            << "expectedSource" << source << "selection" << QJsonDocument(selection()).toJson(QJsonDocument::Compact)
+            << "currentUri" << currentUri() << "owner" << owner << "savedOwner" << p.owner.data()
+            << "galleryOwner" << (gallery ? object(gallery->property("directoryModel")) : nullptr)
+            << "publishing" << (gallery ? gallery->property("publishing") : QVariant())
+            << "galleryIndex" << (gallery ? gallery->property("currentIndex") : QVariant())
+            << "interactionEnabled" << (gallery ? gallery->property("interactionEnabled") : QVariant())
+            << "item" << item << "itemUri" << (item ? item->property("renameAnchorUri") : QVariant())
+            << "itemIndex" << (item ? item->property("index") : QVariant())
+            << "itemSelected" << (item ? item->property("isSelected") : QVariant())
+            << "itemFrame" << frameRect(item) << "itemVisible" << visibleRect(item) << "clickPoint" << point
+            << "viewportFrame" << frameRect(viewport) << "viewportVisible" << visibleRect(viewport)
+            << "ribbonMoving" << viewport->property("moving") << "ribbonX" << viewport->property("contentX")
+            << "outerMoving" << (flick ? flick->property("moving") : QVariant())
+            << "outerY" << (flick ? flick->property("contentY") : QVariant())
+            << "focus" << window->activeFocusItem() << "hitChain" << hitChain;
+    };
     auto capture = [&](const QString& suffix, int nextStage) {
         p.stage = 90;
         m_copyJobGrab = window->contentItem()->grabToImage();
@@ -209,14 +237,19 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
             }
         }
         if (scenario == "tree-parent-next" && p.neighbor != source + "/a-child.txt") { fail("expanded parent next must freeze its actual visible child"); return; }
+        diagnoseGallery("before source click", item);
         if (!click(item)) { fail("source pointer click unavailable"); return; }
+        diagnoseGallery("after source click", item);
         p.stage = 3; return;
     }
     if (p.stage == 3) {
         if (!ready()) return;
         p.receipt = selection(); p.owner = owner;
         if (p.receipt.size() != 1 || p.receipt[0].toObject().value("uri").toString() != source
-            || !p.receipt[0].toObject().value("identity").isObject() || currentUri() != source) { fail("source selection/current receipt mismatch"); return; }
+            || !p.receipt[0].toObject().value("identity").isObject() || currentUri() != source) {
+            diagnoseGallery("stage3 mismatch", rowFor(source));
+            fail("source selection/current receipt mismatch"); return;
+        }
         key(Qt::Key_F2); p.stage = 4; return;
     }
     if (p.stage == 4) {
