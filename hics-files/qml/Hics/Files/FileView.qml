@@ -288,7 +288,8 @@ FocusScope {
         if (!next || next.phase !== "awaitingCommit" || next.sourceUri !== sourceUri
                 || next.owner !== entryEditOwner || next.owner !== activeDirectoryModel
                 || next.generation !== entryEditGeneration || next.location !== next.owner.location
-                || next.mode !== mode || next.tree !== treeActive || !newFolderEditing || !renamingEntry) return
+                || next.mode !== mode || next.tree !== treeActive
+                || (!next.cancelled && (!newFolderEditing || !renamingEntry))) return
         // Only the authoritative committed mapping can change frozen receipt URIs.
         // The identity remains the one admitted before the rename.
         next.sourceSnapshot = remappedRenameReceipt(next.sourceSnapshot, sourceUri, targetUri)
@@ -318,7 +319,7 @@ FocusScope {
     function continueRename() {
         const next = renameAdvance
         if (!next || !next.finished || next.phase !== "awaitingProjection") return
-        if (!newFolderEditing || entryEditOwner !== next.owner || activeDirectoryModel !== next.owner
+        if ((!newFolderEditing && !next.cancelled) || entryEditOwner !== next.owner || activeDirectoryModel !== next.owner
                 || next.location !== next.owner.location || next.mode !== mode || next.tree !== treeActive
                 || next.generation !== entryEditGeneration) {
             renameAdvance = null
@@ -332,7 +333,7 @@ FocusScope {
         let focusOwner = root.Window.window ? root.Window.window.activeFocusItem : null
         while (focusOwner && focusOwner !== creationEditor) focusOwner = focusOwner.parent
         const editorOwnsFocus = focusOwner === creationEditor
-        if (!next.snapshot.length || !editorOwnsFocus || externalModalOpen || contextMenuVisible || !visible || !enabled) {
+        if (next.cancelled || !next.snapshot.length || !editorOwnsFocus || externalModalOpen || contextMenuVisible || !visible || !enabled) {
             // A click in another field cancels next-rename, but not the committed
             // entry's cursor. Do not select, move focus, or infer a new identity.
             if (visible && enabled && !externalModalOpen && !contextMenuVisible
@@ -402,6 +403,7 @@ FocusScope {
         closeContextMenus()
         // Closing a popup can synchronously change the active pane/model.
         if (owner !== activeDirectoryModel || tree !== treeActive || externalModalOpen) return
+        renameAdvance = null
         entryEditOwner = owner
         renameTargetUri = selected[0].uri
         entryEditSourceSnapshot = sources
@@ -418,6 +420,7 @@ FocusScope {
         owner.clearCreationError()
         closeContextMenus()
         if (owner !== activeDirectoryModel || externalModalOpen) return
+        renameAdvance = null
         entryEditOwner = owner
         renamingEntry = false
         newFolderEditing = true
@@ -425,12 +428,18 @@ FocusScope {
         scheduleEntryFocus(owner, false)
     }
     function cancelNewFolder() {
-        renameAdvance = null
         if (entryEditOwner && entryEditOwner.creatingDirectory) return
+        const next = renameAdvance
+        if (next) next.cancelled = true
         newFolderEditing = false
         renamingEntry = false
         if (entryEditOwner) entryEditOwner.clearCreationError()
-        entryEditOwner = null
+        if (next) {
+            // Escape cancels the next editor, not an already committed mutation.
+            // Keep its original receipt and result listener through publication.
+            next.generation = entryEditGeneration
+            renameContinuation.restart()
+        } else entryEditOwner = null
         root.focusContent()
     }
     NewFolderEditor {
