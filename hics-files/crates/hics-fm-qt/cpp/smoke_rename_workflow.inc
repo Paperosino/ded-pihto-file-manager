@@ -11,6 +11,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         QElapsedTimer deadline;
         QPointer<QObject> owner;
         QPointer<QQuickItem> field;
+        QSharedPointer<QQuickItemGrabResult> failureGrab;
         QJsonArray before, receipt;
         QJsonObject neighborReceipt;
         QJsonObject preArmSnapshot;
@@ -31,7 +32,18 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
     QScopedValueRollback<bool> dispatchGuard(p.dispatching, true);
     auto fail = [&](const char* reason) {
         qWarning() << "rename-workflow stage" << p.stage << reason << "focus" << window->activeFocusItem();
-        p.stage = -1; QCoreApplication::exit(907);
+        const auto path = qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT") + QStringLiteral(".failure-stage%1.png").arg(p.stage);
+        p.stage = -1;
+        p.failureGrab = window->contentItem()->grabToImage();
+        if (!p.failureGrab) { QCoreApplication::exit(907); return; }
+        connect(p.failureGrab.data(), &QQuickItemGrabResult::ready, this, [path] {
+            qWarning() << "rename-workflow failure frame" << path << "saved" << p.failureGrab->saveToFile(path);
+            p.failureGrab.clear(); QCoreApplication::exit(907);
+        });
+        // This only bounds diagnostic capture after a failure; no input/readiness wait changes.
+        QTimer::singleShot(1000, this, [] {
+            if (p.failureGrab) { qWarning() << "rename-workflow failure frame unavailable before capture deadline"; QCoreApplication::exit(907); }
+        });
     };
     if (p.deadline.elapsed() > 30000) { fail("deadline"); return; }
     auto object = [](QVariant value) -> QObject* {
@@ -163,6 +175,28 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         QString hitChain;
         for (auto* node = hit; node; node = node->parentItem())
             hitChain += QStringLiteral("%1(%2) <- ").arg(node->objectName(), QString::fromLatin1(node->metaObject()->className()));
+        auto describe = [&](const char* relation, QQuickItem* node, int depth) {
+            auto* accessible = QAccessible::queryAccessibleInterface(node);
+            qWarning() << "rename-workflow Gallery point candidate" << phase << relation << "depth" << depth
+                << "object" << node << "objectName" << node->objectName() << "class" << node->metaObject()->className()
+                << "frame" << frameRect(node) << "clippedFrame" << visibleRect(node)
+                << "visible" << node->isVisible() << "enabled" << node->isEnabled() << "z" << node->z() << "opacity" << node->opacity()
+                << "clip" << node->clip() << "text" << node->property("text") << "symbol" << node->property("symbol")
+                << "accessibleName" << (accessible ? accessible->text(QAccessible::Name) : QString())
+                << "accessibleRole" << (accessible ? int(accessible->role()) : -1);
+        };
+        int depth = 0;
+        for (auto* node = hit; node; node = node->parentItem()) describe("hit ancestry", node, depth++);
+        depth = 0;
+        for (auto* node = window->activeFocusItem(); node; node = node->parentItem()) describe("focus ancestry", node, depth++);
+        int visited = 0, reported = 0;
+        std::function<void(QQuickItem*, int)> visit = [&](QQuickItem* node, int level) {
+            if (!node || ++visited > 4000 || level > 30) return;
+            if (node->isVisible() && visibleRect(node).contains(point) && reported++ < 128) describe("over click point", node, level);
+            for (auto* child : node->childItems()) visit(child, level+1);
+        };
+        visit(window->contentItem(), 0);
+        if (visited > 4000 || reported > 128) qWarning() << "rename-workflow Gallery diagnostic candidate bounds" << visited << reported;
         qWarning() << "rename-workflow Gallery diagnostic" << phase
             << "expectedSource" << source << "selection" << QJsonDocument(selection()).toJson(QJsonDocument::Compact)
             << "currentUri" << currentUri() << "owner" << owner << "savedOwner" << p.owner.data()
