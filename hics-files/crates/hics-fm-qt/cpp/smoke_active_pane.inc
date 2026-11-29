@@ -1,7 +1,7 @@
 // Routed-window acceptance for REQ-VIEW-061/062 and spec 14 active-pane commands.
 // Include before the generic readiness returns: the second model owns its readiness.
 if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE") == 1) {
-    static int stage = 0, barrierStage = -1, copyTabs = 0;
+    static int stage = 0, barrierStage = -1, copyTabs = 0, reportedStage = -1;
     static bool dispatching = false, observingFrames = false;
     static QElapsedTimer deadline;
     static quint64 frames = 0, barrier = 0;
@@ -29,7 +29,11 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE") == 1) {
         stage = -1; QCoreApplication::exit(895);
     };
     if (stage < 0) return;
-    if (deadline.elapsed() > 45000) { fail("deadline (including secondary readiness)"); return; }
+    if (deadline.elapsed() > 35000) { fail("deadline (including secondary readiness)"); return; }
+    if (reportedStage != stage) {
+        reportedStage = stage;
+        std::fprintf(stderr, "active-pane entered stage=%d\n", stage);
+    }
     auto object = [](QObject* owner, const char* name) -> QObject* {
         return owner ? owner->findChild<QObject*>(QString::fromLatin1(name)) : nullptr;
     };
@@ -171,6 +175,9 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE") == 1) {
         stage = 92;
         if (!QMetaObject::invokeMethod(secondary, "setMode", Q_ARG(QVariant, QVariant(QStringLiteral("list"))))) {
             fail("controlled mode transfer invocation failed"); return;
+        }
+        if (secondary->property("mode").toString() != "list") {
+            fail("mode transfer refused after committing draft"); return;
         }
         return;
     }
