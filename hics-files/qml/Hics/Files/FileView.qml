@@ -91,7 +91,7 @@ FocusScope {
     }
     Connections {
         target: root.directoryModel
-        function onSelectionRevisionChanged() {
+        function onSelectionLeadUriChanged() {
             if (root.representationCursorUri.length && root.directoryModel.selectionLeadUri !== root.representationLeadAtStage)
                 root.cancelRepresentationCursor()
         }
