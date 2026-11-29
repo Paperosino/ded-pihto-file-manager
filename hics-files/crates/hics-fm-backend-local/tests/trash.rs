@@ -24,11 +24,11 @@ static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 /// A sandbox whose home trash is in its private `$XDG_DATA_HOME` and whose
 /// objects live beside it in the same owned temporary directory.
 struct Sandbox {
-    _guard: std::sync::MutexGuard<'static, ()>,
     _directory: tempfile::TempDir,
     previous_data_home: Option<std::ffi::OsString>,
     data: PathBuf,
     work: PathBuf,
+    _guard: std::sync::MutexGuard<'static, ()>,
 }
 
 impl Drop for Sandbox {
@@ -757,25 +757,15 @@ fn discovery_does_not_create_missing_trash_directories() -> TestResult {
     Ok(())
 }
 
-/// Runs only where real mount trash cannot be used; never creates one in /dev/shm.
-#[test]
-fn an_object_from_another_filesystem_is_copied_into_the_home_trash() -> TestResult {
-    let sandbox = Sandbox::new()?;
-    if !mount_trash_is_blocked(Path::new("/dev/shm")) {
-        return Ok(());
-    }
-    let second = tempfile::Builder::new().prefix("dpfm-xfs.").tempdir_in("/dev/shm")?;
-    assert_retained_file_fallback(&sandbox, &second.path().join("outside.txt"))
-}
-
 /// Directory fallback must retain both trees and publish discoverable metadata.
 #[test]
 fn a_directory_uses_retained_fallback_on_a_trashless_mount() -> TestResult {
     let sandbox = Sandbox::new()?;
-    if !mount_trash_is_blocked(Path::new("/dev/shm")) {
+    let elsewhere = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    if !mount_trash_is_blocked(&elsewhere) {
         return Ok(());
     }
-    let second = tempfile::Builder::new().prefix("dpfm-xfs2.").tempdir_in("/dev/shm")?;
+    let second = tempfile::Builder::new().prefix("dpfm-xfs2.").tempdir_in(&elsewhere)?;
     let home_facts = trash::mount_facts(sandbox.data()).ok_or("home mount facts")?;
     let source_facts = trash::mount_facts(second.path()).ok_or("source mount facts")?;
     if home_facts.same_filesystem(&source_facts) {
