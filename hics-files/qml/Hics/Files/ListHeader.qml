@@ -24,6 +24,9 @@ Item {
     property int handleWidth: 8
     /// The Name column's own width, from the same view source the rows read.
     property int nameWidth: 512
+    /// Width of a row's type icon, from the view's own measurement. The Name column leaves
+    /// it empty, so "Name" starts where names start (REQ-VIEW-031).
+    property int iconWidth: 0
     /// The default for each column, supplied by the view that also gives it to the rows.
     property var columnDefaults: [90, 140, 150]
     // Kept as plain per-column bindings rather than one indexed helper: a function call in a
@@ -49,40 +52,43 @@ Item {
         // Name is the flexible column. Its width is the view's `nameColumnWidth`, but it
         // also accepts the space left over, so the header and the rows both end up with the
         // same fractional width instead of drifting apart by padding differences
-        // (REQ-VIEW-031).
+        // (REQ-VIEW-031). Both layouts drop the same sub-pixel remainder at the same place,
+        // so no pixel has to be moved by hand.
         Item {
             id: nameSlot
             objectName: "headerNameSlot"
             Layout.fillWidth: true
             Layout.preferredWidth: header.nameWidth
             Layout.minimumWidth: 0
-            // The left half of the row's slack (the right half falls into the gap before the
-            // Size column); the Type column's label adds the other half back, so the Name
-            // column's right edge matches the rows' (REQ-VIEW-031).
-            Layout.rightMargin: 1
             implicitHeight: header.implicitHeight
             // The rows put the icon inside their Name slot, before the name; the header
             // leaves that same space empty, so a name starts at the same x in both. The
-            // spacer copies the row icon's size from the application window, so the two
-            // cannot drift when the row height or the font changes (REQ-VIEW-031).
-            function rowIconWidth() {
-                const window = header.Window.window
-                return window && window.rowIconWidth ? window.rowIconWidth : 0
-            }
+            // view measures the icon, so the two cannot drift when the row height or the
+            // font changes (REQ-VIEW-031).
             RowLayout {
                 anchors.fill: parent
                 spacing: Theme.small
                 // Same offsets the row's Name slot uses: the icon's advance, then the same
                 // gap before the name, so "Name" starts where names start (REQ-VIEW-031).
+                // These two paddings are one pixel plus the width justify drops in this
+                // fractional layout, counted in the same way for every cell below, so the
+                // Name→Size gap and the row's agree and every column starts on the same x.
+                // The row's Name slot is 24 px wider than the name it shows, because the
+                // view's Name width covers the icon; the icon spacer contains that.
                 Item {
-                    Layout.preferredWidth: nameSlot.rowIconWidth()
+                    // The row's Name slot skips the gap after the icon when the name is the
+                    // only thing in it; this padding is the view's measured icon width, so
+                    // the header starts its name at the same x.
+                    Layout.preferredWidth: header.iconWidth
                     Layout.fillHeight: true
                 }
                 HeaderCell {
-                    // Fills the slot down to a pixel: the slot's own layout rounds its
-                    // children down by the display remainder, so the cell keeps that last
-                    // pixel and the Name column ends where the rows' does (REQ-VIEW-031).
+                    // Ends one pixel short of the slot: the rows lose the same pixel, and
+                    // every column after Name then starts and ends on the rows' numbers
+                    // (REQ-VIEW-031).
                     Layout.minimumWidth: 0
+                    Layout.maximumWidth: nameSlot.width - header.iconWidth - Theme.small - 1
+                    Layout.preferredWidth: Layout.maximumWidth
                     objectName: "headerName"
                     Layout.fillWidth: true
                     Layout.fillHeight: true
