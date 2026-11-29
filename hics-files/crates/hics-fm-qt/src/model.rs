@@ -1184,22 +1184,31 @@ impl qobject::FolderModel {
         let Some(parent) = self.rust().uri.clone() else {
             return;
         };
-        let mut paths = Vec::new();
-        // Collect the ids first: building paths may need to report an error through `self`.
+        let mut sources = Vec::new();
+        // Admit the whole selection before starting work; never skip an invalid source.
         let selected = self.visible_selected_ids();
         for id in selected {
-            let Some(row) = self.rust().row_by_id.get(&id).copied() else { continue };
-            let Some(entry) = self.entry_at_row(row) else { continue };
-            let Ok(uri) = child_uri(&parent, &entry.name) else { continue };
-            let Some(path) = local_path_of(&uri) else {
-                self.as_mut().set_trash_error(QString::from(
-                    "Выбранный объект не является локальным файлом; корзина доступна только для локальных путей.",
-                ));
-                return;
-            };
-            paths.push(path);
+            let source = self
+                .rust()
+                .row_by_id
+                .get(&id)
+                .copied()
+                .and_then(|row| self.entry_at_row(row))
+                .ok_or_else(|| message(codes::SOURCE_CHANGED, &[]))
+                .and_then(|entry| {
+                    let uri = child_uri(&parent, &entry.name)
+                        .map_err(|_| message(codes::SOURCE_CHANGED, &[]))?;
+                    checked_trash_source(uri, entry.local_identity)
+                });
+            match source {
+                Ok(source) => sources.push(source),
+                Err(error) => {
+                    self.as_mut().set_trash_error(error);
+                    return;
+                },
+            }
         }
-        if paths.is_empty() {
+        if sources.is_empty() {
             self.as_mut().set_trash_error(message(codes::NOTHING_TO_TRASH, &[]));
             return;
         }
@@ -1215,7 +1224,7 @@ impl qobject::FolderModel {
         self.as_mut().rust_mut().trash_serial = serial;
         self.as_mut().rust_mut().trash_cancellation = cancellation.clone();
         self.as_mut().set_trashing(true);
-        self.as_mut().set_trash_total(i32::try_from(paths.len()).unwrap_or(i32::MAX));
+        self.as_mut().set_trash_total(i32::try_from(sources.len()).unwrap_or(i32::MAX));
         self.as_mut().set_trash_done(0);
         self.as_mut().set_trash_error(QString::default());
         let generation = self.rust().generation;
@@ -1223,14 +1232,14 @@ impl qobject::FolderModel {
         runtime.spawn(async move {
             let mut done = 0i32;
             let mut failures: Vec<String> = Vec::new();
-            for path in paths {
+            for (_uri, path, expected) in sources {
                 if cancellation.is_cancelled() {
                     failures.push(String::from("Операция отменена"));
                     break;
                 }
                 let attempt = path.clone();
                 let outcome = tokio::task::spawn_blocking(move || {
-                    hics_fm_backend_local::trash::trash(&attempt)
+                    hics_fm_backend_local::trash::trash_checked(&attempt, expected)
                 })
                 .await;
                 match outcome {
@@ -3479,6 +3488,16 @@ fn local_path_of(uri: &Uri) -> Option<std::path::PathBuf> {
     Some(std::path::PathBuf::from(std::ffi::OsString::from_vec(bytes.to_vec())))
 }
 
+/// Freeze the listed identity together with its exact URI/path, without filesystem access.
+fn checked_trash_source(
+    uri: Uri,
+    expected: Option<hics_fm_vfs::LocalIdentity>,
+) -> Result<(Uri, std::path::PathBuf, hics_fm_vfs::LocalIdentity), QString> {
+    let expected = expected.ok_or_else(|| message(codes::MISSING_SOURCE_IDENTITY, &[]))?;
+    let path = local_path_of(&uri).ok_or_else(|| message(codes::SOURCE_CHANGED, &[]))?;
+    Ok((uri, path, expected))
+}
+
 /// Decode without looking at the current view or silently accepting URI-only sources.
 fn destructive_sources(text: &str) -> Result<Vec<crate::copy_sources::Source>, String> {
     let sources = crate::copy_sources::decode(text)?;
@@ -3509,6 +3528,27 @@ fn source_names_snapshot(text: &str) -> Result<String, String> {
 #[cfg(test)]
 mod destructive_sources_tests {
     use super::*;
+
+    #[test]
+    fn trash_admission_requires_listed_identity_and_preserves_raw_path() -> Result<(), String> {
+        use std::os::unix::ffi::OsStrExt;
+        let uri =
+            Uri::from_absolute_bytes(b"/listed/raw-\xff").map_err(|error| error.to_string())?;
+        assert!(checked_trash_source(uri.clone(), None).is_err());
+        let expected = hics_fm_vfs::LocalIdentity {
+            device_major: 8,
+            device_minor: 2,
+            inode: 42,
+            mount_id: Some(7),
+            birth: None,
+        };
+        let (captured_uri, path, captured_identity) =
+            checked_trash_source(uri.clone(), Some(expected)).map_err(|error| error.to_string())?;
+        assert_eq!(captured_uri, uri);
+        assert_eq!(path.as_os_str().as_bytes(), b"/listed/raw-\xff");
+        assert_eq!(captured_identity, expected);
+        Ok(())
+    }
 
     #[test]
     fn frozen_sources_require_identity_and_preserve_raw_mixed_parents() -> Result<(), String> {
