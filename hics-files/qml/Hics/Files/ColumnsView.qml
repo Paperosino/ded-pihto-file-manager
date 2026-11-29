@@ -9,6 +9,7 @@ import Hics.Files 1.0
 FocusScope {
     id: columns
     objectName: "columnsView"
+    property string initialCursorUri: ""
     property string initialLocation: ""
     // Pure URI normalization is delegated to the core-backed model invokable. JavaScript
     // decodeURIComponent would corrupt raw Linux bytes, and encodeURIComponent has a
@@ -25,13 +26,6 @@ FocusScope {
     property int activeColumn: 0
     property int currentIndex: -1
     property string error: ""
-    property bool diagnosticBranchChanges: false
-    property int diagnosticWrites: 0
-    function traceColumnWrite(label, index, details) {
-        if (!diagnosticBranchChanges || index !== 3 || diagnosticWrites >= 48) return
-        ++diagnosticWrites
-        console.info("columns writer", label, "index", index, JSON.stringify(details).slice(0, 1800))
-    }
     property var cache: []
     property int cacheRevision: 0
     property int useCounter: 0
@@ -148,7 +142,7 @@ FocusScope {
         const index = chainIndex(uri)
         if (index >= 0) return chain.get(index)
         const entry = cached(uri)
-        return entry || ({cursorIdentity: "", anchorIdentity: "", offset: 0, widthPx: defaultColumnWidth, selectionSources: "[]"})
+        return entry || ({cursorIdentity: "", anchorIdentity: "", offset: 0, widthPx: defaultColumnWidth})
     }
     function visibleColumn(index) {
         let left = 0
@@ -181,82 +175,6 @@ FocusScope {
             entry.offset = offset
         }
     }
-    function captureSelection(index, reason) {
-        if (index < 0 || index >= chain.count) return true
-        const slot = chain.get(index)
-        const model = slot.folderModel
-        const entry = cached(slot.uri)
-        if (!model || model.busy || model.refreshing || model.sorting || !entry || entry.folderModel !== model
-                || entry.selectionRestorePending || entry.restoringSelection) return true
-        const snapshot = model.selectedSourcesJson()
-        if (snapshot.length === 0 && model.selectedCount > 0) {
-            error = qsTr("The folder's selection cannot be cached. Clear or reduce it before opening another folder.")
-            return false
-        }
-        const sources = snapshot.length ? snapshot : "[]"
-        traceColumnWrite("capture", index, {reason: reason, sources: sources, count: model.selectedCount,
-            chainBefore: slot.selectionSources, cacheBefore: entry.selectionSources})
-        if (diagnosticBranchChanges && sources === "[]" && entry.selectionSources !== "[]")
-            console.info("columns selection clear capture", index, "reason", reason || "unspecified",
-                "selectedCount", model.selectedCount, "previous", entry.selectionSources.slice(0, 700))
-        chain.setProperty(index, "selectionSources", sources)
-        if (entry) entry.selectionSources = sources
-        return true
-    }
-    function restorePendingSelection(index) {
-        if (index < 0 || index >= chain.count) return false
-        const slot = chain.get(index)
-        const entry = cached(slot.uri)
-        if (!entry || !slot.folderModel) return false
-        if (!entry.selectionRestorePending) return true
-        if (entry.restoringSelection) return false
-        traceColumnWrite("restore-before", index, {requested: entry.selectionSources,
-            chainSaved: slot.selectionSources, selectedCount: slot.folderModel.selectedCount,
-            modelCount: slot.folderModel.count, busy: slot.folderModel.busy,
-            refreshing: slot.folderModel.refreshing, sorting: slot.folderModel.sorting,
-            location: slot.folderModel.location, canonicalLocation: locationKey(slot.folderModel.location),
-            error: slot.folderModel.error, cacheModelMatches: entry.folderModel === slot.folderModel,
-            row0Uri: slot.folderModel.rowUri(0), row0Source: slot.folderModel.rowSourceSnapshot(0),
-            lookup: slot.folderModel.rowForSourceSnapshot(entry.selectionSources)})
-        entry.restoringSelection = true
-        const restored = slot.folderModel.restoreSelectionSources(entry.selectionSources)
-        entry.restoringSelection = false
-        // -1 means the model is not settled; keep the snapshot until a completion signal.
-        if (restored < 0) return false
-        entry.selectionRestorePending = false
-        const actual = slot.folderModel.selectedSourcesJson()
-        traceColumnWrite("restore-after", index, {restored: restored, actual: actual,
-            requested: entry.selectionSources, count: slot.folderModel.selectedCount})
-        entry.selectionSources = actual.length ? actual : "[]"
-        chain.setProperty(index, "selectionSources", entry.selectionSources)
-        return true
-    }
-    // Projection handoff targets the actual active listing, never the base model.
-    // Keep the cursor in the same cached identity state used by pooled cards.
-    function importSelectionSources(location, snapshot) {
-        const model = activeDirectoryModel
-        if (!model || locationKey(activeLocation) !== location || locationKey(model.location) !== location)
-            return -1
-        const entry = cached(activeLocation)
-        if (!entry || entry.folderModel !== model) return -1
-        entry.restoringSelection = true
-        let restored
-        try { restored = model.restoreSelectionSources(snapshot) }
-        finally { entry.restoringSelection = false }
-        if (restored < 0) return restored
-        entry.selectionRestorePending = false
-        captureSelection(activeColumn, "projectionHandoff")
-        const sources = JSON.parse(model.selectedSourcesJson() || "[]")
-        let row = -1
-        if (sources.length)
-            for (let i = 0; i < model.count; ++i)
-                if (model.rowUri(i) === sources[0].uri) { row = i; break }
-        copyState(activeColumn, row >= 0 ? model.rowSourceSnapshot(row) : "", "", 0)
-        const card = viewport.itemAtIndex(activeColumn)
-        if (card) card.setCursor(row)
-        currentIndex = row
-        return restored
-    }
     function makeRoom() {
         if (cache.length < cacheLimit) return true
         let victim = null
@@ -274,11 +192,6 @@ FocusScope {
         const index = chainIndex(victim.uri)
         if (index >= 0) {
             savePosition(index)
-            traceColumnWrite("evict-before", index, {chainSaved: chain.get(index).selectionSources,
-                cacheSaved: victim.selectionSources, count: victim.folderModel.selectedCount})
-            if (!captureSelection(index, "eviction")) return false
-            traceColumnWrite("evict-after", index, {chainSaved: chain.get(index).selectionSources,
-                cacheSaved: victim.selectionSources, count: victim.folderModel.selectedCount})
             // Cursor and scroll anchors are exact URI + local identity snapshots;
             // unlike listing-local EntryIds they remain safe across model eviction.
             chain.setProperty(index, "folderModel", null)
@@ -302,22 +215,16 @@ FocusScope {
             return null
         }
         directory.setWatchActivity(watchActivity)
-        if (!directory.openDirectory(uri)) {
+        if (!directory.attachSelectionContext(pathResolver) || !directory.loadProjection(uri)) {
             error = directory.error || qsTr("Choose an absolute local folder.")
             directory.destroy()
             return null
         }
         const previous = stateFor(uri)
-        traceColumnWrite("acquire-previous", chainIndex(uri), {uri: uri, sources: previous.selectionSources,
-            cursor: previous.cursorIdentity})
         entry = {uri: uri, folderModel: directory, used: ++useCounter,
             cursorIdentity: previous.cursorIdentity, anchorIdentity: previous.anchorIdentity,
-            offset: previous.offset, widthPx: previous.widthPx,
-            selectionSources: previous.selectionSources || "[]",
-            selectionRestorePending: !!previous.selectionSources && previous.selectionSources !== "[]", restoringSelection: false}
+            offset: previous.offset, widthPx: previous.widthPx}
         cache = cache.concat([entry])
-        traceColumnWrite("acquire-created", chainIndex(uri), {sources: entry.selectionSources,
-            pending: entry.selectionRestorePending, chainSaved: stateFor(uri).selectionSources})
         ++cacheRevision
         return directory
     }
@@ -329,7 +236,7 @@ FocusScope {
         if (model) chain.setProperty(index, "folderModel", model)
         return model
     }
-    function navigate(location) {
+    function navigate(location, representationOnly) {
         if (chain.count > 0) interacted()
         const uri = locationKey(location)
         if (!uri) { error = qsTr("Choose an absolute local folder."); return false }
@@ -337,11 +244,11 @@ FocusScope {
         for (let i = 0; i < chain.count; ++i) savePosition(i)
         const model = acquire(uri)
         if (!model) return false
+        if (!representationOnly && !pathResolver.beginSelectionNavigation(uri)) return false
         const previous = stateFor(uri)
         chain.clear()
         chain.append({uri: uri, folderModel: model, widthPx: previous.widthPx,
-            cursorIdentity: previous.cursorIdentity, anchorIdentity: previous.anchorIdentity, offset: previous.offset,
-            selectionSources: previous.selectionSources || "[]"})
+            cursorIdentity: previous.cursorIdentity, anchorIdentity: previous.anchorIdentity, offset: previous.offset})
         activeColumn = 0
         currentIndex = -1
         viewport.contentX = 0
@@ -365,6 +272,7 @@ FocusScope {
         const previouslyLoaded = chain.get(index).folderModel !== null
         if (changing) savePosition(activeColumn)
         if (!ensureColumn(index)) return
+        if (changing && !pathResolver.beginSelectionNavigation(chain.get(index).uri)) return
         activeColumn = index
         const entry = cached(chain.get(index).uri)
         if (entry) entry.used = ++useCounter
@@ -418,8 +326,7 @@ FocusScope {
         truncateAfter(index)
         const previous = stateFor(uri)
         chain.append({uri: uri, folderModel: next, widthPx: previous.widthPx,
-            cursorIdentity: previous.cursorIdentity, anchorIdentity: previous.anchorIdentity, offset: previous.offset,
-            selectionSources: previous.selectionSources || "[]"})
+            cursorIdentity: previous.cursorIdentity, anchorIdentity: previous.anchorIdentity, offset: previous.offset})
         syncActivity()
         Qt.callLater(() => {
             ensureVisible(index + 1)
@@ -431,14 +338,13 @@ FocusScope {
         interacted()
         if (!interactionEnabled || index < 0 || index >= chain.count) return
         const model = ensureColumn(index)
-        if (!model || model.busy || row < 0 || row >= model.count || !restorePendingSelection(index)) return
+        if (!model || model.busy || row < 0 || row >= model.count) return
         activateColumn(index, false)
         const card = viewport.itemAtIndex(index)
         if (card) card.setCursor(row)
         currentIndex = row
         model.selectRow(row, ((modifiers & Qt.ControlModifier) ? 1 : 0) | ((modifiers & Qt.ShiftModifier) ? 2 : 0))
         if (card) card.savePosition()
-        captureSelection(index, "choose")
         if (follow) followSelection(index, row, false)
         forceActiveFocus(Qt.MouseFocusReason)
     }
@@ -448,7 +354,6 @@ FocusScope {
         if (!model || model.busy || model.count === 0) return
         const row = edge < 0 ? 0 : edge > 0 ? model.count - 1
             : Math.max(0, Math.min(model.count - 1, (currentIndex < 0 ? 0 : currentIndex) + delta))
-        if (!restorePendingSelection(activeColumn)) return
         const card = viewport.itemAtIndex(activeColumn)
         if ((modifiers & Qt.ControlModifier) && !(modifiers & Qt.ShiftModifier)) {
             // Ctrl+navigation moves only the cursor, never toggles the visited row.
@@ -469,9 +374,7 @@ FocusScope {
         if (!model || model.busy || currentIndex < 0) return
         if (model.isDirectoryRow(currentIndex)) {
             if (!selectedOnly(model, currentIndex)) model.selectRow(currentIndex, 0)
-            // Keyboard Right admits the child independently of whether a card is
-            // visible/positioned. Persist that explicit selection before leaving.
-            captureSelection(activeColumn, "openCurrent")
+            // Keyboard Right admits the child independently of whether a card is visible.
             followSelection(activeColumn, currentIndex, true)
         } else {
             if (ask) contextOpenRequested(currentIndex, true)
@@ -528,7 +431,7 @@ FocusScope {
         if (!visible) for (const entry of cache) entry.folderModel.setWatchActivity(3)
         else syncActivity()
     }
-    Component.onCompleted: if (initialLocation.length) navigate(initialLocation)
+    Component.onCompleted: if (initialLocation.length) navigate(initialLocation, true)
     Component.onDestruction: {
         filePreview.cancel()
         for (const entry of cache) entry.folderModel.stopWatching()
@@ -746,24 +649,22 @@ FocusScope {
                     columns.copyState(index, cursor.length ? cursor : cursorIdentity, anchor,
                         files.contentY - (item ? item.y : first * columns.rowHeight))
                 }
-                function captureSettledSelection() {
-                    if (!ownsSlot()) return
-                    columns.captureSelection(index, "modelDataChanged")
-                    reconcileBranch()
-                }
                 function restorePosition() {
                     if (!ownsSlot()) return
                     if (!folderModel || folderModel.busy || folderModel.refreshing || folderModel.count < 1) {
                         if (active) columns.currentIndex = -1
                         return
                     }
-                    if (!columns.restorePendingSelection(index)) return
                     files.forceLayout()
                     const cursor = cursorIdentity.length ? folderModel.rowForSourceSnapshot(cursorIdentity) : -2
                     const anchor = anchorIdentity.length ? folderModel.rowForSourceSnapshot(anchorIdentity) : -2
                     if (cursor === -1 || anchor === -1) return
                     restoringPosition = true
-                    files.currentIndex = cursor >= 0 ? cursor : cursorIdentity.length ? -1 : 0
+                    let fallback = 0
+                    const lead = columns.initialCursorUri || folderModel.selectionLeadUri
+                    for (let row = 0; row < folderModel.count; ++row)
+                        if (folderModel.rowUri(row) === lead) { fallback = row; break }
+                    files.currentIndex = cursor >= 0 ? cursor : cursorIdentity.length ? -1 : fallback
                     if (anchor >= 0) {
                         files.positionViewAtIndex(anchor, ListView.Beginning)
                         files.contentY = Math.max(files.originY,
@@ -773,27 +674,6 @@ FocusScope {
                     positionedUri = uri
                     positionedModel = folderModel
                     restoringPosition = false
-                    Qt.callLater(reconcileBranch)
-                }
-                function reconcileBranch() {
-                    if (!ownsSlot() || !folderModel || folderModel.busy || folderModel.refreshing
-                            || folderModel.sorting || index + 1 >= chain.count) return
-                    const entry = columns.cached(uri)
-                    // A rebound card's initial zero selection is not user intent.
-                    // Admit reconciliation only after restoring this exact model and
-                    // completing the selection transaction, never inside its signals.
-                    if (!entry || entry.folderModel !== folderModel || entry.restoringSelection
-                            || positionedModel !== folderModel || positionedUri !== uri) return
-                    if (!columns.restorePendingSelection(index) || entry.selectionRestorePending || entry.restoringSelection) return
-                    let selected = []
-                    try { selected = JSON.parse(folderModel.selectedSourcesJson()) } catch (failure) { return }
-                    if (selected.length !== 1 || selected[0].uri !== chain.get(index + 1).uri) {
-                        if (columns.diagnosticBranchChanges)
-                            console.info("columns branch truncate", index, "count", chain.count,
-                                "next", chain.get(index + 1).uri, "selected", JSON.stringify(selected).slice(0, 700),
-                                "saved", entry.selectionSources.slice(0, 700), "pending", entry.selectionRestorePending)
-                        columns.truncateAfter(index)
-                    }
                 }
                 function setCursor(row) {
                     if (files.currentIndex === row) return
@@ -826,19 +706,14 @@ FocusScope {
                     enabled: !card.inPool
                     function onBusyChanged() {
                         if (card.folderModel && !card.folderModel.busy)
-                            Qt.callLater(() => { card.restorePosition(); card.reconcileBranch() })
+                            Qt.callLater(card.restorePosition)
                     }
                     function onCountChanged() { if (card.folderModel && !card.folderModel.busy) Qt.callLater(card.restorePosition) }
-                    function onSelectedCountChanged() {
-                        if (card.ownsSlot()) columns.captureSelection(card.index, "selectedCountChanged")
-                        Qt.callLater(card.reconcileBranch)
-                    }
-                    function onDataChanged() { Qt.callLater(card.captureSettledSelection) }
                     function onRefreshingChanged() {
                         if (card.folderModel && !card.folderModel.refreshing)
-                            Qt.callLater(() => { card.restorePosition(); card.reconcileBranch() })
+                            Qt.callLater(card.restorePosition)
                     }
-                    function onSortApplied() { Qt.callLater(() => { card.restorePosition(); card.reconcileBranch() }) }
+                    function onSortApplied() { Qt.callLater(card.restorePosition) }
                     function onRefreshAboutToApply() { card.savePosition(true) }
                     function onRefreshApplied() { Qt.callLater(card.restorePosition) }
                 }

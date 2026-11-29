@@ -1240,6 +1240,14 @@
             <source>View settings error details</source>
             <translation>Подробности ошибки настроек вида</translation>
         </message>
+        <message>
+            <source>Selected outside this view: %1. Actions affect visible selected items only.</source>
+            <translation>Выделено вне этого вида: %1. Действия затрагивают только видимые выделенные объекты.</translation>
+        </message>
+        <message>
+            <source>Clear all selection</source>
+            <translation>Снять всё выделение</translation>
+        </message>
 </context>
     <context>
         <name>ListHeader</name>

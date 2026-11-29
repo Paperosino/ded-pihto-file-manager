@@ -26,9 +26,8 @@ FocusScope {
         columnsHistoryIndex = visits.length - 1
     }
     onActiveLocationChanged: { cancelPendingOpen(false); recordColumnsLocation() }
-    onActiveDirectoryModelChanged: { cancelPendingOpen(false); Qt.callLater(root.restorePendingSelection) }
+    onActiveDirectoryModelChanged: cancelPendingOpen(false)
     function navigateHistory(delta) {
-        cancelSelectionRestore()
         if (!columnsActive) {
             if (delta < 0) directoryModel.goBack()
             else directoryModel.goForward()
@@ -47,11 +46,6 @@ FocusScope {
     }
     function navigateBack() { return navigateHistory(-1) }
     function navigateForward() { return navigateHistory(1) }
-    property string pendingSelectionRestore: ""
-    property string pendingSelectionLocation: ""
-    property bool preparingSelectionRestore: false
-    property bool applyingSelectionRestore: false
-    function cancelSelectionRestore() { pendingSelectionRestore = "" }
     property int watchActivity: 0
     function focusContent() {
         if (root.treeActive) { if (root.readyTreeItem) root.readyTreeItem.forceActiveFocus() }
@@ -59,7 +53,6 @@ FocusScope {
         else typeInput.forceActiveFocus()
     }
     function navigateTo(location) {
-        cancelSelectionRestore()
         return columnsActive && loader.item ? loader.item.navigate(location) : directoryModel.openDirectory(location)
     }
     function navigateHome() {
@@ -69,7 +62,6 @@ FocusScope {
         return false
     }
     function navigateUp() {
-        cancelSelectionRestore()
         if (columnsActive && loader.item) return loader.item.goUp()
         directoryModel.goUp()
         return true
@@ -78,78 +70,35 @@ FocusScope {
         watchActivity = state
         activeDirectoryModel.setWatchActivity(state)
     }
-    function restorePendingSelection() {
-        if (preparingSelectionRestore || applyingSelectionRestore || !pendingSelectionRestore.length
-            || (columnsActive ? !readyColumnsItem || !readyColumnsItem.activeDirectoryModel : directoryModel.busy)) return
-        if (columnsActive) {
-            const model = readyColumnsItem.activeDirectoryModel
-            if (model.busy) return
-            if (directoryModel.canonicalLocation(model.location) !== pendingSelectionLocation || model.error.length) {
-                cancelSelectionRestore()
-                return
-            }
-            applyingSelectionRestore = true
-            try {
-                if (readyColumnsItem.importSelectionSources(pendingSelectionLocation, pendingSelectionRestore) >= 0)
-                    cancelSelectionRestore()
-            } finally { applyingSelectionRestore = false }
-            return
-        }
-        if (directoryModel.canonicalLocation(directoryModel.location) !== pendingSelectionLocation || directoryModel.error.length) {
-            cancelSelectionRestore()
-            return
-        }
-        // The loaded tree owns selection independently of FolderModel. Wait for that
-        // owner, then use the model's identity check before handing over the result.
-        if (treeActive && !readyTreeItem) return
-        applyingSelectionRestore = true
-        try {
-            if (directoryModel.restoreSelectionSources(pendingSelectionRestore) < 0) return
-            cancelSelectionRestore()
-            const selected = directoryModel.selectedSourcesJson()
-            if (treeActive) {
-                directoryModel.treeReset()
-                readyTreeItem.refresh()
-                readyTreeItem.restoreSelectionSources(selected)
-                directoryModel.clearSelection()
-            } else {
-                const sources = JSON.parse(selected)
-                currentIndex = -1
-                if (sources.length) {
-                    for (let i = 0; i < directoryModel.count; ++i)
-                        if (directoryModel.rowUri(i) === sources[0].uri) { currentIndex = i; break }
-                }
-            }
-        } finally { applyingSelectionRestore = false }
-    }
-    Connections {
-        target: root.directoryModel
-        function onBusyChanged() { root.restorePendingSelection() }
-        function onLocationChanged() {
-            if (!root.columnsActive && !root.preparingSelectionRestore && root.directoryModel.canonicalLocation(root.directoryModel.location) !== root.pendingSelectionLocation)
-                root.cancelSelectionRestore()
-        }
-        function onSelectedCountChanged() {
-            if (!root.columnsActive && !root.preparingSelectionRestore && !root.applyingSelectionRestore
-                && !root.directoryModel.busy && root.directoryModel.selectedCount > 0)
-                root.cancelSelectionRestore()
-        }
-        function onRefreshApplied() { Qt.callLater(root.restorePendingSelection) }
-        function onSortApplied() { Qt.callLater(root.restorePendingSelection) }
-        function onCountChanged() { Qt.callLater(root.restorePendingSelection) }
-    }
-
     readonly property var readyColumnsItem: columnsActive && loader.status === Loader.Ready
         && loader.item instanceof ColumnsView ? loader.item : null
-    Connections {
-        target: root.readyColumnsItem ? root.readyColumnsItem.activeDirectoryModel : null
-        function onBusyChanged() { root.restorePendingSelection() }
-        function onRefreshingChanged() { root.restorePendingSelection() }
-        function onSortApplied() { Qt.callLater(root.restorePendingSelection) }
-        function onRefreshApplied() { Qt.callLater(root.restorePendingSelection) }
-        function onCountChanged() { Qt.callLater(root.restorePendingSelection) }
-        function onLocationChanged() { root.restorePendingSelection() }
+    readonly property int retainedSelectionCount: directoryModel.retainedSelectionCount
+    property string representationCursorUri: ""
+    function restoreRepresentationCursor() {
+        if (!representationCursorUri.length || columnsActive || activeDirectoryModel.busy || loader.status !== Loader.Ready) return
+        if (readyTreeItem) {
+            const row = readyTreeItem.indexOfUri(representationCursorUri)
+            if (row >= 0) {
+                readyTreeItem.currentUri = representationCursorUri
+                readyTreeItem.currentIndex = row
+                readyTreeItem.positionViewAtIndex(row, ListView.Contain)
+            }
+        } else if (!columnsActive) {
+            for (let row = 0; row < activeDirectoryModel.count; ++row)
+                if (activeDirectoryModel.rowUri(row) === representationCursorUri) {
+                    currentIndex = row
+                    if (loader.item) loader.item.positionViewAtIndex(row, ListView.Contain)
+                    break
+                }
+        }
+        representationCursorUri = ""
     }
+    Connections {
+        target: root.activeDirectoryModel
+        function onBusyChanged() { Qt.callLater(root.restoreRepresentationCursor) }
+        function onCountChanged() { Qt.callLater(root.restoreRepresentationCursor) }
+    }
+    readonly property int offProjectionSelectionCount: Math.max(0, retainedSelectionCount - selectionCount)
 
     /// Whether a context menu is logically open. `visible` stays true while the close
     // transition plays, so a caller deciding whether to take focus must ask `opened`.
@@ -258,32 +207,12 @@ FocusScope {
     readonly property bool galleryActive: mode === "gallery"
     function setMode(value) {
         if (mode === value || !["list", "icons", "tree", "columns", "gallery"].includes(value)) return
-        // A representation change keeps the active directory and its identity-bound
-        // selection (REQ-SEL-028). A file selected in a child column cannot be
-        // restored into column 0's different listing. Capture the canonical URI
-        // before replacing the Columns component.
-        const previousColumns = columnsActive && loader.status === Loader.Ready
-            && loader.item instanceof ColumnsView ? loader.item : null
-        const previousTree = readyTreeItem
-        const hadPendingSelection = pendingSelectionRestore.length > 0
-        const previousLocation = hadPendingSelection ? pendingSelectionLocation
-            : previousColumns ? previousColumns.activeLocation : directoryModel.location
-        const previousSelection = pendingSelectionRestore.length ? pendingSelectionRestore
-            : previousTree ? previousTree.selectedSourcesJson() : activeDirectoryModel.selectedSourcesJson()
+        const previousLocation = activeLocation
+        representationCursorUri = readyTreeItem ? readyTreeItem.currentUri : activeDirectoryModel.rowUri(currentIndex)
         beginViewCrossfade()
         clearTypeAhead()
-        preparingSelectionRestore = true
-        try {
-            cancelSelectionRestore()
-            // Stage before replacing the Loader: Columns reads its initial URI on completion.
-            if (value === "columns" || previousColumns || previousTree || value === "tree" || hadPendingSelection) {
-                pendingSelectionLocation = directoryModel.canonicalLocation(previousLocation)
-                pendingSelectionRestore = previousSelection
-            }
-            mode = value
-            if (!columnsActive && previousColumns && !directoryModel.openDirectory(previousLocation)) cancelSelectionRestore()
-        } finally { preparingSelectionRestore = false }
-        restorePendingSelection()
+        if (columnsActive && value !== "columns" && !directoryModel.loadProjection(previousLocation)) return
+        mode = value
         Qt.callLater(root.focusContent)
     }
     /// Kept for the existing call sites and probes.
@@ -481,11 +410,6 @@ FocusScope {
         return singleClickOpen
     }
     function cancelPendingOpen(cancelSelection) {
-        // Delegates call this on pointer press before mutating selection. Count
-        // notifications miss Ctrl-deselect-to-zero and same-count replacements.
-        // Internal lifecycle invalidation passes false to retain an async handoff.
-        if (cancelSelection !== false && !preparingSelectionRestore && !applyingSelectionRestore)
-            cancelSelectionRestore()
         pendingOpenRow = -1
         pendingOpenModel = null
         pendingOpenSource = ""
@@ -606,9 +530,9 @@ FocusScope {
         endBand(false)
         bandCancelled = true
     }
-    function selectAllVisible() { cancelSelectionRestore(); if (treeActive) { if (readyTreeItem) readyTreeItem.selectAll() } else activeDirectoryModel.selectAll() }
-    function invertVisibleSelection() { cancelSelectionRestore(); if (treeActive) { if (readyTreeItem) readyTreeItem.invertSelection() } else activeDirectoryModel.invertSelection() }
-    function clearVisibleSelection() { cancelSelectionRestore(); if (treeActive) { if (readyTreeItem) readyTreeItem.clearSelection() } else activeDirectoryModel.clearSelection() }
+    function selectAllVisible() { if (treeActive) { if (readyTreeItem) readyTreeItem.selectAll() } else activeDirectoryModel.selectAll() }
+    function invertVisibleSelection() { if (treeActive) { if (readyTreeItem) readyTreeItem.invertSelection() } else activeDirectoryModel.invertSelection() }
+    function clearVisibleSelection() { directoryModel.clearSelection() }
 
     /// Live state of one rubber-band drag (interaction spec §5).
     ///
@@ -741,7 +665,7 @@ FocusScope {
         MenuSeparator {}
         MenuItem { text: qsTr("Select all"); onTriggered: if (loader.item) loader.item.selectAll() }
         MenuItem { text: qsTr("Invert selection"); onTriggered: if (loader.item) loader.item.invertSelection() }
-        MenuItem { text: qsTr("Deselect"); enabled: root.selectionCount > 0; onTriggered: if (loader.item) loader.item.clearSelection() }
+        MenuItem { text: qsTr("Deselect"); enabled: root.retainedSelectionCount > 0; onTriggered: root.clearVisibleSelection() }
         MenuSeparator {}
         MenuItem { text: qsTr("Properties"); onTriggered: root.treePropertiesRequested(treeContext.targetUri, treeContext.targetName) }
     }
@@ -852,7 +776,7 @@ FocusScope {
         MenuSeparator {}
         MenuItem { text: qsTr("Select all"); onTriggered: root.activeDirectoryModel.selectAll() }
         MenuItem { text: qsTr("Invert selection"); enabled: root.activeDirectoryModel.count > 0 && !root.activeDirectoryModel.busy; onTriggered: root.activeDirectoryModel.invertSelection() }
-        MenuItem { text: qsTr("Deselect"); enabled: root.activeDirectoryModel.selectedCount > 0; onTriggered: root.activeDirectoryModel.clearSelection() }
+        MenuItem { text: qsTr("Deselect"); enabled: root.retainedSelectionCount > 0; onTriggered: root.activeDirectoryModel.clearSelection() }
         MenuSeparator {}
         MenuItem { text: qsTr("Properties"); enabled: contextMenu.singleTarget; onTriggered: root.propertiesRequested(contextMenu.targetRow) }
     }
@@ -1113,7 +1037,7 @@ FocusScope {
         enabled: !root.newFolderEditing
         sourceComponent: root.galleryActive ? galleryViewComponent : (root.columnsActive ? columnsViewComponent : (root.treeActive ? tree : (root.iconsActive ? grid : list)))
         onLoaded: {
-            Qt.callLater(root.restorePendingSelection)
+            Qt.callLater(root.restoreRepresentationCursor)
             if (root.columnsActive || root.treeActive) item.forceActiveFocus()
             else { item.currentIndex = root.currentIndex; if (root.galleryActive) item.forceActiveFocus() }
         }
@@ -1139,8 +1063,8 @@ FocusScope {
         id: columnsViewComponent
         ColumnsView {
             id: columnsComponent
-            onInteracted: root.cancelSelectionRestore()
-            initialLocation: root.pendingSelectionRestore.length ? root.pendingSelectionLocation : root.directoryModel.location
+            initialLocation: root.directoryModel.location
+            initialCursorUri: root.representationCursorUri
             pathResolver: root.directoryModel
             watchActivity: root.watchActivity
             interactionEnabled: !root.externalModalOpen && !root.newFolderEditing
@@ -1167,7 +1091,7 @@ FocusScope {
             onActivationRequested: (uri, name) => root.treeActivationRequested(uri, name)
             onPreviewRequested: (uri, name, directory) => root.treeQuickViewRequested(uri, name, directory)
             onContextMenuRequested: (index, sceneX, sceneY) => root.showTreeContext(index, sceneX, sceneY)
-            onInteracted: { root.cancelSelectionRestore(); root.activated() }
+            onInteracted: { root.activated() }
             // REQ-VIEW-042: the tree renders only rows whose ancestors are open, so opening
             // a folder asks for its children instead of the tree walking the filesystem.
             Connections {
@@ -1221,7 +1145,7 @@ FocusScope {
         }
         onTapped: (eventPoint, button) => {
             if (!isBackground(eventPoint.scenePosition)) return
-            root.cancelSelectionRestore()
+
             if (point.modifiers & (Qt.AltModifier | Qt.MetaModifier)) return
             root.clearTypeAhead()
             root.cancelPendingOpen()
@@ -1383,10 +1307,6 @@ FocusScope {
         }
     }
     Keys.onPressed: event => {
-        if ([Qt.Key_Down, Qt.Key_Up, Qt.Key_Left, Qt.Key_Right, Qt.Key_Home, Qt.Key_End,
-             Qt.Key_PageDown, Qt.Key_PageUp, Qt.Key_Space, Qt.Key_Escape].includes(event.key)
-            || (event.key === Qt.Key_A && (event.modifiers & Qt.ControlModifier)))
-            root.cancelSelectionRestore()
         // REQ-SEL-003: any key cancels a single-click opening that is still waiting, so a
         // user who starts typing or navigating is not launched somewhere mid-keystroke.
         if (root.pendingOpenRow >= 0) root.cancelPendingOpen()
@@ -1540,7 +1460,7 @@ FocusScope {
                 if (root.band) { root.cancelBand(); event.accepted = true; return }
                 if (!cutLifecycle.cancelCut()) {
                     if (root.treeActive) { if (root.readyTreeItem) root.readyTreeItem.clearSelection() }
-                    else if (layer === 8) activeDirectoryModel.clearSelection()
+                    else if (root.retainedSelectionCount > 0) activeDirectoryModel.clearSelection()
                 }
             }
             else return

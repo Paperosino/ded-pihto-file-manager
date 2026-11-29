@@ -588,7 +588,7 @@ ApplicationWindow {
                         // Chrome and M03 transitions come from HicsMenu (blob membrane).
                         MenuItem { text: qsTr("Select all"); onTriggered: view.selectAllVisible() }
                         MenuItem { objectName: "invertSelectionAction"; text: qsTr("Invert selection"); enabled: folder.count > 0 && !folder.busy; onTriggered: view.invertVisibleSelection() }
-                        MenuItem { text: qsTr("Deselect"); onTriggered: view.clearVisibleSelection() }
+                        MenuItem { text: qsTr("Deselect"); enabled: view.retainedSelectionCount > 0; onTriggered: view.clearVisibleSelection() }
                     }
                 }
                 ToolbarButton {
@@ -1121,6 +1121,29 @@ ApplicationWindow {
             Layout.fillWidth: true
             Label { text: qsTr("Opening file…"); color: Theme.mOnSurfaceVariant; Layout.fillWidth: true }
             ToolbarButton { text: qsTr("Cancel"); onClicked: { activation.cancel(); view.forceActiveFocus() } }
+        }
+        Label {
+            objectName: "retainedSelectionNotice"
+            Layout.fillWidth: true
+            visible: view.offProjectionSelectionCount > 0
+            text: qsTr("Selected outside this view: %1. Actions affect visible selected items only.").arg(view.offProjectionSelectionCount)
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            font.family: Theme.fontFamily
+            font.pointSize: Theme.bodySmallPointSize
+            color: Theme.mOnSurfaceVariant
+            Accessible.role: Accessible.StaticText
+        }
+        ToolbarButton {
+            objectName: "clearAllSelectionButton"
+            visible: view.retainedSelectionCount > 0
+            Layout.maximumWidth: parent.width
+            text: qsTr("Clear all selection")
+            symbol: "deselect"
+            wrapText: true
+            font.family: Theme.fontFamily
+            font.pointSize: Theme.bodySmallPointSize
+            onClicked: view.clearVisibleSelection()
         }
         Label {
             objectName: "statusLabel"

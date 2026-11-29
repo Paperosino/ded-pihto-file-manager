@@ -12,10 +12,9 @@ ListView {
     required property var directoryModel
     property var rows: []
     property string currentUri: ""
-    property string anchorUri: ""
-    property var selectedUris: []
-    property var sourceIdentities: ({})
-    readonly property int selectedCount: selectedUris.length
+    property int treeProjectionRevision: 0
+    readonly property var selectedUris: { directoryModel.selectionRevision; treeProjectionRevision; return JSON.parse(directoryModel.treeSelectedUrisJson()) }
+    readonly property int selectedCount: { directoryModel.selectionRevision; treeProjectionRevision; return directoryModel.treeSelectedCount() }
     readonly property string currentName: { const row = rows[indexOfUri(currentUri)]; return row ? row.name : "" }
     readonly property bool currentDirectory: { const row = rows[indexOfUri(currentUri)]; return row ? row.directory : false }
     property bool restoring: false
@@ -37,34 +36,7 @@ ListView {
         for (let i = 0; i < rows.length; ++i) if (rows[i].uri === uri) return i
         return -1
     }
-    // Freeze the observation when a source becomes selected. A background refresh
-    // must never silently replace an admitted source with a new inode at the same URI.
-    onSelectedUrisChanged: captureSelectionSources()
-    function captureSelectionSources() {
-        const captured = ({})
-        for (const uri of selectedUris) {
-            if (sourceIdentities[uri]) { captured[uri] = sourceIdentities[uri]; continue }
-            const row = rows[indexOfUri(uri)]
-            if (!row || !row.sourceSnapshot) continue
-            try {
-                const source = JSON.parse(row.sourceSnapshot)
-                if (source.length === 1 && source[0].uri === uri && source[0].identity)
-                    captured[uri] = source[0].identity
-            } catch (error) {}
-        }
-        sourceIdentities = captured
-    }
-    function selectedSourcesJson() {
-        if (!selectedUris.length) return "[]"
-        if (selectedUris.length > 10000) return ""
-        const sources = []
-        for (const uri of selectedUris) {
-            if (!sourceIdentities[uri]) return ""
-            sources.push({uri: uri, identity: sourceIdentities[uri]})
-        }
-        const result = JSON.stringify(sources)
-        return result.length <= 4 * 1024 * 1024 ? result : ""
-    }
+    function selectedSourcesJson() { return directoryModel.treeSelectedSourcesJson() }
     function selectedNamesJson() {
         return JSON.stringify(selectedUris.slice(0, 50).map(uri => {
             const row = rows[indexOfUri(uri)]
@@ -72,13 +44,11 @@ ListView {
         }))
     }
     function selectAll() {
-        selectedUris = rows.map(row => row.uri)
-        directoryModel.clearSelection()
+        directoryModel.treeSelectAll()
         interacted()
     }
     function invertSelection() {
-        selectedUris = rows.map(row => row.uri).filter(uri => selectedUris.indexOf(uri) < 0)
-        directoryModel.clearSelection()
+        directoryModel.treeInvertSelection()
         interacted()
     }
     function requestContext(index, sceneX, sceneY) {
@@ -110,22 +80,19 @@ ListView {
         }
         if (requested) rows = JSON.parse(directoryModel.treeRowsJson())
         const visible = new Set(rows.map(row => row.uri))
-        selectedUris = selectedUris.filter(uri => visible.has(uri))
         if (!visible.has(currentUri)) currentUri = rows.length ? rows[0].uri : ""
         currentIndex = indexOfUri(currentUri)
         restoring = false
     }
     Connections {
         target: treeView.directoryModel
-        function onTreeRowsChanged() { treeView.refresh() }
+        function onTreeRowsChanged() { treeView.refresh(); ++treeView.treeProjectionRevision }
     }
     onCurrentIndexChanged: {
         if (!restoring && rows[currentIndex]) currentUri = rows[currentIndex].uri
     }
     function clearSelection() {
-        selectedUris = []
-        anchorUri = ""
-        directoryModel.clearSelection()
+        directoryModel.treeClearSelection()
         interacted()
     }
     function choose(index, modifiers, keyboard) {
@@ -137,27 +104,9 @@ ListView {
         const shift = !!(modifiers & Qt.ShiftModifier)
         currentUri = row.uri
         currentIndex = index
-        if (shift) {
-            if (!anchorUri.length) anchorUri = keyboard && previous.length ? previous : row.uri
-            const anchor = indexOfUri(anchorUri)
-            if (anchor < 0) {
-                selectedUris = [row.uri]
-                anchorUri = row.uri
-            } else {
-                const range = rows.slice(Math.min(anchor, index), Math.max(anchor, index) + 1).map(item => item.uri)
-                selectedUris = control ? Array.from(new Set(selectedUris.concat(range))) : range
-            }
-        } else if (control) {
-            if (!keyboard) {
-                selectedUris = selectedUris.indexOf(row.uri) >= 0 ? selectedUris.filter(uri => uri !== row.uri) : selectedUris.concat([row.uri])
-                if (!anchorUri.length) anchorUri = row.uri
-            }
-        } else {
-            selectedUris = [row.uri]
-            anchorUri = row.uri
-        }
-        // Root IDs and nested IDs must not be confused by toolbar commands.
-        directoryModel.clearSelection()
+        if (shift && keyboard && previous.length) directoryModel.treeAnchorRange(previous)
+        if (!(control && keyboard && !shift))
+            directoryModel.treeSelectUri(row.uri, (control ? 1 : 0) | (shift ? 2 : 0))
         positionViewAtIndex(index, ListView.Contain)
         interacted()
     }
@@ -167,16 +116,11 @@ ListView {
         notice = ""
         if (row.expanded) {
             const prefix = row.uri + "/"
-            const removedSelection = selectedUris.some(uri => uri.startsWith(prefix))
             if (currentUri.startsWith(prefix)) currentUri = row.uri
-            selectedUris = selectedUris.filter(uri => !uri.startsWith(prefix))
-            if (removedSelection && selectedUris.indexOf(row.uri) < 0) selectedUris = selectedUris.concat([row.uri])
-            if (anchorUri.startsWith(prefix)) anchorUri = row.uri
             directoryModel.treeCollapse(row.uri)
         } else if (directoryModel.treeExpand(row.uri)) {
             listingNeeded(row.uri)
         }
-        directoryModel.clearSelection()
         refresh()
         interacted()
     }
@@ -384,30 +328,12 @@ ListView {
         }
         HoverHandler { id: rowHover }
     }
-    // Import only an identity-validated snapshot from the owning FileView. Keep the
-    // captured identities; URI-only reconstruction could admit a replaced file.
-    function restoreSelectionSources(snapshot) {
-        let captured = []
-        try { captured = JSON.parse(snapshot) } catch (error) {}
-        const identities = ({})
-        const uris = []
-        for (const source of captured) {
-            if (!source.identity || indexOfUri(source.uri) < 0) continue
-            identities[source.uri] = source.identity
-            uris.push(source.uri)
-        }
-        sourceIdentities = identities
-        selectedUris = uris
-        currentUri = uris.length ? uris[0] : rows.length ? rows[0].uri : ""
-        anchorUri = uris.length ? uris[0] : ""
-        currentIndex = indexOfUri(currentUri)
-        if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
-    }
     Component.onCompleted: {
-        const captured = directoryModel.busy ? "[]" : directoryModel.selectedSourcesJson()
         directoryModel.treeReset()
         refresh()
-        restoreSelectionSources(captured)
-        directoryModel.clearSelection()
+        const lead = directoryModel.treeSelectionLeadUri()
+        if (indexOfUri(lead) >= 0) currentUri = lead
+        currentIndex = indexOfUri(currentUri)
+        if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
     }
 }

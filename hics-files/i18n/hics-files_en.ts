@@ -1234,6 +1234,14 @@
             <source>View settings error details</source>
             <translation>View settings error details</translation>
         </message>
+        <message>
+            <source>Selected outside this view: %1. Actions affect visible selected items only.</source>
+            <translation>Selected outside this view: %1. Actions affect visible selected items only.</translation>
+        </message>
+        <message>
+            <source>Clear all selection</source>
+            <translation>Clear all selection</translation>
+        </message>
 </context>
     <context>
         <name>ListHeader</name>
