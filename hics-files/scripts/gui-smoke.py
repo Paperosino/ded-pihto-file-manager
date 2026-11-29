@@ -102,7 +102,10 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         nested = home / folder_name / os.fsdecode(b"nested-\xff\n")
         nested.mkdir()
         (nested / "deep.txt").write_text("deep child")
-    if os.environ.get("HICS_FM_SMOKE_COLUMNS") == "1":
+    if os.environ.get("HICS_FM_SMOKE_COLUMNS") == "1" or os.environ.get("HICS_FM_SMOKE_VIEWMODES") == "1":
+        # The view-mode probe opens this folder as a second Columns column and selects a
+        # file row in it to get a preview. An empty folder is correct behaviour and would
+        # prove the opposite of the intent, so the folder needs real children.
         (home / folder_name / "nested").mkdir()
         (home / folder_name / "note.txt").write_text("column note")
         (home / folder_name / "nested/leaf.txt").write_text("column leaf")
