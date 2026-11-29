@@ -38,12 +38,20 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_HEADER_GEOMETRY") == 1) {
     if (!view || !header || !handleItem || !size || !modified || !menu) { fail("missing actual header/menu"); return; }
     if (!root->property("fontsReady").toBool() || model->property("busy").toBool()
         || model->property("sorting").toBool()) return;
+    auto* area = static_cast<QQuickItem*>(nullptr);
+    for (auto* child : handleItem->childItems())
+        if (child->metaObject()->indexOfProperty("startX") >= 0) { area = child; break; }
+    const bool heldStage = (stage >= 3 && stage <= 7) || stage == 10 || stage == 14;
+    if (heldStage && (!area || !area->property("pressed").toBool() || window->mouseGrabberItem() != area)) {
+        auto* grabber = window->mouseGrabberItem();
+        std::fprintf(stderr, "header-grab-lost stage=%d areaPressed=%d grabber=%s name=%s\n", stage,
+            area ? area->property("pressed").toBool() : false,
+            grabber ? grabber->metaObject()->className() : "<none>", grabber ? qPrintable(grabber->objectName()) : "<none>");
+        fail("resize gesture lost its mouse grab before release"); return;
+    }
     auto trace = [&](const char* where, int expected = -1) {
         QString stored;
         const bool readable = QMetaObject::invokeMethod(model, "columnWidthsJson", Q_RETURN_ARG(QString, stored));
-        QQuickItem* area = nullptr;
-        for (auto* child : handleItem->childItems())
-            if (child->metaObject()->indexOfProperty("startX") >= 0) { area = child; break; }
         const auto handleScene = handleItem->mapToScene(QPointF());
         std::fprintf(stderr, "header-trace %s stage=%d expected=%d header=%d view=%d model=%s handleScene=(%.3f,%.3f) handleLocal=(%.3f,%.3f) area=%d pressed=%d mouse=(%.3f,%.3f) start=(%.3f,%d)\n",
             where, stage, expected, header->property("sizeWidth").toInt(), view->property("sizeColumnWidth").toInt(),
@@ -51,6 +59,11 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_HEADER_GEOMETRY") == 1) {
             area != nullptr, area ? area->property("pressed").toBool() : false,
             area ? area->property("mouseX").toDouble() : 0, area ? area->property("mouseY").toDouble() : 0,
             area ? area->property("startX").toDouble() : 0, area ? area->property("startWidth").toInt() : 0);
+        auto* band = root->findChild<QObject*>("rubberBandDrag");
+        auto* grabber = window->mouseGrabberItem();
+        std::fprintf(stderr, "header-grab %s stage=%d keep=%d grabber=%s name=%s rubberBandActive=%d\n", where, stage,
+            area ? area->keepMouseGrab() : false, grabber ? grabber->metaObject()->className() : "<none>",
+            grabber ? qPrintable(grabber->objectName()) : "<none>", band ? band->property("active").toBool() : false);
     };
     auto send = [&](QEvent::Type type, const QPointF& point, Qt::MouseButtons buttons) {
         QMouseEvent event(type, point, point, type == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton,

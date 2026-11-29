@@ -188,6 +188,9 @@ Item {
                 id: handle
                 anchors.fill: parent
                 hoverEnabled: true
+                // A press in this narrow handle owns the resize until release; the
+                // view's background rubber-band DragHandler must not take that gesture.
+                preventStealing: true
                 cursorShape: Qt.SplitHCursor
                 property real startX: 0
                 property int startWidth: 0
