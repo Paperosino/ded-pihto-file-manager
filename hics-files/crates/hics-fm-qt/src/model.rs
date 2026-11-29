@@ -548,6 +548,51 @@ struct RenameTarget {
     source: Uri,
     name: EntryName,
 }
+// Publication authority is frozen before submit; a pathname is never a selection receipt.
+struct PendingCreated {
+    parent: Uri,
+    target: Uri,
+    identity: hics_fm_vfs::LocalIdentity,
+    owner: TreeSelectionOwner,
+    revision: u64,
+    after_generation: u64,
+    create: bool,
+}
+fn publication_identity_matches(
+    expected: hics_fm_vfs::LocalIdentity,
+    actual: Option<hics_fm_vfs::LocalIdentity>,
+) -> bool {
+    // Missing birth/mount observations cannot rule out inode reuse or a remount.
+    expected.birth.is_some() && expected.mount_id.is_some() && actual == Some(expected)
+}
+fn publication_entry_matches(
+    target: &Uri,
+    observed_uri: Option<&Uri>,
+    expected: hics_fm_vfs::LocalIdentity,
+    actual: Option<hics_fm_vfs::LocalIdentity>,
+) -> bool {
+    observed_uri == Some(target) && publication_identity_matches(expected, actual)
+}
+fn publication_selection_admitted(
+    context: &hics_fm_core::SelectionContext<hics_fm_vfs::LocalIdentity>,
+    target: &Uri,
+    identity: &hics_fm_vfs::LocalIdentity,
+    create: bool,
+    revision: u64,
+) -> bool {
+    if create {
+        context.revision() == revision
+    } else {
+        context.contains(target.as_str(), identity) && context.lead() == Some(target.as_str())
+    }
+}
+fn namespace_receipt_identity(
+    receipt: &hics_fm_ops::Receipt,
+    renamed: Option<hics_fm_vfs::LocalIdentity>,
+) -> Option<hics_fm_vfs::LocalIdentity> {
+    let identity = renamed.or(receipt.created_directory)?;
+    (hics_fm_ops::ObjectIdentity::from(identity) == receipt.observed).then_some(identity)
+}
 struct TypeAheadRequest {
     prefix: String,
     current: Option<EntryId>,
@@ -677,7 +722,7 @@ pub struct FolderModelRust {
     rename_target: Option<RenameTarget>,
     creation_serial: u64,
     creation_cancellation: CancellationToken,
-    pending_created: Option<(Uri, EntryName, u64)>,
+    pending_created: Option<PendingCreated>,
     sorting: bool,
     type_ahead_searching: bool,
     type_ahead_match: QString,
@@ -776,11 +821,16 @@ impl qobject::FolderModel {
         let display = QString::from(entry.name.edit_text().as_ref());
         let escaped = entry.name.needs_escaped_edit();
         let directory = entry.kind == EntryKind::Directory;
+        let selection_owner = self.rust().selection_context.clone();
+        let selection_rename = selection_owner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .begin_rename();
         self.as_mut().rust_mut().rename_target = Some(RenameTarget {
             id: entry.id,
             tree_scope: None,
-            selection_rename: None,
-            selection_owner: None,
+            selection_rename: Some(selection_rename),
+            selection_owner: Some(selection_owner),
             subtree: directory,
             identity: entry.local_identity,
             parent: parent.clone(),
@@ -927,6 +977,9 @@ impl qobject::FolderModel {
             self.set_creation_error(internal_state("creation_serial_exhausted"));
             return;
         };
+        let publication_owner = self.rust().selection_context.clone();
+        let publication_revision =
+            publication_owner.lock().unwrap_or_else(std::sync::PoisonError::into_inner).revision();
         let mut context = OpContext::new(DirGeneration(self.rust().generation));
         context.deadline = Some(std::time::Instant::now() + std::time::Duration::from_secs(30));
         self.as_mut().rust_mut().creation_serial = serial;
@@ -1021,10 +1074,14 @@ impl qobject::FolderModel {
                             });
                         }
                     };
-                    if let Some(frozen) =
-                        rename_target.as_ref().filter(|target| target.tree_scope.is_some())
-                    {
-                        if let Ok(destination) = child_uri(&parent, &name) {
+                    let receipt = result.as_ref().expect("successful namespace result");
+                    let identity = namespace_receipt_identity(
+                        receipt,
+                        rename_target.as_ref().and_then(|frozen| frozen.identity),
+                    );
+                    if let Some(frozen) = rename_target.as_ref().filter(|_| identity.is_some()) {
+                        {
+                            let destination = receipt.target.clone();
                             if let Some(admission) = frozen.selection_rename.as_ref().filter(|_| {
                                 frozen.selection_owner.as_ref().is_some_and(|owner| {
                                     Arc::ptr_eq(owner, &model.rust().selection_context)
@@ -1044,7 +1101,7 @@ impl qobject::FolderModel {
                             }
                             // Rename the current expansion paths, not an old captured
                             // projection. A branch collapsed meanwhile stays collapsed.
-                            {
+                            if frozen.tree_scope.is_some() {
                                 let mut tree = tree_state(model.rust());
                                 let expanded = tree
                                     .expanded_uris()
@@ -1058,6 +1115,18 @@ impl qobject::FolderModel {
                         }
                         model.as_mut().rust_mut().rename_target = None;
                         model.as_mut().sync_selection_context();
+                        if let Some(identity) = identity {
+                            let after_generation = model.rust().generation;
+                            model.as_mut().rust_mut().pending_created = Some(PendingCreated {
+                                parent: parent.clone(),
+                                target: receipt.target.clone(),
+                                identity,
+                                owner: publication_owner,
+                                revision: publication_revision,
+                                after_generation,
+                                create: false,
+                            });
+                        }
                         refresh_then_notify(model);
                         return;
                     }
@@ -1066,12 +1135,72 @@ impl qobject::FolderModel {
                     model.as_mut().rust_mut().rename_target = None;
                     // An already-running read predates this commit and cannot consume the hint.
                     let after_generation = model.rust().generation;
+                    // Conservative mkdir admission: even external reconciliation changes
+                    // cancel auto-selection rather than overwriting newer user intent.
                     model.as_mut().rust_mut().pending_created =
-                        Some((parent.clone(), name, after_generation));
+                        identity.filter(|_| !renaming).map(|identity| PendingCreated {
+                            parent: parent.clone(),
+                            target: receipt.target.clone(),
+                            identity,
+                            owner: publication_owner,
+                            revision: publication_revision,
+                            after_generation,
+                            create: true,
+                        });
                     refresh_then_notify(model);
                 }
             });
         });
+    }
+
+    fn publish_pending_created(mut self: Pin<&mut Self>, generation: u64) {
+        let Some(pending) = self
+            .as_mut()
+            .rust_mut()
+            .pending_created
+            .take_if(|pending| generation > pending.after_generation)
+        else {
+            return;
+        };
+        if self.rust().uri.as_ref() != Some(&pending.parent)
+            || !Arc::ptr_eq(&pending.owner, &self.rust().selection_context)
+        {
+            return;
+        }
+        {
+            let context = pending.owner.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            if !publication_selection_admitted(
+                &context,
+                &pending.target,
+                &pending.identity,
+                pending.create,
+                pending.revision,
+            ) {
+                return;
+            }
+        }
+        let row = self
+            .rust()
+            .visible
+            .iter()
+            .position(|&index| {
+                let entry = &self.rust().entries[index];
+                publication_entry_matches(
+                    &pending.target,
+                    child_uri(&pending.parent, &entry.name).ok().as_ref(),
+                    pending.identity,
+                    entry.local_identity,
+                )
+            })
+            .and_then(|row| i32::try_from(row).ok());
+        if let Some(row) = row {
+            if pending.create {
+                self.as_mut().select_row(row, 0);
+            }
+            if self.rust().generation == generation {
+                self.as_mut().directory_created(row);
+            }
+        }
     }
 
     pub fn canonical_location(&self, path: &QString) -> QString {
@@ -3370,7 +3499,7 @@ impl qobject::FolderModel {
             self.as_mut().begin_selection_navigation(&path);
         }
         self.as_mut().apply_remembered_view(&uri);
-        if self.rust().pending_created.as_ref().is_some_and(|(parent, _, _)| parent != &uri) {
+        if self.rust().pending_created.as_ref().is_some_and(|pending| pending.parent != uri) {
             self.as_mut().rust_mut().pending_created = None;
         }
         self.as_mut().clear_type_ahead();
@@ -3502,25 +3631,7 @@ impl qobject::FolderModel {
                             if model.rust().generation != generation {
                                 return;
                             }
-                            if let Some((_, name, _)) = model
-                                .as_mut()
-                                .rust_mut()
-                                .pending_created
-                                .take_if(|(_, _, after)| generation > *after)
-                            {
-                                let row = model
-                                    .rust()
-                                    .visible
-                                    .iter()
-                                    .position(|&index| model.rust().entries[index].name == name)
-                                    .and_then(|row| i32::try_from(row).ok());
-                                if let Some(row) = row {
-                                    model.as_mut().select_row(row, 0);
-                                    if model.rust().generation == generation {
-                                        model.as_mut().directory_created(row);
-                                    }
-                                }
-                            }
+                            model.as_mut().publish_pending_created(generation);
                         }
                     });
                 },
@@ -4814,5 +4925,78 @@ mod tree_rename_tests {
         let sibling = Uri::from_absolute_bytes(b"/root/old-\xff-other")?;
         assert_eq!(remap_tree_uri(&sibling, &from, &to), Some(sibling));
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod publication_receipt_tests {
+    use super::*;
+    fn identity(inode: u64) -> hics_fm_vfs::LocalIdentity {
+        hics_fm_vfs::LocalIdentity {
+            device_major: 1,
+            device_minor: 2,
+            inode,
+            mount_id: Some(3),
+            birth: Some((4, 5)),
+        }
+    }
+    #[test]
+    fn publication_requires_exact_uri_and_unambiguous_frozen_identity() {
+        let uri = Uri::parse("file:///a/new%FF").unwrap();
+        let other = Uri::parse("file:///a/other%FF").unwrap();
+        let expected = identity(7);
+        assert!(publication_entry_matches(&uri, Some(&uri), expected, Some(expected)));
+        assert!(!publication_entry_matches(&uri, Some(&other), expected, Some(expected)));
+        assert!(!publication_entry_matches(&uri, None, expected, Some(expected)));
+        assert!(!publication_entry_matches(&uri, Some(&uri), expected, None));
+        assert!(!publication_entry_matches(&uri, Some(&uri), expected, Some(identity(8))));
+        for actual in [
+            hics_fm_vfs::LocalIdentity { birth: None, ..expected },
+            hics_fm_vfs::LocalIdentity { birth: Some((9, 0)), ..expected },
+            hics_fm_vfs::LocalIdentity { mount_id: None, ..expected },
+            hics_fm_vfs::LocalIdentity { mount_id: Some(9), ..expected },
+        ] {
+            assert!(!publication_entry_matches(&uri, Some(&uri), expected, Some(actual)));
+            assert!(
+                !publication_entry_matches(&uri, Some(&uri), actual, Some(actual))
+                    || (actual.birth.is_some() && actual.mount_id.is_some())
+            );
+        }
+    }
+    #[test]
+    fn rename_migration_is_not_create_authority_and_newer_intent_wins() {
+        let old = Uri::parse("file:///a/old%FF").unwrap();
+        let new = Uri::parse("file:///a/new%FE").unwrap();
+        let other = Uri::parse("file:///a/other").unwrap();
+        let id = identity(7);
+        let mut context = hics_fm_core::SelectionContext::default();
+        context.navigate("file:///a".into());
+        context.select_all(&[(old.to_string(), id)]);
+        let revision = context.revision();
+        let token = context.begin_rename();
+        context.finish_rename(&token, &old, &new, false);
+        assert!(publication_selection_admitted(&context, &new, &id, false, revision));
+        assert!(!publication_selection_admitted(&context, &new, &id, true, revision));
+        context.move_lead(other.to_string());
+        assert!(!publication_selection_admitted(&context, &new, &id, false, revision));
+        context.select_all(&[(new.to_string(), identity(8))]);
+        assert!(!publication_selection_admitted(&context, &new, &id, false, revision));
+        context.navigate("file:///b".into());
+        context.finish_rename(&token, &old, &new, false);
+        assert!(!publication_selection_admitted(&context, &new, &id, false, revision));
+        assert!(!publication_selection_admitted(&context, &new, &id, true, revision));
+    }
+    #[test]
+    fn mkdir_admission_is_cancelled_even_by_external_selection_reconciliation() {
+        let uri = Uri::parse("file:///a/new").unwrap();
+        let id = identity(7);
+        let mut context = hics_fm_core::SelectionContext::default();
+        context.navigate("file:///a".into());
+        context.select_all(&[("file:///a/existing".into(), identity(8))]);
+        let revision = context.revision();
+        assert!(publication_selection_admitted(&context, &uri, &id, true, revision));
+        let observation = context.begin_observation("file:///a");
+        context.finish_observation(&observation, &[], true);
+        assert!(!publication_selection_admitted(&context, &uri, &id, true, revision));
     }
 }

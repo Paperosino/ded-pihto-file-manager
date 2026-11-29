@@ -380,27 +380,7 @@ impl qobject::FolderModel {
                         }
                         model.as_mut().set_error(QString::default());
                         model.as_mut().refresh_applied();
-                        if let Some((parent, name, _)) = model
-                            .as_mut()
-                            .rust_mut()
-                            .pending_created
-                            .take_if(|(_, _, after)| generation > *after)
-                        {
-                            if model.rust().uri.as_ref() == Some(&parent) {
-                                let row = model
-                                    .rust()
-                                    .visible
-                                    .iter()
-                                    .position(|&i| model.rust().entries[i].name == name)
-                                    .and_then(|row| i32::try_from(row).ok());
-                                if let Some(row) = row {
-                                    model.as_mut().select_row(row, 0);
-                                    if model.rust().generation == generation {
-                                        model.as_mut().directory_created(row);
-                                    }
-                                }
-                            }
-                        }
+                        model.as_mut().publish_pending_created(generation);
                     },
                     Err(error) => model.as_mut().set_error(QString::from(&format!(
                         "Не удалось обновить каталог; показан предыдущий снимок: {error}"
