@@ -93,14 +93,18 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BAND") == 1 && !m_bandDone) {
     };
     auto move = [&](const QPointF& point, Qt::KeyboardModifiers modifiers = Qt::NoModifier) {
         send(QEvent::MouseMove, point, modifiers);
-        auto* handler = root->findChild<QObject*>("rubberBandDrag");
-        std::fprintf(stderr,
-            "band step: move to (%.1f,%.1f) -> handlerActive=%d bandActive=%d bandRect=(%.1f,%.1f,%.1f,%.1f)\n",
-            point.x(), point.y(),
-            handler ? static_cast<int>(handler->property("active").toBool()) : -1,
-            static_cast<int>(view->property("bandActive").toBool()),
-            view->property("bandRect").toRectF().x(), view->property("bandRect").toRectF().y(),
-            view->property("bandRect").toRectF().width(), view->property("bandRect").toRectF().height());
+        if (bandTrace) {
+            auto* handler = root->findChild<QObject*>("rubberBandDrag");
+            std::fprintf(stderr,
+                "band step: move to (%.1f,%.1f) -> handlerActive=%d bandActive=%d bandRect=(%.1f,%.1f,%.1f,%.1f)"
+                " centroids=%d/%d\n",
+                point.x(), point.y(),
+                handler ? static_cast<int>(handler->property("active").toBool()) : -1,
+                static_cast<int>(view->property("bandActive").toBool()),
+                view->property("bandRect").toRectF().x(), view->property("bandRect").toRectF().y(),
+                view->property("bandRect").toRectF().width(), view->property("bandRect").toRectF().height(),
+                view->property("bandCentroidUseful").toInt(), view->property("bandCentroidCount").toInt());
+        }
     };
     auto release = [&](const QPointF& point) { send(QEvent::MouseButtonRelease, point, Qt::NoModifier); };
     /// A point on the empty strip under the last row, inside the viewport.
