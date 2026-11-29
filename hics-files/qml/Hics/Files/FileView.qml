@@ -139,7 +139,10 @@ FocusScope {
     // follows the live name slot; losing that slot preserves the field and IME draft.
     readonly property var renameViewport: {
         if (!loader.item) return null
-        return loader.item.renameViewport || loader.item.viewport || loader.item
+        // An explicit null means this projection is still creating its viewport.
+        // Falling back to its root would mistake a FocusScope for a Flickable.
+        if (loader.item.renameViewport !== undefined) return loader.item.renameViewport
+        return loader.item.viewport !== undefined ? loader.item.viewport : loader.item
     }
     function renameNameSlot(uri) {
         const view = renameViewport

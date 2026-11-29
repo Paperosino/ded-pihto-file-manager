@@ -9,9 +9,15 @@ import Hics.Files 1.0
 FocusScope {
     id: columns
     property string renameEditingUri: ""
-    readonly property var renameViewport: {
-        const card = viewport.itemAtIndex(activeColumn)
-        return card ? card.renameViewport : null
+    readonly property Item renameViewport: {
+        // itemAtIndex() alone is not observable when the delegate appears later.
+        // Follow the live children and admit only the current, unpooled card.
+        if (!viewport.contentItem) return null
+        for (const card of viewport.contentItem.children) {
+            if (card.index === activeColumn && viewport.itemAtIndex(activeColumn) === card)
+                return card.renameViewport
+        }
+        return null
     }
     objectName: "columnsView"
     property string initialCursorUri: ""
