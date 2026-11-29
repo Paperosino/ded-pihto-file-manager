@@ -18,6 +18,7 @@ cxx-qt-lib.workspace = true
 tokio.workspace = true
 tokio-util.workspace = true
 serde_json.workspace = true
+toml_edit = "=0.22.27"
 tempfile.workspace = true
 libc.workspace = true
 [build-dependencies]

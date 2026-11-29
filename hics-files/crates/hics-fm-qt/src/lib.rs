@@ -10,6 +10,7 @@ mod move_tree;
 mod operations;
 mod paste_job;
 mod preview;
+mod preferences;
 mod properties;
 mod recovery;
 mod relative_time;

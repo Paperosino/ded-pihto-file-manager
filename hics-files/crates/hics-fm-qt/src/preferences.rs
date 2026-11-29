@@ -1,0 +1,317 @@
+//! Application-wide preferences. Disk access belongs to the runtime's blocking pool.
+#[cxx_qt::bridge(namespace = "hics")]
+mod qobject {
+    #[namespace = ""]
+    unsafe extern "C++" {
+        include!("cxx-qt-lib/qstring.h");
+        type QString = cxx_qt_lib::QString;
+    }
+    extern "RustQt" {
+        #[qobject]
+        #[qml_element]
+        #[qproperty(bool, single_click_open, cxx_name = "singleClickOpen", READ, NOTIFY)]
+        #[qproperty(bool, ready, READ, NOTIFY)]
+        #[qproperty(bool, busy, READ, NOTIFY)]
+        #[qproperty(QString, error, READ, NOTIFY)]
+        #[qproperty(QString, details, READ, NOTIFY)]
+        type PreferencesModel = super::PreferencesModelRust;
+        /// Load (or retry loading) config.toml asynchronously.
+        #[qinvokable]
+        fn initialize(self: Pin<&mut PreferencesModel>);
+        /// Publish the new policy only after its atomic write has succeeded.
+        #[qinvokable]
+        #[cxx_name = "requestSingleClickOpen"]
+        fn request_single_click_open(self: Pin<&mut PreferencesModel>, enabled: bool);
+    }
+    impl cxx_qt::Threading for PreferencesModel {}
+}
+
+use cxx_qt::{CxxQtType, Threading};
+use cxx_qt_lib::QString;
+use std::{
+    fs,
+    io::{self, Read, Write},
+    path::{Path, PathBuf},
+    pin::Pin,
+};
+use toml_edit::{DocumentMut, value};
+
+/// Projection of one application-owned preference store, shared by all panels.
+#[derive(Default)]
+pub struct PreferencesModelRust {
+    single_click_open: bool,
+    ready: bool,
+    busy: bool,
+    error: QString,
+    details: QString,
+}
+
+#[derive(Debug)]
+struct Failure {
+    code: &'static str,
+    details: String,
+}
+impl Failure {
+    fn new(code: &'static str, details: impl ToString) -> Self {
+        Self { code, details: details.to_string() }
+    }
+}
+
+impl qobject::PreferencesModel {
+    fn initialize(mut self: Pin<&mut Self>) {
+        if *self.busy() {
+            return;
+        }
+        self.as_mut().start(None);
+    }
+
+    fn request_single_click_open(mut self: Pin<&mut Self>, enabled: bool) {
+        if *self.busy() || !*self.ready() {
+            return;
+        }
+        self.as_mut().start(Some(enabled));
+    }
+
+    fn start(mut self: Pin<&mut Self>, requested: Option<bool>) {
+        let Some(runtime) = crate::RUNTIME.get() else {
+            self.as_mut()
+                .finish(Err(Failure::new("runtime", "runtime unavailable")), requested.is_none());
+            return;
+        };
+        self.as_mut().rust_mut().busy = true;
+        self.as_mut().busy_changed();
+        let qt = self.qt_thread();
+        runtime.spawn(async move {
+            let result = tokio::task::spawn_blocking(move || {
+                let path = config_path()
+                    .ok_or_else(|| Failure::new("read", "no absolute configuration directory"))?;
+                match requested {
+                    Some(enabled) => {
+                        save(&path, enabled)?;
+                        Ok(enabled)
+                    },
+                    None => load(&path),
+                }
+            })
+            .await
+            .unwrap_or_else(|error| Err(Failure::new("worker", error)));
+            // The Qt queue's weak owner prevents callbacks into a destroyed engine.
+            let _ = qt.queue(move |mut model| model.as_mut().finish(result, requested.is_none()));
+        });
+    }
+
+    fn finish(mut self: Pin<&mut Self>, result: Result<bool, Failure>, loading: bool) {
+        match result {
+            Ok(enabled) => {
+                self.as_mut().rust_mut().single_click_open = enabled;
+                self.as_mut().rust_mut().error = QString::default();
+                self.as_mut().rust_mut().details = QString::default();
+            },
+            Err(error) => {
+                eprintln!("hics preferences {}: {}", error.code, error.details);
+                // Failed saves retain the committed policy. Invalid loads use the documented default.
+                if loading {
+                    self.as_mut().rust_mut().single_click_open = false;
+                }
+                self.as_mut().rust_mut().error = QString::from(error.code);
+                self.as_mut().rust_mut().details = QString::from(&error.details);
+            },
+        }
+        self.as_mut().rust_mut().ready = true;
+        self.as_mut().rust_mut().busy = false;
+        self.as_mut().single_click_open_changed();
+        self.as_mut().error_changed();
+        self.as_mut().details_changed();
+        self.as_mut().ready_changed();
+        self.as_mut().busy_changed();
+    }
+}
+
+fn config_path() -> Option<PathBuf> {
+    // Reuse the existing XDG policy rather than introducing a second home resolver.
+    crate::view_store::views_path().map(|path| path.with_file_name("config.toml"))
+}
+
+const MAX_CONFIG_BYTES: u64 = 1024 * 1024;
+
+fn read(path: &Path) -> Result<Option<Vec<u8>>, Failure> {
+    let file = match fs::File::open(path) {
+        Ok(file) => file,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(Failure::new("read", error)),
+    };
+    let mut bytes = Vec::new();
+    file.take(MAX_CONFIG_BYTES + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|error| Failure::new("read", error))?;
+    if bytes.len() as u64 > MAX_CONFIG_BYTES {
+        return Err(Failure::new("too_large", "config.toml exceeds 1 MiB"));
+    }
+    Ok(Some(bytes))
+}
+
+fn decode(bytes: &[u8]) -> Result<DocumentMut, Failure> {
+    let text = std::str::from_utf8(bytes).map_err(|error| Failure::new("invalid", error))?;
+    let document = text.parse::<DocumentMut>().map_err(|error| {
+        Failure::new("invalid", format!("TOML syntax error at {:?}", error.span()))
+    })?;
+    if document.get("version").and_then(toml_edit::Item::as_integer) != Some(1) {
+        return Err(Failure::new("version", "unsupported or missing config version"));
+    }
+    if let Some(view) = document.get("view") {
+        let Some(table) = view.as_table_like() else {
+            return Err(Failure::new("invalid", "view must be a TOML table"));
+        };
+        if table.get("single_click_open").is_some_and(|item| item.as_bool().is_none()) {
+            return Err(Failure::new("invalid", "view.single_click_open must be a boolean"));
+        }
+    }
+    Ok(document)
+}
+
+fn load(path: &Path) -> Result<bool, Failure> {
+    let Some(bytes) = read(path)? else {
+        return Ok(false);
+    };
+    let document = decode(&bytes)?;
+    Ok(document
+        .get("view")
+        .and_then(|view| view.get("single_click_open"))
+        .and_then(toml_edit::Item::as_bool)
+        .unwrap_or(false))
+}
+
+fn backup(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    let parent = path.parent().ok_or_else(|| io::Error::other("no configuration parent"))?;
+    // Never replace a previous recovery copy. A collision advances to the next name.
+    for suffix in 0..1000 {
+        let name = if suffix == 0 {
+            "config.toml.bak".to_owned()
+        } else {
+            format!("config.toml.bak.{suffix}")
+        };
+        let mut temporary = tempfile::NamedTempFile::new_in(parent)?;
+        temporary.write_all(bytes)?;
+        temporary.as_file().sync_all()?;
+        match temporary.persist_noclobber(parent.join(name)) {
+            Ok(_) => {
+                fs::File::open(parent)?.sync_all()?;
+                return Ok(());
+            },
+            Err(error) if error.error.kind() == io::ErrorKind::AlreadyExists => {},
+            Err(error) => return Err(error.error),
+        }
+    }
+    Err(io::Error::other("configuration backup limit reached"))
+}
+
+fn save(path: &Path, enabled: bool) -> Result<(), Failure> {
+    let parent = path.parent().ok_or_else(|| Failure::new("write", "no configuration parent"))?;
+    fs::create_dir_all(parent).map_err(|error| Failure::new("write", error))?;
+    let mut document = match read(path)? {
+        None => DocumentMut::new(),
+        Some(bytes) => match decode(&bytes) {
+            Ok(document) => document,
+            Err(_) => {
+                // Only an explicit user change repairs a bad config. Preserve its exact bytes first.
+                backup(path, &bytes).map_err(|error| Failure::new("write", error))?;
+                DocumentMut::new()
+            },
+        },
+    };
+    if !document.contains_key("version") {
+        document["version"] = value(1);
+    }
+    let mut setting = value(enabled);
+    if let Some(previous) = document
+        .get("view")
+        .and_then(|view| view.get("single_click_open"))
+        .and_then(toml_edit::Item::as_value)
+    {
+        if let Some(next) = setting.as_value_mut() {
+            *next.decor_mut() = previous.decor().clone();
+        }
+    }
+    document["view"]["single_click_open"] = setting;
+    write_atomic(path, document.to_string().as_bytes())
+        .map_err(|error| Failure::new("write", error))
+}
+
+fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    let parent = path.parent().ok_or_else(|| io::Error::other("no configuration parent"))?;
+    let mut temporary = tempfile::NamedTempFile::new_in(parent)?;
+    temporary.write_all(bytes)?;
+    temporary.as_file().sync_all()?;
+    temporary.persist(path).map_err(|error| error.error)?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+    #[test]
+    fn saved_policy_reloads_and_preserves_unowned_settings_and_comments() -> TestResult {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("config.toml");
+        fs::write(
+            &path,
+            "# keep this comment\nversion = 1\n[view]\nzoom = 48\nsingle_click_open = false # click policy\n[future]\noption = 'untouched'\n",
+        )?;
+        save(&path, true).map_err(|failure| failure.details)?;
+        assert!(load(&path).map_err(|failure| failure.details)?);
+        let text = fs::read_to_string(&path)?;
+        assert!(text.contains("# keep this comment"));
+        assert!(text.contains("# click policy"));
+        let document = text.parse::<DocumentMut>()?;
+        assert_eq!(document["view"]["zoom"].as_integer(), Some(48));
+        assert_eq!(document["future"]["option"].as_str(), Some("untouched"));
+        save(&path, false).map_err(|failure| failure.details)?;
+        assert!(!load(&path).map_err(|failure| failure.details)?);
+        Ok(())
+    }
+
+    #[test]
+    fn explicit_repair_keeps_exact_bad_bytes_and_existing_backup() -> TestResult {
+        for invalid in [
+            b"version = 9\n".as_slice(),
+            b"invalid\xff",
+            b"version = 1\n[view]\nsingle_click_open = 1\n",
+        ] {
+            let root = tempfile::tempdir()?;
+            let path = root.path().join("config.toml");
+            fs::write(&path, invalid)?;
+            fs::write(root.path().join("config.toml.bak"), b"older backup")?;
+            assert!(load(&path).is_err());
+            assert_eq!(fs::read(&path)?, invalid, "reading must not mutate the config");
+            save(&path, true).map_err(|failure| failure.details)?;
+            assert_eq!(fs::read(root.path().join("config.toml.bak"))?, b"older backup");
+            assert_eq!(fs::read(root.path().join("config.toml.bak.1"))?, invalid);
+            assert!(load(&path).map_err(|failure| failure.details)?);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn failed_io_does_not_report_a_saved_policy_or_replace_original_bytes() -> TestResult {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("config.toml");
+        assert!(!load(&path).map_err(|failure| failure.details)?);
+        fs::create_dir(&path)?;
+        assert!(write_atomic(&path, b"version = 1\n").is_err());
+        assert_eq!(
+            fs::read_dir(root.path())?.count(),
+            1,
+            "failed rename cleans only its own temporary file"
+        );
+        assert!(save(&path, true).is_err());
+        assert!(path.is_dir());
+        fs::remove_dir(&path)?;
+        let too_large = vec![b'#'; 1024 * 1024 + 1];
+        fs::write(&path, &too_large)?;
+        assert!(save(&path, true).is_err());
+        assert_eq!(fs::read(&path)?, too_large);
+        Ok(())
+    }
+}

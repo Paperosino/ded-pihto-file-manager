@@ -621,6 +621,19 @@ ApplicationWindow {
                         MenuItem { text: qsTr("Default icon size"); enabled: view.zoomLevel !== Theme.defaultZoom; onTriggered: view.resetZoom() }
                         MenuSeparator {}
                         MenuItem { text: qsTr("Show hidden files"); enabled: !folder.sorting && !folder.refreshing; checkable: true; checked: folder.showHidden; onTriggered: window.toggleHidden() }
+                        MenuSeparator {}
+                        MenuItem {
+                            objectName: "singleClickOpenAction"
+                            text: qsTr("Open files and folders with one click")
+                            checkable: true
+                            checked: hicsPreferences.singleClickOpen
+                            enabled: hicsPreferences.ready && !hicsPreferences.busy
+                            onTriggered: {
+                                hicsPreferences.requestSingleClickOpen(!hicsPreferences.singleClickOpen)
+                                // MenuItem toggles optimistically; only a successful write commits policy.
+                                checked = Qt.binding(() => hicsPreferences.singleClickOpen)
+                            }
+                        }
                     }
                 }
                 Item {
@@ -804,6 +817,53 @@ ApplicationWindow {
                 }
             }
         }
+        }
+        ColumnLayout {
+            objectName: "preferencesStatus"
+            Layout.fillWidth: true
+            visible: hicsPreferences.busy || hicsPreferences.error.length > 0
+            spacing: Theme.spaceS
+            Label {
+                objectName: "preferencesStatusLabel"
+                Layout.fillWidth: true
+                visible: hicsPreferences.busy
+                text: hicsPreferences.ready ? qsTr("Saving preferences…") : qsTr("Loading preferences…")
+                color: Theme.mOnSurfaceVariant
+                wrapMode: Text.Wrap
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                visible: hicsPreferences.error.length > 0
+                Label {
+                    objectName: "preferencesErrorLabel"
+                    Layout.fillWidth: true
+                    text: {
+                        switch (hicsPreferences.error) {
+                        case "invalid": return qsTr("Preferences are invalid. Defaults are used; changing this setting will save a backup.")
+                        case "version": return qsTr("Preferences use an unsupported version. Defaults are used; changing this setting will save a backup.")
+                        case "too_large": return qsTr("Preferences are too large to load. Reduce config.toml to 1 MiB or less.")
+                        case "read": return qsTr("Could not read preferences. The previous setting is still active.")
+                        case "write": return qsTr("Could not save preferences. The previous setting is still active.")
+                        default: return qsTr("Preferences worker is unavailable. Retry loading preferences.")
+                        }
+                    }
+                    color: Theme.mError
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    Accessible.role: Accessible.AlertMessage
+                    ToolTip.visible: hovered
+                    ToolTip.text: hicsPreferences.details
+                    property bool hovered: preferencesErrorHover.hovered
+                    HoverHandler { id: preferencesErrorHover }
+                }
+                ToolbarButton {
+                    objectName: "preferencesRetryButton"
+                    text: qsTr("Retry")
+                    symbol: "refresh"
+                    enabled: !hicsPreferences.busy
+                    onClicked: hicsPreferences.initialize()
+                }
+            }
         }
         Rectangle {
             id: trashErrorBanner

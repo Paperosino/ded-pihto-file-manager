@@ -381,8 +381,13 @@ FocusScope {
     /// selects first, and the opening waits out the system double-click interval so the
     /// same gesture cannot open twice (REQ-SEL-006); move, gesture, key, scroll and wheel
     /// cancel that waiting activation (REQ-SEL-003). The stored setting is published by
-    /// the application as `hicsSingleClickOpen` until the settings window owns it.
-    property bool singleClickOpen: typeof hicsSingleClickOpen !== "undefined" && hicsSingleClickOpen
+    /// one application-owned PreferencesModel, including both split panels.
+    property bool singleClickOpen: typeof hicsPreferences !== "undefined" && hicsPreferences.singleClickOpen
+    onSingleClickOpenChanged: cancelPendingOpen()
+    Connections {
+        target: typeof hicsPreferences !== "undefined" ? hicsPreferences : null
+        function onBusyChanged() { if (hicsPreferences.busy) root.cancelPendingOpen() }
+    }
     /// The row waiting out the interval, or -1. Only one click can be pending at a time.
     property int pendingOpenRow: -1
     // A row number is only a position: refresh/sort can put another entry there.
