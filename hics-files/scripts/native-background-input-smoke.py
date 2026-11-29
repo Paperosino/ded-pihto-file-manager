@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+"""Controlled custom Weston input -> actual hics root; never uses the host socket."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import select
+import signal
+import socket
+import subprocess
+import sys
+import time
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'tooling/qt-wayland-runtime'))
+from runtime_validation import validate_runtime
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--binary', type=Path, required=True)
+parser.add_argument('--module', type=Path, required=True)
+parser.add_argument('--weston-prefix', type=Path, required=True)
+parser.add_argument('--qt-wayland-runtime', type=Path, required=True)
+parser.add_argument('--output', type=Path, required=True)
+a = parser.parse_args()
+output = a.output.resolve()
+if not str(output).startswith('/var/tmp/dpfm/') or output.exists():
+    parser.error('output must be a fresh directory below /var/tmp/dpfm/')
+output.mkdir(parents=True, mode=0o700)
+run = output / 'run'
+run.mkdir(mode=0o700)
+home = output / 'home'
+home.mkdir(mode=0o700)
+(home / 'folder').mkdir()
+(home / 'file2.txt').write_bytes(b'second file')
+(home / 'file10.txt').write_bytes(b'tenth file')
+binary, module, prefix = (p.resolve(strict=True) for p in (a.binary, a.module, a.weston_prefix))
+qt = validate_runtime(a.qt_wayland_runtime.resolve(strict=True))
+state_path = output / 'state.json'
+control = run / 'input'
+client = run / 'driver'
+if len(str(control).encode()) >= 108 or len(str(client).encode()) >= 108:
+    parser.error('output path too long for Unix input sockets')
+env = dict(PATH='/usr/bin:/bin', LANG='C.UTF-8', HOME=str(home),
+           XDG_RUNTIME_DIR=str(run), WAYLAND_DISPLAY='private-native-background',
+           XDG_CONFIG_HOME=str(output/'config'), XDG_DATA_HOME=str(output/'data'),
+           XDG_CACHE_HOME=str(output/'cache'), XDG_STATE_HOME=str(output/'state'),
+           DBUS_SESSION_BUS_ADDRESS='unix:path='+str(output/'absent-session-bus'),
+           DBUS_SYSTEM_BUS_ADDRESS='unix:path='+str(output/'absent-system-bus'),
+           QT_QPA_PLATFORM='wayland', QT_QPA_PLATFORMTHEME='', QT_QUICK_BACKEND='software',
+           QT_WAYLAND_DISABLE_WINDOWDECORATION='1', QT_FORCE_STDERR_LOGGING='1',
+           HICS_FM_SMOKE_NATIVE_BACKGROUND='1', HICS_FM_NATIVE_INPUT_STATE=str(state_path),
+           HICS_FM_NATIVE_INPUT_SOCKET=str(control), HICS_FM_SMOKE_OUTPUT=str(output/'frame.png'),
+           HICS_FM_EXPECTED_ROWS='3', WAYLAND_DEBUG='1',
+           LD_LIBRARY_PATH=str(prefix/'lib')+':'+str(prefix/'lib/weston')+':'+qt.library_path,
+           QT_QPA_PLATFORM_PLUGIN_PATH=str(qt.qpa_platform_plugin_path))
+modules = list((prefix/'lib/libweston-15').glob('*.so')) + list((prefix/'lib/weston').glob('*.so'))
+env['WESTON_MODULE_MAP'] = ';'.join(p.name+'='+str(p) for p in modules)
+sha = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
+result = dict(status='running', scope='Controlled custom Weston15 input module, real wl_pointer protocol to actual hics root; not host Hyprland or physical hardware acceptance',
+              appSha256=sha(binary), moduleSha256=sha(module), westonSha256=sha(prefix/'bin/weston'), snapshots=[], commands=[])
+process = None
+sock = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+sock.bind(str(client))
+sock.settimeout(2)
+
+def wait_state(predicate, seconds=5):
+    deadline = time.monotonic()+seconds
+    latest = None
+    while time.monotonic() < deadline:
+        if process.poll() is not None:
+            raise AssertionError(f'private compositor exited {process.returncode}; inspect session.log')
+        try:
+            latest = json.loads(state_path.read_text())
+            if predicate(latest):
+                result['snapshots'].append(latest)
+                return latest
+        except FileNotFoundError:
+            pass
+        select.select([], [], [], .005)
+    raise AssertionError(f'timed out waiting for app state; last={latest}')
+
+def command(text):
+    sock.sendto(text.encode(), str(control))
+    reply = sock.recv(128).decode()
+    result['commands'].append(dict(command=text, reply=reply))
+    assert reply.startswith('OK '), reply
+
+try:
+    with (output/'session.log').open('w') as log:
+        process = subprocess.Popen([str(prefix/'bin/weston'), '--backend=headless', '--renderer=pixman', '--fake-seat',
+            '--shell=kiosk-shell.so', '--width=1100', '--height=760', '--idle-time=0', '--no-config',
+            '--socket=private-native-background', '--modules='+str(module), '--', str(binary), '--smoke-test'],
+            env=env, stdout=log, stderr=log, start_new_session=True)
+        ready = wait_state(lambda s: s['selectedCount'] == 0 and s['pendingOpenRow'] < 0)
+        assert control.is_socket(), 'custom input module socket absent'
+        command(f"move {ready['pid']} {ready['rowX']} {ready['rowY']}")
+        command('button 1')
+        command('button 0')
+        selected = wait_state(lambda s: s['elapsed'] > ready['elapsed'] and s['selectedCount'] == 1 and s['pendingOpenRow'] == 0, seconds=1)
+        command(f"move {ready['pid']} {ready['backgroundX']} {ready['backgroundY']}")
+        command('button 1')
+        command('button 0')
+        cleared = wait_state(lambda s: s['elapsed'] > selected['elapsed'] and s['selectedCount'] == 0 and s['pendingOpenRow'] < 0, seconds=1)
+        final = wait_state(lambda s: s['elapsed'] > cleared['elapsed']+ready['doubleClickInterval']+100, seconds=2)
+        assert final['location'] == ready['location'] and final['selectedCount'] == 0 and final['pendingOpenRow'] < 0, final
+        state_path.with_suffix('.json.finish').touch()
+        status = process.wait(timeout=5)
+        assert status == 0, f'Weston exit {status}'
+    text = (output/'session.log').read_text()
+    assert 'PASS: controlled native background input fixture completed' in text
+    assert 'wl_pointer' in text and '.button(' in text, 'missing actual pointer protocol trace'
+    assert 'hics-fm-qml:' not in text and 'hics-fm-app: GUI exited' not in text
+    result['status'] = 'passed'
+    print('PASS: actual root received native row click, background cancelled pending open and cleared selection')
+finally:
+    if process is not None and process.poll() is None:
+        os.killpg(process.pid, signal.SIGTERM)
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            os.killpg(process.pid, signal.SIGKILL)
+            process.wait(timeout=5)
+    sock.close()
+    (output/'result.json').write_text(json.dumps(result, indent=2)+'\n')
