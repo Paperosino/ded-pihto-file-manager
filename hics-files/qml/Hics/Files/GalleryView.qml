@@ -106,6 +106,7 @@ FocusScope {
         zoom = Math.max(1, Math.min(8, zoom * factor))
     }
     function handleKey(event) {
+        if (!interactionEnabled) return false
         const row = currentIndex < 0 ? 0 : currentIndex
         const modifiers = (event.modifiers & Qt.ControlModifier ? 1 : 0) | (event.modifiers & Qt.ShiftModifier ? 2 : 0)
         switch (event.key) {
