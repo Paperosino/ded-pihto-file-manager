@@ -13,12 +13,14 @@ Dialog {
     id: dialog
     objectName: "moveDialog"
     readonly property string accessibleName: qsTr("Move to…")
+    // Captured before open; confirmation must never read the live selection.
+    property string sourcesJson: ""
     property Item returnFocusItem
     property string startDirectory: ""
     property bool pathEdited: false
     readonly property alias destination: picker
     /// Emitted with the chosen absolute directory when the user confirms.
-    signal moveRequested(string directory)
+    signal moveRequested(string directory, string sourcesJson)
 
     parent: Overlay.overlay
     anchors.centerIn: parent
@@ -157,9 +159,9 @@ Dialog {
             ToolbarButton {
                 objectName: "moveConfirm"
                 text: qsTr("Move here")
-                enabled: !picker.busy && !picker.error.length && !dialog.pathEdited && picker.canonicalLocation(picker.location).length > 0
+                enabled: dialog.sourcesJson.length > 0 && dialog.sourcesJson !== "[]" && !picker.busy && !picker.error.length && !dialog.pathEdited && picker.canonicalLocation(picker.location).length > 0
                 // location may itself be a lossless URI for a non-UTF-8 directory.
-                onClicked: { const uri = picker.canonicalLocation(picker.location); if (uri.length) { dialog.close(); dialog.moveRequested(uri) } }
+                onClicked: { const uri = picker.canonicalLocation(picker.location); if (uri.length) { const sources = dialog.sourcesJson; dialog.close(); dialog.moveRequested(uri, sources) } }
             }
         }
     }

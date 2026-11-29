@@ -14,8 +14,10 @@ Dialog {
     // REQ-A11Y-016/026: destructive confirmation is announced as an alert.
     readonly property string accessibleName: qsTr("Delete permanently?")
     property var names: []
+    // Captured before open; confirmation must never read the live selection.
+    property string sourcesJson: ""
     property Item returnFocusItem
-    signal confirmed()
+    signal confirmed(string sourcesJson)
 
     readonly property int count: names.length
     readonly property string summary: {
@@ -85,7 +87,8 @@ Dialog {
             ToolbarButton {
                 objectName: "permanentDeleteConfirm"
                 text: qsTr("Delete forever")
-                onClicked: { dialog.confirmed(); dialog.close() }
+                enabled: dialog.sourcesJson.length > 0 && dialog.sourcesJson !== "[]"
+                onClicked: { const sources = dialog.sourcesJson; dialog.confirmed(sources); dialog.close() }
             }
         }
     }

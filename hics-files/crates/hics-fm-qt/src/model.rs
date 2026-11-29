@@ -158,6 +158,13 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "moveSelectionTo"]
         fn move_selection_to(self: Pin<&mut FolderModel>, destination: &QString);
+        /// Consume an immutable, identity-bearing selection snapshot.
+        #[qinvokable]
+        #[cxx_name = "moveSourcesTo"]
+        fn move_sources_to(self: Pin<&mut FolderModel>, sources_json: &QString, destination: &QString);
+        #[qinvokable]
+        #[cxx_name = "deleteSourcesPermanently"]
+        fn delete_sources_permanently(self: Pin<&mut FolderModel>, sources_json: &QString);
         #[qinvokable]
         #[cxx_name = "clearCreationError"]
         fn clear_creation_error(self: Pin<&mut FolderModel>);
@@ -1164,32 +1171,23 @@ impl qobject::FolderModel {
     }
 
     /// Permanently delete the selected objects. The caller must have confirmed first.
-    pub fn delete_selection_permanently(mut self: Pin<&mut Self>) {
+    pub fn delete_selection_permanently(self: Pin<&mut Self>) {
+        let sources = self.selected_sources_json();
+        self.delete_sources_permanently(&sources);
+    }
+    /// Consume captured sources, never the selection at confirmation time.
+    pub fn delete_sources_permanently(mut self: Pin<&mut Self>, sources_json: &QString) {
         if self.rust().trashing || self.rust().busy {
+            self.as_mut().set_trash_error(message(codes::DIRECTORY_BUSY, &[]));
             return;
         }
-        let Some(parent) = self.rust().uri.clone() else {
-            return;
-        };
-        let selected = self.visible_selected_ids();
-        let mut targets = Vec::new();
-        for id in selected {
-            let Some(row) = self.rust().row_by_id.get(&id).copied() else { continue };
-            let Some(entry) = self.entry_at_row(row) else { continue };
-            if entry.kind == EntryKind::Directory {
-                // Deleting a directory tree without a journaled transaction would be
-                // unrecoverable; the trash path exists for exactly that case.
-                self.as_mut().set_trash_error(QString::from(
-                    "Папки удаляются только через корзину: безвозвратное удаление папок пока не поддерживается.",
-                ));
+        let targets = match destructive_sources(&sources_json.to_string()) {
+            Ok(sources) => sources,
+            Err(error) => {
+                self.as_mut().set_trash_error(QString::from(&error));
                 return;
             }
-            let Ok(uri) = child_uri(&parent, &entry.name) else { continue };
-            targets.push(uri);
-        }
-        if targets.is_empty() {
-            return;
-        }
+        };
         let Some(runtime) = crate::RUNTIME.get() else {
             self.as_mut().set_trash_error(message(codes::RUNTIME_UNAVAILABLE, &[]));
             return;
@@ -1210,14 +1208,31 @@ impl qobject::FolderModel {
         runtime.spawn(async move {
             let mut done = 0i32;
             let mut failures: Vec<String> = Vec::new();
-            for uri in targets {
+            // Refuse the entire batch if it contains a real directory, as the legacy
+            // selection API did. Observe only on the worker; links are not followed.
+            let backend = hics_fm_backend_local::LocalBackend;
+            let mut has_directory = false;
+            for source in &targets {
+                let context = OpContext::new(DirGeneration(generation));
+                if let Ok(metadata) = backend.stat(&source.uri, hics_fm_vfs::Follow::NoFollow,
+                    hics_fm_vfs::StatSync::Refresh, context).await
+                {
+                    if metadata.kind == EntryKind::Directory {
+                        has_directory = true;
+                        failures.push(String::from("Папки удаляются только через корзину: безвозвратное удаление папок пока не поддерживается."));
+                        break;
+                    }
+                }
+            }
+            for source in targets.into_iter().filter(|_| !has_directory) {
+                let uri = source.uri;
                 if cancellation.is_cancelled() {
                     failures.push(String::from("Операция отменена"));
                     break;
                 }
                 let attempt = uri.clone();
                 let outcome =
-                    tokio::task::spawn_blocking(move || remove_entry_by_path(&attempt)).await;
+                    tokio::task::spawn_blocking(move || remove_entry_by_path(&attempt, source.expected.expect("validated identity"))).await;
                 match outcome {
                     Ok(Ok(())) => done += 1,
                     Ok(Err(error)) => failures.push(format!("{uri}: {error}")),
@@ -1252,7 +1267,11 @@ impl qobject::FolderModel {
     /// The job runs on the blocking pool one object at a time and reports progress
     /// through the same `trashing`/`trashTotal`/`trashDone`/`trashError` properties the
     /// trash flow uses, because both are "objects leave this folder" operations.
-    pub fn move_selection_to(mut self: Pin<&mut Self>, destination: &QString) {
+    pub fn move_selection_to(self: Pin<&mut Self>, destination: &QString) {
+        let sources = self.selected_sources_json();
+        self.move_sources_to(&sources, destination);
+    }
+    pub fn move_sources_to(mut self: Pin<&mut Self>, sources_json: &QString, destination: &QString) {
         if self.rust().trashing || self.rust().busy {
             // Say why nothing happened instead of silently ignoring the request.
             self.as_mut().set_trash_error(message(codes::DIRECTORY_BUSY, &[]));
@@ -1268,33 +1287,26 @@ impl qobject::FolderModel {
             self.as_mut().set_trash_error(message(codes::INVALID_DESTINATION, &[]));
             return;
         };
-        let Some(parent) = self.rust().uri.clone() else {
-            return;
+        let sources = match destructive_sources(&sources_json.to_string()) {
+            Ok(sources) => sources,
+            Err(error) => {
+                self.as_mut().set_trash_error(QString::from(&error));
+                return;
+            }
         };
-        let mut targets = Vec::new();
-        let selected = self.visible_selected_ids();
-        for id in selected {
-            let Some(entry) =
-                self.rust().row_by_id.get(&id).copied().and_then(|row| self.entry_at_row(row))
-            else {
-                self.as_mut().set_trash_error(internal_state("move_selection_projection"));
+        let mut targets = Vec::with_capacity(sources.len());
+        for source in sources {
+            let bytes = source.uri.local_bytes();
+            let name = bytes.rsplit(|byte| *byte == b'/').next().unwrap_or_default();
+            let Ok(name) = EntryName::new(name.to_vec()) else {
+                self.as_mut().set_trash_error(internal_state("move_source_name"));
                 return;
             };
-            let Some(expected) = entry.local_identity else {
-                self.as_mut().set_trash_error(message(codes::MISSING_SOURCE_IDENTITY, &[]));
-                return;
-            };
-            let (Ok(source), Ok(target)) =
-                (child_uri(&parent, &entry.name), child_uri(&destination_uri, &entry.name))
-            else {
+            let Ok(target) = child_uri(&destination_uri, &name) else {
                 self.as_mut().set_trash_error(internal_state("move_source_uri"));
                 return;
             };
-            targets.push((source, target, expected));
-        }
-        if targets.is_empty() {
-            self.as_mut().set_trash_error(message(codes::NOTHING_TO_MOVE, &[]));
-            return;
+            targets.push((source.uri, target, source.expected.expect("validated identity")));
         }
         let Some(runtime) = crate::RUNTIME.get() else {
             self.as_mut().set_trash_error(message(codes::RUNTIME_UNAVAILABLE, &[]));
@@ -3303,6 +3315,49 @@ fn local_path_of(uri: &Uri) -> Option<std::path::PathBuf> {
     Some(std::path::PathBuf::from(std::ffi::OsString::from_vec(bytes.to_vec())))
 }
 
+/// Decode without looking at the current view or silently accepting URI-only sources.
+fn destructive_sources(text: &str) -> Result<Vec<crate::copy_sources::Source>, String> {
+    let sources = crate::copy_sources::decode(text)?;
+    if sources.iter().any(|source| source.expected.is_none()) {
+        return Err("Идентичность источника недоступна; повторите выделение.".into());
+    }
+    Ok(sources)
+}
+
+#[cfg(test)]
+mod destructive_sources_tests {
+    use super::*;
+
+    #[test]
+    fn frozen_sources_require_identity_and_preserve_raw_mixed_parents() -> Result<(), String> {
+        for invalid in ["", "[]", "[\"file:///a\"]", r#"[{"uri":"file:///a","identity":null}]"#] {
+            assert!(destructive_sources(invalid).is_err());
+        }
+        let identity = hics_fm_vfs::LocalIdentity {
+            device_major: 0, device_minor: 1, inode: u64::MAX,
+            mount_id: None, birth: None,
+        };
+        let sources = vec![
+            crate::copy_sources::Source {
+                uri: Uri::from_absolute_bytes(b"/one/raw-\xff").map_err(|e| e.to_string())?,
+                expected: Some(identity),
+            },
+            crate::copy_sources::Source {
+                uri: Uri::parse("file:///two/link").map_err(|e| e.to_string())?,
+                expected: Some(identity),
+            },
+        ];
+        let captured = crate::copy_sources::encode(&sources)?;
+        assert_eq!(destructive_sources(&captured)?, sources);
+        let duplicated = crate::copy_sources::encode(&[sources[0].clone(), sources[0].clone()])?;
+        assert_eq!(destructive_sources(&duplicated)?.len(), 1);
+        let mut conflicting = sources[0].clone();
+        conflicting.expected.as_mut().ok_or("identity")?.inode = 1;
+        assert!(destructive_sources(&crate::copy_sources::encode(&[sources[0].clone(), conflicting])?).is_err());
+        Ok(())
+    }
+}
+
 /// Guarded permanent deletion of one entry from an already listed directory.
 ///
 /// The parent directory is pinned first and the leaf is unlinked through that descriptor,
@@ -3311,7 +3366,7 @@ fn local_path_of(uri: &Uri) -> Option<std::path::PathBuf> {
 /// with `O_PATH|O_NOFOLLOW` so a symlink is removed as a link and its referent is untouched,
 /// and the entry type is re-observed so a file name reused by a directory is refused
 /// instead of being unlinked.
-fn remove_entry_by_path(uri: &Uri) -> Result<(), VfsError> {
+fn remove_entry_by_path(uri: &Uri, expected: hics_fm_vfs::LocalIdentity) -> Result<(), VfsError> {
     let bytes = uri.local_bytes();
     let Some(at) = bytes.iter().rposition(|byte| *byte == b'/') else {
         return Err(VfsError::InvalidInput("permanent delete requires an absolute path".into()));
@@ -3327,7 +3382,7 @@ fn remove_entry_by_path(uri: &Uri) -> Result<(), VfsError> {
     }
     let name = std::ffi::CString::new(name.to_vec())
         .map_err(|error| VfsError::InvalidInput(error.to_string()))?;
-    delete_entry_in(parent, &name).map_err(|error| VfsError::from_io(error, uri))
+    delete_entry_in(parent, &name, expected).map_err(|error| VfsError::from_io(error, uri))
 }
 
 /// Whether a statx mode describes a directory.
@@ -3336,7 +3391,7 @@ fn is_directory(mode: u16) -> bool {
 }
 
 /// Open `parent` and delete its `name` child through descriptors.
-fn delete_entry_in(parent: &Path, name: &std::ffi::CStr) -> std::io::Result<()> {
+fn delete_entry_in(parent: &Path, name: &std::ffi::CStr, expected: hics_fm_vfs::LocalIdentity) -> std::io::Result<()> {
     use std::os::fd::{AsRawFd, FromRawFd};
     // A directory descriptor has no protected_regular rules; opening it as read-only is
     // enough because the child is opened relative to it.
@@ -3362,7 +3417,7 @@ fn delete_entry_in(parent: &Path, name: &std::ffi::CStr) -> std::io::Result<()> 
             leaf.as_raw_fd(),
             c"".as_ptr(),
             libc::AT_EMPTY_PATH | libc::AT_SYMLINK_NOFOLLOW,
-            libc::STATX_TYPE,
+            libc::STATX_TYPE | libc::STATX_INO | libc::STATX_BTIME | libc::STATX_MNT_ID,
             observed.as_mut_ptr(),
         )
     };
@@ -3371,11 +3426,23 @@ fn delete_entry_in(parent: &Path, name: &std::ffi::CStr) -> std::io::Result<()> 
     }
     // SAFETY: successful statx initialized the structure.
     let observed = unsafe { observed.assume_init() };
+    let actual = hics_fm_vfs::LocalIdentity {
+        device_major: observed.stx_dev_major,
+        device_minor: observed.stx_dev_minor,
+        inode: observed.stx_ino,
+        mount_id: (observed.stx_mask & libc::STATX_MNT_ID != 0).then_some(observed.stx_mnt_id),
+        birth: (observed.stx_mask & libc::STATX_BTIME != 0)
+            .then_some((observed.stx_btime.tv_sec, observed.stx_btime.tv_nsec)),
+    };
+    if observed.stx_mask & libc::STATX_INO == 0 || !expected.matches_observation(actual) {
+        return Err(std::io::Error::other("Источник изменился после подтверждения"));
+    }
     if is_directory(observed.stx_mode) {
         // Files and links only here: a directory must never be removed by this path.
         return Err(std::io::Error::from_raw_os_error(libc::EISDIR));
     }
-    drop(leaf);
+    // This identity check is a precondition, not an atomic conditional unlink:
+    // a concurrent namespace replacement between this check and unlinkat remains possible.
     // SAFETY: live owned directory descriptor and a NUL-terminated component; without
     // AT_REMOVEDIR the call removes the entry itself and never follows it.
     let status = unsafe { libc::unlinkat(directory.as_raw_fd(), name.as_ptr(), 0) };
