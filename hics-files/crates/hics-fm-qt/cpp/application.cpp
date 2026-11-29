@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <QImage>
 #include <QFont>
+#include <QFontMetricsF>
 #include <QSaveFile>
 #include <QScopedValueRollback>
 #include <cstdlib>
