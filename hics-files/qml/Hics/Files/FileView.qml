@@ -1028,6 +1028,44 @@ FocusScope {
     function listTreeChildren(uri) {
         activeDirectoryModel.treeList(uri)
     }
+    // Associate the handler with the actual Flickable: Qt delivers its handlers before
+    // ListView/GridView mousePressEvent acquires the exclusive grab. A sibling surface
+    // is visited too late. Each loaded viewport owns its handler for its whole lifetime.
+    component BackgroundTap: TapHandler {
+        id: backgroundTap
+        required property Item viewport
+        required property Item scrollBar
+        parent: viewport
+        objectName: "backgroundTap"
+        enabled: !root.newFolderEditing && !root.externalModalOpen
+        acceptedButtons: Qt.LeftButton
+        // Observe passively so delegate buttons and the rubber-band drag keep their grabs.
+        gesturePolicy: TapHandler.DragThreshold
+        function isBackground(scenePosition) {
+            const local = viewport.mapFromItem(null, scenePosition.x, scenePosition.y)
+            if (local.x < 0 || local.y < 0 || local.x >= viewport.width || local.y >= viewport.height) return false
+            if (scrollBar.visible) {
+                const barPoint = scrollBar.mapFromItem(null, scenePosition.x, scenePosition.y)
+                if (barPoint.x >= 0 && barPoint.y >= 0 && barPoint.x < scrollBar.width && barPoint.y < scrollBar.height) return false
+            }
+            return viewport.indexAt(local.x + viewport.contentX, local.y + viewport.contentY) < 0
+        }
+        onPressedChanged: {
+            if (pressed && isBackground(point.scenePosition)
+                && !(point.modifiers & (Qt.AltModifier | Qt.MetaModifier))) root.cancelPendingOpen()
+        }
+        onTapped: (eventPoint, button) => {
+            if (!isBackground(eventPoint.scenePosition)) return
+            if (point.modifiers & (Qt.AltModifier | Qt.MetaModifier)) return
+            root.clearTypeAhead()
+            root.cancelPendingOpen()
+            root.forceActiveFocus()
+            if (point.modifiers & Qt.ShiftModifier)
+                root.activeDirectoryModel.selectRow(root.activeDirectoryModel.count - 1, root.selectionModifiers(point.modifiers))
+            else if (!(point.modifiers & Qt.ControlModifier))
+                root.activeDirectoryModel.clearSelection()
+        }
+    }
     Component {
         id: list
         AccessibilityHost {
@@ -1052,7 +1090,8 @@ FocusScope {
             spacing: 2
             model: root.directoryModel
             boundsBehavior: Flickable.StopAtBounds
-            ScrollBar.vertical: ScrollBar {}
+            ScrollBar.vertical: ScrollBar { id: listScrollBar }
+            BackgroundTap { viewport: listViewport; scrollBar: listScrollBar }
             delegate: FileDelegate { controller: root }
             onCurrentIndexChanged: if (!root.switching) root.currentIndex = currentIndex
         }
@@ -1083,15 +1122,15 @@ FocusScope {
             cellHeight: root.cellHeight
             model: root.directoryModel
             boundsBehavior: Flickable.StopAtBounds
-            ScrollBar.vertical: ScrollBar {}
+            ScrollBar.vertical: ScrollBar { id: gridScrollBar }
+            BackgroundTap { viewport: gridViewport; scrollBar: gridScrollBar }
             delegate: FileDelegate { controller: root }
             onCurrentIndexChanged: if (!root.switching) root.currentIndex = currentIndex
         }
         }
     }
-    /// The background of the view: a plain click clears the selection (§3.3) and a drag
-    /// from it draws the rubber band (§5). Both belong to the viewport, never to a row,
-    /// the column header or a hover button, because those use their own handlers above.
+    /// Background drag surface for the rubber band (§5). Background taps are handled
+    /// by the actual list/grid viewport before Flickable takes its mouse grab.
     Item {
         id: backgroundSurface
         objectName: "viewBackground"
@@ -1101,29 +1140,6 @@ FocusScope {
         // surface declared after the Loader would otherwise sit on top of every row.
         z: -1
         enabled: !root.newFolderEditing && !root.columnsActive && !root.treeActive && !root.galleryActive
-        TapHandler {
-            id: backgroundTap
-            objectName: "backgroundTap"
-            onPressedChanged: if (pressed) root.cancelPendingOpen()
-            onTapped: {
-                const item = loader.item
-                if (!item) return
-                // The header/editor offset belongs to FileView, not the scrolling viewport.
-                // Test only visible canvas coordinates before converting to content space.
-                const local = item.mapFromItem(root, point.position.x, point.position.y)
-                if (local.x < 0 || local.y < 0 || local.x >= item.width || local.y >= item.height) return
-                if (item.indexAt(local.x + item.contentX, local.y + item.contentY) >= 0) return
-                if (point.modifiers & (Qt.AltModifier | Qt.MetaModifier)) return
-                root.clearTypeAhead()
-                // A background click ends any waiting single-click opening (REQ-SEL-003).
-                root.cancelPendingOpen()
-                root.forceActiveFocus()
-                if (point.modifiers & Qt.ShiftModifier)
-                    root.activeDirectoryModel.selectRow(root.activeDirectoryModel.count - 1, root.selectionModifiers(point.modifiers))
-                else if (!(point.modifiers & Qt.ControlModifier))
-                    root.activeDirectoryModel.clearSelection()
-            }
-        }
         DragHandler {
             id: backgroundDrag
             objectName: "rubberBandDrag"
