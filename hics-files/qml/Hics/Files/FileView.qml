@@ -130,6 +130,9 @@ FocusScope {
     /// Whether a context menu is logically open. `visible` stays true while the close
     // transition plays, so a caller deciding whether to take focus must ask `opened`.
     readonly property bool contextMenuVisible: contextMenu.opened || treeContext.opened || backgroundContext.opened
+    // Pointer handlers below a popup must remain inert through enter and exit,
+    // before `opened` becomes true and after it becomes false.
+    readonly property bool contextMenuShowing: contextMenu.visible || treeContext.visible || backgroundContext.visible
     property bool newFolderEditing: false
     property bool renamingEntry: false
     property string renameTargetUri: ""
@@ -885,7 +888,7 @@ FocusScope {
     }
     TapHandler {
         acceptedButtons: Qt.RightButton
-        enabled: !root.newFolderEditing && !root.externalModalOpen
+        enabled: !root.newFolderEditing && !root.externalModalOpen && !root.contextMenuShowing
         onTapped: point => {
             const item = loader.item
             if (!item) return
@@ -1346,7 +1349,7 @@ FocusScope {
         property Item horizontalScrollBar: null
         parent: viewport
         objectName: "backgroundTap"
-        enabled: !root.newFolderEditing && !root.externalModalOpen
+        enabled: !root.newFolderEditing && !root.externalModalOpen && !root.contextMenuShowing
         acceptedButtons: Qt.LeftButton
         // Observe passively so delegate buttons and the rubber-band drag keep their grabs.
         gesturePolicy: TapHandler.DragThreshold
@@ -1490,7 +1493,7 @@ FocusScope {
                 dragThreshold: Qt.styleHints.startDragDistance
                 // Allow takeover once background movement exceeds the system threshold.
                 grabPermissions: PointerHandler.CanTakeOverFromAnything
-                enabled: root.bandAvailable
+                enabled: root.bandAvailable && !root.contextMenuShowing
                 // Qt 6.12 sets active=false before emitting grabChanged. Finish here,
                 // never from onActiveChanged, which can also run during grab arbitration.
                 onGrabChanged: (transition, point) => {

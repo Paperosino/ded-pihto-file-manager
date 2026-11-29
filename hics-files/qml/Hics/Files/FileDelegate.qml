@@ -326,7 +326,7 @@ Rectangle {
     // REQ-A11Y-010: one sentence at most.
     HoverHandler { id: pointer }
     TapHandler {
-        enabled: !row.controller.newFolderEditing && !row.controller.externalModalOpen
+        enabled: !row.controller.newFolderEditing && !row.controller.externalModalOpen && !row.controller.contextMenuShowing
         onPressedChanged: if (pressed) row.controller.cancelPendingOpen()
         onTapped: {
             if (point.modifiers & (Qt.AltModifier | Qt.MetaModifier)) return
@@ -351,7 +351,7 @@ Rectangle {
         }
     }
     TapHandler {
-        enabled: !row.controller.newFolderEditing && !row.controller.externalModalOpen
+        enabled: !row.controller.newFolderEditing && !row.controller.externalModalOpen && !row.controller.contextMenuShowing
         acceptedButtons: Qt.RightButton
         onPressedChanged: if (pressed) row.controller.cancelPendingOpen()
         onTapped: {
