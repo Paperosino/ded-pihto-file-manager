@@ -248,6 +248,21 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_INLINE_RENAME") == 1) {
             << "row" << rowRect << "viewport" << viewportRect << "expectedFieldCenterY" << expectedCenter
             << "viewportClamped" << clamped;
         if (qAbs(fieldRect.center().y() - expectedCenter) > 1) {
+            qWarning() << "inline-rename failed settled editor" << "localRect"
+                << QRectF(editor->x(), editor->y(), editor->width(), editor->height())
+                << "sceneRect" << editor->mapRectToScene(editor->boundingRect())
+                << "fieldCenter" << editor->property("fieldCenter")
+                << "targetRect" << editor->property("targetRect")
+                << "viewSceneRect" << view->mapRectToScene(view->boundingRect())
+                << "viewHeight" << view->height()
+                << "actualSlotInView" << slot->mapRectToItem(view, slot->boundingRect());
+            for (auto* item = field; item; item = item->parentItem()) {
+                qWarning() << "inline-rename failed field ancestor" << item->objectName()
+                    << item->metaObject()->className() << "localRect"
+                    << QRectF(item->x(), item->y(), item->width(), item->height())
+                    << "sceneRect" << item->mapRectToScene(item->boundingRect());
+                if (item == view) break;
+            }
             fail("settled field center does not align with real name slot within viewport"); return;
         }
         capture(".editor.png", 3); return;
