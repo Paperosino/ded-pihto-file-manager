@@ -163,8 +163,9 @@ Item {
         ToolbarButton {
             objectName: "filterCase"
             text: qsTr("Aa")
-            compact: true
-            onClicked: { bar.caseSensitive = !bar.caseSensitive; bar.applyNow() }
+            checkable: true
+            checked: bar.caseSensitive
+            onClicked: { bar.caseSensitive = checked; bar.applyNow() }
         }
         ComboBox {
             id: modeBox
