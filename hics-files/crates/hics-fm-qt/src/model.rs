@@ -2354,12 +2354,21 @@ impl qobject::FolderModel {
     /// disk. The source order is kept, so the current sort survives (REQ-SEARCH-009).
     pub fn set_filter(mut self: Pin<&mut Self>, needle: &QString, mode: i32, case_sensitive: bool) {
         let text = needle.to_string();
-        self.as_mut().rust_mut().filter.set_mode(match mode {
+        let mode = match mode {
             1 => hics_fm_core::MatchMode::Glob,
             2 => hics_fm_core::MatchMode::Regex,
             3 => hics_fm_core::MatchMode::Fuzzy,
             _ => hics_fm_core::MatchMode::Plain,
-        });
+        };
+        // Re-applying an unchanged draft is not a new projection. A redundant
+        // reset would discard the viewport's scroll even though no rows changed.
+        if self.rust().filter.needle() == text
+            && self.rust().filter.mode() == mode
+            && self.rust().filter_case_sensitive == case_sensitive
+        {
+            return;
+        }
+        self.as_mut().rust_mut().filter.set_mode(mode);
         self.as_mut().rust_mut().filter_case_sensitive = case_sensitive;
         self.as_mut().rust_mut().filter.set_case_sensitive(case_sensitive);
         self.as_mut().rust_mut().filter.set_needle(&text);
@@ -4001,9 +4010,9 @@ mod folder_key_bytes_tests {
 mod tree_delete_selection_tests {
     use super::*;
 
-    fn selection(owner: &TreeSelectionOwner)
-        -> std::sync::MutexGuard<'_, hics_fm_core::SelectionContext<hics_fm_vfs::LocalIdentity>>
-    {
+    fn selection(
+        owner: &TreeSelectionOwner,
+    ) -> std::sync::MutexGuard<'_, hics_fm_core::SelectionContext<hics_fm_vfs::LocalIdentity>> {
         owner.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
