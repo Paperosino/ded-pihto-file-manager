@@ -321,6 +321,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         return;
     }
     if (p.stage == 7) {
+        auto* editor = view->findChild<QQuickItem*>("newFolderEditor");
+        if (editor && editor->property("continuationPending").toBool()) { p.barrierStage = -1; return; }
         if (!ready() || owner->property("creatingDirectory").toBool()) return;
         if (owner != p.owner) { fail("operation changed pane owner"); return; }
         if (invalid || scenario == "programmatic-focus") {
