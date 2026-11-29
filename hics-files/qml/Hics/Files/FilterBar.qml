@@ -54,6 +54,9 @@ Item {
     Connections {
         target: bar.editedOwner
         function onFilterStateChanged() { bar.loadState() }
+        function onFilterFlushRequested() {
+            if (bar.draftPending) bar.applyNow()
+        }
     }
     function clear() {
         debounce.stop()

@@ -439,6 +439,10 @@ pub(crate) mod qobject {
     }
     // SAFETY: inherited methods are called only on the Qt thread, with owned batch data.
     unsafe extern "RustQt" {
+        /// Ask the current editor to commit its draft before another model copies it.
+        #[qsignal]
+        #[cxx_name = "filterFlushRequested"]
+        fn filter_flush_requested(self: Pin<&mut FolderModel>);
         #[qsignal]
         #[cxx_name = "filterStateChanged"]
         fn filter_state_changed(self: Pin<&mut FolderModel>);

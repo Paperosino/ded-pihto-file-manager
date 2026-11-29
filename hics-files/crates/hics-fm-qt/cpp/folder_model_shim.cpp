@@ -81,23 +81,32 @@ FolderModelShim::~FolderModelShim() {
     if (m_pendingClipboard) cancelPreparing(m_pendingClipboard->ticket);
 }
 bool FolderModelShim::copyFilterFrom(FolderModelShim* owner) {
-    auto* projection = dynamic_cast<FolderModel*>(this);
-    auto* source = dynamic_cast<FolderModel*>(owner);
+    QPointer<FolderModel> projection = dynamic_cast<FolderModel*>(this);
+    QPointer<FolderModel> source = dynamic_cast<FolderModel*>(owner);
     if (!projection || !source || projection == source) return projection && source;
-    if (projection->thread() != source->thread() || QThread::currentThread() != thread()) return false;
+    if (projection->thread() != source->thread() || QThread::currentThread() != projection->thread()) return false;
+    // The shared editor may still hold a debounced draft for the source model.
+    emit source->filterFlushRequested();
+    if (!projection || !source) return false;
+    if (projection->thread() != source->thread() || QThread::currentThread() != projection->thread()) return false;
     projection->copyFilter(*source);
-    return true;
+    return projection && source;
 }
 bool FolderModelShim::attachSelectionContext(FolderModelShim* owner) {
-    auto* projection = dynamic_cast<FolderModel*>(this);
-    auto* source = dynamic_cast<FolderModel*>(owner);
+    QPointer<FolderModel> projection = dynamic_cast<FolderModel*>(this);
+    QPointer<FolderModel> source = dynamic_cast<FolderModel*>(owner);
     if (!projection || !source || projection == source) return false;
-    if (projection->thread() != source->thread() || QThread::currentThread() != thread()) return false;
+    if (projection->thread() != source->thread() || QThread::currentThread() != projection->thread()) return false;
+    emit source->filterFlushRequested();
+    if (!projection || !source) return false;
+    if (projection->thread() != source->thread() || QThread::currentThread() != projection->thread()) return false;
     QObject::disconnect(m_selectionToOwner);
     QObject::disconnect(m_selectionFromOwner);
     projection->shareSelectionContext(*source);
-    m_selectionToOwner = connect(projection, &FolderModel::selectionContextChanged, source, &FolderModel::syncSelectionContext);
-    m_selectionFromOwner = connect(source, &FolderModel::selectionContextChanged, projection, &FolderModel::syncSelectionContext);
+    if (!projection || !source) return false;
+    if (projection->thread() != source->thread() || QThread::currentThread() != projection->thread()) return false;
+    m_selectionToOwner = connect(projection.data(), &FolderModel::selectionContextChanged, source.data(), &FolderModel::syncSelectionContext);
+    m_selectionFromOwner = connect(source.data(), &FolderModel::selectionContextChanged, projection.data(), &FolderModel::syncSelectionContext);
     return true;
 }
 void FolderModelShim::copySelectionText(bool names) {
