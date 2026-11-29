@@ -40,13 +40,19 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BAND") == 1 && !m_bandDone) {
     }
     auto fail = [&](const char* reason, int code) {
         const auto* handler = root->findChild<QObject*>("rubberBandDrag");
+        // Each conversion must have its own argument. An earlier revision had four more
+        // specifiers than arguments, which is undefined behaviour and made every reading
+        // from this line untrustworthy.
+        std::fprintf(stderr, "band log: %s\n", qPrintable(view->property("bandLog").toString()));
+        const auto rect = view->property("bandRect").toRectF();
         std::fprintf(stderr,
-            "band probe: %s (handlerActive=%d band=%d rect=(%.1f,%.1f,%.1f,%.1f))\n",
+            "band probe: %s (handlerActive=%d band=%d avail=%d threshold=%d rect=(%.1f,%.1f,%.1f,%.1f))\n",
             reason,
             handler ? static_cast<int>(handler->property("active").toBool()) : -1,
             view->property("band").isValid() ? 1 : 0,
-            view->property("bandRect").toRectF().x(), view->property("bandRect").toRectF().y(),
-            view->property("bandRect").toRectF().width(), view->property("bandRect").toRectF().height());
+            static_cast<int>(view->property("bandAvailable").toBool()),
+            QGuiApplication::styleHints()->startDragDistance(),
+            rect.x(), rect.y(), rect.width(), rect.height());
         QCoreApplication::exit(code);
     };
     auto tick = [&] { QTimer::singleShot(25, this, &SmokeProbe::check); };
@@ -88,6 +94,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BAND") == 1 && !m_bandDone) {
             point.x(), point.y(),
             h ? static_cast<int>(h->property("active").toBool()) : -1,
             view->property("band").isNull() ? 1 : 0,
+            static_cast<int>(view->property("bandAvailable").toBool()),
+            QGuiApplication::styleHints()->startDragDistance(),
             static_cast<int>(m_bandPressed),
             view->property("bandStart").toPointF().x(), view->property("bandStart").toPointF().y());
     };
@@ -150,6 +158,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BAND") == 1 && !m_bandDone) {
             static_cast<int>(headerBand),
             static_cast<int>(view->property("bandActive").toBool()),
             view->property("band").isNull() ? 1 : 0,
+            static_cast<int>(view->property("bandAvailable").toBool()),
+            QGuiApplication::styleHints()->startDragDistance(),
             view->property("bandRect").toRectF().x(), view->property("bandRect").toRectF().y(),
             view->property("bandRect").toRectF().width(), view->property("bandRect").toRectF().height());
         release(headerStart + QPointF(0, 80));
@@ -180,6 +190,10 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BAND") == 1 && !m_bandDone) {
         // system threshold (REQ-SEL-004 in the same section) and the list stays untouched.
         QMetaObject::invokeMethod(model, "clearSelection");
         const auto point = backgroundPoint(0.3);
+        if (bandTrace) std::fprintf(stderr, "band diag: bg point=(%.1f,%.1f) view=(%.1f,%.1fx%.1f) surface=enabled %d\n",
+            point.x(), point.y(),
+            view->mapToScene(QPointF(0,0)).x(), view->width(), view->height(),
+            static_cast<int>(view->property("enabled").toBool()));
         if (point.x() < 0) { fail("no empty strip under the rows", 809); return; }
         press(point);
         move(point + QPointF(2, 1));

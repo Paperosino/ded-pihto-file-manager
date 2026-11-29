@@ -1094,7 +1094,10 @@ FocusScope {
                     // so `scenePosition` has already moved -- far enough, when the press
                     // was on the column header, to land on the viewport background and
                     // start a band from a press the header owns (REQ-SEL-038).
-                    const local = item.mapFromItem(null, centroid.pressPosition.x, centroid.pressPosition.y)
+                    // `pressPosition` is already local to this handler's parent, while
+                    // `mapFromItem` expects scene coordinates; mapping it again shifted the
+                    // band's start by the item's offset.
+                    const local = item.mapFromItem(null, centroid.scenePressPosition.x, centroid.scenePressPosition.y)
                     // The column header and the new-folder editor sit above the viewport in
                     // FileView, and a row claims its own press, so neither is the
                     // background where a band may start (REQ-SEL-038).
