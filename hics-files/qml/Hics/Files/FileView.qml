@@ -255,7 +255,7 @@ FocusScope {
         id: creationEditor
         objectName: "newFolderEditor"
         z: 2
-        readonly property string targetUri: root.renameTargetUri
+        targetUri: root.renameTargetUri
         readonly property rect targetRect: root.renameTargetRect
         readonly property bool anchored: renameMode && targetRect.width > 0
         x: anchored ? Math.max(0, Math.min(root.width - width, targetRect.x)) : renameMode ? Theme.small : 0
@@ -949,7 +949,7 @@ FocusScope {
                 root.renamingEntry = false
                 root.focusContent()
             } else if (!root.entryEditOwner.creatingDirectory && root.newFolderEditing) {
-                Qt.callLater(() => { if (root.newFolderEditing) creationEditor.focusExisting() })
+                creationEditor.focusAfterError()
             }
         }
         function onEntryEditFinished() { root.cancelNewFolder() }

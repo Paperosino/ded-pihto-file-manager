@@ -65,8 +65,49 @@ Rectangle {
         || width >= Theme.spaceL * 10 + actionRow.implicitWidth + Theme.small
     TextMetrics { id: nameMeasure; font: nameField.font; text: nameField.text }
     signal cancelRequested()
+    property string targetUri: ""
+    property var submittedSelection: null
+    function discardSubmittedSelection() {
+        submittedSelection = null
+        if (errorFocus) { errorFocus.stop(); errorFocus.submission = null }
+    }
+    onDirectoryModelChanged: discardSubmittedSelection()
+    onTargetUriChanged: discardSubmittedSelection()
+    onRenameModeChanged: discardSubmittedSelection()
+    onVisibleChanged: if (!visible) discardSubmittedSelection()
     function focusExisting() { nameField.forceActiveFocus() }
+    function focusAfterError() { errorFocus.submission = submittedSelection; errorFocus.restart() }
+    Timer {
+        id: errorFocus
+        interval: 0
+        property var submission: null
+        onTriggered: {
+            if (!editor.visible || editor.directoryModel.creatingDirectory
+                    || !editor.directoryModel.creationError.length || nameField.readOnly
+                    || nameField.inputMethodComposing) return
+            const saved = submission
+            if (editor.renameMode && (!saved || saved !== editor.submittedSelection
+                    || saved.owner !== editor.directoryModel || saved.target !== editor.targetUri
+                    || saved.text !== nameField.text)) return
+            if (editor.renameMode) {
+                let focusOwner = editor.Window.window ? editor.Window.window.activeFocusItem : null
+                while (focusOwner && focusOwner !== editor) focusOwner = focusOwner.parent
+                if (focusOwner !== editor) return
+            }
+            nameField.forceActiveFocus()
+            if (editor.renameMode) {
+                // Qt 6.12 setReadOnly moves the cursor to end on both transitions.
+                // select() accepts reverse endpoints, preserving the active edge.
+                if (saved.start === saved.end) nameField.cursorPosition = saved.cursor
+                else if (saved.cursor === saved.start) nameField.select(saved.end, saved.start)
+                else nameField.select(saved.start, saved.end)
+            }
+            editor.submittedSelection = null
+            submission = null
+        }
+    }
     function focusName() {
+        discardSubmittedSelection()
         nameField.forceActiveFocus()
         const end = renameMode && !directoryModel.renameDirectory ? nameField.text.lastIndexOf(".") : -1
         if (end > 0) nameField.select(0, end)
@@ -74,7 +115,12 @@ Rectangle {
     }
     function submit() {
         if (directoryModel.creatingDirectory || nameField.inputMethodComposing) return
-        if (renameMode) directoryModel.renameEntry(nameField.text)
+        if (renameMode) {
+            errorFocus.stop()
+            submittedSelection = { owner: directoryModel, target: targetUri, text: nameField.text,
+                cursor: nameField.cursorPosition, start: nameField.selectionStart, end: nameField.selectionEnd }
+            directoryModel.renameEntry(nameField.text)
+        }
         else directoryModel.createDirectory(nameField.text)
     }
     height: renameMode ? contents.implicitHeight
@@ -103,6 +149,7 @@ Rectangle {
                 enabled: editor.renameMode || !editor.directoryModel.creatingDirectory
                 readOnly: editor.renameMode && editor.directoryModel.creatingDirectory
                 selectByMouse: true
+                onTextEdited: editor.discardSubmittedSelection()
                 color: Theme.mOnSurface
                 selectionColor: Theme.primaryContainer
                 selectedTextColor: Theme.mOnPrimaryContainer
