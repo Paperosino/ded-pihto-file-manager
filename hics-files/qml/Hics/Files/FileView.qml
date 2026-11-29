@@ -786,25 +786,13 @@ FocusScope {
     HicsMenu {
         id: treeContext
         objectName: "treeContextMenu"
+        exitFocusTarget: root
         // showTreeContext maps scene coordinates into this FileView; the popup
         // must use that same item as its positioning/window owner.
         parent: root
         property string targetUri: ""
         property string targetName: ""
         property bool targetDirectory: false
-        onClosed: {
-            if (root.newFolderEditing) {
-                const owner = root.activeDirectoryModel
-                const tree = root.treeActive
-                const rename = root.renamingEntry
-                Qt.callLater(() => {
-                    if (owner === root.activeDirectoryModel && tree === root.treeActive
-                        && root.newFolderEditing && rename === root.renamingEntry
-                        && !root.externalModalOpen && !root.contextMenuVisible)
-                        creationEditor.focusExisting()
-                })
-            } else if (!root.externalModalOpen && !root.contextMenuVisible) root.focusContent()
-        }
         HicsMenuItem { text: qsTr("Open"); symbol: "folder_open"; onTriggered: root.treeActivationRequested(treeContext.targetUri, treeContext.targetName) }
         HicsMenuItem { text: qsTr("Open with…"); symbol: "open_in_new"; enabled: !treeContext.targetDirectory; onTriggered: root.treeOpenWithRequested(treeContext.targetUri, treeContext.targetName) }
         HicsMenuItem { text: qsTr("Quick preview"); symbol: "visibility"; onTriggered: root.treeQuickViewRequested(treeContext.targetUri, treeContext.targetName, treeContext.targetDirectory) }
@@ -883,6 +871,7 @@ FocusScope {
     HicsMenu {
         id: contextMenu
         objectName: "fileContextMenu"
+        exitFocusTarget: root
         property string targetIdentity: ""
         property int refreshRevision: 0
         readonly property int targetRow: {
@@ -897,13 +886,6 @@ FocusScope {
         palette.highlightedText: Theme.mOnSurface
         font.family: Theme.fontFamily
         // Chrome (membrane plate, fillet, M03 transitions) comes from HicsMenu.
-        // When the exit transition finishes, Qt itself returns the focus to whatever held it
-        // before the popup opened — the row list. If an editor has taken the keyboard since,
-        // give it back to the editor rather than keeping the hand-back (REQ-KBD-021).
-        onClosed: {
-            if (root.newFolderEditing) { Qt.callLater(() => { if (root.newFolderEditing) creationEditor.focusExisting() }) }
-            else if (!root.externalModalOpen) root.forceActiveFocus()
-        }
         MenuItem { objectName: "entryRenameAction"; text: qsTr("Rename"); enabled: contextMenu.singleTarget && !root.activeDirectoryModel.creatingDirectory; onTriggered: root.beginRename() }
         MenuItem { text: qsTr("Create folder"); enabled: !root.activeDirectoryModel.busy && !root.activeDirectoryModel.creatingDirectory; onTriggered: root.beginNewFolder() }
         MenuItem { text: qsTr("Open"); enabled: contextMenu.singleTarget; onTriggered: root.contextOpenRequested(contextMenu.targetRow, false) }
