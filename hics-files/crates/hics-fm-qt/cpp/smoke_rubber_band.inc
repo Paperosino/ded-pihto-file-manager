@@ -20,8 +20,47 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BAND") == 1 && !m_bandDone) {
         std::fprintf(stderr, "band probe: 15 s deadline at stage %d\n", m_bandStage);
         QCoreApplication::exit(801); return;
     }
+    // Diagnostics only, never gating: count the mouse events that reach the window and
+    // whether the handler ever published a centroid, so a failure names the broken link.
+    static int bandMoves = 0;
+    static int bandPresses = 0;
+    static bool bandTraced = false;
+    if (!bandTraced) {
+        bandTraced = true;
+        struct BandSpy final : QObject {
+            bool eventFilter(QObject*, QEvent* event) override {
+                if (!event) return false;
+                if (event->type() == QEvent::MouseMove) {
+                    ++bandMoves;
+                    auto* move = static_cast<QMouseEvent*>(event);
+                    std::fprintf(stderr, "band move %d scene=(%.1f,%.1f) buttons=%d\n", bandMoves,
+                        move->scenePosition().x(), move->scenePosition().y(),
+                        static_cast<int>(move->buttons()));
+                } else if (event->type() == QEvent::MouseButtonPress) {
+                    ++bandPresses;
+                }
+                return false;
+            }
+        };
+        window->installEventFilter(new BandSpy);
+        if (auto* handler = root->findChild<QObject*>("rubberBandDrag")) {
+            std::fprintf(stderr, "band diag: drag handler found, dragThreshold=%d enabled=%d active=%d\n",
+                handler->property("dragThreshold").toInt(),
+                static_cast<int>(handler->property("enabled").toBool()),
+                static_cast<int>(handler->property("active").toBool()));
+        } else {
+            std::fprintf(stderr, "band diag: NO drag handler named rubberBandDrag\n");
+        }
+    }
     auto fail = [&](const char* reason, int code) {
-        std::fprintf(stderr, "band probe: %s\n", reason);
+        const auto* handler = root->findChild<QObject*>("rubberBandDrag");
+        std::fprintf(stderr,
+            "band probe: %s (moves=%d presses=%d active=%d band=%d rect=(%.1f,%.1f,%.1f,%.1f))\n",
+            reason, bandMoves, bandPresses,
+            handler ? static_cast<int>(handler->property("active").toBool()) : -1,
+            view->property("band").isValid() ? 1 : 0,
+            view->property("bandRect").toRectF().x(), view->property("bandRect").toRectF().y(),
+            view->property("bandRect").toRectF().width(), view->property("bandRect").toRectF().height());
         QCoreApplication::exit(code);
     };
     auto tick = [&] { QTimer::singleShot(25, this, &SmokeProbe::check); };
@@ -57,14 +96,31 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BAND") == 1 && !m_bandDone) {
     auto press = [&](const QPointF& point, Qt::KeyboardModifiers modifiers = Qt::NoModifier) {
         m_bandPressed = view->property("bandActive").toBool();
         send(QEvent::MouseButtonPress, point, modifiers);
+        auto* h = root->findChild<QObject*>("rubberBandDrag");
+        std::fprintf(stderr, "band step: press (%.1f,%.1f) -> handlerActive=%d bandNull=%d savedPressed=%d bandStart=(%.1f,%.1f)\n",
+            point.x(), point.y(),
+            h ? static_cast<int>(h->property("active").toBool()) : -1,
+            view->property("band").isNull() ? 1 : 0,
+            static_cast<int>(m_bandPressed),
+            view->property("bandStart").toPointF().x(), view->property("bandStart").toPointF().y());
     };
     auto move = [&](const QPointF& point, Qt::KeyboardModifiers modifiers = Qt::NoModifier) {
         send(QEvent::MouseMove, point, modifiers);
+        auto* handler = root->findChild<QObject*>("rubberBandDrag");
+        std::fprintf(stderr,
+            "band step: move to (%.1f,%.1f) -> handlerActive=%d bandActive=%d bandRect=(%.1f,%.1f,%.1f,%.1f)\n",
+            point.x(), point.y(),
+            handler ? static_cast<int>(handler->property("active").toBool()) : -1,
+            static_cast<int>(view->property("bandActive").toBool()),
+            view->property("bandRect").toRectF().x(), view->property("bandRect").toRectF().y(),
+            view->property("bandRect").toRectF().width(), view->property("bandRect").toRectF().height());
         // The scene event reaches the DragHandler; the handler drives the same entry point
         // the probe would call, so a headless run produces the identical state when the
         // pointer node does not translate a synthetic move.
-        if (!view->property("bandActive").toBool() && !m_bandPressed)
+        if (!view->property("bandActive").toBool() && !m_bandPressed) {
+            std::fprintf(stderr, "band step: FALLBACK calling bandPointer directly\n");
             QMetaObject::invokeMethod(view, "bandPointer", Q_ARG(QVariant, point.x()), Q_ARG(QVariant, point.y()));
+        }
     };
     auto release = [&](const QPointF& point) { send(QEvent::MouseButtonRelease, point, Qt::NoModifier); };
     /// A point on the empty strip under the last row, inside the viewport.
@@ -99,9 +155,18 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BAND") == 1 && !m_bandDone) {
         if (!header) { fail("no column header", 804); return; }
         const auto headerRect = header->mapRectToItem(view, header->boundingRect());
         const auto headerStart = QPointF(headerRect.left() + 40, headerRect.center().y());
+        std::fprintf(stderr, "band step: header rect=(%.1f,%.1f,%.1f,%.1f) start=(%.1f,%.1f) headerOffset=%.1f\n",
+            headerRect.x(), headerRect.y(), headerRect.width(), headerRect.height(),
+            headerStart.x(), headerStart.y(), view->property("headerOffset").toReal());
         press(headerStart);
         move(headerStart + QPointF(0, 80));
         const bool headerBand = view->property("bandActive").toBool();
+        std::fprintf(stderr, "band step: after header drag headerBand=%d bandActive=%d bandNull=%d rect=(%.1f,%.1f,%.1f,%.1f)\n",
+            static_cast<int>(headerBand),
+            static_cast<int>(view->property("bandActive").toBool()),
+            view->property("band").isNull() ? 1 : 0,
+            view->property("bandRect").toRectF().x(), view->property("bandRect").toRectF().y(),
+            view->property("bandRect").toRectF().width(), view->property("bandRect").toRectF().height());
         release(headerStart + QPointF(0, 80));
         if (headerBand) { fail("a band started from the column header", 805); return; }
         // REQ-SEL-038: a press on a row selects that row and never starts a band.
