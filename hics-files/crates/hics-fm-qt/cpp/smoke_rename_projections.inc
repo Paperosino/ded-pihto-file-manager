@@ -75,10 +75,22 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
             if (parent->clip()) visible = visible.intersected(parent->mapRectToScene(parent->boundingRect()));
         if (visible.isEmpty()) return false;
         const auto point = visible.center();
+        const bool diagnoseMenu = item->objectName() == "entryRenameAction";
+        auto menuClickState = [&](const char* phase, QEvent::Type type, bool accepted) {
+            if (!diagnoseMenu) return;
+            qWarning() << "rename-projections entryRenameAction click event" << phase << "type" << int(type)
+                << "fixedPoint" << point << "initialVisibleCenter" << visible.center()
+                << "actualFrame" << item->mapRectToScene(QRectF(0,0,item->width(),item->height()))
+                << "pressed" << item->property("pressed") << "down" << item->property("down")
+                << "hovered" << item->property("hovered") << "activeFocus" << item->hasActiveFocus()
+                << "enabled" << item->isEnabled() << "visible" << item->isVisible() << "accepted" << accepted;
+        };
         for (auto type : {QEvent::MouseMove, QEvent::MouseButtonPress, QEvent::MouseButtonRelease}) {
+            menuClickState("before",type,false);
             QMouseEvent event(type, point, point, type == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton,
                 type == QEvent::MouseButtonPress ? Qt::LeftButton : Qt::NoButton, Qt::NoModifier);
             QCoreApplication::sendEvent(window, &event);
+            menuClickState("after",type,event.isAccepted());
         }
         return true;
     };
