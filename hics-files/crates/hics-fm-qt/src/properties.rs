@@ -174,7 +174,11 @@ impl qobject::PropertiesModel {
                 Ok(_) => {
                     let mut acl_context = OpContext::new(DirGeneration(generation));
                     acl_context.deadline = Some(Instant::now() + Duration::from_secs(5));
-                    LocalBackend.access_acl(&parsed, acl_context).await.ok().filter(|acl| acl.extended)
+                    LocalBackend
+                        .access_acl(&parsed, acl_context)
+                        .await
+                        .ok()
+                        .filter(|acl| acl.extended)
                 },
                 Err(_) => None,
             };
@@ -287,7 +291,10 @@ impl qobject::PropertiesModel {
 /// keywords (REQ-META-118). The permissions are the entry's own, before the mask; the
 /// kernel applies the mask, so a reader who needs the effective grant sees it in the
 /// `mask::` line right below.
-fn acl_text(acl: &hics_fm_vfs::AclSnapshot, lookup: impl Fn(bool, u32) -> Option<String>) -> String {
+fn acl_text(
+    acl: &hics_fm_vfs::AclSnapshot,
+    lookup: impl Fn(bool, u32) -> Option<String>,
+) -> String {
     let permission = |bits: u16| {
         [
             if bits & 0o4 != 0 { 'r' } else { '-' },

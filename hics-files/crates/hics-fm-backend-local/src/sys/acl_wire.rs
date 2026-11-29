@@ -78,7 +78,8 @@ pub(crate) fn read_attribute(file: &File, name: &[u8]) -> io::Result<Option<Vec<
 /// Every malformed shape is an error rather than a partial answer: a truncated value or an
 /// unknown tag would otherwise make the file look more closed than it is.
 pub(crate) fn decode(bytes: &[u8]) -> io::Result<Vec<AclEntry>> {
-    let header = bytes.get(..4).ok_or_else(|| io::Error::other("ACL value is shorter than its header"))?;
+    let header =
+        bytes.get(..4).ok_or_else(|| io::Error::other("ACL value is shorter than its header"))?;
     let version = u32::from_le_bytes([header[0], header[1], header[2], header[3]]);
     if version != ACL_VERSION {
         return Err(io::Error::other("ACL value has an unknown version"));

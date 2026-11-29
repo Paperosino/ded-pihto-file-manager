@@ -4,8 +4,8 @@ use hics_fm_vfs::{AclSnapshot, Follow, OpContext, StatSync, StatxLike, VfsError}
 use std::{
     ffi::{CString, OsStr},
     fs::{File, OpenOptions},
-    io,
     future::Future,
+    io,
     os::{
         fd::{AsRawFd, FromRawFd},
         unix::{ffi::OsStrExt, fs::OpenOptionsExt},
@@ -153,8 +153,9 @@ fn read_acl(uri: &Uri, context: &OpContext) -> Result<AclSnapshot, VfsError> {
         // The mount stores no ACLs. "We did not look" is reported as the mode projection
         // with the marker off, so a caller can still show the permissions it knows.
         None => {
-            let observed = super::sys::stat_at(entry.as_raw_fd(), b"", Follow::NoFollow, StatSync::Cached)
-                .map_err(io_error)?;
+            let observed =
+                super::sys::stat_at(entry.as_raw_fd(), b"", Follow::NoFollow, StatSync::Cached)
+                    .map_err(io_error)?;
             let mode = observed.mode.unwrap_or_default();
             Ok(AclSnapshot::mirrors_mode(mode))
         },

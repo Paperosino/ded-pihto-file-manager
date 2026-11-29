@@ -363,8 +363,13 @@ impl LocalBackend {
         &self,
         uri: &Uri,
         context: OpContext,
-    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<hics_fm_vfs::AclSnapshot, VfsError>> + Send + '_>>
-    {
+    ) -> std::pin::Pin<
+        Box<
+            dyn std::future::Future<Output = Result<hics_fm_vfs::AclSnapshot, VfsError>>
+                + Send
+                + '_,
+        >,
+    > {
         metadata::access_acl(uri.clone(), context)
     }
 

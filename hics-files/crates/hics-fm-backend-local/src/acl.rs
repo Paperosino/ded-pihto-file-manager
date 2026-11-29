@@ -27,7 +27,10 @@ fn tags(entries: &[AclEntry]) -> Vec<u16> {
 /// * `Some(minimal)` — the attribute is absent, so there is nothing beyond the mode;
 /// * `None` — the mount does not store ACLs at all (`EOPNOTSUPP`), which is *not* the same
 ///   fact as "there is no ACL" and must not be presented as one.
-pub(crate) fn access_acl(file: &File, context: &OpContext) -> Result<Option<AclSnapshot>, VfsError> {
+pub(crate) fn access_acl(
+    file: &File,
+    context: &OpContext,
+) -> Result<Option<AclSnapshot>, VfsError> {
     context.check()?;
     // Some filesystems (vfat, exfat, many FUSE and network mounts) reject ACL attributes
     // with EOPNOTSUPP/ENOTSUP; others return ENODATA for every file.
@@ -35,9 +38,8 @@ pub(crate) fn access_acl(file: &File, context: &OpContext) -> Result<Option<AclS
         Ok(None) => Ok(Some(snapshot(&[]))),
         Ok(Some(bytes)) => {
             context.check()?;
-            let entries = crate::sys::acl_wire::decode(&bytes).map_err(|error| {
-                VfsError::InvalidInput(error.to_string())
-            })?;
+            let entries = crate::sys::acl_wire::decode(&bytes)
+                .map_err(|error| VfsError::InvalidInput(error.to_string()))?;
             context.check()?;
             Ok(Some(snapshot(&entries)))
         },
@@ -67,12 +69,8 @@ fn snapshot(entries: &[AclEntry]) -> AclSnapshot {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::{
-        fs::OpenOptions,
-        io::Write,
-        os::unix::fs::OpenOptionsExt,
-    };
     use hics_fm_vfs::VfsError;
+    use std::{fs::OpenOptions, io::Write, os::unix::fs::OpenOptionsExt};
 
     fn context() -> OpContext {
         OpContext::new(hics_fm_core::DirGeneration(1))
@@ -148,10 +146,7 @@ mod tests {
         let link = root.path().join("link");
         std::os::unix::fs::symlink("plain.txt", &link)
             .map_err(|error| VfsError::Worker(error.to_string()))?;
-        let held = OpenOptions::new()
-            .read(true)
-            .custom_flags(libc::O_NOFOLLOW)
-            .open(&link);
+        let held = OpenOptions::new().read(true).custom_flags(libc::O_NOFOLLOW).open(&link);
         // Opening a link without following it is refused by the kernel (ELOOP), which is
         // exactly the refusal `EntryPath::open_entry_readable` expects from its fallback.
         assert_eq!(held.err().and_then(|error| error.raw_os_error()), Some(libc::ELOOP));
