@@ -5,7 +5,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_CONTEXT") == 1) {
     static bool dispatching = false, framesConnected = false;
     static QElapsedTimer deadline;
     static quint64 frame = 0, barrier = 0;
-    static int barrierStage = -1;
+    static int barrierStage = -1, barrierMode = -1;
     static QString sourceA, sourceB, frozenDialog;
     const QStringList modes{"tree", "columns", "list", "icons", "gallery", "list"};
     if (!deadline.isValid()) deadline.start();
@@ -35,7 +35,9 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_CONTEXT") == 1) {
         || model->property("refreshing").toBool() || model->property("sorting").toBool()
         || view->property("switching").toBool()) return;
     auto readyFrame = [&] {
-        if (barrierStage != stage) { barrierStage = stage; barrier = frame; window->update(); return false; }
+        if (barrierStage != stage || barrierMode != modeIndex) {
+            barrierStage = stage; barrierMode = modeIndex; barrier = frame; window->update(); return false;
+        }
         if (frame <= barrier) { window->update(); return false; }
         return true;
     };
