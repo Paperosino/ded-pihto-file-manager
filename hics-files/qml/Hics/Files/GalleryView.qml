@@ -48,6 +48,18 @@ FocusScope {
         publishing = false
         syncPreview()
     }
+    function completeEntryEdit(owner, row) {
+        if (!owner || owner !== directoryModel) return
+        const snapshot = owner.rowSourceSnapshot(row)
+        if (!snapshot.length) return
+        // Replace the pre-publication cursor with the trusted mutation result.
+        // The existing publication lifecycle resolves it after refresh settles.
+        if (!publishing) beginPublication()
+        pendingCursorSnapshot = snapshot
+        pendingEpoch = publicationEpoch
+        finishPublication()
+        ensureItemVisible(ribbon)
+    }
     readonly property string currentUri: entryUri
     readonly property real contentX: ribbon.contentX
     readonly property real contentY: 0

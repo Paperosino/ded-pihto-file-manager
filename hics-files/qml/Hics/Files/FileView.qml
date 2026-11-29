@@ -956,7 +956,7 @@ FocusScope {
         function onDirectoryCreated(row) {
             if (root.entryEditOwner !== root.activeDirectoryModel) return
             ++root.zoomGeneration
-            if (root.columnsActive && loader.item) {
+            if ((root.columnsActive || root.galleryActive) && loader.item) {
                 loader.item.completeEntryEdit(root.entryEditOwner, row)
                 return
             }
