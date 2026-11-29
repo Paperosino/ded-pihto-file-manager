@@ -534,6 +534,68 @@ struct TypeAheadRequest {
     include_current: bool,
     serial: u64,
 }
+type TreeReceipt = (String, hics_fm_vfs::LocalIdentity);
+type TreeSelectionOwner = Arc<std::sync::Mutex<hics_fm_core::SelectionContext<hics_fm_vfs::LocalIdentity>>>;
+
+struct TreeDeleteSelectionIntent {
+    owner: TreeSelectionOwner,
+    revision: u64,
+    generation: u64,
+    lead: Option<String>,
+    order: Vec<TreeReceipt>,
+}
+impl TreeDeleteSelectionIntent {
+    fn capture(model: &qobject::FolderModel) -> Self {
+        let owner = Arc::clone(&model.rust().selection_context);
+        let context = owner.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let revision = context.revision();
+        let lead = context.lead().map(str::to_owned);
+        drop(context);
+        Self {
+            owner, revision, lead, generation: model.rust().generation,
+            order: if model.rust().tree.get().is_some() { model.tree_context_order() } else { Vec::new() },
+        }
+    }
+    fn candidates(&self, targets: &BTreeSet<String>) -> Vec<TreeReceipt> {
+        self.lead.as_ref()
+            .and_then(|lead| self.order.iter().position(|(uri, _)| uri == lead))
+            .map(|index| self.order[index + 1..].iter().chain(self.order[..index].iter().rev())
+                .filter(|(uri, _)| !targets.contains(uri)).cloned().collect())
+            .unwrap_or_default()
+    }
+    fn apply(&self, owner: &TreeSelectionOwner, generation: u64, removed: &[TreeReceipt],
+        successor: Option<TreeReceipt>, cancelled: bool)
+    {
+        if self.order.is_empty() || generation != self.generation || !Arc::ptr_eq(&self.owner, owner) {
+            return;
+        }
+        let mut context = owner.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if context.revision() != self.revision || removed.is_empty() { return; }
+        for receipt in removed {
+            if context.contains(&receipt.0, &receipt.1) { context.select(receipt, 1, &[]); }
+        }
+        let lead_removed = self.lead.as_ref().is_some_and(|lead|
+            removed.iter().any(|(uri, _)| uri == lead));
+        if !lead_removed {
+            if let Some(lead) = &self.lead { context.move_lead(lead.clone()); }
+        } else if context.is_empty() {
+            context.clear();
+            if !cancelled {
+                if let Some(successor) = successor { context.select(&successor, 0, &[]); }
+            }
+        } else if let Some((uri, _)) = self.order.iter()
+            .find(|(uri, identity)| context.contains(uri, identity))
+        {
+            context.move_lead(uri.clone());
+        }
+    }
+}
+fn validated_tree_successor(candidate: TreeReceipt, observed: Option<hics_fm_vfs::LocalIdentity>)
+    -> Option<TreeReceipt>
+{
+    (observed == Some(candidate.1)).then_some(candidate)
+}
+
 #[derive(Default)]
 pub struct FolderModelRust {
     /// Expansion state for tree mode; built on first use so browsing never pays for it.
@@ -1210,23 +1272,9 @@ impl qobject::FolderModel {
         };
         // Capture the published Tree order, never reconstruct a deleted cursor from a URI.
         // The operation owns this intent only until its single completion callback.
-        let selection_owner = Arc::clone(&self.rust().selection_context);
-        let (selection_revision, lead) = {
-            let context = selection_owner.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-            (context.revision(), context.lead().map(str::to_owned))
-        };
-        let order = if self.rust().tree.get().is_some() {
-            self.tree_context_order()
-        } else {
-            Vec::new()
-        };
+        let intent = TreeDeleteSelectionIntent::capture(self.as_ref().get_ref());
         let target_uris: BTreeSet<_> = targets.iter().map(|source| source.uri.to_string()).collect();
-        let candidates: Vec<_> = lead.as_ref()
-            .and_then(|lead| order.iter().position(|(uri, _)| uri == lead))
-            .map(|index| order[index + 1..].iter().chain(order[..index].iter().rev())
-                .filter(|(uri, _)| !target_uris.contains(uri))
-                .cloned().collect())
-            .unwrap_or_default();
+        let candidates = intent.candidates(&target_uris);
         let cancellation = CancellationToken::new();
         self.as_mut().rust_mut().trash_serial = serial;
         self.as_mut().rust_mut().trash_cancellation = cancellation.clone();
@@ -1280,7 +1328,7 @@ impl qobject::FolderModel {
             }
             let mut successor = None;
             if !cancellation.is_cancelled()
-                && lead.as_ref().is_some_and(|lead| removed.iter().any(|(uri, _)| uri == lead))
+                && intent.lead.as_ref().is_some_and(|lead| removed.iter().any(|(uri, _)| uri == lead))
             {
                 for (uri, expected) in candidates {
                     if cancellation.is_cancelled() { break; }
@@ -1289,8 +1337,8 @@ impl qobject::FolderModel {
                     if let Ok(metadata) = backend.stat(&parsed, hics_fm_vfs::Follow::NoFollow,
                         hics_fm_vfs::StatSync::Refresh, context).await
                     {
-                        if metadata.local_identity == Some(expected) {
-                            successor = Some((uri, expected));
+                        if let Some(receipt) = validated_tree_successor((uri, expected), metadata.local_identity) {
+                            successor = Some(receipt);
                             break;
                         }
                     }
@@ -1301,37 +1349,8 @@ impl qobject::FolderModel {
                 if model.rust().trash_serial != serial {
                     return;
                 }
-                if !order.is_empty() && model.rust().generation == generation
-                    && Arc::ptr_eq(&selection_owner, &model.rust().selection_context)
-                {
-                    let mut context = selection_owner.lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner);
-                    if context.revision() == selection_revision {
-                        for receipt in &removed {
-                            if context.contains(&receipt.0, &receipt.1) {
-                                context.select(receipt, 1, &[]);
-                            }
-                        }
-                        if !removed.is_empty() {
-                            let lead_removed = lead.as_ref().is_some_and(|lead|
-                                removed.iter().any(|(uri, _)| uri == lead));
-                            if !lead_removed {
-                                if let Some(lead) = &lead { context.move_lead(lead.clone()); }
-                            } else if context.is_empty() {
-                                context.clear();
-                                if !cancellation.is_cancelled() {
-                                    if let Some(successor) = successor {
-                                        context.select(&successor, 0, &[]);
-                                    }
-                                }
-                            } else if let Some((uri, _)) = order.iter()
-                                .find(|(uri, identity)| context.contains(uri, identity))
-                            {
-                                context.move_lead(uri.clone());
-                            }
-                        }
-                    }
-                }
+                intent.apply(&model.rust().selection_context, model.rust().generation,
+                    &removed, successor, cancellation.is_cancelled());
                 model.as_mut().sync_selection_context();
                 model.as_mut().set_trash_done(done);
                 model.as_mut().set_trashing(false);
@@ -3942,5 +3961,109 @@ mod folder_key_bytes_tests {
         assert_ne!(raw_key, folder_state_key(&literal_escape).0);
         assert_eq!(Uri::parse(&raw_key)?.local_bytes(), b"/tmp/name-\xff");
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tree_delete_selection_tests {
+    use super::*;
+
+    fn receipt(name: &str, inode: u64) -> TreeReceipt {
+        (format!("file:///tree/{name}"), hics_fm_vfs::LocalIdentity {
+            device_major: 1, device_minor: 2, inode, mount_id: Some(3), birth: Some((4, 5)),
+        })
+    }
+    fn fixture() -> (TreeDeleteSelectionIntent, Vec<TreeReceipt>) {
+        let order = vec![receipt("previous", 1), receipt("deleted", 2), receipt("next", 3)];
+        let owner = TreeSelectionOwner::default();
+        let mut context = owner.lock().unwrap();
+        context.select(&order[1], 0, &order);
+        let revision = context.revision();
+        drop(context);
+        (TreeDeleteSelectionIntent { owner, revision, generation: 7,
+            lead: Some(order[1].0.clone()), order: order.clone() }, order)
+    }
+    #[test]
+    fn next_then_previous_requires_original_identity_and_excludes_targets() {
+        let (intent, order) = fixture();
+        let targets = BTreeSet::from([order[1].0.clone()]);
+        let candidates = intent.candidates(&targets);
+        assert_eq!(candidates, vec![order[2].clone(), order[0].clone()]);
+        assert_eq!(intent.candidates(&BTreeSet::from([order[1].0.clone(), order[2].0.clone()])),
+            vec![order[0].clone()]);
+        let replacement = receipt("next", 99);
+        let successor = candidates.into_iter().find_map(|candidate| {
+            let observed = if candidate.0 == replacement.0 { replacement.1 } else { order[0].1 };
+            validated_tree_successor(candidate, Some(observed))
+        });
+        assert_eq!(successor, Some(order[0].clone()));
+        assert!(validated_tree_successor(order[2].clone(), None).is_none());
+        intent.apply(&intent.owner, 7, &order[1..2], successor, false);
+        let context = intent.owner.lock().unwrap();
+        assert_eq!(context.len(), 1);
+        assert!(context.contains(&order[0].0, &order[0].1));
+        assert_eq!(context.lead(), Some(order[0].0.as_str()));
+    }
+    #[test]
+    fn successful_delete_selects_next_and_never_retains_removed_receipt() {
+        let (intent, order) = fixture();
+        intent.apply(&intent.owner, 7, &order[1..2], Some(order[2].clone()), false);
+        let context = intent.owner.lock().unwrap();
+        assert_eq!(context.len(), 1);
+        assert!(context.contains(&order[2].0, &order[2].1));
+        assert!(!context.contains(&order[1].0, &order[1].1));
+        assert_eq!(context.lead(), Some(order[2].0.as_str()));
+    }
+    #[test]
+    fn changed_generation_owner_selection_or_explicit_clear_rejects_intent() {
+        let (intent, order) = fixture();
+        intent.apply(&intent.owner, 8, &order[1..2], Some(order[2].clone()), false);
+        assert!(intent.owner.lock().unwrap().contains(&order[1].0, &order[1].1));
+        let other = TreeSelectionOwner::default();
+        other.lock().unwrap().select(&order[0], 0, &order);
+        intent.apply(&other, 7, &order[1..2], Some(order[2].clone()), false);
+        assert!(other.lock().unwrap().contains(&order[0].0, &order[0].1));
+        intent.owner.lock().unwrap().select(&order[0], 0, &order);
+        intent.apply(&intent.owner, 7, &order[1..2], Some(order[2].clone()), false);
+        assert!(intent.owner.lock().unwrap().contains(&order[0].0, &order[0].1));
+        intent.owner.lock().unwrap().clear();
+        intent.apply(&intent.owner, 7, &order[1..2], Some(order[2].clone()), false);
+        assert!(intent.owner.lock().unwrap().is_empty());
+    }
+    #[test]
+    fn no_success_is_noop_and_cancel_never_selects_successor() {
+        let (intent, order) = fixture();
+        intent.apply(&intent.owner, 7, &[], Some(order[2].clone()), false);
+        assert_eq!(intent.owner.lock().unwrap().revision(), intent.revision);
+        intent.apply(&intent.owner, 7, &order[1..2], Some(order[2].clone()), true);
+        let context = intent.owner.lock().unwrap();
+        assert!(context.is_empty());
+        assert_eq!(context.lead(), None);
+    }
+    #[test]
+    fn partial_failure_keeps_failed_receipt_and_preserves_surviving_lead() {
+        let (mut intent, order) = fixture();
+        {
+            let mut context = intent.owner.lock().unwrap();
+            context.select_all(&order[..2]);
+            intent.revision = context.revision();
+        }
+        intent.apply(&intent.owner, 7, &order[1..2], Some(order[2].clone()), false);
+        let context = intent.owner.lock().unwrap();
+        assert_eq!(context.len(), 1);
+        assert!(context.contains(&order[0].0, &order[0].1));
+        assert_eq!(context.lead(), Some(order[0].0.as_str()));
+        drop(context);
+        let (mut intent, order) = fixture();
+        {
+            let mut context = intent.owner.lock().unwrap();
+            context.select_all(&order[..2]);
+            context.move_lead(order[0].0.clone());
+            intent.lead = Some(order[0].0.clone());
+            intent.revision = context.revision();
+        }
+        intent.apply(&intent.owner, 7, &order[1..2], None, false);
+        let context = intent.owner.lock().unwrap();
+        assert_eq!(context.lead(), Some(order[0].0.as_str()));
     }
 }
