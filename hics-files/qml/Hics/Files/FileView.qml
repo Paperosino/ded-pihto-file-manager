@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Window
 import Hics.Files 1.0
 FocusScope {
     id: root
@@ -208,6 +209,7 @@ FocusScope {
     NewFolderEditor {
         id: creationEditor
         objectName: "newFolderEditor"
+        z: 2
         anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
         visible: root.newFolderEditing
         directoryModel: root.activeDirectoryModel
@@ -268,6 +270,7 @@ FocusScope {
             : previousColumns ? previousColumns.activeLocation : directoryModel.location
         const previousSelection = pendingSelectionRestore.length ? pendingSelectionRestore
             : previousTree ? previousTree.selectedSourcesJson() : activeDirectoryModel.selectedSourcesJson()
+        beginViewCrossfade()
         clearTypeAhead()
         preparingSelectionRestore = true
         try {
@@ -966,6 +969,89 @@ FocusScope {
     }
     onCurrentIndexChanged: if (!root.columnsActive && !root.treeActive && loader.item && loader.item.currentIndex !== currentIndex) loader.item.currentIndex = currentIndex
     Component.onCompleted: reloadColumnWidths()
+    // M06: a live texture displays the sole input/model projection. On replacement
+    // its last rendered texture freezes; the second slot displays the new projection.
+    // Recursive rendering is off: these layers never request idle animation frames.
+    readonly property bool viewEffectsVisible: visible && width > 0 && height > 0 && Motion.viewDuration > 0
+        && root.Window.window && root.Window.window.visible
+        && root.Window.window.visibility !== Window.Minimized
+    property int activeViewTexture: 0
+    property int outgoingViewTexture: -1
+    property real outgoingViewOpacity: 0
+    function finishViewCrossfade() {
+        viewCrossfade.stop()
+        outgoingViewTexture = -1
+        outgoingViewOpacity = 0
+    }
+    function beginViewCrossfade() {
+        if (!viewEffectsVisible) { finishViewCrossfade(); return }
+        // A burst changes the underlying projection immediately and keeps the current
+        // alpha. It neither restarts the old image at 1 nor queues obsolete modes.
+        if (outgoingViewTexture >= 0) return
+        const slot = activeViewTexture === 0 ? viewTexture0 : viewTexture1
+        if (!slot.item || !slot.item.textureReady) return
+        outgoingViewTexture = activeViewTexture
+        activeViewTexture = 1 - activeViewTexture
+        outgoingViewOpacity = 1
+        viewCrossfade.start()
+    }
+    onViewEffectsVisibleChanged: if (!viewEffectsVisible) finishViewCrossfade()
+    NumberAnimation {
+        id: viewCrossfade
+        objectName: "viewContentCrossfade"
+        target: root
+        property: "outgoingViewOpacity"
+        from: 1; to: 0
+        duration: Motion.viewDuration
+        easing.type: Easing.BezierSpline
+        easing.bezierCurve: Motion.viewCurve
+        onFinished: root.finishViewCrossfade()
+    }
+    Loader {
+        id: viewTexture0
+        objectName: "viewTextureSlot0"
+        property int textureIndex: 0
+        active: root.viewEffectsVisible && (root.activeViewTexture === 0 || root.outgoingViewTexture === 0)
+        anchors.fill: parent
+        z: root.outgoingViewTexture === textureIndex ? 1 : 0
+        sourceComponent: viewTextureComponent
+        onLoaded: item.textureIndex = textureIndex
+    }
+    Loader {
+        id: viewTexture1
+        objectName: "viewTextureSlot1"
+        property int textureIndex: 1
+        active: root.viewEffectsVisible && (root.activeViewTexture === 1 || root.outgoingViewTexture === 1)
+        anchors.fill: parent
+        z: root.outgoingViewTexture === textureIndex ? 1 : 0
+        sourceComponent: viewTextureComponent
+        onLoaded: item.textureIndex = textureIndex
+    }
+    Component {
+        id: viewTextureComponent
+        ShaderEffectSource {
+            property int textureIndex: 0
+            property bool textureReady: false
+            objectName: root.outgoingViewTexture === textureIndex ? "viewOutgoingSnapshot" : "viewLiveTexture"
+            sourceItem: viewSurface
+            hideSource: true
+            live: root.activeViewTexture === textureIndex
+            recursive: false
+            enabled: false
+            Accessible.ignored: true
+            z: live ? 0 : 1
+            opacity: root.outgoingViewTexture === textureIndex ? root.outgoingViewOpacity : 1
+            // Initial scheduled capture confirms a rendered frame exists before freeze.
+            onScheduledUpdateCompleted: textureReady = true
+        }
+    }
+    Item {
+        id: viewSurface
+        objectName: "viewContentSurface"
+        anchors.fill: parent
+        // Match the ApplicationWindow canvas. Opaque snapshots allow source-over
+        // fading without dimming overlapping glyphs or exposing the live old view.
+        Rectangle { anchors.fill: parent; color: Theme.surface; z: -2 }
     // The list view carries a column header (REQ-VIEW-032); the icon grid has none.
     ListHeader {
         id: listHeader
@@ -1020,6 +1106,7 @@ FocusScope {
     }
     Loader {
         id: loader
+        objectName: "activeViewLoader"
         anchors.fill: parent
         anchors.topMargin: (root.newFolderEditing ? creationEditor.height + Theme.small : 0)
             + (listHeader.visible ? listHeader.height : 0)
@@ -1031,6 +1118,7 @@ FocusScope {
             else { item.currentIndex = root.currentIndex; if (root.galleryActive) item.forceActiveFocus() }
         }
     }
+    } // viewSurface: stable source, independent of Loader item lifetime
     Component {
         id: galleryViewComponent
         GalleryView {
@@ -1212,6 +1300,7 @@ FocusScope {
     Item {
         id: backgroundSurface
         objectName: "viewBackground"
+        parent: viewSurface
         anchors.fill: parent
         // Below the scrolling viewport: a plain Item does not hit-test, but a press has to
         // reach the row's own TapHandler before this surface's handlers consider it, and a
