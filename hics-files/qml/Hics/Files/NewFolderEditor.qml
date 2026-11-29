@@ -6,6 +6,7 @@ Rectangle {
     id: editor
     required property var directoryModel
     property alias text: nameField.text
+    readonly property bool inputMethodComposing: nameField.inputMethodComposing
     property bool renameMode: false
     signal cancelRequested()
     function focusName() {

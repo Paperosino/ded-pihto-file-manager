@@ -1364,7 +1364,12 @@ FocusScope {
         // REQ-SEL-003: any key cancels a single-click opening that is still waiting, so a
         // user who starts typing or navigating is not launched somewhere mid-keystroke.
         if (root.pendingOpenRow >= 0) root.cancelPendingOpen()
-        if (newFolderEditing) { event.accepted = false; return }
+        if (newFolderEditing) {
+            // Escape can arrive before the queued focus handoff to the name field.
+            event.accepted = event.key === Qt.Key_Escape && !creationEditor.inputMethodComposing
+            if (event.accepted) cancelNewFolder()
+            return
+        }
         if (typeInput.inputMethodComposing && event.key !== Qt.Key_Escape) { event.accepted = false; return }
         if (event.key === Qt.Key_Escape && root.pasteReadPending) {
             root.cancelPasteRequested()
