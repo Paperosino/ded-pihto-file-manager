@@ -4,7 +4,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_MENU_INTERRUPT") == 1) {
     static int stage = 0, phase = 0;
     static bool dispatching = false, connected = false;
     static quint64 frames = 0, barrier = 0;
-    static double closingFrom = 0;
+    static double closingFrom = 0, lastAlpha = 0;
     static QElapsedTimer deadline;
     if (!deadline.isValid()) deadline.start();
     if (dispatching) return;
@@ -80,6 +80,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_MENU_INTERRUPT") == 1) {
         } else if (progress < phase * 0.25) return;
         const double beforeScale = menu->property("scale").toDouble();
         closingFrom = progress;
+        lastAlpha = progress;
         stage = 2;
         key(Qt::Key_Escape);
         if (!reduced && !continuous(progress, beforeScale)) { fail("close jumped from visible value"); return; }
@@ -88,6 +89,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_MENU_INTERRUPT") == 1) {
     }
     if (stage == 2) {
         const double before = menu->property("opacity").toDouble();
+        if (!reduced && before > lastAlpha + 0.002) { fail("closing opacity reversed or reset"); return; }
+        lastAlpha = before;
         if (!reduced && phase != 0 && before >= closingFrom - 0.001) return;
         const double beforeScale = menu->property("scale").toDouble();
         stage = 3;
@@ -95,9 +98,12 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_MENU_INTERRUPT") == 1) {
         // overlay consumes a pointer press on the underlying toolbar as dismissal.
         if (!QMetaObject::invokeMethod(menu, "open")) { fail("native Popup.open missing"); return; }
         if (!reduced && !continuous(before, beforeScale)) { fail("reopen jumped from visible value"); return; }
+        lastAlpha = menu->property("opacity").toDouble();
         return;
     }
     if (stage == 3) {
+        if (!reduced && alpha < lastAlpha - 0.002) { fail("reopening opacity reversed or reset"); return; }
+        lastAlpha = alpha;
         if (!menu->property("opened").toBool()) return;
         if (qAbs(alpha - 1) > 0.001 || qAbs(scale - 1) > 0.001) { fail("reopened menu failed final geometry"); return; }
         const QString target = phase % 2 == 0 ? QStringLiteral("icons") : QStringLiteral("list");
