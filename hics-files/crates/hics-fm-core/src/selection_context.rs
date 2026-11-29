@@ -59,25 +59,37 @@ impl<I: Clone + Eq> SelectionContext<I> {
             }
         }
     }
+    /// Monotonic owner revision for retained receipts, cursor changes and navigation.
+    /// Projection-only changes do not advance it; observers must also watch their rows.
     pub fn revision(&self) -> u64 {
         self.revision
     }
+    /// Retained receipt count, including hidden and collapsed objects.
+    /// This is not an operation target count; intersect with the current projection first.
     pub fn len(&self) -> usize {
         self.current.items.len()
     }
+    /// Whether no receipt is retained, irrespective of the visible projection.
     pub fn is_empty(&self) -> bool {
         self.current.items.is_empty()
     }
+    /// Global cursor URI, which may remain unselected after a toggle or be off projection.
     pub fn lead(&self) -> Option<&str> {
         self.current.lead.as_deref()
     }
+    /// Frozen selected identity at this URI; never refresh it from a later observation.
     pub fn receipt(&self, uri: &str) -> Option<&I> {
         self.current.items.get(uri)
     }
+    /// Whether both the URI and its frozen receipt match an observed object.
+    /// Equal local row IDs or equal identities under another URI do not establish selection.
     pub fn contains(&self, uri: &str, identity: &I) -> bool {
         self.receipt(uri) == Some(identity)
     }
-    /// Actual navigation only. Representation changes must not call this.
+    /// Enter an actual user navigation scope, restoring its recent frozen selection or empty.
+    /// Up to sixteen departed scopes retain receipts, anchor and lead; scroll is a UI concern.
+    /// A different scope invalidates observations and previews. Representation changes must
+    /// not call this method, and revisiting the already active scope is a no-op.
     pub fn navigate(&mut self, uri: String) {
         if self.scope.as_ref() == Some(&uri) {
             return;
@@ -101,11 +113,16 @@ impl<I: Clone + Eq> SelectionContext<I> {
         }
         self.revision = self.revision.saturating_add(1);
     }
+    /// Explicitly deselect everything and clear anchor/lead in the current navigation scope.
+    /// An active preview can still restore its admitted base when cancelled.
     pub fn clear(&mut self) {
         let before = self.current.clone();
         self.current = Scope::default();
         self.changed(before);
     }
+    /// Replace selection with the supplied visible order, anchoring first and leading last.
+    /// During an additive preview, union these hits with its full retained base instead.
+    /// Callers supply only observations from their actual published projection.
     pub fn select_all(&mut self, order: &[(String, I)]) {
         let before = self.current.clone();
         self.current.items = self
@@ -124,6 +141,7 @@ impl<I: Clone + Eq> SelectionContext<I> {
         self.current.lead = order.last().map(|(uri, _)| uri.clone());
         self.changed(before);
     }
+    /// Establish a keyboard range anchor without selecting its URI or moving the lead.
     pub fn anchor_if_absent(&mut self, uri: String) {
         let before = self.current.clone();
         if self.current.anchor.is_none() {
@@ -131,6 +149,9 @@ impl<I: Clone + Eq> SelectionContext<I> {
         }
         self.changed(before);
     }
+    /// Apply a visible target gesture: bit 0 toggles/adds, bit 1 ranges in `order`.
+    /// Plain selection replaces; Shift without a visible anchor starts at the target.
+    /// Ctrl preserves the anchor, and Ctrl+Shift adds the inclusive range.
     pub fn select(&mut self, target: &(String, I), modifiers: i32, order: &[(String, I)]) {
         let before = self.current.clone();
         if modifiers & 2 != 0 {
@@ -163,6 +184,8 @@ impl<I: Clone + Eq> SelectionContext<I> {
         self.current.lead = Some(target.0.clone());
         self.changed(before);
     }
+    /// Replace selection with its complement in the supplied visible order.
+    /// No off-projection URI is added; an invisible anchor or lead is cleared.
     pub fn invert(&mut self, order: &[(String, I)]) {
         let before = self.current.clone();
         self.current.items =
@@ -178,6 +201,9 @@ impl<I: Clone + Eq> SelectionContext<I> {
     /// Follow a confirmed unique physical rename without changing its receipt.
     pub fn rename_receipt(&mut self, from: &str, to: &str, identity: &I) {
         fn migrate<I: Clone + Eq>(scope: &mut Scope<I>, from: &str, to: &str, identity: &I) {
+            if scope.items.get(from).is_some_and(|receipt| receipt != identity) {
+                return;
+            }
             if scope.items.get(from) == Some(identity) && !scope.items.contains_key(to) {
                 if let Some(receipt) = scope.items.remove(from) {
                     scope.items.insert(to.to_string(), receipt);
@@ -202,6 +228,8 @@ impl<I: Clone + Eq> SelectionContext<I> {
         }
         self.changed(before);
     }
+    /// Admit one scope-bound rubber-band transaction, returning false if one is active.
+    /// Its complete receipt/anchor/lead base stays internal; additive updates retain that base.
     pub fn begin_preview(&mut self, additive: bool) -> bool {
         if self.preview.is_some() {
             return false;
@@ -209,6 +237,8 @@ impl<I: Clone + Eq> SelectionContext<I> {
         self.preview = Some((self.epoch, self.current.clone(), additive));
         true
     }
+    /// Commit a preview, or restore its reconciled base on cancellation.
+    /// A navigation scope change invalidates the transaction, so late cancellation is inert.
     pub fn finish_preview(&mut self, commit: bool) {
         if let Some((epoch, state, _)) = self.preview.take() {
             if !commit && epoch == self.epoch {
@@ -218,6 +248,8 @@ impl<I: Clone + Eq> SelectionContext<I> {
             }
         }
     }
+    /// Issue removal authority at request admission, shared across attached projections.
+    /// Only the latest admitted request for this parent and navigation epoch may reconcile.
     pub fn begin_observation(&mut self, parent: &str) -> SelectionObservation {
         self.serial = self.serial.saturating_add(1);
         self.observations.insert(parent.to_string(), self.serial);
@@ -228,6 +260,10 @@ impl<I: Clone + Eq> SelectionContext<I> {
             revision: self.revision,
         }
     }
+    /// Reconcile live receipts and the preview base against a complete parent listing.
+    /// `complete` must be false for failed, cancelled, truncated or filtered observations.
+    /// A receipt chosen after admission is protected; older removed/replaced receipts are
+    /// dropped without adopting the observed replacement. Stale scope/parent tokens are inert.
     pub fn finish_observation(
         &mut self,
         observation: &SelectionObservation,
@@ -259,17 +295,20 @@ impl<I: Clone + Eq> SelectionContext<I> {
             uri.rsplit_once('/').map(|(prefix, _)| prefix)
                 == Some(observation.parent.trim_end_matches('/'))
         };
+        let observed: BTreeMap<_, _> =
+            entries.iter().map(|(uri, identity)| (uri.as_str(), identity)).collect();
         scope.items.retain(|uri, identity| {
             !direct(uri)
                 || scope.admitted.get(uri).is_some_and(|revision| *revision > observation.revision)
-                || entries.iter().any(|(actual, observed)| actual == uri && observed == identity)
+                || observed.get(uri.as_str()).is_some_and(|actual| *actual == &*identity)
         });
         scope.admitted.retain(|uri, _| scope.items.contains_key(uri));
         for cursor in [&mut scope.anchor, &mut scope.lead] {
-            if cursor
-                .as_ref()
-                .is_some_and(|uri| direct(uri) && !entries.iter().any(|(actual, _)| actual == uri))
-            {
+            if cursor.as_ref().is_some_and(|uri| {
+                direct(uri)
+                    && !observed.contains_key(uri.as_str())
+                    && !scope.items.contains_key(uri)
+            }) {
                 *cursor = None;
             }
         }
@@ -362,6 +401,11 @@ mod tests {
         context.finish_observation(&observation, &[], true);
         assert_eq!(context.receipt(&a.0), None);
         assert!(context.contains(&b.0, &2));
+        assert_eq!(
+            context.lead(),
+            Some(b.0.as_str()),
+            "a stale observation cannot clear the newer selected cursor"
+        );
         context.begin_preview(false);
         let observation = context.begin_observation("file:///a");
         context.select_all(&[]);
@@ -382,5 +426,6 @@ mod tests {
         context.rename_receipt("file:///a/new", "file:///a/replacement", &8);
         assert!(context.contains("file:///a/new", &7));
         assert!(!context.contains("file:///a/replacement", &8));
+        assert_eq!(context.lead(), Some("file:///a/new"));
     }
 }
