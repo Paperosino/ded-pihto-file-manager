@@ -22,7 +22,18 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
         stage = -1; QCoreApplication::exit(905);
     };
     if (stage < 0) return;
-    if (deadline.elapsed() > 35000) { fail("own deadline"); return; }
+    if (deadline.elapsed() > 35000) {
+        auto* pendingView = root->findChild<QQuickItem*>("folderView");
+        auto* pendingField = root->findChild<QQuickItem*>("newFolderName");
+        auto* pendingMenu = root->findChild<QObject*>("fileContextMenu");
+        qWarning() << "rename-projections deadline state" << "field" << pendingField
+            << "fieldFocus" << (pendingField && pendingField->hasActiveFocus())
+            << "editing" << (pendingView ? pendingView->property("newFolderEditing") : QVariant())
+            << "menuOpened" << (pendingMenu ? pendingMenu->property("opened") : QVariant())
+            << "menuVisible" << (pendingMenu ? pendingMenu->property("visible") : QVariant())
+            << "focus" << window->activeFocusItem();
+        fail("own deadline"); return;
+    }
     auto* view = root->findChild<QQuickItem*>("folderView");
     if (!view) { fail("missing FileView"); return; }
     if (!root->property("fontsReady").toBool() || model->property("busy").toBool()
@@ -323,10 +334,25 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
         return;
     }
     if (stage == 13) {
+        auto* menu = root->findChild<QObject*>("fileContextMenu");
+        if (!menu || !menu->property("opened").toBool()
+            || qAbs(menu->property("opacity").toReal()-1) > 0.001
+            || qAbs(menu->property("scale").toReal()-1) > 0.001) {
+            barrierStage = -1; return;
+        }
+        // A merely visible popup may still be opening at scaled geometry.
+        // Observe its settled opening plus a rendered frame before pointer input.
         if (!ready()) return;
         auto* action = root->findChild<QQuickItem*>("entryRenameAction");
         if (!action || !action->isVisible()) return;
+        qWarning() << "rename-projections settled menu click" << "opened" << menu->property("opened")
+            << "opacity" << menu->property("opacity") << "scale" << menu->property("scale")
+            << "actionFrame" << action->mapRectToScene(QRectF(0,0,action->width(),action->height()))
+            << "enabled" << action->isEnabled() << "editingBefore" << view->property("newFolderEditing");
         if (!click(action)) { fail("actual menu rename click failed"); return; }
+        qWarning() << "rename-projections menu click dispatched" << "editingAfter" << view->property("newFolderEditing")
+            << "renaming" << view->property("renamingEntry") << "targetUri" << view->property("renameTargetUri")
+            << "menuOpened" << menu->property("opened") << "menuVisible" << menu->property("visible");
         stage = 2; return;
     }
     if (stage == 2) {
