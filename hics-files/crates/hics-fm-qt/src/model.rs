@@ -143,6 +143,9 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "trashSelection"]
         fn trash_selection(self: Pin<&mut FolderModel>);
+        #[qinvokable]
+        #[cxx_name = "trashTreeSources"]
+        fn trash_tree_sources(self: Pin<&mut FolderModel>, sources_json: &QString);
         /// Cancel a running trash job; already moved objects stay in the trash.
         #[qinvokable]
         #[cxx_name = "cancelTrash"]
@@ -1212,6 +1215,36 @@ impl qobject::FolderModel {
             self.as_mut().set_trash_error(message(codes::NOTHING_TO_TRASH, &[]));
             return;
         }
+        self.start_checked_trash(sources, false);
+    }
+    /// Consume only the frozen Tree snapshot, never the current flat selection.
+    pub fn trash_tree_sources(mut self: Pin<&mut Self>, sources_json: &QString) {
+        if self.rust().trashing || self.rust().busy {
+            self.as_mut().set_trash_error(message(codes::DIRECTORY_BUSY, &[]));
+            return;
+        }
+        let sources = destructive_sources(&sources_json.to_string()).and_then(|sources| {
+            sources
+                .into_iter()
+                .map(|source| {
+                    checked_trash_source(source.uri, source.expected)
+                        .map_err(|error| error.to_string())
+                })
+                .collect::<Result<Vec<_>, _>>()
+        });
+        match sources {
+            Ok(sources) => self.start_checked_trash(sources, true),
+            Err(error) => self.as_mut().set_trash_error(QString::from(&error)),
+        }
+    }
+    fn start_checked_trash(mut self: Pin<&mut Self>, sources: Vec<CheckedTrashSource>, tree: bool) {
+        if sources.is_empty() {
+            self.as_mut().set_trash_error(message(codes::NOTHING_TO_TRASH, &[]));
+            return;
+        }
+        let intent = TreeDeleteSelectionIntent::capture(self.as_ref().get_ref(), tree);
+        let target_uris = sources.iter().map(|(uri, _, _)| uri.to_string()).collect();
+        let candidates = intent.candidates(&target_uris);
         let Some(runtime) = crate::RUNTIME.get() else {
             self.as_mut().set_trash_error(message(codes::RUNTIME_UNAVAILABLE, &[]));
             return;
@@ -1232,18 +1265,40 @@ impl qobject::FolderModel {
         runtime.spawn(async move {
             let mut done = 0i32;
             let mut failures: Vec<String> = Vec::new();
-            for (_uri, path, expected) in sources {
+            let mut removed = Vec::new();
+            let groups = if tree {
+                tree_trash_groups(sources)
+            } else {
+                sources.into_iter().map(|source| vec![source]).collect()
+            };
+            for group in groups {
                 if cancellation.is_cancelled() {
                     failures.push(String::from("Операция отменена"));
                     break;
                 }
+                let Some((_, path, expected)) = group.first() else { continue };
+                if tree {
+                    if let Err(error) =
+                        preflight_tree_trash(&group, generation, &cancellation).await
+                    {
+                        failures.push(format!("{}: {error}", path.display()));
+                        continue;
+                    }
+                }
+                let expected = *expected;
+                let path = path.clone();
                 let attempt = path.clone();
                 let outcome = tokio::task::spawn_blocking(move || {
                     hics_fm_backend_local::trash::trash_checked(&attempt, expected)
                 })
                 .await;
                 match outcome {
-                    Ok(Ok(_)) => done += 1,
+                    Ok(Ok(_)) => {
+                        done = done.saturating_add(i32::try_from(group.len()).unwrap_or(i32::MAX));
+                        removed.extend(
+                            group.into_iter().map(|(uri, _, identity)| (uri.to_string(), identity)),
+                        );
+                    },
                     Ok(Err(error)) => failures.push(format!(
                         "{}: {}",
                         path.display(),
@@ -1262,10 +1317,47 @@ impl qobject::FolderModel {
                     }
                 });
             }
+            let backend = LocalBackend;
+            let mut successor = None;
+            if !cancellation.is_cancelled()
+                && intent
+                    .lead
+                    .as_ref()
+                    .is_some_and(|lead| removed.iter().any(|(uri, _)| uri == lead))
+            {
+                for (uri, expected) in candidates {
+                    if cancellation.is_cancelled() {
+                        break;
+                    }
+                    let Ok(parsed) = Uri::parse(&uri) else { continue };
+                    let context = OpContext::new(DirGeneration(generation));
+                    if let Ok(metadata) = backend
+                        .stat(&parsed, hics_fm_vfs::Follow::NoFollow, StatSync::Refresh, context)
+                        .await
+                    {
+                        if let Some(receipt) =
+                            validated_tree_successor((uri, expected), metadata.local_identity)
+                        {
+                            successor = Some(receipt);
+                            break;
+                        }
+                    }
+                }
+            }
             let summary = failures.join("\n");
             let _ = qt.queue(move |mut model: Pin<&mut qobject::FolderModel>| {
                 if model.rust().trash_serial != serial {
                     return;
+                }
+                intent.apply(
+                    &model.rust().selection_context,
+                    model.rust().generation,
+                    &removed,
+                    successor,
+                    cancellation.is_cancelled(),
+                );
+                if tree {
+                    model.as_mut().sync_selection_context();
                 }
                 model.as_mut().set_trashing(false);
                 if !summary.is_empty() {
@@ -3488,11 +3580,102 @@ fn local_path_of(uri: &Uri) -> Option<std::path::PathBuf> {
     Some(std::path::PathBuf::from(std::ffi::OsString::from_vec(bytes.to_vec())))
 }
 
+type CheckedTrashSource = (Uri, std::path::PathBuf, hics_fm_vfs::LocalIdentity);
+
+/// Group only component ancestors, preserving raw path bytes. The shallowest selected
+/// source owns the complete subtree; preflight below must prove it is a directory.
+fn tree_trash_groups(mut sources: Vec<CheckedTrashSource>) -> Vec<Vec<CheckedTrashSource>> {
+    sources.sort_by_key(|(_, path, _)| path.components().count());
+    let mut roots: BTreeMap<std::path::PathBuf, usize> = BTreeMap::new();
+    let mut groups: Vec<Vec<CheckedTrashSource>> = Vec::new();
+    for source in sources {
+        let root = source.1.ancestors().skip(1).find_map(|parent| roots.get(parent).copied());
+        if let Some(index) = root {
+            groups[index].push(source);
+        } else {
+            roots.insert(source.1.clone(), groups.len());
+            groups.push(vec![source]);
+        }
+    }
+    groups
+}
+
+/// Observe on the worker only. Never replace a captured identity with fresh metadata.
+/// Each intermediate path is checked once per disjoint root, without following links.
+async fn preflight_tree_trash(
+    group: &[CheckedTrashSource],
+    generation: u64,
+    cancellation: &CancellationToken,
+) -> Result<(), String> {
+    let Some((_, root, _)) = group.first() else { return Ok(()) };
+    let mut observed = BTreeMap::new();
+    for (uri, path, expected) in group {
+        if path.components().any(|part| {
+            matches!(part, std::path::Component::ParentDir | std::path::Component::CurDir)
+        }) {
+            return Err(message(codes::SOURCE_CHANGED, &[]).to_string());
+        }
+        if cancellation.is_cancelled() {
+            return Err("Операция отменена".into());
+        }
+        let metadata = LocalBackend
+            .stat(
+                uri,
+                hics_fm_vfs::Follow::NoFollow,
+                StatSync::Refresh,
+                OpContext::new(DirGeneration(generation)),
+            )
+            .await
+            .map_err(|error| error.to_string())?;
+        if metadata.local_identity != Some(*expected) {
+            return Err(message(codes::SOURCE_CHANGED, &[]).to_string());
+        }
+        observed.insert(path.clone(), metadata.kind);
+    }
+    for (_, path, _) in group.iter().skip(1) {
+        for parent in path.ancestors().skip(1) {
+            if !parent.starts_with(root) {
+                return Err(message(codes::SOURCE_CHANGED, &[]).to_string());
+            }
+            let kind = if let Some(kind) = observed.get(parent) {
+                *kind
+            } else {
+                if cancellation.is_cancelled() {
+                    return Err("Операция отменена".into());
+                }
+                let uri = Uri::from_absolute_bytes(parent.as_os_str().as_bytes())
+                    .map_err(|error| error.to_string())?;
+                let metadata = LocalBackend
+                    .stat(
+                        &uri,
+                        hics_fm_vfs::Follow::NoFollow,
+                        StatSync::Refresh,
+                        OpContext::new(DirGeneration(generation)),
+                    )
+                    .await
+                    .map_err(|error| error.to_string())?;
+                observed.insert(parent.to_path_buf(), metadata.kind);
+                metadata.kind
+            };
+            if kind != EntryKind::Directory {
+                return Err(message(codes::SOURCE_CHANGED, &[]).to_string());
+            }
+            if parent == root {
+                break;
+            }
+        }
+    }
+    if cancellation.is_cancelled() {
+        return Err("Операция отменена".into());
+    }
+    Ok(())
+}
+
 /// Freeze the listed identity together with its exact URI/path, without filesystem access.
 fn checked_trash_source(
     uri: Uri,
     expected: Option<hics_fm_vfs::LocalIdentity>,
-) -> Result<(Uri, std::path::PathBuf, hics_fm_vfs::LocalIdentity), QString> {
+) -> Result<CheckedTrashSource, QString> {
     let expected = expected.ok_or_else(|| message(codes::MISSING_SOURCE_IDENTITY, &[]))?;
     let path = local_path_of(&uri).ok_or_else(|| message(codes::SOURCE_CHANGED, &[]))?;
     Ok((uri, path, expected))
@@ -3528,6 +3711,87 @@ fn source_names_snapshot(text: &str) -> Result<String, String> {
 #[cfg(test)]
 mod destructive_sources_tests {
     use super::*;
+
+    #[test]
+    fn tree_trash_groups_component_ancestors_without_lossy_prefixes() -> Result<(), String> {
+        let identity = hics_fm_vfs::LocalIdentity {
+            device_major: 0,
+            device_minor: 1,
+            inode: 42,
+            mount_id: None,
+            birth: None,
+        };
+        let sources = [
+            b"/a/raw-\xff/child".as_slice(),
+            b"/a/raw-\xff",
+            b"/a/raw-\xff-other/item",
+            b"/b/file",
+        ]
+        .into_iter()
+        .map(|path| {
+            let uri = Uri::from_absolute_bytes(path).map_err(|error| error.to_string())?;
+            checked_trash_source(uri, Some(identity)).map_err(|error| error.to_string())
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+        let groups = tree_trash_groups(sources);
+        assert_eq!(groups.len(), 3);
+        let nested = groups.iter().find(|group| group.len() == 2).ok_or("nested group")?;
+        assert_eq!(nested[0].1.as_os_str().as_bytes(), b"/a/raw-\xff");
+        assert_eq!(nested[1].1.as_os_str().as_bytes(), b"/a/raw-\xff/child");
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn tree_trash_preflight_refuses_changed_child_symlink_ancestor_and_cancellation()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let directory = root.path().join("parent");
+        std::fs::create_dir(&directory)?;
+        std::fs::write(directory.join("child"), b"original")?;
+        async fn captured(path: &Path) -> Result<CheckedTrashSource, Box<dyn std::error::Error>> {
+            let uri = Uri::from_absolute_bytes(path.as_os_str().as_bytes())?;
+            let metadata = LocalBackend
+                .stat(
+                    &uri,
+                    hics_fm_vfs::Follow::NoFollow,
+                    StatSync::Refresh,
+                    OpContext::new(DirGeneration(1)),
+                )
+                .await?;
+            checked_trash_source(uri, metadata.local_identity)
+                .map_err(|error| error.to_string().into())
+        }
+        let group = vec![captured(&directory).await?, captured(&directory.join("child")).await?];
+        let cancellation = CancellationToken::new();
+        assert!(preflight_tree_trash(&group, 1, &cancellation).await.is_ok());
+        std::fs::write(root.path().join("replacement"), b"replacement")?;
+        std::fs::rename(root.path().join("replacement"), directory.join("child"))?;
+        assert!(preflight_tree_trash(&group, 1, &cancellation).await.is_err());
+        assert_eq!(std::fs::read(directory.join("child"))?, b"replacement");
+        std::os::unix::fs::symlink(&directory, root.path().join("link"))?;
+        let link = root.path().join("link");
+        let linked = vec![captured(&link).await?, captured(&link.join("child")).await?];
+        assert!(preflight_tree_trash(&linked, 1, &cancellation).await.is_err());
+        // A selected directory must not cover an entry reached through an
+        // unselected intermediate symlink, even when its referent identity matches.
+        let outside = root.path().join("outside");
+        std::fs::create_dir(&outside)?;
+        std::fs::write(outside.join("leaf"), b"outside")?;
+        std::os::unix::fs::symlink(&outside, directory.join("via-link"))?;
+        let intermediate_link =
+            vec![captured(&directory).await?, captured(&directory.join("via-link/leaf")).await?];
+        assert!(preflight_tree_trash(&intermediate_link, 1, &cancellation).await.is_err());
+        std::fs::create_dir(directory.join("nested"))?;
+        std::fs::write(directory.join("nested/leaf"), b"inside")?;
+        let intermediate_directory =
+            vec![captured(&directory).await?, captured(&directory.join("nested/leaf")).await?];
+        assert!(preflight_tree_trash(&intermediate_directory, 1, &cancellation).await.is_ok());
+        cancellation.cancel();
+        assert!(
+            preflight_tree_trash(&[captured(&directory).await?], 1, &cancellation).await.is_err()
+        );
+        Ok(())
+    }
 
     #[test]
     fn trash_admission_requires_listed_identity_and_preserves_raw_path() -> Result<(), String> {
