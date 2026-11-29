@@ -60,7 +60,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_MENU_INTERRUPT") == 1) {
     };
     if (stage == 0) {
         if (!root->property("fontsReady").toBool() || model->property("busy").toBool()
-            || view->property("switching").toBool() || frames == 0) { window->update(); return; }
+            || frames == 0) { window->update(); return; }
         if (menu->property("visible").toBool()) { fail("fixture starts with open menu"); return; }
         stage = 1;
         if (!click(button)) { fail("native View button unavailable"); return; }
@@ -115,7 +115,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_MENU_INTERRUPT") == 1) {
         return;
     }
     if (stage == 4) {
-        if (menu->property("visible").toBool() || view->property("switching").toBool()) return;
+        if (menu->property("visible").toBool()) return;
         if (!view->hasActiveFocus()) { fail("closed popup did not return focus to active view"); return; }
         if (++phase < 5) { stage = 0; return; }
         barrier = frames;
