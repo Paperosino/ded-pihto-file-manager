@@ -67,13 +67,24 @@ fn save_at(
     global: &ViewState,
     overrides: &[(String, u16)],
 ) -> io::Result<()> {
+    // Re-read on the blocking worker: retain unknown values from the current
+    // document, and refuse to overwrite an invalid or unsupported replacement.
+    let original = read_bounded(path, VIEWS_BUDGET)?;
+    let mut document = match original {
+        Some(body) => decode_document(&body)?,
+        None => serde_json::json!({}),
+    };
+    merge_document(&mut document, entries, global, overrides)?;
+    let encoded = serde_json::to_vec(&document).map_err(invalid)?;
+    if encoded.len() > VIEWS_BUDGET {
+        return Err(invalid("view configuration exceeds byte budget"));
+    }
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
     }
-    // Exclusive random creation prevents following a pre-existing temp symlink.
     let parent = path.parent().ok_or_else(|| io::Error::other("missing view-state parent"))?;
     let mut temporary = tempfile::NamedTempFile::new_in(parent)?;
-    temporary.write_all(encode_with(entries, global, overrides).as_bytes())?;
+    temporary.write_all(&encoded)?;
     temporary.as_file().sync_all()?;
     temporary.persist(path).map_err(|error| error.error)?;
     Ok(())
@@ -94,156 +105,189 @@ pub fn encode_with(
     global: &ViewState,
     overrides: &[(String, u16)],
 ) -> String {
-    let mut out = String::from("{\"global\":");
-    out.push_str(&state_body(global, None));
-    out.push_str(",\"views\":{");
-    for (index, (path, state)) in entries.iter().enumerate() {
-        if index > 0 {
-            out.push(',');
-        }
-        out.push_str(&quote(path));
-        out.push(':');
-        let bits = overrides.iter().find(|(entry, _)| entry == path).map(|(_, bits)| *bits);
-        out.push_str(&state_body(state, bits));
+    let mut document = serde_json::json!({});
+    merge_document(&mut document, entries, global, overrides)
+        .expect("view states must obey the persistent schema");
+    document.to_string()
+}
+
+fn invalid(error: impl std::fmt::Display) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, error.to_string())
+}
+
+/// Missing fields are legacy defaults; present fields must have their exact type.
+/// Integer ranges are the core storage types; overrides supports bits 0..=31.
+fn parse_state(value: &serde_json::Value) -> io::Result<ViewState> {
+    let object = value.as_object().ok_or_else(|| invalid("view state must be an object"))?;
+    let mut state = ViewState::default();
+    macro_rules! field {
+        ($key:literal, $target:expr) => {
+            if let Some(value) = object.get($key) {
+                $target = serde_json::from_value(value.clone()).map_err(invalid)?;
+            }
+        };
     }
-    out.push_str("}}");
-    out
+    if let Some(value) = object.get("mode") {
+        state.mode = match value.as_str() {
+            Some("icons") => ViewMode::Icons,
+            Some("details") => ViewMode::Details,
+            Some("tree") => ViewMode::Tree,
+            _ => return Err(invalid("invalid view mode")),
+        };
+    }
+    field!("zoom", state.zoom);
+    field!("sortField", state.sort_field);
+    field!("sortDescending", state.sort_descending);
+    field!("showHidden", state.show_hidden);
+    field!("widths", state.column_widths);
+    field!("used", state.used);
+    let mut scroll: Option<(u64, i32)> = None;
+    field!("scroll", scroll);
+    state.scroll = scroll.map(|(id, offset)| (EntryId(id), offset));
+    if let Some(bits) = object.get("overrides") {
+        if bits.as_u64().filter(|bits| *bits <= 31).is_none() {
+            return Err(invalid("invalid override bits"));
+        }
+    }
+    Ok(state)
 }
 
-/// One state object, optionally carrying its override bits.
-fn state_body(state: &ViewState, override_bits: Option<u16>) -> String {
-    let widths: String =
-        state.column_widths.iter().map(u16::to_string).collect::<Vec<_>>().join(",");
-    let scroll = match state.scroll {
-        Some((id, offset)) => format!("[{},{}]", id.0, offset),
-        None => "null".to_owned(),
-    };
-    let overrides = override_bits.map_or_else(String::new, |bits| format!(",\"overrides\":{bits}"));
-    format!(
-        "{{\"mode\":\"{}\",\"zoom\":{},\"sortField\":{},\"sortDescending\":{},\"showHidden\":{},\"widths\":[{}],\"scroll\":{},\"used\":{}{}}}",
-        mode_name(state.mode),
-        state.zoom,
-        state.sort_field,
-        state.sort_descending,
-        state.show_hidden,
-        widths,
-        scroll,
-        state.used,
-        overrides,
-    )
+fn decode_document(body: &[u8]) -> io::Result<serde_json::Value> {
+    let document: serde_json::Value = serde_json::from_slice(body).map_err(invalid)?;
+    let object =
+        document.as_object().ok_or_else(|| invalid("view state root must be an object"))?;
+    if object.get("version").is_some_and(|version| version.as_u64() != Some(1)) {
+        return Err(invalid("unsupported view state version"));
+    }
+    if let Some(global) = object.get("global") {
+        parse_state(global)?;
+    }
+    if let Some(views) = object.get("views") {
+        let views = views.as_object().ok_or_else(|| invalid("views must be an object"))?;
+        for (key, state) in views {
+            if canonical_folder_key(key).is_none() {
+                return Err(invalid("invalid folder key"));
+            }
+            parse_state(state)?;
+        }
+    }
+    canonical_records(&document)?;
+    Ok(document)
 }
 
-/// Test decoder uses the same JSON parser and state conversion as worker loading.
+fn state_value(state: &ViewState, bits: Option<u16>) -> serde_json::Value {
+    let mut value = serde_json::json!({
+        "mode": mode_name(state.mode), "zoom": state.zoom,
+        "sortField": state.sort_field, "sortDescending": state.sort_descending,
+        "showHidden": state.show_hidden, "widths": state.column_widths,
+        "scroll": state.scroll.map(|(id, offset)| (id.0, offset)), "used": state.used
+    });
+    if let Some(bits) = bits {
+        value["overrides"] = bits.into();
+    }
+    value
+}
+
+fn merge_state(
+    mut old: serde_json::Value,
+    state: &ViewState,
+    bits: Option<u16>,
+) -> serde_json::Value {
+    if !old.is_object() {
+        old = serde_json::json!({});
+    }
+    old.as_object_mut()
+        .expect("object")
+        .extend(state_value(state, bits).as_object().expect("object").clone());
+    old
+}
+
+const STATE_KEYS: &[&str] = &[
+    "mode",
+    "zoom",
+    "sortField",
+    "sortDescending",
+    "showHidden",
+    "widths",
+    "scroll",
+    "used",
+    "overrides",
+];
+
+/// Aliases have one canonical identity. Preserve disjoint unknown fields from both;
+/// conflicting unknown values are ambiguous and must never be silently discarded.
+fn canonical_records(
+    document: &serde_json::Value,
+) -> io::Result<std::collections::BTreeMap<String, serde_json::Value>> {
+    let mut result: std::collections::BTreeMap<String, serde_json::Value> = Default::default();
+    if let Some(views) = document.get("views").and_then(serde_json::Value::as_object) {
+        let mut records: Vec<_> = views.iter().collect();
+        records.sort_by_key(|(key, _)| key.starts_with("file://"));
+        for (key, value) in records {
+            let key = canonical_folder_key(key).ok_or_else(|| invalid("invalid folder key"))?;
+            let mut value = value.clone();
+            if let Some(previous) = result.get(&key) {
+                for (name, extra) in
+                    previous.as_object().ok_or_else(|| invalid("invalid view record"))?
+                {
+                    if STATE_KEYS.contains(&name.as_str()) {
+                        continue;
+                    }
+                    match value.get(name) {
+                        Some(current) if current != extra => {
+                            return Err(invalid("conflicting unknown fields in folder aliases"));
+                        },
+                        Some(_) => {},
+                        None => {
+                            value[name] = extra.clone();
+                        },
+                    }
+                }
+            }
+            result.insert(key, value);
+        }
+    }
+    Ok(result)
+}
+
+fn merge_document(
+    document: &mut serde_json::Value,
+    entries: &[(String, ViewState)],
+    global: &ViewState,
+    overrides: &[(String, u16)],
+) -> io::Result<()> {
+    let mut old = canonical_records(document)?;
+    let mut views = serde_json::Map::new();
+    for (key, state) in entries {
+        let canonical = canonical_folder_key(key).ok_or_else(|| invalid("invalid folder key"))?;
+        let bits = overrides.iter().find(|(path, _)| path == key).map(|(_, bits)| *bits);
+        let value =
+            merge_state(old.remove(&canonical).unwrap_or(serde_json::Value::Null), state, bits);
+        parse_state(&value)?;
+        views.insert(key.clone(), value);
+    }
+    let global = merge_state(
+        document.get("global").cloned().unwrap_or(serde_json::Value::Null),
+        global,
+        None,
+    );
+    parse_state(&global)?;
+    document["global"] = global;
+    document["views"] = views.into();
+    document["version"] = 1.into();
+    Ok(())
+}
+
 #[cfg(test)]
 fn parse(body: &str) -> Vec<(String, ViewState)> {
-    let Ok(document) = serde_json::from_str::<serde_json::Value>(body) else { return Vec::new() };
+    let Ok(document) = decode_document(body.as_bytes()) else { return Vec::new() };
     document
         .get("views")
         .and_then(serde_json::Value::as_object)
-        .map(|entries| {
-            entries
-                .iter()
-                .filter(|(_, value)| value.is_object())
-                .map(|(path, value)| (path.clone(), parse_state(&value.to_string())))
-                .collect()
-        })
-        .unwrap_or_default()
-}
-
-/// Read a JSON string literal, returning the decoded text and the remainder.
-fn read_string(text: &str) -> Option<(String, &str)> {
-    let mut out = String::new();
-    let mut chars = text.char_indices();
-    let (_, opening) = chars.next()?;
-    if opening != '"' {
-        return None;
-    }
-    let mut escaped = false;
-    for (index, character) in chars {
-        if escaped {
-            out.push(match character {
-                'n' => '\n',
-                'r' => '\r',
-                't' => '\t',
-                other => other,
-            });
-            escaped = false;
-            continue;
-        }
-        match character {
-            '\\' => escaped = true,
-            '"' => return Some((out, text.get(index + 1..).unwrap_or_default())),
-            other => out.push(other),
-        }
-    }
-    None
-}
-
-/// Read one field's raw value from an object body.
-fn field<'a>(object: &'a str, name: &str) -> Option<&'a str> {
-    let key = format!("\"{name}\":");
-    let start = object.find(&key)? + key.len();
-    let rest = object.get(start..)?;
-    // A value may be a string or an array: neither may be cut at the commas inside it,
-    // which is exactly what a plain `find(',')` would do to `[11,-64]`.
-    let mut depth = 0i32;
-    let mut in_string = false;
-    let mut escaped = false;
-    for (index, character) in rest.char_indices() {
-        if escaped {
-            escaped = false;
-            continue;
-        }
-        match character {
-            '\\' if in_string => escaped = true,
-            '"' => in_string = !in_string,
-            '[' | '{' if !in_string => depth += 1,
-            ']' | '}' if !in_string => {
-                if depth == 0 {
-                    return Some(rest.get(..index)?.trim());
-                }
-                depth -= 1;
-            },
-            ',' if !in_string && depth == 0 => return Some(rest.get(..index)?.trim()),
-            _ => {},
-        }
-    }
-    Some(rest.trim())
-}
-
-fn parse_state(object: &str) -> ViewState {
-    let mode =
-        match field(object, "mode").and_then(|value| read_string(value).map(|(text, _)| text)) {
-            Some(text) if text == "details" => ViewMode::Details,
-            Some(text) if text == "tree" => ViewMode::Tree,
-            _ => ViewMode::Icons,
-        };
-    let number = |name: &str| field(object, name).and_then(|value| value.parse::<i64>().ok());
-    let scroll = field(object, "scroll").and_then(|value| {
-        let inner = value.trim().strip_prefix('[')?.strip_suffix(']')?;
-        let (id, offset) = inner.split_once(',')?;
-        Some((EntryId(id.trim().parse().ok()?), offset.trim().parse::<i32>().ok()?))
-    });
-    ViewState {
-        mode,
-        zoom: number("zoom").and_then(|value| u16::try_from(value).ok()).unwrap_or(0),
-        sort_field: number("sortField").and_then(|value| i32::try_from(value).ok()).unwrap_or(0),
-        sort_descending: field(object, "sortDescending") == Some("true"),
-        show_hidden: field(object, "showHidden") == Some("true"),
-        scroll,
-        column_widths: parse_widths(object),
-        used: field(object, "used").and_then(|value| value.parse::<u64>().ok()).unwrap_or(0),
-    }
-}
-
-fn parse_widths(object: &str) -> [u16; hics_fm_core::COLUMN_COUNT] {
-    let mut widths = [0u16; hics_fm_core::COLUMN_COUNT];
-    let Some(raw) = field(object, "widths") else { return widths };
-    let trimmed = raw.trim_start_matches('[').trim_end_matches(']');
-    for (slot, text) in widths.iter_mut().zip(trimmed.split(',')) {
-        *slot = text.trim().parse().unwrap_or(0);
-    }
-    widths
+        .into_iter()
+        .flatten()
+        .map(|(path, value)| (path.clone(), parse_state(value).expect("validated")))
+        .collect()
 }
 
 fn mode_name(mode: ViewMode) -> &'static str {
@@ -252,24 +296,6 @@ fn mode_name(mode: ViewMode) -> &'static str {
         ViewMode::Details => "details",
         ViewMode::Tree => "tree",
     }
-}
-
-/// Quote a string as a JSON literal.
-fn quote(text: &str) -> String {
-    let mut out = String::with_capacity(text.len() + 2);
-    out.push('"');
-    for character in text.chars() {
-        match character {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            other => out.push(other),
-        }
-    }
-    out.push('"');
-    out
 }
 
 const USER_DIRS: [(&str, &[u8]); 8] = [
@@ -371,11 +397,15 @@ fn home_bytes() -> Option<Vec<u8>> {
 
 fn read_bounded(path: &std::path::Path, limit: usize) -> io::Result<Option<Vec<u8>>> {
     use std::io::Read;
-    let file = match fs::File::open(path) {
+    use std::os::unix::fs::OpenOptionsExt;
+    let file = match fs::OpenOptions::new().read(true).custom_flags(libc::O_NONBLOCK).open(path) {
         Ok(file) => file,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(error),
     };
+    if !file.metadata()?.is_file() {
+        return Err(invalid("view configuration must be a regular file"));
+    }
     let mut body = Vec::new();
     file.take(u64::try_from(limit).unwrap_or(u64::MAX).saturating_add(1)).read_to_end(&mut body)?;
     if body.len() > limit {
@@ -447,21 +477,14 @@ fn read_store_at(
     let mut runtime = RuntimeStore::with_places(protected);
     let Some(path) = path else { return Ok(runtime) };
     let Some(body) = read_bounded(&path, VIEWS_BUDGET)? else { return Ok(runtime) };
-    let document: serde_json::Value = serde_json::from_slice(&body)
-        .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
-    if !document.is_object() {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidData,
-            "view state root must be an object",
-        ));
-    }
+    let document = decode_document(&body)?;
     import_document(&mut runtime, &document);
     Ok(runtime)
 }
 
 fn import_document(runtime: &mut RuntimeStore, document: &serde_json::Value) {
     if let Some(global) = document.get("global").filter(|value| value.is_object()) {
-        runtime.views.set_global(&parse_state(&global.to_string()));
+        runtime.views.set_global(&parse_state(global).expect("validated document"));
     }
     let mut saved = std::collections::BTreeMap::new();
     if let Some(entries) = document.get("views").and_then(serde_json::Value::as_object) {
@@ -479,7 +502,7 @@ fn import_document(runtime: &mut RuntimeStore, document: &serde_json::Value) {
                 .and_then(serde_json::Value::as_u64)
                 .and_then(|bits| u16::try_from(bits).ok())
                 .map(hics_fm_core::ViewOverrides::from_bits);
-            saved.insert(path, (parse_state(&value.to_string()), bits));
+            saved.insert(path, (parse_state(value).expect("validated document"), bits));
         }
     }
     // Protection was installed before any import can evict. used=0 legacy entries
@@ -612,7 +635,7 @@ mod tests {
         fs::write(&victim, b"keep unrelated data")?;
         let predictable = path.with_extension(format!("tmp.{}", std::process::id()));
         std::os::unix::fs::symlink(&victim, &predictable)?;
-        fs::write(&path, b"old preferences")?;
+        fs::write(&path, b"{}")?;
         save_at(&path, &sample(), &ViewState::default(), &[])?;
         assert_eq!(fs::read(&victim)?, b"keep unrelated data");
         let published = fs::read_to_string(&path)?;
@@ -764,6 +787,150 @@ mod protected_places_tests {
         fs::write(&path, b"123456789")?;
         assert!(read_bounded(&path, 8).is_err());
         assert_eq!(read_bounded(&path, 9)?, Some(b"123456789".to_vec()));
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod document_integrity_tests {
+    use super::*;
+
+    #[test]
+    fn malformed_known_values_and_versions_never_replace_source() -> io::Result<()> {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("views.json");
+        let mut cases = vec![
+            serde_json::json!({"global":[],"views":[]}),
+            serde_json::json!({"version":999}),
+            serde_json::json!({"version":"1"}),
+            serde_json::json!({"views":{"/good":{},"/bad":[]}}),
+            serde_json::json!({"views":{"relative":{}}}),
+        ];
+        for (key, value) in [
+            ("mode", serde_json::json!("future")),
+            ("zoom", serde_json::json!(-1)),
+            ("zoom", serde_json::json!(65536)),
+            ("sortField", serde_json::json!(2147483648u64)),
+            ("showHidden", serde_json::json!(1)),
+            ("sortDescending", serde_json::json!(null)),
+            ("used", serde_json::json!(-1)),
+            ("widths", serde_json::json!([1, 2, 3])),
+            ("widths", serde_json::json!([1, 2, 3, 4, 5])),
+            ("widths", serde_json::json!([1, 2, 3, "4"])),
+            ("scroll", serde_json::json!([1, 2, 3])),
+            ("scroll", serde_json::json!([-1, 0])),
+            ("overrides", serde_json::json!(32)),
+        ] {
+            let mut record = serde_json::json!({});
+            record[key] = value;
+            cases.push(serde_json::json!({"views":{"/bad":record}}));
+        }
+        for document in cases {
+            let bytes = document.to_string();
+            fs::write(&path, &bytes)?;
+            assert!(read_store_at(Some(path.clone()), Default::default()).is_err(), "{document}");
+            assert!(
+                save_at(&path, &sample_entries(), &ViewState::default(), &[]).is_err(),
+                "{document}"
+            );
+            assert_eq!(fs::read(&path)?, bytes.as_bytes(), "{document}");
+        }
+        Ok(())
+    }
+
+    fn sample_entries() -> Vec<(String, ViewState)> {
+        vec![("file:///kept".into(), ViewState { zoom: 48, ..ViewState::default() })]
+    }
+
+    #[test]
+    fn ordinary_edit_preserves_unknown_values_and_aliases_without_resurrecting_removed_records()
+    -> io::Result<()> {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("views.json");
+        let source = serde_json::json!({
+            "futureRoot": [null,true,{"escaped":"\u{0000}\n"}],
+            "global": {"futureGlobal":{"zoom":999},"zoom":16},
+            "views": {
+                "/kept": {"legacyExtra":[1,2],"zoom":12,"used":999},
+                "file:///kept": {"futureFolder":{"zoom":3,"widths":[1,2,3,4]},"zoom":32,"used":7},
+                "file:///evicted": {"futureEvicted":"must not resurrect"}
+            }
+        });
+        fs::write(&path, source.to_string())?;
+        let loaded = read_store_at(Some(path.clone()), Default::default())?;
+        let kept = loaded
+            .views
+            .snapshot()
+            .into_iter()
+            .find(|(key, _, _)| key == "file:///kept")
+            .expect("kept");
+        assert_eq!(kept.1.zoom, 32);
+        assert_eq!(kept.1.used, 7);
+        assert_eq!(loaded.views.global().zoom, 16);
+        save_at(&path, &sample_entries(), loaded.views.global(), &[("file:///kept".into(), 2)])?;
+        let saved = decode_document(&fs::read(&path)?)?;
+        assert_eq!(saved["version"], 1);
+        assert_eq!(saved["futureRoot"], source["futureRoot"]);
+        assert_eq!(saved["global"]["futureGlobal"], source["global"]["futureGlobal"]);
+        assert_eq!(
+            saved["views"]["file:///kept"]["futureFolder"],
+            source["views"]["file:///kept"]["futureFolder"]
+        );
+        assert_eq!(
+            saved["views"]["file:///kept"]["legacyExtra"],
+            source["views"]["/kept"]["legacyExtra"]
+        );
+        assert_eq!(saved["views"]["file:///kept"]["zoom"], 48);
+        assert_eq!(saved["views"].as_object().expect("views").len(), 1);
+        assert!(
+            decode_document(br#"{"views":{"/a":{"future":1},"file:///a":{"future":2}}}"#).is_err()
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn full_core_ranges_and_sparse_legacy_defaults_remain_supported() -> io::Result<()> {
+        let value = serde_json::json!({"zoom":u16::MAX,"sortField":i32::MIN,"widths":[0,65535,1,2],"scroll":[u64::MAX,i32::MIN],"used":u64::MAX,"overrides":0});
+        let parsed = parse_state(&value)?;
+        assert_eq!(parsed.zoom, u16::MAX);
+        assert_eq!(parsed.sort_field, i32::MIN);
+        assert_eq!(parsed.scroll, Some((EntryId(u64::MAX), i32::MIN)));
+        assert_eq!(parse_state(&serde_json::json!({}))?, ViewState::default());
+        Ok(())
+    }
+
+    #[test]
+    fn output_budget_is_checked_before_atomic_publication() -> io::Result<()> {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("views.json");
+        let mut document = serde_json::json!({});
+        merge_document(&mut document, &[], &ViewState::default(), &[])?;
+        document["padding"] = "".into();
+        let overhead = document.to_string().len();
+        document["padding"] = "x".repeat(VIEWS_BUDGET - overhead).into();
+        let source = document.to_string();
+        assert_eq!(source.len(), VIEWS_BUDGET);
+        fs::write(&path, &source)?;
+        save_at(&path, &[], &ViewState::default(), &[])?;
+        assert_eq!(fs::metadata(&path)?.len(), VIEWS_BUDGET as u64);
+        let changed = ViewState { used: 10, ..ViewState::default() };
+        assert!(save_at(&path, &[], &changed, &[]).is_err());
+        assert_eq!(fs::read(&path)?, source.as_bytes());
+        Ok(())
+    }
+
+    #[test]
+    fn non_regular_input_is_rejected_without_a_blocking_fifo_open() -> io::Result<()> {
+        use std::os::unix::ffi::OsStrExt;
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("fifo");
+        let cpath = std::ffi::CString::new(path.as_os_str().as_bytes()).map_err(invalid)?;
+        // SAFETY: cpath is a valid NUL-terminated path owned for the call.
+        if unsafe { libc::mkfifo(cpath.as_ptr(), 0o600) } != 0 {
+            return Err(io::Error::last_os_error());
+        }
+        assert!(read_bounded(&path, VIEWS_BUDGET).is_err());
+        assert!(read_bounded(root.path(), VIEWS_BUDGET).is_err());
         Ok(())
     }
 }
