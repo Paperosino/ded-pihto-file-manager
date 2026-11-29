@@ -1,0 +1,151 @@
+// REQ-VIEW-031: actual root, actual pointer input, independently measured column gap.
+if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_HEADER_GEOMETRY") == 1) {
+    static int stage = 0, startWidth = 0, originalWindowWidth = 0, fitted = 0;
+    static bool dispatching = false;
+    static QPointF pressInHeader;
+    static double centreBeforeResize = 0;
+    static QElapsedTimer lifetime;
+    if (!lifetime.isValid()) lifetime.start();
+    if (dispatching) return;
+    QScopedValueRollback<bool> guard(dispatching, true);
+    QTimer::singleShot(32, this, &SmokeProbe::check);
+    auto fail = [&](const char* why) {
+        std::fprintf(stderr, "header-geometry stage=%d: %s\n", stage, why);
+        QCoreApplication::exit(880);
+    };
+    if (lifetime.elapsed() > 20000) { fail("timeout"); return; }
+    if (stage == -1) return;
+    if (stage == 12) { QCoreApplication::exit(0); return; }
+    auto* view = root->findChild<QQuickItem*>("folderView");
+    auto* header = root->findChild<QQuickItem*>("listHeaderHost");
+    auto* handleItem = header ? header->findChild<QQuickItem*>("sizeResizeHandle") : nullptr;
+    auto* size = header ? header->findChild<QQuickItem*>("headerSizeSlot") : nullptr;
+    auto* modified = header ? header->findChild<QQuickItem*>("headerModifiedSlot") : nullptr;
+    auto* menu = root->findChild<QObject*>("viewMenu");
+    if (!view || !header || !handleItem || !size || !modified || !menu) { fail("missing actual header/menu"); return; }
+    if (!root->property("fontsReady").toBool() || model->property("busy").toBool()
+        || model->property("sorting").toBool()) return;
+    auto send = [&](QEvent::Type type, const QPointF& point, Qt::MouseButtons buttons) {
+        QMouseEvent event(type, point, point, type == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton,
+                          buttons, Qt::NoModifier);
+        static ulong stamp = 300000;
+        // Keep separate gestures outside Qt's double-click interval; a deliberate double
+        // click is sent explicitly below with the proper event type.
+        event.setTimestamp(stamp += 1000);
+        QCoreApplication::sendEvent(window, &event);
+    };
+    auto click = [&](const char* name) {
+        auto* item = root->findChild<QQuickItem*>(name);
+        if (!item || !item->isVisible() || !item->isEnabled()) return false;
+        const auto point = item->mapToScene(QPointF(item->width()/2, item->height()/2));
+        send(QEvent::MouseMove, point, Qt::NoButton);
+        send(QEvent::MouseButtonPress, point, Qt::LeftButton);
+        send(QEvent::MouseButtonRelease, point, Qt::NoButton);
+        return true;
+    };
+    auto geometry = [&] {
+        // No copy of the product binding: measure both cell edges in world coordinates.
+        const double left = size->mapToScene(QPointF(size->width(), size->height()/2)).x();
+        const double right = modified->mapToScene(QPointF(0, modified->height()/2)).x();
+        const double centre = handleItem->mapToScene(QPointF(handleItem->width()/2, handleItem->height()/2)).x();
+        if (right <= left || qAbs(centre - (left + right)/2) > 0.75) {
+            std::fprintf(stderr, "header gap scene=[%.2f,%.2f] handle centre=%.2f\n", left, right, centre);
+            return false;
+        }
+        return handleItem->isVisible() && handleItem->width() > 0 && handleItem->height() > 0;
+    };
+    auto widthIs = [&](int expected) {
+        if (header->property("sizeWidth").toInt() != expected) return false;
+        QString stored;
+        if (!QMetaObject::invokeMethod(model, "columnWidthsJson", Q_RETURN_ARG(QString, stored))) return false;
+        const auto widths = QJsonDocument::fromJson(stored.toUtf8()).array();
+        return widths.size() > 1 && widths.at(1).toInt() == expected;
+    };
+    if (stage == 0) {
+        if (menu->property("visible").toBool()) return;
+        if (!click("viewButton")) { fail("View button unavailable"); return; }
+        stage = 1; return;
+    }
+    if (stage == 1) {
+        if (!menu->property("opened").toBool()) return;
+        if (!click("viewMode-list")) { fail("List menu item unavailable"); return; }
+        stage = 2; return;
+    }
+    if (stage == 2) {
+        if (menu->property("visible").toBool()) return;
+        if (view->property("mode").toString() != "list" || !geometry()) { fail("initial handle misses column gap"); return; }
+        startWidth = header->property("sizeWidth").toInt();
+        pressInHeader = header->mapFromScene(handleItem->mapToScene(QPointF(handleItem->width()/2, handleItem->height()/2)));
+        const auto point = header->mapToScene(pressInHeader);
+        send(QEvent::MouseMove, point, Qt::NoButton);
+        send(QEvent::MouseButtonPress, point, Qt::LeftButton);
+        stage = 3; return;
+    }
+    if (stage == 3) {
+        if (header->property("sizeWidth").toInt() != startWidth) { fail("press without movement resized"); return; }
+        send(QEvent::MouseMove, header->mapToScene(pressInHeader + QPointF(20, 0)), Qt::LeftButton);
+        stage = 4; return;
+    }
+    if (stage == 4) {
+        if (!widthIs(startWidth + 20) || !geometry()) { fail("first drag movement or persisted width differs"); return; }
+        send(QEvent::MouseMove, header->mapToScene(pressInHeader + QPointF(40, 0)), Qt::LeftButton);
+        stage = 5; return;
+    }
+    if (stage == 5) {
+        if (!widthIs(startWidth + 40) || !geometry()) { fail("second drag movement fed back moving local coordinates"); return; }
+        send(QEvent::MouseMove, header->mapToScene(pressInHeader + QPointF(40, 0)), Qt::LeftButton);
+        stage = 6; return;
+    }
+    if (stage == 6) {
+        if (!widthIs(startWidth + 40)) { fail("stationary held pointer resized"); return; }
+        centreBeforeResize = handleItem->mapToScene(QPointF(handleItem->width()/2, 0)).x();
+        originalWindowWidth = window->width();
+        window->resize(originalWindowWidth + 120, window->height());
+        stage = 7; return;
+    }
+    if (stage == 7) {
+        if (window->width() != originalWindowWidth + 120) return;
+        if (!widthIs(startWidth + 40) || !geometry()) { fail("window resize moved handle away from gap or changed width"); return; }
+        if (qAbs(handleItem->mapToScene(QPointF(handleItem->width()/2, 0)).x() - centreBeforeResize) < 60) {
+            fail("window resize fixture did not move the column gap"); return;
+        }
+        // Controlled stress: resize the window during a held drag, then deliver a
+        // stationary pointer event. Moving handle-local coordinates must not add width.
+        send(QEvent::MouseMove, header->mapToScene(pressInHeader + QPointF(40, 0)), Qt::LeftButton);
+        stage = 10; return;
+    }
+    if (stage == 10) {
+        if (!widthIs(startWidth + 40)) { fail("stationary pointer after controlled window resize changed width"); return; }
+        send(QEvent::MouseButtonRelease, header->mapToScene(pressInHeader + QPointF(40, 0)), Qt::NoButton);
+        window->resize(originalWindowWidth, window->height());
+        stage = 8; return;
+    }
+    if (stage == 8) {
+        if (window->width() != originalWindowWidth) return;
+        if (!geometry()) { fail("restored window left stale handle position"); return; }
+        if (!QMetaObject::invokeMethod(model, "autoFitColumn", Q_RETURN_ARG(int, fitted), Q_ARG(int, 1))
+            || fitted < 48 || fitted == startWidth + 40) { fail("fixture cannot distinguish auto-fit"); return; }
+        const auto point = handleItem->mapToScene(QPointF(handleItem->width()/2, handleItem->height()/2));
+        send(QEvent::MouseMove, point, Qt::NoButton);
+        send(QEvent::MouseButtonPress, point, Qt::LeftButton);
+        send(QEvent::MouseButtonRelease, point, Qt::NoButton);
+        send(QEvent::MouseButtonDblClick, point, Qt::LeftButton);
+        send(QEvent::MouseButtonRelease, point, Qt::NoButton);
+        stage = 9; return;
+    }
+    if (stage == 9) {
+        if (!widthIs(fitted) || !geometry()) { fail("double-click did not apply/persist auto-fit"); return; }
+        std::fprintf(stderr, "PASS: reactive header gap; actual two-move drag, stationary pointer, window resize and double-click auto-fit; widths %d -> %d -> %d\n", startWidth, startWidth + 40, fitted);
+        stage = -1;
+        m_copyJobGrab = window->contentItem()->grabToImage();
+        if (!m_copyJobGrab) { fail("capture failed"); return; }
+        connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this] {
+            const bool saved = m_copyJobGrab->saveToFile(qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT"));
+            m_copyJobGrab.clear();
+            if (!saved) { QCoreApplication::exit(881); return; }
+            stage = 12;
+        });
+        return;
+    }
+    return;
+}

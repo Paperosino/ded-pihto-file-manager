@@ -49,7 +49,7 @@ Item {
     // - A child of the layout may not set anchors at all. Qt reports "Detected anchors on an
     //   item that is managed by a layout" for any anchored layout child — whatever it anchors
     //   to — and the handle's position is a layout decision it must not make.
-    // - The handle must not take a column slot either: it is placed by its own anchor, so it
+    // - The handle must not take a column slot either: it is positioned independently, so it
     //   occupies no width in the layout and the cells after Size stay on the geometry the
     //   rows use (REQ-VIEW-031).
     //
@@ -166,15 +166,13 @@ Item {
         }
         // Drag handle between Size and Modified: drag resizes, double click auto-fits
         // (REQ-VIEW-031). It is 8 px wide in the column gap, so it overlaps neither cell's
-        // label and is easy to grab. It is a sibling of the layout (not a layout child): its
-        // anchor is resolved against the Size and Modified cells inside that layout, which
-        // are neither its parent nor its siblings, so it anchors to one of them directly.
+        // label and is easy to grab. It is a sibling of the layout (not a layout child),
+        // positioned from the layout's cells without adding a slot or cross-parent anchors.
         Item {
             objectName: "sizeResizeHandle"
-            // The Modified cell mapped into this item is where it really is, however the
-            // layout distributed the fractional remainder; half the gap to the left of it is
-            // the centre of the Size/Modified gap, and the handle is centred on that.
-            x: modifiedSlot.mapToItem(headerColumnRow, 0, 0).x - header.columnGap / 2 - header.handleWidth / 2
+            // Read the layout positions explicitly so its later geometry changes invalidate
+            // this binding. mapToItem alone does not subscribe to the slot's changing x.
+            x: row.x + modifiedSlot.x - header.columnGap / 2 - header.handleWidth / 2
             width: header.handleWidth
             height: header.implicitHeight
             z: 1
@@ -193,10 +191,16 @@ Item {
                 cursorShape: Qt.SplitHCursor
                 property real startX: 0
                 property int startWidth: 0
-                onPressed: mouse => { startX = mouse.x; startWidth = header.sizeWidth }
+                // The handle itself may move during resize: measure both events in the
+                // fixed header row, so a second move does not subtract that movement again.
+                onPressed: mouse => {
+                    startX = handle.mapToItem(headerColumnRow, mouse.x, mouse.y).x
+                    startWidth = header.sizeWidth
+                }
                 onPositionChanged: mouse => {
                     if (!pressed) return
-                    header.setColumnWidth(1, startWidth + (mouse.x - startX))
+                    const currentX = handle.mapToItem(headerColumnRow, mouse.x, mouse.y).x
+                    header.setColumnWidth(1, startWidth + (currentX - startX))
                 }
                 onDoubleClicked: header.autoFit(1)
             }
