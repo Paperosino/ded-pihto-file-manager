@@ -21,6 +21,8 @@ parser.add_argument('--case', choices=('commit','cancel','conflict'))
 parser.add_argument('--narrow', action='store_true')
 parser.add_argument('--language', choices=('en', 'ru'), default='en')
 parser.add_argument('--reduced', action='store_true')
+parser.add_argument('--skip-gallery-focus-seam', action='store_true',
+                    help='additional natural menu path; omit only deliberate Gallery focus/Right seam')
 a = parser.parse_args()
 
 
@@ -43,9 +45,11 @@ disk_path(Path('/var/tmp/dpfm/tmp')).mkdir(exist_ok=True)
 if output.exists():
     parser.error('output must be fresh')
 output.mkdir(mode=0o700)
-result = dict(status='running', language=a.language, narrow=a.narrow, reduced=a.reduced, appSha256=hashlib.sha256(binary.read_bytes()).hexdigest(), cases=[],
+result = dict(status='running', skipGalleryFocusSeam=a.skip_gallery_focus_seam, language=a.language, narrow=a.narrow, reduced=a.reduced, appSha256=hashlib.sha256(binary.read_bytes()).hexdigest(), cases=[],
               unproved=['filter persistence', 'focus-loss policy', 'native IME/accessibility',
                         'structured conflict error classification: journal exposes textual reason only'])
+if a.skip_gallery_focus_seam:
+    result['unproved'].append('Gallery controlled focus/Right guard omitted in this run')
 base = {k: v for k, v in os.environ.items() if not k.startswith('HICS_FM_')}
 try:
     for mode, scenario in ((mode, scenario) for mode in ((a.view,) if a.view else ('icons','columns','gallery')) for scenario in ((a.case,) if a.case else ('commit','cancel','conflict'))):
@@ -80,6 +84,8 @@ try:
             HICS_FM_TEST_RENAME_ROUTE='mouse' if scenario == 'commit' else 'Enter',
             HICS_FM_TEST_RENAME_TYPED='renamed.txt', HICS_FM_SMOKE_OUTPUT=str(case / 'frame'))
         env['LC_ALL'] = env['LANG']
+        if a.skip_gallery_focus_seam:
+            env['HICS_FM_TEST_SKIP_GALLERY_FOCUS_SEAM'] = '1'
         if a.reduced:
             env['HICS_FM_REDUCED_MOTION'] = '1'
         if a.narrow:
@@ -94,7 +100,9 @@ try:
         if scenario == 'conflict':
             assert 'PASS: conflict editor real End/ShiftLeft/text edits draft before Escape without retry submission' in log, log
         if mode == 'gallery':
-            assert 'PASS: Gallery controlled focus/Right protects file state and draft;' in log, log
+            marker = ('PASS: Gallery natural menu path omits controlled focus seam; strict draft stability remains active'
+                      if a.skip_gallery_focus_seam else 'PASS: Gallery controlled focus/Right protects file state and draft;')
+            assert marker in log, log
         assert not any(error in log for error in ('hics-fm-qml:', 'ReferenceError:', 'TypeError:')), log
         for suffix in (('before', 'selected', 'editor', 'hidden', 'result') + (('error',) if scenario == 'conflict' else ())):
             png = (case / ('frame.' + suffix + '.png')).read_bytes()

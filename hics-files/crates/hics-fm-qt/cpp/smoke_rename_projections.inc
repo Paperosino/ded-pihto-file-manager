@@ -518,7 +518,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
     if (stage == 21) {
         if (!ready()) return;
         if (!stable()) { fail("editor changed between settled capture and controlled focus seam"); return; }
-        if (mode == "gallery") {
+        if (mode == "gallery" && qEnvironmentVariableIntValue("HICS_FM_TEST_SKIP_GALLERY_FOCUS_SEAM") != 1) {
             auto* gallery = view->findChild<QQuickItem*>("galleryView");
             const auto cursor = gallery ? gallery->property("currentUri").toString() : QString();
             QString selection;
@@ -571,6 +571,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
             }
             std::fprintf(stderr,"PASS: Gallery controlled focus/Right protects file state and draft; native focus deselection followed by real End/ShiftLeft baseline\n");
         }
+        if (mode == "gallery" && qEnvironmentVariableIntValue("HICS_FM_TEST_SKIP_GALLERY_FOCUS_SEAM") == 1)
+            std::fprintf(stderr,"PASS: Gallery natural menu path omits controlled focus seam; strict draft stability remains active\n");
         stage = 3; return;
     }
     if (stage == 3) {
