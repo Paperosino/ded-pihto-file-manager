@@ -1,0 +1,170 @@
+// Actual F2 + wheel input; the Python driver verifies the complete disk namespace and journal.
+if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_INLINE_RENAME") == 1) {
+    static int stage = 0, barrierStage = -1, wheels = 0;
+    static quint64 frame = 0, barrier = 0;
+    static bool connected = false, dispatching = false;
+    static QElapsedTimer deadline;
+    static QPointer<QQuickItem> savedField;
+    static qreal initialY = 0;
+    static int savedCursor = -1, savedSelectionStart = -1, savedSelectionEnd = -1;
+    if (!deadline.isValid()) deadline.start();
+    if (!connected) {
+        connected = true;
+        connect(window, &QQuickWindow::frameSwapped, this, [] { ++frame; }, Qt::QueuedConnection);
+    }
+    if (dispatching) return;
+    QScopedValueRollback<bool> guard(dispatching, true);
+    QTimer::singleShot(24, this, &SmokeProbe::check);
+    auto fail = [&](const char* why) {
+        std::fprintf(stderr, "inline-rename stage=%d wheels=%d: %s\n", stage, wheels, why);
+        stage = -1; QCoreApplication::exit(905);
+    };
+    if (stage < 0) return;
+    if (deadline.elapsed() > 35000) { fail("own deadline"); return; }
+    auto* view = root->findChild<QQuickItem*>("folderView");
+    if (!view) { fail("missing FileView"); return; }
+    if (!root->property("fontsReady").toBool() || model->property("busy").toBool()
+        || model->property("refreshing").toBool() || model->property("sorting").toBool()
+        || view->property("switching").toBool()) return;
+    auto ready = [&] {
+        if (barrierStage != stage) { barrierStage = stage; barrier = frame; window->update(); return false; }
+        if (frame <= barrier) { window->update(); return false; }
+        return true;
+    };
+    auto key = [&](int code, Qt::KeyboardModifiers modifiers = Qt::NoModifier, const QString& text = {}) {
+        QKeyEvent press(QEvent::KeyPress, code, modifiers, text), release(QEvent::KeyRelease, code, modifiers, text);
+        QCoreApplication::sendEvent(window, &press); QCoreApplication::sendEvent(window, &release);
+    };
+    auto click = [&](QQuickItem* item) {
+        if (!item || !item->isVisible() || !item->isEnabled()) return false;
+        auto visible = item->mapRectToScene(item->boundingRect()).intersected(QRectF(0, 0, window->width(), window->height()));
+        for (auto* parent = item->parentItem(); parent; parent = parent->parentItem())
+            if (parent->clip()) visible = visible.intersected(parent->mapRectToScene(parent->boundingRect()));
+        if (visible.isEmpty()) return false;
+        const auto point = visible.center();
+        for (auto type : {QEvent::MouseMove, QEvent::MouseButtonPress, QEvent::MouseButtonRelease}) {
+            QMouseEvent event(type, point, point, type == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton,
+                type == QEvent::MouseButtonPress ? Qt::LeftButton : Qt::NoButton, Qt::NoModifier);
+            QCoreApplication::sendEvent(window, &event);
+        }
+        return true;
+    };
+    const auto mode = qEnvironmentVariable("HICS_FM_TEST_INLINE_RENAME_VIEW");
+    auto* viewport = view->findChild<QQuickItem*>(mode == "tree" ? "treeViewport" : "listViewport");
+    auto* field = view->findChild<QQuickItem*>("newFolderName");
+    auto* editor = view->findChild<QQuickItem*>("newFolderEditor");
+    const auto source = qEnvironmentVariable("HICS_FM_TEST_INLINE_RENAME_SOURCE");
+    const auto typed = qEnvironmentVariable("HICS_FM_TEST_INLINE_RENAME_TYPED");
+    auto stable = [&] {
+        return savedField && savedField == field && view->property("newFolderEditing").toBool()
+            && field->property("text").toString() == typed
+            && field->property("cursorPosition").toInt() == savedCursor
+            && field->property("selectionStart").toInt() == savedSelectionStart
+            && field->property("selectionEnd").toInt() == savedSelectionEnd && editor
+            && editor->property("targetUri").toString() == source;
+    };
+    auto wheel = [&](int direction) {
+        const auto point = viewport->mapToScene(QPointF(viewport->width() * .8, viewport->height() * .7));
+        QWheelEvent event(point, point, QPoint(), QPoint(0, direction * 1200), Qt::NoButton,
+            Qt::NoModifier, Qt::NoScrollPhase, false);
+        QCoreApplication::sendEvent(window, &event); ++wheels;
+    };
+    if (stage == 0) {
+        if (!QDir::homePath().startsWith("/var/tmp/dpfm/")
+            || !QFile::exists(QDir::homePath() + "/../inline-rename-fixture")) { fail("not owned fixture"); return; }
+        auto* initial = view->findChild<QQuickItem*>("listViewport");
+        QQuickItem* row = nullptr;
+        if (!initial || !QMetaObject::invokeMethod(initial, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, row), Q_ARG(int, 0)) || !row || !ready()) return;
+        if (!click(row)) { fail("initial row unavailable"); return; }
+        stage = 1;
+        if (mode == "tree") key(Qt::Key_4, Qt::ControlModifier);
+        return;
+    }
+    if (!viewport) return;
+    if (stage == 1) {
+        QQuickItem* row = nullptr;
+        if (!ready() || !QMetaObject::invokeMethod(viewport, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, row), Q_ARG(int, 0)) || !row) return;
+        if (!click(row)) { fail("selected row unavailable"); return; }
+        stage = 2; key(Qt::Key_F2); return;
+    }
+    if (stage == 2) {
+        if (!ready() || !field || !field->hasActiveFocus() || !view->property("newFolderEditing").toBool()) return;
+        QQuickItem* sourceRow = nullptr;
+        QMetaObject::invokeMethod(viewport, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, sourceRow), Q_ARG(int, 0));
+        if (!sourceRow || !field->mapRectToScene(field->boundingRect()).intersects(sourceRow->mapRectToScene(sourceRow->boundingRect()))) {
+            fail("field outside real selected row"); return;
+        }
+        QVariant slotValue;
+        if (!QMetaObject::invokeMethod(view, "renameNameSlot", Q_RETURN_ARG(QVariant, slotValue), Q_ARG(QVariant, QVariant(source)))) {
+            fail("live name slot lookup unavailable"); return;
+        }
+        auto* slotObject = slotValue.value<QObject*>();
+        if (!slotObject && slotValue.canConvert<QJSValue>()) slotObject = slotValue.value<QJSValue>().toQObject();
+        auto* slot = qobject_cast<QQuickItem*>(slotObject);
+        if (!slot || !field->mapRectToScene(field->boundingRect()).intersects(slot->mapRectToScene(slot->boundingRect()))) {
+            fail("field outside live selected name slot"); return;
+        }
+        const auto anchor = editor ? editor->property("targetRect").toRectF() : QRectF();
+        if (!editor || !editor->property("anchored").toBool() || anchor.isEmpty()
+            || editor->property("targetUri").toString() != source
+            || !editor->mapRectToScene(editor->boundingRect()).intersects(view->mapRectToScene(anchor))) { fail("editor not at name anchor"); return; }
+        QInputMethodEvent composition(QStringLiteral("候"), {});
+        QCoreApplication::sendEvent(field, &composition);
+        key(Qt::Key_Return);
+        if (model->property("creatingDirectory").toBool() || !view->property("newFolderEditing").toBool()) {
+            fail("IME Enter submitted rename"); return;
+        }
+        QInputMethodEvent clearComposition;
+        QCoreApplication::sendEvent(field, &clearComposition);
+        savedField = field; initialY = viewport->property("contentY").toReal();
+        key(Qt::Key_A, Qt::ControlModifier);
+        for (const auto ch : typed) key(0, Qt::NoModifier, QString(ch));
+        for (int i = 0; i < 3; ++i) key(Qt::Key_Left, Qt::ShiftModifier);
+        savedCursor = field->property("cursorPosition").toInt();
+        savedSelectionStart = field->property("selectionStart").toInt();
+        savedSelectionEnd = field->property("selectionEnd").toInt();
+        if (savedSelectionEnd - savedSelectionStart != 3) { fail("physical draft selection failed"); return; }
+        stage = 3; return;
+    }
+    if (stage == 3) {
+        if (!ready()) return;
+        if (!stable()) { fail("scroll lost persistent editor/draft/identity"); return; }
+        const auto y = viewport->property("contentY").toReal();
+        if (y - initialY < viewport->height() * 3) {
+            if (wheels > 50) { fail("physical wheel did not move viewport three screens"); return; }
+            wheel(-1); return;
+        }
+        QQuickItem* oldRow = nullptr;
+        QMetaObject::invokeMethod(viewport, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, oldRow), Q_ARG(int, 0));
+        if (oldRow) { if (wheels > 70) { fail("source delegate not recycled"); return; } wheel(-1); return; }
+        std::fprintf(stderr, "PASS: physical wheel hides and recycles source row while same editor retains draft\n");
+        stage = 4;
+        // Controlled read refresh, not a natural watcher race or F5 input.
+        if (!QMetaObject::invokeMethod(model, "refresh")) fail("controlled refresh unavailable");
+        return;
+    }
+    if (stage == 4) {
+        if (!ready()) return;
+        if (!stable()) { fail("controlled refresh replaced editor or draft"); return; }
+        stage = 5; wheels = 0; return;
+    }
+    if (stage == 5) {
+        if (!ready()) return;
+        if (!stable()) { fail("return scroll replaced editor or draft"); return; }
+        if (viewport->property("contentY").toReal() > initialY + 2) {
+            if (wheels > 80) { fail("physical return wheel failed"); return; }
+            wheel(1); return;
+        }
+        if (!editor->property("anchored").toBool()) return;
+        if (!field->hasActiveFocus()) { fail("scroll stole text focus"); return; }
+        stage = 6; key(Qt::Key_Return); return;
+    }
+    if (stage == 6) {
+        if (!ready() || model->property("creatingDirectory").toBool() || view->property("newFolderEditing").toBool()) return;
+        if (!model->property("creationError").toString().isEmpty()) { fail("submit failed"); return; }
+        stage = -1;
+        std::fprintf(stderr, "PASS: persistent inline rename view=%s real F2/wheel/refresh/return/Enter\n", qPrintable(mode));
+        QCoreApplication::exit(0); return;
+    }
+    return;
+}

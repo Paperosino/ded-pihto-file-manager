@@ -6,6 +6,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_RENAME") == 1) {
     static quint64 frame = 0, barrier = 0;
     static QElapsedTimer deadline;
     static QString captured, childReceipt;
+    static QPointer<QQuickItem> persistentField;
     if (!deadline.isValid()) deadline.start();
     if (!connected) {
         connected = true;
@@ -180,6 +181,28 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_RENAME") == 1) {
     auto* field = root->findChild<QQuickItem*>("newFolderName");
     if (stage == 6) {
         if (!field || !field->hasActiveFocus() || !view->property("newFolderEditing").toBool() || !readyFrame()) return;
+        auto* selectedRow = rowFor(firstUri);
+        // Independent physical geometry rejects the old form above the viewport.
+        if (!selectedRow || !field->mapRectToScene(field->boundingRect()).intersects(
+                selectedRow->mapRectToScene(selectedRow->boundingRect()))) {
+            fail("rename field is outside selected row"); return;
+        }
+        QVariant slotValue;
+        if (!QMetaObject::invokeMethod(view, "renameNameSlot", Q_RETURN_ARG(QVariant, slotValue), Q_ARG(QVariant, QVariant(firstUri)))) {
+            fail("live name slot lookup unavailable"); return;
+        }
+        auto* slot = qobject_cast<QQuickItem*>(object(slotValue));
+        if (!slot || !field->mapRectToScene(field->boundingRect()).intersects(slot->mapRectToScene(slot->boundingRect()))) {
+            fail("rename field is outside live selected name slot"); return;
+        }
+        auto* editor = view->findChild<QQuickItem*>("newFolderEditor");
+        const auto anchor = editor ? editor->property("targetRect").toRectF() : QRectF();
+        if (!editor || !editor->property("anchored").toBool()
+            || editor->property("targetUri").toString() != firstUri || anchor.isEmpty()
+            || !editor->mapRectToScene(editor->boundingRect()).intersects(view->mapRectToScene(anchor))) {
+            fail("rename editor is not anchored at selected name"); return;
+        }
+        persistentField = field;
         if (!view->property("renamingEntry").toBool()) { fail("editor is not rename editor"); return; }
         if (mode == "bytes" && !model->property("renameEscaped").toBool()) { fail("byte-name editor missing"); return; }
         if (mode == "bytes") {
@@ -213,7 +236,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_RENAME") == 1) {
     }
     if (stage == 8) {
         if (!readyFrame()) return;
-        if (!field || field->property("text").toString() != typed) { fail("physical typing mismatch"); return; }
+        if (!persistentField || persistentField != field || field->property("text").toString() != typed) { fail("physical typing mismatch"); return; }
         if (mode == "directory-refresh" && !refreshRequested) {
             // Controlled read refresh while a typed draft is open; this is not a natural watcher reproduction or F5 input.
             refreshRequested = true;
@@ -237,7 +260,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_RENAME") == 1) {
         QString rows;
         if (!QMetaObject::invokeMethod(model, "treeRowsJson", Q_RETURN_ARG(QString, rows))) { fail("refresh Tree projection unavailable"); return; }
         for (const auto entry : QJsonDocument::fromJson(rows.toUtf8()).array()) if (entry.toObject().value("loading").toBool()) return;
-        if (!field || field->property("text").toString() != typed || !view->property("newFolderEditing").toBool()) { fail("controlled refresh lost typed rename draft"); return; }
+        if (!persistentField || persistentField != field || field->property("text").toString() != typed || !view->property("newFolderEditing").toBool()) { fail("controlled refresh lost typed rename draft"); return; }
         if (!rowFor(firstUri + "/dangling")) return;
         std::fprintf(stderr, "PASS: controlled read refresh retained typed Tree rename draft before checked submit\n");
         stage = 8; return;
@@ -302,7 +325,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_RENAME") == 1) {
     }
     if (stage == 12) {
         stage = -1;
-        std::fprintf(stderr, "PASS: Tree rename real input case=%s route=%s; top-form editor, settled selection/cursor checked for success\n", qPrintable(mode), mouseRename ? "menu" : "F2");
+        std::fprintf(stderr, "PASS: Tree rename real input case=%s route=%s; persistent name-anchored editor, settled selection/cursor checked for success\n", qPrintable(mode), mouseRename ? "menu" : "F2");
         QCoreApplication::exit(0); return;
     }
     return;
