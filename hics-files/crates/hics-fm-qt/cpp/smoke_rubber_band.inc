@@ -44,6 +44,10 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BAND") == 1 && !m_bandDone) {
         };
         window->installEventFilter(new BandSpy);
         if (auto* handler = root->findChild<QObject*>("rubberBandDrag")) {
+            std::fprintf(stderr, "band diag: drag handlers=%d rubberBands=%d folderViews=%d\n",
+                root->findChildren<QObject*>("rubberBandDrag").size(),
+                root->findChildren<QObject*>("rubberBand").size(),
+                root->findChildren<QObject*>("folderView").size() + root->findChildren<QObject*>("folderViewSecondary").size());
             std::fprintf(stderr, "band diag: drag handler found, dragThreshold=%d enabled=%d active=%d\n",
                 handler->property("dragThreshold").toInt(),
                 static_cast<int>(handler->property("enabled").toBool()),
@@ -86,6 +90,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BAND") == 1 && !m_bandDone) {
             return QRectF();
         return item->mapRectToItem(view, item->boundingRect());
     };
+    static ulong bandStamp = static_cast<ulong>(QDateTime::currentMSecsSinceEpoch());
     auto send = [&](QEvent::Type type, const QPointF& local, Qt::KeyboardModifiers modifiers) {
         const auto scene = view->mapToScene(local);
         QMouseEvent event(type, scene, scene, Qt::LeftButton,
@@ -108,13 +113,12 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BAND") == 1 && !m_bandDone) {
         send(QEvent::MouseMove, point, modifiers);
         auto* handler = root->findChild<QObject*>("rubberBandDrag");
         std::fprintf(stderr,
-            "band step: move to (%.1f,%.1f) -> handlerActive=%d bandActive=%d bandRect=(%.1f,%.1f,%.1f,%.1f) log=%s\n",
+            "band step: move to (%.1f,%.1f) -> handlerActive=%d bandActive=%d bandRect=(%.1f,%.1f,%.1f,%.1f)\n",
             point.x(), point.y(),
             handler ? static_cast<int>(handler->property("active").toBool()) : -1,
             static_cast<int>(view->property("bandActive").toBool()),
             view->property("bandRect").toRectF().x(), view->property("bandRect").toRectF().y(),
-            view->property("bandRect").toRectF().width(), view->property("bandRect").toRectF().height(),
-            qPrintable(view->property("bandCentroidLog").toString()));
+            view->property("bandRect").toRectF().width(), view->property("bandRect").toRectF().height());
     };
     auto release = [&](const QPointF& point) { send(QEvent::MouseButtonRelease, point, Qt::NoModifier); };
     /// A point on the empty strip under the last row, inside the viewport.
@@ -210,6 +214,10 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BAND") == 1 && !m_bandDone) {
         press(from);
         move(QPointF(from.x(), (from.y() + to.y()) / 2));
         move(to);
+        // Activation happens on the move that crosses the threshold and consumes it; only
+        // the *next* centroid update publishes a rectangle, so one settle move repeats the
+        // target after the handler is already active.
+        move(to + QPointF(0, 1));
         if (!view->property("bandActive").toBool() || !band->isVisible()) {
             fail("the drag did not publish a visible band", 812); return;
         }
