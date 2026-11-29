@@ -4,11 +4,12 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         int stage = 0, barrierStage = -1, revealWheels = 0;
         quint64 frame = 0, barrier = 0;
         ulong timestamp = 2100000;
-        bool connected = false, dispatching = false;
+        bool connected = false, dispatching = false, wakePending = false;
         QElapsedTimer deadline;
         QPointer<QObject> owner;
         QPointer<QQuickItem> field;
         QJsonArray before, receipt;
+        QJsonObject neighborReceipt;
         QString neighbor;
     };
     static RenameWorkflowProbe p;
@@ -17,7 +18,10 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         p.connected = true;
         connect(window, &QQuickWindow::frameSwapped, this, [] { ++p.frame; }, Qt::QueuedConnection);
     }
-    QTimer::singleShot(20, this, &SmokeProbe::check);
+    if (!p.wakePending && p.stage >= 0) {
+        p.wakePending = true;
+        QTimer::singleShot(20, this, [this] { p.wakePending = false; check(); });
+    }
     if (p.dispatching || p.stage < 0) return;
     QScopedValueRollback<bool> dispatchGuard(p.dispatching, true);
     auto fail = [&](const char* reason) {
@@ -34,7 +38,6 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
     if (!view || !owner) { fail("missing pane/owner"); return; }
     auto* viewport = qobject_cast<QQuickItem*>(object(view->property("renameViewport")));
     auto* field = view->findChild<QQuickItem*>("newFolderName");
-    auto* editor = view->findChild<QQuickItem*>("newFolderEditor");
     auto* filter = root->findChild<QQuickItem*>("filterNeedle");
     auto* crossfade = view->findChild<QObject*>("viewContentCrossfade");
     if (!root->property("fontsReady").toBool() || owner->property("busy").toBool()
@@ -176,14 +179,36 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
                 if (!click(item->findChild<QQuickItem*>(name))) { fail("parent actual twisty unavailable"); return; }
                 p.barrierStage = -1; return;
             }
-            if (!rowFor(source + "/a-child.txt")) return;
+            const auto childUri = source + "/a-child.txt";
+            auto* child = rowFor(childUri);
+            if (!child) return;
+            const auto entries = rows();
+            for (const auto& entry : entries)
+                if (entry.toObject().value("loading").toBool()) return;
+            const auto childValue = child->property("modelData");
+            const auto childData = childValue.canConvert<QJSValue>() ? childValue.value<QJSValue>().toVariant().toMap() : childValue.toMap();
+            const auto childReceipt = QJsonDocument::fromJson(childData.value("sourceSnapshot").toString().toUtf8()).array();
+            if (childData.value("uri").toString() != childUri || childReceipt.size() != 1
+                || childReceipt[0].toObject().value("uri").toString() != childUri
+                || !childReceipt[0].toObject().value("identity").isObject()) return;
         }
         p.before = rows();
         for (int index = 0; index < p.before.size(); ++index) {
             if (p.before[index].toObject().value("uri").toString() != source) continue;
             const int adjacent = index + (backward ? -1 : 1);
             p.neighbor = adjacent >= 0 && adjacent < p.before.size() ? p.before[adjacent].toObject().value("uri").toString() : QString();
+            if (continuation && adjacent >= 0 && adjacent < p.before.size()) {
+                p.neighborReceipt = p.before[adjacent].toObject();
+                if (mode == "tree") {
+                    const auto receipt = QJsonDocument::fromJson(p.neighborReceipt.value("sourceSnapshot").toString().toUtf8()).array();
+                    if (receipt.size() != 1) return;
+                    p.neighborReceipt = receipt[0].toObject();
+                }
+                if (p.neighborReceipt.value("uri").toString() != p.neighbor
+                    || !p.neighborReceipt.value("identity").isObject()) { fail("neighbor lacks frozen URI/identity receipt"); return; }
+            }
         }
+        if (scenario == "tree-parent-next" && p.neighbor != source + "/a-child.txt") { fail("expanded parent next must freeze its actual visible child"); return; }
         if (!click(item)) { fail("source pointer click unavailable"); return; }
         p.stage = 3; return;
     }
@@ -243,6 +268,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         } else if (view->property("newFolderEditing").toBool()) { fail("finished/cancelled workflow left an editor open"); return; }
         if (currentUri() != expected || selected.size() != 1 || selected[0].toObject().value("uri").toString() != expected
             || !rowFor(expected)) { fail("result cursor/selection/visible delegate mismatch"); return; }
+        if (continuation && selected[0].toObject().value("identity") != p.neighborReceipt.value("identity")) { fail("continued editor changed frozen neighbor identity"); return; }
         if ((scenario == "focus-valid" || scenario == "latest-pointer") && !filter->hasActiveFocus()) { fail("older completion stole latest outside pointer focus"); return; }
         capture(".result.png", 8); return;
     }
