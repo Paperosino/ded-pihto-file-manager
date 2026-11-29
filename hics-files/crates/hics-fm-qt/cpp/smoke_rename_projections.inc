@@ -143,6 +143,18 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
         return;
     }
     if (!viewport) return;
+    if (mode == "columns" && stage > 0 && stage != 90
+        && viewport->metaObject()->indexOfMethod("itemAtIndex(int)") < 0) {
+        // A null viewport is allowed while loading. A loaded private model plus
+        // a settled frame must expose its actual row view, never the wrapper.
+        if (!ready() || owner->property("count").toInt() <= 0) return;
+        qWarning() << "rename-projections invalid Columns renameViewport"
+            << viewport->objectName() << viewport->metaObject()->className()
+            << "owner" << owner << owner->metaObject()->className()
+            << "count" << owner->property("count") << "busy" << owner->property("busy")
+            << "columnsActive" << view->property("columnsActive") << "rawViewport" << view->property("renameViewport");
+        fail("loaded Columns renameViewport is not an actual itemAtIndex row view"); return;
+    }
     if (stage == 14) {
         if (!ready()) return;
         stage = 1; return;
@@ -353,11 +365,11 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
             QMetaObject::invokeMethod(owner,"selectedSourcesJson",Q_RETURN_ARG(QString,selection));
             if (!gallery) { fail("Gallery focus guard unavailable"); return; }
             // Deliberate focus seam: no activation key and no launch of an external app.
-            gallery->forceActiveFocus(); key(Qt::Key_Down);
+            gallery->forceActiveFocus(); key(Qt::Key_Right);
             QString after;
             QMetaObject::invokeMethod(owner,"selectedSourcesJson",Q_RETURN_ARG(QString,after));
             if (selection != after || cursor != gallery->property("currentUri").toString() || !stable()) {
-                fail("controlled Gallery focus/Down changed frozen editor target or selection"); return;
+                fail("controlled Gallery focus/Right changed frozen editor target or selection"); return;
             }
             field->forceActiveFocus();
         }
