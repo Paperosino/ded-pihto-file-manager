@@ -253,6 +253,7 @@ FocusScope {
             : renameMode ? Math.min(Math.max(0, root.width - Theme.small * 2), preferredRenameWidth) : root.width
         anchoredPlacement: anchored
         viewportHeight: root.height
+        viewportTop: loader.y
         visible: root.newFolderEditing
         directoryModel: root.entryEditOwner || root.activeDirectoryModel
         renameMode: root.renamingEntry

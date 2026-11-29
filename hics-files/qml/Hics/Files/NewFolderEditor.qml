@@ -19,7 +19,8 @@ Rectangle {
     property bool renameMode: false
     property bool anchoredPlacement: true
     property real viewportHeight: 0
-    readonly property real supportRoomAbove: Math.max(0, y - Theme.small)
+    property real viewportTop: 0
+    readonly property real supportRoomAbove: Math.max(0, y - viewportTop - Theme.small)
     readonly property real supportRoomBelow: Math.max(0, viewportHeight - y - contents.implicitHeight - Theme.small)
     readonly property bool supportAbove: renameMode && supportScroll.implicitHeight > supportRoomBelow
         && supportRoomAbove > supportRoomBelow
@@ -111,6 +112,9 @@ Rectangle {
         x: editor.renameMode ? 0 : Theme.small
         width: editor.width - (editor.renameMode ? 0 : Theme.small * 2)
         padding: editor.renameMode ? Theme.small : 0
+        // Basic/Fusion/Material put the bar over the control's right edge. Keep
+        // its actual width reserved even while hidden, so wrapping cannot toggle it.
+        rightPadding: editor.renameMode ? Theme.small + supportScroll.ScrollBar.vertical.width : 0
         implicitHeight: supportContents.implicitHeight + topPadding + bottomPadding
         height: !visible ? 0 : editor.renameMode
             ? Math.min(implicitHeight, editor.supportAbove ? editor.supportRoomAbove : editor.supportRoomBelow)
