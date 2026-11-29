@@ -15,10 +15,12 @@
 Инициализация spatial motion перенесена на правильную фазу Transition без отключения
 анимации и без private clamp. Протокол и оставшиеся ограничения:
 [TREE_OPERATIONS_2026_11_29.md](implementation/TREE_OPERATIONS_2026_11_29.md).
-После удаления Tree ещё не выбирает следующий surviving элемент (REQ-SEL-033,
-подтверждённый partial); это не объявляется полной готовностью deletion UI.
-Само закрытие split ещё не исправлено; его сохранение QObject-графа описано в
-[контракте](implementation/SPLIT_CLOSE_CONTRACT_2026_11_29.md).
+Последующий срез исправил successor после permanent-delete в Tree и сохранение
+реальных панелей при закрытии split. Проверены обе стороны, Columns, история,
+выделение/прокрутка и узкое окно; исправлено вытеснение активного столбца превью.
+REQ-SEL-033 остаётся partial: результат для Tree не доказывает все виды удаления.
+Job lifetime и native accessibility ещё требуют отдельных проверок. Результаты:
+[SPLIT_SUCCESSOR_2026_11_29.md](implementation/SPLIT_SUCCESSOR_2026_11_29.md).
 
 ## Новая композиция видов и снимки Move/Delete, 29.11.2026
 

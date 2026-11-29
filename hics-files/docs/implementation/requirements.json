@@ -14101,11 +14101,11 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "qml/Hics/Files/FolderTree.qml::refresh keeps a cursor but resets missing currentUri to the first row; successor selection after deletion is not implemented for the observed Tree path."
+    "Tree permanent-delete captures a TreeDeleteSelectionIntent with published order, identity validation and owner/generation/selection-revision guards; FolderTree follows the resulting selection lead. Flat modes and other deletion paths are not covered by this implementation evidence."
    ],
    "verification_evidence": [
-    "2026-11-29 tree-verified-gpu/delete-keyboard/result.png: after deleting two nested files, the visible footer has selection 0 and the cursor is on destination, not the next surviving keep.txt. This is a confirmed gap, not a PASS for REQ-SEL-033.",
-    "docs/implementation/TREE_OPERATIONS_2026_11_29.md"
+    "Historical red baseline: successor-red reproduces missing Tree successor; successor-green-explicit-final passes keyboard and mouse permanent-delete with visible next surviving keep.txt selected and independent inventory/inode/journal checks. This narrow result does not establish full REQ-SEL-033.",
+    "docs/implementation/SPLIT_SUCCESSOR_2026_11_29.md"
    ]
   },
   {
