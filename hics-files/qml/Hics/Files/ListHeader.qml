@@ -212,7 +212,8 @@ Item {
     function setColumnWidth(index, value) {
         const next = widths.slice()
         next[index] = Math.max(48, Math.round(value))
-        widths = next
+        // FileView owns widths; assigning here would remove its input binding and
+        // leave this header on the old folder's values after navigation.
         columnWidthsChanged(next)
     }
     /// Auto-fit a column: the widest visible cell plus padding.

@@ -3,6 +3,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_HEADER_GEOMETRY") == 1) {
     static int stage = 0, startWidth = 0, originalWindowWidth = 0, fitted = 0;
     static bool dispatching = false;
     static QPointF pressInHeader;
+    static QString parentLocation, childLocation;
+    static int childWidth = 0, childDelta = 0;
     static double centreBeforeResize = 0;
     static QElapsedTimer lifetime;
     if (!lifetime.isValid()) lifetime.start();
@@ -15,7 +17,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_HEADER_GEOMETRY") == 1) {
     };
     if (lifetime.elapsed() > 20000) { fail("timeout"); return; }
     if (stage == -1) return;
-    if (stage == 12) { QCoreApplication::exit(0); return; }
+    if (stage == 20) { QCoreApplication::exit(0); return; }
     auto* view = root->findChild<QQuickItem*>("folderView");
     auto* header = root->findChild<QQuickItem*>("listHeaderHost");
     auto* handleItem = header ? header->findChild<QQuickItem*>("sizeResizeHandle") : nullptr;
@@ -54,6 +56,19 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_HEADER_GEOMETRY") == 1) {
         }
         return handleItem->isVisible() && handleItem->width() > 0 && handleItem->height() > 0;
     };
+    std::function<QQuickItem*(QQuickItem*, const char*)> visual =
+        [&](QQuickItem* item, const char* name) -> QQuickItem* {
+            if (!item || !item->isVisible()) return nullptr;
+            if (item->objectName() == QLatin1String(name)) return item;
+            for (auto* child : item->childItems())
+                if (auto* found = visual(child, name)) return found;
+            return nullptr;
+        };
+    auto rowAligned = [&] {
+        auto* label = visual(view, "fileSize");
+        return label && qAbs(label->width() - size->width()) < 0.75
+            && qAbs(label->mapToScene(QPointF()).x() - size->mapToScene(QPointF()).x()) < 0.75;
+    };
     auto widthIs = [&](int expected) {
         if (header->property("sizeWidth").toInt() != expected) return false;
         QString stored;
@@ -87,7 +102,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_HEADER_GEOMETRY") == 1) {
         stage = 4; return;
     }
     if (stage == 4) {
-        if (!widthIs(startWidth + 20) || !geometry()) { fail("first drag movement or persisted width differs"); return; }
+        if (!widthIs(startWidth + 20) || !geometry()) { fail("first drag movement or stored model width differs"); return; }
         send(QEvent::MouseMove, header->mapToScene(pressInHeader + QPointF(40, 0)), Qt::LeftButton);
         stage = 5; return;
     }
@@ -134,8 +149,67 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_HEADER_GEOMETRY") == 1) {
         stage = 9; return;
     }
     if (stage == 9) {
-        if (!widthIs(fitted) || !geometry()) { fail("double-click did not apply/persist auto-fit"); return; }
-        std::fprintf(stderr, "PASS: reactive header gap; actual two-move drag, stationary pointer, window resize and double-click auto-fit; widths %d -> %d -> %d\n", startWidth, startWidth + 40, fitted);
+        if (!widthIs(fitted) || !geometry()) { fail("double-click did not apply/store auto-fit"); return; }
+        if (!rowAligned()) { fail("auto-fit header/row alignment differs"); return; }
+        parentLocation = model->property("location").toString();
+        auto* viewport = root->findChild<QQuickItem*>("listViewport");
+        std::function<QQuickItem*(QQuickItem*)> directoryRow = [&](QQuickItem* item) -> QQuickItem* {
+            if (!item || !item->isVisible()) return nullptr;
+            if (item->property("isDirectory").toBool() && item->property("entryUri").isValid()) {
+                const auto centre = item->mapToItem(viewport, QPointF(item->width()/2, item->height()/2));
+                if (QRectF(0, 0, viewport->width(), viewport->height()).contains(centre)) return item;
+            }
+            for (auto* child : item->childItems()) if (auto* found = directoryRow(child)) return found;
+            return nullptr;
+        };
+        auto* directory = viewport ? directoryRow(viewport) : nullptr;
+        if (!directory) { fail("fixture needs a visible nonempty child directory"); return; }
+        const auto point = directory->mapToScene(QPointF(directory->width()/2, directory->height()/2));
+        send(QEvent::MouseMove, point, Qt::NoButton);
+        send(QEvent::MouseButtonPress, point, Qt::LeftButton);
+        send(QEvent::MouseButtonRelease, point, Qt::NoButton);
+        QKeyEvent press(QEvent::KeyPress, Qt::Key_Return, Qt::NoModifier), release(QEvent::KeyRelease, Qt::Key_Return, Qt::NoModifier);
+        QCoreApplication::sendEvent(window, &press); QCoreApplication::sendEvent(window, &release);
+        stage = 13; return;
+    }
+    if (stage == 13) {
+        if (model->property("location").toString() == parentLocation || model->property("count").toInt() == 0) return;
+        childLocation = model->property("location").toString();
+        if (!geometry() || !rowAligned()) { fail("child header/row alignment differs"); return; }
+        childWidth = fitted + 24;
+        childDelta = childWidth - header->property("sizeWidth").toInt();
+        if (childDelta == 0) { childWidth += 24; childDelta = 24; }
+        pressInHeader = header->mapFromScene(handleItem->mapToScene(QPointF(handleItem->width()/2, handleItem->height()/2)));
+        const auto point = header->mapToScene(pressInHeader);
+        send(QEvent::MouseMove, point, Qt::NoButton);
+        send(QEvent::MouseButtonPress, point, Qt::LeftButton);
+        send(QEvent::MouseMove, header->mapToScene(pressInHeader + QPointF(childDelta, 0)), Qt::LeftButton);
+        stage = 14; return;
+    }
+    if (stage == 14) {
+        if (!widthIs(childWidth) || childWidth == fitted || !geometry() || !rowAligned()) {
+            fail("child resize must establish distinct, aligned model width"); return;
+        }
+        send(QEvent::MouseButtonRelease, header->mapToScene(pressInHeader + QPointF(childDelta, 0)), Qt::NoButton);
+        if (!click("backButton")) { fail("Back unavailable"); return; }
+        stage = 15; return;
+    }
+    if (stage == 15) {
+        if (model->property("location").toString() != parentLocation) return;
+        if (!widthIs(fitted) || !geometry() || !rowAligned()) { fail("Back did not restore parent model width and header/row alignment"); return; }
+        if (!click("forwardButton")) { fail("Forward unavailable"); return; }
+        stage = 16; return;
+    }
+    if (stage == 16) {
+        if (model->property("location").toString() != childLocation) return;
+        if (!widthIs(childWidth) || !geometry() || !rowAligned()) { fail("Forward did not restore child width and alignment"); return; }
+        if (!click("backButton")) { fail("second Back unavailable"); return; }
+        stage = 17; return;
+    }
+    if (stage == 17) {
+        if (model->property("location").toString() != parentLocation) return;
+        if (!widthIs(fitted) || !geometry() || !rowAligned()) { fail("second Back lost parent width/alignment"); return; }
+        std::fprintf(stderr, "PASS: reactive header gap; actual two-move drag, stationary pointer, controlled held window resize, double-click estimate auto-fit and per-folder Back/Forward model widths; %d -> %d -> %d; child=%d\n", startWidth, startWidth + 40, fitted, childWidth);
         stage = -1;
         m_copyJobGrab = window->contentItem()->grabToImage();
         if (!m_copyJobGrab) { fail("capture failed"); return; }
@@ -143,7 +217,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_HEADER_GEOMETRY") == 1) {
             const bool saved = m_copyJobGrab->saveToFile(qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT"));
             m_copyJobGrab.clear();
             if (!saved) { QCoreApplication::exit(881); return; }
-            stage = 12;
+            stage = 20;
         });
         return;
     }
