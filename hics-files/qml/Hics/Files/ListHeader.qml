@@ -14,6 +14,9 @@ Item {
     objectName: "listHeader"
     required property var directoryModel
     property real paneFrameRadius: 0
+    property real contentWidth: width
+    property real contentX: 0
+    clip: true
     implicitHeight: 28
     /// Column widths, remembered per folder (REQ-VIEW-031). 0 means "the default".
     property var widths: [0, 0, 0, 0]
@@ -25,8 +28,7 @@ Item {
     property int handleWidth: 8
     /// The Name column's own width, from the same view source the rows read.
     property int nameWidth: 512
-    /// Width of a row's type icon, from the view's own measurement. The Name column leaves
-    /// it empty, so "Name" starts where names start (REQ-VIEW-031).
+    /// Width of the separate empty icon slot, matching every row (REQ-VIEW-031).
     property int iconWidth: 0
     /// The default for each column, supplied by the view that also gives it to the rows.
     property var columnDefaults: [90, 140, 150]
@@ -39,6 +41,7 @@ Item {
     /// The controller's arrow keys and the view's rows both read this for alignment.
     readonly property bool showColumns: true
     Rectangle {
+        objectName: "detailsHeaderPlate"
         anchors.fill: parent
         // REQ-A11Y-012: the header's plate is a background, not an element to step onto.
         Accessible.ignored: true
@@ -62,7 +65,9 @@ Item {
     Item {
         id: headerColumnRow
         objectName: "headerColumnRow"
-        anchors.fill: parent
+        x: -header.contentX
+        width: header.contentWidth
+        height: parent.height
         RowLayout {
             id: row
             anchors.fill: parent
@@ -72,46 +77,28 @@ Item {
             // Same mirroring rule as the rows: the header never flips.
             LayoutMirroring.enabled: false
             LayoutMirroring.childrenInherit: false
-            // Name is the flexible column. Its width is the view's `nameColumnWidth`, but it
-            // also accepts the space left over, so the header and the rows both end up with the
-            // same fractional width instead of drifting apart by padding differences
-            // (REQ-VIEW-031). Both layouts drop the same sub-pixel remainder at the same place,
-            // so no pixel has to be moved by hand.
+            // Match the row's five slots and four gaps, including its icon.
+            Item {
+                Layout.minimumWidth: header.iconWidth
+                Layout.preferredWidth: header.iconWidth
+                Layout.maximumWidth: header.iconWidth
+                Layout.fillHeight: true
+            }
             Item {
                 id: nameSlot
                 objectName: "headerNameSlot"
                 Layout.fillWidth: true
                 Layout.preferredWidth: header.nameWidth
-                Layout.minimumWidth: 0
+                Layout.minimumWidth: header.nameWidth
                 implicitHeight: header.implicitHeight
-                // The rows put the icon inside their Name slot, before the name; the header
-                // leaves that same space empty, so a name starts at the same x in both. The
-                // view measures the icon, so the two cannot drift when the row height or the
-                // font changes (REQ-VIEW-031).
-                RowLayout {
+                HeaderCell {
                     anchors.fill: parent
-                    spacing: Theme.small
-                    // Same offsets the row's Name slot uses: the icon's advance, then the same
-                    // gap before the name, so "Name" starts where names start (REQ-VIEW-031).
-                    // The row draws its icon *before* its Name slot, so the header's Name
-                    // column starts at the same x without a spacer here.
-                    Item {
-                        Layout.preferredWidth: 0
-                        Layout.fillHeight: true
-                    }
-                    HeaderCell {
-                        // The cell fills whatever the spacer left, exactly as the row's name
-                        // label fills what its icon left.
-                        Layout.minimumWidth: 0
-                        objectName: "headerName"
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        text: qsTr("Name")
-                        field: 0
-                        active: header.directoryModel.sortField === 0
-                        descending: header.directoryModel.sortDescending
-                        onActivated: header.directoryModel.sortBy(0, header.nextDirection(0))
-                    }
+                    objectName: "headerName"
+                    text: qsTr("Name")
+                    field: 0
+                    active: header.directoryModel.sortField === 0
+                    descending: header.directoryModel.sortDescending
+                    onActivated: header.directoryModel.sortBy(0, header.nextDirection(0))
                 }
             }
             Item {

@@ -28,6 +28,11 @@ Item {
     /// refresh anchors, type-ahead — so the host answers with its child instead of
     /// becoming a different object those call sites would have to be rewritten against.
     property Item viewport: null
+    property Item verticalScrollBar: null
+    property Item horizontalScrollBar: null
+    // Pointer admission excludes both scrollbar tracks before an exclusive grab.
+    readonly property real backgroundWidth: width - (verticalScrollBar && verticalScrollBar.visible ? verticalScrollBar.width : 0)
+    readonly property real backgroundHeight: height - (horizontalScrollBar && horizontalScrollBar.visible ? horizontalScrollBar.height : 0)
     function indexAt(x, y) { return viewport ? viewport.indexAt(x, y) : -1 }
     function itemAtIndex(index) { return viewport ? viewport.itemAtIndex(index) : null }
     function positionViewAtIndex(index, mode) { if (viewport) viewport.positionViewAtIndex(index, mode) }

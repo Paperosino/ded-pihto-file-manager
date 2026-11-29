@@ -307,6 +307,9 @@ FocusScope {
         font.pixelSize: Math.min(24, rowHeight - 6)
     }
     readonly property int rowIconWidth: Math.ceil(rowIconMetrics.advanceWidth)
+    // Preserve every requested column on narrow panes; only the viewport shrinks.
+    readonly property real detailsContentWidth: Math.max(width, nameColumnWidth + sizeColumnWidth
+        + modifiedColumnWidth + typeColumnWidth + rowIconWidth + 4 * columnGap + 2 * Theme.medium)
     property real wheelRemainder: 0
     property int zoomGeneration: 0
     function changeZoom(steps) { setZoom(zoomLevel + steps) }
@@ -542,7 +545,7 @@ FocusScope {
         const viewport = loader.item
         if (!viewport || !bandAvailable || newFolderEditing || activeDirectoryModel.busy) return false
         const inside = x >= 0 && y >= 0 && x < viewport.width && y < viewport.height
-        return inside && viewport.indexAt(x + viewport.contentX, y + viewport.contentY) < 0
+        return inside && x < viewport.backgroundWidth && y < viewport.backgroundHeight && viewport.indexAt(x + viewport.contentX, y + viewport.contentY) < 0
     }
     /// Let go of a press the band declined to own.
     ///
@@ -1045,6 +1048,8 @@ FocusScope {
         columnGap: root.columnGap
         nameWidth: root.nameColumnWidth
         iconWidth: root.rowIconWidth
+        contentWidth: root.detailsContentWidth
+        contentX: loader.item && root.mode === "list" ? loader.item.contentX : 0
         columnDefaults: [root.sizeColumnWidth, root.modifiedColumnWidth, root.typeColumnWidth]
         onColumnWidthsChanged: widths => {
             // The rows read this same value, so a resize moves the cells with the header
@@ -1180,6 +1185,7 @@ FocusScope {
         id: backgroundTap
         required property Item viewport
         required property Item scrollBar
+        property Item horizontalScrollBar: null
         parent: viewport
         objectName: "backgroundTap"
         enabled: !root.newFolderEditing && !root.externalModalOpen
@@ -1189,9 +1195,10 @@ FocusScope {
         function isBackground(scenePosition) {
             const local = viewport.mapFromItem(null, scenePosition.x, scenePosition.y)
             if (local.x < 0 || local.y < 0 || local.x >= viewport.width || local.y >= viewport.height) return false
-            if (scrollBar.visible) {
-                const barPoint = scrollBar.mapFromItem(null, scenePosition.x, scenePosition.y)
-                if (barPoint.x >= 0 && barPoint.y >= 0 && barPoint.x < scrollBar.width && barPoint.y < scrollBar.height) return false
+            for (const bar of [scrollBar, horizontalScrollBar]) {
+                if (!bar || !bar.visible) continue
+                const barPoint = bar.mapFromItem(null, scenePosition.x, scenePosition.y)
+                if (barPoint.x >= 0 && barPoint.y >= 0 && barPoint.x < bar.width && barPoint.y < bar.height) return false
             }
             return viewport.indexAt(local.x + viewport.contentX, local.y + viewport.contentY) < 0
         }
@@ -1222,6 +1229,8 @@ FocusScope {
             Accessible.description: root.accessibilityDescription
             Accessible.focusable: true
             viewport: listViewport
+            verticalScrollBar: listScrollBar
+            horizontalScrollBar: listHorizontalScrollBar
         ListView {
             id: listViewport
             anchors.fill: parent
@@ -1236,8 +1245,11 @@ FocusScope {
             spacing: 2
             model: root.directoryModel
             boundsBehavior: Flickable.StopAtBounds
+            contentWidth: root.detailsContentWidth
+            flickableDirection: Flickable.HorizontalAndVerticalFlick
             ScrollBar.vertical: ScrollBar { id: listScrollBar }
-            BackgroundTap { viewport: listViewport; scrollBar: listScrollBar }
+            ScrollBar.horizontal: ScrollBar { id: listHorizontalScrollBar; objectName: "detailsHorizontalScrollBar" }
+            BackgroundTap { viewport: listViewport; scrollBar: listScrollBar; horizontalScrollBar: listHorizontalScrollBar }
             delegate: FileDelegate { controller: root }
             onCurrentIndexChanged: if (!root.switching) root.currentIndex = currentIndex
         }
@@ -1253,6 +1265,7 @@ FocusScope {
             Accessible.description: root.accessibilityDescription
             Accessible.focusable: true
             viewport: gridViewport
+            verticalScrollBar: gridScrollBar
         GridView {
             id: gridViewport
             anchors.fill: parent
@@ -1290,8 +1303,11 @@ FocusScope {
         // Admission must exclude the header before a handler can steal a grab.
         // Checking bandMayStartAt after activeChanged is too late for its controls.
         Item {
-            anchors.fill: parent
+            anchors.left: parent.left
+            anchors.top: parent.top
             anchors.topMargin: root.headerOffset
+            width: root.bandAvailable && loader.item ? loader.item.backgroundWidth : parent.width
+            height: root.bandAvailable && loader.item ? loader.item.backgroundHeight : parent.height - root.headerOffset
             DragHandler {
                 id: backgroundDrag
                 objectName: "rubberBandDrag"

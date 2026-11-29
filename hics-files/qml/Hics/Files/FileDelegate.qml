@@ -38,7 +38,7 @@ Rectangle {
     required property bool modifiedAvailable
     required property int modifiedNsec
     required property var modified
-    width: controller.icons ? controller.cellWidth - 8 : controller.width
+    width: controller.icons ? controller.cellWidth - 8 : controller.detailsContentWidth
     height: controller.icons ? controller.cellHeight - 8 : controller.rowHeight
     radius: Theme.radiusSmall
     color: isSelected ? Theme.primaryContainer : pointer.hovered ? Theme.surfaceContainer : "transparent"
@@ -67,6 +67,9 @@ Rectangle {
             // REQ-META-027: the icon follows the MIME type, from the same table the
             // type column uses.
             symbol: row.iconSymbol
+            Layout.minimumWidth: row.controller.rowIconWidth
+            Layout.preferredWidth: row.controller.rowIconWidth
+            Layout.maximumWidth: row.controller.rowIconWidth
             color: Theme.primary
             font.pixelSize: Math.min(24, row.controller.rowHeight - 6)
         }
@@ -82,7 +85,7 @@ Rectangle {
             id: nameColumn
             objectName: "rowNameSlot"
             Layout.preferredWidth: row.controller.nameColumnWidth
-            Layout.minimumWidth: 0
+            Layout.minimumWidth: row.controller.nameColumnWidth
             Layout.fillWidth: true
             implicitHeight: row.controller.rowHeight - Theme.medium * 2
             RowLayout {
