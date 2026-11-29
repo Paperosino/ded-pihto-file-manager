@@ -358,8 +358,12 @@ ApplicationWindow {
     onVisibilityChanged: syncWatchActivity()
     Component.onCompleted: syncWatchActivity()
     Connections {
-        target: window.folder
-        function onTrashErrorChanged() { if (window.folder.trashError.length) trashErrorBanner.show(window.folder.trashError) }
+        target: primaryFolder
+        function onTrashErrorChanged() { if (target.trashError.length) trashErrorBanner.show(target.trashError) }
+    }
+    Connections {
+        target: view.activeDirectoryModel !== primaryFolder ? view.activeDirectoryModel : null
+        function onTrashErrorChanged() { if (target.trashError.length) trashErrorBanner.show(target.trashError) }
     }
     function showPermanentDelete(sourceView = activeFileView) {
         const folder = sourceView.activeDirectoryModel
@@ -523,8 +527,6 @@ ApplicationWindow {
         id: primaryFolder
         objectName: "folderModel"
         Component.onCompleted: goHome()
-
-
     }
     header: Rectangle {
         enabled: !activeFileView.newFolderEditing
@@ -639,21 +641,26 @@ ApplicationWindow {
                         id: viewMenu
                         objectName: "viewMenu"
                         property bool modeFocusRequested: false
+                        property var chosenModeView: null
                         function chooseMode(value) {
                             modeFocusRequested = true
-                            activeFileView.setMode(value)
+                            chosenModeView = window.activeFileView
+                            chosenModeView.setMode(value)
                         }
-                        onAboutToShow: modeFocusRequested = false
+                        onAboutToShow: { modeFocusRequested = false; chosenModeView = null }
                         onClosed: {
                             if (!modeFocusRequested) return
                             modeFocusRequested = false
+                            const owner = chosenModeView
+                            chosenModeView = null
                             // Native exit restores the anchor's focus after the action.
                             // Restore the chosen view after cleanup, without stealing a
                             // subsequent field/dialog interaction or a reopened menu.
                             Qt.callLater(() => {
-                                if (!viewMenu.visible && !window.anyModalOpen && !activeFileView.newFolderEditing && !activeFileView.renamingEntry
-                                    && (!window.activeFocusItem || viewButton.activeFocus || activeFileView.activeFocus))
-                                    activeFileView.focusContent()
+                                if (owner && owner === window.activeFileView && !viewMenu.visible && !window.anyModalOpen
+                                    && !owner.newFolderEditing && !owner.renamingEntry
+                                    && (!window.activeFocusItem || viewButton.activeFocus || owner.activeFocus))
+                                    owner.focusContent()
                             })
                         }
                         // Keep every command reachable in short windows; the native
@@ -966,7 +973,7 @@ ApplicationWindow {
                 anchors.fill: parent
                 color: "transparent"
                 border.color: Theme.primary
-                border.width: window.splitOpen && !window.secondaryActive ? 2 : 0
+                border.width: window.splitOpen && !window.secondaryActive ? Theme.focusStrokeWidth : 0
                 radius: Theme.radiusMedium
                 z: 10
             }
@@ -992,7 +999,7 @@ ApplicationWindow {
                         anchors.fill: parent
                         color: "transparent"
                         border.color: Theme.primary
-                        border.width: window.secondaryActive ? 2 : 0
+                        border.width: window.secondaryActive ? Theme.focusStrokeWidth : 0
                         radius: Theme.radiusMedium
                         z: 10
                     }
@@ -1022,6 +1029,14 @@ ApplicationWindow {
                         if (uri.length && !secondaryView.activeDirectoryModel.busy) quickView.showFor(
                             secondaryView.activeDirectoryModel.rowName(row), uri, secondaryView.activeDirectoryModel.isDirectoryRow(row))
                     }
+                }
+                Connections {
+                    target: secondaryFolder
+                    function onTrashErrorChanged() { if (target.trashError.length) trashErrorBanner.show(target.trashError) }
+                }
+                Connections {
+                    target: secondaryView.activeDirectoryModel !== secondaryFolder ? secondaryView.activeDirectoryModel : null
+                    function onTrashErrorChanged() { if (target.trashError.length) trashErrorBanner.show(target.trashError) }
                 }
                 Connections {
                     target: secondaryView.activeDirectoryModel
