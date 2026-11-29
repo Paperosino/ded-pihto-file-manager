@@ -729,6 +729,117 @@ ApplicationWindow {
         anchors.fill: parent
         anchors.margins: Theme.medium
         spacing: Theme.small
+        // REQ-CFG-002: this startup failure belongs to the whole window, not a pane.
+        Rectangle {
+            id: viewStateNotice
+            objectName: "viewStateNotice"
+            Layout.fillWidth: true
+            visible: hicsPreferences.viewStateError.length > 0
+            implicitHeight: viewStateNoticeContents.implicitHeight + Theme.spaceL * 2
+            color: Theme.mErrorContainer
+            radius: Theme.radiusMedium
+            Accessible.role: Accessible.AlertMessage
+            Accessible.name: viewStateNoticeTitle.text + ". " + viewStateNoticeMessage.text
+            ColumnLayout {
+                id: viewStateNoticeContents
+                anchors.centerIn: parent
+                width: Math.max(0, parent.width - Theme.spaceL * 2)
+                spacing: Theme.spaceS
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.spaceM
+                    MaterialIcon {
+                        symbol: "warning"
+                        color: Theme.mOnErrorContainer
+                        Layout.alignment: Qt.AlignTop
+                    }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme.spaceXS
+                        Label {
+                            id: viewStateNoticeTitle
+                            Layout.fillWidth: true
+                            text: qsTr("View settings could not be loaded")
+                            textFormat: Text.PlainText
+                            wrapMode: Text.Wrap
+                            color: Theme.mOnErrorContainer
+                            font.pixelSize: Theme.fontLarger
+                            font.weight: Font.DemiBold
+                        }
+                        Label {
+                            id: viewStateNoticeMessage
+                            Layout.fillWidth: true
+                            text: qsTr("Default views are used. View changes will not be saved in this session. The original views.json file is preserved.")
+                            textFormat: Text.PlainText
+                            wrapMode: Text.Wrap
+                            color: Theme.mOnErrorContainer
+                            font.pixelSize: Theme.fontNormal
+                        }
+                    }
+                }
+                Flow {
+                    Layout.fillWidth: true
+                    implicitHeight: childrenRect.height
+                    spacing: Theme.spaceS
+                    // Preserve the shared button's focus/hover/pressed and reduced-motion
+                    // behavior; its foreground follows this error surface's semantic role.
+                    component NoticeButton: ToolbarButton {
+                        id: noticeButton
+                        contentItem: RowLayout {
+                            spacing: Theme.spaceS
+                            opacity: noticeButton.enabled ? 1 : 0.38
+                            MaterialIcon { symbol: noticeButton.symbol; color: noticeButton.checked ? Theme.mOnPrimaryContainer : Theme.mOnErrorContainer }
+                            Label {
+                                text: noticeButton.text
+                                font: noticeButton.font
+                                textFormat: Text.PlainText
+                                color: noticeButton.checked ? Theme.mOnPrimaryContainer : Theme.mOnErrorContainer
+                            }
+                        }
+                    }
+                    NoticeButton {
+                        objectName: "viewStateNoticeOpenFolder"
+                        text: qsTr("Open settings folder")
+                        symbol: "folder_open"
+                        enabled: hicsPreferences.viewStateFolderUri.length > 0
+                        onClicked: {
+                            const target = window.secondaryActive && secondaryLoader.item ? secondaryLoader.item.fileView : view
+                            if (target.navigateTo(hicsPreferences.viewStateFolderUri)) target.focusContent()
+                        }
+                    }
+                    NoticeButton {
+                        id: viewStateNoticeDetails
+                        objectName: "viewStateNoticeDetails"
+                        text: checked ? qsTr("Hide details") : qsTr("Show details")
+                        symbol: checked ? "expand_less" : "expand_more"
+                        checkable: true
+                        Accessible.description: qsTr("Technical details about the view settings error")
+                    }
+                }
+                ScrollView {
+                    objectName: "viewStateNoticeDetailsPanel"
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: Theme.rowHeights[4] * 2
+                    visible: viewStateNoticeDetails.checked
+                    clip: true
+                    contentWidth: availableWidth
+                    TextArea {
+                        text: hicsPreferences.viewStateError
+                        readOnly: true
+                        selectByMouse: true
+                        textFormat: TextEdit.PlainText
+                        wrapMode: TextEdit.WrapAnywhere
+                        color: Theme.mOnErrorContainer
+                        selectedTextColor: Theme.mOnPrimary
+                        selectionColor: Theme.mPrimary
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontNormal
+                        background: null
+                        Accessible.name: qsTr("View settings error details")
+                    }
+                }
+            }
+        }
         Label {
             Layout.fillWidth: true
             visible: folder.error.length > 0 || folder.clipboardError.length > 0 || folder.watchError.length > 0
