@@ -107,6 +107,30 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
             && editor->property("targetUri").toString() == source
             && objectValue(view->property("entryEditOwner")) == owner;
     };
+    auto centeredActions = [&] {
+        auto* surface = view->findChild<QQuickItem*>("renameActionSurface");
+        QQuickItem* row = nullptr;
+        QMetaObject::invokeMethod(viewport,"itemAtIndex",Q_RETURN_ARG(QQuickItem*,row),Q_ARG(int,0));
+        if (!surface || !field || !row) { fail("action centering oracle missing actual surface/field/source row"); return false; }
+        const auto actionFrame = surface->mapRectToScene(QRectF(0,0,surface->width(),surface->height()));
+        const auto rowFrame = row->mapRectToScene(QRectF(0,0,row->width(),row->height()));
+        // Identify above/below placement from independent actual frames. Beside
+        // and inline arrangements do not share the vertical-stack centering rule.
+        if (actionFrame.bottom() > rowFrame.top()+1 && actionFrame.top() < rowFrame.bottom()-1) return true;
+        const auto fieldFrame = field->mapRectToScene(QRectF(0,0,field->width(),field->height()));
+        const auto pane = view->mapRectToScene(QRectF(0,0,view->width(),view->height()))
+            .intersected(QRectF(0,0,window->width(),window->height()));
+        const auto minimum = pane.left()+actionFrame.width()/2;
+        const auto maximum = pane.right()-actionFrame.width()/2;
+        if (minimum > maximum) { fail("action surface wider than actual pane"); return false; }
+        const auto expectedCenter = qBound(minimum,fieldFrame.center().x(),maximum);
+        qWarning() << "rename-projections stacked action centering" << "action" << actionFrame
+            << "field" << fieldFrame << "sourceRow" << rowFrame << "pane" << pane << "expectedCenterX" << expectedCenter;
+        if (qAbs(actionFrame.center().x()-expectedCenter) > 1) {
+            fail("above/below action surface is not centered on actual field within pane clamp"); return false;
+        }
+        return true;
+    };
     auto readableSupport = [&] {
         auto* support = view->findChild<QQuickItem*>("renameSupportScroll");
         if (!support || !support->isVisible()) return true;
@@ -338,6 +362,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
     }
     if (stage == 13) {
         auto* menu = root->findChild<QObject*>("fileContextMenu");
+        if (!menu) { fail("file context menu unavailable"); return; }
         // Preserve the first-frame pointer path; diagnostics distinguish an
         // animated hit miss from a later editor focus handoff failure.
         if (!ready()) return;
@@ -456,7 +481,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
                 fail("rename action clipped or overlapping field"); return;
             }
         }
-        if (!readableSupport()) return;
+        if (!centeredActions() || !readableSupport()) return;
         capture(".editor.png", 21); return;
     }
     if (stage == 21) {
@@ -625,7 +650,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
             }
             fail("conflict lost draft or lacks error"); return;
         }
-        if (!readableSupport()) return;
+        if (!centeredActions() || !readableSupport()) return;
         capture(".error.png",61); return;
     }
     if (stage == 61) {
