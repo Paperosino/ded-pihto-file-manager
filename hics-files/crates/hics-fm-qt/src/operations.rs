@@ -342,10 +342,15 @@ mod move_tests {
             );
             return Ok(());
         }
-        let dest = tempfile::tempdir_in(shm)?;
+        // /dev/shm is tmpfs, and a tempfile there can fail under memory pressure with
+        // EAGAIN rather than ENOSPC. Naming the step separates that from a product error,
+        // which is what this test is about.
+        let dest = tempfile::tempdir_in(shm)
+            .map_err(|error| format!("tempdir_in(/dev/shm): {error:?}"))?;
         let source = root.path().join("source");
         let target = dest.path().join("target");
-        fs::write(&source, b"durable copy leaves source intact")?;
+        fs::write(&source, b"durable copy leaves source intact")
+            .map_err(|error| format!("fs::write(source): {error:?}"))?;
         let source_uri = uri(&source)?;
         let expected = observed(&source_uri).await?;
         let engine = OperationEngine::open(
