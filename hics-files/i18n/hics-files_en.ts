@@ -1206,6 +1206,34 @@
         <source>Retry</source>
         <translation>Retry</translation>
     </message>
+        <message>
+            <source>View settings could not be loaded</source>
+            <translation>View settings could not be loaded</translation>
+        </message>
+        <message>
+            <source>Default views are used. View changes will not be saved in this session. The original views.json file is preserved.</source>
+            <translation>Default views are used. View changes will not be saved in this session. The original views.json file is preserved.</translation>
+        </message>
+        <message>
+            <source>Open settings folder</source>
+            <translation>Open settings folder</translation>
+        </message>
+        <message>
+            <source>Hide details</source>
+            <translation>Hide details</translation>
+        </message>
+        <message>
+            <source>Show details</source>
+            <translation>Show details</translation>
+        </message>
+        <message>
+            <source>Technical details about the view settings error</source>
+            <translation>Technical details about the view settings error</translation>
+        </message>
+        <message>
+            <source>View settings error details</source>
+            <translation>View settings error details</translation>
+        </message>
 </context>
     <context>
         <name>ListHeader</name>
@@ -1225,7 +1253,7 @@
             <source>Type</source>
             <translation>Type</translation>
         </message>
-    </context>
+</context>
     <context>
         <name>MoveDialog</name>
         <message>

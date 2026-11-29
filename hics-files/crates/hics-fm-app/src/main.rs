@@ -24,9 +24,10 @@ fn run() -> Result<(), Box<dyn Error>> {
     hics_fm_qt::install_runtime(runtime.handle().clone())
         .map_err(|_| "runtime already initialized")?;
     // Startup may await disk before any GUI object exists; workers own the actual IO.
-    if let Err(error) = runtime.block_on(hics_fm_qt::initialize_view_state()) {
+    if runtime.block_on(hics_fm_qt::initialize_view_state()).is_err() {
         eprintln!(
-            "hics-fm: using in-memory view defaults; preference persistence disabled; original file preserved: {error}"
+            "hics-fm: using in-memory view defaults; preference persistence disabled; original file preserved: {}",
+            hics_fm_qt::view_state_startup_diagnostic()
         );
     }
     let places_watch = match runtime.block_on(hics_fm_qt::start_important_places_watch()) {

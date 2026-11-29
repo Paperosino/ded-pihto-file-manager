@@ -18,6 +18,15 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_VIEW_FLUSH")) {
         || model->property("sorting").toBool() || !header || !handle || !handle->isVisible()
         || handle->width() <= 0) return;
     const auto phase = qEnvironmentVariable("HICS_FM_SMOKE_VIEW_FLUSH");
+    auto* preferences = m_engine.rootContext()->contextProperty("hicsPreferences").value<QObject*>();
+    auto* notice = root->findChild<QQuickItem*>("viewStateNotice");
+    const bool expectNotice = qEnvironmentVariableIntValue("HICS_FM_VIEW_EXPECT_NOTICE") == 1;
+    const bool hasViewIssue = preferences && !preferences->property("viewStateError").toString().isEmpty();
+    if (!preferences || !notice
+        || hasViewIssue != expectNotice
+        || notice->isVisible() != expectNotice) {
+        fail("startup view error and visible notice differ from fixture"); return;
+    }
     const int initial = qEnvironmentVariableIsSet("HICS_FM_VIEW_INITIAL_WIDTH")
         ? qEnvironmentVariableIntValue("HICS_FM_VIEW_INITIAL_WIDTH") : 90;
     const int target = qEnvironmentVariableIsSet("HICS_FM_VIEW_FINAL_WIDTH")

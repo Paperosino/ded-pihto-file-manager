@@ -35,6 +35,11 @@ pub async fn initialize_view_state() -> std::io::Result<()> {
     view_store::initialize().await
 }
 
+/// Bounded startup-only diagnostic; never echoes values from the configuration.
+pub fn view_state_startup_diagnostic() -> &'static str {
+    view_store::startup_error()
+}
+
 /// Persist the final view snapshot after QML producers stop, within the exit budget.
 pub async fn flush_view_state(timeout: std::time::Duration) -> std::io::Result<()> {
     view_store::flush(timeout).await

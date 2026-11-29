@@ -582,7 +582,7 @@ pub(crate) async fn initialize() -> io::Result<()> {
         })
         .await
         .map(|_| ());
-    let _ = STARTUP_ERROR.set(result.as_ref().err().map(startup_diagnostic));
+    STARTUP_ERROR.get_or_init(|| result.as_ref().err().map(startup_diagnostic));
     result
 }
 

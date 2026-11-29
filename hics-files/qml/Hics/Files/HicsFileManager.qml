@@ -774,6 +774,7 @@ ApplicationWindow {
                             spacing: Theme.spaceXS
                             Label {
                                 id: viewStateNoticeTitle
+                                objectName: "viewStateNoticeTitle"
                                 Layout.fillWidth: true
                                 text: qsTr("View settings could not be loaded")
                                 textFormat: Text.PlainText
@@ -785,6 +786,7 @@ ApplicationWindow {
                             }
                             Label {
                                 id: viewStateNoticeMessage
+                                objectName: "viewStateNoticeMessage"
                                 Layout.fillWidth: true
                                 text: qsTr("Default views are used. View changes will not be saved in this session. The original views.json file is preserved.")
                                 textFormat: Text.PlainText
@@ -797,30 +799,17 @@ ApplicationWindow {
                     }
                     Flow {
                         Layout.fillWidth: true
-                        implicitHeight: childrenRect.height
                         spacing: Theme.spaceS
                         // Preserve the shared button's focus/hover/pressed and reduced-motion
                         // behavior; its foreground follows this error surface's semantic role.
                         component NoticeButton: ToolbarButton {
                             id: noticeButton
                             width: Math.min(implicitWidth, parent.width)
-                            implicitHeight: Math.max(Theme.rowHeights[3], contentItem.implicitHeight + topPadding + bottomPadding)
+                            wrapText: true
+                            contentColor: checked ? Theme.mOnPrimaryContainer : Theme.mOnErrorContainer
                             font.pointSize: Theme.bodySmallPointSize
                             font.variableAxes: ({ "opsz": Theme.bodySmallPointSize })
                             onActiveFocusChanged: if (activeFocus) viewStateNoticeScroll.reveal(this)
-                            contentItem: RowLayout {
-                                spacing: Theme.spaceS
-                                opacity: noticeButton.enabled ? 1 : 0.38
-                                MaterialIcon { symbol: noticeButton.symbol; color: noticeButton.checked ? Theme.mOnPrimaryContainer : Theme.mOnErrorContainer }
-                                Label {
-                                    Layout.fillWidth: true
-                                    wrapMode: Text.Wrap
-                                    text: noticeButton.text
-                                    font: noticeButton.font
-                                    textFormat: Text.PlainText
-                                    color: noticeButton.checked ? Theme.mOnPrimaryContainer : Theme.mOnErrorContainer
-                                }
-                            }
                         }
                         NoticeButton {
                             objectName: "viewStateNoticeOpenFolder"
@@ -888,6 +877,7 @@ ApplicationWindow {
             Layout.fillWidth: true
             Layout.fillHeight: true
             directoryModel: primaryFolder
+            onActivated: window.secondaryActive = false
             externalModalOpen: properties.visible || riskDialog.visible || recoveryDialog.visible || copyDialog.visible || copyReport.visible || permanentDelete.visible || trashPanel.visible || moveDialog.visible || quickView.visible
             onTreeActivationRequested: (uri, name) => window.activateUri(folder, uri, name, false)
             onTreeQuickViewRequested: (uri, name, directory) => quickView.showFor(name, uri, directory)

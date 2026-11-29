@@ -55,28 +55,33 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_NOTICE") == 1) {
         primaryLocation = model->property("location").toString();
         if (sourceError.isEmpty() || destination.isEmpty()) { fail("fixture did not produce startup error and folder URI"); return; }
     }
-    if (!notice->isVisible() || notice->height() <= 0 || notice->height() > window->contentItem()->height()/2 + 1
-        || primary->height() <= 0 || preferences->property("viewStateError").toString() != sourceError) {
-        fail("notice lost source error, exceeds bound, or consumes folder view"); return;
-    }
     auto readyFrame = [&] {
         if (barrierStage != stage) { barrierStage = stage; barrier = frames; window->update(); return false; }
         if (frames <= barrier) { window->update(); return false; }
         return true;
     };
+    if (!readyFrame()) return;
+    if (!notice->isVisible() || notice->height() <= 0 || notice->height() > window->contentItem()->height()/2 + 1
+        || primary->height() <= 0 || preferences->property("viewStateError").toString() != sourceError) {
+        fail("notice lost source error, exceeds bound, or consumes folder view"); return;
+    }
     auto rect = [](QQuickItem* item) { return item->mapRectToScene(QRectF(0, 0, item->width(), item->height())); };
     auto reachable = [&](QQuickItem* item, QQuickItem* viewport) {
         return item && item->isVisible() && item->isEnabled() && item->width() > 0 && item->height() > 0
             && QRectF(0, 0, window->width(), window->height()).contains(rect(item))
-            && (!viewport || rect(viewport).contains(rect(item)))
+            && (!viewport || rect(viewport).adjusted(-0.5, -0.5, 0.5, 0.5).contains(rect(item)))
             && (!viewport || !viewport->property("moving").toBool());
     };
-    auto wheelReveal = [&](QQuickItem* target) {
-        if (reachable(target, flick)) return true;
+    auto wheelReveal = [&](QQuickItem* target, bool whole = true) {
+        if (whole && reachable(target, flick)) return true;
+        if (!whole && target->isVisible() && target->height() > 0 && !flick->property("moving").toBool()
+            && rect(target).intersected(rect(flick)).height() >= qMin(target->height(), flick->height()/2)) return true;
         if (flick->property("moving").toBool()) return false;
         const QPointF p = flick->mapToScene(QPointF(flick->width()/2, flick->height()/2));
         if (!QRectF(0, 0, window->width(), window->height()).contains(p)) { fail("scroll viewport outside window"); return false; }
         const int direction = rect(target).center().y() < rect(flick).top() ? 120 : -120;
+        QMouseEvent hover(QEvent::MouseMove, p, p, Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+        hover.setTimestamp(++stamp); QCoreApplication::sendEvent(window, &hover);
         QWheelEvent event(p, window->mapToGlobal(p), QPoint(), QPoint(0, direction), Qt::NoButton,
             Qt::NoModifier, Qt::NoScrollPhase, false);
         stamp += 20; event.setTimestamp(stamp);
@@ -127,7 +132,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_NOTICE") == 1) {
             return; // Only named owners; inherited button labels are not scaled twice.
         }
         if (!readyFrame()) return;
-        capture(".base.notice.png", 1); return;
+        capture(".notice.png", 1); return;
     }
     if (stage == 1) {
         if (!wheelReveal(details) || !readyFrame()) return;
@@ -138,6 +143,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_NOTICE") == 1) {
     if (stage == 2) {
         if (!details->property("checked").toBool() || !panel->isVisible()) { fail("Details did not expand"); return; }
         if (panel->property("text").toString() != sourceError) { fail("details do not show source error"); return; }
+        if (!wheelReveal(panel, false)) return;
         if (!readyFrame()) return;
         capture(".details.png", 3); return;
     }
@@ -199,8 +205,12 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_NOTICE") == 1) {
             fail("canonicalLocation API unavailable"); return;
         }
         if (actual != expected) return;
+        QString originalCanonical;
+        if (!QMetaObject::invokeMethod(model, "canonicalLocation", Q_RETURN_ARG(QString, originalCanonical), Q_ARG(QString, primaryLocation))) {
+            fail("primary canonicalLocation unavailable"); return;
+        }
         if (split && (!root->property("secondaryActive").toBool() || model->property("location").toString() != primaryLocation
-            || QUrl(primaryLocation).toLocalFile() != home)) { fail("folder action changed primary HOME pane"); return; }
+            || originalCanonical != QUrl::fromLocalFile(home).toString(QUrl::FullyEncoded))) { fail("folder action changed primary HOME pane"); return; }
         bool found = false;
         for (int row = 0; row < active->property("count").toInt(); ++row) {
             QString uri;
@@ -209,7 +219,47 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_NOTICE") == 1) {
         }
         if (!found) return;
         if (!readyFrame()) return;
-        capture(".folder.png", 12); return;
+        capture(".folder.png", split ? 13 : 12); return;
+    }
+    if (stage == 13) {
+        auto* viewport = primary->findChild<QQuickItem*>("listViewport");
+        if (!viewport) viewport = primary->findChild<QQuickItem*>("gridViewport");
+        QQuickItem* row = nullptr;
+        QString uri;
+        if (!viewport || !QMetaObject::invokeMethod(model, "rowUri", Q_RETURN_ARG(QString, uri), Q_ARG(int, 0))
+            || !QMetaObject::invokeMethod(viewport, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, row), Q_ARG(int, 0))) {
+            fail("primary switchback row API unavailable"); return;
+        }
+        if (!row) return;
+        if (uri.isEmpty() || row->property("entryUri").toString() != uri) { fail("pooled primary switchback row"); return; }
+        if (!reachable(row, viewport)) return;
+        stage = 14;
+        if (!click(row, viewport, false)) { fail("primary switchback pointer unreachable"); return; }
+        return;
+    }
+    if (stage == 14) {
+        if (root->property("secondaryActive").toBool() || !primary->hasActiveFocus()) {
+            fail("primary click did not restore active pane"); return;
+        }
+        if (!wheelReveal(open)) return;
+        stage = 15;
+        if (!click(open, flick, true)) { fail("switchback Open folder unreachable"); return; }
+        return;
+    }
+    if (stage == 15) {
+        auto* secondary = root->findChild<QQuickItem*>("folderViewSecondary");
+        auto* other = secondary ? object(secondary->property("activeDirectoryModel")) : nullptr;
+        if (!other) { fail("switchback secondary model unavailable"); return; }
+        if (model->property("busy").toBool() || other->property("busy").toBool()) return;
+        QString expected, actual, otherActual;
+        if (!QMetaObject::invokeMethod(model, "canonicalLocation", Q_RETURN_ARG(QString, expected), Q_ARG(QString, destination))
+            || !QMetaObject::invokeMethod(model, "canonicalLocation", Q_RETURN_ARG(QString, actual), Q_ARG(QString, model->property("location").toString()))
+            || !QMetaObject::invokeMethod(other, "canonicalLocation", Q_RETURN_ARG(QString, otherActual), Q_ARG(QString, other->property("location").toString()))) {
+            fail("switchback canonicalLocation unavailable"); return;
+        }
+        if (actual != expected) return;
+        if (root->property("secondaryActive").toBool() || otherActual != expected) { fail("switchback changed secondary pane"); return; }
+        capture(".switchback.png", 12); return;
     }
     return;
 }

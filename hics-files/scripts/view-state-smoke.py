@@ -10,6 +10,10 @@ import subprocess
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--binary', type=Path, required=True)
 parser.add_argument('--output', type=Path, required=True)
+parser.add_argument('--language', choices=('en', 'ru'), default='en')
+parser.add_argument('--narrow', action='store_true')
+parser.add_argument('--large-text', action='store_true', help='Controlled 200%% notice text stress, not a global font setting')
+parser.add_argument('--raw-config', action='store_true', help='Private non-UTF-8 config directory')
 a = parser.parse_args()
 output = a.output.resolve()
 if not str(output).startswith('/var/tmp/dpfm/') or output.exists():
@@ -22,24 +26,31 @@ home.mkdir()
 (home/'file2.txt').write_text('two')
 (home/'file10.txt').write_text('ten')
 binary = a.binary.resolve(strict=True)
-env = dict(os.environ, HOME=str(home), XDG_CONFIG_HOME=str(output/'config'),
+config_home = output/os.fsdecode(b'config-\xff') if a.raw_config else output/'config'
+locale = 'ru_RU.UTF-8' if a.language == 'ru' else 'en_US.UTF-8'
+env = dict(os.environ, HOME=str(home), XDG_CONFIG_HOME=str(config_home),
            XDG_STATE_HOME=str(output/'state'), XDG_DATA_HOME=str(output/'data'),
            XDG_CACHE_HOME=str(output/'cache'), TMPDIR='/var/tmp/dpfm/tmp',
            QT_QPA_PLATFORM='offscreen', QT_QUICK_BACKEND='software',
            QT_FORCE_STDERR_LOGGING='1', DBUS_SESSION_BUS_ADDRESS='unix:path='+str(output/'absent-bus'),
-           HICS_FM_EXPECTED_ROWS='3', LANGUAGE='en', LANG='en_US.UTF-8', LC_ALL='en_US.UTF-8')
+           HICS_FM_EXPECTED_ROWS='3', LANGUAGE=a.language, LANG=locale, LC_ALL=locale)
 for key in list(env):
     if key.startswith('HICS_FM_SMOKE_') or key in ('HICS_FM_SINGLE_CLICK_OPEN', 'HICS_FM_PSEUDOLOCALE'):
         del env[key]
-result = dict(status='running', appSha256=hashlib.sha256(binary.read_bytes()).hexdigest(), phases=[])
-config = output/'config/hics-fm/views.json'
+if a.narrow:
+    env['HICS_FM_SMOKE_NARROW'] = '1'
+result = dict(status='running', appSha256=hashlib.sha256(binary.read_bytes()).hexdigest(),
+              language=a.language, narrow=a.narrow, controlledLargeText=a.large_text,
+              rawConfig=a.raw_config, phases=[])
+config = config_home/'hics-fm/views.json'
 
-def run(phase, label, initial=90, target=137):
+def run(phase, label, initial=90, target=137, notice=False):
     log_path = output/(label+'.log')
     with log_path.open('w') as log:
         completed = subprocess.run([str(binary), '--smoke-test'], env=dict(env,
             HICS_FM_SMOKE_VIEW_FLUSH=phase, HICS_FM_SMOKE_OUTPUT=str(output/(label+'.png')),
-            HICS_FM_VIEW_INITIAL_WIDTH=str(initial), HICS_FM_VIEW_FINAL_WIDTH=str(target)),
+            HICS_FM_VIEW_INITIAL_WIDTH=str(initial), HICS_FM_VIEW_FINAL_WIDTH=str(target),
+            HICS_FM_VIEW_EXPECT_NOTICE=str(int(notice))),
             stdout=log, stderr=log, timeout=20)
     text = log_path.read_text()
     assert completed.returncode == 0, (label, completed.returncode, text[-3000:])
@@ -47,6 +58,23 @@ def run(phase, label, initial=90, target=137):
     assert not any(error in text for error in ('hics-fm-qml:', 'ReferenceError:', 'TypeError:')), text
     result['phases'].append(dict(phase=label, returncode=0))
     return text
+
+def run_notice(label, split=False):
+    frame = output/(label+'.png')
+    environment = dict(env, HICS_FM_SMOKE_VIEW_NOTICE='1',
+        HICS_FM_NOTICE_SPLIT=str(int(split)), HICS_FM_SMOKE_OUTPUT=str(frame))
+    if a.large_text:
+        environment['HICS_FM_SMOKE_NOTICE_LARGE_TEXT'] = '1'
+    with (output/(label+'.log')).open('w') as log:
+        completed = subprocess.run([str(binary), '--smoke-test'], env=environment,
+            stdout=log, stderr=log, timeout=30)
+    text = (output/(label+'.log')).read_text()
+    assert completed.returncode == 0, (label, completed.returncode, text[-4000:])
+    assert 'PASS: view-notice details and active-pane folder navigation' in text, text
+    assert not any(error in text for error in ('hics-fm-qml:', 'ReferenceError:', 'TypeError:')), text
+    for suffix in ('.notice.png', '.details.png', '.folder.png'):
+        assert Path(str(frame)+suffix).read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
+    result['phases'].append(dict(phase=label, returncode=0))
 
 try:
     run('write', 'write-immediate-exit')
@@ -57,7 +85,7 @@ try:
     assert config.read_bytes() == committed, 'read-only process rewrote preferences'
     corrupt = b'{this must remain byte-identical\n'
     config.write_bytes(corrupt)
-    log = run('write', 'corrupt-source-exit')
+    log = run('write', 'corrupt-source-exit', notice=True)
     assert 'preference persistence disabled' in log, log
     assert config.read_bytes() == corrupt, 'failed initialization overwrote original file'
     config.write_bytes(committed)  # fixture recovery only; never a product repair claim
@@ -68,14 +96,21 @@ try:
         ('mixed-record-types', dict(document, views=dict(document['views'], **{(home/'folder').as_uri(): []}))),
         ('unsupported-version', dict(document, version=999)),
         ('wrong-global-field', dict(document, **{'global': dict(document['global'], widths='not an array')})),
+        ('private-invalid-value', dict(document, **{'global': dict(document['global'], zoom='private-config-value')})),
     ]
     for label, value in malformed:
         source = (json.dumps(value, ensure_ascii=False, indent=2)+'\n').encode()
         config.write_bytes(source)
-        log = run('write', label)
+        log = run('write', label, notice=True)
         assert 'preference persistence disabled' in log, (label, log)
+        assert 'private-config-value' not in log, 'startup diagnostic exposed configuration content'
         assert config.read_bytes() == source, label+' was overwritten after failed initialization'
         assert sorted(p.name for p in config.parent.iterdir()) == ['views.json'], 'rejected source left extra files'
+    preserved = config.read_bytes()
+    run_notice('notice-primary')
+    assert config.read_bytes() == preserved, 'notice interaction changed original config'
+    run_notice('notice-secondary', split=True)
+    assert config.read_bytes() == preserved, 'secondary notice action changed original config'
     unknown_root = {'array': [1, None, {'x': True}], 'text': 'future value', 'counter': (1 << 100) + 1}
     unknown_state = {'widths': [0, 190, 0, 0], 'zoom': 16, 'mode': 'future-nested-mode'}
     document['future-root'] = unknown_root

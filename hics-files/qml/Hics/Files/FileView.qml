@@ -417,7 +417,6 @@ FocusScope {
         width: 1; height: 1
         Accessible.ignored: true
         Keys.forwardTo: [typeInput]
-        TapHandler { onTapped: root.activated() }
     TextInput {
         id: typeInput
         objectName: "typeAheadInput"
@@ -446,7 +445,10 @@ FocusScope {
         }
     }
     }
-    onActiveFocusChanged: if (!activeFocus) clearTypeAhead()
+    onActiveFocusChanged: {
+        if (activeFocus) activated()
+        else clearTypeAhead()
+    }
     /// `view.single_click_open` (spec 13 §3.2). Off by default: a single click only selects
     /// and the row opens on a double click or a key (REQ-SEL-002). On: the click still
     /// selects first, and the opening waits out the system double-click interval so the

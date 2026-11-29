@@ -40,6 +40,8 @@ PAIRS = [
     ("onTertiaryContainer", "tertiaryContainer", 4.5, "selected HICS menu label/check"),
     ("onTertiaryContainer", "tertiaryContainer", 3.0, "inset focus ring inside selected menu row"),
     ("primary", "surfaceContainerHigh", 3.0, "inset focus ring inside unselected menu row"),
+    ("primary", "errorContainer", 3.0, "focus ring of a view warning action"),
+    ("primary", "primaryContainer", 3.0, "focus ring of the checked warning details action"),
 ]
 
 ROLE = re.compile(r'readonly property color m(\w+): role\("[^"]*",\s*"(#[0-9a-fA-F]{6})"\)')

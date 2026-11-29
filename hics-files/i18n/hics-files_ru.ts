@@ -1212,6 +1212,34 @@
         <source>Retry</source>
         <translation>Повторить</translation>
     </message>
+        <message>
+            <source>View settings could not be loaded</source>
+            <translation>Не удалось загрузить настройки вида</translation>
+        </message>
+        <message>
+            <source>Default views are used. View changes will not be saved in this session. The original views.json file is preserved.</source>
+            <translation>Используются стандартные настройки вида. Изменения в этом сеансе не будут сохранены. Исходный файл views.json не изменён.</translation>
+        </message>
+        <message>
+            <source>Open settings folder</source>
+            <translation>Открыть папку настроек</translation>
+        </message>
+        <message>
+            <source>Hide details</source>
+            <translation>Скрыть подробности</translation>
+        </message>
+        <message>
+            <source>Show details</source>
+            <translation>Показать подробности</translation>
+        </message>
+        <message>
+            <source>Technical details about the view settings error</source>
+            <translation>Технические сведения об ошибке настроек вида</translation>
+        </message>
+        <message>
+            <source>View settings error details</source>
+            <translation>Подробности ошибки настроек вида</translation>
+        </message>
 </context>
     <context>
         <name>ListHeader</name>
@@ -1231,7 +1259,7 @@
             <source>Type</source>
             <translation>Тип</translation>
         </message>
-    </context>
+</context>
     <context>
         <name>MoveDialog</name>
         <message>

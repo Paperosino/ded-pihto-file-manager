@@ -56,7 +56,8 @@ QtObject {
     readonly property int fontNormal: 13
     // HICS StyledText/Menu uses Tokens.font.body.small, built with pointSizeF.
     // Keep this role in points instead of treating its 12 as physical pixels.
-    readonly property real menuTextPointSize: 12
+    readonly property real bodySmallPointSize: 12
+    readonly property real menuTextPointSize: bodySmallPointSize
     readonly property int fontLarger: 15
     readonly property int fontLarge: 18
     readonly property int fontExtraLarge: 28
