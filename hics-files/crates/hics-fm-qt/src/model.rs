@@ -977,18 +977,18 @@ impl qobject::FolderModel {
                         return;
                     }
                     if let Some(frozen) = rename_target.as_ref().filter(|target| target.tree_scope.is_some()) {
-                        // An intervening refresh must not transplant state into a newer
-                        // projection. Even then the committed filesystem change requires
-                        // another listing: the earlier read may predate this nested rename.
-                        if tree_generation_current {
-                            if let Ok(destination) = child_uri(&parent, &name) {
-                                // Only the exact receipt follows this rename. Hidden retained
-                                // descendant receipts are not migrated by this operation.
-                                if let Some(identity) = frozen.identity {
-                                    model.rust().selection_context.lock()
-                                        .unwrap_or_else(std::sync::PoisonError::into_inner)
-                                        .rename_receipt(frozen.source.as_str(), destination.as_str(), &identity);
-                                }
+                        if let Ok(destination) = child_uri(&parent, &name) {
+                            // A listing refresh is not a new rename authority. Migrate only
+                            // this frozen receipt; rename_receipt refuses a replacement.
+                            // Hidden retained descendant receipts are not migrated.
+                            if let Some(identity) = frozen.identity {
+                                model.rust().selection_context.lock()
+                                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                                    .rename_receipt(frozen.source.as_str(), destination.as_str(), &identity);
+                            }
+                            // Expansion is projection state rather than a checked receipt:
+                            // do not transplant paths into an intervening refreshed tree.
+                            if tree_generation_current {
                                 let mut tree = tree_state(model.rust());
                                 let expanded = tree.expanded_uris().into_iter()
                                     .filter_map(|uri| remap_tree_uri(&uri, &frozen.source, &destination))
@@ -4644,9 +4644,11 @@ fn tree_rename_source(snapshot: &str) -> Option<(Uri, hics_fm_vfs::LocalIdentity
     let name = EntryName::new(bytes[at + 1..].to_vec()).ok()?;
     Some((source.uri, identity, parent, name))
 }
-fn rename_scope_matches(target: &RenameTarget, uri: Option<&Uri>, generation: u64) -> bool {
+// Listing generations do not grant mutation authority: the engine checks the frozen
+// identity. They only gate migration of projection state after completion.
+fn rename_scope_matches(target: &RenameTarget, uri: Option<&Uri>, _generation: u64) -> bool {
     match &target.tree_scope {
-        Some((root, frozen_generation)) => uri == Some(root) && generation == *frozen_generation,
+        Some((root, _)) => uri == Some(root),
         None => uri == Some(&target.parent),
     }
 }
@@ -4715,7 +4717,13 @@ mod tree_rename_tests {
         };
         assert!(rename_scope_matches(&target, Some(&root), 8));
         assert!(!rename_scope_matches(&target, Some(&parent), 8));
-        assert!(!rename_scope_matches(&target, Some(&root), 9));
+        // An unrelated root listing refresh leaves the immutable draft admissible.
+        // It must still carry the original identity for the checked engine.
+        let frozen_identity = target.identity;
+        assert!(rename_scope_matches(&target, Some(&root), 9));
+        assert_eq!(target.identity, frozen_identity);
+        let other_root = Uri::parse("file:///other-root")?;
+        assert!(!rename_scope_matches(&target, Some(&other_root), 9));
         target.tree_scope = None;
         assert!(rename_scope_matches(&target, Some(&parent), 9));
         Ok(())
