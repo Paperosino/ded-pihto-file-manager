@@ -740,7 +740,13 @@ fn copy_tree_into_trash(
     }
     fs::create_dir(target).map_err(|error| io_error(error, target))?;
     *created = true;
-    let target_dir = open_directory(target)?;
+    // Namespace O_PATH handles cannot fchmod/fsync. Open a real directory handle
+    // before applying restrictive modes, and never follow a substituted symlink.
+    let target_dir = OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC)
+        .open(target)
+        .map_err(|error| io_error(error, target))?;
     let read = fs::read_dir(source).map_err(|error| io_error(error, source))?;
     for item in read {
         // An unreadable entry must stop the copy.  used to skip it, and the
