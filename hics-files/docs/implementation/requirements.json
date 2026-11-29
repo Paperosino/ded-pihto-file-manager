@@ -10672,10 +10672,13 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "trash::trash is the only deletion path implemented so far (moves to the spec-compliant trash); permanent deletion is a separate explicit call (trash::purge) that is not bound to any default shortcut. UI wiring is the next slice.",
-    "FolderModel.trashSelection is bound to Delete in FileView and to the context menu action; the GUI probe HICS_FM_SMOKE_TRASH verifies the file lands in Trash/files with a matching trashinfo."
+    "FileView.requestTrash routes plain Delete and context actions to checked Trash: flat trashSelection or frozen mixed-parent trashTreeSources. Shift+Delete remains a separate confirmed permanent-deletion action.",
+    "Tree Trash groups selected directory ancestors with covered descendants, validates captured identities NoFollow, and retires only successful receipts. Checked EXDEV is still Unsupported, so the full requirement remains partial."
    ],
-   "verification_evidence": []
+   "verification_evidence": [
+    "docs/implementation/TREE_TRASH_2026_11_29.md: seven real-input scenarios in normal en and ru+narrow+reduced; independent Trash inode/payload/info/cache/unselected oracle and successor checks.",
+    "docs/implementation/TRASH_SOURCE_IDENTITY_AUDIT_2026_11_29.md: deterministic GUI/backend source replacement red/green, without claiming an atomic inode-conditional rename."
+   ]
   },
   {
    "id": "REQ-OPS-061",
