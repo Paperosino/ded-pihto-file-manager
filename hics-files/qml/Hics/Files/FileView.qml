@@ -813,7 +813,11 @@ FocusScope {
             event.accepted = true
             return
         }
-        if (event.matches(StandardKey.Cut)) {
+        // REQ-OPS-062: on this platform `QKeySequence::Cut` is bound to Shift+Delete, so
+        // `matches(StandardKey.Cut)` swallowed the permanent-delete gesture before it could
+        // reach the Delete case: the dialog never opened, and Delete did nothing at all.
+        // The explicit Delete key is therefore handled first, and Ctrl+X keeps working.
+        if (event.matches(StandardKey.Cut) && event.key !== Qt.Key_Delete) {
             if (!event.isAutoRepeat && !activeDirectoryModel.busy && root.selectionCount > 0) root.cutSelectedFiles()
             event.accepted = true
             return
