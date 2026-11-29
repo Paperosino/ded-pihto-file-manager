@@ -35,6 +35,18 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_INLINE_RENAME") == 1) {
         if (frame <= barrier) { window->update(); return false; }
         return true;
     };
+    auto capture = [&](const QString& suffix, int nextStage) {
+        stage = 90; // Input remains suspended until this frame's image is saved.
+        m_copyJobGrab = window->contentItem()->grabToImage();
+        if (!m_copyJobGrab) { fail("frame capture unavailable"); return; }
+        const auto path = qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT") + suffix;
+        connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this, path, nextStage] {
+            const bool saved = m_copyJobGrab->saveToFile(path);
+            m_copyJobGrab.clear();
+            if (!saved) { stage = -1; QCoreApplication::exit(906); return; }
+            stage = nextStage;
+        });
+    };
     auto key = [&](int code, Qt::KeyboardModifiers modifiers = Qt::NoModifier, const QString& text = {}) {
         QKeyEvent press(QEvent::KeyPress, code, modifiers, text), release(QEvent::KeyRelease, code, modifiers, text);
         QCoreApplication::sendEvent(window, &press); QCoreApplication::sendEvent(window, &release);
@@ -157,7 +169,12 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_INLINE_RENAME") == 1) {
         savedSelectionStart = field->property("selectionStart").toInt();
         savedSelectionEnd = field->property("selectionEnd").toInt();
         if (savedSelectionEnd - savedSelectionStart != 3) { fail("physical draft selection failed"); return; }
-        stage = 3; return;
+        stage = 20; return;
+    }
+    if (stage == 20) {
+        if (!ready()) return;
+        if (!stable()) { fail("settled editor lost draft before capture"); return; }
+        capture(".editor.png", 3); return;
     }
     if (stage == 3) {
         if (!ready()) return;
@@ -171,6 +188,15 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_INLINE_RENAME") == 1) {
         QMetaObject::invokeMethod(viewport, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, oldRow), Q_ARG(int, 0));
         if (oldRow) { if (wheels > 70) { fail("source delegate not recycled"); return; } wheel(-1); return; }
         std::fprintf(stderr, "PASS: physical wheel hides and recycles source row while same editor retains draft\n");
+        stage = 30; return;
+    }
+    if (stage == 30) {
+        if (!ready() || viewport->property("moving").toBool()) return;
+        if (!stable()) { fail("hidden editor lost draft before capture"); return; }
+        capture(".hidden.png", 31); return;
+    }
+    if (stage == 31) {
+        if (!ready()) return;
         stage = 4;
         // Controlled read refresh, not a natural watcher race or F5 input.
         if (!QMetaObject::invokeMethod(model, "refresh")) fail("controlled refresh unavailable");
@@ -195,6 +221,10 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_INLINE_RENAME") == 1) {
     if (stage == 6) {
         if (!ready() || model->property("creatingDirectory").toBool() || view->property("newFolderEditing").toBool()) return;
         if (!model->property("creationError").toString().isEmpty()) { fail("submit failed"); return; }
+        capture(".result.png", 7); return;
+    }
+    if (stage == 7) {
+        if (!ready()) return;
         stage = -1;
         std::fprintf(stderr, "PASS: persistent inline rename view=%s real F2/wheel/refresh/return/Enter\n", qPrintable(mode));
         QCoreApplication::exit(0); return;
