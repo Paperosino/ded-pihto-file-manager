@@ -39,6 +39,8 @@ Item {
     readonly property bool showColumns: true
     Rectangle {
         anchors.fill: parent
+        // REQ-A11Y-012: the header's plate is a background, not an element to step onto.
+        Accessible.ignored: true
         color: Theme.surfaceContainer
     }
     // The column cells live in their own layout item, and the resize handle is a sibling of
@@ -178,6 +180,8 @@ Item {
             z: 1
             Rectangle {
                 anchors.centerIn: parent
+                // REQ-A11Y-012: the divider between two columns is decoration.
+                Accessible.ignored: true
                 width: 1
                 height: parent.height - 8
                 color: handle.containsMouse ? Theme.primary : Theme.outlineVariant

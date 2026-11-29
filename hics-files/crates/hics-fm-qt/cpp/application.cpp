@@ -5591,6 +5591,7 @@ void SmokeProbe::checkAccessibility() {
         case 12: fail(701, "a row other than the cursor is announced as focused"); return;
         case 15: fail(729, "a child of the view is not a row"); return;
         case 16: fail(730, "fewer than three rows are published"); return;
+        case 17: fail(731, qPrintable(QStringLiteral("decorative element announced to assistive technology: %1").arg(m_a11yDecorationLeak))); return;
         default: fail(704, "unexpected accessibility tree state"); return;
         }
         // The cursor row is `focused` only while the file view owns the keyboard, so the
@@ -5991,6 +5992,24 @@ int SmokeProbe::accessibilityTreeState() {
             if (cursorName != bare(rowName)) return 12;
         }
         if (index == cursor && !focused) focusedHit = false;
+    }
+    // REQ-A11Y-012: a type icon, the Cut badge, the size / date / type texts and the
+    // delegate background are decoration: they say nothing the row does not already say.
+    // Every such element is `Accessible.ignored`, so a row publishes no child of its own;
+    // one that appears is an element shown to AT while not ignored. A child that only
+    // repeats the row's own name (the name label before it was ignored) is reported too,
+    // so the marker cannot silently fall away and AT read the name twice.
+    m_a11yDecorationLeak.clear();
+    for (int index = 0; index < iface->childCount(); ++index) {
+        QAccessibleInterface* row = iface->child(index);
+        if (!row || row->role() != QAccessible::ListItem) continue;
+        for (int part = 0; part < row->childCount(); ++part) {
+            QAccessibleInterface* element = row->child(part);
+            if (!element || !element->isValid()) continue;
+            m_a11yDecorationLeak = QStringLiteral("%1/%2")
+                .arg(row->text(QAccessible::Name), element->text(QAccessible::Description));
+            return 17;
+        }
     }
     if (checkedRows < qMin(count, 3)) return 16;
     // The cursor row is always on screen, so it is published; if some other row claims the

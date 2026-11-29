@@ -108,6 +108,9 @@ private:
     bool m_keysChecked = false;
     int m_a11yStage = 0;
     int m_a11yRetries = 0;
+    /// REQ-A11Y-012: the first decorative element still announced to AT, empty when the
+    /// visible rows publish none.
+    QString m_a11yDecorationLeak;
     /// Whether the modal stage has already opened and checked the dialog; the next pass
     /// then proves the focus came back.
     bool m_a11yModalChecked = false;
