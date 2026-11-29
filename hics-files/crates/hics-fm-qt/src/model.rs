@@ -487,7 +487,11 @@ pub(crate) mod qobject {
         fn entry_edit_finished(self: Pin<&mut FolderModel>);
         #[qsignal]
         #[cxx_name = "renameCommitted"]
-        fn rename_committed(self: Pin<&mut FolderModel>, source_uri: &QString, target_uri: &QString);
+        fn rename_committed(
+            self: Pin<&mut FolderModel>,
+            source_uri: &QString,
+            target_uri: &QString,
+        );
         #[qsignal]
         #[cxx_name = "directoryCreated"]
         fn directory_created(self: Pin<&mut FolderModel>, row: i32);
@@ -933,7 +937,8 @@ impl qobject::FolderModel {
         runtime.spawn(async move {
             let renaming = source.is_some();
             // Preserve exactly the namespace operands passed to the worker.
-            let committed_rename = source.as_ref().map(|(source, _)| (source.clone(), target.clone()));
+            let committed_rename =
+                source.as_ref().map(|(source, _)| (source.clone(), target.clone()));
             let result = crate::operations::execute(source, target, context).await;
             let _ = qt.queue(move |mut model| {
                 if model.rust().creation_serial != serial {
