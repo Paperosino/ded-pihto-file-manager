@@ -44,7 +44,8 @@ if output.exists():
     parser.error('output must be fresh')
 output.mkdir(mode=0o700)
 result = dict(status='running', language=a.language, narrow=a.narrow, reduced=a.reduced, appSha256=hashlib.sha256(binary.read_bytes()).hexdigest(), cases=[],
-              unproved=['filter persistence', 'focus-loss policy', 'native IME/accessibility'])
+              unproved=['filter persistence', 'focus-loss policy', 'native IME/accessibility',
+                        'structured conflict error classification: journal exposes textual reason only'])
 base = {k: v for k, v in os.environ.items() if not k.startswith('HICS_FM_')}
 try:
     for mode, scenario in ((mode, scenario) for mode in ((a.view,) if a.view else ('icons','columns','gallery')) for scenario in ((a.case,) if a.case else ('commit','cancel','conflict'))):
@@ -108,8 +109,14 @@ try:
             if scenario == 'cancel':
                 assert records == [], records
             else:
-                assert all(record['k'] not in ('step.done', 'op.commit') for record in records), records
-                assert all(record.get('source', uri(source)) == uri(source) and record.get('target', uri(target)) == uri(target) for record in records), records
+                assert [record['k'] for record in records] == ['op.begin', 'op.abort'], records
+                assert len({record['op'] for record in records}) == 1, records
+                assert records[0]['kind'] == 'rename', records
+                assert records[0]['source'] == uri(source) and records[0]['target'] == uri(target), records
+                # The journal has only a human-readable reason, no structured
+                # errno/error-kind field. Check Linux errno's stable numeric suffix;
+                # do not depend on the translated AlreadyExists description.
+                assert records[1]['reason'].endswith('(os error 17)'), records
             result['cases'].append(dict(view=mode, case=scenario, passed=True, independentNamespaceInodeBytesJournal=True))
             continue
         assert [r['k'] for r in records] == ['op.begin', 'step.done', 'op.commit'], records
