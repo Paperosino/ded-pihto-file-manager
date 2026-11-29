@@ -214,6 +214,32 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE") == 1) {
     }
     if (stage == 15) {
         if (location(secondaryModel) != home + "/folder" || !frameReady()) return;
+        if (!click(row(primary, model, "/file2.txt"))) return;
+        stage = 150; return;
+    }
+    if (stage == 150) {
+        if (root->property("secondaryActive").toBool() || valueObject(root, "activeFileView") != primary) {
+            fail("primary history pointer activation failed"); return;
+        }
+        stage = 151; navigateAddress(right + "/nested"); return;
+    }
+    if (stage >= 151 && stage <= 155) {
+        if (location(secondaryModel) != home + "/folder") { fail("primary history changed secondary location"); return; }
+        const auto expected = stage == 151 || stage == 153 ? right + "/nested"
+            : stage == 152 || stage == 154 ? right : home;
+        if (location(model) != expected || !frameReady()) return;
+        if (stage == 151) { stage = 152; key(Qt::Key_Up, Qt::AltModifier); return; }
+        if (stage == 152) { stage = 153; key(Qt::Key_Left, Qt::AltModifier); return; }
+        if (stage == 153) { stage = 154; key(Qt::Key_Right, Qt::AltModifier); return; }
+        if (stage == 154) { stage = 155; navigateAddress(home); return; }
+        if (model->property("count").toInt() != 3) return;
+        if (!click(row(secondary, secondaryModel, "/left-note.txt"))) return;
+        stage = 156; return;
+    }
+    if (stage == 156) {
+        if (!root->property("secondaryActive").toBool() || valueObject(root, "activeFileView") != secondary) {
+            fail("secondary history pointer reactivation failed"); return;
+        }
         stage = 16; navigateAddress(right); return;
     }
     if (stage == 16) {
