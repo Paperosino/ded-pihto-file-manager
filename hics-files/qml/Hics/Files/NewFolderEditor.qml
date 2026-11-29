@@ -219,7 +219,7 @@ Rectangle {
                 ? editor.sourceEntryRect.x + editor.sourceEntryRect.width + Theme.small + width <= editor.viewportWidth
                     ? editor.sourceEntryRect.x + editor.sourceEntryRect.width + Theme.small - editor.x
                     : editor.sourceEntryRect.x - Theme.small - width - editor.x
-                : Math.max(-editor.x, Math.min(0, editor.viewportWidth - editor.x - width))
+                : Math.max(-editor.x, Math.min(editor.fieldCenter.x - width / 2, editor.viewportWidth - editor.x - width))
             : editor.inlineActionPosition.x
         y: editor.detachedActions
             ? editor.actionBlockY + actionPurpose.implicitHeight + Theme.spaceXS
