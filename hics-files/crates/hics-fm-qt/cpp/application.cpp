@@ -662,6 +662,7 @@ void SmokeProbe::check() {
 #include "smoke_header_geometry.inc"
 #include "smoke_view_menu.inc"
 #include "smoke_frozen_sources.inc"
+#include "smoke_tree_destructive.inc"
 #include "smoke_preferences.inc"
     if (qEnvironmentVariableIsSet("HICS_FM_PANEL_DEBUG")) {
         static int gate_trace = 0;
@@ -6420,6 +6421,7 @@ int run_gui_test(QQmlApplicationEngine& engine, const QString& output, int expec
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_HIDDEN_BAND") == 1
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE") == 1
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_FROZEN_SOURCES") == 1
+        || qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_DESTRUCTIVE") == 1
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_RETAINED_HISTORY")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_RECOVERY_NAV")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_CROSSFS_MOVE");

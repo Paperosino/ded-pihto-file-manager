@@ -690,6 +690,9 @@ FocusScope {
     HicsMenu {
         id: treeContext
         objectName: "treeContextMenu"
+        // showTreeContext maps scene coordinates into this FileView; the popup
+        // must use that same item as its positioning/window owner.
+        parent: root
         property string targetUri: ""
         property string targetName: ""
         property bool targetDirectory: false

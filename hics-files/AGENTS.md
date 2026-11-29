@@ -439,3 +439,15 @@ git diff --check
   split → открытие меню без искусственного sleep; отдельно сбрасывать счётчики
   keyboard traversal при каждом новом обходе, чтобы ошибка fixture не маскировала
   исправление продукта.
+- При анимации Popup.scale сверять порядок native positioning закреплённой Qt.
+  В Qt 6.12 positioner кеширует scale после aboutToShow: уменьшенный стартовый
+  scale там даёт неверный clamp даже после окончания анимации. Проверять реальные
+  scene bounds background после перехода у краёв окна и в большом/narrow меню,
+  а не только width/height и достижимость нескольких первых пунктов. Исправление
+  геометрии не должно отключать spatial motion или ломать interruption continuity.
+- Независимый файловый oracle различает объект symlink и referent: bytes scandir,
+  metadata без follow, readlink payload; рекурсия только по настоящим directories.
+  Path.stat/is_file/read_bytes не являются инвентарём самой ссылки. Проверять
+  буквальные preconditions fixture (type/payload), затем весь namespace, включая
+  невыбранные/hidden/dangling entries; совпадение двух одинаково неполных списков
+  не доказывает сохранность данных.

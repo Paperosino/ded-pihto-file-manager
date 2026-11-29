@@ -10701,14 +10701,15 @@
    "status": "met",
    "implementation_evidence": [
     "qml/Hics/Files/FileView.qml Key_Delete and permanentDeleteRequested",
-    "qml/Hics/Files/HicsFileManager.qml::showPermanentDelete reads folder.selectedNamesJson",
+    "qml/Hics/Files/HicsFileManager.qml::showPermanentDeleteFor captures selectionSourcesJson and derives confirmation names from sourceNamesJson(snapshot)",
     "qml/Hics/Files/PermanentDeleteDialog.qml",
     "[ops-062] Shift+Delete reaches the permanent-delete confirmation: the Cut shortcut match no longer swallows Key_Delete, which on this platform is bound to QKeySequence::Cut. Ctrl+X is unchanged."
    ],
    "verification_evidence": [
     "application.cpp existing permanent-delete probes and model guarded-removal tests",
     "/tmp/hics-accept-menu-*.log proves menu visibility/copy path, not Tree destructive operations",
-    "[ops-062] HICS_FM_SMOKE_TRASH now reports 3 PASS (was 1): the trash, the confirmation and the permanent removal each checked against the disk. The probe is red on the previous commit, so it discriminates."
+    "[ops-062] HICS_FM_SMOKE_TRASH now reports 3 PASS (was 1): the trash, the confirmation and the permanent removal each checked against the disk. The probe is red on the previous commit, so it discriminates.",
+    "2026-11-29 tree-verified-gpu and tree-verified-narrow: physical Tree Shift+Delete/context mouse reaches confirmation with exact two mixed-parent receipts and both visible names; independent inventory proves only those files removed. frozen-source smoke separately proves selection/location mutation and replacement refusal. Full all-mode cancellation coverage is not added by these scenarios."
    ],
    "previous_evidence": {
     "status": "met",
@@ -14098,9 +14099,14 @@
    "source": "docs/spec/13-interaction.md",
    "line": 424,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "qml/Hics/Files/FolderTree.qml::refresh keeps a cursor but resets missing currentUri to the first row; successor selection after deletion is not implemented for the observed Tree path."
+   ],
+   "verification_evidence": [
+    "2026-11-29 tree-verified-gpu/delete-keyboard/result.png: after deleting two nested files, the visible footer has selection 0 and the cursor is on destination, not the next surviving keep.txt. This is a confirmed gap, not a PASS for REQ-SEL-033.",
+    "docs/implementation/TREE_OPERATIONS_2026_11_29.md"
+   ]
   },
   {
    "id": "REQ-SEL-034",

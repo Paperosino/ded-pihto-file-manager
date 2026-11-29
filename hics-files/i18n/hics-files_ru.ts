@@ -600,7 +600,7 @@
         </message>
         <message>
             <source>Cut</source>
-            <translation>Вырезано</translation>
+            <translation>Вырезать</translation>
         </message>
         <message>
             <source>Paste</source>

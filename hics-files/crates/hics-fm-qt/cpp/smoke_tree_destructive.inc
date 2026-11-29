@@ -148,6 +148,15 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_DESTRUCTIVE") == 1) {
     if (stage == 6) {
         if (!menu->property("opened").toBool() || !readyFrame()) return;
         if (sources() != captured) { fail("context click changed mixed selection"); return; }
+        auto* plate = qobject_cast<QQuickItem*>(object(menu->property("background")));
+        if (!plate) { fail("context plate unavailable"); return; }
+        const auto bounds = plate->mapRectToScene(plate->boundingRect());
+        if (!QRectF(0, 0, window->width(), window->height()).adjusted(-1, -1, 1, 1).contains(bounds)) {
+            std::fprintf(stderr, "tree context scene=(%.1f,%.1f %.1fx%.1f) popup=(%.1f,%.1f %.1fx%.1f)\n",
+                bounds.x(), bounds.y(), bounds.width(), bounds.height(), menu->property("x").toDouble(),
+                menu->property("y").toDouble(), menu->property("width").toDouble(), menu->property("height").toDouble());
+            fail("context surface escapes the window"); return;
+        }
         capture(".context.png", 7); return;
     }
     if (stage == 7) {

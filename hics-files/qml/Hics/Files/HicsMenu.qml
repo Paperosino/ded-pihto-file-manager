@@ -68,10 +68,14 @@ MenuControl {
     // retain the current frame; Qt cancels that exit before aboutToShow.
     // Qt restores opacity/scale after closed, so initialise here, not in closed.
     property bool _motionCycleActive: false
+    property bool _freshMotionEnter: false
     onAboutToShow: {
-        if (!_motionCycleActive) {
+        _freshMotionEnter = !_motionCycleActive
+        if (_freshMotionEnter) {
             opacity = Motion.reduced ? 1.0 : 0.0
-            scale = Motion.reduced ? 1.0 : 0.96
+            // Qt caches the resting scale for window-edge positioning immediately
+            // after aboutToShow. Cache final geometry, not the animation's 0.96.
+            scale = 1.0
             _motionCycleActive = true
         }
     }
@@ -140,20 +144,30 @@ MenuControl {
 
     // Omit from: native Popup transitions sample the current value on retarget.
     enter: Transition {
-        ParallelAnimation {
-            NumberAnimation {
-                property: "opacity"
-                to: 1.0
-                duration: Motion.popupEffectsDuration
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Motion.popupEffectsCurve
+        SequentialAnimation {
+            ScriptAction {
+                script: {
+                    // Runs after Qt's positioner has captured the final scale. A reopen
+                    // during exit keeps its current frame and never resets to 0.96.
+                    if (control._freshMotionEnter)
+                        control.scale = Motion.reduced ? 1.0 : 0.96
+                }
             }
-            NumberAnimation {
-                property: "scale"
-                to: 1.0
-                duration: Motion.popupSpatialDuration
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Motion.popupSpatialCurve
+            ParallelAnimation {
+                NumberAnimation {
+                    property: "opacity"
+                    to: 1.0
+                    duration: Motion.popupEffectsDuration
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Motion.popupEffectsCurve
+                }
+                NumberAnimation {
+                    property: "scale"
+                    to: 1.0
+                    duration: Motion.popupSpatialDuration
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Motion.popupSpatialCurve
+                }
             }
         }
     }
