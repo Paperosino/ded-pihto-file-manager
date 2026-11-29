@@ -7,6 +7,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_CONTEXT") == 1) {
     static quint64 frame = 0, barrier = 0;
     static int barrierStage = -1, barrierMode = -1;
     static QString sourceA, sourceB, frozenDialog;
+    static QPointF clearButtonPoint;
     const QStringList modes{"tree", "columns", "list", "icons", "gallery", "list"};
     if (!deadline.isValid()) deadline.start();
     if (!framesConnected) {
@@ -235,6 +236,49 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_CONTEXT") == 1) {
             || !same(secondarySources.toString(), sourceB) || !selected(currentRow("/file10.txt", second))) {
             fail("two panel contexts are not isolated"); return;
         }
+        if (!root->property("secondaryActive").toBool()
+            || object(root->property("selectionStatusView")) != second) {
+            fail("selection HUD does not target the active secondary panel"); return;
+        }
+        auto* button = root->findChild<QQuickItem*>("clearAllSelectionButton");
+        if (!button || !button->isVisible() || !button->isEnabled()) { fail("active-pane Clear all unavailable"); return; }
+        clearButtonPoint = button->mapToScene(QPointF(button->width()/2, button->height()/2));
+        if (!QRectF(0, 0, window->width(), window->height()).contains(clearButtonPoint)) {
+            fail("active-pane Clear all outside window"); return;
+        }
+        stage = 15;
+        QMouseEvent move(QEvent::MouseMove, clearButtonPoint, clearButtonPoint, Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+        QMouseEvent press(QEvent::MouseButtonPress, clearButtonPoint, clearButtonPoint, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+        move.setTimestamp(940000); press.setTimestamp(940001);
+        QCoreApplication::sendEvent(window, &move); QCoreApplication::sendEvent(window, &press);
+        return;
+    }
+    if (stage == 15) {
+        auto* button = root->findChild<QQuickItem*>("clearAllSelectionButton");
+        if (!button || !button->property("down").isValid() || !button->property("down").toBool()) {
+            fail("physical Clear all press did not reach the ToolButton"); return;
+        }
+        stage = 16;
+        QMouseEvent release(QEvent::MouseButtonRelease, clearButtonPoint, clearButtonPoint, Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+        release.setTimestamp(940002); QCoreApplication::sendEvent(window, &release);
+        return;
+    }
+    if (stage == 16) {
+        if (!readyFrame()) return;
+        auto* second = root->findChild<QQuickItem*>("folderViewSecondary");
+        auto* notice = root->findChild<QQuickItem*>("retainedSelectionNotice");
+        auto* button = root->findChild<QQuickItem*>("clearAllSelectionButton");
+        QVariant secondarySources;
+        if (second) QMetaObject::invokeMethod(second, "selectionSourcesJson", Q_RETURN_ARG(QVariant, secondarySources));
+        if (!second || !root->property("secondaryActive").toBool()
+            || object(root->property("selectionStatusView")) != second
+            || second->property("selectionCount").toInt() != 0
+            || second->property("retainedSelectionCount").toInt() != 0
+            || secondarySources.toString() != "[]" || selected(currentRow("/file10.txt", second))
+            || !counts(1, 1) || !same(sources(), sourceA) || !selected(currentRow("/file2.txt"))
+            || !notice || notice->isVisible() || !button || (button->isVisible() && button->isEnabled())) {
+            fail("active-pane Clear all changed primary A or left secondary selection/HUD stale"); return;
+        }
         stage = -1;
         m_copyJobGrab = window->contentItem()->grabToImage();
         if (!m_copyJobGrab) { fail("capture failed"); return; }
@@ -242,7 +286,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_CONTEXT") == 1) {
             const bool saved = m_copyJobGrab->saveToFile(qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT"));
             m_copyJobGrab.clear();
             if (!saved) { QCoreApplication::exit(899); return; }
-            std::fprintf(stderr, "PASS: shared selection hidden A then Ctrl-add B; Tree Columns List Icons Gallery current delegates; visible-only frozen operation dialog; clear no resurrection; two panels isolated\n");
+            std::fprintf(stderr, "PASS: shared selection hidden A then Ctrl-add B; Tree Columns List Icons Gallery current delegates; visible-only frozen operation dialog; clear no resurrection; two panels isolated; physical active-pane HUD clear preserves primary\n");
             QCoreApplication::exit(0);
         });
         return;
