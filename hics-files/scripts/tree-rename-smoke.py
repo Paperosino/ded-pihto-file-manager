@@ -42,7 +42,7 @@ result = dict(status='running', appSha256=hashlib.sha256(binary.read_bytes()).he
               language=a.language, narrow=a.narrow, reduced=a.reduced, cases=[])
 base = {k: v for k, v in os.environ.items() if not k.startswith('HICS_FM_')}
 try:
-    for kind, mouse in [('file', False), ('file', True), ('directory', True), ('bytes', False), ('conflict', True), ('escape', False), ('swap', False)]:
+    for kind, mouse in [('file', False), ('file', True), ('directory', True), ('directory-refresh', True), ('bytes', False), ('conflict', True), ('escape', False), ('swap', False)]:
         name = kind + ('-menu' if mouse else '-F2')
         case = output / name
         home = case / 'home'
@@ -53,7 +53,7 @@ try:
         source = b'one/' + raw_name
         target = b'one/' + (b'new-\xff.txt' if kind == 'bytes' else b'renamed.txt')
         source_path = os.fsencode(home) + b'/' + source
-        if kind == 'directory':
+        if kind in ('directory', 'directory-refresh'):
             os.mkdir(source_path)
             with open(source_path + b'/.hidden', 'wb') as f:
                 f.write(b'directory payload')
@@ -89,12 +89,14 @@ try:
         (case / 'app.log').write_text(log)
         assert completed.returncode == 0, (name, completed.returncode, log[-6000:])
         assert 'PASS: Tree rename real input case=' + kind in log, log
-        if kind == 'directory':
+        if kind in ('directory', 'directory-refresh'):
             assert 'PASS: Tree rename preserves physical directory expansion and visible dangling child at new URI' in log, log
         assert not any(error in log for error in ('hics-fm-qml:', 'ReferenceError:', 'TypeError:')), log
         screenshots = ['editor', 'result'] + (['context'] if mouse else []) + (['error'] if kind in ('conflict', 'swap') else [])
         for suffix in screenshots:
             assert (case / ('frame.' + suffix + '.png')).read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
+        if kind == 'directory-refresh':
+            assert 'PASS: controlled read refresh retained typed Tree rename draft before checked submit' in log, log
         after = inventory(home)
         expected = dict(before)
         success = kind not in ('conflict', 'escape', 'swap')
@@ -120,7 +122,7 @@ try:
         else:
             assert all(record['k'] not in ('step.done', 'op.commit') for record in records), records
             assert all(record.get('source', uri(source)) == uri(source) and record.get('target', uri(target)) == uri(target) for record in records), records
-        result['cases'].append(dict(name=name, passed=True, controlledSwap=kind == 'swap'))
+        result['cases'].append(dict(name=name, passed=True, controlledSwap=kind == 'swap', controlledReadRefresh=kind == 'directory-refresh'))
         print('PASS independent Tree rename inode/bytes/namespace/journal:', name, flush=True)
     result['status'] = 'passed'
 except BaseException as error:

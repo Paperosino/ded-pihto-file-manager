@@ -2,7 +2,7 @@
 // namespace/bytes/inode/journal oracle; no action is invoked directly here.
 if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_RENAME") == 1) {
     static int stage = 0, barrierStage = -1;
-    static bool dispatching = false, connected = false;
+    static bool dispatching = false, connected = false, refreshRequested = false;
     static quint64 frame = 0, barrier = 0;
     static QElapsedTimer deadline;
     static QString captured;
@@ -116,7 +116,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_RENAME") == 1) {
     if (stage == 2) {
         auto* row = rowFor(firstUri);
         if (!row || !readyFrame()) return;
-        if (mode == "directory") {
+        if ((mode == "directory" || mode == "directory-refresh")) {
             stage = 20;
             if (!click(row->findChild<QQuickItem*>(qPrintable(QStringLiteral("treeTwisty-%1").arg(row->property("index").toInt()))))) fail("directory physical twisty unavailable");
             return;
@@ -164,6 +164,13 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_RENAME") == 1) {
     if (stage == 8) {
         if (!readyFrame()) return;
         if (!field || field->property("text").toString() != typed) { fail("physical typing mismatch"); return; }
+        if (mode == "directory-refresh" && !refreshRequested) {
+            // Controlled read refresh while a typed draft is open; this is not a natural watcher reproduction or F5 input.
+            refreshRequested = true;
+            stage = 21;
+            if (!QMetaObject::invokeMethod(model, "refresh")) fail("controlled read refresh unavailable");
+            return;
+        }
         if (mode == "swap") {
             // Deliberate controlled substitution after editor snapshot, not a naturally reproduced race.
             const auto source = QUrl(firstUri).toLocalFile();
@@ -174,6 +181,16 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_RENAME") == 1) {
         }
         stage = mode == "escape" ? 11 : 9;
         key(mode == "escape" ? Qt::Key_Escape : Qt::Key_Return); return;
+    }
+    if (stage == 21) {
+        if (!readyFrame()) return;
+        QString rows;
+        if (!QMetaObject::invokeMethod(model, "treeRowsJson", Q_RETURN_ARG(QString, rows))) { fail("refresh Tree projection unavailable"); return; }
+        for (const auto entry : QJsonDocument::fromJson(rows.toUtf8()).array()) if (entry.toObject().value("loading").toBool()) return;
+        if (!field || field->property("text").toString() != typed || !view->property("newFolderEditing").toBool()) { fail("controlled refresh lost typed rename draft"); return; }
+        if (!rowFor(firstUri + "/dangling")) return;
+        std::fprintf(stderr, "PASS: controlled read refresh retained typed Tree rename draft before checked submit\n");
+        stage = 8; return;
     }
     if (stage == 9) {
         if (model->property("creatingDirectory").toBool() || !readyFrame()) return;
@@ -188,10 +205,10 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_RENAME") == 1) {
         for (const auto entry : QJsonDocument::fromJson(rows.toUtf8()).array()) if (entry.toObject().value("loading").toBool()) return;
         auto* row = rowFor(targetUri);
         if (!row) return;
-        if (mode == "directory" && (!metadata(row).value("expanded").toBool() || !rowFor(targetUri + "/dangling"))) {
+        if ((mode == "directory" || mode == "directory-refresh") && (!metadata(row).value("expanded").toBool() || !rowFor(targetUri + "/dangling"))) {
             fail("rename lost expanded directory or remapped visible dangling child"); return;
         }
-        if (mode == "directory") std::fprintf(stderr, "PASS: Tree rename preserves physical directory expansion and visible dangling child at new URI\n");
+        if ((mode == "directory" || mode == "directory-refresh")) std::fprintf(stderr, "PASS: Tree rename preserves physical directory expansion and visible dangling child at new URI\n");
         QString lead;
         if (!QMetaObject::invokeMethod(model, "treeSelectionLeadUri", Q_RETURN_ARG(QString, lead)) || lead != targetUri) { fail("rename lost Tree selection lead"); return;
         if (!row->property("selected").toBool() || view->property("selectionCount").toInt() != 1 || view->property("retainedSelectionCount").toInt() != 1 || tree->property("currentUri").toString() != targetUri) { fail("rename lost selection or lead cursor"); return; }
