@@ -263,6 +263,18 @@ FocusScope {
         if (snapshot.length) renameAdvance = { owner: owner, snapshot: snapshot,
             location: owner.location, mode: mode, tree: treeActive, finished: false }
     }
+    function remapRenameAdvance(sourceUri, targetUri) {
+        const next = renameAdvance
+        if (!next || !next.tree || next.owner !== entryEditOwner) return
+        // A renamed expanded directory moves its visible descendants. Preserve
+        // the frozen identity; only the backend's committed URI mapping is trusted.
+        const sources = JSON.parse(next.snapshot)
+        for (const source of sources) {
+            if (source.uri === sourceUri || source.uri.startsWith(sourceUri + "/"))
+                source.uri = targetUri + source.uri.slice(sourceUri.length)
+        }
+        next.snapshot = JSON.stringify(sources)
+    }
     function finishEntryEdit() {
         const next = renameAdvance
         if (!next) {
@@ -1049,6 +1061,7 @@ FocusScope {
             }
         }
         function onEntryEditFinished() { root.finishEntryEdit() }
+        function onRenameCommitted(sourceUri, targetUri) { root.remapRenameAdvance(sourceUri, targetUri) }
         function onRefreshApplied() { renameContinuation.restart() }
         function onSortApplied() { renameContinuation.restart() }
         function onTreeRowsChanged() { renameContinuation.restart() }
