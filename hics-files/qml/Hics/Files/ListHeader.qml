@@ -41,48 +41,6 @@ Item {
         anchors.fill: parent
         color: Theme.surfaceContainer
     }
-            Item {
-                objectName: "sizeResizeHandle"
-                anchors.left: modifiedSlot.left
-                anchors.leftMargin: -header.columnGap / 2 - header.handleWidth / 2
-                // A 1 px slot that a layout will not drop (it drops zero-width items, and an
-                // unplaced item reports a scene x of 0, which would silently break dragging).
-                // It sits in the gap between Size and Modified, so the columns on either side of
-                // it keep their exact row positions. The Type column then ends 4 px inside the
-                // rows' (the display remainder), so its 1 px slot is followed by 3 px less gap.
-                // REQ-VIEW-031
-                // REQ-VIEW-031: the handle is absolutely placed, so it takes no room in either
-                // layout. The previous 1 px slot with `rightMargin: columnGap - 3` was hand
-                // arithmetic that only approximately cancelled itself, and it left the header's
-                // columns 22 px off the rows'.
-                width: header.handleWidth
-                Layout.preferredWidth: 0
-                Layout.maximumWidth: 0
-                Layout.leftMargin: 0
-                Layout.rightMargin: 0
-                z: 1
-                implicitHeight: header.implicitHeight
-                Rectangle {
-                    anchors.centerIn: parent
-                    width: 1
-                    height: parent.height - 8
-                    color: handle.containsMouse ? Theme.primary : Theme.outlineVariant
-                }
-                MouseArea {
-                    id: handle
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.SplitHCursor
-                    property real startX: 0
-                    property int startWidth: 0
-                    onPressed: mouse => { startX = mouse.x; startWidth = header.sizeWidth }
-                    onPositionChanged: mouse => {
-                        if (!pressed) return
-                        header.setColumnWidth(1, startWidth + (mouse.x - startX))
-                    }
-                    onDoubleClicked: header.autoFit(1)
-                }
-            }
     RowLayout {
         anchors.fill: parent
         anchors.leftMargin: Theme.medium
@@ -174,30 +132,62 @@ Item {
             }
         }
         // Drag handle between Size and Modified: drag resizes, double click auto-fits
-        // (REQ-VIEW-031). It is 8 px wide so it is easy to grab without overlapping the
-        // cell's click area.
-        // The type column is not sortable, so it carries a plain label of the same width
-        // as the delegate's.
+        // (REQ-VIEW-031). It is 8 px wide in the column gap, so it overlaps neither cell's
+        // label and is easy to grab.
+        //
+        // REQ-VIEW-031: it is absolutely placed, so it takes no room in either layout and
+        // the columns stay on the geometry the rows use. REQ-VIEW-032/033: it must stay a
+        // sibling of the cells it anchors to — inside the header's header cell the anchor
+        // is neither parent nor sibling, which made the handle a zero-sized item at the
+        // origin and silently removed drag and double-click auto-fit from the header.
         Item {
-            objectName: "headerTypeSlot"
-            Layout.fillWidth: false
-            Layout.preferredWidth: header.typeWidth
+            objectName: "sizeResizeHandle"
+            anchors.left: modifiedSlot.left
+            anchors.leftMargin: -header.columnGap / 2 - header.handleWidth / 2
+            width: header.handleWidth
+            z: 1
             implicitHeight: header.implicitHeight
-            Label {
-                // The invisible half of the header's slack (see `headerNameSlot`): it keeps
-                // the Type label where the rows put their text.
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.rightMargin: 1
-                anchors.top: parent.top
-                anchors.bottom: parent.bottom
-                verticalAlignment: Text.AlignVCenter
-                horizontalAlignment: Text.AlignRight
-                text: qsTr("Type")
-                color: Theme.mOnSurfaceVariant
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSmall
+            Rectangle {
+                anchors.centerIn: parent
+                width: 1
+                height: parent.height - 8
+                color: handle.containsMouse ? Theme.primary : Theme.outlineVariant
             }
+            MouseArea {
+                id: handle
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.SplitHCursor
+                property real startX: 0
+                property int startWidth: 0
+                onPressed: mouse => { startX = mouse.x; startWidth = header.sizeWidth }
+                onPositionChanged: mouse => {
+                    if (!pressed) return
+                    header.setColumnWidth(1, startWidth + (mouse.x - startX))
+                }
+                onDoubleClicked: header.autoFit(1)
+            }
+        }
+    }
+    Item {
+        objectName: "headerTypeSlot"
+        Layout.fillWidth: false
+        Layout.preferredWidth: header.typeWidth
+        implicitHeight: header.implicitHeight
+        Label {
+            // The invisible half of the header's slack (see `headerNameSlot`): it keeps
+            // the Type label where the rows put their text.
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.rightMargin: 1
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            verticalAlignment: Text.AlignVCenter
+            horizontalAlignment: Text.AlignRight
+            text: qsTr("Type")
+            color: Theme.mOnSurfaceVariant
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSmall
         }
     }
     /// The direction a click on `field` should produce: flip the current one, or start
