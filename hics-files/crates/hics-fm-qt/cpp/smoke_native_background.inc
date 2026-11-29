@@ -37,6 +37,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_NATIVE_BACKGROUND") == 1) {
                 {"backgroundX", background.x()}, {"backgroundY", background.y()},
                 {"selectedCount", model->property("selectedCount").toInt()},
                 {"pendingOpenRow", view->property("pendingOpenRow").toInt()},
+                {"diagnosticAvailable", view->property("pendingOpenDiagnostic").isValid()},
+                {"pendingDiagnostic", view->property("pendingOpenDiagnostic").toString()},
                 {"singleClickOpen", view->property("singleClickOpen").toBool()},
                 {"location", model->property("location").toString()},
                 {"doubleClickInterval", QGuiApplication::styleHints()->mouseDoubleClickInterval()},
