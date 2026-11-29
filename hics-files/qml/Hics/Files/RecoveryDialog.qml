@@ -5,6 +5,7 @@ import QtQuick.Layouts
 import Hics.Files 1.0
 Dialog {
     id: dialog
+    readonly property string accessibleName: qsTr("Operation journal")
     readonly property var retainedHistory: {
         try { return JSON.parse(recovery.retained || '{"items":[],"total":0,"truncated":false}') }
         catch (error) { return ({items: [], total: 0, truncated: false}) }

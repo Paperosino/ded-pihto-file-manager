@@ -35,6 +35,112 @@ ApplicationWindow {
     color: Theme.surface
     background: Rectangle { color: Theme.surface }
     font.family: Theme.fontFamily
+    // REQ-A11Y-025/026/027/028: what a screen reader hears, and when. The window keeps
+    // one announcement channel; a message is spoken only when it changes, so a copy of
+    // 1200 files produces a start, a few milestones and a completion instead of 1200
+    // announcements. Every string is produced here with `qsTr()`; Rust only supplies the
+    // numbers.
+    property string announcement: ""
+    property bool announcementAssertive: false
+    function announce(message, assertive) {
+        if (!message || !message.length) return
+        // Rebinding the same text would not change `announcement`, so clear it first.
+        if (announcement === message) announcement = ""
+        announcementAssertive = assertive === true
+        announcement = message
+    }
+    /// Progress milestones already spoken for the current paste job (REQ-A11Y-025: start,
+    /// 25/50/75 and the end; REQ-A11Y-027: never per file).
+    property int announcedPasteStage: 0
+    property bool announcedPasteRunning: false
+    property int pasteAnnounceCount: 0
+    /// `a11y.verbose_progress` (spec 21 §3.8, REQ-A11Y-028): off by default, so the
+    /// intermediate percentages stay silent for someone who does not want them.
+    property bool verboseProgress: false
+    readonly property var progressStages: ["running", "25", "50", "75", "done"]
+    /// The same total the list has when `publishProgress` last looked; a per-file update
+    /// with this total cannot advance a milestone.
+    property int progressTotal: -1
+    property string lastProgressAnnouncement: ""
+    function announceProgress(stage, processed, total, error) {
+        if (!progressStages.includes(stage)) return
+        progressTotal = total
+        const count = total
+        let message = ""
+        let assertive = false
+        //% "The copy job started; %n is the number of entries."
+        if (stage === "running") message = total > 0 ? qsTr("Copying %n entries started", "", count) : qsTr("Copying started")
+        else if (stage === "done") {
+            const failures = Number((pasteReport && pasteReport.failed) || 0)
+            //% "The copy job finished; %n is the number of entries it processed."
+            message = failures > 0
+                ? qsTr("Copying finished with errors, %n entries processed", "", count)
+                : qsTr("Copying finished, %n entries", "", count)
+            assertive = failures > 0 || (error && error.length > 0)
+        } else {
+            // REQ-A11Y-028: intermediate percentages only when explicitly requested.
+            if (!verboseProgress) return
+            //% "The milestone reads as 25, 50 or 75 percent; %n is the number of entries processed."
+            message = qsTr("Copying %1, %n entries processed", "", count).arg(qsTr("%1%").arg(stage))
+        }
+        if (!message.length || message === lastProgressAnnouncement) return
+        lastProgressAnnouncement = message
+        announce(message, assertive)
+    }
+    /// Announce a transition of the paste job (REQ-A11Y-025). Called from the job's own
+    /// property changes, and again from the probe so the milestone logic is exercised even
+    /// when a tiny fixture finishes before an intermediate percentage can occur.
+    function publishProgress() {
+        const report = pasteReport || ({ processed: 0, total: 0 })
+        if (pasteJob.busy) {
+            if (!announcedPasteRunning) { announcedPasteRunning = true; announcedPasteStage = 1; announceProgress("running", report.processed || 0, report.total || 0, ""); return }
+            // Intermediate milestones; a per-file step cannot cross one because the total
+            // does not change and the stage only rises at the boundary.
+            const percent = report.total > 0 ? Math.floor((report.processed || 0) * 100 / report.total) : -1
+            const stage = percent >= 75 ? "75" : percent >= 50 ? "50" : percent >= 25 ? "25" : ""
+            if (stage.length) announceProgress(stage, report.processed || 0, report.total || 0, "")
+            return
+        }
+        if (announcedPasteRunning) {
+            announcedPasteRunning = false
+            announcedPasteStage = 4
+            announceProgress("done", report.processed || 0, report.total || 0, report.error || "")
+        }
+    }
+    Connections {
+        target: pasteJob
+        function onSnapshotChanged() { window.publishProgress() }
+        function onBusyChanged() { window.publishProgress() }
+    }
+    /// Errors are Assertive (REQ-A11Y-026): an error must interrupt, not queue behind
+    /// progress. Each source is watched separately so a cleared error can be re-announced
+    /// the next time it appears.
+    function announceError(message) { if (message && message.length) announce(message, true) }
+    Connections { target: folder; function onErrorChanged() { window.announceError(folder.error) } }
+    Connections {
+        target: activation
+        function onPreparationErrorChanged() { window.announceError(activation.preparationError) }
+        function onPortalErrorChanged() { window.announceError(activation.portalError) }
+    }
+    // Every modal announces itself by name with Assertive politeness as it opens
+    // (REQ-A11Y-016 and spec 21 §3.2: a dialog is a Dialog with a name; a conflict is an
+    // Alert). The focus move itself is the dialog's own `onOpened`.
+    Connections { target: properties; function onOpened() { window.announce(properties.accessibleName, false) } }
+    Connections { target: riskDialog; function onOpened() { window.announce(riskDialog.accessibleName, true) } }
+    Connections { target: permanentDelete; function onOpened() { window.announce(permanentDelete.accessibleName, true) } }
+    Connections { target: recoveryDialog; function onOpened() { window.announce(recoveryDialog.accessibleName, false) } }
+    Connections { target: copyDialog; function onOpened() { window.announce(copyDialog.accessibleName, false) } }
+    Connections { target: copyReport; function onOpened() { window.announce(copyReport.accessibleName, false) } }
+    Connections { target: moveDialog; function onOpened() { window.announce(moveDialog.accessibleName, false) } }
+    Connections { target: trashPanel; function onOpened() { window.announce(trashPanel.accessibleName, false) } }
+    Connections { target: quickView; function onOpened() { window.announce(quickView.accessibleName, false) } }
+    AnnounceBridge {
+        objectName: "announceBridge"
+        property string lastAnnouncement: ""
+        message: window.announcement
+        assertive: window.announcementAssertive
+        onAnnounced: (text, assertive) => { window.pasteAnnounceCount += 1; lastAnnouncement = text }
+    }
     property bool pendingCopyReport: false
     property string pendingReportDirectory: ""
     function openPendingCopyReport() { if (pendingCopyReport) { pendingCopyReport = false; Qt.callLater(() => copyReport.open()) } }
@@ -545,7 +651,10 @@ ApplicationWindow {
             textFormat: Text.PlainText
             color: Theme.error
             wrapMode: Text.Wrap
+            // REQ-A11Y-012/026: the banner is an alert for AT, and the same text is
+            // announced Assertive so it interrupts progress instead of waiting behind it.
             Accessible.role: Accessible.AlertMessage
+            Accessible.name: folder.error || folder.clipboardError || folder.watchError
         }
         RowLayout {
             Layout.fillWidth: true
@@ -638,7 +747,7 @@ ApplicationWindow {
             implicitHeight: errorContents.implicitHeight + Theme.spaceL * 2
             color: Theme.mErrorContainer
             radius: Theme.radiusMedium
-            function show(message) { trashErrorLabel.text = message; visible = true }
+            function show(message) { trashErrorLabel.text = message; visible = true; window.announceError(message) }
             ColumnLayout {
                 id: errorContents
                 anchors.centerIn: parent

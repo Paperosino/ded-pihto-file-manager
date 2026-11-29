@@ -203,6 +203,9 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
     if poll_probe:
         environment["HICS_FM_WATCH_MODE"] = "poll"
     language_probe = bool(os.environ.get("HICS_FM_SMOKE_LANGUAGE", "").strip())
+    # REQ-A11Y-008/011/016: the probe reads the accessibility tree of the real view, so it
+    # needs the folder it will open and a view that is definitely built (the default list).
+    a11y_probe = os.environ.get("HICS_FM_SMOKE_A11Y") == "1"
     keys_probe = os.environ.get("HICS_FM_SMOKE_KEYS") == "1" or os.environ.get("HICS_FM_SMOKE_FILTER") == "1"
     # Multi-step probes that need more than the default wall clock.
     structure_probe = os.environ.get("HICS_FM_SMOKE_TREE") == "1"
@@ -251,6 +254,13 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         ),
         HICS_FM_TEST_DESTINATION_URI=(home / folder_name).as_uri() if raw_destination else "",
     )
+    if a11y_probe:
+        environment["HICS_FM_SMOKE_A11Y_HOME"] = str(home)
+        # Names and roles are translated, so the probe fixes the language the same way
+        # every translation probe does: the tree must carry the localized strings.
+        environment["LANGUAGE"] = "ru"
+        environment["LC_ALL"] = "ru_RU.UTF-8"
+        environment["LANG"] = "ru_RU.UTF-8"
     if mime_probe:
         environment["HICS_FM_TEST_MIME_NAME"] = "hdr"
         environment["HICS_FM_TEST_MIME_EXPECT"] = "image/png"
@@ -809,7 +819,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         journal = private / "state/hics-fm/undo.jsonl"
         assert not journal.exists() or journal.read_bytes() == b"", "space confirmation started a mutation"
         print("PASS: actual sparse-file space warning, cancellation without mutation/source changes")
-    for flag in ("HICS_FM_SMOKE_SELECTION", "HICS_FM_SMOKE_INPUT", "HICS_FM_SMOKE_NAV", "HICS_FM_SMOKE_PROPERTIES", "HICS_FM_SMOKE_VIEWS", "HICS_FM_SMOKE_HIDDEN", "HICS_FM_SMOKE_SORT", "HICS_FM_SMOKE_ACTIVATE", "HICS_FM_SMOKE_TYPEAHEAD", "HICS_FM_SMOKE_FOCUS", "HICS_FM_SMOKE_MKDIR", "HICS_FM_SMOKE_RENAME", "HICS_FM_SMOKE_JOURNAL_FAILURE", "HICS_FM_SMOKE_FILE_CLIPBOARD", "HICS_FM_SMOKE_CLIPBOARD_READER", "HICS_FM_SMOKE_COPY_JOB", "HICS_FM_SMOKE_SPACE_WARNING", "HICS_FM_SMOKE_COPY_RENAME", "HICS_FM_SMOKE_RAW_DESTINATION", "HICS_FM_SMOKE_RAW_RENAME", "HICS_FM_SMOKE_REFRESH", "HICS_FM_SMOKE_REFRESH_GRID"):
+    for flag in ("HICS_FM_SMOKE_SELECTION", "HICS_FM_SMOKE_INPUT", "HICS_FM_SMOKE_NAV", "HICS_FM_SMOKE_PROPERTIES", "HICS_FM_SMOKE_VIEWS", "HICS_FM_SMOKE_HIDDEN", "HICS_FM_SMOKE_SORT", "HICS_FM_SMOKE_ACTIVATE", "HICS_FM_SMOKE_TYPEAHEAD", "HICS_FM_SMOKE_FOCUS", "HICS_FM_SMOKE_MKDIR", "HICS_FM_SMOKE_RENAME", "HICS_FM_SMOKE_JOURNAL_FAILURE", "HICS_FM_SMOKE_FILE_CLIPBOARD", "HICS_FM_SMOKE_CLIPBOARD_READER", "HICS_FM_SMOKE_COPY_JOB", "HICS_FM_SMOKE_SPACE_WARNING", "HICS_FM_SMOKE_COPY_RENAME", "HICS_FM_SMOKE_RAW_DESTINATION", "HICS_FM_SMOKE_RAW_RENAME", "HICS_FM_SMOKE_REFRESH", "HICS_FM_SMOKE_REFRESH_GRID", "HICS_FM_SMOKE_A11Y"):
         if environment.get(flag) == "1":
             print(f"PASS: {flag}")
     if result.stderr.strip():

@@ -39,6 +39,8 @@
 #include <QFileInfo>
 #include <QFile>
 #include <QQmlContext>
+#include <QAccessible>
+#include <QAccessibleAnnouncementEvent>
 #include <QAbstractItemModel>
 #include <QPersistentModelIndex>
 #include "folder_model_shim.h"
@@ -123,6 +125,31 @@ void register_blob_types() {
     qmlRegisterType<dpfm::blobs::BlobGroup>("Hics.Blobs", 1, 0, "BlobGroup");
     qmlRegisterType<dpfm::blobs::BlobShape>("Hics.Blobs", 1, 0, "BlobShape");
     qmlRegisterType<dpfm::blobs::BlobInvertedRect>("Hics.Blobs", 1, 0, "BlobInvertedRect");
+}
+} // namespace
+
+namespace {
+/// Announce text to assistive technology without moving the keyboard focus
+/// (spec 21 §3.6, REQ-A11Y-025/026/027/028).
+///
+/// A live region is the job of `QAccessibleAnnouncementEvent`: it carries the politeness
+/// the message needs (progress and completion are `Polite`, errors and conflicts
+/// `Assertive`) and leaves the focus where the user put it. On a Qt older than 6.8 the
+/// event type does not exist, and an `Alert` event on the window is the documented
+/// fallback. Neither path touches the model, so calling this once per milestone cannot
+/// turn into one announcement per copied file.
+void announce(const QString& text, bool assertive) {
+    if (text.trimmed().isEmpty()) return;
+#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
+    QAccessibleAnnouncementEvent event(QCoreApplication::instance(), text);
+    event.setPoliteness(assertive ? QAccessible::AnnouncementPoliteness::Assertive
+                                  : QAccessible::AnnouncementPoliteness::Polite);
+    QAccessible::updateAccessibility(&event);
+#else
+    Q_UNUSED(assertive);
+    QAccessibleEvent event(QCoreApplication::instance(), QAccessible::Alert);
+    QAccessible::updateAccessibility(&event);
+#endif
 }
 } // namespace
 
@@ -439,6 +466,7 @@ bool clipboard_pipe_contract() {
     return closed && !late;
 }
 #include "smoke_file_types.inc"
+#include "smoke_a11y.inc"
 bool projection_patch_contract() {
     int resets = 0;
     FolderModelShim cache;
@@ -488,6 +516,10 @@ bool projection_patch_contract() {
 }
 SmokeProbe::SmokeProbe(QQmlApplicationEngine& engine, QString output, int expected)
     : m_engine(engine), m_output(std::move(output)), m_expected(expected) {}
+void SmokeProbe::onAnnouncement(const QString& text, bool assertive) {
+    m_announcements.append({text, assertive});
+    announce(text, assertive);
+}
 void SmokeProbe::check() {
     auto* root=m_engine.rootObjects().value(0);
     auto* model=root ? root->findChild<QObject*>("folderModel") : nullptr;
@@ -509,6 +541,13 @@ void SmokeProbe::check() {
         m_connected = true;
         if(qEnvironmentVariableIntValue("HICS_FM_SMOKE_POLL")==1)
             QMetaObject::invokeMethod(model,"setWatchActivity",Q_ARG(int,0));
+        // REQ-A11Y-025/026: the window collects what should be spoken in QML (it owns the
+        // translated text) and hands it to the accessibility bridge here.
+        if (auto* bridge=root->findChild<QObject*>("announceBridge")) {
+            connect(bridge,SIGNAL(announced(QString,bool)),this,SLOT(onAnnouncement(QString,bool)),Qt::DirectConnection);
+            m_announceBridge = bridge;
+        }
+        if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_A11Y") && !m_announceBridge) { QCoreApplication::exit(690); return; }
     }
     if (qEnvironmentVariableIsSet("HICS_FM_PANEL_DEBUG")) {
         static int gate_trace = 0;
@@ -1668,6 +1707,12 @@ void SmokeProbe::check() {
             m_globalViewChecked = true;
             return;
         }
+    }
+
+    // Accessibility proof (spec 21 §3.2/§3.6): the tree Qt publishes and what is spoken.
+    if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_A11Y") && m_a11yStage < 2) {
+        checkAccessibility(qEnvironmentVariable("HICS_FM_SMOKE_A11Y_HOME"));
+        return;
     }
 
     // Keymap proof (REQ-KBD §7): Ctrl+K opens the filter, Ctrl+H toggles hidden entries.

@@ -5,6 +5,7 @@
 #include <QPersistentModelIndex>
 #include <QQmlApplicationEngine>
 #include <QSharedPointer>
+#include <QVector>
 #include <QQuickItemGrabResult>
 namespace hics {
 class FolderModelShim;
@@ -24,6 +25,8 @@ public slots:
     void cancel_reentrant_typeahead();
     void properties_closed();
     void properties_scrolled();
+    /// Text QML asked to speak; forwarded to the accessibility bridge (REQ-A11Y-025).
+    void onAnnouncement(const QString& text, bool assertive);
 private:
     QQmlApplicationEngine& m_engine;
     QString m_output;
@@ -67,6 +70,16 @@ private:
     bool m_viewStateChecked = false;
     bool m_captionChecked = false;
     bool m_keysChecked = false;
+    int m_a11yStage = 0;
+    bool m_a11yChecked = false;
+    int m_a11yRetries = 0;
+    /// Everything announced during this run, in order (REQ-A11Y-025/026/027).
+    struct Announcement { QString text; bool assertive; };
+    QVector<Announcement> m_announcements;
+    QPointer<QObject> m_announceBridge;
+    void checkAccessibility(const QString& home);
+    int accessibilityTreeState();
+    bool modalDialogNamedAndAnnounced();
     bool m_globalViewChecked = false;
     bool m_headerChecked = false;
     bool m_columnwChecked = false;

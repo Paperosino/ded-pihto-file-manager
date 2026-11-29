@@ -29,6 +29,8 @@
 <file alias="ColumnsView.qml">../../qml/Hics/Files/ColumnsView.qml</file>
 <file alias="GalleryView.qml">../../qml/Hics/Files/GalleryView.qml</file>
 <file alias="HeaderCell.qml">../../qml/Hics/Files/HeaderCell.qml</file>
+<file alias="AccessibilityHost.qml">../../qml/Hics/Files/AccessibilityHost.qml</file>
+<file alias="AnnounceBridge.qml">../../qml/Hics/Files/AnnounceBridge.qml</file>
 <file alias="BlobMembraneFixture.qml">../../qml/Hics/Files/BlobMembraneFixture.qml</file>
 <file alias="blob/dpfm_blob.vert.qsb">dpfm_blob.vert.qsb</file>
 <file alias="blob/dpfm_blob.frag.qsb">dpfm_blob.frag.qsb</file>

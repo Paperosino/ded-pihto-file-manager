@@ -6,6 +6,7 @@ import Hics.Files 1.0
 Dialog {
     id: dialog
     objectName: "copyReportDialog"
+    readonly property string accessibleName: qsTr("Copy report")
     required property var copyJob
     property Item returnFocusItem
     signal showDirectory(string directory)

@@ -13,6 +13,7 @@ import QtQuick.Layouts
 Dialog {
     id: panel
     objectName: "trashPanel"
+    readonly property string accessibleName: qsTr("Trash")
     property Item returnFocusItem
     /// Signal payload: the entry name to restore.
     signal openOriginal(string original)

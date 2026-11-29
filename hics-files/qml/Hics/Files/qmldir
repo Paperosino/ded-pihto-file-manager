@@ -23,6 +23,8 @@ QuickView 1.0 QuickView.qml
 ListHeader 1.0 ListHeader.qml
 FolderTree 1.0 FolderTree.qml
 HeaderCell 1.0 HeaderCell.qml
+AccessibilityHost 1.0 AccessibilityHost.qml
+AnnounceBridge 1.0 AnnounceBridge.qml
 BlobMembraneFixture 1.0 BlobMembraneFixture.qml
 
 ColumnsView 1.0 ColumnsView.qml

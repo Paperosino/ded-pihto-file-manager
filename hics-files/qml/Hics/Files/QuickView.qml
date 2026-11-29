@@ -11,6 +11,8 @@ Dialog {
     property string entryName: ""
     property string entryUri: ""
     property bool directory: false
+    /// The name a screen reader hears: the dialog kind and the file being previewed.
+    readonly property string accessibleName: entryName.length ? qsTr("Quick view: %1").arg(entryName) : qsTr("Quick view")
     property bool imageFailed: false
     property Item returnFocusItem
     readonly property string bodyText: directory
@@ -45,6 +47,7 @@ Dialog {
         if (!directory) preview.inspect(uri)
         open()
     }
+    onOpened: forceActiveFocus()
     PreviewModel { id: preview; objectName: "previewModel" }
     parent: Overlay.overlay
     anchors.centerIn: parent

@@ -136,6 +136,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("cargo:rerun-if-changed=cpp/smoke_gallery.inc");
     println!("cargo:rerun-if-changed=cpp/smoke_columns_stress.inc");
     println!("cargo:rerun-if-changed=cpp/smoke_tree_copy.inc");
+    println!("cargo:rerun-if-changed=cpp/smoke_a11y.inc");
     let wayland = pkg_config::Config::new().atleast_version("1.20").probe("wayland-client")?;
     compile_blob_shaders()?;
     let mut preview_build = Ok(());
