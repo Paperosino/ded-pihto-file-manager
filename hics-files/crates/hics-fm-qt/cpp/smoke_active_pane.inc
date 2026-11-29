@@ -6,6 +6,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE") == 1) {
     static QElapsedTimer deadline;
     static quint64 frames = 0, barrier = 0;
     static QString primaryMode, secondaryFilter, primaryFilter, frozenSources;
+    static QString lastTarget;
+    static QPointF lastPoint;
     if (!deadline.isValid()) deadline.start();
     if (!observingFrames) {
         observingFrames = true;
@@ -16,6 +18,14 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE") == 1) {
     QTimer::singleShot(24, this, &SmokeProbe::check);
     auto fail = [&](const char* reason) {
         std::fprintf(stderr, "active-pane stage=%d: %s\n", stage, reason);
+        const auto* second = root->findChild<QObject*>("folderModelSecondary");
+        const auto* secondView = root->findChild<QObject*>("folderViewSecondary");
+        std::fprintf(stderr, "active-pane secondaryActive=%d primary=%s secondary=%s secondaryMode=%s focus=%s last=%s(%.1f,%.1f)\n",
+            root->property("secondaryActive").toBool(), qPrintable(model->property("location").toString()),
+            second ? qPrintable(second->property("location").toString()) : "none",
+            secondView ? qPrintable(secondView->property("mode").toString()) : "none",
+            window->activeFocusItem() ? qPrintable(window->activeFocusItem()->objectName()) : "none",
+            qPrintable(lastTarget), lastPoint.x(), lastPoint.y());
         stage = -1; QCoreApplication::exit(895);
     };
     if (stage < 0) return;
@@ -54,6 +64,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE") == 1) {
         auto* item = qobject_cast<QQuickItem*>(object);
         if (!item || !item->isVisible() || !item->isEnabled()) return false;
         const auto point = item->mapToScene(QPointF(item->width()/2, item->height()/2));
+        lastTarget = item->objectName(); lastPoint = point;
         if (!QRectF(0, 0, window->width(), window->height()).contains(point)) return false;
         static ulong timestamp = 900000;
         timestamp += 1000;
