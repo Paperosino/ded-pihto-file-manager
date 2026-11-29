@@ -1707,6 +1707,7 @@ void SmokeProbe::check() {
         // Admit only the next timer tick, after the complete press/release transaction.
         static bool checking = false;
         static QString columnsLocation;
+        static QString columnsEntryUri;
         static QString initialLocation;
         static int initialCount = 0;
         if (checking) return;
@@ -1905,44 +1906,71 @@ void SmokeProbe::check() {
             if (!columns || !active || columns->property("columnCount").toInt() != 2) return;
             if (active->property("selectedCount").toInt() != 1) return;
             QString sources;
-            QMetaObject::invokeMethod(columns, "selectedSourcesJson", Q_RETURN_ARG(QString, sources));
-            if (sources.size() < 3) { QCoreApplication::exit(708); return; }
+            const bool readSources = QMetaObject::invokeMethod(active, "selectedSourcesJson", Q_RETURN_ARG(QString, sources));
+            if (!readSources || sources.size() < 3) { QCoreApplication::exit(708); return; }
             m_columnsSources = sources;
             columnsLocation = active->property("location").toString();
             if (columnsLocation.isEmpty()) { QCoreApplication::exit(708); return; }
             m_columnsRow = columns->property("currentIndex").toInt();
-            m_columnsShown = columns->property("shownColumnCount").toInt();
-            if (m_columnsRow < 0 || m_columnsShown != 2) { QCoreApplication::exit(709); return; }
-            // REQ-VIEW-054: the preview is the optional final column of this chain.
+            columnsEntryUri = columns->property("currentUri").toString();
+            if (m_columnsRow < 0 || columnsEntryUri.isEmpty()) { QCoreApplication::exit(709); return; }
+            // Space opens QuickView; the separate final Columns preview is populated
+            // automatically from the selected regular file.
             m_viewModesStage = 6;
             key(Qt::Key_Space);
             return;
         }
         case 6: {
+            auto* quickView = root->findChild<QObject*>("quickView");
+            if (!quickView || !quickView->property("opened").toBool()) return;
+            if (quickView->property("entryUri").toString() != columnsEntryUri) {
+                qWarning() << "viewmodes: Space preview opened a different entry"
+                    << quickView->property("entryUri") << "expected" << columnsEntryUri;
+                QCoreApplication::exit(710); return;
+            }
+            m_viewModesStage = 18;
+            key(Qt::Key_Escape);
+            return;
+        }
+        case 18: {
+            auto* quickView = root->findChild<QObject*>("quickView");
+            if (!quickView || quickView->property("visible").toBool()) return;
             auto* columns = visual("columnsView");
-            if (!columns) return;
-            if (columns->property("shownColumnCount").toInt() <= m_columnsShown) return;
-            if (columns->property("columnCount").toInt() != 2) { QCoreApplication::exit(710); return; }
-            if (!columns->property("previewColumnsShown").toBool()) { QCoreApplication::exit(711); return; }
+            auto* viewport = visual("columnsViewport");
+            auto* panel = visual("columnsPreviewPanel");
+            if (!columns || !viewport || !panel || !panel->isVisible() || panel->width() <= 0
+                || columns->property("renderedPreviewSnapshot").toString().isEmpty()) return;
+            // REQ-VIEW-054: preview is the actual ListView footer, not another
+            // directory in the cached chain, and still identifies the selected file.
+            if (viewport->property("footerItem").value<QObject*>() != panel
+                || columns->property("columnCount").toInt() != 2
+                || !columns->property("previewEnabled").toBool()
+                || columns->property("previewUri").toString() != columnsEntryUri) {
+                QCoreApplication::exit(711); return;
+            }
             m_viewModesStage = 7;
             if (!pointer(visual("columnsPreviewToggle"), Qt::NoModifier)) { QCoreApplication::exit(712); return; }
             return;
         }
         case 7: {
             auto* columns = visual("columnsView");
-            if (!columns) return;
-            // Hiding the preview through its own button returns the chain to two columns.
-            if (columns->property("shownColumnCount").toInt() != 2 || columns->property("columnCount").toInt() != 2) {
-                m_viewModesRetries = 0;
-                return;
-            }
+            auto* panel = visual("columnsPreviewPanel");
+            if (!columns || !panel || columns->property("previewEnabled").toBool()
+                || panel->isVisible() || panel->width() > 0
+                || !columns->property("renderedPreviewSnapshot").toString().isEmpty()) return;
+            if (columns->property("columnCount").toInt() != 2) { QCoreApplication::exit(710); return; }
             m_viewModesStage = 8;
             if (!pointer(visual("columnsPreviewToggle"), Qt::NoModifier)) { QCoreApplication::exit(713); return; }
             return;
         }
         case 8: {
             auto* columns = visual("columnsView");
-            if (!columns || !columns->property("previewColumnsShown").toBool()) return;
+            auto* panel = visual("columnsPreviewPanel");
+            if (!columns || !panel || !columns->property("previewEnabled").toBool()
+                || !panel->isVisible() || panel->width() <= 0
+                || columns->property("renderedPreviewSnapshot").toString().isEmpty()) return;
+            if (columns->property("columnCount").toInt() != 2
+                || columns->property("previewUri").toString() != columnsEntryUri) { QCoreApplication::exit(711); return; }
             // A stale list cursor is what made returning from Columns land on another row.
             view->setProperty("currentIndex", 0);
             view->forceActiveFocus();
@@ -1961,7 +1989,9 @@ void SmokeProbe::check() {
                 QCoreApplication::exit(714); return;
             }
             QString actual;
-            QMetaObject::invokeMethod(model, "selectedSourcesJson", Q_RETURN_ARG(QString, actual));
+            if (!QMetaObject::invokeMethod(model, "selectedSourcesJson", Q_RETURN_ARG(QString, actual))) {
+                QCoreApplication::exit(714); return;
+            }
             // REQ-SEL-028: the switch preserves the selection of the active column ...
             if (model->property("selectedCount").toInt() != 1 || actual != m_columnsSources) {
                 std::fprintf(stderr, "viewmodes: the selection was not restored (%s vs %s)\n",
@@ -1976,7 +2006,7 @@ void SmokeProbe::check() {
             }
             auto* header = visual("listHeaderHost");
             auto* nameCell = visual("headerName");
-            auto* typeCell = visual("headerType");
+            auto* typeCell = visual("headerTypeSlot");
             if (!header || !header->isVisible() || !nameCell || !typeCell) { QCoreApplication::exit(716); return; }
             auto* projection = qobject_cast<QAbstractItemModel*>(model);
             const auto identityRole = projection->roleNames().key("entryId");
@@ -2004,7 +2034,7 @@ void SmokeProbe::check() {
                 QCoreApplication::exit(719); return;
             }
             m_viewModesStage = 11;
-            if (!pointer(visual("headerType"), Qt::NoModifier)) { QCoreApplication::exit(720); return; }
+            if (!pointer(visual("headerTypeSlot"), Qt::NoModifier)) { QCoreApplication::exit(720); return; }
             return;
         }
         case 11: {
