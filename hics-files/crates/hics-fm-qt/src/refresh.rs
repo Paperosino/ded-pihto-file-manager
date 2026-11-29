@@ -1,6 +1,11 @@
 //! Same-directory refresh. Navigation still creates a distinct view generation.
 use super::*;
 
+// Visibility is a projection, not authority to discard a frozen rename draft.
+fn rename_draft_present(entries: &[DirEntry], id: EntryId, name: &EntryName) -> bool {
+    entries.iter().any(|entry| entry.id == id && entry.name == *name)
+}
+
 fn reconcile(
     old: &[DirEntry],
     mut incoming: Vec<DirEntry>,
@@ -275,13 +280,7 @@ impl qobject::FolderModel {
                         }
                         if model.rust().rename_target.as_ref().is_some_and(|target| {
                             target.tree_scope.is_none()
-                                && (!present.contains(&target.id)
-                                    || by_id
-                                        .get(&target.id)
-                                        .and_then(|row| usize::try_from(*row).ok())
-                                        .and_then(|row| visible.get(row))
-                                        .and_then(|index| entries.get(*index))
-                                        .is_none_or(|entry| entry.name != target.name))
+                                && !rename_draft_present(&entries, target.id, &target.name)
                         }) {
                             model.as_mut().rust_mut().rename_target = None;
                             model
@@ -441,6 +440,22 @@ mod tests {
             birth: Some((4, 5)),
         });
         Ok(entry)
+    }
+    #[test]
+    fn hidden_rename_draft_uses_complete_snapshot_but_rejects_replacement_or_external_rename()
+    -> Result<(), VfsError> {
+        let original = entry(1, b".hidden-\xff", Some(10))?;
+        let name = original.name.clone();
+        let (unchanged, _) =
+            reconcile(&[original.clone()], vec![entry(8, b".hidden-\xff", Some(10))?], 1)?;
+        assert!(rename_draft_present(&unchanged, EntryId(1), &name));
+        let (replaced, _) =
+            reconcile(&[original.clone()], vec![entry(8, b".hidden-\xff", Some(11))?], 1)?;
+        assert!(!rename_draft_present(&replaced, EntryId(1), &name));
+        let (renamed, _) = reconcile(&[original], vec![entry(8, b".renamed", Some(10))?], 1)?;
+        assert!(!rename_draft_present(&renamed, EntryId(1), &name));
+        assert!(!rename_draft_present(&[], EntryId(1), &name));
+        Ok(())
     }
     #[test]
     fn refresh_keeps_raw_identity_and_allocates_new_ids_for_replacement_and_new_names()
