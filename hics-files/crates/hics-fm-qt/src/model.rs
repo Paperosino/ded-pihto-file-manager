@@ -1223,7 +1223,7 @@ impl qobject::FolderModel {
             self.as_mut().set_trash_error(message(codes::DIRECTORY_BUSY, &[]));
             return;
         }
-        let sources = destructive_sources(&sources_json.to_string()).and_then(|sources| {
+        let sources = tree_trash_sources(&sources_json.to_string()).and_then(|sources| {
             sources
                 .into_iter()
                 .map(|source| {
@@ -3627,7 +3627,7 @@ async fn preflight_tree_trash(
             )
             .await
             .map_err(|error| error.to_string())?;
-        if metadata.local_identity != Some(*expected) {
+        if !metadata.local_identity.is_some_and(|actual| expected.matches_observation(actual)) {
             return Err(message(codes::SOURCE_CHANGED, &[]).to_string());
         }
         observed.insert(path.clone(), metadata.kind);
@@ -3690,6 +3690,18 @@ fn destructive_sources(text: &str) -> Result<Vec<crate::copy_sources::Source>, S
     Ok(sources)
 }
 
+/// Tree Trash refuses repeated records rather than inheriting the clipboard
+/// decoder's deduplication policy. Other destructive APIs retain their existing policy.
+fn tree_trash_sources(text: &str) -> Result<Vec<crate::copy_sources::Source>, String> {
+    let sources = destructive_sources(text)?;
+    let records: Vec<serde_json::Value> =
+        serde_json::from_str(text).map_err(|error| error.to_string())?;
+    if records.len() != sources.len() {
+        return Err("Повторяющийся источник в снимке выделения.".into());
+    }
+    Ok(sources)
+}
+
 fn source_names_snapshot(text: &str) -> Result<String, String> {
     let names = destructive_sources(text)?
         .into_iter()
@@ -3711,6 +3723,38 @@ fn source_names_snapshot(text: &str) -> Result<String, String> {
 #[cfg(test)]
 mod destructive_sources_tests {
     use super::*;
+
+    #[test]
+    fn tree_trash_admission_refuses_duplicate_and_conflicting_source_records() -> Result<(), String>
+    {
+        let source = crate::copy_sources::Source {
+            uri: Uri::parse("file:///parent/item").map_err(|error| error.to_string())?,
+            expected: Some(hics_fm_vfs::LocalIdentity {
+                device_major: 0,
+                device_minor: 1,
+                inode: 42,
+                mount_id: None,
+                birth: None,
+            }),
+        };
+        let duplicate = crate::copy_sources::encode(&[source.clone(), source.clone()])?;
+        assert!(tree_trash_sources(&duplicate).is_err());
+        // The shared decoder's established clipboard/flat behavior is unchanged.
+        assert_eq!(destructive_sources(&duplicate)?, vec![source.clone()]);
+        let mut conflict = source.clone();
+        conflict.expected = conflict.expected.map(|mut identity| {
+            identity.inode += 1;
+            identity
+        });
+        assert!(
+            tree_trash_sources(&crate::copy_sources::encode(&[source.clone(), conflict])?).is_err()
+        );
+        assert_eq!(
+            tree_trash_sources(&crate::copy_sources::encode(&[source.clone()])?)?,
+            vec![source]
+        );
+        Ok(())
+    }
 
     #[test]
     fn tree_trash_groups_component_ancestors_without_lossy_prefixes() -> Result<(), String> {
@@ -3764,6 +3808,15 @@ mod destructive_sources_tests {
         let group = vec![captured(&directory).await?, captured(&directory.join("child")).await?];
         let cancellation = CancellationToken::new();
         assert!(preflight_tree_trash(&group, 1, &cancellation).await.is_ok());
+        let mut weaker = group.clone();
+        for (_, _, identity) in &mut weaker {
+            identity.mount_id = None;
+            identity.birth = None;
+        }
+        assert!(preflight_tree_trash(&weaker, 1, &cancellation).await.is_ok());
+        // Frozen optional fields may be strengthened by a later observation;
+        // these checks do not turn check-then-rename into an atomic inode condition.
+
         std::fs::write(root.path().join("replacement"), b"replacement")?;
         std::fs::rename(root.path().join("replacement"), directory.join("child"))?;
         assert!(preflight_tree_trash(&group, 1, &cancellation).await.is_err());
