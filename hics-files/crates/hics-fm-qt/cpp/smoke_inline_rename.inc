@@ -175,7 +175,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_INLINE_RENAME") == 1) {
         if (!ready() || !field || !field->hasActiveFocus() || !view->property("newFolderEditing").toBool()) return;
         QQuickItem* sourceRow = nullptr;
         QMetaObject::invokeMethod(viewport, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, sourceRow), Q_ARG(int, 0));
-        if (!sourceRow || !field->mapRectToScene(field->boundingRect()).intersects(sourceRow->mapRectToScene(sourceRow->boundingRect()))) {
+        if (!sourceRow || !field->mapRectToScene(QRectF(0, 0, field->width(), field->height())).intersects(sourceRow->mapRectToScene(sourceRow->boundingRect()))) {
             fail("field outside real selected row"); return;
         }
         QVariant slotValue;
@@ -185,12 +185,12 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_INLINE_RENAME") == 1) {
         auto* slotObject = slotValue.value<QObject*>();
         if (!slotObject && slotValue.canConvert<QJSValue>()) slotObject = slotValue.value<QJSValue>().toQObject();
         auto* slot = qobject_cast<QQuickItem*>(slotObject);
-        if (!slot || !field->mapRectToScene(field->boundingRect()).intersects(slot->mapRectToScene(slot->boundingRect()))) {
+        if (!slot || !field->mapRectToScene(QRectF(0, 0, field->width(), field->height())).intersects(slot->mapRectToScene(slot->boundingRect()))) {
             fail("field outside live selected name slot"); return;
         }
         if (mode == "details") {
             const auto slotRect = slot->mapRectToScene(slot->boundingRect());
-            const auto fieldRect = field->mapRectToScene(field->boundingRect());
+            const auto fieldRect = field->mapRectToScene(QRectF(0, 0, field->width(), field->height()));
             auto* size = sourceRow->findChild<QQuickItem*>("fileSize");
             const auto sizeRect = size ? size->mapRectToScene(size->boundingRect()) : QRectF();
             qWarning() << "inline-rename field geometry" << "field" << fieldRect << "nameSlot" << slotRect << "size" << sizeRect;
@@ -234,7 +234,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_INLINE_RENAME") == 1) {
         QQuickItem* row = nullptr;
         QMetaObject::invokeMethod(viewport, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, row), Q_ARG(int, 0));
         if (!slot || !row) { fail("settled real name slot/row unavailable"); return; }
-        const auto fieldRect = field->mapRectToScene(field->boundingRect());
+        const auto fieldRect = field->mapRectToScene(QRectF(0, 0, field->width(), field->height()));
         const auto slotRect = slot->mapRectToScene(slot->boundingRect());
         const auto rowRect = row->mapRectToScene(row->boundingRect());
         const auto viewportRect = viewport->mapRectToScene(viewport->boundingRect())
@@ -244,6 +244,17 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_INLINE_RENAME") == 1) {
         if (minimumCenter > maximumCenter) { fail("field taller than real viewport"); return; }
         const auto expectedCenter = qBound(minimumCenter, slotRect.center().y(), maximumCenter);
         const bool clamped = expectedCenter != slotRect.center().y();
+        // QQuickTextInput::boundingRect() describes text ink, not the control's
+        // frame. Placement compares the actual TextField dimensions to the slot.
+        qWarning() << "inline-rename settled text ink/frame" << "ink"
+            << field->mapRectToScene(field->boundingRect()) << "controlFrame" << fieldRect;
+        auto* nameLabel = row->findChild<QQuickItem*>("cutVisualName");
+        if (nameLabel && field->property("baselineOffset").isValid() && nameLabel->property("baselineOffset").isValid()) {
+            qWarning() << "inline-rename settled baseline diagnostic" << "fieldBaselineSceneY"
+                << field->mapToScene(QPointF(0, field->property("baselineOffset").toReal())).y()
+                << "nameBaselineSceneY"
+                << nameLabel->mapToScene(QPointF(0, nameLabel->property("baselineOffset").toReal())).y();
+        }
         qWarning() << "inline-rename settled geometry" << "field" << fieldRect << "nameSlot" << slotRect
             << "row" << rowRect << "viewport" << viewportRect << "expectedFieldCenterY" << expectedCenter
             << "viewportClamped" << clamped;

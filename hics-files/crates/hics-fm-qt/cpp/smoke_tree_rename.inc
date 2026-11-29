@@ -187,7 +187,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_RENAME") == 1) {
         if (!field || !field->hasActiveFocus() || !view->property("newFolderEditing").toBool() || !readyFrame()) return;
         auto* selectedRow = rowFor(firstUri);
         // Independent physical geometry rejects the old form above the viewport.
-        if (!selectedRow || !field->mapRectToScene(field->boundingRect()).intersects(
+        if (!selectedRow || !field->mapRectToScene(QRectF(0, 0, field->width(), field->height())).intersects(
                 selectedRow->mapRectToScene(selectedRow->boundingRect()))) {
             fail("rename field is outside selected row"); return;
         }
@@ -196,7 +196,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_RENAME") == 1) {
             fail("live name slot lookup unavailable"); return;
         }
         auto* slot = qobject_cast<QQuickItem*>(object(slotValue));
-        if (!slot || !field->mapRectToScene(field->boundingRect()).intersects(slot->mapRectToScene(slot->boundingRect()))) {
+        if (!slot || !field->mapRectToScene(QRectF(0, 0, field->width(), field->height())).intersects(slot->mapRectToScene(slot->boundingRect()))) {
             fail("rename field is outside live selected name slot"); return;
         }
         auto* editor = view->findChild<QQuickItem*>("newFolderEditor");
