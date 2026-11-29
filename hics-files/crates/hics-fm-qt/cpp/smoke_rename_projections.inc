@@ -1,6 +1,6 @@
 // Actual Ctrl1/3/5 + F2/menu + wheel input; the Python driver verifies the complete disk namespace and journal.
 if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
-    static int stage = 0, barrierStage = -1, wheels = 0, revealWheels = 0;
+    static int stage = 0, barrierStage = -1, wheels = 0, revealWheels = 0, densityKeys = 0;
     static quint64 frame = 0, barrier = 0;
     static bool connected = false, dispatching = false, compactSent = false;
     static QElapsedTimer deadline;
@@ -150,8 +150,15 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
     if (stage == 1) {
         if (mode == "icons" && qEnvironmentVariableIntValue("HICS_FM_SMOKE_NARROW") == 1 && !compactSent) {
             if (!ready()) return;
-            compactSent = true; stage = 14;
-            key(Qt::Key_Minus, Qt::ControlModifier); return;
+            const auto level = view->property("zoomLevel");
+            if (!level.isValid() || level.toInt() < 0) { fail("Icons zoom level unavailable"); return; }
+            if (level.toInt() > 0) {
+                if (++densityKeys > 12) { fail("physical Ctrl-minus did not reach minimum Icons zoom"); return; }
+                qWarning() << "rename-projections compact Icons Ctrl-minus" << densityKeys << "zoomLevel" << level;
+                stage = 14; key(Qt::Key_Minus, Qt::ControlModifier); return;
+            }
+            compactSent = true;
+            qWarning() << "rename-projections compact Icons minimum reached" << "zoomLevel" << level << "keys" << densityKeys;
         }
         if (mode == "gallery") {
             auto* scroll = view->findChild<QQuickItem*>("galleryScroll");
