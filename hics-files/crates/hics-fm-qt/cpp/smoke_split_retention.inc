@@ -1,0 +1,248 @@
+// VIS-070 / VIS-069: real-root input, stable pane identity. Include BEFORE generic
+// readiness returns. No filesystem jobs are started; this is not a job-race test.
+if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SPLIT_RETENTION") == 1) {
+    struct SplitRetentionProbe {
+        int stage = 0, frameStage = -1;
+        bool connected = false, dispatching = false;
+        quint64 frames = 0, barrier = 0;
+        ulong stamp = 1300000;
+        QElapsedTimer deadline;
+        QPointer<QObject> primary, secondary, kept, hidden, projection, directory;
+        QString location, mode, lead, filter, hiddenLocation;
+        int cursor = -1, selected = 0, columns = 0, hiddenCursor = -1, hiddenSelected = 0;
+        qreal offset = 0;
+        QSharedPointer<QQuickItemGrabResult> grab;
+    };
+    static SplitRetentionProbe p;
+    if (!p.deadline.isValid()) p.deadline.start();
+    if (!p.connected) {
+        p.connected = true;
+        connect(window, &QQuickWindow::frameSwapped, this, [] { ++p.frames; }, Qt::QueuedConnection);
+    }
+    QTimer::singleShot(20, this, &SmokeProbe::check);
+    if (p.dispatching) return;
+    QScopedValueRollback<bool> dispatchGuard(p.dispatching, true);
+    auto fail = [&](const char* why) {
+        qWarning() << "split-retention stage" << p.stage << why << "elapsed" << p.deadline.elapsed()
+                   << "split" << root->property("splitOpen") << "secondary" << root->property("secondaryActive")
+                   << "focus" << window->activeFocusItem();
+        p.stage = -1; QCoreApplication::exit(899);
+    };
+    if (p.stage < 0) return;
+    if (p.deadline.elapsed() > 35000) { fail("own readiness deadline"); return; }
+    auto object = [](QObject* owner, const char* name) -> QObject* {
+        return owner ? owner->findChild<QObject*>(QString::fromLatin1(name)) : nullptr;
+    };
+    auto ref = [](QObject* owner, const char* name) -> QObject* {
+        if (!owner) return nullptr;
+        const QVariant v = owner->property(name);
+        if (auto* result = v.value<QObject*>()) return result;
+        return v.canConvert<QJSValue>() ? v.value<QJSValue>().toQObject() : nullptr;
+    };
+    auto prop = [&](QObject* owner, const char* name) -> QVariant {
+        const QVariant v = owner ? owner->property(name) : QVariant();
+        if (!v.isValid()) fail("missing reflected property");
+        return v;
+    };
+    auto frame = [&] {
+        if (p.frameStage != p.stage) { p.frameStage = p.stage; p.barrier = p.frames; window->update(); return false; }
+        if (p.frames <= p.barrier) { window->update(); return false; }
+        return true;
+    };
+    auto key = [&](int code, Qt::KeyboardModifiers mods = Qt::NoModifier, QString text = {}) {
+        QKeyEvent down(QEvent::KeyPress, code, mods, text), up(QEvent::KeyRelease, code, mods, text);
+        QCoreApplication::sendEvent(window, &down); QCoreApplication::sendEvent(window, &up);
+    };
+    auto type = [&](const QString& text) { for (const auto ch : text) key(ch.toUpper().unicode(), Qt::NoModifier, QString(ch)); };
+    auto click = [&](QObject* target) {
+        auto* item = qobject_cast<QQuickItem*>(target);
+        if (!item || !item->isVisible() || !item->isEnabled()) return false;
+        QRectF r = item->mapRectToScene(item->boundingRect()).intersected(QRectF(0, 0, window->width(), window->height()));
+        for (auto* a = item->parentItem(); a; a = a->parentItem())
+            if (a->clip()) r = r.intersected(a->mapRectToScene(a->boundingRect()));
+        if (r.isEmpty()) return false;
+        const auto point = r.center();
+        for (auto event : {QEvent::MouseMove, QEvent::MouseButtonPress, QEvent::MouseButtonRelease}) {
+            QMouseEvent e(event, point, point, event == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton,
+                event == QEvent::MouseButtonPress ? Qt::LeftButton : Qt::NoButton, Qt::NoModifier);
+            e.setTimestamp(++p.stamp); QCoreApplication::sendEvent(window, &e);
+        }
+        return true;
+    };
+    auto navigate = [&](const QString& path) {
+        key(Qt::Key_L, Qt::ControlModifier); key(Qt::Key_A, Qt::ControlModifier); type(path); key(Qt::Key_Return);
+    };
+    auto ready = [&](QObject* view) {
+        auto* d = ref(view, "activeDirectoryModel");
+        return d && !prop(d, "busy").toBool() && !prop(d, "sorting").toBool() && !prop(d, "refreshing").toBool();
+    };
+    auto projection = [&](QObject* view) { return ref(object(view, "activeViewLoader"), "item"); };
+    auto viewport = [&](QObject* view) -> QObject* {
+        auto* projected = projection(view);
+        if (prop(view, "mode").toString() != "columns") return projected;
+        auto* columnsViewport = object(projected, "columnsViewport");
+        QQuickItem* card = nullptr;
+        if (!columnsViewport || !QMetaObject::invokeMethod(columnsViewport, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, card),
+                Q_ARG(int, prop(projected, "activeColumn").toInt()))) return nullptr;
+        // Only inspect the live card returned by itemAtIndex, never pooled rows/cards.
+        return card ? card->findChild<QObject*>(QStringLiteral("columnsList-%1").arg(prop(projected, "activeColumn").toInt())) : nullptr;
+    };
+    auto filterState = [&](QObject* directory) {
+        QString result;
+        if (!directory || !QMetaObject::invokeMethod(directory, "filterStateJson", Q_RETURN_ARG(QString, result))) fail("filterStateJson QString invocation");
+        return result;
+    };
+    const bool primaryVariant = qEnvironmentVariableIntValue("HICS_FM_SMOKE_SPLIT_RETENTION_PRIMARY") == 1;
+    const bool columnsVariant = qEnvironmentVariableIntValue("HICS_FM_SMOKE_SPLIT_RETENTION_COLUMNS") == 1;
+    const QString home = QDir::homePath();
+    auto* primary = object(root, "folderView");
+    auto* secondary = ref(ref(object(root, "secondaryPanelLoader"), "item"), "fileView");
+    auto* active = ref(root, "activeFileView");
+    auto* bar = object(root, "filterBar");
+    auto* needle = object(bar, "filterNeedle");
+    if (!primary || !ready(primary) || !root->property("fontsReady").toBool()) return;
+    if (p.stage == 0) {
+        if (!home.startsWith("/var/tmp/dpfm/") || !QFile::exists(home + "/../split-retention-fixture")) { fail("private fixture required"); return; }
+        p.primary = primary; p.stage = 1; navigate(home + "/primary-a"); return;
+    }
+    if (p.stage == 1) {
+        if (prop(primary, "activeLocation").toString() != home + "/primary-a" || !frame()) return;
+        p.stage = 2; navigate(home + "/primary-b"); return;
+    }
+    if (p.stage == 2) {
+        if (prop(primary, "activeLocation").toString() != home + "/primary-b" || !frame()) return;
+        p.stage = 3; key(Qt::Key_E, Qt::ControlModifier | Qt::ShiftModifier); return;
+    }
+    if (!secondary || !ready(secondary)) return;
+    if (p.stage == 3) {
+        if (!prop(root, "splitOpen").toBool() || active != secondary || !frame()) return;
+        p.secondary = secondary; p.stage = 4; navigate(home + "/secondary-a"); return;
+    }
+    if (p.stage == 4) {
+        if (prop(secondary, "activeLocation").toString() != home + "/secondary-a" || !frame()) return;
+        p.stage = 5; navigate(home + "/secondary-b"); return;
+    }
+    if (p.stage == 5) {
+        if (prop(secondary, "activeLocation").toString() != home + "/secondary-b" || !frame()) return;
+        p.stage = 6;
+        if (primaryVariant && !click(object(primary, "viewBackground"))) fail("primary physical activation unavailable");
+        return;
+    }
+    if (p.stage == 6) {
+        if (active != (primaryVariant ? primary : secondary) || !frame()) return;
+        p.kept = active; p.hidden = primaryVariant ? secondary : primary;
+        if (columnsVariant) {
+            p.stage = 7; if (!click(object(root, "viewButton"))) fail("mode toolbar unavailable");
+        } else p.stage = 9;
+        return;
+    }
+    if (p.stage == 7) {
+        auto* menu = object(root, "viewMenu");
+        if (!menu || !prop(menu, "opened").toBool() || !frame()) return;
+        p.stage = 8; if (!click(object(menu, "viewMode-columns"))) fail("columns action unavailable"); return;
+    }
+    if (p.stage == 8) {
+        if (prop(active, "mode").toString() != "columns" || !ready(active) || !frame()) return;
+        p.stage = 81; navigate(home + (primaryVariant ? "/primary-a" : "/secondary-a")); return;
+    }
+    if (p.stage == 81) {
+        if (prop(active, "activeLocation").toString() != home + (primaryVariant ? "/primary-a" : "/secondary-a") || !frame()) return;
+        p.stage = 82; navigate(home + (primaryVariant ? "/primary-b" : "/secondary-b")); return;
+    }
+    if (p.stage == 82) {
+        if (prop(active, "activeLocation").toString() != home + (primaryVariant ? "/primary-b" : "/secondary-b") || !frame()) return;
+        p.stage = 9; return;
+    }
+    if (p.stage == 9) { if (!frame()) return; p.stage = 10; key(Qt::Key_Left, Qt::AltModifier); return; }
+    const QString prefix = primaryVariant ? "/primary-" : "/secondary-";
+    if (p.stage == 10) {
+        if (prop(active, "activeLocation").toString() != home + prefix + "a" || !frame()) return;
+        p.stage = 11; key(Qt::Key_Right, Qt::AltModifier); return;
+    }
+    if (p.stage == 11) {
+        if (prop(active, "activeLocation").toString() != home + prefix + "b" || !frame()) return;
+        p.stage = 12; key(Qt::Key_PageDown); key(Qt::Key_PageDown); return;
+    }
+    if (p.stage == 12) {
+        auto* vp = viewport(active);
+        if (!vp || prop(active, "selectionCount").toInt() != 1 || prop(vp, "moving").toBool() || !frame()) return;
+        p.projection = projection(active); p.directory = ref(active, "activeDirectoryModel");
+        p.location = prop(active, "activeLocation").toString(); p.mode = prop(active, "mode").toString();
+        p.cursor = prop(active, "currentIndex").toInt(); p.selected = prop(active, "selectionCount").toInt();
+        p.lead = prop(p.directory, "selectionLeadUri").toString(); p.offset = prop(vp, "contentY").toReal();
+        p.columns = columnsVariant ? prop(p.projection, "columnCount").toInt() : 0;
+        p.hiddenLocation = prop(p.hidden, "activeLocation").toString();
+        p.hiddenCursor = prop(p.hidden, "currentIndex").toInt(); p.hiddenSelected = prop(p.hidden, "selectionCount").toInt();
+        if (p.offset <= 0 || p.lead.isEmpty()) { fail("nontrivial cursor/scroll precondition"); return; }
+        p.stage = 13; key(Qt::Key_K, Qt::ControlModifier); return;
+    }
+    if (p.stage == 13) {
+        if (!needle || !prop(needle, "activeFocus").toBool() || !frame()) return;
+        type("keep-");
+        if (!prop(bar, "draftPending").toBool()) { fail("pending draft precondition"); return; }
+        p.stage = 131; return;
+    }
+    if (p.stage == 131) {
+        // Establish the scroll baseline after the filter has removed child/ and
+        // the real viewport has clamped/polished. A changed listing is not loss.
+        if (prop(bar, "draftPending").toBool() || !ready(active) || !frame()) return;
+        if (QJsonDocument::fromJson(filterState(p.directory).toUtf8()).object().value("text").toString() != "keep-") return;
+        auto* vp = viewport(active);
+        if (!vp || prop(vp, "moving").toBool()) return;
+        p.cursor = prop(active, "currentIndex").toInt(); p.offset = prop(vp, "contentY").toReal();
+        p.lead = prop(p.directory, "selectionLeadUri").toString();
+        // Controlled same-stack repeat draft and close before debounce. The
+        // resulting filter is identical, so scroll equality has a stable oracle.
+        key(Qt::Key_A, Qt::ControlModifier); type("keep-");
+        if (!prop(bar, "draftPending").toBool()) { fail("repeat pending draft precondition"); return; }
+        p.stage = 14; if (!click(object(root, "splitPanelButton"))) fail("physical close button unavailable"); return;
+    }
+    if (p.stage == 14 || p.stage == 16) {
+        const bool reopened = p.stage == 16;
+        if (prop(root, "splitOpen").toBool() != reopened || !frame()) return;
+        auto* keptItem = qobject_cast<QQuickItem*>(p.kept.data());
+        auto* hiddenItem = qobject_cast<QQuickItem*>(p.hidden.data());
+        if (!p.primary || !p.secondary || primary != p.primary || secondary != p.secondary || active != p.kept
+            || projection(active) != p.projection || ref(active, "activeDirectoryModel") != p.directory
+            || prop(active, "activeLocation").toString() != p.location || prop(active, "mode").toString() != p.mode
+            || prop(active, "currentIndex").toInt() != p.cursor || prop(active, "selectionCount").toInt() != p.selected
+            || prop(p.directory, "selectionLeadUri").toString() != p.lead
+            || prop(p.hidden, "activeLocation").toString() != p.hiddenLocation
+            || !keptItem || !keptItem->isVisible() || !keptItem->isEnabled()
+            || !hiddenItem || hiddenItem->isVisible() != reopened || hiddenItem->isEnabled() != reopened) { fail("identity/state/hidden admission mismatch"); return; }
+        auto* vp = viewport(active);
+        if (!vp || qAbs(prop(vp, "contentY").toReal() - p.offset) > 1
+            || (columnsVariant && prop(p.projection, "columnCount").toInt() != p.columns)
+            || prop(needle, "text").toString() != "keep-") { fail("scroll/Columns/draft mismatch"); return; }
+        const auto state = QJsonDocument::fromJson(filterState(p.directory).toUtf8()).object();
+        if (state.value("text").toString() != "keep-") return;
+        if (!p.grab) { p.grab = window->contentItem()->grabToImage(); return; }
+        if (p.grab->image().isNull()) return;
+        if (!p.grab->saveToFile(m_output + (reopened ? ".reopened.png" : ".single.png"))) { fail("capture failed"); return; }
+        p.grab.clear();
+        if (!reopened) { p.filter = filterState(ref(p.hidden, "activeDirectoryModel")); p.stage = 15; key(Qt::Key_A, Qt::ControlModifier); return; }
+        p.stage = 17; key(Qt::Key_Escape); key(Qt::Key_Left, Qt::AltModifier); return;
+    }
+    if (p.stage == 15) {
+        if (!frame()) return;
+        if (filterState(ref(p.hidden, "activeDirectoryModel")) != p.filter || prop(p.hidden, "activeLocation").toString() != p.hiddenLocation
+            || prop(p.hidden, "currentIndex").toInt() != p.hiddenCursor || prop(p.hidden, "selectionCount").toInt() != p.hiddenSelected
+            || (window->activeFocusItem() && qobject_cast<QQuickItem*>(p.hidden.data())->isAncestorOf(window->activeFocusItem()))) { fail("hidden pane received keyboard/focus"); return; }
+        // Ctrl+A may legitimately select the kept pane (or its filter text).
+        // Preserve that new user state as the reopen baseline.
+        p.cursor = prop(active, "currentIndex").toInt(); p.selected = prop(active, "selectionCount").toInt();
+        p.lead = prop(p.directory, "selectionLeadUri").toString();
+        if (auto* vp = viewport(active)) p.offset = prop(vp, "contentY").toReal();
+        p.stage = 16; key(Qt::Key_E, Qt::ControlModifier | Qt::ShiftModifier); return;
+    }
+    if (p.stage == 17) {
+        if (prop(active, "activeLocation").toString() != home + prefix + "a" || !frame()) return;
+        p.stage = 18; key(Qt::Key_Right, Qt::AltModifier); return;
+    }
+    if (p.stage == 18) {
+        if (prop(active, "activeLocation").toString() != p.location || !frame()) return;
+        std::fprintf(stderr, "PASS split-retention: physical split/close/reopen; QPointer FileView/projection/model identity; history, mode, draft, selection, cursor, scroll, hidden input admission (pane=%s mode=%s). LIMIT: no job completion, AT backend or natural debounce race claim.\n", primaryVariant ? "primary" : "secondary", qPrintable(p.mode));
+        p.stage = -1; QCoreApplication::exit(0); return;
+    }
+    return;
+}
