@@ -9,6 +9,7 @@
 //! The workspace lint policy denies `expect`/`unwrap`/`panic` even in tests, therefore
 //! every helper returns `Result` and failures propagate with `?`.
 use hics_fm_backend_local::trash;
+use hics_fm_core::test_support;
 use std::{
     error::Error,
     fs, io,
@@ -89,9 +90,9 @@ fn remove_if_present(path: &Path) -> Result<(), Box<dyn Error>> {
 /// non-writable topdir (the group mode includes the POSIX ACL mask). This assumes no
 /// concurrent administrator changes the mount root, just as other filesystem fixtures
 /// assume their parents remain stable. Unknown/inaccessible metadata means skip.
-fn mount_trash_is_blocked(path: &Path) -> bool {
+fn mount_trash_is_blocked(path: &Path, test: &str) -> bool {
     let Some(topdir) = trash::mount_point_of(path) else {
-        eprintln!("SKIP cross-filesystem trash: no mount root for {path:?}");
+        test_support::skipped(test, &format!("no mount root for {path:?}"));
         return false;
     };
     let candidates =
@@ -109,9 +110,7 @@ fn mount_trash_is_blocked(path: &Path) -> bool {
     if regular_files || (absent && unwritable) {
         true
     } else {
-        eprintln!(
-            "SKIP cross-filesystem trash: cannot prove mount trash unavailable at {topdir:?}"
-        );
+        test_support::skipped(test, &format!("cannot prove mount trash unavailable at {topdir:?}"));
         false
     }
 }
@@ -639,22 +638,23 @@ fn mount_discovery_ignores_devices_shared_by_other_mounts() -> TestResult {
 
 #[test]
 fn an_object_from_another_filesystem_retains_source_in_home_fallback() -> TestResult {
+    const TEST: &str = "an_object_from_another_filesystem_retains_source_in_home_fallback";
     let sandbox = Sandbox::new()?;
     let elsewhere = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    if !mount_trash_is_blocked(&elsewhere) {
+    if !mount_trash_is_blocked(&elsewhere, TEST) {
         return Ok(());
     }
     let work = tempfile::tempdir_in(&elsewhere)?;
     let object = work.path().join("far-away.txt");
-    assert_retained_file_fallback(&sandbox, &object)
+    assert_retained_file_fallback(&sandbox, &object, TEST)
 }
 
-fn assert_retained_file_fallback(sandbox: &Sandbox, outside: &Path) -> TestResult {
+fn assert_retained_file_fallback(sandbox: &Sandbox, outside: &Path, test: &str) -> TestResult {
     let home_facts = trash::mount_facts(sandbox.data()).ok_or("home mount facts")?;
     let outside_facts =
         trash::mount_facts(outside.parent().ok_or("source parent")?).ok_or("source mount facts")?;
     if home_facts.same_filesystem(&outside_facts) {
-        eprintln!("SKIP cross-filesystem trash: source and home share a filesystem");
+        test_support::skipped(test, "source and home share a filesystem");
         return Ok(());
     }
     let body = b"object from another filesystem";
@@ -669,6 +669,7 @@ fn assert_retained_file_fallback(sandbox: &Sandbox, outside: &Path) -> TestResul
     assert_eq!(entry.original, outside);
     assert!(entry.object_path.starts_with(sandbox.location().root));
     assert_eq!(fs::read(&entry.object_path)?, body);
+    test_support::ran();
     Ok(())
 }
 
@@ -760,16 +761,17 @@ fn discovery_does_not_create_missing_trash_directories() -> TestResult {
 /// Directory fallback must retain both trees and publish discoverable metadata.
 #[test]
 fn a_directory_uses_retained_fallback_on_a_trashless_mount() -> TestResult {
+    const TEST: &str = "a_directory_uses_retained_fallback_on_a_trashless_mount";
     let sandbox = Sandbox::new()?;
     let elsewhere = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    if !mount_trash_is_blocked(&elsewhere) {
+    if !mount_trash_is_blocked(&elsewhere, TEST) {
         return Ok(());
     }
     let second = tempfile::Builder::new().prefix("dpfm-xfs2.").tempdir_in(&elsewhere)?;
     let home_facts = trash::mount_facts(sandbox.data()).ok_or("home mount facts")?;
     let source_facts = trash::mount_facts(second.path()).ok_or("source mount facts")?;
     if home_facts.same_filesystem(&source_facts) {
-        eprintln!("SKIP cross-filesystem directory: source and home share a filesystem");
+        test_support::skipped(TEST, "source and home share a filesystem");
         return Ok(());
     }
     let tree = second.path().join("tree");
@@ -785,6 +787,7 @@ fn a_directory_uses_retained_fallback_on_a_trashless_mount() -> TestResult {
     assert_eq!(entry.original, tree);
     assert!(entry.object_path.starts_with(sandbox.location().root));
     assert_eq!(fs::read(entry.object_path.join("inner.txt"))?, b"inner");
+    test_support::ran();
     Ok(())
 }
 
@@ -796,24 +799,29 @@ fn a_directory_uses_retained_fallback_on_a_trashless_mount() -> TestResult {
 /// with both mount-trash candidates provably blocked; this test never creates blockers.
 #[test]
 fn a_tree_from_a_trashless_mount_is_copied_but_source_retained() -> TestResult {
+    const TEST: &str = "a_tree_from_a_trashless_mount_is_copied_but_source_retained";
     let Ok(mount) = std::env::var("HICS_FM_TEST_TRASHLESS_MOUNT") else {
-        eprintln!("SKIP cross-filesystem tree: HICS_FM_TEST_TRASHLESS_MOUNT is unset");
+        test_support::skipped(TEST, "HICS_FM_TEST_TRASHLESS_MOUNT is unset");
         return Ok(());
     };
     let mount = PathBuf::from(mount);
-    if !mount.is_dir() || !mount_trash_is_blocked(&mount) {
+    if !mount.is_dir() {
+        test_support::skipped(TEST, "HICS_FM_TEST_TRASHLESS_MOUNT is not a directory");
+        return Ok(());
+    }
+    if !mount_trash_is_blocked(&mount, TEST) {
         return Ok(());
     }
     let sandbox = Sandbox::new()?;
     let home_facts = trash::mount_facts(sandbox.data()).ok_or("home mount facts")?;
     let tree = mount.join("src");
     assert!(fs::symlink_metadata(&tree)?.file_type().is_dir(), "fixture must be a real directory");
-    if !mount_trash_is_blocked(&tree) {
+    if !mount_trash_is_blocked(&tree, TEST) {
         return Ok(());
     }
     let mount_facts = trash::mount_facts(&tree).ok_or("source mount facts")?;
     if home_facts.same_filesystem(&mount_facts) {
-        eprintln!("SKIP cross-filesystem tree: fixture and home share a filesystem");
+        test_support::skipped(TEST, "fixture and home share a filesystem");
         return Ok(());
     }
     let result = trash::trash(&tree);
@@ -830,5 +838,6 @@ fn a_tree_from_a_trashless_mount_is_copied_but_source_retained() -> TestResult {
     assert_eq!(fs::read(entry.object_path.join("nested/b.txt"))?, b"beta\n");
     assert!(fs::symlink_metadata(entry.object_path.join("nested/link"))?.file_type().is_symlink());
     assert!(fs::symlink_metadata(tree.join("nested/link"))?.file_type().is_symlink());
+    test_support::ran();
     Ok(())
 }
