@@ -17,7 +17,7 @@ from fixture_inventory import inventory
 VIEWS = ('icons', 'details', 'columns', 'tree', 'gallery')
 CASES = ('next', 'previous', 'same-name', 'last-boundary', 'first-boundary',
          'focus-valid', 'focus-conflict', 'focus-invalid', 'cancel',
-         'latest-pointer', 'programmatic-focus', 'tree-parent-next')
+         'tab-conflict', 'tab-invalid', 'latest-pointer', 'programmatic-focus', 'tree-parent-next')
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--binary', type=Path, required=True)
 parser.add_argument('--output', type=Path, required=True)
@@ -90,11 +90,11 @@ try:
             if scenario == 'same-name':
                 # Valid UTF-8 is needed to type exactly the original bytes.
                 source, target, neighbor = names[2], names[2], names[3]
-            if scenario == 'focus-conflict':
+            if scenario in ('focus-conflict', 'tab-conflict'):
                 target = names[2]
             if scenario == 'tree-parent-next':
                 source, target, neighbor = b'b-parent', b'z-parent', b'b-parent/a-child.txt'
-            typed = 'bad/name' if scenario == 'focus-invalid' else os.fsdecode(target)
+            typed = 'bad/name' if scenario in ('focus-invalid', 'tab-invalid') else os.fsdecode(target)
             before = inventory(home)
 
             def save_inventory(name, entries):
@@ -165,12 +165,13 @@ try:
                     assert selected == [original], evidence
             journal = case / 'state/hics-fm/undo.jsonl'
             records = [json.loads(line) for line in journal.read_text().splitlines()] if journal.exists() else []
-            if mutated or scenario == 'focus-conflict':
-                assert [r['k'] for r in records] == (['op.begin', 'op.abort'] if scenario == 'focus-conflict'
+            conflict = scenario in ('focus-conflict', 'tab-conflict')
+            if mutated or conflict:
+                assert [r['k'] for r in records] == (['op.begin', 'op.abort'] if conflict
                                                    else ['op.begin', 'step.done', 'op.commit']), records
                 assert len({r['op'] for r in records}) == 1 and records[0]['kind'] == 'rename', records
                 assert records[0]['source'] == uri(source) and records[0]['target'] == uri(target), records
-                if scenario == 'focus-conflict':
+                if conflict:
                     assert records[1]['reason'].endswith('(os error 17)'), records
                 else:
                     assert records[1]['created'] == uri(target), records

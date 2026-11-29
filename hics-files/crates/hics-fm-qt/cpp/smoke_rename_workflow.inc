@@ -47,7 +47,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
     const auto typed = qEnvironmentVariable("HICS_FM_TEST_RENAME_TYPED");
     const bool backward = scenario == "previous" || scenario == "first-boundary";
     const bool continuation = scenario == "next" || scenario == "previous" || scenario == "same-name" || scenario == "tree-parent-next";
-    const bool invalid = scenario == "focus-conflict" || scenario == "focus-invalid";
+    const bool invalid = scenario == "focus-conflict" || scenario == "focus-invalid"
+        || scenario == "tab-conflict" || scenario == "tab-invalid";
     auto ready = [&] {
         if (p.barrierStage != p.stage) { p.barrierStage = p.stage; p.barrier = p.frame; window->update(); return false; }
         if (p.frame <= p.barrier) { window->update(); return false; }
@@ -227,7 +228,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         if (owner != p.owner) { fail("operation changed pane owner"); return; }
         if (invalid || scenario == "programmatic-focus") {
             if (!view->property("newFolderEditing").toBool() || field != p.field
-                || field->property("text").toString() != typed || view->property("renameTargetUri").toString() != source) { fail("outside input discarded frozen draft"); return; }
+                || field->property("text").toString() != typed || view->property("renameTargetUri").toString() != source
+                || currentUri() != source || selection() != p.receipt) { fail("failed/excluded input discarded frozen draft/current/selection"); return; }
             if (invalid && (owner->property("creationError").toString().isEmpty() || !field->hasActiveFocus())) { fail("invalid outside click must retain inline error and refocus editor"); return; }
             if (scenario == "programmatic-focus" && (!filter->hasActiveFocus() || !owner->property("creationError").toString().isEmpty())) { fail("programmatic focus incorrectly committed/refocused"); return; }
             capture(".result.png", 8); return;
