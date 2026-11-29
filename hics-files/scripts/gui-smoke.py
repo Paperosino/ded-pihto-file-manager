@@ -125,6 +125,13 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         (home / folder_name / "nested").mkdir()
         (home / folder_name / "note.txt").write_text("column note")
         (home / folder_name / "nested/leaf.txt").write_text("column leaf")
+    band_probe = os.environ.get("HICS_FM_SMOKE_BAND") == "1"
+    if band_probe:
+        # REQ-SEL-038 proves that the band starts only from empty background, so `folder`
+        # needs rows to cross and a strip of background under them.
+        (home / folder_name / "alpha.txt").write_text("band fixture alpha")
+        (home / folder_name / "beta.txt").write_text("band fixture beta")
+        (home / folder_name / "gamma.txt").write_text("band fixture gamma")
     gallery_probe = os.environ.get("HICS_FM_SMOKE_GALLERY") == "1"
     columns_stress = os.environ.get("HICS_FM_SMOKE_COLUMNS_STRESS") == "1"
     tree_copy_probe = os.environ.get("HICS_FM_SMOKE_TREE_COPY") == "1"
@@ -232,7 +239,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         "HICS_FM_SMOKE_RETAINED_HISTORY", "HICS_FM_SMOKE_FILE_TYPES", "HICS_FM_SMOKE_RECOVERY_NAV", "HICS_FM_SMOKE_HEADER", "HICS_FM_SMOKE_COLUMNW", "HICS_FM_SMOKE_GLOBALVIEW",
         "HICS_FM_SMOKE_CAPTION", "HICS_FM_SMOKE_VIEWSTATE", "HICS_FM_SMOKE_QUICKVIEW",
         "HICS_FM_SMOKE_SPLIT", "HICS_FM_SMOKE_TREE", "HICS_FM_SMOKE_ESCAPE",
-        "HICS_FM_SMOKE_ROW_FOCUS", "HICS_FM_SMOKE_MODALFOCUS", "HICS_FM_SMOKE_VIEWKEEP", "HICS_FM_SMOKE_TREEREAL", "HICS_FM_SMOKE_COLUMNS", "HICS_FM_SMOKE_VIEWMODES", "HICS_FM_SMOKE_FORMAT", "HICS_FM_SMOKE_GALLERY", "HICS_FM_SMOKE_MIME", "HICS_FM_SMOKE_COLUMNS_STRESS", "HICS_FM_SMOKE_TREE_COPY",
+        "HICS_FM_SMOKE_ROW_FOCUS", "HICS_FM_SMOKE_MODALFOCUS", "HICS_FM_SMOKE_VIEWKEEP", "HICS_FM_SMOKE_TREEREAL", "HICS_FM_SMOKE_COLUMNS", "HICS_FM_SMOKE_VIEWMODES", "HICS_FM_SMOKE_BAND", "HICS_FM_SMOKE_FORMAT", "HICS_FM_SMOKE_GALLERY", "HICS_FM_SMOKE_MIME", "HICS_FM_SMOKE_COLUMNS_STRESS", "HICS_FM_SMOKE_TREE_COPY",
     ))
     ui_language = os.environ.get("HICS_FM_UI_LANGUAGE", "").strip()
     if ui_language:
@@ -842,7 +849,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         journal = private / "state/hics-fm/undo.jsonl"
         assert not journal.exists() or journal.read_bytes() == b"", "space confirmation started a mutation"
         print("PASS: actual sparse-file space warning, cancellation without mutation/source changes")
-    for flag in ("HICS_FM_SMOKE_SELECTION", "HICS_FM_SMOKE_INPUT", "HICS_FM_SMOKE_NAV", "HICS_FM_SMOKE_PROPERTIES", "HICS_FM_SMOKE_ACL", "HICS_FM_SMOKE_VIEWS", "HICS_FM_SMOKE_HIDDEN", "HICS_FM_SMOKE_SORT", "HICS_FM_SMOKE_ACTIVATE", "HICS_FM_SMOKE_TYPEAHEAD", "HICS_FM_SMOKE_FOCUS", "HICS_FM_SMOKE_MKDIR", "HICS_FM_SMOKE_RENAME", "HICS_FM_SMOKE_JOURNAL_FAILURE", "HICS_FM_SMOKE_FILE_CLIPBOARD", "HICS_FM_SMOKE_CLIPBOARD_READER", "HICS_FM_SMOKE_COPY_JOB", "HICS_FM_SMOKE_SPACE_WARNING", "HICS_FM_SMOKE_COPY_RENAME", "HICS_FM_SMOKE_RAW_DESTINATION", "HICS_FM_SMOKE_RAW_RENAME", "HICS_FM_SMOKE_REFRESH", "HICS_FM_SMOKE_REFRESH_GRID", "HICS_FM_SMOKE_A11Y"):
+    for flag in ("HICS_FM_SMOKE_SELECTION", "HICS_FM_SMOKE_INPUT", "HICS_FM_SMOKE_NAV", "HICS_FM_SMOKE_PROPERTIES", "HICS_FM_SMOKE_ACL", "HICS_FM_SMOKE_VIEWS", "HICS_FM_SMOKE_HIDDEN", "HICS_FM_SMOKE_SORT", "HICS_FM_SMOKE_ACTIVATE", "HICS_FM_SMOKE_TYPEAHEAD", "HICS_FM_SMOKE_FOCUS", "HICS_FM_SMOKE_MKDIR", "HICS_FM_SMOKE_RENAME", "HICS_FM_SMOKE_JOURNAL_FAILURE", "HICS_FM_SMOKE_FILE_CLIPBOARD", "HICS_FM_SMOKE_CLIPBOARD_READER", "HICS_FM_SMOKE_COPY_JOB", "HICS_FM_SMOKE_SPACE_WARNING", "HICS_FM_SMOKE_COPY_RENAME", "HICS_FM_SMOKE_RAW_DESTINATION", "HICS_FM_SMOKE_RAW_RENAME", "HICS_FM_SMOKE_REFRESH", "HICS_FM_SMOKE_REFRESH_GRID", "HICS_FM_SMOKE_BAND", "HICS_FM_SMOKE_A11Y"):
         if environment.get(flag) == "1":
             print(f"PASS: {flag}")
     if result.stderr.strip():

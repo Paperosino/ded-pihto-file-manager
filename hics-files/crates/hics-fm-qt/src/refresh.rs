@@ -274,6 +274,7 @@ impl qobject::FolderModel {
                             return;
                         }
                         model.as_mut().rust_mut().entries = entries;
+                        model.as_mut().refresh_total_count();
                         model.as_mut().rust_mut().visible = visible;
                         model.as_mut().rust_mut().row_by_id = by_id;
                         model.as_mut().rust_mut().entry_serial = entry_serial;

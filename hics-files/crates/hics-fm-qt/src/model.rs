@@ -107,6 +107,13 @@ pub(crate) mod qobject {
         #[qproperty(bool, mix_directories, cxx_name = "mixDirectories")]
         #[qproperty(bool, show_hidden, cxx_name = "showHidden")]
         #[qproperty(i32, selected_count, cxx_name = "selectedCount")]
+        /// How many entries the folder holds in total, hidden and filtered ones included.
+        ///
+        /// The status line reports the selection against `<count>` entries, so a filter
+        /// that hides rows has to say how many it is hiding: REQ-SEL-024 requires the
+        /// "N of M" wording, and `M` must be the folder, not the projection, or a hidden
+        /// row would silently stop counting as "not selected".
+        #[qproperty(i32, total_count, cxx_name = "totalCount")]
         #[qproperty(bool, can_back, cxx_name = "canBack")]
         #[qproperty(bool, can_forward, cxx_name = "canForward")]
         #[qproperty(bool, trashing, cxx_name = "trashing")]
@@ -257,6 +264,11 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "isDirectoryRow"]
         fn is_directory_row(self: &FolderModel, row: i32) -> bool;
+        /// Whether the visible row is part of the selection (the rubber band moves the
+        /// cursor to the first row it caught, REQ-SEL-021).
+        #[qinvokable]
+        #[cxx_name = "isRowSelected"]
+        fn is_row_selected(self: &FolderModel, row: i32) -> bool;
         #[qinvokable]
         #[cxx_name = "rowName"]
         fn row_name(self: &FolderModel, row: i32) -> QString;
@@ -293,6 +305,11 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "selectAll"]
         fn select_all(self: Pin<&mut FolderModel>);
+        /// Replace the selection with the given URIs, if they are visible rows
+        /// (REQ-SEL-036/040: the rubber band decides hits itself and only reports them).
+        #[qinvokable]
+        #[cxx_name = "selectSources"]
+        fn select_sources(self: Pin<&mut FolderModel>, sources_json: &QString) -> i32;
         #[qinvokable]
         #[cxx_name = "anchorRange"]
         fn anchor_range(self: Pin<&mut FolderModel>, row: i32);
@@ -471,6 +488,7 @@ pub struct FolderModelRust {
     pending_navigation: Option<Uri>,
     visible: Vec<usize>,
     selected_count: i32,
+    total_count: i32,
     selection: Selection,
     row_by_id: BTreeMap<EntryId, i32>,
     can_back: bool,
@@ -797,6 +815,9 @@ impl qobject::FolderModel {
     /// Whether the row is a directory (REQ-SEL-015: the quick view says which it is).
     pub fn is_directory_row(&self, row: i32) -> bool {
         self.entry_at_row(row).is_some_and(|entry| entry.kind == EntryKind::Directory)
+    }
+    pub fn is_row_selected(&self, row: i32) -> bool {
+        self.entry_at_row(row).is_some_and(|entry| self.rust().selection.contains(entry.id))
     }
 
     pub fn row_uri(&self, row: i32) -> QString {
@@ -1389,6 +1410,55 @@ impl qobject::FolderModel {
             self.as_mut().rust_mut().selection.anchor_if_absent(id);
         }
     }
+    /// Replace the selection with the visible rows named by `sources_json`.
+    ///
+    /// The rubber band already knows which rows it intersects; this only maps those
+    /// URIs onto the current projection, so the hit test stays where the rectangles are
+    /// and the model never guesses geometry. Unmatched URIs are dropped rather than
+    /// selected by name, and the empty set is a legitimate result of a band over empty
+    /// space (REQ-SEL-037 restores through `restore_selection_sources`).
+    pub fn select_sources(mut self: Pin<&mut Self>, sources_json: &QString) -> i32 {
+        if self.rust().busy || self.rust().projecting {
+            return -1;
+        }
+        let Some(parent) = self.rust().uri.clone() else {
+            return -1;
+        };
+        let Ok(wanted) = crate::copy_sources::decode(&sources_json.to_string()) else {
+            return -1;
+        };
+        let wanted: BTreeSet<String> =
+            wanted.into_iter().map(|source| source.uri.to_string()).collect();
+        let order = self.visible_order();
+        let selected: Vec<EntryId> = order
+            .iter()
+            .filter(|id| {
+                self.rust()
+                    .row_by_id
+                    .get(id)
+                    .and_then(|row| self.entry_at_row(i32::try_from(*row).ok()?))
+                    .and_then(|entry| child_uri(&parent, &entry.name).ok())
+                    .is_some_and(|uri| wanted.contains(uri.as_str()))
+            })
+            .copied()
+            .collect();
+        let before = self.rust().selection.ids().collect();
+        self.as_mut().rust_mut().selection.select_all(&selected);
+        self.publish_selection(before);
+        i32::try_from(selected.len()).unwrap_or(i32::MAX)
+    }
+    /// Republish how many entries the folder holds.
+    ///
+    /// The count changes on a listing, on a hidden toggle and on a filter, so every path
+    /// that rebuilds `visible` or `entries` ends here; QML compares it for the "of M"
+    /// part of REQ-SEL-024 and nothing else reads it.
+    pub(crate) fn refresh_total_count(mut self: Pin<&mut Self>) {
+        self.as_mut().publish_total_count();
+    }
+    fn publish_total_count(mut self: Pin<&mut Self>) {
+        let total = i32::try_from(self.rust().entries.len()).unwrap_or(i32::MAX);
+        self.as_mut().set_total_count(total);
+    }
     pub fn select_all(mut self: Pin<&mut Self>) {
         if self.rust().busy || self.rust().projecting {
             return;
@@ -1430,6 +1500,7 @@ impl qobject::FolderModel {
         // dataChanged subscribers may synchronously change selection again.
         let current_count = i32::try_from(self.rust().selection.len()).unwrap_or(i32::MAX);
         self.as_mut().set_selected_count(current_count);
+        self.as_mut().publish_total_count();
     }
     /// One captured URI/identity observation; never resolve metadata on the UI thread.
     pub fn row_source_snapshot(&self, row: i32) -> QString {
@@ -1695,6 +1766,7 @@ impl qobject::FolderModel {
                         model.as_mut().rust_mut().projecting = false;
                         if applied {
                             model.as_mut().rust_mut().entries = published_entries;
+                            model.as_mut().publish_total_count();
                             model.as_mut().set_mix_directories(mixed);
                             model.as_mut().set_error(QString::default());
                             model.as_mut().set_sort_field(field);
@@ -1787,6 +1859,11 @@ impl qobject::FolderModel {
     pub fn clear_filter(mut self: Pin<&mut Self>) {
         self.as_mut().rust_mut().filter.clear();
         self.as_mut().apply_filter();
+    }
+    /// Entries the folder holds, hidden ones included: the "of M" of REQ-SEL-024.
+    #[must_use]
+    pub fn total_rows(&self) -> i32 {
+        i32::try_from(self.rust().entries.len()).unwrap_or(i32::MAX)
     }
 
     /// Rebuild the visible projection with the current filter applied.
@@ -2386,6 +2463,7 @@ impl qobject::FolderModel {
         self.as_mut().rust_mut().selection.clear();
         self.as_mut().rust_mut().row_by_id.clear();
         self.as_mut().set_selected_count(0);
+        self.as_mut().set_total_count(0);
         self.as_mut().clear_rows();
         self.as_mut().set_busy(true);
         self.as_mut().set_location(QString::from(location_text(&uri)));
