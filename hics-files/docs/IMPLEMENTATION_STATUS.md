@@ -12,7 +12,10 @@ ru+narrow+reduced, включая конфликт, Escape, source replacement �
 761 Rust-тест, строгий Clippy и 9 Python-проверок прошли. Настроенная дисковая
 crossFS-граница btrfs проверена тестами и GUI file/directory/empty; это частичный
 перенос с сохранением источника, не полное выполнение OPS-041.
-Построчный редактор и миграция retained descendant selection ещё открыты.
+Последующий срез переносит retained descendant receipts с owner/epoch/token guards;
+контролируемая проба обнаруживает дефект старой логики при раскрытии ветки.
+[Протокол сохранения выбора](implementation/TREE_RENAME_SELECTION_2026_11_29.md).
+Построчный редактор остаётся открыт.
 [Протокол и границы проверки](implementation/TREE_RENAME_2026_11_29.md).
 
 ## Операции дерева и размещение больших меню, 29.11.2026

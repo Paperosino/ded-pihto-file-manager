@@ -14051,6 +14051,7 @@
     "[2026-11-29 shared owner] Pane-owned Rust SelectionContext retains frozen URI+identity across attached projections, filters and collapsed tree branches; local EntryId selection is derived. Commands remain visible-only, dialog payload immutable; retained HUD and clear route to active pane. See SHARED_SELECTION_2026_11_29.md for connected evidence and remaining scope."
    ],
    "verification_evidence": [
+    "2026-11-29 retained Tree directory rename: controlled old-production GUI red at expansion, then fixed owner/token migration of frozen descendant receipts. Exact scope and acceptance are in docs/implementation/TREE_RENAME_SELECTION_2026_11_29.md; full requirement remains partial.",
     "2026-11-29 columns-import-before.log Tree->Columns actual selection lost; columns-import-after.log full chain PASS. columns-far-before.log and columns-import-ru-far.log verify102-child listing with imported cursor inside real viewport. Logs /var/tmp/dpfm/. Full sort/filter/nested/mixed/late-input matrix not passed.",
     "filter-retention-final.log and filter-retention-live-ru.log actual A+B/filterB/RenameCancel/clear A+B/refresh after hidden fixture deletion PASS; live delegates checked, en normal and ru640/reduced. GUI does not directly inspect orphan retained IDs; helper/code covers reconciliation. Full nested/mixed/late-input matrix remains open.",
     "2026-11-29 root: selection-signed-off-en/ru.log and mixed-signed-off-ru.log PASS connected hidden/filter/all-mode receipts, mixed parents/collapse/current Tree delegates and cursor, immutable dialog and physical active-pane clear. Independent disk bytes/inodes and empty journal oracle. See SHARED_SELECTION_2026_11_29.md; actual Miller LRU, scroll history and complete matrix remain open."
@@ -14122,6 +14123,7 @@
     "FileView.beginRename and NewFolderEditor.renameMode: F2/toolbar/context menu, basename selection, IME guard and cancel"
    ],
    "verification_evidence": [
+    "2026-11-29 retained Tree directory rename: controlled old-production GUI red at expansion, then fixed owner/token migration of frozen descendant receipts. Exact scope and acceptance are in docs/implementation/TREE_RENAME_SELECTION_2026_11_29.md; full requirement remains partial.",
     "Standalone HICS_FM_SMOKE_RENAME PASS: basename cases, Escape/no-op, multi-selection guard, synthetic IME, too-long UTF-8, conflict contents preserved, real rename and reveal",
     "Final full combined normal and narrow/reduced-motion with all 12 GUI probes PASS; rename draft and success frames visually inspected"
    ],

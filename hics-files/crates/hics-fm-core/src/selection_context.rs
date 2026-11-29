@@ -326,12 +326,12 @@ impl<I: Clone + Eq> SelectionContext<I> {
             }
             if scope.anchor == captured.anchor && scope.anchor_admitted == captured.anchor_admitted
             {
-                if let Some(mapped) = scope.anchor.as_deref().and_then(&remap) {
+                if let Some(mapped) = scope.anchor.as_deref().and_then(remap) {
                     scope.anchor = Some(mapped);
                 }
             }
             if scope.lead == captured.lead && scope.lead_admitted == captured.lead_admitted {
-                if let Some(mapped) = scope.lead.as_deref().and_then(&remap) {
+                if let Some(mapped) = scope.lead.as_deref().and_then(remap) {
                     scope.lead = Some(mapped);
                 }
             }

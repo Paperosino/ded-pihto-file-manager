@@ -78,3 +78,7 @@ filter/native IME lifecycle не доказаны этим набором. Пр�
 самого объекта: такой скрытый выбор поддерева ещё требует отдельной миграции.
 Rename не является атомарным inode-conditional syscall; между проверкой identity и
 rename остаётся race. GUI выполнялся offscreen/software, не на реальном compositor.
+
+Последующий срез устранил описанное здесь ограничение exact-only retained selection:
+[TREE_RENAME_SELECTION_2026_11_29.md](TREE_RENAME_SELECTION_2026_11_29.md).
+Это не закрывает остальные ограничения rename UX.
