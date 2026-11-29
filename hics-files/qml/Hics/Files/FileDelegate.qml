@@ -4,6 +4,9 @@ import QtQuick.Controls
 import QtQuick.Layouts
 Rectangle {
     id: row
+    // REQ-A11Y-012: the selection plate is a background. Its fill and border are drawn
+    // pixels, never something AT should step onto on the way to the row's content.
+    Accessible.ignored: true
     required property var controller
     required property string name
     required property string entryUri
@@ -87,6 +90,9 @@ Rectangle {
                 spacing: Theme.small
                 Label {
                     id: nameLabel
+                    // REQ-A11Y-012: the name is the row's own `Accessible.name`; this label
+                    // is the same text drawn once more.
+                    Accessible.ignored: true
                     opacity: row.cutPending ? 0.55 : 1
                     objectName: "cutVisualName"
                     text: row.name
@@ -101,7 +107,9 @@ Rectangle {
                     }
                     readonly property real measured: nameMeasure.advanceWidth
                 }
-                Label { id: badge; objectName: "cutVisualBadge"; visible: row.cutPending; text: qsTr("Cut"); textFormat: Text.PlainText; color: Theme.mOnSurfaceVariant; font.pixelSize: Theme.fontSmall }
+                // REQ-A11Y-012: the Cut badge repeats what the row's description and its
+                // dimmed name already say.
+                Label { id: badge; objectName: "cutVisualBadge"; visible: row.cutPending; text: qsTr("Cut"); textFormat: Text.PlainText; color: Theme.mOnSurfaceVariant; font.pixelSize: Theme.fontSmall; Accessible.ignored: true }
             }
         }
         // REQ-VIEW-035: a numeric column is right-aligned. A directory has no size of its
@@ -109,6 +117,9 @@ Rectangle {
         // than a misleading zero.
         Label {
             objectName: "fileSize"
+            // REQ-A11Y-012: the size is repeated in the row description; the column itself
+            // is decoration for AT, which must not read the same number twice.
+            Accessible.ignored: true
             text: Format.dataSizeText(row.sizeBytes) || "—"
             horizontalAlignment: Text.AlignRight
             // The header fixes its cell width and lets the label fill it; the row must do
@@ -143,6 +154,8 @@ Rectangle {
         // properties dialog uses.
         Label {
             objectName: "fileModified"
+            // REQ-A11Y-012: the date is repeated in the row description.
+            Accessible.ignored: true
             text: {
                 const now = Format.clockSeconds
                 return row.modifiedAvailable ? Format.relativeTimeText(row.modifiedText, now) || "—" : "—"
@@ -164,6 +177,8 @@ Rectangle {
         // The same width as the header's Type cell, so the column reads as one.
         Label {
             objectName: "fileType"
+            // REQ-A11Y-012: the type is repeated in the row description.
+            Accessible.ignored: true
             // REQ-META-002: a symlink and a special file are named as what they are, not
             // folded into "File" — deleting a link does not delete its target.
             // REQ-META-119: a regular file shows its localized type description, more than
@@ -203,6 +218,8 @@ Rectangle {
         // the brief moment before the measurement settles.
         Label {
             id: captionLabel
+            // REQ-A11Y-012: the caption is the row's name drawn again under the icon.
+            Accessible.ignored: true
             opacity: row.cutPending ? 0.55 : 1
             objectName: "cutVisualName"
             // The elided text is computed against the *available* width, which the layout
@@ -248,6 +265,8 @@ Rectangle {
         }
         Label {
             objectName: "cutVisualBadge"
+            // REQ-A11Y-012: a kind badge under the icon, already in the row description.
+            Accessible.ignored: true
             text: row.cutPending ? qsTr("Cut") : row.isDirectory ? qsTr("Folder") : qsTr("File")
             color: Theme.mOnSurfaceVariant
             horizontalAlignment: Text.AlignHCenter

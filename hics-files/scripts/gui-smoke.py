@@ -275,11 +275,15 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
     )
     if a11y_probe:
         environment["HICS_FM_SMOKE_A11Y_HOME"] = str(home)
-        # Names and roles are translated, so the probe fixes the language the same way
-        # every translation probe does: the tree must carry the localized strings.
-        environment["LANGUAGE"] = "ru"
-        environment["LC_ALL"] = "ru_RU.UTF-8"
-        environment["LANG"] = "ru_RU.UTF-8"
+        # Names and roles are translated, so the probe runs under a catalog and the tree
+        # must carry that catalog's strings. It used to pin the language here regardless of
+        # HICS_FM_UI_LANGUAGE, so "run it in en" quietly measured the Russian tree; the
+        # language comes from the caller and defaults to `ru`.
+        a11y_language = os.environ.get("HICS_FM_UI_LANGUAGE", "").strip() or "ru"
+        a11y_locale = {"ru": "ru_RU.UTF-8", "en": "en_US.UTF-8"}.get(a11y_language, "ru_RU.UTF-8")
+        environment["LANGUAGE"] = a11y_language
+        environment["LC_ALL"] = a11y_locale
+        environment["LANG"] = a11y_locale
     if mime_probe:
         environment["HICS_FM_TEST_MIME_NAME"] = "hdr"
         environment["HICS_FM_TEST_MIME_EXPECT"] = "image/png"

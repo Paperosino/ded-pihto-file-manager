@@ -5626,6 +5626,7 @@ void SmokeProbe::checkAccessibility() {
         case 12: fail(701, "a row other than the cursor is announced as focused"); return;
         case 15: fail(729, "a child of the view is not a row"); return;
         case 16: fail(730, "fewer than three rows are published"); return;
+        case 17: fail(731, qPrintable(QStringLiteral("decorative element announced to assistive technology: %1").arg(m_a11yDecorationLeak))); return;
         default: fail(704, "unexpected accessibility tree state"); return;
         }
         // The cursor row is `focused` only while the file view owns the keyboard, so the
@@ -5663,37 +5664,52 @@ void SmokeProbe::checkAccessibility() {
         return;
     }
     case 2: {
-        // The icon grid is proven in two halves, driven by the view's own `modeReady`
-        // signal rather than by polling: switch, read the published role, switch back.
-        if (!m_a11yGridSignalsConnected) {
-            m_a11yGridSignalsConnected = true;
-            connect(view, SIGNAL(modeReady()), this, SLOT(check()), Qt::QueuedConnection);
-        }
-        if (m_a11yRetries++ > 400) { fail(707, "the icon grid never became the active view"); return; }
-        if (!view->property("iconsActive").toBool()) {
-            // Switching back or forward; `modeReady` drives the next step.
+        // Two view modes are proven here, each by a switch on the event loop, so the pass
+        // never waits on a signal the other mode builds: the icon grid (a List, never a
+        // Table) and then the tree (a List too).
+        const auto mode = view->property("mode").toString();
+        if (!m_a11yGridChecked) {
+            if (mode == QLatin1String("list")) {
+                if (m_a11yRetries++ > 400) { fail(707, "the icon grid never became the active view"); return; }
+                QTimer::singleShot(20, this, &SmokeProbe::check);
+                QVariant iconsOn(true);
+                QMetaObject::invokeMethod(view, "setIcons", Q_ARG(QVariant, iconsOn));
+                return;
+            }
+            if (mode != QLatin1String("icons")) return;
+            const int state = accessibilityTreeState();
+            if (state == 13) { fail(708, "the icon grid is announced as a Table"); return; }
+            if (state != 14) return;
+            m_a11yGridChecked = true;
+            m_a11yRetries = 0;
+            QTimer::singleShot(20, this, &SmokeProbe::check);
+            QVariant treeMode(QStringLiteral("tree"));
+            QMetaObject::invokeMethod(view, "setMode", Q_ARG(QVariant, treeMode));
             return;
         }
-        const int state = accessibilityTreeState();
-        if (state == 13) { fail(708, "the icon grid is announced as a Table"); return; }
-        if (state != 14) {
-            // The grid publishes its host on `modeReady`; until then nothing is published.
+        if (!m_a11yTreeChecked) {
+            if (mode != QLatin1String("tree")) {
+                if (m_a11yRetries++ > 400) { fail(732, "the tree mode never became the active view"); return; }
+                return;
+            }
+            // A List publishes no rows through a bare `Item` (see the grid above): the
+            // role and the folder name are the proof.
+            const auto published = accessibilityTreeState();
+            if (published == 0) return;
+            if (published != 14) { fail(733, "the tree container is not published as a named List"); return; }
+            m_a11yTreeRole = view->property("accessibilityContainerRole").toString();
+            std::fprintf(stderr, "a11y: tree container=List folder=%s\n",
+                qPrintable(view->property("accessibilityFolderName").toString()));
+            m_a11yTreeChecked = true;
+            m_a11yRetries = 0;
+            QTimer::singleShot(20, this, &SmokeProbe::check);
+            QVariant listMode(QStringLiteral("list"));
+            QMetaObject::invokeMethod(view, "setMode", Q_ARG(QVariant, listMode));
             return;
         }
-        // Back to Details through the same `setMode` the view menu uses.
-        m_a11yRetries = 0;
-        QVariant listMode(QStringLiteral("list"));
-        QMetaObject::invokeMethod(view, "setMode", Q_ARG(QVariant, listMode));
-        m_a11yStage = 3;
-        return;
-    }
-    case 3: {
-        // The modal (REQ-A11Y-016): a dialog published with the Dialog role, named for the
-        // entry it shows, that moves the keyboard inside and gives it back. It is opened
-        // through its own `showFor`, exactly as the view does it.
-        if (view->property("iconsActive").toBool()) {
-            if (m_a11yRetries++ < 100) { QTimer::singleShot(20, this, &SmokeProbe::check); return; }
-            fail(710, "the Details view did not come back");
+        // Back to Details: the modal below is opened from the Details view.
+        if (mode != QLatin1String("list")) {
+            if (m_a11yRetries++ > 400) { fail(710, "the Details view did not come back"); return; }
             return;
         }
         auto* quickView = root->findChild<QObject*>("quickView");
@@ -5746,6 +5762,21 @@ void SmokeProbe::checkAccessibility() {
                 return;
             }
             if (!m_a11yModalFocused) { fail(714, "the modal did not move the keyboard focus inside"); return; }
+            // REQ-A11Y-016: the focused element must be inside the open dialog, not merely
+            // "somewhere": the dialog reports a focus it owns, and this reads the window's
+            // actual focus item and checks that the dialog contains it.
+            {
+                auto* window = qobject_cast<QQuickWindow*>(root);
+                QQuickItem* focused = window ? window->activeFocusItem() : nullptr;
+                bool inside = false;
+                for (QQuickItem* parent = focused; parent; parent = parent->parentItem())
+                    if (parent->inherits("QQuickPopupItem") || parent == quickViewItem(quickView)) { inside = true; break; }
+                if (!focused || !inside) {
+                    std::fprintf(stderr, "a11y probe: the keyboard focus is not inside the dialog\n");
+                    QCoreApplication::exit(734);
+                    return;
+                }
+            }
             const QString published = modalDialogTreeState();
             if (published.isEmpty()) { fail(715, "the modal is not published as a named dialog"); return; }
             if (!hasSpokenContaining(published)) { fail(716, "the opened modal was not announced"); return; }
@@ -5916,7 +5947,8 @@ void SmokeProbe::startA11yCopyProgress() {
 
 void SmokeProbe::finishA11y() {
     std::fprintf(stderr,
-        "a11y probe: PASS view Table + bare-name rows, focusable container, grid List, "
+        "a11y probe: PASS view Table + bare-name rows, no decoration, focusable container, "
+        "grid and tree List, "
         "modal name/focus/return, progress start=%d intermediate=%d finish=%d, Assertive error, "
         "real paste start/end\n",
         m_a11yProgress.starts, m_a11yProgress.intermediates, m_a11yProgress.finishes);
@@ -5941,7 +5973,15 @@ int SmokeProbe::accessibilityTreeState() {
     const bool grid = view->property("iconsActive").toBool();
     // The host exists only once the loader has built that view; until then nothing is
     // published and the probe waits instead of reporting a missing tree.
-    auto* host = root->findChild<QQuickItem*>(grid ? "gridAccessibilityHost" : "listAccessibilityHost");
+    // Every mode publishes the container that belongs to it (REQ-A11Y-011): Details its
+    // own Table host, the icon grid its own List host, the tree the host created beside
+    // the view, and Columns and Gallery the view they load themselves.
+    const auto mode = view->property("mode").toString();
+    const bool detailsMode = mode == QLatin1String("list");
+    const bool treeMode = mode == QLatin1String("tree");
+    auto* host = root->findChild<QQuickItem*>(grid ? "gridAccessibilityHost"
+        : detailsMode ? "listAccessibilityHost"
+        : treeMode ? "viewAccessibilityHost" : "folderView");
     if (!host) return 0;
     if (!host->isVisible() && !grid) return 0;
     QAccessibleInterface* iface = QAccessible::queryAccessibleInterface(host);
@@ -5954,11 +5994,16 @@ int SmokeProbe::accessibilityTreeState() {
     const QString description = iface->text(QAccessible::Description);
     const bool namedSort = description.contains(QLatin1String("sort")) || description.contains(QString::fromUtf8("сортир"));
     if (description.isEmpty() || !namedSort) return 4;
-    if (iface->role() != (grid ? QAccessible::List : QAccessible::Table)) return grid ? 13 : 5;
+    // Only Details is a Table; the grid, the tree, Columns and Gallery are Lists
+    // (REQ-A11Y-011: a grid of icons or a tree is never announced as a table).
+    const bool table = detailsMode;
+    if (iface->role() != (table ? QAccessible::Table : QAccessible::List)) return table ? 5 : 13;
     // REQ-A11Y-011: a grid is a List and never a Table. Qt hands a bare `Item` no default
     // list interface, so a List publishes no rows; the grid is therefore proven by its
-    // role and by its name, while Details proves the rows.
-    if (grid) return 14;
+    // role and by its name, while Details proves the rows. The same holds for the tree:
+    // its container is a plain `Item` naming an unmapped `ListView` (see `treeContainer`
+    // in FileView.qml), so its role and name are the proof, not its children.
+    if (grid || treeMode) return 14;
     // The view may also publish the viewport scroll bar as a child, so the row count is
     // compared below, row by row, not the total child count here.
     if (iface->childCount() < count) return 6;
@@ -6026,6 +6071,24 @@ int SmokeProbe::accessibilityTreeState() {
             if (cursorName != bare(rowName)) return 12;
         }
         if (index == cursor && !focused) focusedHit = false;
+    }
+    // REQ-A11Y-012: a type icon, the Cut badge, the size / date / type texts and the
+    // delegate background are decoration: they say nothing the row does not already say.
+    // Every such element is `Accessible.ignored`, so a row publishes no child of its own;
+    // one that appears is an element shown to AT while not ignored. A child that only
+    // repeats the row's own name (the name label before it was ignored) is reported too,
+    // so the marker cannot silently fall away and AT read the name twice.
+    m_a11yDecorationLeak.clear();
+    for (int index = 0; index < iface->childCount(); ++index) {
+        QAccessibleInterface* row = iface->child(index);
+        if (!row || row->role() != QAccessible::ListItem) continue;
+        for (int part = 0; part < row->childCount(); ++part) {
+            QAccessibleInterface* element = row->child(part);
+            if (!element || !element->isValid()) continue;
+            m_a11yDecorationLeak = QStringLiteral("%1/%2")
+                .arg(row->text(QAccessible::Name), element->text(QAccessible::Description));
+            return 17;
+        }
     }
     if (checkedRows < qMin(count, 3)) return 16;
     // The cursor row is always on screen, so it is published; if some other row claims the
