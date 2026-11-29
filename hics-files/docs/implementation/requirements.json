@@ -72,18 +72,26 @@
    "source": "docs/spec/21-accessibility-i18n.md",
    "line": 169,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[a11y] The view container is `AccessibilityHost` (a plain `Item` with `Accessible.role`, `Accessible.name`, `Accessible.description`, `Accessible.focusable`): Details is `listAccessibilityHost` (Table), the icon grid `gridAccessibilityHost` (List), the tree `viewAccessibilityHost` (List, created beside the bare `ListView` in tree mode). Every row is a `FileDelegate` with `Accessible.role: ListItem` and a non-empty Name; every published child after the 012 fix is `Accessible.ignored`, so each element AT receives carries a Name and a Role."
+   ],
+   "verification_evidence": [
+    "[a11y] HICS_FM_SMOKE_A11Y (both catalogs): the container interface returned by `QAccessible::queryAccessibleInterface` has a non-empty Name containing the folder name and a Description naming the count and the sort field; every published child of the Table is a `ListItem` with a non-empty Name; any child that is neither a row nor a scroll bar fails with exit 729. Frames: a11y-ru.png / a11y-en.png in /var/tmp/dpfm/ (tree and the focused cursor row; the modal frame is qv-ru.png)."
+   ]
   },
   {
    "id": "REQ-A11Y-009",
    "source": "docs/spec/21-accessibility-i18n.md",
    "line": 170,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[a11y] `FileDelegate` publishes `Accessible.name: name` (the model name, no prefix) and `Accessible.description: accessibilityItemDescription`, which is `[kind, size, \"modified <date>\", \"cut\"]` joined by ', '; the size and date labels are `Accessible.ignored`, so the decorated texts are not published separately (commit a1fade6)."
+   ],
+   "verification_evidence": [
+    "[a11y] HICS_FM_SMOKE_A11Y reads each published row name and description and requires the name to equal a model row name (only the FSI/PDI isolates are stripped) and the description to contain no MIME string (`application/`, `image/`, `text/`, `inode/`) and no raw byte count (exit 696-698). Observed ru: `folder` -> \"Папка, modified Только что\", `file2.txt` -> \"Текстовый документ, 11 B, modified 15.11.2023\"; observed en: \"Plain text document, 11 B, modified 11/15/23\"; the same probe output in both catalogs is in the a11y-{ru,en}.log in /var/tmp/dpfm/."
+   ]
   },
   {
    "id": "REQ-A11Y-010",
@@ -99,18 +107,26 @@
    "source": "docs/spec/21-accessibility-i18n.md",
    "line": 172,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[a11y] `AccessibilityHost.role` is driven by `FileView.accessibilityContainerRole`: \"table\" only for mode `list` (Details), \"list\" for icons, tree, columns and gallery. The tree and the grid are bare views, so the role is published by their `AccessibilityHost`; `Accessible.role` on a `ListView` would replace its rows (commits a1fade6, 7cca755)."
+   ],
+   "verification_evidence": [
+    "[a11y] HICS_FM_SMOKE_A11Y switches the real view with `setIcons`/`setMode` and reads the published container each time: Details must be `QAccessible::Table` (exit 694 otherwise), the icon grid must be `QAccessible::List` and a Table fails with exit 708, and the tree must be `QAccessible::List`, logged as \"a11y: tree container=List folder=home\" (exit 733/708 otherwise). Both catalogs pass; TREEREAL, VIEWS, GALLERY and COLUMNS still pass after the tree container was added."
+   ]
   },
   {
    "id": "REQ-A11Y-012",
    "source": "docs/spec/21-accessibility-i18n.md",
    "line": 173,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[a11y] Decoration is `Accessible.ignored`: `MaterialIcon` (type icon and every symbol icon), the row plate, the name label, the Cut badge, the size, date and type labels, the icon-caption and its badge (`FileDelegate.qml`), the header plate and column divider (`ListHeader.qml`), the header hover underline (`HeaderCell.qml`), the type-ahead input (`FileView.qml`)."
+   ],
+   "verification_evidence": [
+    "[a11y] HICS_FM_SMOKE_A11Y walks every published row's accessible children and fails with exit 731 when any is present (\"decorative element announced to assistive technology\"); after the fix a row publishes no child. Checked to discriminate: removing the type-label or the name-label marker produces exit 731 and that message. Both catalogs pass. Before the fix each row published two children (the name and the type text); the probe output of that run is in this wave's log."
+   ]
   },
   {
    "id": "REQ-A11Y-013",
@@ -144,9 +160,14 @@
    "source": "docs/spec/21-accessibility-i18n.md",
    "line": 191,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[a11y] Every modal (`QuickView`, `PropertiesDialog`, `RiskDialog`, `PermanentDeleteDialog`, `TrashPanel`, `MoveDialog`, `RecoveryDialog`, `CopyDialog`, `CopyReportDialog`) moves the focus on `onOpened` (its first button, Close, or the path field) and returns it through `returnFocusItem` on `onClosed`; the window announces each opening by the dialog's own name (`accessibleName`)."
+   ],
+   "verification_evidence": [
+    "[a11y] HICS_FM_SMOKE_A11Y opens the QuickView through its own `showFor`; the probe reads the window's actual focus item and requires the open dialog to contain it (exit 734 when it does not, proven by forcing the containment false), requires the modal to be published as a named `Dialog` (exit 715), requires it to be announced (exit 716), and after `close()` requires the focus to be back on the file view (exit 717). Both catalogs pass. Boundary: the other eight modals move and restore the focus with the same onOpened/returnFocusItem code, but the dialog used by the probe is QuickView; the others are not driven open and closed by it.",
+    "[a11y] Frames: /var/tmp/dpfm/qv-ru.png was captured with the QuickView probe (HICS_FM_SMOKE_QUICKVIEW, ru) and viewed; the MainWindow title is the one programmatic naming that QML cannot express (an attached property cannot be set on the window), so the visible header in the frame is the programmatic title of the dialog."
+   ]
   },
   {
    "id": "REQ-A11Y-017",
