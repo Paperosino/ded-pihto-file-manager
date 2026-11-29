@@ -552,6 +552,8 @@ struct RenameTarget {
 struct PendingCreated {
     parent: Uri,
     target: Uri,
+    // Raw-name locator only: URI and frozen identity still authorize publication.
+    name: EntryName,
     identity: hics_fm_vfs::LocalIdentity,
     owner: TreeSelectionOwner,
     revision: u64,
@@ -562,8 +564,10 @@ fn publication_identity_matches(
     expected: hics_fm_vfs::LocalIdentity,
     actual: Option<hics_fm_vfs::LocalIdentity>,
 ) -> bool {
-    // Missing birth/mount observations cannot rule out inode reuse or a remount.
-    expected.birth.is_some() && expected.mount_id.is_some() && actual == Some(expected)
+    // Preserve the provider's frozen observation, including optional fields. Known
+    // fields may not disappear/change; absent birth/mount inherits the provider's
+    // weaker identity guarantee and cannot prove absence of inode reuse/remount.
+    actual == Some(expected)
 }
 fn publication_entry_matches(
     target: &Uri,
@@ -1120,6 +1124,7 @@ impl qobject::FolderModel {
                             model.as_mut().rust_mut().pending_created = Some(PendingCreated {
                                 parent: parent.clone(),
                                 target: receipt.target.clone(),
+                                name: name.clone(),
                                 identity,
                                 owner: publication_owner,
                                 revision: publication_revision,
@@ -1141,6 +1146,7 @@ impl qobject::FolderModel {
                         identity.filter(|_| !renaming).map(|identity| PendingCreated {
                             parent: parent.clone(),
                             target: receipt.target.clone(),
+                            name: name.clone(),
                             identity,
                             owner: publication_owner,
                             revision: publication_revision,
@@ -1185,12 +1191,13 @@ impl qobject::FolderModel {
             .iter()
             .position(|&index| {
                 let entry = &self.rust().entries[index];
-                publication_entry_matches(
-                    &pending.target,
-                    child_uri(&pending.parent, &entry.name).ok().as_ref(),
-                    pending.identity,
-                    entry.local_identity,
-                )
+                entry.name.as_bytes() == pending.name.as_bytes()
+                    && publication_entry_matches(
+                        &pending.target,
+                        child_uri(&pending.parent, &entry.name).ok().as_ref(),
+                        pending.identity,
+                        entry.local_identity,
+                    )
             })
             .and_then(|row| i32::try_from(row).ok());
         if let Some(row) = row {
@@ -4941,7 +4948,7 @@ mod publication_receipt_tests {
         }
     }
     #[test]
-    fn publication_requires_exact_uri_and_unambiguous_frozen_identity() {
+    fn publication_requires_exact_uri_and_full_frozen_identity() {
         let uri = Uri::parse("file:///a/new%FF").unwrap();
         let other = Uri::parse("file:///a/other%FF").unwrap();
         let expected = identity(7);
@@ -4957,11 +4964,11 @@ mod publication_receipt_tests {
             hics_fm_vfs::LocalIdentity { mount_id: Some(9), ..expected },
         ] {
             assert!(!publication_entry_matches(&uri, Some(&uri), expected, Some(actual)));
-            assert!(
-                !publication_entry_matches(&uri, Some(&uri), actual, Some(actual))
-                    || (actual.birth.is_some() && actual.mount_id.is_some())
-            );
+            assert!(publication_entry_matches(&uri, Some(&uri), actual, Some(actual)));
         }
+        let optional = hics_fm_vfs::LocalIdentity { birth: None, mount_id: None, ..expected };
+        assert!(publication_entry_matches(&uri, Some(&uri), optional, Some(optional)));
+        assert!(!publication_entry_matches(&uri, Some(&uri), optional, Some(expected)));
     }
     #[test]
     fn rename_migration_is_not_create_authority_and_newer_intent_wins() {
