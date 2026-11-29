@@ -389,6 +389,8 @@ FocusScope {
     // Keep the model and its raw-URI/expected-identity snapshot until activation.
     property var pendingOpenModel: null
     property string pendingOpenSource: ""
+    // Temporary runtime diagnosis, readable by the native acceptance fixture.
+    property string pendingOpenDiagnostic: "idle"
     readonly property int doubleClickInterval: {
         const hints = typeof hicsStyleHints !== "undefined" ? hicsStyleHints : null
         return hints && hints.mouseDoubleClickInterval > 0 ? hints.mouseDoubleClickInterval : 400
@@ -399,7 +401,9 @@ FocusScope {
         cancelPendingOpen()
         return singleClickOpen
     }
-    function cancelPendingOpen() {
+    function cancelPendingOpen(reason) {
+        if (pendingOpenRow >= 0)
+            pendingOpenDiagnostic = "cancel:" + (reason || new Error().stack)
         pendingOpenRow = -1
         pendingOpenModel = null
         pendingOpenSource = ""
@@ -409,12 +413,17 @@ FocusScope {
     function clickOpen(row) {
         cancelPendingOpen()
         const model = activeDirectoryModel
-        if (!singleClickOpen || row < 0 || model.busy || model.refreshing || model.sorting) return
+        if (!singleClickOpen || row < 0 || model.busy || model.refreshing || model.sorting) {
+            pendingOpenDiagnostic = "reject:setting=" + singleClickOpen + ",row=" + row
+                + ",busy=" + model.busy + ",refreshing=" + model.refreshing + ",sorting=" + model.sorting
+            return
+        }
         const source = model.rowSourceSnapshot(row)
-        if (!source.length) return
+        if (!source.length) { pendingOpenDiagnostic = "reject:empty-source"; return }
         pendingOpenModel = model
         pendingOpenSource = source
         pendingOpenRow = row
+        pendingOpenDiagnostic = "armed:row=" + row
         openTimer.interval = doubleClickInterval
         openTimer.restart()
     }
@@ -425,15 +434,19 @@ FocusScope {
         onTriggered: {
             const model = root.pendingOpenModel
             const source = root.pendingOpenSource
-            root.cancelPendingOpen()
-            if (!root.singleClickOpen || !model || model !== root.activeDirectoryModel || !source.length) return
+            root.cancelPendingOpen("timeout")
+            if (!root.singleClickOpen || !model || model !== root.activeDirectoryModel || !source.length) {
+                root.pendingOpenDiagnostic = "timeout:invalid-context"
+                return
+            }
             const row = model.rowForSourceSnapshot(source)
+            root.pendingOpenDiagnostic = "timeout:resolved-row=" + row
             if (row >= 0) root.activate(row)
         }
     }
     // The gestures that cancel a waiting activation: pointer movement, a new press, a
     // wheel scroll and leaving the row. Keys are cancelled in `Keys.onPressed`.
-    HoverHandler { onPointChanged: if (root.pendingOpenRow >= 0) root.cancelPendingOpen() }
+    HoverHandler { onPointChanged: if (root.pendingOpenRow >= 0) root.cancelPendingOpen("hover-point:x=" + point.position.x + ",y=" + point.position.y + ",buttons=" + point.pressedButtons) }
     WheelHandler { onWheel: root.cancelPendingOpen() }
     property int currentIndex: -1
     /// The row the keyboard cursor is on. REQ-SEL-022: a cursor exists whenever there are
