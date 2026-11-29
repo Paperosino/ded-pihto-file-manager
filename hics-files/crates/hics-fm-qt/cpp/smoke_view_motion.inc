@@ -158,7 +158,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_MENU_INTERRUPT") == 1) {
 // renderer oracle; these checks inspect actual render objects and routed input.
 if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_MOTION") == 1) {
     static int stage = 0, bursts = 0;
-    static bool dispatching = false, connected = false, witnessed = false;
+    static bool dispatching = false, connected = false, witnessed = false, capturedFrames = false;
     static quint64 frames = 0, barrier = 0;
     static QPointer<QObject> frozen;
     static QString selectedSources;
@@ -173,6 +173,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_MOTION") == 1) {
         QCoreApplication::exit(922);
     };
     if (deadline.elapsed() > 20000) { fail("deadline waiting for actual view/render state"); return; }
+    if (stage == -1) return; // One owned asynchronous diagnostic grab.
     if (!connected) {
         connected = true;
         connect(window, &QQuickWindow::frameSwapped, this, [] { ++frames; }, Qt::QueuedConnection);
@@ -196,6 +197,20 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_MOTION") == 1) {
         || !view->property("outgoingViewOpacity").isValid() || !loader->property("item").isValid()
         || !animation->property("running").isValid()) { fail("missing production M06 API graph"); return; }
     const bool reduced = m_engine.rootContext()->contextProperty("hicsReducedMotion").toBool();
+    const bool captureFrames = qEnvironmentVariableIntValue("HICS_FM_SMOKE_CAPTURE_VIEW_FRAMES") == 1;
+    auto capture = [&](QQuickItem* target, const QString& suffix, int next) {
+        if (!target) { fail("diagnostic capture target missing"); return; }
+        stage = -1;
+        m_copyJobGrab = target->grabToImage();
+        if (!m_copyJobGrab) { fail("diagnostic capture could not start"); return; }
+        connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this, suffix, next] {
+            const bool saved = m_copyJobGrab->saveToFile(qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT") + suffix);
+            m_copyJobGrab.clear();
+            if (!saved) { QCoreApplication::exit(924); return; }
+            stage = next;
+            check();
+        });
+    };
     auto key = [&](int code, Qt::KeyboardModifiers modifiers = Qt::NoModifier) {
         QKeyEvent press(QEvent::KeyPress, code, modifiers), release(QEvent::KeyRelease, code, modifiers);
         QCoreApplication::sendEvent(window, &press); QCoreApplication::sendEvent(window, &release);
@@ -259,6 +274,9 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_MOTION") == 1) {
         if (frames <= barrier || !view->hasActiveFocus()) { window->update(); return; }
         if (!reduced && (!live || !live->property("textureReady").toBool())) { window->update(); return; }
         if (!inputNow()) return;
+        if (captureFrames && !reduced) {
+            stage = 10; barrier = frames; window->update(); return;
+        }
         stage = 2;
         if (!modeKey(true)) { fail("physical Ctrl+1 did not change semantic mode immediately"); return; }
         return;
@@ -278,6 +296,17 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_MOTION") == 1) {
         if (!outgoing || !live || outgoingIndex < 0) { fail("normal mode swapped without outgoing capture"); return; }
         const double alpha = outgoing->opacity();
         if (alpha <= 0 || alpha >= 1) return;
+        if (captureFrames && !capturedFrames) {
+            // Controlled renderer inspection only. The default acceptance path
+            // never pauses; its timing and input checks remain natural motion.
+            if (!animation->property("paused").isValid()
+                || !QMetaObject::invokeMethod(animation, "pause") || !animation->property("paused").toBool()) {
+                fail("actual standalone animation pause contract missing"); return;
+            }
+            std::fprintf(stderr, "view-motion CONTROLLED capture paused outgoingAlpha=%.5f; no natural timing claim\n", alpha);
+            stage = 20;
+            capture(outgoing, QStringLiteral(".outgoing.png"), 21); return;
+        }
         witnessed = true;
         frozen = outgoing;
         if (!inputNow()) return;
@@ -296,6 +325,30 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_MOTION") == 1) {
             }
         }
         barrier = frames; window->update(); return;
+    }
+    if (stage == 10) {
+        if (frames <= barrier) { window->update(); return; }
+        capture(live, QStringLiteral(".old.png"), 11); return;
+    }
+    if (stage == 11) {
+        stage = 2;
+        if (!modeKey(true)) { fail("physical Ctrl+1 did not change semantic mode immediately"); return; }
+        return;
+    }
+    if (stage == 21) {
+        capture(live, QStringLiteral(".incoming.png"), 22); return;
+    }
+    if (stage == 22) {
+        capture(window->contentItem(), QStringLiteral(".blend.png"), 23); return;
+    }
+    if (stage == 23) {
+        if (!QMetaObject::invokeMethod(animation, "resume") || animation->property("paused").toBool()) {
+            fail("actual standalone animation did not resume"); return;
+        }
+        capturedFrames = true;
+        stage = 2;
+        // Continue the same observed blend's input/burst/settle assertions.
+        QTimer::singleShot(0, this, &SmokeProbe::check); return;
     }
     if (stage == 3) {
         if (frames <= barrier) { window->update(); return; }
