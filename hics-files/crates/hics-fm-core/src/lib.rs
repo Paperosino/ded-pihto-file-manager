@@ -37,8 +37,9 @@ pub use keymap::{
 };
 pub use md5::{md5, md5_hex, thumbnail_name};
 pub use meta::{
-    EntryCount, EntryType, MalformedName, Owner, SizeTally, block_size_text, device_number,
-    has_other_links, link_badge, malformed_name, octal_mode, optional_time, symbolic_mode,
+    EntryCount, EntryType, MalformedName, Owner, SizeTally, acl_grants_beyond_mode, acl_marker,
+    acl_masked, block_size_text, device_number, has_other_links, link_badge, malformed_name,
+    octal_mode, optional_time, symbolic_mode, symbolic_mode_with_acl,
 };
 pub use mime::{
     MimeCache, ObjectKind, SNIFF_LIMIT, matches_glob as matches_mime_glob, mime_by_name,

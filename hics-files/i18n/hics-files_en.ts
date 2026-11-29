@@ -1373,6 +1373,14 @@
             <translation>Permissions</translation>
         </message>
         <message>
+            <source>Links</source>
+            <translation>Links</translation>
+        </message>
+        <message>
+            <source>Access control list</source>
+            <translation>Access control list</translation>
+        </message>
+        <message>
             <source>Owner</source>
             <translation>Owner</translation>
         </message>

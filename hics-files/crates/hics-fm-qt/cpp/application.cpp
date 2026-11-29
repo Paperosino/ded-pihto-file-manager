@@ -5345,7 +5345,42 @@ void SmokeProbe::check() {
                 std::fprintf(stderr, "properties probe: created is a dash instead of absent\n");
                 QCoreApplication::exit(47); return;
             }
-
+            // REQ-META-013: the link count of a file with a single name is one, not absent.
+            // The row exists for every kind, so an empty value would mean the field is not
+            // wired rather than "this file has no links".
+            const auto links = metadata->property("links").toString();
+            std::fprintf(stderr, "properties: links=%s\n", qPrintable(links));
+            if (links != QStringLiteral("1")) {
+                std::fprintf(stderr, "properties probe: a single-name file reports links=%s\n",
+                    qPrintable(links));
+                QCoreApplication::exit(68); return;
+            }
+            // REQ-META-118: the fixture file has no ACL, so the permissions line must carry
+            // no `+` and the ACL row must stay empty. The positive case is exercised by
+            // `HICS_FM_SMOKE_ACL` below, which puts a real ACL on the same file.
+            const auto acl = metadata->property("acl").toString();
+            std::fprintf(stderr, "properties: acl=%s\n", qPrintable(acl));
+            const bool aclProbe = qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACL") == 1;
+            if (aclProbe) {
+                // `setfacl -m u:nobody:r` on the row the dialog describes.
+                // The octal follows in parentheses, so the marker is not the last character
+                // of the property; it must end the symbolic part instead.
+                if (!perms.contains(QStringLiteral("+ ("))) {
+                    std::fprintf(stderr, "properties probe: an extended ACL shows no + (%s)\n",
+                        qPrintable(perms));
+                    QCoreApplication::exit(69); return;
+                }
+                if (!acl.contains(QStringLiteral("user::")) || !acl.contains(QStringLiteral("mask::"))
+                    || !acl.contains(QStringLiteral("other::"))) {
+                    std::fprintf(stderr, "properties probe: the ACL is not listed (%s)\n",
+                        qPrintable(acl));
+                    QCoreApplication::exit(67); return;
+                }
+            } else if (perms.contains(QStringLiteral("+ (")) || !acl.isEmpty()) {
+                std::fprintf(stderr, "properties probe: a mode-only file reports an ACL (%s / %s)\n",
+                    qPrintable(perms), qPrintable(acl));
+                QCoreApplication::exit(79); return;
+            }
         }
         if (m_propertiesStage == 2) {
             m_propertiesStage = 3;

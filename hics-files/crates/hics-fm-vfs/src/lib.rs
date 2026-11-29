@@ -23,7 +23,7 @@ pub use symlink_copy::{SymlinkCopyOptions, SymlinkCopyReceipt};
 mod directory_metadata;
 pub use directory_metadata::{DirectoryMetadataOptions, DirectoryMetadataReceipt};
 mod metadata;
-pub use metadata::{Follow, StatSync, StatxLike, Timestamp};
+pub use metadata::{AclEntry, AclSnapshot, Follow, StatSync, StatxLike, Timestamp};
 
 /// A filesystem observation, not a reservation or a quota guarantee.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

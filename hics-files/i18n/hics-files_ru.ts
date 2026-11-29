@@ -1373,6 +1373,14 @@
             <translation>Права доступа</translation>
         </message>
         <message>
+            <source>Links</source>
+            <translation>Ссылок</translation>
+        </message>
+        <message>
+            <source>Access control list</source>
+            <translation>Список управления доступом (ACL)</translation>
+        </message>
+        <message>
             <source>Owner</source>
             <translation>Владелец</translation>
         </message>

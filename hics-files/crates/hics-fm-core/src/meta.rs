@@ -500,6 +500,58 @@ pub fn device_number(kind: crate::EntryType, (major, minor): (u32, u32)) -> Opti
     }
 }
 
+/// The symbolic mode followed by the ACL marker when the file carries one (REQ-META-118).
+///
+/// `ls -l` appends `+` when an extended access ACL is present. The information is not
+/// cosmetic: `rw-r--r--` and `rw-r--r--+` grant different access to someone, and a person
+/// comparing permissions from a screenshot would otherwise conclude the file is open.
+#[must_use]
+pub fn symbolic_mode_with_acl(mode: u32, extended_acl: bool) -> String {
+    let mut text = symbolic_mode(mode);
+    if extended_acl {
+        text.push('+');
+    }
+    text
+}
+
+/// Whether a decoded POSIX access ACL grants anything the mode bits alone do not.
+///
+/// `ls -l` appends `+` when it sees an extended access ACL. The three base entries
+/// (`ACL_USER_OBJ` 0x01, `ACL_GROUP_OBJ` 0x04, `ACL_OTHER` 0x20) repeat the owner, group
+/// and other permissions, so those alone grant exactly what the mode grants and are *not*
+/// marked. Any other entry — a named user, a named group, a mask, or default entries —
+/// can grant access the mode bits do not, which is precisely the difference the marker
+/// warns about (REQ-META-118).
+///
+/// The mask alone still counts: an ACL that a decoder reads with a mask has been through
+/// the extended layout, and the group class is then no longer simply `mode & 07`.
+#[must_use]
+pub fn acl_grants_beyond_mode(tags: &[u16]) -> bool {
+    tags.iter().any(|tag| !matches!(tag, 0x01 | 0x04 | 0x20))
+}
+
+/// The group-class permissions a named user or group entry is masked by.
+///
+/// The kernel intersects every named entry's permission with the ACL mask before applying
+/// it, so a named entry that the mask strips to nothing grants nothing. A decoder needs
+/// this rule to tell a denial from a grant.
+#[must_use]
+pub fn acl_masked(permissions: u16, mask: Option<u16>) -> u16 {
+    match mask {
+        Some(mask) => permissions & mask,
+        None => permissions,
+    }
+}
+
+/// The `+` marker for a listing row, given what the backend found (REQ-META-118).
+///
+/// A lookup that was not attempted is not a denial: `None` means "we did not look", and
+/// the row then shows the plain mode rather than claiming there is no ACL.
+#[must_use]
+pub fn acl_marker(extended_acl: Option<bool>) -> &'static str {
+    if extended_acl == Some(true) { "+" } else { "" }
+}
+
 /// The optimal I/O block size as text (REQ-META-016), or nothing when unknown.
 #[must_use]
 pub fn block_size_text(block_size: u32) -> Option<String> {
@@ -921,5 +973,78 @@ mod tally_tests {
         assert_eq!(tally.allocated(), single.blocks() * 512, "two names, one file on disk");
         assert_eq!(tally.duplicates(), 1);
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod acl_tests {
+    use super::*;
+
+    /// REQ-META-118: the marker is an addition to the ordinary nine characters, and a mode
+    /// that already carries a special bit keeps it — `+` must not replace `s`, `S`, `t` or
+    /// `T` the way a lazy "replace the last character" implementation would.
+    #[test]
+    fn the_acl_marker_follows_the_symbolic_mode() {
+        assert_eq!(symbolic_mode_with_acl(0o644, false), "rw-r--r--");
+        assert_eq!(symbolic_mode_with_acl(0o644, true), "rw-r--r--+");
+        assert_eq!(symbolic_mode_with_acl(0o1777, true), "rwxrwxrwt+");
+        assert_eq!(symbolic_mode_with_acl(0o4644, true), "rwSr--r--+");
+        assert_eq!(symbolic_mode_with_acl(0, true), "---------+");
+    }
+
+    /// Every combination of the three special bits and the marker: the marker is a tenth
+    /// character, never the ninth.
+    #[test]
+    fn the_marker_is_never_in_the_ninth_position() {
+        for mode in [0o4755u32, 0o2755, 0o1777, 0o7777, 0o4644, 0o2644, 0o1644] {
+            let plain = symbolic_mode(mode);
+            assert_eq!(plain.len(), 9, "the bare form is nine characters ({mode:04o})");
+            let marked = symbolic_mode_with_acl(mode, true);
+            assert_eq!(marked.len(), 10, "the marker is an addition ({mode:04o})");
+            assert_eq!(&marked[..9], plain);
+            assert_eq!(marked.chars().nth(9), Some('+'));
+        }
+    }
+
+    /// A mode-only file has no ACL at all, which is a *known absence*, not an unknown.
+    #[test]
+    fn only_a_known_acl_gets_a_marker() {
+        assert_eq!(acl_marker(Some(true)), "+");
+        assert_eq!(acl_marker(Some(false)), "");
+        // Not looked: the row must not claim either answer.
+        assert_eq!(acl_marker(None), "");
+    }
+
+    /// The three base entries repeat the mode, so a file holding only them is a mode-only
+    /// file and `ls -l` shows no marker for it.
+    #[test]
+    fn the_base_entries_alone_grant_nothing_new() {
+        assert!(!acl_grants_beyond_mode(&[0x01, 0x04, 0x20]));
+        assert!(!acl_grants_beyond_mode(&[]));
+    }
+
+    /// A named user, a named group, a mask or a default entry can each grant access the
+    /// mode bits do not: each one alone makes the ACL extended.
+    #[test]
+    fn any_other_entry_makes_the_acl_extended() {
+        // named user (`getfacl` shows `user:nobody:r--`), which is the case the spec names.
+        assert!(acl_grants_beyond_mode(&[0x01, 0x02, 0x04, 0x20]));
+        // named group.
+        assert!(acl_grants_beyond_mode(&[0x01, 0x04, 0x08, 0x20]));
+        // mask only: the group class is no longer a plain mode triple.
+        assert!(acl_grants_beyond_mode(&[0x01, 0x04, 0x10, 0x20]));
+        // default entries (a directory's default ACL) are not a mode projection at all.
+        assert!(acl_grants_beyond_mode(&[0x01, 0x04, 0x20, 0x1000]));
+    }
+
+    /// A named entry the mask strips to nothing grants nothing: the kernel applies the
+    /// mask, so a decoder that ignores it would report access the file does not give.
+    #[test]
+    fn the_mask_strips_named_entries() {
+        assert_eq!(acl_masked(0o7, Some(0o4)), 0o4);
+        assert_eq!(acl_masked(0o7, Some(0)), 0);
+        // A malformed ACL without a mask leaves the entry as written.
+        assert_eq!(acl_masked(0o7, None), 0o7);
+        assert_eq!(acl_masked(0o5, Some(0o7)), 0o5);
     }
 }

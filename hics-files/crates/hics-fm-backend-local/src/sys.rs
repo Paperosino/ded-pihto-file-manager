@@ -1,3 +1,4 @@
+pub(crate) mod acl_wire;
 mod native;
 
 pub(crate) use native::{

@@ -91,6 +91,22 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         for i in range(120):
             (home / f"item-{i:04}.txt").write_bytes(b"refresh item")
     raw_destination = os.environ.get("HICS_FM_SMOKE_RAW_DESTINATION") == "1"
+    # REQ-META-118: the properties probe checks both answers of the ACL question. Without
+    # the flag the row must show no `+`; with it a real named-user ACL is set by `setfacl`
+    # itself, so the application's marker is compared against the filesystem's answer and
+    # not against a value the probe wrote.
+    acl_probe = os.environ.get("HICS_FM_SMOKE_ACL") == "1"
+    if acl_probe:
+        if os.environ.get("HICS_FM_SMOKE_PROPERTIES") != "1":
+            raise SystemExit("the ACL probe extends the properties probe: set HICS_FM_SMOKE_PROPERTIES=1")
+        applied = subprocess.run(["setfacl", "-m", "u:nobody:r", str(home / "file2.txt")],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        if applied.returncode:
+            raise SystemExit(f"setfacl could not add the fixture ACL: {applied.stderr.strip()}")
+        listing = subprocess.run(["getfacl", "-p", str(home / "file2.txt")],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        if listing.returncode or "user:nobody:r--" not in listing.stdout:
+            raise SystemExit("getfacl does not confirm the fixture ACL")
     if raw_destination and os.environ.get("HICS_FM_SMOKE_COPY_MKDIR") == "1":
         raise SystemExit("raw destination uses an existing directory; mkdir editing has its own fixture")
     folder_name = os.fsdecode(b"folder-\xff\n") if raw_destination else "folder"
@@ -822,7 +838,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         journal = private / "state/hics-fm/undo.jsonl"
         assert not journal.exists() or journal.read_bytes() == b"", "space confirmation started a mutation"
         print("PASS: actual sparse-file space warning, cancellation without mutation/source changes")
-    for flag in ("HICS_FM_SMOKE_SELECTION", "HICS_FM_SMOKE_INPUT", "HICS_FM_SMOKE_NAV", "HICS_FM_SMOKE_PROPERTIES", "HICS_FM_SMOKE_VIEWS", "HICS_FM_SMOKE_HIDDEN", "HICS_FM_SMOKE_SORT", "HICS_FM_SMOKE_ACTIVATE", "HICS_FM_SMOKE_TYPEAHEAD", "HICS_FM_SMOKE_FOCUS", "HICS_FM_SMOKE_MKDIR", "HICS_FM_SMOKE_RENAME", "HICS_FM_SMOKE_JOURNAL_FAILURE", "HICS_FM_SMOKE_FILE_CLIPBOARD", "HICS_FM_SMOKE_CLIPBOARD_READER", "HICS_FM_SMOKE_COPY_JOB", "HICS_FM_SMOKE_SPACE_WARNING", "HICS_FM_SMOKE_COPY_RENAME", "HICS_FM_SMOKE_RAW_DESTINATION", "HICS_FM_SMOKE_RAW_RENAME", "HICS_FM_SMOKE_REFRESH", "HICS_FM_SMOKE_REFRESH_GRID", "HICS_FM_SMOKE_A11Y"):
+    for flag in ("HICS_FM_SMOKE_SELECTION", "HICS_FM_SMOKE_INPUT", "HICS_FM_SMOKE_NAV", "HICS_FM_SMOKE_PROPERTIES", "HICS_FM_SMOKE_ACL", "HICS_FM_SMOKE_VIEWS", "HICS_FM_SMOKE_HIDDEN", "HICS_FM_SMOKE_SORT", "HICS_FM_SMOKE_ACTIVATE", "HICS_FM_SMOKE_TYPEAHEAD", "HICS_FM_SMOKE_FOCUS", "HICS_FM_SMOKE_MKDIR", "HICS_FM_SMOKE_RENAME", "HICS_FM_SMOKE_JOURNAL_FAILURE", "HICS_FM_SMOKE_FILE_CLIPBOARD", "HICS_FM_SMOKE_CLIPBOARD_READER", "HICS_FM_SMOKE_COPY_JOB", "HICS_FM_SMOKE_SPACE_WARNING", "HICS_FM_SMOKE_COPY_RENAME", "HICS_FM_SMOKE_RAW_DESTINATION", "HICS_FM_SMOKE_RAW_RENAME", "HICS_FM_SMOKE_REFRESH", "HICS_FM_SMOKE_REFRESH_GRID", "HICS_FM_SMOKE_A11Y"):
         if environment.get(flag) == "1":
             print(f"PASS: {flag}")
     if result.stderr.strip():

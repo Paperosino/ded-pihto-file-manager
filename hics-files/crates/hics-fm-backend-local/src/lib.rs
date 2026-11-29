@@ -1,6 +1,7 @@
 //! Linux local backend: bounded getdents64 listing and descriptor-relative statx.
 #![deny(rustdoc::broken_intra_doc_links)]
 
+mod acl;
 mod ancestry;
 mod blocking;
 mod copy;
@@ -352,6 +353,19 @@ impl LocalBackend {
             stream.close().await.map_err(|error| VfsError::InvalidInput(error.to_string()))?;
             Ok(total)
         })
+    }
+
+    /// The extended access ACL of one entry (REQ-META-118).
+    ///
+    /// One attribute read on the blocking pool, through a descriptor rather than the path,
+    /// so it stays correct when the name is replaced while the properties panel is open.
+    pub fn access_acl(
+        &self,
+        uri: &Uri,
+        context: OpContext,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<hics_fm_vfs::AclSnapshot, VfsError>> + Send + '_>>
+    {
+        metadata::access_acl(uri.clone(), context)
     }
 
     /// Measure a directory tree's occupied size (REQ-META-029/030).

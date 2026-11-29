@@ -84,7 +84,19 @@ Dialog {
                 }
             }
             PropertyField { Layout.fillWidth: true; visible: !metadata.busy && !metadata.error.length; label: qsTr("Permissions"); value: metadata.permissions || qsTr("Unavailable") }
+            // REQ-META-118: the entries behind the trailing "+" of the permissions line,
+            // in the same form `getfacl` prints. The row is hidden when the file has no
+            // ACL that grants anything beyond its mode.
+            PropertyField {
+                Layout.fillWidth: true
+                visible: !metadata.busy && !metadata.error.length && metadata.acl.length > 0
+                label: qsTr("Access control list")
+                value: metadata.acl
+            }
             PropertyField { Layout.fillWidth: true; visible: !metadata.busy && !metadata.error.length; label: qsTr("Owner"); value: metadata.owner || qsTr("Unavailable") }
+            // REQ-META-013: how many names the inode has; more than one means the file
+            // survives under another name and an edit through either is seen by both.
+            PropertyField { Layout.fillWidth: true; visible: !metadata.busy && !metadata.error.length && metadata.links.length > 0; label: qsTr("Links"); value: metadata.links }
             PropertyField {
                 Layout.fillWidth: true
                 visible: !metadata.busy && !metadata.error.length

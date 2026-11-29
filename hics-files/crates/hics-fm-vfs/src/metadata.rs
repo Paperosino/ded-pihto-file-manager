@@ -1,4 +1,62 @@
 //! Normalized metadata shared by local and future remote backends.
+
+use std::sync::Arc;
+
+/// One decoded POSIX ACL entry, backend-neutral.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct AclEntry {
+    /// `ACL_USER_OBJ` (0x01), `ACL_USER` (0x02), `ACL_GROUP_OBJ` (0x04), `ACL_GROUP`
+    /// (0x08), `ACL_MASK` (0x10), `ACL_OTHER` (0x20).
+    pub tag: u16,
+    /// The uid or gid a named entry refers to; absent for the three base entries, the mask
+    /// and `other`.
+    pub id: Option<u32>,
+    /// The `rwx` permissions as a three-bit value, before the mask is applied.
+    pub permissions: u16,
+}
+
+/// The result of asking a backend whether an object carries an extended ACL (REQ-META-118).
+///
+/// The entries are kept so the properties panel can show what the `+` stands for, and so a
+/// row and the dialog opened from it cannot disagree about whether there is an ACL.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AclSnapshot {
+    /// Whether the ACL grants anything the mode bits do not; this is what `+` reports.
+    pub extended: bool,
+    /// The owner-class permissions the ACL carries, if it has base entries.
+    pub owner: Option<u16>,
+    /// The group-class permissions, already intersected with the mask by the caller.
+    pub group: Option<u16>,
+    /// The permissions granted to everyone else.
+    pub other: Option<u16>,
+    /// Every entry in the order the ACL stores it.
+    pub entries: Arc<[AclEntry]>,
+}
+
+impl AclSnapshot {
+    /// An ACL whose base entries repeat `mode` and grant nothing else.
+    ///
+    /// A filesystem that reports "there is an ACL" but always stores the mode projection
+    /// (some foreign filesystems synthesize one) is described accurately by this value
+    /// rather than by an invented set of named entries.
+    #[must_use]
+    pub fn mirrors_mode(mode: u32) -> Self {
+        let triple = |shift: u32| u16::try_from((mode >> shift) & 0o7).unwrap_or_default();
+        Self {
+            extended: false,
+            owner: Some(triple(6)),
+            group: Some(triple(3)),
+            other: Some(triple(0)),
+            entries: Arc::from([]),
+        }
+    }
+
+    /// The tags of every entry, for the "is this extended" rule.
+    #[must_use]
+    pub fn tags(&self) -> Vec<u16> {
+        self.entries.iter().map(|entry| entry.tag).collect()
+    }
+}
 use crate::{EntryKind, LocalIdentity};
 
 /// Unix timestamp, preserving subsecond precision.
