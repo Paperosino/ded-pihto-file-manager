@@ -660,6 +660,9 @@ void SmokeProbe::check() {
 #include "smoke_selection_hidden_band.inc"
 #include "smoke_active_pane.inc"
 #include "smoke_header_geometry.inc"
+#include "smoke_view_menu.inc"
+#include "smoke_frozen_sources.inc"
+#include "smoke_preferences.inc"
     if (qEnvironmentVariableIsSet("HICS_FM_PANEL_DEBUG")) {
         static int gate_trace = 0;
         if (gate_trace++ < 60) std::fprintf(stderr, "gate: watching=%d watchErr=%s refreshing=%d busy=%d err=%s\n",
@@ -703,8 +706,6 @@ void SmokeProbe::check() {
 #include "smoke_columns_stress.inc"
 #include "smoke_rubber_band.inc"
 #include "smoke_pending_open.inc"
-#include "smoke_preferences.inc"
-#include "smoke_view_menu.inc"
 #include "smoke_selection_handoff.inc"
 #include "smoke_view_flush.inc"
 #include "smoke_filter_retention.inc"
@@ -6418,6 +6419,7 @@ int run_gui_test(QQmlApplicationEngine& engine, const QString& output, int expec
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_MIXED") == 1
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_HIDDEN_BAND") == 1
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE") == 1
+        || qEnvironmentVariableIntValue("HICS_FM_SMOKE_FROZEN_SOURCES") == 1
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_RETAINED_HISTORY")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_RECOVERY_NAV")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_CROSSFS_MOVE");

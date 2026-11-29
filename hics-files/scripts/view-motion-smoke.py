@@ -15,6 +15,7 @@ parser.add_argument('--scenario', choices=('menu', 'views', 'view-menu', 'both')
 parser.add_argument('--renderer', choices=('software', 'opengl'), default='software')
 parser.add_argument('--narrow', action='store_true')
 parser.add_argument('--reduced', action='store_true')
+parser.add_argument('--large-text', action='store_true', help='Controlled double-size menu text stress; not a product text-scale setting')
 parser.add_argument('--capture-frames', action='store_true',
     help='Controlled pause for old/outgoing/incoming/blend pixel inspection')
 a = parser.parse_args()
@@ -49,6 +50,7 @@ if a.narrow:
 result = dict(status='running', appSha256=hashlib.sha256(binary.read_bytes()).hexdigest(),
     language=a.language, narrow=a.narrow, reduced=a.reduced, requestedRenderer=a.renderer, phases=[])
 result['controlledFrameCapture'] = a.capture_frames
+result['controlledLargeText'] = a.large_text
 try:
     for phase, flag, marker in (
         ('views', 'HICS_FM_SMOKE_VIEW_MOTION', 'PASS: M06 actual frozen/live layers'),
@@ -58,6 +60,8 @@ try:
             continue
         frame = output/(phase+'.png')
         phase_environment = dict(environment, **{flag: '1', 'HICS_FM_SMOKE_OUTPUT': str(frame)})
+        if a.large_text and phase == 'view-menu':
+            phase_environment['HICS_FM_SMOKE_MENU_LARGE_TEXT'] = '1'
         if a.capture_frames and phase == 'views':
             phase_environment['HICS_FM_SMOKE_CAPTURE_VIEW_FRAMES'] = '1'
         with (output/(phase+'.log')).open('w') as log:
@@ -79,12 +83,17 @@ try:
             frameSha256=hashlib.sha256(frame.read_bytes()).hexdigest())
         if phase == 'view-menu':
             assert 'PASS: controlled queued mode handoff preserves newer popup focus and Escape' in text, text
+            assert 'PASS: labelled closed View control normal/narrow, native mouse/Right/Left/Escape submenu, actual zoom and hidden commands' in text, text
             phase_result['states'] = {}
             for state in ('icons', 'list', 'columns', 'gallery', 'tree', 'hover', 'focus', 'pressed'):
                 state_frame = Path(str(frame) + '.menu-' + state + '.png')
                 pixels = state_frame.read_bytes()
                 assert pixels.startswith(b'\x89PNG\r\n\x1a\n')
                 phase_result['states'][state] = hashlib.sha256(pixels).hexdigest()
+            for suffix in ('.view-button.png', '.view-button-narrow.png', '.view-options.png', '.menu-selected-focus-hover.png'):
+                pixels = Path(str(frame) + suffix).read_bytes()
+                assert pixels.startswith(b'\x89PNG\r\n\x1a\n')
+                phase_result['states'][suffix] = hashlib.sha256(pixels).hexdigest()
         result['phases'].append(phase_result)
     result['status'] = 'passed'
     print('PASS: view motion controls and runtime contracts; '+a.language)

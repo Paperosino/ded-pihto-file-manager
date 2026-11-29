@@ -7,6 +7,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_MENU") == 1) {
     static QString captureSuffix;
     static int captureNext = 0;
     static int inputStage = -1, inputChoice = -1;
+    static double pressStartRadius = 0;
     static int originalWidth = 0, zoomBefore = 0;
     static bool hiddenBefore = false;
     static quint64 inputBarrier = 0;
@@ -236,6 +237,9 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_MENU") == 1) {
     }
     if (stage == 4) {
         item = root->findChild<QQuickItem*>("viewMode-list");
+        auto* background = item ? qobject_cast<QQuickItem*>(item->property("background").value<QObject*>()) : nullptr;
+        if (!background) { fail("missing alternative press shape"); return; }
+        pressStartRadius = background->property("radius").toDouble();
         if (!mouse(item, QEvent::MouseMove, Qt::NoButton) || !mouse(item, QEvent::MouseButtonPress, Qt::LeftButton) || !item->property("down").toBool()) { fail("press not delivered immediately"); return; }
         stage = 5; return;
     }
@@ -244,12 +248,12 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_MENU") == 1) {
         auto* background = qobject_cast<QQuickItem*>(item->property("background").value<QObject*>());
         if (!background || !item->property("down").toBool()) { fail("lost held press"); return; }
         const double radius = background->property("radius").toDouble();
-        // Theme.radiusSmall=8 and radiusMedium=12, read the actual token through QML.
+        // The pressed alternative is unselected: sample its real starting shape
+        // rather than assuming the selected row's radiusMedium.
         QQmlExpression small(qmlContext(item), item, QStringLiteral("Theme.radiusSmall"));
-        QQmlExpression medium(qmlContext(item), item, QStringLiteral("Theme.radiusMedium"));
-        const double target = small.evaluate().toDouble(), start = medium.evaluate().toDouble();
-        if (small.hasError() || medium.hasError()) { fail("cannot read shape tokens"); return; }
-        if (radius > target + 0.01 && radius < start - 0.01) intermediate = true;
+        const double target = small.evaluate().toDouble();
+        if (small.hasError() || qAbs(pressStartRadius - target) < 0.01) { fail("cannot distinguish press shape tokens"); return; }
+        if (radius > qMin(target, pressStartRadius) + 0.01 && radius < qMax(target, pressStartRadius) - 0.01) intermediate = true;
         if (qAbs(radius - target) > 0.01) return;
         const bool reduced = m_engine.rootContext()->contextProperty("hicsReducedMotion").toBool();
         if (!reduced && !intermediate) { fail("normal press shape skipped every intermediate state"); return; }

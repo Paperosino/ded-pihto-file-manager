@@ -1260,6 +1260,18 @@
         <source>Copy to other panel: %1</source>
         <translation>Копировать в другую панель: %1</translation>
     </message>
+    <message>
+        <source>View: %1</source>
+        <translation>Вид: %1</translation>
+    </message>
+    <message>
+        <source>View options</source>
+        <translation>Параметры вида</translation>
+    </message>
+    <message>
+        <source>The selection could not be captured. Select the files again.</source>
+        <translation>Не удалось зафиксировать выделение. Выберите файлы заново.</translation>
+    </message>
 </context>
     <context>
         <name>ListHeader</name>
@@ -2275,5 +2287,9 @@ Details: %2</source>
             <translation>Исходный объект сохранён. В корзине по адресу %1 осталась копия, которая может быть неполной. Проверьте оба расположения перед продолжением.
 Подробности: %2</translation>
         </message>
-    </context>
+        <message>
+        <source>The source has changed. Refresh the folder and select the object again.</source>
+        <translation>Источник изменился. Обновите папку и выберите объект заново.</translation>
+    </message>
+</context>
 </TS>

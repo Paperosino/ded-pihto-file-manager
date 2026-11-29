@@ -255,7 +255,10 @@ ApplicationWindow {
         id: moveDialog
         property var ownerModel: null
         returnFocusItem: window.activeFileView
-        onMoveRequested: directory => { if (ownerModel) ownerModel.moveSelectionTo(directory) }
+        onMoveRequested: (directory, sources) => {
+            if (ownerModel) ownerModel.moveSourcesTo(sources, directory)
+            else trashErrorBanner.show(qsTr("The selection could not be captured. Select the files again."))
+        }
     }
     TrashPanel {
         id: trashPanel
@@ -267,7 +270,10 @@ ApplicationWindow {
         id: permanentDelete
         property var ownerModel: null
         returnFocusItem: window.activeFileView
-        onConfirmed: { if (ownerModel) ownerModel.deleteSelectionPermanently() }
+        onConfirmed: sources => {
+            if (ownerModel) ownerModel.deleteSourcesPermanently(sources)
+            else trashErrorBanner.show(qsTr("The selection could not be captured. Select the files again."))
+        }
     }
     CopyDialog {
         id: copyDialog
@@ -370,19 +376,31 @@ ApplicationWindow {
     function showPermanentDelete() { showPermanentDeleteFor(activeFileView) }
     function showPermanentDeleteFor(sourceView) {
         const folder = sourceView.activeDirectoryModel
+        if (folder.busy || folder.trashing) return
+        const sources = sourceView.selectionSourcesJson()
+        const namesJson = folder.sourceNamesJson(sources)
+        if (!sources.length || sources === "[]" || !namesJson.length) {
+            trashErrorBanner.show(qsTr("The selection could not be captured. Select the files again."))
+            return
+        }
         permanentDelete.ownerModel = folder
         permanentDelete.returnFocusItem = sourceView
-        if (folder.busy || folder.trashing || folder.selectedCount === 0) return
-        const names = JSON.parse(folder.selectedNamesJson())
-        permanentDelete.names = names
+        permanentDelete.sourcesJson = sources
+        permanentDelete.names = JSON.parse(namesJson)
         permanentDelete.open()
     }
     function showMoveDialog() { showMoveDialogFor(activeFileView) }
     function showMoveDialogFor(sourceView) {
         const folder = sourceView.activeDirectoryModel
-        moveDialog.ownerModel = folder
-        moveDialog.returnFocusItem = sourceView
-        if (!folder.busy && !folder.trashing && folder.selectedCount > 0) {
+        if (!folder.busy && !folder.trashing) {
+            const sources = sourceView.selectionSourcesJson()
+            if (!sources.length || sources === "[]") {
+                trashErrorBanner.show(qsTr("The selection could not be captured. Select the files again."))
+                return
+            }
+            moveDialog.ownerModel = folder
+            moveDialog.returnFocusItem = sourceView
+            moveDialog.sourcesJson = sources
             // Point the picker at the current folder before the dialog opens so its first
             // listing shows the folders the user expects.
             // `folder.location` is an absolute path; the picker and the move job both
@@ -438,10 +456,15 @@ ApplicationWindow {
     }
     function toggleSplit() {
         if (!splitOpen) {
+            const previousFocus = window.activeFocusItem
             secondaryLocation = folder.location
             splitOpen = true
             Qt.callLater(() => {
-                if (secondaryLoader.item) secondaryLoader.item.fileView.forceActiveFocus()
+                // Loading a second pane must not steal a newer menu/dialog/field
+                // interaction queued after the split command.
+                if (splitOpen && secondaryLoader.item && window.focusNavigationAllowed
+                    && window.activeFocusItem === previousFocus)
+                    secondaryLoader.item.fileView.forceActiveFocus()
             })
         } else {
             splitOpen = false
@@ -792,7 +815,7 @@ ApplicationWindow {
                 ToolbarButton { objectName: "copyFilesButton"; text: qsTr("Copy"); symbol: "content_copy"; compact: true; enabled: activeFileView.selectionCount > 0 && !folder.busy; onClicked: activeFileView.copySelectedFiles() }
                 ToolbarButton { objectName: "copyToButton"; text: qsTr("Copy to…"); symbol: "file_copy"; compact: true; enabled: activeFileView.selectionCount > 0 && !folder.busy; onClicked: window.showCopyDialog() }
                 ToolbarButton { objectName: "pasteFilesButton"; text: qsTr("Paste"); symbol: "content_paste"; compact: true; enabled: window.canPasteFiles && !folder.busy && !folder.trashing; onClicked: window.pasteFiles(window.activeFileView) }
-                ToolbarButton { objectName: "moveToButton"; text: qsTr("Move to…"); symbol: "drive_file_move"; compact: true; enabled: folder.selectedCount > 0 && !folder.busy && !folder.trashing; onClicked: window.showMoveDialog() }
+                ToolbarButton { objectName: "moveToButton"; text: qsTr("Move to…"); symbol: "drive_file_move"; compact: true; enabled: activeFileView.selectionCount > 0 && !folder.busy && !folder.trashing; onClicked: window.showMoveDialog() }
                 ToolbarButton { objectName: "renameButton"; text: qsTr("Rename"); symbol: "edit"; compact: true; enabled: !folder.busy && !folder.creatingDirectory && folder.selectedCount === 1; onClicked: activeFileView.beginRename() }
                 ToolbarButton { objectName: "newFolderButton"; text: qsTr("Create folder"); symbol: "create_new_folder"; compact: true; enabled: !folder.busy && !folder.creatingDirectory; onClicked: activeFileView.beginNewFolder() }
                 ToolbarButton {

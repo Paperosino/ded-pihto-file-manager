@@ -6,6 +6,13 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PREFERENCES")) {
     static int scrollMoves = 0;
     static ulong inputTimestamp = 90000;
     static QElapsedTimer lifetime;
+    static bool observingFrames = false;
+    static quint64 frames = 0, barrier = 0;
+    static int barrierStage = -1;
+    if (!observingFrames) {
+        observingFrames = true;
+        connect(window, &QQuickWindow::frameSwapped, this, [] { ++frames; }, Qt::QueuedConnection);
+    }
     if (!lifetime.isValid()) lifetime.start();
     if (lifetime.elapsed() > 12000) { QCoreApplication::exit(860); return; }
     QTimer::singleShot(25, this, &SmokeProbe::check);
@@ -19,10 +26,17 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PREFERENCES")) {
     const bool initial = qEnvironmentVariableIntValue("HICS_FM_PREF_EXPECTED") == 1;
     auto* preferences = m_engine.rootContext()->contextProperty("hicsPreferences").value<QObject*>();
     auto* view = root->findChild<QQuickItem*>("folderView");
-    auto* menu = root->findChild<QObject*>("viewMenu");
+    auto* mainMenu = root->findChild<QObject*>("viewMenu");
+    auto* menu = root->findChild<QObject*>("viewOptionsMenu");
+    auto* options = root->findChild<QQuickItem*>("viewOptionsAction");
     auto* button = root->findChild<QQuickItem*>("viewButton");
     auto* action = root->findChild<QQuickItem*>("singleClickOpenAction");
-    if (!preferences || !view || !menu || !button || !action) { fail("missing product control"); return; }
+    if (!preferences || !view || !mainMenu || !menu || !options || !button || !action) { fail("missing product control"); return; }
+    auto frameReady = [&] {
+        if (barrierStage != stage) { barrierStage = stage; barrier = frames; window->update(); return false; }
+        if (frames <= barrier) { window->update(); return false; }
+        return true;
+    };
     auto pointer = [&](QQuickItem* target) {
         if (!target || !target->isVisible() || !target->isEnabled() || !target->window()) return false;
         const auto point = target->mapToScene(QPointF(target->width()/2, target->height()/2));
@@ -61,10 +75,31 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PREFERENCES")) {
             fail("second panel did not inherit the preference"); return;
         }
         if (!pointer(button)) { fail("cannot click View toolbar"); return; }
-        stage = 2; return;
+        stage = 21; return;
+    }
+    if (stage == 21 || stage == 22) {
+        if (!mainMenu->property("opened").toBool() || !frameReady()) return;
+        const int next = stage == 21 ? 2 : 5;
+        if (menu->property("opened").toBool()) { stage = next; navigationMoves = 0; return; }
+        if (phase == "keyboard" && !options->property("activeFocus").toBool()) {
+            std::fprintf(stderr, "preferences options key step=%d current=%d entryFocus=%d active=%s childOpen=%d\n", navigationMoves,
+                mainMenu->property("currentIndex").toInt(), options->hasActiveFocus(),
+                window->activeFocusItem() ? qPrintable(window->activeFocusItem()->objectName()) : "none", menu->property("opened").toBool());
+            if (++navigationMoves > mainMenu->property("count").toInt() + 2) { fail("keyboard cannot reach options submenu"); return; }
+            QKeyEvent down(QEvent::KeyPress, Qt::Key_Down, Qt::NoModifier), up(QEvent::KeyRelease, Qt::Key_Down, Qt::NoModifier);
+            QCoreApplication::sendEvent(window, &down); QCoreApplication::sendEvent(window, &up);
+            return;
+        }
+        stage = next;
+        navigationMoves = 0;
+        if (phase == "keyboard") {
+            QKeyEvent down(QEvent::KeyPress, Qt::Key_Right, Qt::NoModifier), up(QEvent::KeyRelease, Qt::Key_Right, Qt::NoModifier);
+            QCoreApplication::sendEvent(window, &down); QCoreApplication::sendEvent(window, &up);
+        } else if (!pointer(options)) { fail("cannot open native options submenu"); return; }
+        return;
     }
     if (stage == 2) {
-        if (!menu->property("opened").toBool()) return;
+        if (!menu->property("opened").toBool() || !frameReady()) return;
         if (action->property("checked").toBool() != initial) { fail("menu check differs from effective policy"); return; }
         if (phase == "read") { stage = 5; return; }
         if (phase != "keyboard") {
@@ -136,13 +171,15 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PREFERENCES")) {
         stage = 4; return;
     }
     if (stage == 4) {
-        if (!menu->property("visible").toBool()) {
+        if (!mainMenu->property("visible").toBool()) {
             if (!pointer(button)) { fail("cannot reopen View menu"); return; }
         }
-        if (!menu->property("opened").toBool()) return;
-        stage = 5; return;
+        if (!mainMenu->property("opened").toBool()) return;
+        navigationMoves = 0;
+        stage = 22; return;
     }
     if (stage == 5) {
+        if (!menu->property("opened").toBool() || !frameReady()) return;
         const bool expected = (phase == "write" || phase == "keyboard") ? !initial : initial;
         if (action->property("checked").toBool() != expected) { fail("reopened menu lost persisted state"); return; }
         stage = 6;

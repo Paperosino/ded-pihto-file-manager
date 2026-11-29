@@ -42,6 +42,7 @@ QString hics_message(const QString& code, const QString& arguments)
         arguments.isEmpty() ? QStringList() : arguments.split(QLatin1String(kArgSeparator));
 
     if (key == QLatin1String("paste_failed")) return tr("Could not paste this item.\n%1").arg(parts.value(0));
+    if (key == QLatin1String("source_changed")) return tr("The source has changed. Refresh the folder and select the object again.");
     if (key == QLatin1String("paste_source_unavailable")) return tr("The source is unavailable or its identity could not be confirmed. This item was skipped.");
     if (key == QLatin1String("paste_moved")) return tr("Moved.");
     if (key == QLatin1String("paste_retained")) return tr("The copy was created, but the move was not completed. The source was kept. Operation: %1").arg(parts.value(0));

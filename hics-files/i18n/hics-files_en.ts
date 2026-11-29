@@ -1254,6 +1254,18 @@
         <source>Copy to other panel: %1</source>
         <translation>Copy to other panel: %1</translation>
     </message>
+    <message>
+        <source>View: %1</source>
+        <translation>View: %1</translation>
+    </message>
+    <message>
+        <source>View options</source>
+        <translation>View options</translation>
+    </message>
+    <message>
+        <source>The selection could not be captured. Select the files again.</source>
+        <translation>The selection could not be captured. Select the files again.</translation>
+    </message>
 </context>
     <context>
         <name>ListHeader</name>
@@ -2262,5 +2274,9 @@ Details: %2</source>
             <translation>The source was kept. A possibly incomplete copy remains in the trash at %1. Review both locations before continuing.
 Details: %2</translation>
         </message>
-    </context>
+        <message>
+        <source>The source has changed. Refresh the folder and select the object again.</source>
+        <translation>The source has changed. Refresh the folder and select the object again.</translation>
+    </message>
+</context>
 </TS>

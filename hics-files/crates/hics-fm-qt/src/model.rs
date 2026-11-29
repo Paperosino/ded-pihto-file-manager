@@ -161,7 +161,11 @@ pub(crate) mod qobject {
         /// Consume an immutable, identity-bearing selection snapshot.
         #[qinvokable]
         #[cxx_name = "moveSourcesTo"]
-        fn move_sources_to(self: Pin<&mut FolderModel>, sources_json: &QString, destination: &QString);
+        fn move_sources_to(
+            self: Pin<&mut FolderModel>,
+            sources_json: &QString,
+            destination: &QString,
+        );
         #[qinvokable]
         #[cxx_name = "deleteSourcesPermanently"]
         fn delete_sources_permanently(self: Pin<&mut FolderModel>, sources_json: &QString);
@@ -1194,7 +1198,7 @@ impl qobject::FolderModel {
             Err(error) => {
                 self.as_mut().set_trash_error(QString::from(&error));
                 return;
-            }
+            },
         };
         let Some(runtime) = crate::RUNTIME.get() else {
             self.as_mut().set_trash_error(message(codes::RUNTIME_UNAVAILABLE, &[]));
@@ -1239,8 +1243,12 @@ impl qobject::FolderModel {
                     break;
                 }
                 let attempt = uri.clone();
+                let Some(expected) = source.expected else {
+                    failures.push(message(codes::MISSING_SOURCE_IDENTITY, &[]).to_string());
+                    break;
+                };
                 let outcome =
-                    tokio::task::spawn_blocking(move || remove_entry_by_path(&attempt, source.expected.expect("validated identity"))).await;
+                    tokio::task::spawn_blocking(move || remove_entry_by_path(&attempt, expected)).await;
                 match outcome {
                     Ok(Ok(())) => done += 1,
                     Ok(Err(error)) => failures.push(format!("{uri}: {}", describe_move_error(&error))),
@@ -1279,7 +1287,11 @@ impl qobject::FolderModel {
         let sources = self.selected_sources_json();
         self.move_sources_to(&sources, destination);
     }
-    pub fn move_sources_to(mut self: Pin<&mut Self>, sources_json: &QString, destination: &QString) {
+    pub fn move_sources_to(
+        mut self: Pin<&mut Self>,
+        sources_json: &QString,
+        destination: &QString,
+    ) {
         if self.rust().trashing || self.rust().busy {
             // Say why nothing happened instead of silently ignoring the request.
             self.as_mut().set_trash_error(message(codes::DIRECTORY_BUSY, &[]));
@@ -1300,7 +1312,7 @@ impl qobject::FolderModel {
             Err(error) => {
                 self.as_mut().set_trash_error(QString::from(&error));
                 return;
-            }
+            },
         };
         let mut targets = Vec::with_capacity(sources.len());
         for source in sources {
@@ -1314,7 +1326,11 @@ impl qobject::FolderModel {
                 self.as_mut().set_trash_error(internal_state("move_source_uri"));
                 return;
             };
-            targets.push((source.uri, target, source.expected.expect("validated identity")));
+            let Some(expected) = source.expected else {
+                self.as_mut().set_trash_error(message(codes::MISSING_SOURCE_IDENTITY, &[]));
+                return;
+            };
+            targets.push((source.uri, target, expected));
         }
         let Some(runtime) = crate::RUNTIME.get() else {
             self.as_mut().set_trash_error(message(codes::RUNTIME_UNAVAILABLE, &[]));
@@ -3360,8 +3376,11 @@ mod destructive_sources_tests {
             assert!(destructive_sources(invalid).is_err());
         }
         let identity = hics_fm_vfs::LocalIdentity {
-            device_major: 0, device_minor: 1, inode: u64::MAX,
-            mount_id: None, birth: None,
+            device_major: 0,
+            device_minor: 1,
+            inode: u64::MAX,
+            mount_id: None,
+            birth: None,
         };
         let sources = vec![
             crate::copy_sources::Source {
@@ -3377,24 +3396,38 @@ mod destructive_sources_tests {
         assert_eq!(destructive_sources(&captured)?, sources);
         let names: Vec<String> = serde_json::from_str(&source_names_snapshot(&captured)?)
             .map_err(|error| error.to_string())?;
-        assert_eq!(names, vec![EntryName::new(b"raw-\xff".to_vec()).map_err(|e| e.to_string())?
-            .display_one_line().into_owned(), "link".into()]);
+        assert_eq!(
+            names,
+            vec![
+                EntryName::new(b"raw-\xff".to_vec())
+                    .map_err(|e| e.to_string())?
+                    .display_one_line()
+                    .into_owned(),
+                "link".into()
+            ]
+        );
         // Full confirmation count is preserved beyond Tree's short display summary.
-        let many = (0..75).map(|index| {
-            Ok(crate::copy_sources::Source {
-                uri: Uri::parse(&format!("file:///parent-{index}/item-{index}"))
-                    .map_err(|error| error.to_string())?,
-                expected: Some(identity),
+        let many = (0..75)
+            .map(|index| {
+                Ok(crate::copy_sources::Source {
+                    uri: Uri::parse(&format!("file:///parent-{index}/item-{index}"))
+                        .map_err(|error| error.to_string())?,
+                    expected: Some(identity),
+                })
             })
-        }).collect::<Result<Vec<_>, String>>()?;
-        let labels: Vec<String> = serde_json::from_str(&source_names_snapshot(
-            &crate::copy_sources::encode(&many)?)?).map_err(|error| error.to_string())?;
+            .collect::<Result<Vec<_>, String>>()?;
+        let labels: Vec<String> =
+            serde_json::from_str(&source_names_snapshot(&crate::copy_sources::encode(&many)?)?)
+                .map_err(|error| error.to_string())?;
         assert_eq!(labels.len(), 75);
         let duplicated = crate::copy_sources::encode(&[sources[0].clone(), sources[0].clone()])?;
         assert_eq!(destructive_sources(&duplicated)?.len(), 1);
         let mut conflicting = sources[0].clone();
         conflicting.expected.as_mut().ok_or("identity")?.inode = 1;
-        assert!(destructive_sources(&crate::copy_sources::encode(&[sources[0].clone(), conflicting])?).is_err());
+        assert!(
+            destructive_sources(&crate::copy_sources::encode(&[sources[0].clone(), conflicting])?)
+                .is_err()
+        );
         Ok(())
     }
 }
@@ -3435,7 +3468,11 @@ fn is_directory(mode: u16) -> bool {
 }
 
 /// Open `parent` and delete its `name` child through descriptors.
-fn delete_entry_in(parent: &Path, name: &std::ffi::CStr, expected: hics_fm_vfs::LocalIdentity) -> std::io::Result<bool> {
+fn delete_entry_in(
+    parent: &Path,
+    name: &std::ffi::CStr,
+    expected: hics_fm_vfs::LocalIdentity,
+) -> std::io::Result<bool> {
     use std::os::fd::{AsRawFd, FromRawFd};
     // A directory descriptor has no protected_regular rules; opening it as read-only is
     // enough because the child is opened relative to it.
@@ -3511,6 +3548,7 @@ fn describe_move_error(error: &VfsError) -> QString {
 /// in the Qt catalog, so no display text lives in Rust.
 fn describe_trash_error(error: &VfsError) -> QString {
     match error {
+        VfsError::SourceChanged { .. } => message(codes::SOURCE_CHANGED, &[]),
         VfsError::Published { uri, source } => {
             message(codes::TRASH_COPY_RETAINED, &[uri.as_str(), &source.to_string()])
         },
@@ -3725,13 +3763,13 @@ mod tree_listing_tests {
 /// parameters goes to `hics_message`, which produces the localized sentence from the
 /// catalog context `Hics::Files::Errors`.
 pub(crate) mod codes {
+    pub(crate) const SOURCE_CHANGED: &str = "source_changed";
     pub(crate) const INVALID_BYTE_NAME: &str = "invalid_byte_name";
     pub(crate) const MISSING_SOURCE_IDENTITY: &str = "missing_source_identity";
     pub(crate) const BIDI_CONTROLS_IN_NAME: &str = "bidi_controls_in_name";
     pub(crate) const RUNTIME_UNAVAILABLE: &str = "runtime_unavailable";
     pub(crate) const HOME_NOT_ABSOLUTE: &str = "home_not_absolute";
     pub(crate) const NOTHING_TO_TRASH: &str = "nothing_to_trash";
-    pub(crate) const NOTHING_TO_MOVE: &str = "nothing_to_move";
     pub(crate) const INVALID_DESTINATION: &str = "invalid_destination";
     pub(crate) const SEARCH_TEXT_TOO_LONG: &str = "search_text_too_long";
     pub(crate) const DIRECTORY_BUSY: &str = "directory_busy";
