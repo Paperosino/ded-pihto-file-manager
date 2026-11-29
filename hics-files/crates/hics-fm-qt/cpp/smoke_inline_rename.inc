@@ -318,7 +318,29 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_INLINE_RENAME") == 1) {
         }
         if (!editor->property("anchored").toBool()) return;
         if (!field->hasActiveFocus()) { fail("scroll stole text focus"); return; }
-        stage = 6; key(Qt::Key_Return); return;
+        stage = 6;
+        if (mode == "tree") {
+            auto* confirm = view->findChild<QQuickItem*>("createFolderConfirm");
+            if (!confirm || !confirm->isVisible() || !confirm->isEnabled()) {
+                fail("Tree rename mouse confirm unavailable"); return;
+            }
+            const auto buttonRect = confirm->mapRectToScene(QRectF(0, 0, confirm->width(), confirm->height()));
+            const auto center = buttonRect.center();
+            auto available = QRectF(0, 0, window->width(), window->height());
+            for (auto* parent = confirm->parentItem(); parent; parent = parent->parentItem()) {
+                if (!parent->isVisible() || !parent->isEnabled()) { fail("Tree confirm has inactive ancestor"); return; }
+                if (parent->clip()) available = available.intersected(
+                    parent->mapRectToScene(QRectF(0, 0, parent->width(), parent->height())));
+            }
+            qWarning() << "inline-rename Tree mouse confirm" << "buttonFrame" << buttonRect
+                << "center" << center << "availableClip" << available;
+            if (buttonRect.isEmpty() || !available.contains(center)) {
+                fail("Tree confirm center outside real window/ancestor clip"); return;
+            }
+            // The shared click helper dispatches real move/press/release events.
+            if (!click(confirm)) fail("Tree rename physical confirm click failed");
+        } else key(Qt::Key_Return);
+        return;
     }
     if (stage == 6) {
         if (!ready() || model->property("creatingDirectory").toBool() || view->property("newFolderEditing").toBool()) return;
@@ -328,7 +350,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_INLINE_RENAME") == 1) {
     if (stage == 7) {
         if (!ready()) return;
         stage = -1;
-        std::fprintf(stderr, "PASS: persistent inline rename view=%s real F2/wheel/refresh/return/Enter\n", qPrintable(mode));
+        std::fprintf(stderr, "PASS: persistent inline rename view=%s real F2/wheel/refresh/return/%s\n",
+            qPrintable(mode), mode == "tree" ? "mouse-confirm" : "Enter");
         QCoreApplication::exit(0); return;
     }
     return;

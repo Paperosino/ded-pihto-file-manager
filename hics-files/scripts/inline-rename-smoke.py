@@ -84,7 +84,8 @@ try:
         assert records[0]['kind'] == 'rename' and records[0]['source'] == uri(source) and records[0]['target'] == uri(target), records
         assert records[1]['created'] == uri(target), records
         result['cases'].append(dict(view=mode, passed=True, controlledReadRefresh=True,
-                                    sourceRecycled=True, independentNamespaceInodeBytesJournal=True))
+                                    sourceRecycled=True, submitRoute='mouse-confirm' if mode == 'tree' else 'Enter',
+                                    independentNamespaceInodeBytesJournal=True))
         print('PASS independent persistent inline rename namespace/inode/bytes/journal:', mode, flush=True)
     result['status'] = 'passed'
 except BaseException as error:
