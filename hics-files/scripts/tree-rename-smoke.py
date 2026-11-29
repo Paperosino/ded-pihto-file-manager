@@ -42,7 +42,7 @@ result = dict(status='running', appSha256=hashlib.sha256(binary.read_bytes()).he
               language=a.language, narrow=a.narrow, reduced=a.reduced, cases=[])
 base = {k: v for k, v in os.environ.items() if not k.startswith('HICS_FM_')}
 try:
-    for kind, mouse in [('file', False), ('file', True), ('directory', True), ('directory-refresh', True), ('bytes', False), ('conflict', True), ('escape', False), ('swap', False)]:
+    for kind, mouse in [('file', False), ('file', True), ('directory', True), ('directory-refresh', True), ('directory-retained', False), ('directory-retained', True), ('bytes', False), ('conflict', True), ('escape', False), ('swap', False)]:
         name = kind + ('-menu' if mouse else '-F2')
         case = output / name
         home = case / 'home'
@@ -53,11 +53,15 @@ try:
         source = b'one/' + raw_name
         target = b'one/' + (b'new-\xff.txt' if kind == 'bytes' else b'renamed.txt')
         source_path = os.fsencode(home) + b'/' + source
-        if kind in ('directory', 'directory-refresh'):
+        if kind in ('directory', 'directory-refresh', 'directory-retained'):
             os.mkdir(source_path)
             with open(source_path + b'/.hidden', 'wb') as f:
                 f.write(b'directory payload')
             os.symlink(b'absent', source_path + b'/dangling')
+            # Component-boundary sibling must not follow a lexical prefix rename.
+            os.mkdir(source_path + b'-sibling')
+            with open(source_path + b'-sibling/keep.txt', 'wb') as f:
+                f.write(b'unselected prefix sibling')
         else:
             with open(source_path, 'wb') as f:
                 f.write(b'original nested bytes')
@@ -97,6 +101,16 @@ try:
             assert (case / ('frame.' + suffix + '.png')).read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
         if kind == 'directory-refresh':
             assert 'PASS: controlled read refresh retained typed Tree rename draft before checked submit' in log, log
+        if kind == 'directory-retained':
+            assert 'PASS: Tree rename retained hidden descendant original identity, parent lead and cursor after physical expansion' in log, log
+            captured = json.loads(next(line.split('=', 1)[1] for line in log.splitlines() if line.startswith('TREE_RENAME_RETAINED_BEFORE=')))
+            restored = json.loads(next(line.split('=', 1)[1] for line in log.splitlines() if line.startswith('TREE_RENAME_RETAINED_AFTER=')))
+            assert len(captured) == 1 and captured[0]['uri'] == uri(source + b'/dangling'), captured
+            child_identity = captured[0]['identity']
+            child_stat = before[source + b'/dangling']
+            assert (child_identity['deviceMajor'], child_identity['deviceMinor'], int(child_identity['inode'])) == (os.major(child_stat[1]), os.minor(child_stat[1]), child_stat[2]), captured
+            assert len(restored) == 2 and {r['uri'] for r in restored} == {uri(target), uri(target + b'/dangling')}, restored
+            assert next(r['identity'] for r in restored if r['uri'] == uri(target + b'/dangling')) == child_identity, restored
         after = inventory(home)
         expected = dict(before)
         success = kind not in ('conflict', 'escape', 'swap')
@@ -122,7 +136,7 @@ try:
         else:
             assert all(record['k'] not in ('step.done', 'op.commit') for record in records), records
             assert all(record.get('source', uri(source)) == uri(source) and record.get('target', uri(target)) == uri(target) for record in records), records
-        result['cases'].append(dict(name=name, passed=True, controlledSwap=kind == 'swap', controlledReadRefresh=kind == 'directory-refresh'))
+        result['cases'].append(dict(name=name, passed=True, controlledSwap=kind == 'swap', controlledReadRefresh=kind == 'directory-refresh', retainedHiddenDescendant=kind == 'directory-retained'))
         print('PASS independent Tree rename inode/bytes/namespace/journal:', name, flush=True)
     result['status'] = 'passed'
 except BaseException as error:

@@ -5,7 +5,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_RENAME") == 1) {
     static bool dispatching = false, connected = false, refreshRequested = false;
     static quint64 frame = 0, barrier = 0;
     static QElapsedTimer deadline;
-    static QString captured;
+    static QString captured, childReceipt;
     if (!deadline.isValid()) deadline.start();
     if (!connected) {
         connected = true;
@@ -26,6 +26,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_RENAME") == 1) {
     const QString mode = qEnvironmentVariable("HICS_FM_TEST_TREE_RENAME_CASE");
     const QString firstUri = qEnvironmentVariable("HICS_FM_TEST_TREE_RENAME_SOURCE");
     const QString targetUri = qEnvironmentVariable("HICS_FM_TEST_TREE_RENAME_TARGET");
+    const bool subtree = mode == "directory-retained";
     const QString typed = qEnvironmentVariable("HICS_FM_TEST_TREE_RENAME_TYPED");
     const auto uri = [&](const QString& path) { return QUrl::fromLocalFile(home + path).toString(QUrl::FullyEncoded); };
     auto object = [](QVariant value) -> QObject* {
@@ -116,7 +117,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_RENAME") == 1) {
     if (stage == 2) {
         auto* row = rowFor(firstUri);
         if (!row || !readyFrame()) return;
-        if ((mode == "directory" || mode == "directory-refresh")) {
+        if ((mode == "directory" || mode == "directory-refresh" || subtree)) {
             stage = 20;
             if (!click(row->findChild<QQuickItem*>(qPrintable(QStringLiteral("treeTwisty-%1").arg(row->property("index").toInt()))))) fail("directory physical twisty unavailable");
             return;
@@ -128,12 +129,40 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_RENAME") == 1) {
         auto* row = rowFor(firstUri);
         if (!row || metadata(row).value("loading").toBool()) return;
         if (!metadata(row).value("expanded").toBool() || !rowFor(firstUri + "/dangling")) return;
+        if (subtree) {
+            stage = 22;
+            if (!click(rowFor(firstUri + "/dangling"))) fail("descendant selection unavailable");
+            return;
+        }
         stage = 3; if (!click(row)) fail("expanded directory selection unavailable"); return;
+    }
+    if (stage == 22) {
+        if (!readyFrame()) return;
+        if (view->property("selectionCount").toInt() != 1 || view->property("retainedSelectionCount").toInt() != 1) { fail("initial descendant receipt missing"); return; }
+        childReceipt = sources();
+        const auto receipts = QJsonDocument::fromJson(childReceipt.toUtf8()).array();
+        if (receipts.size() != 1 || receipts[0].toObject().value("uri").toString() != firstUri + "/dangling"
+            || !receipts[0].toObject().value("identity").isObject()) { fail("descendant receipt not captured"); return; }
+        stage = 23;
+        auto* row = rowFor(firstUri);
+        if (!row || !click(row->findChild<QQuickItem*>(qPrintable(QStringLiteral("treeTwisty-%1").arg(row->property("index").toInt()))))) fail("descendant collapse unavailable");
+        return;
+    }
+    if (stage == 23) {
+        if (!readyFrame()) return;
+        if (rowFor(firstUri + "/dangling") || view->property("selectionCount").toInt() != 0
+            || view->property("retainedSelectionCount").toInt() != 1) { fail("collapse discarded hidden descendant receipt"); return; }
+        // Plain click replaces the whole selection. Ctrl-click is the supported gesture
+        // for adding the sole visible rename target while retaining the hidden child.
+        stage = 3;
+        if (!click(rowFor(firstUri), Qt::ControlModifier)) fail("parent additive selection unavailable");
+        return;
     }
     if (stage == 3) {
         auto* row = rowFor(firstUri);
         if (!row || !readyFrame()) return;
         if (!row->property("selected").toBool() || view->property("selectionCount").toInt() != 1) { fail("single nested selection missing"); return; }
+        if (subtree && view->property("retainedSelectionCount").toInt() != 2) { fail("parent gesture lost hidden descendant"); return; }
         captured = sources(); stage = mouseRename ? 4 : 6;
         if (mouseRename) { if (!click(row, Qt::NoModifier, Qt::RightButton)) fail("context unavailable"); }
         else key(Qt::Key_F2);
@@ -166,7 +195,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_RENAME") == 1) {
                 fail("byte hint is untranslated, corrupt or overescaped"); return;
             }
         }
-        const bool directoryName = mode == "directory" || mode == "directory-refresh";
+        const bool directoryName = mode == "directory" || mode == "directory-refresh" || subtree;
         const QString originalText = mode == "bytes" ? QStringLiteral("bad-\\xFF.txt") : QStringLiteral("a.txt");
         const QString selectedText = directoryName ? originalText
             : mode == "bytes" ? QStringLiteral("bad-\\xFF") : QStringLiteral("a");
@@ -230,9 +259,40 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_RENAME") == 1) {
             fail("rename lost expanded directory or remapped visible dangling child"); return;
         }
         if ((mode == "directory" || mode == "directory-refresh")) std::fprintf(stderr, "PASS: Tree rename preserves physical directory expansion and visible dangling child at new URI\n");
+        if (subtree) {
+            if (metadata(row).value("expanded").toBool() || view->property("selectionCount").toInt() != 1
+                || view->property("retainedSelectionCount").toInt() != 2) { fail("rename lost collapsed subtree selection"); return; }
+            stage = 24;
+            if (!click(row->findChild<QQuickItem*>(qPrintable(QStringLiteral("treeTwisty-%1").arg(row->property("index").toInt()))))) fail("renamed expansion unavailable");
+            return;
+        }
         QString lead;
         if (!QMetaObject::invokeMethod(model, "treeSelectionLeadUri", Q_RETURN_ARG(QString, lead)) || lead != targetUri) { fail("rename lost Tree selection lead"); return; }
         if (!row->property("selected").toBool() || view->property("selectionCount").toInt() != 1 || view->property("retainedSelectionCount").toInt() != 1 || tree->property("currentUri").toString() != targetUri) { fail("rename lost selection or lead cursor"); return; }
+        capture(".result.png", 12); return;
+    }
+    if (stage == 24) {
+        if (!readyFrame()) return;
+        auto* parent = rowFor(targetUri);
+        auto* child = rowFor(targetUri + "/dangling");
+        if (!parent || !child || metadata(parent).value("loading").toBool()) return;
+        auto expectedParent = QJsonDocument::fromJson(captured.toUtf8()).array();
+        auto expectedChild = QJsonDocument::fromJson(childReceipt.toUtf8()).array();
+        if (expectedParent.size() != 1 || expectedChild.size() != 1) { fail("captured receipt schema changed"); return; }
+        auto parentRecord = expectedParent[0].toObject(); parentRecord["uri"] = targetUri;
+        auto childRecord = expectedChild[0].toObject(); childRecord["uri"] = targetUri + "/dangling";
+        const auto actual = QJsonDocument::fromJson(sources().toUtf8()).array();
+        QString lead;
+        if (actual != QJsonArray({parentRecord, childRecord}) || !parent->property("selected").toBool()
+            || !child->property("selected").toBool() || view->property("selectionCount").toInt() != 2
+            || view->property("retainedSelectionCount").toInt() != 2
+            || !QMetaObject::invokeMethod(model, "treeSelectionLeadUri", Q_RETURN_ARG(QString, lead))
+            || lead != targetUri || tree->property("currentUri").toString() != targetUri) {
+            fail("expanded rename did not preserve exact descendant receipt and parent lead/cursor"); return;
+        }
+        std::fprintf(stderr, "TREE_RENAME_RETAINED_BEFORE=%s\nTREE_RENAME_RETAINED_AFTER=%s\n",
+            qPrintable(childReceipt), qPrintable(sources()));
+        std::fprintf(stderr, "PASS: Tree rename retained hidden descendant original identity, parent lead and cursor after physical expansion\n");
         capture(".result.png", 12); return;
     }
     if (stage == 10) { stage = 11; key(Qt::Key_Escape); return; }
