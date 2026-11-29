@@ -94,7 +94,42 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
             && objectValue(view->property("entryEditOwner")) == owner;
     };
     auto wheel = [&](int direction) {
-        const auto point = viewport->mapToScene(QPointF(viewport->width() * .8, viewport->height() * .7));
+        auto viewportFrame = viewport->mapRectToScene(QRectF(0,0,viewport->width(),viewport->height()))
+            .intersected(QRectF(0,0,window->width(),window->height()));
+        for (auto* parent = viewport->parentItem(); parent; parent = parent->parentItem())
+            if (parent->clip()) viewportFrame = viewportFrame.intersected(parent->mapRectToScene(QRectF(0,0,parent->width(),parent->height())));
+        QList<QRectF> uncovered{viewportFrame};
+        QList<QRectF> blockers;
+        for (const auto* name : {"newFolderName","createFolderConfirm","createFolderCancel","renameSupportScroll"}) {
+            auto* item = view->findChild<QQuickItem*>(name);
+            if (!item || !item->isVisible()) continue;
+            auto blocked = item->mapRectToScene(QRectF(0,0,item->width(),item->height()));
+            for (auto* parent = item->parentItem(); parent; parent = parent->parentItem())
+                if (parent->clip()) blocked = blocked.intersected(parent->mapRectToScene(QRectF(0,0,parent->width(),parent->height())));
+            if (blocked.isEmpty()) continue;
+            blockers.push_back(blocked);
+            QList<QRectF> remaining;
+            for (const auto& rectangle : uncovered) {
+                const auto intersection = rectangle.intersected(blocked);
+                if (intersection.isEmpty()) { remaining.push_back(rectangle); continue; }
+                // Partition around the real overlay frame; no assumed icon-strip
+                // width, caption offset, or support placement enters input routing.
+                remaining.push_back(QRectF(rectangle.left(),rectangle.top(),intersection.left()-rectangle.left(),rectangle.height()));
+                remaining.push_back(QRectF(intersection.right(),rectangle.top(),rectangle.right()-intersection.right(),rectangle.height()));
+                remaining.push_back(QRectF(intersection.left(),rectangle.top(),intersection.width(),intersection.top()-rectangle.top()));
+                remaining.push_back(QRectF(intersection.left(),intersection.bottom(),intersection.width(),rectangle.bottom()-intersection.bottom()));
+            }
+            uncovered = remaining;
+        }
+        QRectF target;
+        for (const auto& rectangle : uncovered)
+            if (rectangle.width() >= 4 && rectangle.height() >= 4
+                && rectangle.width()*rectangle.height() > target.width()*target.height()) target = rectangle;
+        if (target.isEmpty()) {
+            qWarning() << "rename-projections wheel has no uncovered input area" << "viewport" << viewportFrame << "blockers" << blockers;
+            fail("no actual uncovered viewport area for physical wheel"); return;
+        }
+        const auto point = target.center();
         // A real wheel gesture follows pointer entry. The window delivery agent must
         // see the hover target; the previously focused editor is elsewhere.
         static ulong timestamp = 2100000;
@@ -123,7 +158,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
             auto* hit = window->contentItem();
             while (auto* child = hit->childAt(hit->mapFromScene(point).x(), hit->mapFromScene(point).y())) hit = child;
             qWarning() << "rename-projections wheel diagnostic" << "stage" << stage << "wheel" << wheels
-                << "point" << point << "global" << global << "sendEvent" << delivered << "accepted" << event.isAccepted()
+                << "point" << point << "uncoveredTarget" << target << "blockers" << blockers << "global" << global << "sendEvent" << delivered << "accepted" << event.isAccepted()
                 << "beforeY" << beforeY << "afterY" << viewport->property(axis) << "initialY" << initialY
                 << "height" << viewport->height() << "contentHeight" << viewport->property("contentHeight")
                 << "interactive" << viewport->property("interactive") << "enabled" << viewport->isEnabled()
