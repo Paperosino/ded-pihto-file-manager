@@ -1,7 +1,7 @@
 // Actual Tree rename input: F2 or a physical context-menu click. The driver owns the independent
 // namespace/bytes/inode/journal oracle; no action is invoked directly here.
 if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_RENAME") == 1) {
-    static int stage = 0, barrierStage = -1;
+    static int stage = 0, barrierStage = -1, errorWheels = 0;
     static bool dispatching = false, connected = false, refreshRequested = false;
     static quint64 frame = 0, barrier = 0;
     static QElapsedTimer deadline;
@@ -333,7 +333,49 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_RENAME") == 1) {
             || supportFrame.intersects(fieldFrame)) {
             fail("inline error support leaves pane or overlaps anchored field"); return;
         }
-        capture(".error.png", 10); return;
+        auto* scrollContent = qobject_cast<QQuickItem*>(object(support->property("contentItem")));
+        if (!scrollContent) { fail("error support real scroll content unavailable"); return; }
+        const bool overflow = scrollContent->property("contentHeight").toReal() > scrollContent->height() + 1;
+        qWarning() << "tree-rename error overflow" << overflow << "contentHeight" << scrollContent->property("contentHeight")
+            << "viewportHeight" << scrollContent->height() << "contentY" << scrollContent->property("contentY");
+        capture(".error.png", overflow ? 26 : 10); return;
+    }
+    if (stage == 26) {
+        if (!readyFrame()) return;
+        auto* editor = view->findChild<QQuickItem*>("newFolderEditor");
+        auto* support = editor ? editor->findChild<QQuickItem*>("renameSupportScroll") : nullptr;
+        auto* content = support ? qobject_cast<QQuickItem*>(object(support->property("contentItem"))) : nullptr;
+        if (!content || !persistentField || persistentField != field || field->property("text").toString() != typed
+            || !view->property("newFolderEditing").toBool() || editor->property("targetUri").toString() != firstUri) {
+            fail("error tail scroll lost real editor/draft/source"); return;
+        }
+        if (content->property("moving").toBool()) return;
+        QVariant slotValue;
+        if (!QMetaObject::invokeMethod(view, "renameNameSlot", Q_RETURN_ARG(QVariant, slotValue), Q_ARG(QVariant, QVariant(firstUri)))) {
+            fail("error tail source slot unavailable"); return;
+        }
+        auto* slot = qobject_cast<QQuickItem*>(object(slotValue));
+        if (!slot || qAbs(field->mapRectToScene(QRectF(0, 0, field->width(), field->height())).center().y()
+            - slot->mapRectToScene(QRectF(0, 0, slot->width(), slot->height())).center().y()) > 1) {
+            fail("scrolling error support moved anchored field"); return;
+        }
+        const auto contentHeight = content->property("contentHeight").toReal();
+        const auto contentY = content->property("contentY").toReal();
+        qWarning() << "tree-rename error tail position" << "wheel" << errorWheels << "contentY" << contentY
+            << "viewportHeight" << content->height() << "contentHeight" << contentHeight;
+        if (errorWheels > 0 && contentY + content->height() >= contentHeight - 1) {
+            std::fprintf(stderr, "PASS: Tree rename overflowing error tail reached by real wheel with anchored field and retained draft\n");
+            capture(".error-tail.png", 10); return;
+        }
+        if (errorWheels >= 30) { fail("real error-panel wheel did not reveal message tail"); return; }
+        const auto point = content->mapToScene(QPointF(content->width() * .5, content->height() * .5));
+        const auto global = window->mapToGlobal(point);
+        static ulong timestamp = 2400000; timestamp += 100;
+        QMouseEvent hover(QEvent::MouseMove, point, global, Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+        hover.setTimestamp(timestamp); QCoreApplication::sendEvent(window, &hover);
+        QWheelEvent wheel(point, global, QPoint(), QPoint(0, -1200), Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+        wheel.setTimestamp(timestamp + 1); QCoreApplication::sendEvent(window, &wheel);
+        ++errorWheels; barrierStage = -1; return;
     }
     if (stage == 24) {
         if (!readyFrame()) return;

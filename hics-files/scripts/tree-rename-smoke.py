@@ -107,6 +107,9 @@ try:
         screenshots = ['editor', 'result'] + (['context'] if mouse else []) + (['error'] if kind in ('conflict', 'swap') else [])
         for suffix in screenshots:
             assert (case / ('frame.' + suffix + '.png')).read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
+        support_tail_scrolled = 'PASS: Tree rename overflowing error tail reached by real wheel with anchored field and retained draft' in log
+        if support_tail_scrolled:
+            assert (case / 'frame.error-tail.png').read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
         if kind == 'directory-refresh':
             assert 'PASS: controlled read refresh retained typed Tree rename draft before checked submit' in log, log
         if kind == 'directory-retained':
@@ -144,7 +147,7 @@ try:
         else:
             assert all(record['k'] not in ('step.done', 'op.commit') for record in records), records
             assert all(record.get('source', uri(source)) == uri(source) and record.get('target', uri(target)) == uri(target) for record in records), records
-        result['cases'].append(dict(name=name, passed=True, controlledSwap=kind == 'swap', controlledReadRefresh=kind == 'directory-refresh', retainedHiddenDescendant=kind == 'directory-retained'))
+        result['cases'].append(dict(name=name, passed=True, controlledSwap=kind == 'swap', controlledReadRefresh=kind == 'directory-refresh', retainedHiddenDescendant=kind == 'directory-retained', supportTailScrolled=support_tail_scrolled))
         print('PASS independent Tree rename inode/bytes/namespace/journal:', name, flush=True)
     result['status'] = 'passed'
 except BaseException as error:
