@@ -166,6 +166,12 @@ private:
     bool m_mimeDone = false;
     bool m_columnsStressDone = false;
     bool m_treeCopyDone = false;
+    /// REQ-SEL-036/037/038: the rubber-band pointer probe.
+    bool m_bandDone = false;
+    int m_bandStage = 0;
+    bool m_bandPressed = false;
+    QElapsedTimer m_bandDeadline;
+    QSharedPointer<QQuickItemGrabResult> m_bandGrab;
     bool m_columnsDone = false;
     int m_columnsStage = 0;
     bool m_viewModesDone = false;

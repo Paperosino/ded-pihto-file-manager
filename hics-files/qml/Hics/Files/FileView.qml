@@ -411,10 +411,40 @@ FocusScope {
     // gaining a band with an undefined hit test.
     readonly property bool bandAvailable: !treeActive && !columnsActive && !galleryActive
     /// Where the band started, in viewport content coordinates.
-    readonly property point bandStart: Qt.point(0, 0)
+    property point bandStart: Qt.point(0, 0)
     /// The dragged rectangle, normalised and already clipped to the viewport.
-    readonly property rect bandRect: Qt.rect(0, 0, 0, 0)
+    property rect bandRect: Qt.rect(0, 0, 0, 0)
     readonly property bool bandActive: bandRect.width > 0 && bandRect.height > 0
+    /// Move the band to a pointer position in viewport-local coordinates.
+    ///
+    /// The DragHandler converts the scene position into FileView's coordinates and calls
+    /// this; the viewport scroll is added here rather than at the call site, so a scrolled
+    /// list measures the band against the same content the rows are laid out in.
+    function bandPointer(x, y) {
+        if (!band) return
+        const viewport = loader.item
+        if (!viewport) return
+        updateBand(x + (viewport.contentX || 0), y + (viewport.contentY || 0))
+    }
+    /// Whether a viewport-local press may start a band: the column header and the rows
+    /// above the pointer claim their own presses (REQ-SEL-038).
+    function bandMayStartAt(x, y) {
+        const viewport = loader.item
+        if (!viewport || !bandAvailable || newFolderEditing || activeDirectoryModel.busy) return false
+        return y >= headerOffset && x >= 0 && y >= 0 && x < viewport.width && y < viewport.height
+            && viewport.indexAt(x + viewport.contentX, y + viewport.contentY) < 0
+    }
+    /// Let go of a press the band declined to own.
+    ///
+    /// The handler's node has already claimed the event by the time the position is known,
+    /// so a press on the column header would otherwise be swallowed and the header would
+    /// stop sorting. Handing the grab back is the same thing the handler does when the
+    /// gesture ends without a band.
+    function bandPointerRelease() {
+        backgroundDrag.grabPointer = false
+        bandStart = Qt.point(0, 0)
+        bandRect = Qt.rect(0, 0, 0, 0)
+    }
     /// Escape during a band: restore the selection as it stood when the drag began and
     /// drop the marker, without waiting for the button release (REQ-SEL-037).
     function cancelBand() {
@@ -985,12 +1015,14 @@ FocusScope {
                     // The column header and the new-folder editor sit above the viewport in
                     // FileView, and a row claims its own press, so neither is the
                     // background where a band may start (REQ-SEL-038).
-                    const inside = local.y >= root.headerOffset && local.x >= 0 && local.y >= 0
-                        && local.x < item.width && local.y < item.height
-                        && item.indexAt(local.x + item.contentX, local.y + item.contentY) < 0
-                    if (inside) {
+                    if (root.bandMayStartAt(local.x, local.y)) {
                         root.forceActiveFocus()
                         if (!root.beginBand(local.x + item.contentX, local.y + item.contentY, centroid.modifiers)) return
+                    } else {
+                        // A press this band must not own is released at once, so it cannot
+                        // keep the pointer grab: the header or the row underneath decides
+                        // whether that press means a sort or a selection (REQ-SEL-038).
+                        root.bandPointerRelease()
                     }
                 } else if (root.band) {
                     // Releasing the button commits. Escape cancels the band before this
@@ -1004,7 +1036,7 @@ FocusScope {
                 const item = loader.item
                 if (!active || !item || !root.band) return
                 const local = item.mapFromItem(root, centroid.scenePosition.x, centroid.scenePosition.y)
-                root.updateBand(local.x + item.contentX, local.y + item.contentY)
+                root.bandPointer(local.x, local.y)
             }
         }
         Rectangle {
