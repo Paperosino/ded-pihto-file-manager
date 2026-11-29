@@ -329,6 +329,17 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE") == 1) {
         if (!QMetaObject::invokeMethod(sourceModel, "selectedSourcesJson", Q_RETURN_ARG(QString, frozenSources))) {
             fail("cannot freeze expected active-pane sources"); return;
         }
+        if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE_MOUSE") == 1) {
+            stage = 271; return;
+        }
+        stage = 270; key(Qt::Key_L, Qt::ControlModifier); return;
+    }
+    if (stage == 270) {
+        if (!address || !address->property("activeFocus").toBool() || !frameReady()) return;
+        if (root->property("secondaryActive").toBool() == copyFromPrimary
+            || valueObject(root, "activeFileView") != (copyFromPrimary ? primary : secondary)) {
+            fail("address focus changed copy source pane"); return;
+        }
         stage = 271; return;
     }
     if (stage == 271) {
@@ -338,6 +349,10 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE") == 1) {
         if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE_MOUSE") == 1) {
             if (!click(button)) { fail("copy-to-other mouse route unavailable"); return; }
             stage = 28; return;
+        }
+        if (root->property("secondaryActive").toBool() == copyFromPrimary
+            || valueObject(root, "activeFileView") != (copyFromPrimary ? primary : secondary)) {
+            fail("Tab traversal changed frozen copy source pane"); return;
         }
         if (button->property("activeFocus").toBool()) {
             stage = 28; key(Qt::Key_Space, Qt::NoModifier, QStringLiteral(" ")); return;
