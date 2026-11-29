@@ -203,6 +203,32 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_DESTRUCTIVE") == 1) {
         if (dialog->property("visible").toBool() || model->property("trashing").toBool() || !readyFrame()) return;
         if (model->property("trashDone").toInt() != 2 || model->property("trashTotal").toInt() != 2
             || !model->property("trashError").toString().isEmpty()) { fail("mixed-parent operation incomplete"); return; }
+        if (!move) { stage = 11; return; }
+        stage = 13;
+    }
+    if (stage == 11) {
+        QString rows;
+        if (!QMetaObject::invokeMethod(model, "treeRowsJson", Q_RETURN_ARG(QString, rows))) { fail("cannot inspect settled Tree projection"); return; }
+        const auto entries = QJsonDocument::fromJson(rows.toUtf8()).array();
+        for (const auto entry : entries)
+            if (entry.toObject().value("loading").toBool()) return;
+        stage = 12; return;
+    }
+    if (stage == 12) {
+        if (!readyFrame()) return;
+        auto* successor = rowFor(uri("/two/keep.txt"));
+        if (!successor || !successor->property("selected").toBool()
+            || view->property("selectionCount").toInt() != 1
+            || view->property("retainedSelectionCount").toInt() != 1
+            || !tree || tree->property("currentUri").toString() != uri("/two/keep.txt")) {
+            std::fprintf(stderr, "tree successor selected=%d retained=%d cursor=%s\n", view->property("selectionCount").toInt(),
+                view->property("retainedSelectionCount").toInt(), tree ? qPrintable(tree->property("currentUri").toString()) : "<none>");
+            fail("delete did not select the next surviving identity"); return;
+        }
+        std::fprintf(stderr, "PASS: Tree deletion selects next surviving keep.txt after settled child listing\n");
+        stage = 13;
+    }
+    if (stage == 13) {
         stage = -1;
         m_copyJobGrab = window->contentItem()->grabToImage();
         if (!m_copyJobGrab) { fail("capture unavailable"); return; }

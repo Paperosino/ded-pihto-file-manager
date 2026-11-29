@@ -1266,6 +1266,14 @@
         <source>The selection could not be captured. Select the files again.</source>
         <translation>The selection could not be captured. Select the files again.</translation>
     </message>
+    <message>
+        <source>Keep current panel: %1</source>
+        <translation>Keep current panel: %1</translation>
+    </message>
+    <message>
+        <source>Close other panel: %1</source>
+        <translation>Close other panel: %1</translation>
+    </message>
 </context>
     <context>
         <name>ListHeader</name>

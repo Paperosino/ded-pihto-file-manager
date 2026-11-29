@@ -557,7 +557,10 @@ impl TreeDeleteSelectionIntent {
         let lead = context.lead().map(str::to_owned);
         drop(context);
         Self {
-            owner, revision, lead, generation: model.rust().generation,
+            owner,
+            revision,
+            lead,
+            generation: model.rust().generation,
             order: if tree { model.tree_context_order() } else { Vec::new() },
         }
     }
@@ -1308,7 +1311,8 @@ impl qobject::FolderModel {
         // Capture the published Tree order, never reconstruct a deleted cursor from a URI.
         // The operation owns this intent only until its single completion callback.
         let intent = TreeDeleteSelectionIntent::capture(self.as_ref().get_ref(), tree);
-        let target_uris: BTreeSet<_> = targets.iter().map(|source| source.uri.to_string()).collect();
+        let target_uris: BTreeSet<_> =
+            targets.iter().map(|source| source.uri.to_string()).collect();
         let candidates = intent.candidates(&target_uris);
         let cancellation = CancellationToken::new();
         self.as_mut().rust_mut().trash_serial = serial;

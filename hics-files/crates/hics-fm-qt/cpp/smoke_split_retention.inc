@@ -2,7 +2,7 @@
 // readiness returns. No filesystem jobs are started; this is not a job-race test.
 if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SPLIT_RETENTION") == 1) {
     struct SplitRetentionProbe {
-        int stage = 0, frameStage = -1;
+        int stage = 0, frameStage = -1, reportedStage = -1;
         bool connected = false, dispatching = false;
         quint64 frames = 0, barrier = 0;
         ulong stamp = 1300000;
@@ -72,6 +72,10 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SPLIT_RETENTION") == 1) {
     auto navigate = [&](const QString& path) {
         key(Qt::Key_L, Qt::ControlModifier); key(Qt::Key_A, Qt::ControlModifier); type(path); key(Qt::Key_Return);
     };
+    auto atPath = [&](QObject* view, const QString& path) {
+        const auto location = prop(view, "activeLocation").toString();
+        return location == path || location == QUrl::fromLocalFile(path).toString(QUrl::FullyEncoded);
+    };
     auto ready = [&](QObject* view) {
         auto* d = ref(view, "activeDirectoryModel");
         return d && !prop(d, "busy").toBool() && !prop(d, "sorting").toBool() && !prop(d, "refreshing").toBool();
@@ -111,17 +115,24 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SPLIT_RETENTION") == 1) {
     auto* active = ref(root, "activeFileView");
     auto* bar = object(root, "filterBar");
     auto* needle = object(bar, "filterNeedle");
+    if (p.stage != p.reportedStage) {
+        p.reportedStage = p.stage;
+        qWarning() << "split-retention entered" << p.stage << "location" << (active ? active->property("activeLocation") : QVariant())
+                   << "mode" << (active ? active->property("mode") : QVariant())
+                   << "address" << (object(root, "addressField") ? object(root, "addressField")->property("text") : QVariant())
+                   << "focus" << window->activeFocusItem();
+    }
     if (!primary || !ready(primary) || !root->property("fontsReady").toBool()) return;
     if (p.stage == 0) {
         if (!home.startsWith("/var/tmp/dpfm/") || !QFile::exists(home + "/../split-retention-fixture")) { fail("private fixture required"); return; }
         p.primary = primary; p.stage = 1; navigate(home + "/primary-a"); return;
     }
     if (p.stage == 1) {
-        if (prop(primary, "activeLocation").toString() != home + "/primary-a" || !frame()) return;
+        if (!atPath(primary, home + "/primary-a") || !frame()) return;
         p.stage = 2; navigate(home + "/primary-b"); return;
     }
     if (p.stage == 2) {
-        if (prop(primary, "activeLocation").toString() != home + "/primary-b" || !frame()) return;
+        if (!atPath(primary, home + "/primary-b") || !frame()) return;
         p.stage = 3; key(Qt::Key_E, Qt::ControlModifier | Qt::ShiftModifier); return;
     }
     if (!secondary || !ready(secondary)) return;
@@ -130,11 +141,11 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SPLIT_RETENTION") == 1) {
         p.secondary = secondary; p.stage = 4; navigate(home + "/secondary-a"); return;
     }
     if (p.stage == 4) {
-        if (prop(secondary, "activeLocation").toString() != home + "/secondary-a" || !frame()) return;
+        if (!atPath(secondary, home + "/secondary-a") || !frame()) return;
         p.stage = 5; navigate(home + "/secondary-b"); return;
     }
     if (p.stage == 5) {
-        if (prop(secondary, "activeLocation").toString() != home + "/secondary-b" || !frame()) return;
+        if (!atPath(secondary, home + "/secondary-b") || !frame()) return;
         p.stage = 6;
         if (primaryVariant && !click(object(primary, "viewBackground"))) fail("primary physical activation unavailable");
         return;
@@ -153,25 +164,35 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SPLIT_RETENTION") == 1) {
         p.stage = 8; if (!click(object(menu, "viewMode-columns"))) fail("columns action unavailable"); return;
     }
     if (p.stage == 8) {
-        if (prop(active, "mode").toString() != "columns" || !ready(active) || !frame()) return;
-        p.stage = 81; navigate(home + (primaryVariant ? "/primary-a" : "/secondary-a")); return;
+        auto* menu = object(root, "viewMenu");
+        if (prop(active, "mode").toString() != "columns" || !ready(active)
+            || prop(active, "switching").toBool() || prop(menu, "chainOpen").toBool() || !frame()) return;
+        p.stage = 80; key(Qt::Key_L, Qt::ControlModifier); return;
+    }
+    if (p.stage == 80) {
+        auto* address = object(root, "addressField");
+        if (!address || !prop(address, "activeFocus").toBool() || !frame()) return;
+        p.stage = 81;
+        key(Qt::Key_A, Qt::ControlModifier);
+        type(home + (primaryVariant ? "/primary-a" : "/secondary-a"));
+        key(Qt::Key_Return); return;
     }
     if (p.stage == 81) {
-        if (prop(active, "activeLocation").toString() != home + (primaryVariant ? "/primary-a" : "/secondary-a") || !frame()) return;
+        if (!atPath(active, home + (primaryVariant ? "/primary-a" : "/secondary-a")) || !frame()) return;
         p.stage = 82; navigate(home + (primaryVariant ? "/primary-b" : "/secondary-b")); return;
     }
     if (p.stage == 82) {
-        if (prop(active, "activeLocation").toString() != home + (primaryVariant ? "/primary-b" : "/secondary-b") || !frame()) return;
+        if (!atPath(active, home + (primaryVariant ? "/primary-b" : "/secondary-b")) || !frame()) return;
         p.stage = 9; return;
     }
     if (p.stage == 9) { if (!frame()) return; p.stage = 10; key(Qt::Key_Left, Qt::AltModifier); return; }
     const QString prefix = primaryVariant ? "/primary-" : "/secondary-";
     if (p.stage == 10) {
-        if (prop(active, "activeLocation").toString() != home + prefix + "a" || !frame()) return;
+        if (!atPath(active, home + prefix + "a") || !frame()) return;
         p.stage = 11; key(Qt::Key_Right, Qt::AltModifier); return;
     }
     if (p.stage == 11) {
-        if (prop(active, "activeLocation").toString() != home + prefix + "b" || !frame()) return;
+        if (!atPath(active, home + prefix + "b") || !frame()) return;
         p.stage = 12; key(Qt::Key_PageDown); key(Qt::Key_PageDown); return;
     }
     if (p.stage == 12) {
@@ -200,8 +221,25 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SPLIT_RETENTION") == 1) {
         if (QJsonDocument::fromJson(filterState(p.directory).toUtf8()).object().value("text").toString() != "keep-") return;
         auto* vp = viewport(active);
         if (!vp || prop(vp, "moving").toBool()) return;
+        // A changed filter may reset the viewport independently of split. Establish
+        // a new visible selection/scroll baseline through actual input afterwards.
+        // Columns may retain its scroll after filtering: row zero need not be
+        // instantiated or visible. Enter the actual viewport, then use Home.
+        if (!click(vp)) { fail("filtered viewport unavailable"); return; }
+        key(Qt::Key_Home);
+        p.stage = 132; key(Qt::Key_PageDown); key(Qt::Key_PageDown); return;
+    }
+    if (p.stage == 132) {
+        auto* vp = viewport(active);
+        if (!vp || prop(vp, "moving").toBool() || !visibleSelection(active) || !frame()) return;
         p.cursor = prop(active, "currentIndex").toInt(); p.offset = prop(vp, "contentY").toReal();
         p.lead = prop(p.directory, "selectionLeadUri").toString();
+        p.selected = prop(active, "selectionCount").toInt();
+        if (p.offset <= 0) { fail("filtered nontrivial scroll precondition"); return; }
+        p.stage = 133; key(Qt::Key_K, Qt::ControlModifier); return;
+    }
+    if (p.stage == 133) {
+        if (!prop(needle, "activeFocus").toBool() || !frame()) return;
         // Controlled same-stack repeat draft and close before debounce. The
         // resulting filter is identical, so scroll equality has a stable oracle.
         key(Qt::Key_A, Qt::ControlModifier); type("keep-");
@@ -224,7 +262,13 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SPLIT_RETENTION") == 1) {
         auto* vp = viewport(active);
         if (!vp || !visibleSelection(active) || qAbs(prop(vp, "contentY").toReal() - p.offset) > 1
             || (columnsVariant && prop(p.projection, "columnCount").toInt() != p.columns)
-            || prop(needle, "text").toString() != "keep-") { fail("scroll/Columns/draft mismatch"); return; }
+            || prop(needle, "text").toString() != "keep-") {
+            std::fprintf(stderr, "split scroll actual=%.2f expected=%.2f height=%.2f contentHeight=%.2f needle=%s draft=%d visibleSelection=%d\n",
+                vp ? prop(vp, "contentY").toReal() : -1, p.offset, vp ? prop(vp, "height").toReal() : -1,
+                vp ? prop(vp, "contentHeight").toReal() : -1, qPrintable(prop(needle, "text").toString()),
+                prop(bar, "draftPending").toBool(), visibleSelection(active));
+            fail("scroll/Columns/draft mismatch"); return;
+        }
         const auto state = QJsonDocument::fromJson(filterState(p.directory).toUtf8()).object();
         if (state.value("text").toString() != "keep-") return;
         if (!p.grab) { p.grab = window->contentItem()->grabToImage(); return; }
@@ -247,7 +291,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SPLIT_RETENTION") == 1) {
         p.stage = 16; key(Qt::Key_E, Qt::ControlModifier | Qt::ShiftModifier); return;
     }
     if (p.stage == 17) {
-        if (prop(active, "activeLocation").toString() != home + prefix + "a" || !frame()) return;
+        if (!atPath(active, home + prefix + "a") || !frame()) return;
         p.stage = 18; key(Qt::Key_Right, Qt::AltModifier); return;
     }
     if (p.stage == 18) {

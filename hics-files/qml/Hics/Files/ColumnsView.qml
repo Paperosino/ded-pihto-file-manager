@@ -112,7 +112,9 @@ FocusScope {
             if (right > viewport.contentX + viewport.width)
                 viewport.contentX = Math.min(Math.max(0, viewport.contentWidth - viewport.width),
                     Math.max(0, right - viewport.width))
-            syncActivity()
+            // Preview is optional: on a narrow pane it must not scroll the
+            // active directory entirely outside the clipped viewport.
+            columns.ensureVisible(columns.activeColumn)
         }
     }
     Timer {

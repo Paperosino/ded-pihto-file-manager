@@ -271,9 +271,13 @@ ApplicationWindow {
     PermanentDeleteDialog {
         id: permanentDelete
         property var ownerModel: null
+        property bool treeSources: false
         returnFocusItem: window.activeFileView
         onConfirmed: sources => {
-            if (ownerModel) ownerModel.deleteSourcesPermanently(sources)
+            if (ownerModel) {
+                if (treeSources) ownerModel.deleteTreeSourcesPermanently(sources)
+                else ownerModel.deleteSourcesPermanently(sources)
+            }
             else trashErrorBanner.show(qsTr("The selection could not be captured. Select the files again."))
         }
     }
@@ -403,6 +407,7 @@ ApplicationWindow {
             return
         }
         permanentDelete.ownerModel = folder
+        permanentDelete.treeSources = sourceView.treeActive
         permanentDelete.returnFocusItem = sourceView
         permanentDelete.sourcesJson = sources
         permanentDelete.names = JSON.parse(namesJson)

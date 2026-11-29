@@ -1272,6 +1272,14 @@
         <source>The selection could not be captured. Select the files again.</source>
         <translation>Не удалось зафиксировать выделение. Выберите файлы заново.</translation>
     </message>
+    <message>
+        <source>Keep current panel: %1</source>
+        <translation>Оставить текущую панель: %1</translation>
+    </message>
+    <message>
+        <source>Close other panel: %1</source>
+        <translation>Закрыть другую панель: %1</translation>
+    </message>
 </context>
     <context>
         <name>ListHeader</name>
