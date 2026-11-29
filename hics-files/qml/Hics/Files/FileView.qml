@@ -171,6 +171,18 @@ FocusScope {
         }
         return Qt.rect(point.x, point.y, slot.width, slot.height)
     }
+    readonly property rect renameTargetEntryRect: {
+        // The admitted name slot belongs to this exact live delegate, not its index
+        // after a refresh. The full card also reserves its icon and metadata.
+        renameTargetRect
+        let entry = renameNameSlot(renameTargetUri)
+        while (entry && entry !== root && entry.renameAnchorUri !== renameTargetUri)
+            entry = entry.parent
+        if (!entry || entry === root || renameTargetRect.width <= 0) return Qt.rect(0, 0, 0, 0)
+        entry.x; entry.y; entry.width; entry.height
+        const point = entry.mapToItem(root, 0, 0)
+        return Qt.rect(point.x, point.y, entry.width, entry.height)
+    }
     property bool externalModalOpen: false
     signal disposing()
     Component.onDestruction: { directoryModel.finishSelectionPreview(false); disposing() }
@@ -254,6 +266,7 @@ FocusScope {
         anchoredPlacement: anchored
         viewportHeight: root.height
         viewportWidth: root.width
+        sourceEntryRect: root.renameTargetEntryRect
         viewportTop: loader.y
         visible: root.newFolderEditing
         directoryModel: root.entryEditOwner || root.activeDirectoryModel

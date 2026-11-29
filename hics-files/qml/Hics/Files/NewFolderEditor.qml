@@ -26,11 +26,22 @@ Rectangle {
         actionSlot.x; actionSlot.y; nameRow.x; nameRow.y; contents.x; contents.y
         return actionSlot.mapToItem(editor, 0, 0)
     }
+    property rect sourceEntryRect: Qt.rect(0, 0, 0, 0)
+    readonly property real entryTop: sourceEntryRect.width > 0 ? sourceEntryRect.y - y : fieldTop
+    readonly property real entryBottom: sourceEntryRect.width > 0
+        ? sourceEntryRect.y + sourceEntryRect.height - y : fieldBottom
+    readonly property real actionBlockHeight: actionPurpose.implicitHeight + Theme.spaceXS + actionRow.height
     readonly property bool actionsAbove: detachedActions
-        && y + fieldTop - viewportTop >= actionRow.height + Theme.small
-    readonly property real occupiedTop: detachedActions && actionsAbove ? actionRow.y : 0
-    readonly property real occupiedBottom: detachedActions && !actionsAbove
-        ? actionRow.y + actionRow.height : contents.implicitHeight
+        && y + entryTop - viewportTop >= actionBlockHeight + Theme.small
+    readonly property bool actionsBelow: detachedActions && !actionsAbove
+        && viewportHeight - y - entryBottom >= actionBlockHeight + Theme.small
+    readonly property bool actionsBeside: detachedActions && !actionsAbove && !actionsBelow
+    readonly property real actionBlockY: actionsAbove ? entryTop - Theme.small - actionBlockHeight
+        : actionsBelow ? entryBottom + Theme.small
+        : Math.max(viewportTop - y, Math.min(entryTop, viewportHeight - y - actionBlockHeight))
+    readonly property real occupiedTop: detachedActions ? Math.min(0, entryTop, actionBlockY) : 0
+    readonly property real occupiedBottom: detachedActions
+        ? Math.max(contents.implicitHeight, entryBottom, actionBlockY + actionBlockHeight) : contents.implicitHeight
     readonly property real supportRoomAbove: Math.max(0, y + occupiedTop - viewportTop - Theme.small)
     readonly property real supportRoomBelow: Math.max(0, viewportHeight - y - occupiedBottom - Theme.small)
     readonly property bool supportAbove: renameMode && supportScroll.implicitHeight > supportRoomBelow
@@ -90,7 +101,7 @@ Rectangle {
                     border.width: nameField.activeFocus ? 2 : 1
                     border.color: editor.directoryModel.creationError.length ? Theme.error : nameField.activeFocus ? Theme.primary : Theme.mOutline
                     Label {
-                        visible: editor.renameMode
+                        visible: editor.renameMode && !editor.detachedActions
                         x: Theme.small
                         y: -implicitHeight / 2
                         text: qsTr("Object name")
@@ -117,21 +128,37 @@ Rectangle {
     }
     Rectangle {
         x: actionRow.x
-        y: actionRow.y
+        y: editor.actionBlockY
         width: actionRow.width
-        height: actionRow.height
+        height: editor.actionBlockHeight
         visible: editor.detachedActions
         color: Theme.surfaceContainerHigh
         radius: Theme.radiusSmall
+    }
+    Label {
+        id: actionPurpose
+        visible: editor.detachedActions
+        x: actionRow.x
+        y: editor.actionBlockY
+        width: actionRow.width
+        text: qsTr("Object name")
+        color: editor.directoryModel.creationError.length ? Theme.error : Theme.mOnSurfaceVariant
+        font.pixelSize: Theme.fontSmall
+        horizontalAlignment: Text.AlignHCenter
+        wrapMode: Text.Wrap
     }
     RowLayout {
         id: actionRow
         // Actions may be wider than an icon caption. They never size the field.
         x: editor.detachedActions
-            ? Math.max(-editor.x, Math.min(0, editor.viewportWidth - editor.x - width))
+            ? editor.actionsBeside && editor.sourceEntryRect.width > 0
+                ? editor.sourceEntryRect.x + editor.sourceEntryRect.width + Theme.small + width <= editor.viewportWidth
+                    ? editor.sourceEntryRect.x + editor.sourceEntryRect.width + Theme.small - editor.x
+                    : editor.sourceEntryRect.x - Theme.small - width - editor.x
+                : Math.max(-editor.x, Math.min(0, editor.viewportWidth - editor.x - width))
             : editor.inlineActionPosition.x
         y: editor.detachedActions
-            ? editor.actionsAbove ? editor.fieldTop - height - Theme.small : editor.fieldBottom + Theme.small
+            ? editor.actionBlockY + actionPurpose.implicitHeight + Theme.spaceXS
             : editor.inlineActionPosition.y
         width: implicitWidth
         height: implicitHeight
