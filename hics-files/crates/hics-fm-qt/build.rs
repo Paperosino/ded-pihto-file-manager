@@ -121,6 +121,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // C++ source did not trigger a rebuild: cargo reported "Finished" and the previous
     // binary ran against the new source. A directory watch cannot fall out of date.
     println!("cargo:rerun-if-changed=cpp");
+    // Every `.inc` the translation unit includes must be a tracked input. A missing one made
+    // `cargo build` report success while the binary was stale, and an agent then spent forty
+    // minutes debugging a previous build. Track them by discovery so a new include cannot be
+    // forgotten again.
+    if let Ok(entries) = std::fs::read_dir("cpp") {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.extension().is_some_and(|extension| extension == "inc") {
+                if let Some(name) = path.file_name().and_then(|name| name.to_str()) {
+                    println!("cargo:rerun-if-changed=cpp/{name}");
+                }
+            }
+        }
+    }
     println!("cargo:rerun-if-changed=cpp/smoke_paste.inc");
     println!("cargo:rerun-if-changed=cpp/smoke_foreign_paste.inc");
     println!("cargo:rerun-if-changed=cpp/smoke_cut_contract.inc");
