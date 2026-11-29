@@ -233,8 +233,11 @@ fn save(path: &Path, enabled: bool) -> Result<(), Failure> {
         }
     }
     document["view"]["single_click_open"] = setting;
-    write_atomic(path, document.to_string().as_bytes())
-        .map_err(|error| Failure::new("write", error))
+    let encoded = document.to_string();
+    if encoded.len() as u64 > MAX_CONFIG_BYTES {
+        return Err(Failure::new("write", "updated config.toml would exceed 1 MiB"));
+    }
+    write_atomic(path, encoded.as_bytes()).map_err(|error| Failure::new("write", error))
 }
 
 fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
@@ -290,6 +293,28 @@ mod tests {
             assert_eq!(fs::read(root.path().join("config.toml.bak.1"))?, invalid);
             assert!(load(&path).map_err(|failure| failure.details)?);
         }
+        Ok(())
+    }
+
+    #[test]
+    fn setting_growth_cannot_publish_a_config_that_exceeds_the_read_limit() -> TestResult {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("config.toml");
+        let prefix = "version = 1\n[view]\nsingle_click_open = true\n#";
+        let original = format!("{prefix}{}\n", "x".repeat(1024 * 1024 - prefix.len() - 1));
+        assert_eq!(original.len() as u64, MAX_CONFIG_BYTES);
+        fs::write(&path, &original)?;
+        assert!(load(&path).map_err(|failure| failure.details)?);
+        save(&path, true).map_err(|failure| failure.details)?;
+        assert_eq!(fs::read(&path)?, original.as_bytes());
+        let failure = save(&path, false).err().ok_or("oversized update was accepted")?;
+        assert_eq!(failure.code, "write");
+        assert_eq!(
+            fs::read(&path)?,
+            original.as_bytes(),
+            "rejected growth must leave the exact original bytes intact"
+        );
+        assert!(load(&path).map_err(|failure| failure.details)?);
         Ok(())
     }
 
