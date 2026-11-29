@@ -169,6 +169,10 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "deleteSourcesPermanently"]
         fn delete_sources_permanently(self: Pin<&mut FolderModel>, sources_json: &QString);
+        /// Explicit Tree projection intent; an initialized cache is not an active view.
+        #[qinvokable]
+        #[cxx_name = "deleteTreeSourcesPermanently"]
+        fn delete_tree_sources_permanently(self: Pin<&mut FolderModel>, sources_json: &QString);
         #[qinvokable]
         #[cxx_name = "clearCreationError"]
         fn clear_creation_error(self: Pin<&mut FolderModel>);
@@ -546,22 +550,15 @@ struct TreeDeleteSelectionIntent {
     order: Vec<TreeReceipt>,
 }
 impl TreeDeleteSelectionIntent {
-    fn capture(model: &qobject::FolderModel) -> Self {
+    fn capture(model: &qobject::FolderModel, tree: bool) -> Self {
         let owner = Arc::clone(&model.rust().selection_context);
         let context = owner.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let revision = context.revision();
         let lead = context.lead().map(str::to_owned);
         drop(context);
         Self {
-            owner,
-            revision,
-            lead,
-            generation: model.rust().generation,
-            order: if model.rust().tree.get().is_some() {
-                model.tree_context_order()
-            } else {
-                Vec::new()
-            },
+            owner, revision, lead, generation: model.rust().generation,
+            order: if tree { model.tree_context_order() } else { Vec::new() },
         }
     }
     fn candidates(&self, targets: &BTreeSet<String>) -> Vec<TreeReceipt> {
@@ -1282,7 +1279,13 @@ impl qobject::FolderModel {
         self.delete_sources_permanently(&sources);
     }
     /// Consume captured sources, never the selection at confirmation time.
-    pub fn delete_sources_permanently(mut self: Pin<&mut Self>, sources_json: &QString) {
+    pub fn delete_sources_permanently(self: Pin<&mut Self>, sources_json: &QString) {
+        self.delete_sources_impl(sources_json, false);
+    }
+    pub fn delete_tree_sources_permanently(self: Pin<&mut Self>, sources_json: &QString) {
+        self.delete_sources_impl(sources_json, true);
+    }
+    fn delete_sources_impl(mut self: Pin<&mut Self>, sources_json: &QString, tree: bool) {
         if self.rust().trashing || self.rust().busy {
             self.as_mut().set_trash_error(message(codes::DIRECTORY_BUSY, &[]));
             return;
@@ -1304,9 +1307,8 @@ impl qobject::FolderModel {
         };
         // Capture the published Tree order, never reconstruct a deleted cursor from a URI.
         // The operation owns this intent only until its single completion callback.
-        let intent = TreeDeleteSelectionIntent::capture(self.as_ref().get_ref());
-        let target_uris: BTreeSet<_> =
-            targets.iter().map(|source| source.uri.to_string()).collect();
+        let intent = TreeDeleteSelectionIntent::capture(self.as_ref().get_ref(), tree);
+        let target_uris: BTreeSet<_> = targets.iter().map(|source| source.uri.to_string()).collect();
         let candidates = intent.candidates(&target_uris);
         let cancellation = CancellationToken::new();
         self.as_mut().rust_mut().trash_serial = serial;
@@ -4094,6 +4096,19 @@ mod tree_delete_selection_tests {
         selection(&intent.owner).clear();
         intent.apply(&intent.owner, 7, &order[1..2], Some(order[2].clone()), false);
         assert!(selection(&intent.owner).is_empty());
+    }
+    #[test]
+    fn non_tree_intent_has_no_successor_authority_even_with_a_retained_nested_lead() {
+        let (mut intent, order) = fixture();
+        // The flat entry point captures no Tree order, regardless of an older Tree cache.
+        intent.order.clear();
+        assert!(intent.candidates(&BTreeSet::from([order[1].0.clone()])).is_empty());
+        intent.apply(&intent.owner, 7, &order[1..2], Some(order[2].clone()), false);
+        let context = selection(&intent.owner);
+        assert_eq!(context.revision(), intent.revision);
+        assert_eq!(context.len(), 1);
+        assert!(context.contains(&order[1].0, &order[1].1));
+        assert!(!context.contains(&order[2].0, &order[2].1));
     }
     #[test]
     fn no_success_is_noop_and_cancel_never_selects_successor() {
