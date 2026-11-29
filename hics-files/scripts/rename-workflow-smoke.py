@@ -15,7 +15,7 @@ from urllib.parse import quote_from_bytes
 from fixture_inventory import inventory
 
 VIEWS = ('icons', 'details', 'columns', 'tree', 'gallery')
-CASES = ('next', 'next-chain', 'repeat-submit', 'repeat-submit-late', 'previous', 'same-name', 'last-boundary', 'first-boundary',
+CASES = ('next', 'next-chain', 'repeat-submit', 'repeat-submit-late', 'cancel-after-worker', 'previous', 'same-name', 'last-boundary', 'first-boundary',
          'focus-valid', 'focus-conflict', 'focus-invalid', 'cancel',
          'tab-conflict', 'tab-invalid', 'latest-pointer', 'programmatic-focus', 'tree-parent-next')
 parser = argparse.ArgumentParser(description=__doc__)
@@ -143,7 +143,7 @@ try:
             assert evidence['preArmSnapshot']['text'] == typed and evidence['preArmSnapshot']['uri'] == uri(source), evidence
             assert evidence['preArmSnapshot']['receipt'] == evidence['sourceReceipt'], evidence
             continuation = scenario in ('next', 'next-chain', 'repeat-submit', 'repeat-submit-late', 'previous', 'same-name', 'tree-parent-next')
-            mutated = scenario in ('next', 'next-chain', 'repeat-submit', 'repeat-submit-late', 'previous', 'first-boundary', 'last-boundary',
+            mutated = scenario in ('next', 'next-chain', 'repeat-submit', 'repeat-submit-late', 'cancel-after-worker', 'previous', 'first-boundary', 'last-boundary',
                                    'focus-valid', 'latest-pointer', 'tree-parent-next')
             expected = dict(before)
             if scenario in ('repeat-submit', 'repeat-submit-late'):
@@ -152,6 +152,16 @@ try:
                 if scenario == 'repeat-submit-late':
                     assert evidence['repeatLateInjected'], evidence
                     assert 'CONTROLLED ORDER: real Enter/Tab at creating=false with original continuationPending editor' in log, log
+            if scenario in ('repeat-submit-late', 'cancel-after-worker'):
+                window = evidence['lateWindow']
+                assert not window['creatingDirectory'] and window['continuationPending'] and window['originalFieldFocused'], evidence
+                assert window['uri'] == uri(source) and window['text'] == typed and window['sourceReceipt'] == evidence['sourceReceipt'], evidence
+            if scenario == 'cancel-after-worker':
+                assert evidence['repeatPendingSeen'] and evidence['cancelLateInjected'] and not evidence['repeatLateInjected'], evidence
+                assert 'CONTROLLED ORDER: real Escape at creating=false with original continuationPending editor' in log, log
+                assert not evidence['editorOpen'] and evidence['currentUri'] == uri(target) and evidence['error'] == '', evidence
+                assert len(evidence['selected']) == 1 and evidence['selected'][0]['uri'] == uri(target), evidence
+                assert evidence['selected'][0]['identity'] == evidence['sourceReceipt'][0]['identity'], evidence
             if mutated:
                 expected = {(target + name[len(source):] if name == source or name.startswith(source + b'/') else name): value
                             for name, value in before.items()}
