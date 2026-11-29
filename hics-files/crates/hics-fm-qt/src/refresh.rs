@@ -278,7 +278,9 @@ impl qobject::FolderModel {
                         model.as_mut().rust_mut().visible = visible;
                         model.as_mut().rust_mut().row_by_id = by_id;
                         model.as_mut().rust_mut().entry_serial = entry_serial;
-                        model.as_mut().rust_mut().selection.reconcile(&present);
+                        // Projection absence is not removal (hidden/filter retention).
+                        let existing = model.rust().entries.iter().map(|entry| entry.id).collect();
+                        model.as_mut().rust_mut().selection.reconcile(&existing);
                         let updated=model.as_mut().update_rows(&updates);
                         model.as_mut().rust_mut().projecting = false;
                         if !updated {
@@ -300,8 +302,11 @@ impl qobject::FolderModel {
                                 "Результат изменился; F3 повторит поиск.",
                             ));
                         }
-                        let count = i32::try_from(model.rust().selection.len()).unwrap_or(i32::MAX);
-                        model.as_mut().set_selected_count(count);
+                        if !model.rust().filter.needle().is_empty() {
+                            model.as_mut().apply_filter();
+                        } else {
+                            model.as_mut().publish_visible_selection();
+                        }
                         model.as_mut().set_error(QString::default());
                         model.as_mut().refresh_applied();
                         if let Some((parent, name, _)) =

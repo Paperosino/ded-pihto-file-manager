@@ -536,15 +536,13 @@ impl qobject::FolderModel {
         }
     }
     pub fn prepare_rename(mut self: Pin<&mut Self>) -> bool {
-        if self.rust().creating_directory || self.rust().busy || self.rust().selection.len() != 1 {
+        if self.rust().creating_directory
+            || self.rust().busy
+            || self.visible_selected_ids().len() != 1
+        {
             return false;
         }
-        let row = self
-            .rust()
-            .selection
-            .ids()
-            .next()
-            .and_then(|id| self.rust().row_by_id.get(&id).copied());
+        let row = self.visible_selected_ids().first().and_then(|id| self.rust().row_by_id.get(id).copied());
         let Some(entry) = row.and_then(|row| self.entry_at_row(row)).cloned() else {
             return false;
         };
@@ -942,7 +940,7 @@ impl qobject::FolderModel {
         };
         let mut paths = Vec::new();
         // Collect the ids first: building paths may need to report an error through `self`.
-        let selected: Vec<EntryId> = self.rust().selection.ids().collect();
+        let selected = self.visible_selected_ids();
         for id in selected {
             let Some(row) = self.rust().row_by_id.get(&id).copied() else { continue };
             let Some(entry) = self.entry_at_row(row) else { continue };
@@ -1040,7 +1038,7 @@ impl qobject::FolderModel {
         let Some(parent) = self.rust().uri.clone() else {
             return;
         };
-        let selected: Vec<EntryId> = self.rust().selection.ids().collect();
+        let selected = self.visible_selected_ids();
         let mut targets = Vec::new();
         for id in selected {
             let Some(row) = self.rust().row_by_id.get(&id).copied() else { continue };
@@ -1141,7 +1139,7 @@ impl qobject::FolderModel {
             return;
         };
         let mut targets = Vec::new();
-        let selected: Vec<EntryId> = self.rust().selection.ids().collect();
+        let selected = self.visible_selected_ids();
         for id in selected {
             let Some(entry) =
                 self.rust().row_by_id.get(&id).copied().and_then(|row| self.entry_at_row(row))
@@ -1519,6 +1517,27 @@ impl qobject::FolderModel {
         self.as_mut().rust_mut().selection.clear();
         self.publish_selection(before);
     }
+    /// Operation targets remain the visible selection, even while filtered identities
+    /// are retained for restoration. Never expand a command to off-projection files.
+    fn visible_selected_ids(&self) -> Vec<EntryId> {
+        visible_selection_ids(&self.rust().selection, &self.rust().row_by_id)
+    }
+
+    pub(crate) fn publish_selected_count(mut self: Pin<&mut Self>) {
+        let count = i32::try_from(self.visible_selected_ids().len()).unwrap_or(i32::MAX);
+        self.as_mut().set_selected_count(count);
+    }
+
+    /// A rebuilt projection has fresh cached rows, even when the identity set did not
+    /// change. Restore their selected role before notifying count consumers.
+    pub(crate) fn publish_visible_selection(mut self: Pin<&mut Self>) {
+        let changes: Vec<_> = self.rust().row_by_id.iter().map(|(id, row)| {
+            qobject::SelectionChange { row: *row, selected: self.rust().selection.contains(*id) }
+        }).collect();
+        self.as_mut().update_selection(&changes);
+        self.publish_selected_count();
+    }
+
     fn publish_selection(mut self: Pin<&mut Self>, before: BTreeSet<EntryId>) {
         let after: BTreeSet<_> = self.rust().selection.ids().collect();
         let changes: Vec<_> = before
@@ -1532,8 +1551,7 @@ impl qobject::FolderModel {
             .collect();
         self.as_mut().update_selection(&changes);
         // dataChanged subscribers may synchronously change selection again.
-        let current_count = i32::try_from(self.rust().selection.len()).unwrap_or(i32::MAX);
-        self.as_mut().set_selected_count(current_count);
+        self.as_mut().publish_selected_count();
         self.as_mut().publish_total_count();
     }
     /// One captured URI/identity observation; never resolve metadata on the UI thread.
@@ -1898,8 +1916,7 @@ impl qobject::FolderModel {
     ///
     /// A pattern that cannot be applied leaves the previous projection in place and
     /// reports the reason, rather than emptying the list (REQ-SEARCH-011).
-    fn apply_filter(mut self: Pin<&mut Self>) {
-        let before: Vec<EntryId> = self.rust().selection.ids().collect();
+    pub(crate) fn apply_filter(mut self: Pin<&mut Self>) {
         // The name text is a temporary, so it is materialised before the borrow.
         //
         // It is the lossy text of the raw name bytes — what the row shows — rather than
@@ -1993,14 +2010,9 @@ impl qobject::FolderModel {
                 self.as_mut().append_rows(&rows);
                 self.as_mut().set_filter_error(QString::default());
                 self.as_mut().set_filter_error_span(None);
-                let present: BTreeSet<EntryId> = self
-                    .rust()
-                    .visible
-                    .iter()
-                    .filter_map(|source| self.rust().entries.get(*source).map(|entry| entry.id))
-                    .collect();
-                self.as_mut().rust_mut().selection.reconcile(&present);
-                self.as_mut().publish_selection(before.into_iter().collect());
+                // Filtering changes visibility, not existence: retain hidden identities.
+                self.as_mut().publish_visible_selection();
+                self.as_mut().publish_total_count();
             },
             Err(error) => {
                 // Keep the previous result: an unusable pattern must not blank the list.
@@ -2119,7 +2131,6 @@ impl qobject::FolderModel {
         let cursor = identity
             .and_then(|id| by_id.get(&id).copied())
             .unwrap_or_else(|| if count == 0 { -1 } else { current.max(0).min(count - 1) });
-        let present = by_id.keys().copied().collect();
         let old_map = std::mem::replace(&mut self.as_mut().rust_mut().row_by_id, by_id);
         let old_visible = std::mem::replace(&mut self.as_mut().rust_mut().visible, visible);
         self.as_mut().rust_mut().projecting = true;
@@ -2136,10 +2147,12 @@ impl qobject::FolderModel {
             }
             return current;
         }
-        self.as_mut().rust_mut().selection.reconcile(&present);
-        let selected = i32::try_from(self.rust().selection.len()).unwrap_or(i32::MAX);
-        self.as_mut().set_selected_count(selected);
         self.as_mut().set_show_hidden(next);
+        if !self.rust().filter.needle().is_empty() {
+            self.as_mut().apply_filter();
+        } else {
+            self.as_mut().publish_visible_selection();
+        }
         // Remember the change for this folder (REQ-VIEW-001); the disk write is debounced.
         self.as_mut().remember_view();
         let pending = self.as_mut().rust_mut().pending_navigation.take();
@@ -2147,7 +2160,11 @@ impl qobject::FolderModel {
             self.start_listing(uri);
             return -1;
         }
-        cursor
+        // An active filter may have changed the row order/count again.
+        identity.and_then(|id| self.rust().row_by_id.get(&id).copied()).unwrap_or_else(|| {
+            let count = i32::try_from(self.rust().visible.len()).unwrap_or(i32::MAX);
+            if count == 0 { -1 } else { cursor.max(0).min(count - 1) }
+        })
     }
     /// Apply the remembered view state for `uri`, or its nearest ancestor's (REQ-VIEW-002).
     ///
@@ -2898,6 +2915,31 @@ fn describe_trash_error(error: &VfsError) -> QString {
             _ => message(codes::TRASH_REFUSED, &[&source.to_string()]),
         },
         other => message(codes::TRASH_REFUSED, &[&other.to_string()]),
+    }
+}
+
+/// Intersect retained identities with the published projection. Display consumers and
+/// operation snapshots deliberately keep their existing visible-only contract.
+fn visible_selection_ids(selection: &Selection, rows: &BTreeMap<EntryId, i32>) -> Vec<EntryId> {
+    selection.ids().filter(|id| rows.contains_key(id)).collect()
+}
+
+#[cfg(test)]
+mod visible_selection_tests {
+    use super::*;
+
+    #[test]
+    fn filtering_retains_identity_but_limits_count_and_command_targets() {
+        let mut selection = Selection::default();
+        selection.select_all(&[EntryId(1), EntryId(2)]);
+        let filtered = BTreeMap::from([(EntryId(2), 0)]);
+        assert_eq!(visible_selection_ids(&selection, &filtered), vec![EntryId(2)]);
+        assert_eq!(selection.ids().collect::<Vec<_>>(), vec![EntryId(1), EntryId(2)]);
+        let all = BTreeMap::from([(EntryId(1), 0), (EntryId(2), 1)]);
+        assert_eq!(visible_selection_ids(&selection, &all).len(), 2);
+        // Only a confirmed removal prunes the retained hidden identity.
+        selection.reconcile(&BTreeSet::from([EntryId(2)]));
+        assert_eq!(selection.ids().collect::<Vec<_>>(), vec![EntryId(2)]);
     }
 }
 
