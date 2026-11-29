@@ -135,6 +135,36 @@ FocusScope {
     property string renameTargetUri: ""
     readonly property string inlineRenameUri: newFolderEditing && creationEditor.anchored ? renameTargetUri : ""
     property var entryEditOwner: null
+    property int entryEditGeneration: 0
+    function cancelEntryFocus() {
+        ++entryEditGeneration
+        if (entryFocus) { entryFocus.stop(); entryFocus.request = null }
+    }
+    onNewFolderEditingChanged: if (!newFolderEditing) cancelEntryFocus()
+    function scheduleEntryFocus(owner, rename) {
+        cancelEntryFocus()
+        entryFocus.request = { generation: entryEditGeneration, owner: owner,
+            uri: rename ? renameTargetUri : "", rename: rename, tree: treeActive, viewMode: mode,
+            focusOwner: root.Window.window ? root.Window.window.activeFocusItem : null }
+        entryFocus.restart()
+    }
+    Timer {
+        id: entryFocus
+        interval: 0
+        property var request: null
+        onTriggered: {
+            const pending = request
+            request = null
+            if (!pending || pending.generation !== root.entryEditGeneration || !root.newFolderEditing
+                    || pending.owner !== root.entryEditOwner || pending.owner !== root.activeDirectoryModel
+                    || pending.rename !== root.renamingEntry || pending.tree !== root.treeActive
+                    || pending.viewMode !== root.mode
+                    || (pending.rename && pending.uri !== root.renameTargetUri)
+                    || root.externalModalOpen || root.contextMenuVisible || !root.Window.window
+                    || root.Window.window.activeFocusItem !== pending.focusOwner) return
+            creationEditor.focusName()
+        }
+    }
     // The editor belongs to the pane, never to a recycled delegate. Only placement
     // follows the live name slot; losing that slot preserves the field and IME draft.
     readonly property var renameViewport: {
@@ -226,22 +256,21 @@ FocusScope {
         renamingEntry = true
         newFolderEditing = true
         creationEditor.text = owner.renameName
-        Qt.callLater(() => {
-            if (owner === activeDirectoryModel && tree === treeActive && newFolderEditing
-                && renamingEntry && !externalModalOpen && !contextMenuVisible)
-                creationEditor.focusName()
-        })
+        scheduleEntryFocus(owner, true)
     }
     function beginNewFolder() {
+        const owner = activeDirectoryModel
         cancelRepresentationCursor()
-        if (activeDirectoryModel.busy || activeDirectoryModel.creatingDirectory || newFolderEditing) return
+        if (!owner || owner.busy || owner.creatingDirectory || newFolderEditing || externalModalOpen) return
         clearTypeAhead()
-        activeDirectoryModel.clearCreationError()
-        entryEditOwner = activeDirectoryModel
+        owner.clearCreationError()
+        closeContextMenus()
+        if (owner !== activeDirectoryModel || externalModalOpen) return
+        entryEditOwner = owner
         renamingEntry = false
         newFolderEditing = true
         creationEditor.text = qsTr("New folder")
-        Qt.callLater(() => { if (newFolderEditing) creationEditor.focusName() })
+        scheduleEntryFocus(owner, false)
     }
     function cancelNewFolder() {
         if (entryEditOwner && entryEditOwner.creatingDirectory) return
