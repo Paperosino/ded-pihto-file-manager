@@ -274,7 +274,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_RENAME") == 1) {
         if (mode == "conflict" || mode == "swap") {
             if (model->property("creationError").toString().isEmpty()) return;
             if (!view->property("newFolderEditing").toBool() || !field || field->property("text").toString() != typed) { fail("failed rename discarded input"); return; }
-            capture(".error.png", 10); return;
+            stage = 25; return;
         }
         if (view->property("newFolderEditing").toBool()) return;
         QString rows;
@@ -297,6 +297,43 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_RENAME") == 1) {
         if (!QMetaObject::invokeMethod(model, "treeSelectionLeadUri", Q_RETURN_ARG(QString, lead)) || lead != targetUri) { fail("rename lost Tree selection lead"); return; }
         if (!row->property("selected").toBool() || view->property("selectionCount").toInt() != 1 || view->property("retainedSelectionCount").toInt() != 1 || tree->property("currentUri").toString() != targetUri) { fail("rename lost selection or lead cursor"); return; }
         capture(".result.png", 12); return;
+    }
+    if (stage == 25) {
+        // Observe a frame after the error text changed before checking final layout.
+        if (!readyFrame()) return;
+        if (!persistentField || persistentField != field || !view->property("newFolderEditing").toBool()
+            || field->property("text").toString() != typed) { fail("settled error replaced editor or draft"); return; }
+        QVariant slotValue;
+        if (!QMetaObject::invokeMethod(view, "renameNameSlot", Q_RETURN_ARG(QVariant, slotValue), Q_ARG(QVariant, QVariant(firstUri)))) {
+            fail("error live name slot unavailable"); return;
+        }
+        auto* slot = qobject_cast<QQuickItem*>(object(slotValue));
+        auto* row = rowFor(firstUri);
+        if (!slot || !row) { fail("error source row/name slot disappeared"); return; }
+        const auto fieldFrame = field->mapRectToScene(QRectF(0, 0, field->width(), field->height()));
+        const auto slotFrame = slot->mapRectToScene(QRectF(0, 0, slot->width(), slot->height()));
+        auto* editor = view->findChild<QQuickItem*>("newFolderEditor");
+        qWarning() << "tree-rename settled error geometry" << "fieldFrame" << fieldFrame << "nameSlot" << slotFrame
+            << "rowFrame" << row->mapRectToScene(QRectF(0, 0, row->width(), row->height()))
+            << "editorHeight" << (editor ? editor->height() : -1);
+        if (!editor || editor->property("targetUri").toString() != firstUri
+            || qAbs(fieldFrame.center().y() - slotFrame.center().y()) > 1) {
+            fail("inline error moved field away from frozen source name"); return;
+        }
+        auto* support = editor->findChild<QQuickItem*>("renameSupportScroll");
+        if (!support || !support->isVisible() || !support->isEnabled()) {
+            fail("inline error support scroll unavailable"); return;
+        }
+        const auto supportFrame = support->mapRectToScene(QRectF(0, 0, support->width(), support->height()));
+        const auto viewFrame = view->mapRectToScene(QRectF(0, 0, view->width(), view->height()));
+        qWarning() << "tree-rename settled error support" << "supportFrame" << supportFrame
+            << "viewFrame" << viewFrame << "supportAbove" << editor->property("supportAbove")
+            << "contentHeight" << support->property("contentHeight") << "height" << support->height();
+        if (supportFrame.isEmpty() || !viewFrame.adjusted(-1, -1, 1, 1).contains(supportFrame)
+            || supportFrame.intersects(fieldFrame)) {
+            fail("inline error support leaves pane or overlaps anchored field"); return;
+        }
+        capture(".error.png", 10); return;
     }
     if (stage == 24) {
         if (!readyFrame()) return;

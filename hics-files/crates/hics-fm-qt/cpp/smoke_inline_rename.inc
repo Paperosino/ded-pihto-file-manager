@@ -295,6 +295,13 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_INLINE_RENAME") == 1) {
     if (stage == 30) {
         if (!ready() || viewport->property("moving").toBool()) return;
         if (!stable()) { fail("hidden editor lost draft before capture"); return; }
+        const auto preferredWidth = editor->property("preferredRenameWidth");
+        if (!preferredWidth.isValid() || preferredWidth.toReal() <= 0
+            || editor->width() > qMin(view->width(), preferredWidth.toReal()) + 1) {
+            qWarning() << "inline-rename hidden fallback width" << "actual" << editor->width()
+                << "preferred" << preferredWidth << "viewWidth" << view->width();
+            fail("hidden rename fallback expands beyond preferred width"); return;
+        }
         capture(".hidden.png", 31); return;
     }
     if (stage == 31) {
