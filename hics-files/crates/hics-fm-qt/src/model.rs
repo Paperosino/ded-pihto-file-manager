@@ -487,7 +487,7 @@ pub(crate) mod qobject {
         fn entry_edit_finished(self: Pin<&mut FolderModel>);
         #[qsignal]
         #[cxx_name = "renameCommitted"]
-        fn rename_committed(self: Pin<&mut FolderModel>, source_uri: QString, target_uri: QString);
+        fn rename_committed(self: Pin<&mut FolderModel>, source_uri: &QString, target_uri: &QString);
         #[qsignal]
         #[cxx_name = "directoryCreated"]
         fn directory_created(self: Pin<&mut FolderModel>, row: i32);
@@ -1010,10 +1010,9 @@ impl qobject::FolderModel {
                                 {
                                     return;
                                 }
-                                model.as_mut().rename_committed(
-                                    QString::from(source.as_str()),
-                                    QString::from(target.as_str()),
-                                );
+                                let source = QString::from(source.as_str());
+                                let target = QString::from(target.as_str());
+                                model.as_mut().rename_committed(&source, &target);
                             });
                         }
                     };
