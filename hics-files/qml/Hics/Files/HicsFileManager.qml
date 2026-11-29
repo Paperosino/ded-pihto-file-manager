@@ -735,95 +735,120 @@ ApplicationWindow {
             objectName: "viewStateNotice"
             Layout.fillWidth: true
             visible: hicsPreferences.viewStateError.length > 0
-            implicitHeight: viewStateNoticeContents.implicitHeight + Theme.spaceL * 2
+            implicitHeight: Math.min(viewStateNoticeContents.implicitHeight + Theme.spaceL * 2,
+                                     window.contentItem.height / 2)
+            Layout.minimumHeight: 0
             color: Theme.mErrorContainer
             radius: Theme.radiusMedium
             Accessible.role: Accessible.AlertMessage
             Accessible.name: viewStateNoticeTitle.text + ". " + viewStateNoticeMessage.text
-            ColumnLayout {
-                id: viewStateNoticeContents
-                anchors.centerIn: parent
-                width: Math.max(0, parent.width - Theme.spaceL * 2)
-                spacing: Theme.spaceS
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: Theme.spaceM
-                    MaterialIcon {
-                        symbol: "warning"
-                        color: Theme.mOnErrorContainer
-                        Layout.alignment: Qt.AlignTop
-                    }
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: Theme.spaceXS
-                        Label {
-                            id: viewStateNoticeTitle
-                            Layout.fillWidth: true
-                            text: qsTr("View settings could not be loaded")
-                            textFormat: Text.PlainText
-                            wrapMode: Text.Wrap
-                            color: Theme.mOnErrorContainer
-                            font.pixelSize: Theme.fontLarger
-                            font.weight: Font.DemiBold
-                        }
-                        Label {
-                            id: viewStateNoticeMessage
-                            Layout.fillWidth: true
-                            text: qsTr("Default views are used. View changes will not be saved in this session. The original views.json file is preserved.")
-                            textFormat: Text.PlainText
-                            wrapMode: Text.Wrap
-                            color: Theme.mOnErrorContainer
-                            font.pixelSize: Theme.fontNormal
-                        }
-                    }
+            ScrollView {
+                id: viewStateNoticeScroll
+                objectName: "viewStateNoticeScroll"
+                anchors.fill: parent
+                anchors.margins: Theme.spaceL
+                clip: true
+                contentWidth: availableWidth
+                contentHeight: viewStateNoticeContents.implicitHeight
+                function reveal(item) {
+                    const top = item.mapToItem(contentItem.contentItem, 0, 0).y
+                    const bottom = top + item.height
+                    if (item.height > availableHeight || top < contentItem.contentY) contentItem.contentY = top
+                    else if (bottom > contentItem.contentY + availableHeight)
+                        contentItem.contentY = Math.max(0, bottom - availableHeight)
                 }
-                Flow {
-                    Layout.fillWidth: true
-                    implicitHeight: childrenRect.height
+                ColumnLayout {
+                    id: viewStateNoticeContents
+                    width: viewStateNoticeScroll.availableWidth
                     spacing: Theme.spaceS
-                    // Preserve the shared button's focus/hover/pressed and reduced-motion
-                    // behavior; its foreground follows this error surface's semantic role.
-                    component NoticeButton: ToolbarButton {
-                        id: noticeButton
-                        contentItem: RowLayout {
-                            spacing: Theme.spaceS
-                            opacity: noticeButton.enabled ? 1 : 0.38
-                            MaterialIcon { symbol: noticeButton.symbol; color: noticeButton.checked ? Theme.mOnPrimaryContainer : Theme.mOnErrorContainer }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme.spaceM
+                        MaterialIcon {
+                            symbol: "warning"
+                            color: Theme.mOnErrorContainer
+                            Layout.alignment: Qt.AlignTop
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: Theme.spaceXS
                             Label {
-                                text: noticeButton.text
-                                font: noticeButton.font
+                                id: viewStateNoticeTitle
+                                Layout.fillWidth: true
+                                text: qsTr("View settings could not be loaded")
                                 textFormat: Text.PlainText
-                                color: noticeButton.checked ? Theme.mOnPrimaryContainer : Theme.mOnErrorContainer
+                                wrapMode: Text.Wrap
+                                color: Theme.mOnErrorContainer
+                                font.pointSize: Theme.bodySmallPointSize
+                                font.variableAxes: ({ "opsz": Theme.bodySmallPointSize })
+                                font.weight: Font.DemiBold
+                            }
+                            Label {
+                                id: viewStateNoticeMessage
+                                Layout.fillWidth: true
+                                text: qsTr("Default views are used. View changes will not be saved in this session. The original views.json file is preserved.")
+                                textFormat: Text.PlainText
+                                wrapMode: Text.Wrap
+                                color: Theme.mOnErrorContainer
+                                font.pointSize: Theme.bodySmallPointSize
+                                font.variableAxes: ({ "opsz": Theme.bodySmallPointSize })
                             }
                         }
                     }
-                    NoticeButton {
-                        objectName: "viewStateNoticeOpenFolder"
-                        text: qsTr("Open settings folder")
-                        symbol: "folder_open"
-                        enabled: hicsPreferences.viewStateFolderUri.length > 0
-                        onClicked: {
-                            const target = window.secondaryActive && secondaryLoader.item ? secondaryLoader.item.fileView : view
-                            if (target.navigateTo(hicsPreferences.viewStateFolderUri)) target.focusContent()
+                    Flow {
+                        Layout.fillWidth: true
+                        implicitHeight: childrenRect.height
+                        spacing: Theme.spaceS
+                        // Preserve the shared button's focus/hover/pressed and reduced-motion
+                        // behavior; its foreground follows this error surface's semantic role.
+                        component NoticeButton: ToolbarButton {
+                            id: noticeButton
+                            width: Math.min(implicitWidth, parent.width)
+                            implicitHeight: Math.max(Theme.rowHeights[3], contentItem.implicitHeight + topPadding + bottomPadding)
+                            font.pointSize: Theme.bodySmallPointSize
+                            font.variableAxes: ({ "opsz": Theme.bodySmallPointSize })
+                            onActiveFocusChanged: if (activeFocus) viewStateNoticeScroll.reveal(this)
+                            contentItem: RowLayout {
+                                spacing: Theme.spaceS
+                                opacity: noticeButton.enabled ? 1 : 0.38
+                                MaterialIcon { symbol: noticeButton.symbol; color: noticeButton.checked ? Theme.mOnPrimaryContainer : Theme.mOnErrorContainer }
+                                Label {
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.Wrap
+                                    text: noticeButton.text
+                                    font: noticeButton.font
+                                    textFormat: Text.PlainText
+                                    color: noticeButton.checked ? Theme.mOnPrimaryContainer : Theme.mOnErrorContainer
+                                }
+                            }
+                        }
+                        NoticeButton {
+                            objectName: "viewStateNoticeOpenFolder"
+                            text: qsTr("Open settings folder")
+                            symbol: "folder_open"
+                            enabled: hicsPreferences.viewStateFolderUri.length > 0
+                            onClicked: {
+                                const target = window.secondaryActive && secondaryLoader.item ? secondaryLoader.item.fileView : view
+                                if (target.navigateTo(hicsPreferences.viewStateFolderUri)) {
+                                    viewStateNoticeDetails.checked = false
+                                    target.focusContent()
+                                }
+                            }
+                        }
+                        NoticeButton {
+                            id: viewStateNoticeDetails
+                            objectName: "viewStateNoticeDetails"
+                            text: checked ? qsTr("Hide details") : qsTr("Show details")
+                            symbol: checked ? "expand_less" : "expand_more"
+                            checkable: true
+                            Accessible.description: qsTr("Technical details about the view settings error")
                         }
                     }
-                    NoticeButton {
-                        id: viewStateNoticeDetails
-                        objectName: "viewStateNoticeDetails"
-                        text: checked ? qsTr("Hide details") : qsTr("Show details")
-                        symbol: checked ? "expand_less" : "expand_more"
-                        checkable: true
-                        Accessible.description: qsTr("Technical details about the view settings error")
-                    }
-                }
-                ScrollView {
-                    objectName: "viewStateNoticeDetailsPanel"
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: Theme.rowHeights[4] * 2
-                    visible: viewStateNoticeDetails.checked
-                    clip: true
-                    contentWidth: availableWidth
                     TextArea {
+                        objectName: "viewStateNoticeDetailsPanel"
+                        Layout.fillWidth: true
+                        visible: viewStateNoticeDetails.checked
+                        onActiveFocusChanged: if (activeFocus) viewStateNoticeScroll.reveal(this)
                         text: hicsPreferences.viewStateError
                         readOnly: true
                         selectByMouse: true
@@ -833,7 +858,8 @@ ApplicationWindow {
                         selectedTextColor: Theme.mOnPrimary
                         selectionColor: Theme.mPrimary
                         font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontNormal
+                        font.pointSize: Theme.bodySmallPointSize
+                        font.variableAxes: ({ "opsz": Theme.bodySmallPointSize })
                         background: null
                         Accessible.name: qsTr("View settings error details")
                     }
