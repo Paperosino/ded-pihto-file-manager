@@ -393,6 +393,11 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
                 fail("rename action clipped or overlapping field"); return;
             }
         }
+        capture(".editor.png", 21); return;
+    }
+    if (stage == 21) {
+        if (!ready()) return;
+        if (!stable()) { fail("editor changed between settled capture and controlled focus seam"); return; }
         if (mode == "gallery") {
             auto* gallery = view->findChild<QQuickItem*>("galleryView");
             const auto cursor = gallery ? gallery->property("currentUri").toString() : QString();
@@ -428,7 +433,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
             }
             field->forceActiveFocus();
         }
-        capture(".editor.png", 3); return;
+        stage = 3; return;
     }
     if (stage == 3) {
         if (!ready() || viewport->property("moving").toBool()) return;
