@@ -19,10 +19,10 @@ Button {
         delay: 700
         width: Math.min(implicitWidth, control.Window.window
             ? Math.max(0, control.Window.window.width - 2 * margins) : implicitWidth)
-        padding: Theme.small
+        padding: Theme.padM
         margins: Theme.small
         font.family: Theme.fontFamily
-        font.pixelSize: Theme.fontNormal
+        font.pointSize: Theme.bodySmallPointSize
         contentItem: Text {
             text: toolTip.text
             font: toolTip.font
@@ -32,7 +32,7 @@ Button {
         }
         background: Rectangle {
             color: Theme.inverseSurface
-            radius: Theme.radiusSmall
+            radius: Theme.radiusMedium
         }
     }
     implicitHeight: wrapText ? Math.max(Theme.rowHeights[3], contentItem.implicitHeight + topPadding + bottomPadding) : 40
