@@ -2,7 +2,8 @@
 // the worker syscall is still running. Include before generic readiness returns.
 if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SPLIT_JOB") == 1) {
     struct SplitJobProbe {
-        int stage = 0, frameStage = -1;
+        int stage = 0, frameStage = -1, reportedStage = -1;
+        qint64 nextDiagnostic = 0;
         bool connected = false, dispatching = false;
         quint64 frames = 0, barrier = 0;
         ulong stamp = 1700000;
@@ -24,7 +25,6 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SPLIT_JOB") == 1) {
         p.stage = -1; QCoreApplication::exit(898);
     };
     if (p.stage < 0) return;
-    if (p.deadline.elapsed() > 25000) { fail("own readiness deadline"); return; }
     auto object = [](QObject* owner, const char* name) -> QObject* {
         return owner ? owner->findChild<QObject*>(QString::fromLatin1(name)) : nullptr;
     };
@@ -63,21 +63,43 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SPLIT_JOB") == 1) {
         }
         return true;
     };
-    auto ready = [&](QObject* view, const QString& path) {
+    auto idle = [&](QObject* view) {
         auto* model = ref(view, "activeDirectoryModel");
-        if (!view || !model) return false;
-        const auto location = view->property("activeLocation").toString();
-        return (location == path || location == QUrl::fromLocalFile(path).toString(QUrl::FullyEncoded))
-            && !model->property("busy").toBool() && !model->property("sorting").toBool()
+        return model && !model->property("busy").toBool() && !model->property("sorting").toBool()
             && !model->property("refreshing").toBool();
+    };
+    auto ready = [&](QObject* view, const QString& path) {
+        if (!view || !idle(view)) return false;
+        const auto location = view->property("activeLocation").toString();
+        return location == path || location == QUrl::fromLocalFile(path).toString(QUrl::FullyEncoded);
     };
     const auto home = QDir::homePath();
     const bool primaryOwner = qEnvironmentVariableIntValue("HICS_FM_SMOKE_SPLIT_JOB_PRIMARY") == 1;
     auto* primary = object(root, "folderView");
     auto* secondary = ref(ref(object(root, "secondaryPanelLoader"), "item"), "fileView");
     auto* active = ref(root, "activeFileView");
+    // Bounded periodic diagnostics plus stage transitions, before readiness returns.
+    if (p.reportedStage != p.stage || p.deadline.elapsed() >= p.nextDiagnostic) {
+        p.reportedStage = p.stage; p.nextDiagnostic = p.deadline.elapsed() + 5000;
+        auto describe = [&](QObject* view) {
+            auto* model = ref(view, "activeDirectoryModel");
+            return QStringLiteral("location=%1 busy=%2 sorting=%3 refreshing=%4 trashing=%5")
+                .arg(view ? view->property("activeLocation").toString() : QStringLiteral("<no-view>"))
+                .arg(model ? model->property("busy").toInt() : -1)
+                .arg(model ? model->property("sorting").toInt() : -1)
+                .arg(model ? model->property("refreshing").toInt() : -1)
+                .arg(model ? model->property("trashing").toInt() : -1);
+        };
+        auto* address = object(root, "addressField");
+        qWarning() << "split-job diagnostic stage" << p.stage << "elapsed" << p.deadline.elapsed()
+                   << "primary" << describe(primary) << "secondary" << describe(secondary)
+                   << "active" << active << "focus" << window->activeFocusItem()
+                   << "address" << (address ? address->property("text") : QVariant())
+                   << "split" << root->property("splitOpen") << "fonts" << root->property("fontsReady");
+    }
+    if (p.deadline.elapsed() > 25000) { fail("own readiness deadline"); return; }
     if (p.stage == 0) {
-        if (!primary || !root->property("fontsReady").toBool()) return;
+        if (!primary || !idle(primary) || !root->property("fontsReady").toBool()) return;
         if (!home.startsWith("/var/tmp/dpfm/") || !QFile::exists(home + "/../split-job-fixture")) { fail("private fixture required"); return; }
         p.primary = primary; p.stage = 1; navigate(home + "/primary"); return;
     }
@@ -86,7 +108,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SPLIT_JOB") == 1) {
         p.stage = 2; key(Qt::Key_E, Qt::ControlModifier | Qt::ShiftModifier); return;
     }
     if (p.stage == 2) {
-        if (!secondary || !root->property("splitOpen").toBool() || active != secondary || !frame()) return;
+        if (!secondary || !idle(secondary) || !root->property("splitOpen").toBool() || active != secondary || !frame()) return;
         p.secondary = secondary; p.stage = 3; navigate(home + "/secondary"); return;
     }
     if (p.stage == 3) {
