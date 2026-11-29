@@ -38,6 +38,20 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_HEADER_GEOMETRY") == 1) {
     if (!view || !header || !handleItem || !size || !modified || !menu) { fail("missing actual header/menu"); return; }
     if (!root->property("fontsReady").toBool() || model->property("busy").toBool()
         || model->property("sorting").toBool()) return;
+    auto trace = [&](const char* where, int expected = -1) {
+        QString stored;
+        const bool readable = QMetaObject::invokeMethod(model, "columnWidthsJson", Q_RETURN_ARG(QString, stored));
+        QQuickItem* area = nullptr;
+        for (auto* child : handleItem->childItems())
+            if (child->metaObject()->indexOfProperty("startX") >= 0) { area = child; break; }
+        const auto handleScene = handleItem->mapToScene(QPointF());
+        std::fprintf(stderr, "header-trace %s stage=%d expected=%d header=%d view=%d model=%s handleScene=(%.3f,%.3f) handleLocal=(%.3f,%.3f) area=%d pressed=%d mouse=(%.3f,%.3f) start=(%.3f,%d)\n",
+            where, stage, expected, header->property("sizeWidth").toInt(), view->property("sizeColumnWidth").toInt(),
+            readable ? qPrintable(stored) : "<unreadable>", handleScene.x(), handleScene.y(), handleItem->x(), handleItem->y(),
+            area != nullptr, area ? area->property("pressed").toBool() : false,
+            area ? area->property("mouseX").toDouble() : 0, area ? area->property("mouseY").toDouble() : 0,
+            area ? area->property("startX").toDouble() : 0, area ? area->property("startWidth").toInt() : 0);
+    };
     auto send = [&](QEvent::Type type, const QPointF& point, Qt::MouseButtons buttons) {
         QMouseEvent event(type, point, point, type == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton,
                           buttons, Qt::NoModifier);
@@ -45,7 +59,11 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_HEADER_GEOMETRY") == 1) {
         // Keep separate gestures outside Qt's double-click interval; a deliberate double
         // click is sent explicitly below with the proper event type.
         event.setTimestamp(stamp += 1000);
+        std::fprintf(stderr, "header-input stage=%d type=%d scene=(%.3f,%.3f) header=(%.3f,%.3f) buttons=%d timestamp=%lu\n",
+            stage, int(type), point.x(), point.y(), header->mapFromScene(point).x(), header->mapFromScene(point).y(), int(buttons), event.timestamp());
+        trace("before-event");
         QCoreApplication::sendEvent(window, &event);
+        trace("after-event");
     };
     auto click = [&](const char* name) {
         auto* item = root->findChild<QQuickItem*>(name);
@@ -98,6 +116,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_HEADER_GEOMETRY") == 1) {
             && qAbs(label->mapToScene(QPointF()).x() - size->mapToScene(QPointF()).x()) < 0.75;
     };
     auto widthIs = [&](int expected) {
+        trace("width-assert", expected);
         if (header->property("sizeWidth").toInt() != expected) return false;
         QString stored;
         if (!QMetaObject::invokeMethod(model, "columnWidthsJson", Q_RETURN_ARG(QString, stored))) return false;
@@ -135,7 +154,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_HEADER_GEOMETRY") == 1) {
         stage = 5; return;
     }
     if (stage == 5) {
-        if (!widthIs(startWidth + 40) || !geometry()) { fail("second drag movement fed back moving local coordinates"); return; }
+        if (!widthIs(startWidth + 40) || !geometry()) { fail("second drag movement differs from fixed-header delta"); return; }
         send(QEvent::MouseMove, header->mapToScene(pressInHeader + QPointF(40, 0)), Qt::LeftButton);
         stage = 6; return;
     }
