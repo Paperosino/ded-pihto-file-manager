@@ -816,13 +816,16 @@ fn a_tree_from_a_trashless_mount_is_copied_but_source_retained() -> TestResult {
     }
     let sandbox = Sandbox::new()?;
     let home_facts = trash::mount_facts(sandbox.data()).ok_or("home mount facts")?;
-    let mount_facts = trash::mount_facts(&mount).ok_or("source mount facts")?;
+    let tree = mount.join("src");
+    assert!(fs::symlink_metadata(&tree)?.file_type().is_dir(), "fixture must be a real directory");
+    if !mount_trash_is_blocked(&tree) {
+        return Ok(());
+    }
+    let mount_facts = trash::mount_facts(&tree).ok_or("source mount facts")?;
     if home_facts.same_filesystem(&mount_facts) {
         eprintln!("SKIP cross-filesystem tree: fixture and home share a filesystem");
         return Ok(());
     }
-    let tree = mount.join("src");
-    assert!(tree.is_dir(), "the fixture tree must exist at {tree:?}");
     let result = trash::trash(&tree);
     assert!(matches!(result, Err(hics_fm_vfs::VfsError::Published { .. })));
     assert_eq!(fs::read(tree.join("a.txt"))?, b"alpha\n");
