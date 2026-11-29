@@ -181,6 +181,12 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
     if (!viewport || viewport->property("moving").toBool()) return;
     if (p.stage == 2) {
         if (!ready()) return;
+        if (mode == "gallery") {
+            auto* scroll = view->findChild<QQuickItem*>("galleryScroll");
+            auto* flick = scroll ? qobject_cast<QQuickItem*>(object(scroll->property("contentItem"))) : nullptr;
+            if (!flick) { fail("Gallery outer scroll viewport missing"); return; }
+            if (flick->property("moving").toBool()) { p.barrierStage = -1; return; }
+        }
         if (mode == "gallery" && visibleRect(viewport).height()+1 < viewport->height()) {
             auto* scroll = view->findChild<QQuickItem*>("galleryScroll");
             auto* flick = scroll ? qobject_cast<QQuickItem*>(object(scroll->property("contentItem"))) : nullptr;
