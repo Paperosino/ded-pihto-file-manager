@@ -532,7 +532,7 @@ use tokio_util::sync::CancellationToken;
 #[derive(Clone)]
 struct RenameTarget {
     id: EntryId,
-    tree_scope: Option<(Uri, u64)>,
+    tree_scope: Option<Uri>,
     identity: Option<hics_fm_vfs::LocalIdentity>,
     parent: Uri,
     source: Uri,
@@ -801,10 +801,9 @@ impl qobject::FolderModel {
         let Some(directory) = directory else { return false };
         let display = QString::from(name.edit_text().as_ref());
         let escaped = name.needs_escaped_edit();
-        let generation = self.rust().generation;
         self.as_mut().rust_mut().rename_target = Some(RenameTarget {
             id: EntryId(0),
-            tree_scope: Some((root, generation)),
+            tree_scope: Some(root),
             identity: Some(identity),
             parent,
             source,
@@ -823,7 +822,7 @@ impl qobject::FolderModel {
             self.as_mut().set_creation_error(message(codes::FOLDER_MOVED_OUT, &[""]));
             return;
         };
-        if !rename_scope_matches(&target, self.rust().uri.as_ref(), self.rust().generation) {
+        if !rename_scope_matches(&target, self.rust().uri.as_ref()) {
             let name = target.name.display_one_line().into_owned();
             self.set_creation_error(message(codes::FOLDER_MOVED_OUT, &[&name]));
             return;
@@ -889,7 +888,6 @@ impl qobject::FolderModel {
             .as_ref()
             .map(|target| target.parent.clone())
             .unwrap_or_else(|| scope.clone());
-        let generation = self.rust().generation;
         if name.as_bytes().len() > 255 {
             self.set_creation_error(QString::from(&format!(
                 "Имя длиннее 255 байт: {} байт, {} символов.",
@@ -961,7 +959,6 @@ impl qobject::FolderModel {
                         }
                     ),
                 };
-                let tree_generation_current = model.rust().generation == generation;
                 model.as_mut().set_creation_error(QString::from(&error));
                 model.as_mut().set_creating_directory(false);
                 if model.rust().creation_serial != serial {
@@ -986,9 +983,9 @@ impl qobject::FolderModel {
                                     .unwrap_or_else(std::sync::PoisonError::into_inner)
                                     .rename_receipt(frozen.source.as_str(), destination.as_str(), &identity);
                             }
-                            // Expansion is projection state rather than a checked receipt:
-                            // do not transplant paths into an intervening refreshed tree.
-                            if tree_generation_current {
+                            // Rename the current expansion paths, not an old captured
+                            // projection. A branch collapsed meanwhile stays collapsed.
+                            {
                                 let mut tree = tree_state(model.rust());
                                 let expanded = tree.expanded_uris().into_iter()
                                     .filter_map(|uri| remap_tree_uri(&uri, &frozen.source, &destination))
@@ -4646,9 +4643,9 @@ fn tree_rename_source(snapshot: &str) -> Option<(Uri, hics_fm_vfs::LocalIdentity
 }
 // Listing generations do not grant mutation authority: the engine checks the frozen
 // identity. They only gate migration of projection state after completion.
-fn rename_scope_matches(target: &RenameTarget, uri: Option<&Uri>, _generation: u64) -> bool {
+fn rename_scope_matches(target: &RenameTarget, uri: Option<&Uri>) -> bool {
     match &target.tree_scope {
-        Some((root, _)) => uri == Some(root),
+        Some(root) => uri == Some(root),
         None => uri == Some(&target.parent),
     }
 }
@@ -4710,22 +4707,17 @@ mod tree_rename_tests {
         let mut target = RenameTarget {
             id: EntryId(1),
             identity: Some(identity()),
-            tree_scope: Some((root.clone(), 8)),
+            tree_scope: Some(root.clone()),
             parent: parent.clone(),
             source,
             name: EntryName::new(b"old".to_vec())?,
         };
-        assert!(rename_scope_matches(&target, Some(&root), 8));
-        assert!(!rename_scope_matches(&target, Some(&parent), 8));
-        // An unrelated root listing refresh leaves the immutable draft admissible.
-        // It must still carry the original identity for the checked engine.
-        let frozen_identity = target.identity;
-        assert!(rename_scope_matches(&target, Some(&root), 9));
-        assert_eq!(target.identity, frozen_identity);
+        assert!(rename_scope_matches(&target, Some(&root)));
+        assert!(!rename_scope_matches(&target, Some(&parent)));
         let other_root = Uri::parse("file:///other-root")?;
-        assert!(!rename_scope_matches(&target, Some(&other_root), 9));
+        assert!(!rename_scope_matches(&target, Some(&other_root)));
         target.tree_scope = None;
-        assert!(rename_scope_matches(&target, Some(&parent), 9));
+        assert!(rename_scope_matches(&target, Some(&parent)));
         Ok(())
     }
     #[test]

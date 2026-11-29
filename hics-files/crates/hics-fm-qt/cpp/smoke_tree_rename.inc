@@ -1,4 +1,4 @@
-// Actual Tree input: plain Delete or a physical context-menu click. The driver owns the independent
+// Actual Tree rename input: F2 or a physical context-menu click. The driver owns the independent
 // namespace/bytes/inode/journal oracle; no action is invoked directly here.
 if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_RENAME") == 1) {
     static int stage = 0, barrierStage = -1;
@@ -210,7 +210,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_RENAME") == 1) {
         }
         if ((mode == "directory" || mode == "directory-refresh")) std::fprintf(stderr, "PASS: Tree rename preserves physical directory expansion and visible dangling child at new URI\n");
         QString lead;
-        if (!QMetaObject::invokeMethod(model, "treeSelectionLeadUri", Q_RETURN_ARG(QString, lead)) || lead != targetUri) { fail("rename lost Tree selection lead"); return;
+        if (!QMetaObject::invokeMethod(model, "treeSelectionLeadUri", Q_RETURN_ARG(QString, lead)) || lead != targetUri) { fail("rename lost Tree selection lead"); return; }
         if (!row->property("selected").toBool() || view->property("selectionCount").toInt() != 1 || view->property("retainedSelectionCount").toInt() != 1 || tree->property("currentUri").toString() != targetUri) { fail("rename lost selection or lead cursor"); return; }
         capture(".result.png", 12); return;
     }

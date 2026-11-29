@@ -1352,7 +1352,7 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+L"; enabled: !activeFileView.newFolderEditing && !window.anyModalOpen; onActivated: window.focusAddress() }
     Shortcut { sequence: "F6"; enabled: !activeFileView.newFolderEditing && window.focusNavigationAllowed; onActivated: window.cycleFocus(false) }
     Shortcut { sequence: "Shift+F6"; enabled: !activeFileView.newFolderEditing && window.focusNavigationAllowed; onActivated: window.cycleFocus(true) }
-    Shortcut { sequence: "F2"; autoRepeat: false; enabled: !activeFileView.newFolderEditing && activeFileView.activeFocus && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && folder.selectedCount === 1 && !activeFileView.typeAheadComposing; onActivated: activeFileView.beginRename() }
+    Shortcut { sequence: "F2"; autoRepeat: false; enabled: !activeFileView.newFolderEditing && activeFileView.activeFocus && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && activeFileView.selectionCount === 1 && !activeFileView.typeAheadComposing; onActivated: activeFileView.beginRename() }
     Shortcut { sequences: ["Ctrl+Shift+N", "F7"]; autoRepeat: false; enabled: !activeFileView.newFolderEditing && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.typeAheadComposing && !address.inputMethodComposing; onActivated: activeFileView.beginNewFolder() }
     Shortcut { sequence: "F5"; enabled: !activeFileView.newFolderEditing && !window.anyModalOpen; onActivated: folder.refresh() }
 }

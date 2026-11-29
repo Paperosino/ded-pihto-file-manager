@@ -666,6 +666,7 @@ void SmokeProbe::check() {
 #include "smoke_frozen_sources.inc"
 #include "smoke_tree_destructive.inc"
 #include "smoke_tree_trash.inc"
+#include "smoke_tree_rename.inc"
 #include "smoke_split_retention.inc"
 #include "smoke_split_job.inc"
 #include "smoke_preferences.inc"
@@ -6428,6 +6429,7 @@ int run_gui_test(QQmlApplicationEngine& engine, const QString& output, int expec
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_FROZEN_SOURCES") == 1
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_DESTRUCTIVE") == 1
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_TRASH") == 1
+        || qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_RENAME") == 1
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_SPLIT_RETENTION") == 1
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_SPLIT_JOB") == 1
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_RETAINED_HISTORY")
