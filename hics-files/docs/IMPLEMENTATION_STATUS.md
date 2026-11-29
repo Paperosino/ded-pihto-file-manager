@@ -2880,7 +2880,14 @@ exit 734. **Проверено, что дискриминирует**: прин�
 `REQ-A11Y-008/009/011/012/016` → `met`, у каждого — evidence и граница.
 Реестр: **53 met**. `HICS_FM_SMOKE_A11Y` — 2 PASS в ru и в en.
 TREEREAL, VIEWS, GALLERY, COLUMNS, KEYS — PASS. Тесты: 684, 0 падений
-(гейты PASS). Наблюдаемая нестабильность вне этого среза:
+(гейты PASS).
+
+### Нестабильный тест, не относящийся к срезу
+
 `operations::move_tests::crossfs_copy_is_journaled_and_keeps_the_source` падает с
-`WouldBlock` примерно раз в три полных прогона `-p hics-fm-qt --lib`; файлы этого
-среза его не касаются, проверка на базе — ниже.
+`Error: Io(Os { code: 11, kind: WouldBlock })` примерно раз в три полных прогона
+`cargo test -p hics-fm-qt --lib` (в одиночку и в составе `operations::move_tests` —
+всегда PASS). **Тот же тест с тем же сообщением падает на базе этого среза**
+(detached worktree на `HEAD~6`, отдельный `target/`): дефект существовал до волны,
+его файлы срез не трогает. Не исправлен здесь — это чужой срез (`operations.rs`,
+`/dev/shm`), и править его вслепую ради зелёной цифры нельзя.
