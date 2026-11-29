@@ -17,6 +17,7 @@ Rectangle {
     readonly property real fieldTop: fieldCenter.y - nameField.height / 2
     readonly property real fieldBottom: fieldCenter.y + nameField.height / 2
     property bool renameMode: false
+    property bool continuationPending: false
     property bool anchoredPlacement: true
     property real viewportHeight: 0
     property real viewportTop: 0
@@ -116,12 +117,15 @@ Rectangle {
         else nameField.selectAll()
     }
     function submit(direction = 0) {
-        if (directoryModel.creatingDirectory || nameField.inputMethodComposing) return
+        if (directoryModel.creatingDirectory || continuationPending || nameField.inputMethodComposing) return
         if (renameMode) {
+            // Admission can synchronously make the field read-only. Capture the
+            // active selection edge before Qt resets its cursor for that change.
+            const selection = { owner: directoryModel, target: targetUri, text: nameField.text,
+                cursor: nameField.cursorPosition, start: nameField.selectionStart, end: nameField.selectionEnd }
             if (renameSubmissionAdmission && !renameSubmissionAdmission(direction)) return
             errorFocus.stop()
-            submittedSelection = { owner: directoryModel, target: targetUri, text: nameField.text,
-                cursor: nameField.cursorPosition, start: nameField.selectionStart, end: nameField.selectionEnd }
+            submittedSelection = selection
             directoryModel.renameEntry(nameField.text)
         }
         else directoryModel.createDirectory(nameField.text)
@@ -150,7 +154,7 @@ Rectangle {
                 Layout.fillWidth: true
                 Layout.minimumWidth: editor.renameMode ? 0 : 100
                 enabled: editor.renameMode || !editor.directoryModel.creatingDirectory
-                readOnly: editor.renameMode && editor.directoryModel.creatingDirectory
+                readOnly: editor.renameMode && (editor.directoryModel.creatingDirectory || editor.continuationPending)
                 onReadOnlyChanged: if (!readOnly) editor.restoreRenameSelection()
                 selectByMouse: true
                 onTextEdited: editor.discardSubmittedSelection()
@@ -241,14 +245,14 @@ Rectangle {
         width: implicitWidth
         height: implicitHeight
         spacing: Theme.spaceXS
-        ToolbarButton { objectName: "createFolderConfirm"; text: editor.renameMode ? qsTr("Rename") : qsTr("Create folder"); symbol: "check"; compact: true; enabled: !editor.directoryModel.creatingDirectory && nameField.text.length > 0; onClicked: editor.submit() }
+        ToolbarButton { objectName: "createFolderConfirm"; text: editor.renameMode ? qsTr("Rename") : qsTr("Create folder"); symbol: "check"; compact: true; enabled: !editor.directoryModel.creatingDirectory && !editor.continuationPending && nameField.text.length > 0; onClicked: editor.submit() }
         ToolbarButton { objectName: "createFolderCancel"; text: editor.renameMode ? qsTr("Discard rename") : qsTr("Discard folder creation"); symbol: "close"; compact: true; enabled: !editor.directoryModel.creatingDirectory; onClicked: editor.cancelRequested() }
     }
     ScrollView {
         id: supportScroll
         objectName: "renameSupportScroll"
         visible: (editor.renameMode && editor.directoryModel.renameEscaped)
-            || editor.directoryModel.creatingDirectory || editor.directoryModel.creationError.length > 0
+            || editor.directoryModel.creatingDirectory || editor.continuationPending || editor.directoryModel.creationError.length > 0
         x: editor.supportBeside
             ? editor.supportOnRight ? editor.supportGroupRight + Theme.small - editor.x
                 : editor.supportGroupLeft - Theme.small - width - editor.x
@@ -287,7 +291,7 @@ Rectangle {
             width: supportScroll.availableWidth
             spacing: Theme.small
             Label { objectName: "byteRenameHint"; Layout.fillWidth: true; visible: editor.renameMode && editor.directoryModel.renameEscaped && !editor.directoryModel.creatingDirectory && !editor.directoryModel.creationError.length; text: qsTr("Byte name: \\xHH — one byte, \\n — newline, \\\\ — backslash. Escape sequences keep the original bytes."); textFormat: Text.PlainText; color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
-            Label { wrapMode: Text.Wrap; Layout.fillWidth: true; visible: editor.directoryModel.creatingDirectory && !editor.directoryModel.creationError.length; text: editor.renameMode ? qsTr("Renaming…") : qsTr("Creating folder…"); color: Theme.mOnSurfaceVariant }
+            Label { wrapMode: Text.Wrap; Layout.fillWidth: true; visible: (editor.directoryModel.creatingDirectory || editor.continuationPending) && !editor.directoryModel.creationError.length; text: editor.renameMode ? qsTr("Renaming…") : qsTr("Creating folder…"); color: Theme.mOnSurfaceVariant }
             Label { Layout.fillWidth: true; visible: editor.directoryModel.creationError.length > 0; text: editor.directoryModel.creationError; textFormat: Text.PlainText; color: Theme.error; wrapMode: Text.Wrap; Accessible.role: Accessible.AlertMessage }
         }
     }

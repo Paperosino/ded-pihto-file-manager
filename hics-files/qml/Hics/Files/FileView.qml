@@ -456,6 +456,7 @@ FocusScope {
         visible: root.newFolderEditing
         directoryModel: root.entryEditOwner || root.activeDirectoryModel
         renameMode: root.renamingEntry
+        continuationPending: root.renameAdvance !== null
         onCancelRequested: root.cancelNewFolder()
         renameSubmissionAdmission: direction => root.armRenameAdvance(direction)
     }
