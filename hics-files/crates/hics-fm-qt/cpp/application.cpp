@@ -692,6 +692,8 @@ void SmokeProbe::check() {
 #include "smoke_preferences.inc"
 #include "smoke_view_menu.inc"
 #include "smoke_header_geometry.inc"
+#include "smoke_selection_handoff.inc"
+#include "smoke_view_flush.inc"
     // Separate process probe: load the explicitly saved snapshot through actual UI controls.
     if(qEnvironmentVariableIntValue("HICS_FM_SMOKE_RESTORE_REPORT")==1) {
         auto* recovery=root->findChild<QObject*>("recoveryDialog");
@@ -6347,6 +6349,8 @@ int run_gui_test(QQmlApplicationEngine& engine, const QString& output, int expec
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_PREFERENCES")
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_MENU") == 1
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_HEADER_GEOMETRY") == 1
+        || qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_HANDOFF") == 1
+        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_VIEW_FLUSH")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_RETAINED_HISTORY")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_RECOVERY_NAV")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_CROSSFS_MOVE");

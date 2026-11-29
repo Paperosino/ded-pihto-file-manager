@@ -96,3 +96,27 @@ initializing view preferences, retains its lifetime guard and shuts it down with
 the combined bounded shutdown budget. Normal and narrow GUI processes exited
 successfully with this startup/shutdown wiring. This is not a measurement of event
 latency on network or unusually deep filesystems.
+
+## Normal-exit flush (2026-11-29)
+
+The application stops QML producers, shuts down the important-places watcher and
+**drains data operations first**, then awaits `flush_view_state` with the remaining
+part of the existing two-second shutdown budget. Preferences never receive a new
+budget at the expense of operation draining. A failed flush is an exit error,
+not a claim of a successful save or an in-window notification after the UI closes.
+
+Debounce and final flush share a write lock. The blocking worker owns the lock,
+so cancellation/timeout of its async waiter does not permit an overlapping writer.
+The final generation supersedes sleeping debounce requests. Failed initialization
+still prevents publication; no final write repairs a corrupt source silently.
+Publication uses a random exclusive NamedTempFile beside the destination rather
+than predictable `views.tmp.<pid>` that could follow an existing symlink.
+
+Root acceptance: `scripts/view-state-smoke.py`, private disk fixture, actual header
+drag from90 to137 and immediate normal Qt quit (0ms observed after input). Python
+reads `views.json` independently; a new process restores137 in the actual header.
+A corrupt source remains byte-identical after the same edit/exit. Evidence:
+`/var/tmp/dpfm/view-flush2/result.json` and its four phase logs. This proves the
+column-width path at normal exit, not every stored field, a deadline on a blocked
+filesystem, SIGKILL recovery, power-loss durability, multi-process merging or parent
+fsync. The timeout cannot cancel a blocking filesystem syscall already in flight.

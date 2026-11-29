@@ -132,6 +132,9 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         (nested / "deep.txt").write_text("deep child")
     if os.environ.get("HICS_FM_SMOKE_HEADER_GEOMETRY") == "1":
         (home / folder_name / "header-child.txt").write_text("header child fixture")
+    if os.environ.get("HICS_FM_SMOKE_SELECTION_HANDOFF") == "1":
+        (home / folder_name / "nested").mkdir()
+        (home / folder_name / "file10.txt").write_text("child identity, distinct from root file10.txt")
     if os.environ.get("HICS_FM_SMOKE_COLUMNS") == "1" or os.environ.get("HICS_FM_SMOKE_VIEWMODES") == "1":
         # The view-mode probe opens this folder as a second Columns column and selects a
         # file row in it to get a preview. An empty folder is correct behaviour and would
@@ -260,6 +263,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
     view_probes = any(os.environ.get(name) == "1" for name in (
         "HICS_FM_SMOKE_VIEW_MENU",
         "HICS_FM_SMOKE_HEADER_GEOMETRY",
+        "HICS_FM_SMOKE_SELECTION_HANDOFF",
         "HICS_FM_SMOKE_RETAINED_HISTORY", "HICS_FM_SMOKE_FILE_TYPES", "HICS_FM_SMOKE_RECOVERY_NAV", "HICS_FM_SMOKE_HEADER", "HICS_FM_SMOKE_COLUMNW", "HICS_FM_SMOKE_GLOBALVIEW",
         "HICS_FM_SMOKE_CAPTION", "HICS_FM_SMOKE_VIEWSTATE", "HICS_FM_SMOKE_QUICKVIEW",
         "HICS_FM_SMOKE_SPLIT", "HICS_FM_SMOKE_TREE", "HICS_FM_SMOKE_ESCAPE",

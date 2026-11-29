@@ -3389,3 +3389,50 @@ restoration; сохранение view_store на диск отдельным п
 header-only изменений; меню и Motion после него не менялись.
 `expressive-accepted-en.log` terminal0 на этом финальном SHA: повторная приёмка
 пяти menu choices, radio semantics, клавиатуры, glyph и press motion.
+
+## 2026-11-29 — selection owner handoff и normal-exit view persistence
+
+Три независимых задания: QML handoff, Rust shutdown persistence и read-only контракт
+приёмки; пишущие агенты работали в отдельных worktree. Root интегрировал, писал
+реальные GUI-пробы и единолично запускал все сборки/Cargo/GUI последовательно.
+
+- FileView переносит location-bound identity snapshot в готовый FolderTree после
+  проверки источников моделью; промежуточное model selection очищается. Прямой
+  press/новый выбор отменяет pending, в том числе без изменения selectedCount.
+  Lifecycle busy/refresh cancellation delayed-open не отменяет handoff сама.
+- Дебаунс настроек вида дополнен flush после остановки QML и drain операций, в
+  остатке существующего общего2s бюджета. Blocking writer сохраняет lock даже
+  после timeout async waiter. Atomic tempfile больше не использует предсказуемый
+  путь, по которому File::create мог следовать чужому symlink.
+
+Runtime binary SHA256
+`51466eaa9c0e3ec622bd02a8ec049189c5becccff4723c6f37e279201de03570`.
+`selection-handoff-before.log`: фактический FAIL первого Columns child→Tree,
+правильный child location, actual view selectedCount0 и snapshot[]. После fix
+`selection-handoff-after.log` и `selection-handoff-ru.log`: PASS полного chain
+Columns child→Tree→List(Down/Space)→Icons→Tree, URI+physical identity, actualview
+selection и cursor, after-frame barrier. en normal, ru640/reduced; кадры просмотрены.
+Более поздняя keyboard стадия усилена после baseline; первый failing oracle не
+менялся. Это не весь негативный matrix смены inode/выбора до async callback.
+
+`view-flush2/result.json` terminal passed: реальный header drag90→137, normal quit
+requested0ms после input, независимый Python disk read и новый app process actual
+header137. Corrupt source остаётся byte-identical после edit/exit; восстановление
+fixture вручную не выдаётся за продуктовую функцию repair. Проверена именно ширина
+колонок, не все persistent fields и не SIGKILL/power-loss/blocked filesystem.
+Writer symlink regression входит в unit suite, differential old-writer run отдельно
+не выполнялся. Подробности в VIEW_STATE_LRU.md и VIEWS_AND_PREVIEW.md.
+
+`handoff-regression-{pending_open,clickopen,band,header_geometry,viewmodes}.log`:
+пять отдельных GUI PASS. `handoff-suite.log` terminal0:721 libtest ok, ignored0,
+7.8s test phase/13.7s prebuild. Observed SKIPPED4 включает self-test helper; точный
+conditional aggregate по-прежнему неизвестен. Fmt, diff-check, requirements1878,
+translations1034, motion31QML и contrast14pairs PASS.
+
+REQ-SEL-028/031 остаются partial: Tree→Columns не импортирует selection; nested/mixed
+Tree→flat пока теряет непредставленные источники. Это незакрытые дефекты требований,
+не разрешённое ослабление спецификации. Реестр56met/250partial/1572unassessed;
+новых met в этом проходе нет. Полная спецификация и VIS не объявляются завершёнными.
+`handoff-clippy.log` terminal0: workspace/all-targets/all-features strict -D warnings,
+offline/locked. Прежние C++ unused smoke-variable warnings остаются; новых Rust
+lint failures нет. Никаких установок, изменений shell или push не выполнялось.

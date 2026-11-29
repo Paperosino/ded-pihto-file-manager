@@ -93,3 +93,32 @@ Offscreen/software GUI не доказывает нативный Wayland вво
   Menu/Shift+F10, Escape и PageUp/PageDown — PASS с включённой анимацией. Проба
   ограниченно ждёт `opened` и завершения `visible` при закрытии; анимация продукта
   ради прохождения проверки не отключалась.
+
+### Selection handoff acceptance (2026-11-29)
+
+`FileView` owns a location-bound pending snapshot, waits for listing admission and
+the actual loaded tree, then transfers only identity-validated sources to that
+owner. Tree selection is not inferred from FolderModel.selectedCount. Explicit
+user input cancels pending restoration; lifecycle cancellation of delayed opening
+is separate, so busy/refresh/mode signals do not cancel the handoff themselves.
+
+`HICS_FM_SMOKE_SELECTION_HANDOFF` uses actual menu/row input and a frame barrier.
+Its fixture has a child file named like a different root file, plus a directory
+before it: URI/identity and cursor checks cannot pass by selecting the first row
+or the same basename in the wrong directory. Columns child→Tree→List→Icons→Tree
+compares semantic source JSON and active-view selection. Tree→List uses native
+menu Down/Space. Before the fix the actual Tree selection was empty; after it the
+same first transition passes, followed by the complete chain.
+
+Evidence: `/var/tmp/dpfm/selection-handoff-before.log` (expected FAIL),
+`selection-handoff-after.log` (PASS) and the rendered final Tree frame, inspected.
+The baseline probe's later keyboard stage was subsequently strengthened; the
+failing first Tree invariant and its URI/identity oracle were unchanged.
+
+Still partial: Tree→Columns has no imported selection; a nested/mixed Tree
+selection is not representable in a flat root listing and is not falsely matched
+by basename. Replacement-inode and late-new-input scenarios need dedicated GUI
+coverage; model identity admission and source review are not a claim of those
+runtime passes. This wave does not complete REQ-SEL-028/031 or all view modes/VIS.
+These remaining selection losses are unmet requirements, not a waiver permitting
+silent dropping of selection in the final product.
