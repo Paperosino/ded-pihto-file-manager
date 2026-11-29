@@ -597,12 +597,17 @@ ApplicationWindow {
                     // `setMode` behind their back.
                     objectName: "viewButton"
                     text: qsTr("View")
-                    symbol: view.icons ? "grid_view" : "view_list"
+                    symbol: view.iconsActive ? "grid_view" : view.columnsActive ? "view_column"
+                        : view.galleryActive ? "gallery_thumbnail" : view.treeActive ? "account_tree" : "view_list"
                     compact: true
                     onClicked: viewMenu.popup()
                     HicsMenu {
                         id: viewMenu
                         objectName: "viewMenu"
+                        // Keep every command reachable in short windows; the native
+                        // Menu ListView clips, scrolls and reveals its current item.
+                        height: Math.min(implicitHeight, Overlay.overlay
+                            ? Math.max(0, Overlay.overlay.height - Theme.spaceL) : implicitHeight)
                         palette.window: Theme.surfaceContainerHigh
                         palette.windowText: Theme.mOnSurface
                         palette.text: Theme.mOnSurface
@@ -610,21 +615,22 @@ ApplicationWindow {
                         palette.highlightedText: Theme.mOnSurface
                         font.family: Theme.fontFamily
                         // Chrome and M03 transitions come from HicsMenu (blob membrane).
-                        MenuItem { text: qsTr("Icons"); objectName: "viewMode-icons"; checkable: true; checked: view.iconsActive; onTriggered: view.setMode("icons") }
-                        MenuItem { text: qsTr("List"); objectName: "viewMode-list"; checkable: true; checked: view.mode === "list"; onTriggered: view.setMode("list") }
-                        MenuItem { text: qsTr("Columns"); objectName: "viewMode-columns"; checkable: true; checked: view.columnsActive; onTriggered: view.setMode("columns") }
-                        MenuItem { text: qsTr("Gallery"); objectName: "viewMode-gallery"; checkable: true; checked: view.galleryActive; onTriggered: view.setMode("gallery") }
-                        MenuItem { text: qsTr("Tree"); objectName: "viewMode-tree"; checkable: true; checked: view.treeActive; onTriggered: view.setMode("tree") }
+                        HicsMenuItem { text: qsTr("Icons"); symbol: "grid_view"; choice: true; objectName: "viewMode-icons"; checkable: true; checked: view.iconsActive; onTriggered: view.setMode("icons") }
+                        HicsMenuItem { text: qsTr("List"); symbol: "view_list"; choice: true; objectName: "viewMode-list"; checkable: true; checked: view.mode === "list"; onTriggered: view.setMode("list") }
+                        HicsMenuItem { text: qsTr("Columns"); symbol: "view_column"; choice: true; objectName: "viewMode-columns"; checkable: true; checked: view.columnsActive; onTriggered: view.setMode("columns") }
+                        HicsMenuItem { text: qsTr("Gallery"); symbol: "gallery_thumbnail"; choice: true; objectName: "viewMode-gallery"; checkable: true; checked: view.galleryActive; onTriggered: view.setMode("gallery") }
+                        HicsMenuItem { text: qsTr("Tree"); symbol: "account_tree"; choice: true; objectName: "viewMode-tree"; checkable: true; checked: view.treeActive; onTriggered: view.setMode("tree") }
                         MenuSeparator {}
-                        MenuItem { objectName: "zoomInAction"; text: qsTr("Increase icon size"); enabled: view.zoomLevel < Theme.iconSizes.length - 1; onTriggered: view.changeZoom(1) }
-                        MenuItem { text: qsTr("Decrease icon size"); enabled: view.zoomLevel > 0; onTriggered: view.changeZoom(-1) }
-                        MenuItem { text: qsTr("Default icon size"); enabled: view.zoomLevel !== Theme.defaultZoom; onTriggered: view.resetZoom() }
+                        HicsMenuItem { objectName: "zoomInAction"; text: qsTr("Increase icon size"); symbol: "zoom_in"; enabled: view.zoomLevel < Theme.iconSizes.length - 1; onTriggered: view.changeZoom(1) }
+                        HicsMenuItem { text: qsTr("Decrease icon size"); symbol: "zoom_out"; enabled: view.zoomLevel > 0; onTriggered: view.changeZoom(-1) }
+                        HicsMenuItem { text: qsTr("Default icon size"); symbol: "restart_alt"; enabled: view.zoomLevel !== Theme.defaultZoom; onTriggered: view.resetZoom() }
                         MenuSeparator {}
-                        MenuItem { text: qsTr("Show hidden files"); enabled: !folder.sorting && !folder.refreshing; checkable: true; checked: folder.showHidden; onTriggered: window.toggleHidden() }
+                        HicsMenuItem { text: qsTr("Show hidden files"); symbol: "visibility"; enabled: !folder.sorting && !folder.refreshing; checkable: true; checked: folder.showHidden; onTriggered: window.toggleHidden() }
                         MenuSeparator {}
-                        MenuItem {
+                        HicsMenuItem {
                             objectName: "singleClickOpenAction"
                             text: qsTr("Open files and folders with one click")
+                            symbol: "touch_app"
                             checkable: true
                             checked: hicsPreferences.singleClickOpen
                             enabled: hicsPreferences.ready && !hicsPreferences.busy
