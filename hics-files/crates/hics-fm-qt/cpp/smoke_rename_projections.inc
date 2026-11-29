@@ -428,10 +428,28 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
                 << "editing" << view->property("newFolderEditing") << "targetUri" << editor->property("targetUri")
                 << "focus" << focused << (focused ? focused->objectName() : QString())
                 << (focused ? focused->metaObject()->className() : "none") << "stable" << stable();
-            if (selection != after || cursor != gallery->property("currentUri").toString() || !stable()) {
-                fail("controlled Gallery focus/Right changed frozen editor target or selection"); return;
+            // The deliberately forced focus loss follows native TextField
+            // deselection semantics. The command guard protects file state and
+            // the draft, rather than a focused field's selection highlight.
+            if (selection != after || cursor != gallery->property("currentUri").toString()
+                || !savedField || savedField != field || field->property("text").toString() != typed
+                || !view->property("newFolderEditing").toBool()
+                || editor->property("targetUri").toString() != source
+                || objectValue(view->property("entryEditOwner")) != savedOwner || owner != savedOwner) {
+                fail("controlled Gallery focus/Right changed frozen editor target, draft or file selection"); return;
             }
             field->forceActiveFocus();
+            // Re-establish the selection through real user input after returning
+            // focus. All subsequent wheel/refresh checks retain strict stable().
+            key(Qt::Key_End);
+            for (int index = 0; index < 3; ++index) key(Qt::Key_Left,Qt::ShiftModifier);
+            savedCursor = field->property("cursorPosition").toInt();
+            savedSelectionStart = field->property("selectionStart").toInt();
+            savedSelectionEnd = field->property("selectionEnd").toInt();
+            if (!field->hasActiveFocus() || savedSelectionEnd-savedSelectionStart != 3 || !stable()) {
+                fail("real post-focus selection baseline could not be established"); return;
+            }
+            std::fprintf(stderr,"PASS: Gallery controlled focus/Right protects file state and draft; native focus deselection followed by real End/ShiftLeft baseline\n");
         }
         stage = 3; return;
     }

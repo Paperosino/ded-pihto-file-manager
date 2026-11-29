@@ -90,6 +90,8 @@ try:
         assert 'PASS: persistent projection rename view=' + mode in log, log
         assert 'PASS: physical wheel hides source while same editor retains draft' in log, log
         assert 'PASS: projection rename result selection/local identity/cursor/visible delegate/focus' in log, log
+        if mode == 'gallery':
+            assert 'PASS: Gallery controlled focus/Right protects file state and draft;' in log, log
         assert not any(error in log for error in ('hics-fm-qml:', 'ReferenceError:', 'TypeError:')), log
         for suffix in (('before', 'selected', 'editor', 'hidden', 'result') + (('error',) if scenario == 'conflict' else ())):
             png = (case / ('frame.' + suffix + '.png')).read_bytes()
