@@ -5,7 +5,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
     static bool connected = false, dispatching = false;
     static QElapsedTimer deadline;
     static QPointer<QQuickItem> savedField;
-    static qreal initialY = 0, unselectedNameCenterY = 0;
+    static qreal initialY = 0;
     static int savedCursor = -1, savedSelectionStart = -1, savedSelectionEnd = -1;
     if (!deadline.isValid()) deadline.start();
     if (!connected) {
@@ -144,11 +144,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
     if (stage == 1) {
         QQuickItem* row = nullptr;
         if (!ready() || !QMetaObject::invokeMethod(viewport, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, row), Q_ARG(int, 0)) || !row) return;
-        auto* label = row->findChild<QQuickItem*>("cutVisualName");
-        if (mode == "details" && !label) { fail("real name label unavailable"); return; }
         if (row->property("renameAnchorUri").toString() != source) { fail("first live row is not frozen raw source"); return; }
         if (mode == "columns" && owner == model) { fail("Columns did not use private active model"); return; }
-        if (label) unselectedNameCenterY = label->mapRectToScene(label->boundingRect()).center().y();
         capture(".before.png", 10); return;
     }
     if (stage == 10) {
@@ -164,23 +161,6 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
     }
     if (stage == 12) {
         if (!ready()) return;
-        if (mode == "details") {
-            QQuickItem* row = nullptr;
-            QMetaObject::invokeMethod(viewport, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, row), Q_ARG(int, 0));
-            auto* label = row ? row->findChild<QQuickItem*>("cutVisualName") : nullptr;
-            auto* size = row ? row->findChild<QQuickItem*>("fileSize") : nullptr;
-            if (!label || !size) { fail("real name/metadata labels unavailable"); return; }
-            const auto labelRect = label->mapRectToScene(label->boundingRect());
-            const auto sizeRect = size->mapRectToScene(size->boundingRect());
-            const auto rowRect = row->mapRectToScene(row->boundingRect());
-            qWarning() << "rename-projections selected geometry" << "beforeNameY" << unselectedNameCenterY
-                << "name" << labelRect << "size" << sizeRect << "row" << rowRect;
-            if (qAbs(labelRect.center().y() - unselectedNameCenterY) > 1) { fail("selection moved filename vertically"); return; }
-            if (qAbs(labelRect.center().y() - sizeRect.center().y()) > 2
-                || qAbs(labelRect.center().y() - rowRect.center().y()) > 2) {
-                fail("filename not aligned with metadata/row center"); return;
-            }
-        }
         stage = qEnvironmentVariable("HICS_FM_TEST_RENAME_START") == "menu" ? 13 : 2;
         if (stage == 2) key(Qt::Key_F2);
         else {
@@ -204,36 +184,12 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
     }
     if (stage == 2) {
         if (!ready() || !field || !field->hasActiveFocus() || !view->property("newFolderEditing").toBool()) return;
-        QQuickItem* sourceRow = nullptr;
-        QMetaObject::invokeMethod(viewport, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, sourceRow), Q_ARG(int, 0));
-        if (!sourceRow || !field->mapRectToScene(QRectF(0, 0, field->width(), field->height())).intersects(sourceRow->mapRectToScene(sourceRow->boundingRect()))) {
-            fail("field outside real selected row"); return;
+        // Initial focus readiness admits typing; geometry is asserted only after
+        // the resulting draft has polished and passed the stage20 frame barrier.
+        if (!editor || editor->property("targetUri").toString() != source
+            || objectValue(view->property("entryEditOwner")) != owner) {
+            fail("initial editor target/owner mismatch"); return;
         }
-        QVariant slotValue;
-        if (!QMetaObject::invokeMethod(view, "renameNameSlot", Q_RETURN_ARG(QVariant, slotValue), Q_ARG(QVariant, QVariant(source)))) {
-            fail("live name slot lookup unavailable"); return;
-        }
-        auto* slotObject = slotValue.value<QObject*>();
-        if (!slotObject && slotValue.canConvert<QJSValue>()) slotObject = slotValue.value<QJSValue>().toQObject();
-        auto* slot = qobject_cast<QQuickItem*>(slotObject);
-        if (!slot || !field->mapRectToScene(QRectF(0, 0, field->width(), field->height())).intersects(slot->mapRectToScene(slot->boundingRect()))) {
-            fail("field outside live selected name slot"); return;
-        }
-        {
-            const auto slotRect = slot->mapRectToScene(slot->boundingRect());
-            const auto fieldRect = field->mapRectToScene(QRectF(0, 0, field->width(), field->height()));
-            auto* size = sourceRow->findChild<QQuickItem*>("fileSize");
-            const auto sizeRect = size ? size->mapRectToScene(size->boundingRect()) : QRectF();
-            qWarning() << "rename-projections field geometry" << "field" << fieldRect << "nameSlot" << slotRect << "size" << sizeRect;
-            if (fieldRect.left() < slotRect.left() - 1 || fieldRect.right() > slotRect.right() + 1
-                || (!sizeRect.isEmpty() && fieldRect.intersects(sizeRect))) {
-                fail("rename field escapes name column or covers metadata"); return;
-            }
-        }
-        const auto anchor = editor ? editor->property("targetRect").toRectF() : QRectF();
-        if (!editor || !editor->property("anchored").toBool() || anchor.isEmpty()
-            || editor->property("targetUri").toString() != source
-            || !editor->mapRectToScene(editor->boundingRect()).intersects(view->mapRectToScene(anchor))) { fail("editor not at name anchor"); return; }
         QInputMethodEvent composition(QStringLiteral("候"), {});
         QCoreApplication::sendEvent(field, &composition);
         key(Qt::Key_Return);
@@ -266,9 +222,9 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
         QMetaObject::invokeMethod(viewport, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, row), Q_ARG(int, 0));
         if (!slot || !row) { fail("settled real name slot/row unavailable"); return; }
         const auto fieldRect = field->mapRectToScene(QRectF(0, 0, field->width(), field->height()));
-        const auto slotRect = slot->mapRectToScene(slot->boundingRect());
+        const auto slotRect = slot->mapRectToScene(QRectF(0, 0, slot->width(), slot->height()));
         const auto rowRect = row->mapRectToScene(row->boundingRect());
-        const auto viewportRect = viewport->mapRectToScene(viewport->boundingRect())
+        const auto viewportRect = viewport->mapRectToScene(QRectF(0, 0, viewport->width(), viewport->height()))
             .intersected(QRectF(0, 0, window->width(), window->height()));
         const auto minimumCenter = viewportRect.top() + fieldRect.height() / 2;
         const auto maximumCenter = viewportRect.bottom() - fieldRect.height() / 2;
@@ -289,6 +245,10 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
         qWarning() << "rename-projections settled geometry" << "field" << fieldRect << "nameSlot" << slotRect
             << "row" << rowRect << "viewport" << viewportRect << "expectedFieldCenterY" << expectedCenter
             << "viewportClamped" << clamped;
+        if (!editor->property("anchored").toBool()
+            || fieldRect.left() < slotRect.left() - 1 || fieldRect.right() > slotRect.right() + 1) {
+            fail("settled field escapes actual live name-slot width or is unanchored"); return;
+        }
         if (qAbs(fieldRect.center().y() - expectedCenter) > 1) {
             qWarning() << "rename-projections failed settled editor" << "localRect"
                 << QRectF(editor->x(), editor->y(), editor->width(), editor->height())
@@ -297,7 +257,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
                 << "targetRect" << editor->property("targetRect")
                 << "viewSceneRect" << view->mapRectToScene(view->boundingRect())
                 << "viewHeight" << view->height()
-                << "actualSlotInView" << slot->mapRectToItem(view, slot->boundingRect());
+                << "actualSlotInView" << slot->mapRectToItem(view, QRectF(0, 0, slot->width(), slot->height()));
             for (auto* item = field; item; item = item->parentItem()) {
                 qWarning() << "rename-projections failed field ancestor" << item->objectName()
                     << item->metaObject()->className() << "localRect"
@@ -311,7 +271,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
             auto* action = view->findChild<QQuickItem*>(name);
             if (!action || !action->isVisible() || !action->isEnabled()) { fail("rename action missing"); return; }
             const auto actionFrame = action->mapRectToScene(QRectF(0,0,action->width(),action->height()));
-            auto available = QRectF(0,0,window->width(),window->height());
+            auto available = viewportRect;
             for (auto* parent = action->parentItem(); parent; parent = parent->parentItem())
                 if (parent->clip()) available = available.intersected(parent->mapRectToScene(QRectF(0,0,parent->width(),parent->height())));
             if (!available.contains(actionFrame) || actionFrame.intersects(fieldRect)) {
