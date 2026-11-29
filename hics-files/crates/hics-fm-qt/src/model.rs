@@ -1575,7 +1575,7 @@ impl qobject::FolderModel {
             self.start_listing(uri);
         }
     }
-    pub fn select_row(mut self: Pin<&mut Self>, row: i32, modifiers: i32) {
+    pub fn select_row(self: Pin<&mut Self>, row: i32, modifiers: i32) {
         if self.rust().busy || self.rust().projecting {
             return;
         }
@@ -1669,7 +1669,7 @@ impl qobject::FolderModel {
         self.as_mut().replace_context_ids(&order);
         self.publish_selection(before);
     }
-    pub fn invert_selection(mut self: Pin<&mut Self>) {
+    pub fn invert_selection(self: Pin<&mut Self>) {
         if self.rust().busy || self.rust().projecting {
             return;
         }
@@ -1682,7 +1682,7 @@ impl qobject::FolderModel {
             .invert(&receipts);
         self.publish_selection(before);
     }
-    pub fn clear_selection(mut self: Pin<&mut Self>) {
+    pub fn clear_selection(self: Pin<&mut Self>) {
         if self.rust().projecting {
             return;
         }
