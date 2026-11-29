@@ -45,10 +45,6 @@ FocusScope {
     function navigateBack() { return navigateHistory(-1) }
     function navigateForward() { return navigateHistory(1) }
     property string pendingSelectionRestore: ""
-    /// REQ-VIEW-052: the list cursor to re-resolve by row identity after a mode switch.
-    /// A row number alone is not the position — a refresh or a sort between opening and
-    /// restoring renumbers it.
-    property int pendingSelectionCursor: -1
     property int watchActivity: 0
     function focusContent() {
         if (root.treeActive) { if (root.readyTreeItem) root.readyTreeItem.forceActiveFocus() }
@@ -74,7 +70,6 @@ FocusScope {
         activeDirectoryModel.setWatchActivity(state)
     }
     function restorePendingSelection() {
-        if (pendingSelectionCursor >= 0) return restorePendingCursor()
         if (!pendingSelectionRestore.length || columnsActive || directoryModel.busy) return
         const snapshot = pendingSelectionRestore
         if (directoryModel.error.length) { pendingSelectionRestore = ""; return }
@@ -84,20 +79,6 @@ FocusScope {
         if (selected.length) {
             for (let i=0; i<directoryModel.count; ++i) if (directoryModel.rowUri(i) === selected[0].uri) { currentIndex=i; break }
         }
-    }
-    /// Finish a mode switch back from Columns (REQ-VIEW-052). The captured selection puts
-    /// the rows back; the cursor is looked up again by identity, so the arrow keys land on
-    /// the entry the user left, not on a row number from another listing.
-    function restorePendingCursor() {
-        if (columnsActive || directoryModel.busy || directoryModel.refreshing) return
-        if (pendingSelectionRestore.length) {
-            if (directoryModel.restoreSelectionSources(pendingSelectionRestore) < 0) return
-            pendingSelectionRestore = ""
-        }
-        const row = pendingSelectionCursor
-        pendingSelectionCursor = -1
-        if (row >= 0 && row < directoryModel.count && directoryModel.selectedCount === 1)
-            currentIndex = row
     }
     Connections {
         target: root.directoryModel
@@ -216,21 +197,10 @@ FocusScope {
         const previousLocation = columnsActive && loader.item ? loader.item.activeLocation : ""
         const previousSelection = columnsActive && loader.item && loader.item.activeDirectoryModel ? loader.item.activeDirectoryModel.selectedSourcesJson() : ""
         clearTypeAhead()
-        if (previousLocation.length) {
-            // REQ-VIEW-052: in Columns each column keeps its own cursor, and the list may
-            // still be pointing at a row the user chose before the columns opened. Adopt
-            // the Columns cursor as the list's own when the list shows that same folder,
-            // then re-resolve it by identity after the directory is opened: a stale row
-            // would put the keyboard on an unrelated entry and deselect the user's one.
-            const columnCursor = Number(loader.item.currentIndex)
-            if (columnCursor >= 0 && directoryModel.location === previousLocation)
-                currentIndex = columnCursor
-        }
         mode = value
         if (previousLocation.length) {
             pendingSelectionRestore = previousSelection
             if (!directoryModel.openDirectory(previousLocation)) pendingSelectionRestore = ""
-            else pendingSelectionCursor = currentIndex
             restorePendingSelection()
         }
         Qt.callLater(root.focusContent)

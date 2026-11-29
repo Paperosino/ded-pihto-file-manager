@@ -62,18 +62,6 @@ FocusScope {
     }
     readonly property string previewUri: previewSnapshot.length ? currentUri : ""
     property string previewName: ""
-    // REQ-VIEW-054: the preview is the optional final column of the chain, so it is
-    // addressed exactly like a folder column: switching back into the active directory
-    // reuses its model from the cache, while the payload belongs to this cursor only.
-    readonly property bool previewColumnsShown: renderedPreviewSnapshot.length > 0
-    readonly property int shownColumnCount: columnCount + (previewColumnsShown ? 1 : 0)
-    // The active directory's exact selection, for the window and for probes. Each column
-    // model is a plain FolderModel without the component plugin, whose invokables are not
-    // registered for C++, so a probe cannot ask the model directly.
-    function selectedSourcesJson() {
-        const model = activeDirectoryModel
-        return model && typeof model.selectedSourcesJson === "function" ? model.selectedSourcesJson() : "[]"
-    }
     readonly property real contentX: 0
     readonly property real contentY: 0
     signal activeDirectoryChanged(var directoryModel)
@@ -470,9 +458,6 @@ FocusScope {
         if (entry) entry.widthPx = bounded
         Qt.callLater(() => ensureVisible(activeColumn))
     }
-    // The indexAt/positionViewAtIndex pair addresses the active directory column, i.e. the
-    // column that holds the rows. The preview is a separate, optional final column, so it
-    // is counted only for the columns on screen, never for addressing a row.
     function indexAt(x, y) {
         const card = viewport.itemAtIndex(activeColumn)
         if (!card) return -1
@@ -562,10 +547,10 @@ FocusScope {
             footer: Rectangle {
                 id: previewPanel
                 objectName: "columnsPreviewPanel"
-                width: previewColumnsShown ? 320 : 0
+                width: columns.renderedPreviewSnapshot.length ? 320 : 0
                 height: viewport.height
                 visible: width > 0
-                opacity: previewColumnsShown ? 1 : 0
+                opacity: columns.renderedPreviewSnapshot.length ? 1 : 0
                 Behavior on opacity {
                     NumberAnimation { duration: Motion.viewDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.viewCurve }
                 }

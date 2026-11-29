@@ -425,14 +425,12 @@ ApplicationWindow {
                     }
                 }
                 ToolbarButton {
-                    objectName: "viewButton"
                     text: qsTr("View")
                     symbol: view.icons ? "grid_view" : "view_list"
                     compact: true
                     onClicked: viewMenu.popup()
                     HicsMenu {
                         id: viewMenu
-                        objectName: "viewMenu"
                         palette.window: Theme.surfaceContainerHigh
                         palette.windowText: Theme.mOnSurface
                         palette.text: Theme.mOnSurface
