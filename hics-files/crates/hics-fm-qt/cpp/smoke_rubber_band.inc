@@ -107,11 +107,14 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BAND") == 1 && !m_bandDone) {
         // REQ-SEL-038: a press on a row selects that row and never starts a band.
         const auto firstRow = rowRect(0);
         if (firstRow.isNull()) { fail("row 0 is not laid out", 806); return; }
+        // A row selects on release (`TapHandler`), so this press must not be dragged: a
+        // movement past the drag threshold cancels the tap, and the row would then be
+        // reported as "not selected" for a reason the requirement says nothing about.
+        // Dragging from a row is what the row-band check below is for.
         const auto rowStart = QPointF(firstRow.right() - 8, firstRow.center().y());
         press(rowStart);
-        move(rowStart + QPointF(0, 40));
         const bool rowBand = view->property("bandActive").toBool();
-        release(rowStart + QPointF(0, 40));
+        release(rowStart);
         if (rowBand) { fail("a band started from a row", 807); return; }
         if (selectionText() != QStringLiteral("1:1,0,0")) { fail("the row press did not select its row", 808); return; }
         m_bandStage = 2;
@@ -137,6 +140,10 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BAND") == 1 && !m_bandDone) {
         const auto last = rowRect(2);
         if (from.x() < 0 || last.isNull()) { fail("no room for the drag", 811); return; }
         const auto to = QPointF(last.right() - 8, last.top() + 2);
+        // A DragHandler only activates after `startDragDistance`, and the centroid updates
+        // that feed the band arrive after that. One intermediate move may fall inside the
+        // threshold and be ignored, so the drag is stepped: an explicit move well past the
+        // threshold, then the target, then one settle move so the last centroid is published.
         press(from);
         move(QPointF(from.x(), (from.y() + to.y()) / 2));
         move(to);
