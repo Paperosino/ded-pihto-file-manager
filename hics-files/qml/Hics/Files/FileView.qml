@@ -978,6 +978,10 @@ FocusScope {
         id: backgroundSurface
         objectName: "viewBackground"
         anchors.fill: parent
+        // Below the scrolling viewport: a plain Item does not hit-test, but a press has to
+        // reach the row's own TapHandler before this surface's handlers consider it, and a
+        // surface declared after the Loader would otherwise sit on top of every row.
+        z: -1
         enabled: !root.newFolderEditing && !root.columnsActive && !root.treeActive && !root.galleryActive
         TapHandler {
             id: backgroundTap
@@ -1047,6 +1051,9 @@ FocusScope {
         Rectangle {
             id: rubberBand
             objectName: "rubberBand"
+            // The surface sits below the viewport so rows keep their presses; the band is
+            // the one thing it must draw over them (§5.1).
+            z: 1
             visible: root.bandActive
             x: root.bandRect.x - (loader.item ? loader.item.contentX : 0)
             y: root.bandRect.y - (loader.item ? loader.item.contentY : 0)

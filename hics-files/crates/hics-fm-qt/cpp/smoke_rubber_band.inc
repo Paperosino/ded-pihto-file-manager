@@ -90,13 +90,12 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BAND") == 1 && !m_bandDone) {
             return QRectF();
         return item->mapRectToItem(view, item->boundingRect());
     };
-    static ulong bandStamp = static_cast<ulong>(QDateTime::currentMSecsSinceEpoch());
+    static ulong bandStamp = 1;
     auto send = [&](QEvent::Type type, const QPointF& local, Qt::KeyboardModifiers modifiers) {
         const auto scene = view->mapToScene(local);
         QMouseEvent event(type, scene, scene, Qt::LeftButton,
             type == QEvent::MouseButtonPress || type == QEvent::MouseMove ? Qt::LeftButton : Qt::NoButton,
             modifiers);
-        event.setTimestamp(bandStamp += 10);
         QCoreApplication::sendEvent(window, &event);
     };
     auto press = [&](const QPointF& point, Qt::KeyboardModifiers modifiers = Qt::NoModifier) {
@@ -176,7 +175,9 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BAND") == 1 && !m_bandDone) {
         // movement past the drag threshold cancels the tap, and the row would then be
         // reported as "not selected" for a reason the requirement says nothing about.
         // Dragging from a row is what the row-band check below is for.
-        const auto rowStart = QPointF(firstRow.right() - 8, firstRow.center().y());
+        // The row's own press: the left part of the row is the name cell, which the
+        // delegate owns. The far right of a row may sit past the last column.
+        const auto rowStart = QPointF(firstRow.left() + 120, firstRow.top() + firstRow.height() / 2);
         std::fprintf(stderr, "band step: row 0 rect=(%.1f,%.1f,%.1f,%.1f) press at (%.1f,%.1f)\n",
             firstRow.x(), firstRow.y(), firstRow.width(), firstRow.height(), rowStart.x(), rowStart.y());
         press(rowStart);
