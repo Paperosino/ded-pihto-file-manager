@@ -2,7 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import Hics.Blobs
-import Hics.Native 1.0
+import Hics.Native
 
 // HICS-styled menu for the file manager.
 //
