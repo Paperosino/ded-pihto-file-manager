@@ -887,7 +887,7 @@ FocusScope {
             if (root.newFolderEditing) { Qt.callLater(() => { if (root.newFolderEditing) creationEditor.focusExisting() }) }
             else if (!root.externalModalOpen) root.forceActiveFocus()
         }
-        MenuItem { text: qsTr("Rename"); enabled: contextMenu.singleTarget && !root.activeDirectoryModel.creatingDirectory; onTriggered: root.beginRename() }
+        MenuItem { objectName: "entryRenameAction"; text: qsTr("Rename"); enabled: contextMenu.singleTarget && !root.activeDirectoryModel.creatingDirectory; onTriggered: root.beginRename() }
         MenuItem { text: qsTr("Create folder"); enabled: !root.activeDirectoryModel.busy && !root.activeDirectoryModel.creatingDirectory; onTriggered: root.beginNewFolder() }
         MenuItem { text: qsTr("Open"); enabled: contextMenu.singleTarget; onTriggered: root.contextOpenRequested(contextMenu.targetRow, false) }
         MenuItem { text: qsTr("Open with…"); enabled: contextMenu.singleTarget; onTriggered: root.contextOpenRequested(contextMenu.targetRow, true) }

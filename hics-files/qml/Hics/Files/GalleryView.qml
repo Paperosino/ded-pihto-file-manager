@@ -208,8 +208,8 @@ FocusScope {
         RowLayout {
             Layout.fillWidth: true
             spacing: Theme.spaceXS
-            ToolbarButton { objectName: "galleryPrevious"; text: qsTr("Previous"); symbol: "chevron_left"; compact: gallery.width < 700; enabled: gallery.currentIndex > 0; onClicked: gallery.choose(gallery.currentIndex - 1, 0) }
-            ToolbarButton { objectName: "galleryNext"; text: qsTr("Next"); symbol: "chevron_right"; compact: gallery.width < 700; enabled: gallery.currentIndex >= 0 && gallery.currentIndex + 1 < gallery.directoryModel.count; onClicked: gallery.choose(gallery.currentIndex + 1, 0) }
+            ToolbarButton { objectName: "galleryPrevious"; text: qsTr("Previous"); symbol: "chevron_left"; compact: gallery.width < 700; enabled: gallery.interactionEnabled && gallery.currentIndex > 0; onClicked: gallery.choose(gallery.currentIndex - 1, 0) }
+            ToolbarButton { objectName: "galleryNext"; text: qsTr("Next"); symbol: "chevron_right"; compact: gallery.width < 700; enabled: gallery.interactionEnabled && gallery.currentIndex >= 0 && gallery.currentIndex + 1 < gallery.directoryModel.count; onClicked: gallery.choose(gallery.currentIndex + 1, 0) }
             Item { Layout.fillWidth: true }
             ToolbarButton { text: qsTr("Zoom and pan"); symbol: "zoom_in"; compact: true; checkable: true; checked: gallery.panMode; enabled: gallery.imageReady; onClicked: { gallery.panMode = checked; if (!checked) gallery.zoom = 1 } }
             ToolbarButton { text: qsTr("Zoom out"); symbol: "remove"; compact: true; enabled: gallery.imageReady && gallery.zoom > 1; onClicked: gallery.changeZoom(0.8) }
