@@ -385,18 +385,47 @@ fn trashing_never_overwrites_an_object_that_appeared_under_the_same_name() -> Te
     Ok(())
 }
 
+// Rustfmt leaves a top-level function's closing brace unindented; nested blocks
+// remain indented. This formatting-dependent supplement is not a Rust parser; the
+// runtime no-clobber tests above remain the behavioral oracle. Fail closed if the
+// boundary or entry point disappears.
+fn trash_function_source(source: &str) -> Option<&str> {
+    let (_, tail) = source.split_once("pub fn trash(")?;
+    let (body, _) = tail.split_once("\n}\n")?;
+    Some(body)
+}
+
+#[test]
+fn trash_source_gate_excludes_fixtures_but_keeps_the_entire_move() -> TestResult {
+    let source = "pub fn trash() {\n    if ready {\n        prepare();\n    }\n    rename_noreplace(a, b);\n}\n#[cfg(test)]\nmod tests { fs::rename(a, b); }\n";
+    let body = trash_function_source(source).ok_or("fixture trash() must exist")?;
+    assert!(body.contains("rename_noreplace("));
+    assert!(!body.contains("fs::rename("), "test-only renames are outside trash()");
+
+    // A regression after a nested block must still be rejected, even while a safe
+    // call remains present. This is a lexical negative control, not a runtime race.
+    let unsafe_source = source.replacen(
+        "    rename_noreplace(a, b);",
+        "    rename_noreplace(a, b);\n    fs::rename(a, b);",
+        1,
+    );
+    let unsafe_body =
+        trash_function_source(&unsafe_source).ok_or("negative fixture trash() must exist")?;
+    assert!(unsafe_body.contains("fs::rename("), "the gate must catch a production rename");
+    assert!(trash_function_source("pub fn trash() {\n    rename_noreplace(a, b);").is_none());
+    Ok(())
+}
+
 #[test]
 fn the_move_into_files_uses_rename_noreplace() -> TestResult {
     // The atomic no-clobber move itself cannot be raced deterministically from outside one
     // `trash()` call, so the guarantee is pinned at its source: the move must go through
     // `renameat2(RENAME_NOREPLACE)`. A plain `rename` is exactly the old data-loss bug
     // (a foreign object appearing between the name search and the move would be
-    // destroyed), so its absence is asserted on the shipped source text.
+    // destroyed), so its absence is asserted on the shipped trash() body, excluding
+    // independent cfg(test) fixtures later in the file.
     let source = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/src/trash.rs"))?;
-    let trash_fn = source
-        .find("pub fn trash(")
-        .and_then(|start| source.get(start..))
-        .ok_or("trash() must exist")?;
+    let trash_fn = trash_function_source(&source).ok_or("complete trash() must exist")?;
     assert!(
         trash_fn.contains("rename_noreplace("),
         "trashing must move the object with renameat2(RENAME_NOREPLACE)"
