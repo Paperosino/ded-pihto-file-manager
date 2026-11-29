@@ -15,6 +15,12 @@ Rectangle {
         return nameField.mapToItem(editor, nameField.width / 2, nameField.height / 2)
     }
     property bool renameMode: false
+    readonly property real preferredRenameWidth: Math.min(Theme.spaceL * 24,
+        Math.max(Theme.spaceL * 10, nameMeasure.advanceWidth + Theme.spaceL * 2))
+        + actionRow.implicitWidth + Theme.small
+    readonly property bool actionsInline: !renameMode
+        || width >= Theme.spaceL * 10 + actionRow.implicitWidth + Theme.small
+    TextMetrics { id: nameMeasure; font: nameField.font; text: nameField.text }
     signal cancelRequested()
     function focusExisting() { nameField.forceActiveFocus() }
     function focusName() {
@@ -28,24 +34,27 @@ Rectangle {
         else directoryModel.createDirectory(nameField.text)
     }
     height: contents.implicitHeight + (renameMode ? 0 : Theme.small * 2)
-    color: Theme.surfaceContainerHigh
+    color: renameMode ? "transparent" : Theme.surfaceContainerHigh
     radius: Theme.radiusMedium
-    border.width: 1
+    border.width: renameMode ? 0 : 1
     border.color: Theme.outlineVariant
     ColumnLayout {
         id: contents
         anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
         anchors.margins: editor.renameMode ? 0 : Theme.small
         spacing: Theme.small
-        RowLayout {
+        GridLayout {
             id: nameRow
+            columns: editor.renameMode ? (editor.actionsInline ? 2 : 1) : 3
+            columnSpacing: Theme.small
+            rowSpacing: Theme.spaceXS
             Layout.fillWidth: true
             MaterialIcon { visible: !editor.renameMode; symbol: editor.renameMode ? "edit" : "create_new_folder"; color: Theme.primary }
             TextField {
                 id: nameField
                 objectName: "newFolderName"
                 Layout.fillWidth: true
-                Layout.minimumWidth: 100
+                Layout.minimumWidth: editor.renameMode ? 0 : 100
                 enabled: !editor.directoryModel.creatingDirectory
                 selectByMouse: true
                 color: Theme.mOnSurface
@@ -76,8 +85,13 @@ Rectangle {
                 Keys.onEnterPressed: event => { if (event.isAutoRepeat) { event.accepted = true; return }; if (inputMethodComposing) { event.accepted = false; return }; submit(); event.accepted = true }
                 Keys.onEscapePressed: event => { if (inputMethodComposing) { event.accepted = false; return }; if (!editor.directoryModel.creatingDirectory) editor.cancelRequested(); event.accepted = true }
             }
-            ToolbarButton { objectName: "createFolderConfirm"; text: editor.renameMode ? qsTr("Rename") : qsTr("Create folder"); symbol: "check"; compact: true; enabled: !editor.directoryModel.creatingDirectory && nameField.text.length > 0; onClicked: editor.submit() }
-            ToolbarButton { objectName: "createFolderCancel"; text: editor.renameMode ? qsTr("Discard rename") : qsTr("Discard folder creation"); symbol: "close"; compact: true; enabled: !editor.directoryModel.creatingDirectory; onClicked: editor.cancelRequested() }
+            RowLayout {
+                id: actionRow
+                Layout.alignment: editor.actionsInline ? Qt.AlignVCenter : Qt.AlignRight
+                spacing: Theme.spaceXS
+                ToolbarButton { objectName: "createFolderConfirm"; text: editor.renameMode ? qsTr("Rename") : qsTr("Create folder"); symbol: "check"; compact: true; enabled: !editor.directoryModel.creatingDirectory && nameField.text.length > 0; onClicked: editor.submit() }
+                ToolbarButton { objectName: "createFolderCancel"; text: editor.renameMode ? qsTr("Discard rename") : qsTr("Discard folder creation"); symbol: "close"; compact: true; enabled: !editor.directoryModel.creatingDirectory; onClicked: editor.cancelRequested() }
+            }
         }
         Label { objectName: "byteRenameHint"; Layout.fillWidth: true; visible: editor.renameMode && editor.directoryModel.renameEscaped; text: qsTr("Byte name: \\xHH — one byte, \\n — newline, \\\\ — backslash. Escape sequences keep the original bytes."); textFormat: Text.PlainText; color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
         Label { Layout.fillWidth: true; visible: editor.directoryModel.creatingDirectory; text: editor.renameMode ? qsTr("Renaming…") : qsTr("Creating folder…"); color: Theme.mOnSurfaceVariant }

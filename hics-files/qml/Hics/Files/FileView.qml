@@ -133,6 +133,7 @@ FocusScope {
     property bool newFolderEditing: false
     property bool renamingEntry: false
     property string renameTargetUri: ""
+    readonly property string inlineRenameUri: newFolderEditing && creationEditor.anchored ? renameTargetUri : ""
     property var entryEditOwner: null
     // The editor belongs to the pane, never to a recycled delegate. Only placement
     // follows the live name slot; losing that slot preserves the field and IME draft.
@@ -245,7 +246,7 @@ FocusScope {
         x: anchored ? Math.max(0, Math.min(root.width - width, targetRect.x)) : 0
         y: anchored ? Math.max(0, Math.min(root.height - height,
             targetRect.y + targetRect.height / 2 - fieldCenter.y)) : 0
-        width: anchored ? Math.min(root.width, Math.max(Theme.spaceL * 16, targetRect.width)) : root.width
+        width: anchored ? Math.min(root.width, targetRect.width, preferredRenameWidth) : root.width
         visible: root.newFolderEditing
         directoryModel: root.entryEditOwner || root.activeDirectoryModel
         renameMode: root.renamingEntry
@@ -1214,6 +1215,7 @@ FocusScope {
         id: galleryViewComponent
         GalleryView {
             interactionEnabled: !root.newFolderEditing && !root.externalModalOpen
+            renameEditingUri: root.inlineRenameUri
             pasteReadPending: root.pasteReadPending
             directoryModel: root.directoryModel
             onInteracted: { root.activated(); root.cancelRepresentationCursor() }
@@ -1243,6 +1245,7 @@ FocusScope {
             pathResolver: root.directoryModel
             watchActivity: root.watchActivity
             interactionEnabled: !root.externalModalOpen && !root.newFolderEditing
+            renameEditingUri: root.inlineRenameUri
             onCurrentIndexChanged: root.currentIndex = currentIndex
             onActivationRequested: row => root.activationRequested(row)
             onContextOpenRequested: (row, ask) => root.contextOpenRequested(row, ask)
@@ -1263,6 +1266,7 @@ FocusScope {
         FolderTree {
             id: treeComponent
             interactionEnabled: !root.newFolderEditing && !root.externalModalOpen
+            renameEditingUri: root.inlineRenameUri
             directoryModel: root.directoryModel
             onActivationRequested: (uri, name) => root.treeActivationRequested(uri, name)
             onPreviewRequested: (uri, name, directory) => root.treeQuickViewRequested(uri, name, directory)

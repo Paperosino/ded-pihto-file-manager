@@ -89,8 +89,10 @@ Rectangle {
             Layout.preferredWidth: row.controller.nameColumnWidth
             Layout.minimumWidth: row.controller.nameColumnWidth
             Layout.fillWidth: true
-            implicitHeight: row.controller.rowHeight - Theme.medium * 2
+            implicitHeight: nameLayout.implicitHeight
+            Layout.alignment: Qt.AlignVCenter
             RowLayout {
+                id: nameLayout
                 anchors.fill: parent
                 spacing: Theme.small
                 Label {
@@ -98,7 +100,7 @@ Rectangle {
                     // REQ-A11Y-012: the name is the row's own `Accessible.name`; this label
                     // is the same text drawn once more.
                     Accessible.ignored: true
-                    opacity: row.cutPending ? 0.55 : 1
+                    opacity: row.controller.inlineRenameUri === row.entryUri ? 0 : row.cutPending ? 0.55 : 1
                     objectName: "cutVisualName"
                     text: row.name
                     textFormat: Text.PlainText
@@ -225,7 +227,7 @@ Rectangle {
             id: captionLabel
             // REQ-A11Y-012: the caption is the row's name drawn again under the icon.
             Accessible.ignored: true
-            opacity: row.cutPending ? 0.55 : 1
+            opacity: row.controller.inlineRenameUri === row.entryUri ? 0 : row.cutPending ? 0.55 : 1
             objectName: "cutVisualName"
             // The elided text is computed against the *available* width, which the layout
             // fixes, so the label's own text never feeds back into the measurement.

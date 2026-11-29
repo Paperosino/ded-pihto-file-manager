@@ -8,6 +8,7 @@ import Hics.Files 1.0
 // must never be sent to the root FolderModel's destructive operations.
 ListView {
     id: treeView
+    property string renameEditingUri: ""
     objectName: "treeViewport"
     required property var directoryModel
     property bool interactionEnabled: true
@@ -315,7 +316,7 @@ ListView {
                             id: treeName
                             objectName: "cutVisualName"
                             text: treeRow.modelData.name
-                            opacity: treeRow.cutPending ? 0.55 : 1
+                            opacity: treeView.renameEditingUri === treeRow.modelData.uri ? 0 : treeRow.cutPending ? 0.55 : 1
                             textFormat: Text.PlainText
                             elide: Text.ElideMiddle
                             color: treeRow.selected ? Theme.mOnPrimaryContainer : Theme.mOnSurface

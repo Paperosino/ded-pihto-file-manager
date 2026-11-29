@@ -8,6 +8,7 @@ import Hics.Files 1.0
 // existing FolderModel. This component owns only the bounded chain and its viewport.
 FocusScope {
     id: columns
+    property string renameEditingUri: ""
     readonly property var renameViewport: {
         const card = viewport.itemAtIndex(activeColumn)
         return card ? card.renameViewport : null
@@ -884,7 +885,7 @@ FocusScope {
                                         id: columnName
                                         objectName: "cutVisualName"
                                         text: row.name
-                                        opacity: row.cutPending ? 0.55 : 1
+                                        opacity: columns.renameEditingUri === row.entryUri ? 0 : row.cutPending ? 0.55 : 1
                                         textFormat: Text.PlainText
                                         elide: Text.ElideMiddle
                                         color: row.isSelected ? Theme.mOnPrimaryContainer : Theme.mOnSurface

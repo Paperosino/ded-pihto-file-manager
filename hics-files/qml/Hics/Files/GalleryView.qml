@@ -8,6 +8,7 @@ import Hics.Files 1.0
 // Offscreen or pooled delegates cancel work; the shared helper pool remains bounded.
 FocusScope {
     id: gallery
+    property string renameEditingUri: ""
     property bool interactionEnabled: true
     readonly property Item renameViewport: ribbon
     objectName: "galleryView"
@@ -339,7 +340,7 @@ FocusScope {
                     anchors.fill: parent
                     anchors.margins: Theme.spaceS
                     MaterialIcon { Layout.alignment: Qt.AlignHCenter; symbol: card.iconSymbol; color: Theme.primary; font.pixelSize: 32 }
-                    Label { id: ribbonName; objectName: "cutVisualName"; Layout.fillWidth: true; text: card.name; opacity: card.cutPending ? 0.55 : 1; textFormat: Text.PlainText; elide: Text.ElideMiddle; horizontalAlignment: Text.AlignHCenter; color: Theme.mOnSurface }
+                    Label { id: ribbonName; objectName: "cutVisualName"; Layout.fillWidth: true; text: card.name; opacity: gallery.renameEditingUri === card.entryUri ? 0 : card.cutPending ? 0.55 : 1; textFormat: Text.PlainText; elide: Text.ElideMiddle; horizontalAlignment: Text.AlignHCenter; color: Theme.mOnSurface }
                 }
                 TapHandler { enabled: gallery.interactionEnabled; acceptedButtons: Qt.LeftButton; onTapped: (eventPoint, button) => gallery.choose(card.index, (point.modifiers & Qt.ControlModifier ? 1 : 0) | (point.modifiers & Qt.ShiftModifier ? 2 : 0)); onDoubleTapped: gallery.activationRequested(card.index) }
                 TapHandler { enabled: gallery.interactionEnabled; acceptedButtons: Qt.RightButton; onTapped: { if (!card.isSelected) gallery.choose(card.index, 0); else { gallery.interacted(); gallery.currentIndex = card.index; gallery.directoryModel.moveSelectionCursor(card.index) } const p = card.mapToItem(null, point.position.x, point.position.y); gallery.contextMenuRequested(card.index, p.x, p.y) } }
