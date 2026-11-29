@@ -73,6 +73,7 @@ Rectangle {
         else nameField.selectAll()
     }
     function submit() {
+        if (directoryModel.creatingDirectory || nameField.inputMethodComposing) return
         if (renameMode) directoryModel.renameEntry(nameField.text)
         else directoryModel.createDirectory(nameField.text)
     }
@@ -99,7 +100,8 @@ Rectangle {
                 objectName: "newFolderName"
                 Layout.fillWidth: true
                 Layout.minimumWidth: editor.renameMode ? 0 : 100
-                enabled: !editor.directoryModel.creatingDirectory
+                enabled: editor.renameMode || !editor.directoryModel.creatingDirectory
+                readOnly: editor.renameMode && editor.directoryModel.creatingDirectory
                 selectByMouse: true
                 color: Theme.mOnSurface
                 selectionColor: Theme.primaryContainer
