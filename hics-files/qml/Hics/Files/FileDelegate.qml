@@ -325,8 +325,18 @@ Rectangle {
             row.controller.forceActiveFocus()
             row.controller.currentIndex = row.index
             row.controller.directoryModel.selectRow(row.index, row.controller.selectionModifiers(point.modifiers))
+            // REQ-SEL-002: with `view.single_click_open` off, a single click selects and
+            // stops here — opening stays on the double click below or on a key. REQ-SEL-003:
+            // with it on, the selection has just happened and the opening waits out the
+            // double-click interval, where any of the spec's cancelling events stops it.
+            // A modified click builds a set, so it never opens.
+            if (point.modifiers & (Qt.ControlModifier | Qt.ShiftModifier)) row.controller.cancelPendingOpen()
+            else row.controller.clickOpen(row.index)
         }
         onDoubleTapped: {
+            // The single click already armed this row; a double click supersedes it with
+            // one opening, so the interval cannot open it a second time (REQ-SEL-006).
+            row.controller.cancelPendingOpen()
             if (!(point.modifiers & (Qt.ControlModifier | Qt.ShiftModifier | Qt.AltModifier | Qt.MetaModifier)))
                 row.controller.activate(row.index)
         }

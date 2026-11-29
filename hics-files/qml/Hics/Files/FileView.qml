@@ -375,6 +375,51 @@ FocusScope {
     }
     }
     onActiveFocusChanged: if (!activeFocus) clearTypeAhead()
+    /// `view.single_click_open` (spec 13 §3.2). Off by default: a single click only selects
+    /// and the row opens on a double click or a key (REQ-SEL-002). On: the click still
+    /// selects first, and the opening waits out the system double-click interval so the
+    /// same gesture cannot open twice (REQ-SEL-006); move, gesture, key, scroll and wheel
+    /// cancel that waiting activation (REQ-SEL-003). The stored setting is published by
+    /// the application as `hicsSingleClickOpen` until the settings window owns it.
+    property bool singleClickOpen: typeof hicsSingleClickOpen !== "undefined" && hicsSingleClickOpen
+    /// The row waiting out the interval, or -1. Only one click can be pending at a time.
+    property int pendingOpenRow: -1
+    readonly property int doubleClickInterval: {
+        const hints = typeof hicsStyleHints !== "undefined" ? hicsStyleHints : null
+        return hints && hints.mouseDoubleClickInterval > 0 ? hints.mouseDoubleClickInterval : 400
+    }
+    /// Flip the setting at runtime (the probe drives the same entry the settings will).
+    function setSingleClickOpen(on) {
+        singleClickOpen = on
+        cancelPendingOpen()
+        return singleClickOpen
+    }
+    function cancelPendingOpen() {
+        pendingOpenRow = -1
+        openTimer.stop()
+    }
+    /// The single-click model for one row: select now, open after the interval.
+    function clickOpen(row) {
+        cancelPendingOpen()
+        if (!singleClickOpen || row < 0) return
+        pendingOpenRow = row
+        openTimer.interval = doubleClickInterval
+        openTimer.restart()
+    }
+    Timer {
+        id: openTimer
+        objectName: "singleClickOpenTimer"
+        repeat: false
+        onTriggered: {
+            const row = root.pendingOpenRow
+            root.pendingOpenRow = -1
+            if (row >= 0 && row < root.activeDirectoryModel.count) root.activate(row)
+        }
+    }
+    // The gestures that cancel a waiting activation: pointer movement, a new press, a
+    // wheel scroll and leaving the row. Keys are cancelled in `Keys.onPressed`.
+    HoverHandler { onPointChanged: if (root.pendingOpenRow >= 0) root.cancelPendingOpen() }
+    WheelHandler { onWheel: root.cancelPendingOpen() }
     property int currentIndex: -1
     /// The row the keyboard cursor is on. REQ-SEL-022: a cursor exists whenever there are
     /// rows, even with nothing selected, so a key pressed before any navigation still has
@@ -883,6 +928,9 @@ FocusScope {
             if (item.indexAt(local.x + item.contentX, local.y + item.contentY) >= 0) return
             if (point.modifiers & (Qt.AltModifier | Qt.MetaModifier)) return
             root.clearTypeAhead()
+            // A click on the background is a new click, so a waiting single-click opening
+            // is over (REQ-SEL-003).
+            root.cancelPendingOpen()
             if (point.modifiers & Qt.ShiftModifier)
                 root.activeDirectoryModel.selectRow(root.activeDirectoryModel.count - 1, root.selectionModifiers(point.modifiers))
             else if (!(point.modifiers & Qt.ControlModifier))
@@ -890,6 +938,9 @@ FocusScope {
         }
     }
     Keys.onPressed: event => {
+        // REQ-SEL-003: any key cancels a single-click opening that is still waiting, so a
+        // user who starts typing or navigating is not launched somewhere mid-keystroke.
+        if (root.pendingOpenRow >= 0) root.cancelPendingOpen()
         if (newFolderEditing) { event.accepted = false; return }
         if (typeInput.inputMethodComposing && event.key !== Qt.Key_Escape) { event.accepted = false; return }
         if (event.key === Qt.Key_Escape && root.pasteReadPending) {

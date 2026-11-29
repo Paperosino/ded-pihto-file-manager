@@ -46,6 +46,17 @@ struct SmokeProbeAccess {
     struct AccessibleRow { QString name; QString description; bool focused; bool selected; };
 };
 
+/// The platform's double-click interval, which spec 13 §3.2 forbids inventing. QML reads
+/// it as `hicsStyleHints.mouseDoubleClickInterval`, so the single-click opening waits the
+/// same interval the double-click recognizer uses.
+class StyleHints : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(int mouseDoubleClickInterval READ mouseDoubleClickInterval CONSTANT)
+public:
+    explicit StyleHints(QObject* parent = nullptr) : QObject(parent) {}
+    int mouseDoubleClickInterval() const;
+};
+
 bool roots_ready(const QQmlApplicationEngine& engine);
 int run_gui_test(QQmlApplicationEngine& engine, const QString& output, int expected);
 class SmokeProbe : public QObject {
@@ -63,6 +74,11 @@ public slots:
     /// The probe opened a modal through its own entry point; the modal reports its own
     /// opening and whether it focuses its first control.
     void a11yDialogOpened(bool focusInside);
+    /// How many times the window asked the activation worker to open a row
+    /// (REQ-SEL-002/003: a click that must not open is counted, not assumed).
+    void click_activated(int row);
+    /// Whether an activation is still in flight.
+    bool activating() const;
 private:
     QQmlApplicationEngine& m_engine;
     QString m_output;
@@ -266,6 +282,16 @@ private:
     bool m_hiddenChecked = false;
     int m_projectionResets = 0;
     bool m_selectionChecked = false;
+    /// Single-click opening (spec 13 §3.2): 0 off, 1 waiting out the interval with the
+    /// setting off, 2..4 the cancellation and opening stages, 6 done.
+    int m_clickStage = 0;
+    QElapsedTimer m_clickDeadline;
+    /// Activations the window requested since the probe last reset the count.
+    int m_clickActivations = 0;
+    QVariant m_clickResult;
+    QMetaObject::Connection m_clickActivated;
+    /// The activation counter is connected once per run.
+    bool m_clickWatched = false;
     int m_propertiesStage = 0;
     bool m_propertiesMetaChecked = false;
     bool m_propertiesWheelDone = false;
