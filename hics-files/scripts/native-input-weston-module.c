@@ -46,7 +46,7 @@ static int command(int fd, uint32_t mask, void *data) {
             if (client_pid == pid && x >= 0 && y >= 0 && x < view->surface->width && y < view->surface->height) { matched = view; ++matches; }
         }
         if (matches == 1) {
-            struct weston_coord_surface local = { .c = { .x = x, .y = y } };
+            struct weston_coord_surface local = weston_coord_surface(x, y, matched->surface);
             struct weston_coord_global position = weston_coord_surface_to_global(matched, local);
             notify_motion_absolute(seat, &time, position);
             notify_pointer_frame(seat);
