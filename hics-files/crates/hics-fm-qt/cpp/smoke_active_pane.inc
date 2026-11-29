@@ -151,9 +151,46 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE") == 1) {
         if (secondary->property("mode").toString() != expected || primary->property("mode").toString() != primaryMode) {
             fail("toolbar changed wrong pane mode"); return;
         }
+        if (stage == 9) {
+            stage = 91; key(Qt::Key_K, Qt::ControlModifier); return;
+        }
         ++stage;
         if (stage == 13) key(Qt::Key_Up, Qt::AltModifier);
         return;
+    }
+    if (stage == 91) {
+        if (!needle || !needle->property("activeFocus").toBool() || !frameReady()) return;
+        type("right-");
+        if (!bar->property("draftPending").toBool()
+            || !QJsonDocument::fromJson(state(secondaryModel).toUtf8()).object().value("text").toString().isEmpty()) {
+            fail("controlled draft transfer did not start with an unapplied draft"); return;
+        }
+        // CONTROLLED scheduling regression: invoke the existing mode command in the
+        // same stack as typing, before the 50ms debounce can run. Physical mode
+        // selection is independently exercised above and again at stage 10.
+        stage = 92;
+        if (!QMetaObject::invokeMethod(secondary, "setMode", Q_ARG(QVariant, QVariant(QStringLiteral("list"))))) {
+            fail("controlled mode transfer invocation failed"); return;
+        }
+        return;
+    }
+    if (stage == 92) {
+        if (secondary->property("mode").toString() != "list" || !ready(secondaryModel) || !frameReady()) return;
+        if (QJsonDocument::fromJson(state(secondaryModel).toUtf8()).object().value("text").toString() != "right-"
+            || needle->property("text").toString() != "right-"
+            || secondaryModel->property("count").toInt() != 1 || model->property("count").toInt() != 3) {
+            fail("controlled mode handoff lost draft or changed inactive model"); return;
+        }
+        stage = 93; key(Qt::Key_K, Qt::ControlModifier); key(Qt::Key_Escape); return;
+    }
+    if (stage == 93) {
+        if (!QJsonDocument::fromJson(state(secondaryModel).toUtf8()).object().value("text").toString().isEmpty()
+            || secondaryModel->property("count").toInt() != 2 || !frameReady()) return;
+        stage = 94; key(Qt::Key_Escape); return;
+    }
+    if (stage == 94) {
+        if (bar->property("visibleBar").toBool() || !frameReady()) return;
+        stage = 10; return;
     }
     if (stage == 13) {
         if (location(secondaryModel) != home + "/folder" || !frameReady()) return;
