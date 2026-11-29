@@ -22,6 +22,7 @@ parser.add_argument('--module', type=Path, required=True)
 parser.add_argument('--weston-prefix', type=Path, required=True)
 parser.add_argument('--qt-wayland-runtime', type=Path, required=True)
 parser.add_argument('--output', type=Path, required=True)
+parser.add_argument('--single-click-open', action='store_true', help='Additionally require pending single-click opening, then its cancellation; default proves background selection clearing only')
 a = parser.parse_args()
 output = a.output.resolve()
 if not str(output).startswith('/var/tmp/dpfm/') or output.exists():
@@ -50,6 +51,7 @@ env = dict(PATH='/usr/bin:/bin', LANG='C.UTF-8', HOME=str(home),
            QT_QPA_PLATFORM='wayland', QT_QPA_PLATFORMTHEME='', QT_QUICK_BACKEND='software',
            QT_WAYLAND_DISABLE_WINDOWDECORATION='1', QT_FORCE_STDERR_LOGGING='1',
            HICS_FM_SMOKE_NATIVE_BACKGROUND='1', HICS_FM_NATIVE_INPUT_STATE=str(state_path),
+           HICS_FM_NATIVE_SINGLE_CLICK='1' if a.single_click_open else '0',
            HICS_FM_NATIVE_INPUT_SOCKET=str(control), HICS_FM_SMOKE_OUTPUT=str(output/'frame.png'),
            HICS_FM_EXPECTED_ROWS='3', WAYLAND_DEBUG='1',
            LD_LIBRARY_PATH=str(prefix/'lib')+':'+str(prefix/'lib/weston')+':'+qt.library_path,
@@ -57,7 +59,8 @@ env = dict(PATH='/usr/bin:/bin', LANG='C.UTF-8', HOME=str(home),
 modules = list((prefix/'lib/libweston-15').glob('*.so')) + list((prefix/'lib/weston').glob('*.so'))
 env['WESTON_MODULE_MAP'] = ';'.join(p.name+'='+str(p) for p in modules)
 sha = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
-result = dict(status='running', scope='Controlled custom Weston15 input module, real wl_pointer protocol to actual hics root; not host Hyprland or physical hardware acceptance',
+result = dict(status='running', mode='pending-open-cancellation' if a.single_click_open else 'background-selection-clearing',
+              assertions=['native row selection', 'native background clears selection'] + (['pending open observed', 'background cancels pending open'] if a.single_click_open else []), scope='Controlled custom Weston15 input module, real wl_pointer protocol to actual hics root; not host Hyprland or physical hardware acceptance',
               appSha256=sha(binary), moduleSha256=sha(module), westonSha256=sha(prefix/'bin/weston'), snapshots=[], commands=[])
 process = None
 sock = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
@@ -93,11 +96,12 @@ try:
             '--socket=private-native-background', '--modules='+str(module), '--', str(binary), '--smoke-test'],
             env=env, stdout=log, stderr=log, start_new_session=True)
         ready = wait_state(lambda s: s['selectedCount'] == 0 and s['pendingOpenRow'] < 0)
+        assert ready['singleClickOpen'] == a.single_click_open, 'app fixture mode differs from driver mode'
         assert control.is_socket(), 'custom input module socket absent'
         command(f"move {ready['pid']} {ready['rowX']} {ready['rowY']}")
         command('button 1')
         command('button 0')
-        selected = wait_state(lambda s: s['elapsed'] > ready['elapsed'] and s['selectedCount'] == 1 and s['pendingOpenRow'] == 0, seconds=1)
+        selected = wait_state(lambda s: s['elapsed'] > ready['elapsed'] and s['selectedCount'] == 1 and (s['pendingOpenRow'] == 0 if a.single_click_open else s['pendingOpenRow'] < 0), seconds=1)
         command(f"move {ready['pid']} {ready['backgroundX']} {ready['backgroundY']}")
         command('button 1')
         command('button 0')
@@ -112,7 +116,10 @@ try:
     assert 'wl_pointer' in text and '.button(' in text, 'missing actual pointer protocol trace'
     assert 'hics-fm-qml:' not in text and 'hics-fm-app: GUI exited' not in text
     result['status'] = 'passed'
-    print('PASS: actual root received native row click, background cancelled pending open and cleared selection')
+    if a.single_click_open:
+        print('PASS: actual root received native row click, background cancelled observed pending open and cleared selection')
+    else:
+        print('PASS: actual root received native row click and background cleared selection; single-click opening disabled')
 finally:
     if process is not None and process.poll() is None:
         os.killpg(process.pid, signal.SIGTERM)

@@ -18,7 +18,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_NATIVE_BACKGROUND") == 1) {
         static bool connected = false;
         if (!connected) {
             connected = true;
-            view->setProperty("singleClickOpen", true);
+            view->setProperty("singleClickOpen", qEnvironmentVariableIntValue("HICS_FM_NATIVE_SINGLE_CLICK") == 1);
         }
         QQuickItem* rowItem = nullptr;
         if (QMetaObject::invokeMethod(viewport, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, rowItem), Q_ARG(int, 0)) && rowItem) {
@@ -37,6 +37,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_NATIVE_BACKGROUND") == 1) {
                 {"backgroundX", background.x()}, {"backgroundY", background.y()},
                 {"selectedCount", model->property("selectedCount").toInt()},
                 {"pendingOpenRow", view->property("pendingOpenRow").toInt()},
+                {"singleClickOpen", view->property("singleClickOpen").toBool()},
                 {"location", model->property("location").toString()},
                 {"doubleClickInterval", QGuiApplication::styleHints()->mouseDoubleClickInterval()},
                 {"elapsed", lifetime.elapsed()}
