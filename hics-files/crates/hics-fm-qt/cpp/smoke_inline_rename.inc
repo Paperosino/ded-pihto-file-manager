@@ -96,6 +96,9 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_INLINE_RENAME") == 1) {
         const auto beforeY = viewport->property("contentY").toReal();
         const bool delivered = QCoreApplication::sendEvent(window, &event);
         ++wheels;
+        // Observe a subsequent rendered frame and the Flickable's actual motion
+        // completion before another wheel gesture, rather than resetting its motion.
+        barrierStage = -1;
         if (wheels == 1 || wheels % 10 == 0) {
             QString ancestors;
             for (auto* item = viewport; item; item = item->parentItem()) {
@@ -224,7 +227,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_INLINE_RENAME") == 1) {
         capture(".editor.png", 3); return;
     }
     if (stage == 3) {
-        if (!ready()) return;
+        if (!ready() || viewport->property("moving").toBool()) return;
         if (!stable()) { fail("scroll lost persistent editor/draft/identity"); return; }
         const auto y = viewport->property("contentY").toReal();
         if (y - initialY < viewport->height() * 3) {
@@ -255,7 +258,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_INLINE_RENAME") == 1) {
         stage = 5; wheels = 0; return;
     }
     if (stage == 5) {
-        if (!ready()) return;
+        if (!ready() || viewport->property("moving").toBool()) return;
         if (!stable()) { fail("return scroll replaced editor or draft"); return; }
         if (viewport->property("contentY").toReal() > initialY + 2) {
             if (wheels > 80) { fail("physical return wheel failed"); return; }
