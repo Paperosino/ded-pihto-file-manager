@@ -662,6 +662,17 @@ FocusScope {
             if (activeDirectoryModel.isRowSelected(row)) { currentIndex = row; return }
     }
     function selectionSourcesJson() { return treeActive ? treeSelectedSourcesJson() : activeDirectoryModel.selectedSourcesJson() }
+    function requestTrash() {
+        const owner = activeDirectoryModel
+        if (!owner || owner.busy || owner.trashing || owner.creatingDirectory
+            || externalModalOpen || newFolderEditing || renamingEntry || selectionCount === 0) return
+        // Freeze the visible tree selection before closing a focus-taking menu.
+        const tree = treeActive
+        const sources = tree ? root.selectionSourcesJson() : ""
+        closeContextMenus()
+        if (tree) owner.trashTreeSources(sources)
+        else owner.trashSelection()
+    }
     function copySelectedFiles() {
         if (treeActive) { if (readyTreeItem) activeDirectoryModel.copyUris(readyTreeItem.selectedUris, 2) }
         else activeDirectoryModel.copySelectionFiles()
@@ -706,6 +717,7 @@ FocusScope {
         HicsMenuItem { objectName: "treePasteFilesAction"; text: qsTr("Paste"); symbol: "content_paste"; enabled: root.pasteEnabled; onTriggered: root.requestPaste() }
         HicsMenuItem { text: qsTr("Copy to…"); symbol: "file_copy"; enabled: root.selectionCount > 0; onTriggered: root.copyToRequested() }
         HicsMenuItem { objectName: "treeMoveToAction"; text: qsTr("Move to…"); symbol: "drive_file_move"; enabled: root.selectionCount > 0 && !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing; onTriggered: root.moveToRequested() }
+        HicsMenuItem { objectName: "treeTrashAction"; text: qsTr("Move to trash"); symbol: "delete"; enabled: root.selectionCount > 0 && !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing; onTriggered: root.requestTrash() }
         HicsMenuItem { objectName: "treeDeletePermanentlyAction"; text: qsTr("Delete permanently…"); symbol: "delete_forever"; enabled: root.selectionCount > 0 && !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing; onTriggered: root.permanentDeleteRequested() }
         HicsMenuItem { text: qsTr("Copy path"); symbol: "link"; enabled: root.selectionCount > 0; onTriggered: root.copySelectedText(false) }
         HicsMenuItem { text: qsTr("Copy name"); symbol: "text_fields"; enabled: root.selectionCount > 0; onTriggered: root.copySelectedText(true) }
@@ -811,7 +823,7 @@ FocusScope {
             objectName: "trashAction"
             text: qsTr("Move to trash")
             enabled: root.activeDirectoryModel.selectedCount > 0 && !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing
-            onTriggered: root.activeDirectoryModel.trashSelection()
+            onTriggered: root.requestTrash()
         }
         MenuItem {
             objectName: "deletePermanentlyAction"
@@ -1548,7 +1560,7 @@ FocusScope {
             if (typeInput.text.length || root.selectionCount === 0) return
             clearTypeAhead()
             if (event.modifiers & Qt.ShiftModifier) root.permanentDeleteRequested()
-            else activeDirectoryModel.trashSelection()
+            else root.requestTrash()
             break
         case Qt.Key_Escape: {
             // REQ-KBD-013: exactly one layer per press, in the documented order. The order
