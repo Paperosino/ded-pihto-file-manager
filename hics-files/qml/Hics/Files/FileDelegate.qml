@@ -9,6 +9,8 @@ Rectangle {
     Accessible.ignored: true
     required property var controller
     required property string name
+    readonly property string renameAnchorUri: entryUri
+    readonly property Item renameNameSlot: controller.icons ? captionLabel : nameColumn
     required property string entryUri
     readonly property bool cutPending: { const revision = cutLifecycle.revision; return cutLifecycle.isCut(entryUri) }
     required property bool isDirectory
@@ -322,6 +324,7 @@ Rectangle {
     // REQ-A11Y-010: one sentence at most.
     HoverHandler { id: pointer }
     TapHandler {
+        enabled: !row.controller.newFolderEditing && !row.controller.externalModalOpen
         onPressedChanged: if (pressed) row.controller.cancelPendingOpen()
         onTapped: {
             if (point.modifiers & (Qt.AltModifier | Qt.MetaModifier)) return
@@ -346,6 +349,7 @@ Rectangle {
         }
     }
     TapHandler {
+        enabled: !row.controller.newFolderEditing && !row.controller.externalModalOpen
         acceptedButtons: Qt.RightButton
         onPressedChanged: if (pressed) row.controller.cancelPendingOpen()
         onTapped: {

@@ -8,6 +8,8 @@ import Hics.Files 1.0
 // Offscreen or pooled delegates cancel work; the shared helper pool remains bounded.
 FocusScope {
     id: gallery
+    property bool interactionEnabled: true
+    readonly property Item renameViewport: ribbon
     objectName: "galleryView"
     required property var directoryModel
     readonly property bool entryCutPending: { const revision = cutLifecycle.revision; return cutLifecycle.isCut(entryUri) }
@@ -79,6 +81,7 @@ FocusScope {
         if (valid) ribbon.positionViewAtIndex(currentIndex, ListView.Contain)
     }
     function choose(index, modifiers) {
+        if (!interactionEnabled) return
         interacted()
         if (publishing || directoryModel.busy || directoryModel.refreshing || directoryModel.count < 1) return
         const row = Math.max(0, Math.min(directoryModel.count - 1, index))
@@ -285,9 +288,9 @@ FocusScope {
         }
         RowLayout {
             Layout.fillWidth: true
-            ToolbarButton { objectName: "galleryOpen"; text: qsTr("Open"); enabled: !!gallery.entryUri; onClicked: gallery.activationRequested(gallery.currentIndex) }
-            ToolbarButton { text: qsTr("Quick preview"); compact: gallery.width < 500; symbol: "visibility"; enabled: !!gallery.entryUri; onClicked: gallery.quickViewRequested(gallery.currentIndex) }
-            ToolbarButton { objectName: "galleryProperties"; text: qsTr("Properties"); compact: gallery.width < 500; symbol: "info"; enabled: !!gallery.entryUri; onClicked: gallery.propertiesRequested(gallery.currentIndex) }
+            ToolbarButton { objectName: "galleryOpen"; text: qsTr("Open"); enabled: gallery.interactionEnabled && !!gallery.entryUri; onClicked: gallery.activationRequested(gallery.currentIndex) }
+            ToolbarButton { text: qsTr("Quick preview"); compact: gallery.width < 500; symbol: "visibility"; enabled: gallery.interactionEnabled && !!gallery.entryUri; onClicked: gallery.quickViewRequested(gallery.currentIndex) }
+            ToolbarButton { objectName: "galleryProperties"; text: qsTr("Properties"); compact: gallery.width < 500; symbol: "info"; enabled: gallery.interactionEnabled && !!gallery.entryUri; onClicked: gallery.propertiesRequested(gallery.currentIndex) }
             Item { Layout.fillWidth: true }
             Label { text: gallery.currentIndex >= 0 ? qsTr("%1 of %2").arg(gallery.currentIndex + 1).arg(gallery.directoryModel.count) : ""; color: Theme.mOnSurfaceVariant }
         }
@@ -304,6 +307,8 @@ FocusScope {
             ScrollBar.horizontal: ScrollBar {}
             delegate: Rectangle {
                 id: card
+                readonly property string renameAnchorUri: entryUri
+                readonly property Item renameNameSlot: ribbonName
                 required property int index
                 required property string name
                 required property string entryUri
@@ -334,10 +339,10 @@ FocusScope {
                     anchors.fill: parent
                     anchors.margins: Theme.spaceS
                     MaterialIcon { Layout.alignment: Qt.AlignHCenter; symbol: card.iconSymbol; color: Theme.primary; font.pixelSize: 32 }
-                    Label { objectName: "cutVisualName"; Layout.fillWidth: true; text: card.name; opacity: card.cutPending ? 0.55 : 1; textFormat: Text.PlainText; elide: Text.ElideMiddle; horizontalAlignment: Text.AlignHCenter; color: Theme.mOnSurface }
+                    Label { id: ribbonName; objectName: "cutVisualName"; Layout.fillWidth: true; text: card.name; opacity: card.cutPending ? 0.55 : 1; textFormat: Text.PlainText; elide: Text.ElideMiddle; horizontalAlignment: Text.AlignHCenter; color: Theme.mOnSurface }
                 }
-                TapHandler { acceptedButtons: Qt.LeftButton; onTapped: (eventPoint, button) => gallery.choose(card.index, (point.modifiers & Qt.ControlModifier ? 1 : 0) | (point.modifiers & Qt.ShiftModifier ? 2 : 0)); onDoubleTapped: gallery.activationRequested(card.index) }
-                TapHandler { acceptedButtons: Qt.RightButton; onTapped: { if (!card.isSelected) gallery.choose(card.index, 0); else { gallery.interacted(); gallery.currentIndex = card.index; gallery.directoryModel.moveSelectionCursor(card.index) } const p = card.mapToItem(null, point.position.x, point.position.y); gallery.contextMenuRequested(card.index, p.x, p.y) } }
+                TapHandler { enabled: gallery.interactionEnabled; acceptedButtons: Qt.LeftButton; onTapped: (eventPoint, button) => gallery.choose(card.index, (point.modifiers & Qt.ControlModifier ? 1 : 0) | (point.modifiers & Qt.ShiftModifier ? 2 : 0)); onDoubleTapped: gallery.activationRequested(card.index) }
+                TapHandler { enabled: gallery.interactionEnabled; acceptedButtons: Qt.RightButton; onTapped: { if (!card.isSelected) gallery.choose(card.index, 0); else { gallery.interacted(); gallery.currentIndex = card.index; gallery.directoryModel.moveSelectionCursor(card.index) } const p = card.mapToItem(null, point.position.x, point.position.y); gallery.contextMenuRequested(card.index, p.x, p.y) } }
                 Label { objectName: "cutVisualBadge"; z: 1; anchors.top: parent.top; anchors.right: parent.right; anchors.margins: Theme.spaceS; visible: card.cutPending; text: qsTr("Cut"); textFormat: Text.PlainText; color: Theme.mOnSurface; font.pixelSize: Theme.fontSmall; background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusSmall } }
                 Loader {
                     anchors.fill: parent

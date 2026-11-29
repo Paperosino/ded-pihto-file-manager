@@ -132,6 +132,44 @@ FocusScope {
     readonly property bool contextMenuVisible: contextMenu.opened || treeContext.opened || backgroundContext.opened
     property bool newFolderEditing: false
     property bool renamingEntry: false
+    property string renameTargetUri: ""
+    property var entryEditOwner: null
+    // The editor belongs to the pane, never to a recycled delegate. Only placement
+    // follows the live name slot; losing that slot preserves the field and IME draft.
+    readonly property var renameViewport: {
+        if (!loader.item) return null
+        return loader.item.renameViewport || loader.item.viewport || loader.item
+    }
+    function renameNameSlot(uri) {
+        const view = renameViewport
+        if (!view || !view.contentItem) return null
+        for (const row of view.contentItem.children) {
+            if (row.renameAnchorUri === uri && row.renameNameSlot
+                && view.itemAtIndex(row.index) === row) return row.renameNameSlot
+        }
+        return null
+    }
+    readonly property rect renameTargetRect: {
+        if (!renamingEntry) return Qt.rect(0, 0, 0, 0)
+        const slot = renameNameSlot(renameTargetUri)
+        if (!slot) return Qt.rect(0, 0, 0, 0)
+        const point = slot.mapToItem(root, 0, 0)
+        // mapToItem itself is not observable. Read the geometry of every ancestor,
+        // including nested Flickable content items and the Columns reveal transform.
+        let ancestor = slot
+        while (ancestor && ancestor !== root) {
+            ancestor.x; ancestor.y; ancestor.width; ancestor.height
+            if (ancestor.revealOffset !== undefined) ancestor.revealOffset
+            if (ancestor.clip) {
+                const clipPoint = ancestor.mapToItem(root, 0, 0)
+                if (point.x < clipPoint.x || point.x + slot.width > clipPoint.x + ancestor.width
+                    || point.y < clipPoint.y || point.y + slot.height > clipPoint.y + ancestor.height)
+                    return Qt.rect(0, 0, 0, 0)
+            }
+            ancestor = ancestor.parent
+        }
+        return Qt.rect(point.x, point.y, slot.width, slot.height)
+    }
     property bool externalModalOpen: false
     signal disposing()
     Component.onDestruction: { directoryModel.finishSelectionPreview(false); disposing() }
@@ -157,7 +195,9 @@ FocusScope {
             || externalModalOpen || newFolderEditing || renamingEntry || selectionCount !== 1) return
         // Freeze the visible selection before closing a focus-taking menu.
         const tree = treeActive
-        const sources = tree ? treeSelectedSourcesJson() : ""
+        const sources = selectionSourcesJson()
+        const selected = JSON.parse(sources)
+        if (selected.length !== 1 || !selected[0].uri) return
         cancelRepresentationCursor()
         owner.clearCreationError()
         if (!(tree ? owner.prepareTreeRename(sources) : owner.prepareRename())) return
@@ -165,6 +205,8 @@ FocusScope {
         closeContextMenus()
         // Closing a popup can synchronously change the active pane/model.
         if (owner !== activeDirectoryModel || tree !== treeActive || externalModalOpen) return
+        entryEditOwner = owner
+        renameTargetUri = selected[0].uri
         renamingEntry = true
         newFolderEditing = true
         creationEditor.text = owner.renameName
@@ -179,25 +221,32 @@ FocusScope {
         if (activeDirectoryModel.busy || activeDirectoryModel.creatingDirectory || newFolderEditing) return
         clearTypeAhead()
         activeDirectoryModel.clearCreationError()
+        entryEditOwner = activeDirectoryModel
         renamingEntry = false
         newFolderEditing = true
         creationEditor.text = qsTr("New folder")
         Qt.callLater(() => { if (newFolderEditing) creationEditor.focusName() })
     }
     function cancelNewFolder() {
-        if (activeDirectoryModel.creatingDirectory) return
+        if (entryEditOwner && entryEditOwner.creatingDirectory) return
         newFolderEditing = false
         renamingEntry = false
-        activeDirectoryModel.clearCreationError()
+        if (entryEditOwner) entryEditOwner.clearCreationError()
+        entryEditOwner = null
         root.focusContent()
     }
     NewFolderEditor {
         id: creationEditor
         objectName: "newFolderEditor"
         z: 2
-        anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
+        readonly property string targetUri: root.renameTargetUri
+        readonly property rect targetRect: root.renameTargetRect
+        readonly property bool anchored: renameMode && targetRect.width > 0
+        x: anchored ? Math.max(0, Math.min(root.width - width, targetRect.x)) : 0
+        y: anchored ? Math.max(0, Math.min(root.height - height, targetRect.y)) : 0
+        width: anchored ? Math.min(root.width, Math.max(Theme.spaceL * 16, targetRect.width)) : root.width
         visible: root.newFolderEditing
-        directoryModel: root.activeDirectoryModel
+        directoryModel: root.entryEditOwner || root.activeDirectoryModel
         renameMode: root.renamingEntry
         onCancelRequested: root.cancelNewFolder()
     }
@@ -723,7 +772,7 @@ FocusScope {
                     if (owner === root.activeDirectoryModel && tree === root.treeActive
                         && root.newFolderEditing && rename === root.renamingEntry
                         && !root.externalModalOpen && !root.contextMenuVisible)
-                        creationEditor.focusName()
+                        creationEditor.focusExisting()
                 })
             } else if (!root.externalModalOpen && !root.contextMenuVisible) root.focusContent()
         }
@@ -823,7 +872,7 @@ FocusScope {
         // before the popup opened — the row list. If an editor has taken the keyboard since,
         // give it back to the editor rather than keeping the hand-back (REQ-KBD-021).
         onClosed: {
-            if (root.newFolderEditing) { Qt.callLater(() => { if (root.newFolderEditing) creationEditor.focusName() }) }
+            if (root.newFolderEditing) { Qt.callLater(() => { if (root.newFolderEditing) creationEditor.focusExisting() }) }
             else if (!root.externalModalOpen) root.forceActiveFocus()
         }
         MenuItem { text: qsTr("Rename"); enabled: contextMenu.singleTarget && !root.activeDirectoryModel.creatingDirectory; onTriggered: root.beginRename() }
@@ -861,6 +910,28 @@ FocusScope {
         MenuItem { text: qsTr("Properties"); enabled: contextMenu.singleTarget; onTriggered: root.propertiesRequested(contextMenu.targetRow) }
     }
     Connections {
+        target: root.entryEditOwner
+        function onCreatingDirectoryChanged() {
+            const owner = root.entryEditOwner
+            if (!owner) return
+            if (!owner.creatingDirectory) Qt.callLater(() => { if (owner) owner.flushRefresh() })
+            if (!root.entryEditOwner.creatingDirectory && !root.entryEditOwner.creationError.length) {
+                root.newFolderEditing = false
+                root.renamingEntry = false
+                root.focusContent()
+            } else if (!root.entryEditOwner.creatingDirectory && root.newFolderEditing) {
+                Qt.callLater(() => { if (root.newFolderEditing) creationEditor.focusExisting() })
+            }
+        }
+        function onEntryEditFinished() { root.cancelNewFolder() }
+        function onDirectoryCreated(row) {
+            if (root.entryEditOwner !== root.activeDirectoryModel) return
+            ++root.zoomGeneration
+            root.currentIndex = row
+            if (loader.item) loader.item.positionViewAtIndex(row, ListView.Contain)
+        }
+    }
+    Connections {
         target: root.activeDirectoryModel
         // dataChanged includes our own selection preview; only structural
         // about-to signals invalidate the row indices used by the gesture.
@@ -870,21 +941,6 @@ FocusScope {
         function onRowsAboutToBeRemoved() { root.cancelBand() }
         function onRowsAboutToBeMoved() { root.cancelBand() }
         function onLocationChanged() { root.cancelPendingOpen(false); backgroundContext.close(); contextMenu.close(); ++root.zoomGeneration; root.clearTypeAhead(); root.reloadColumnWidths(); if (!root.activeDirectoryModel.creatingDirectory) root.newFolderEditing = false }
-        function onCreatingDirectoryChanged() {
-            if (!root.activeDirectoryModel.creatingDirectory) Qt.callLater(() => root.activeDirectoryModel.flushRefresh())
-            if (!root.activeDirectoryModel.creatingDirectory && !root.activeDirectoryModel.creationError.length) {
-                root.newFolderEditing = false
-                root.focusContent()
-            } else if (!root.activeDirectoryModel.creatingDirectory && root.newFolderEditing) {
-                Qt.callLater(() => { if (root.newFolderEditing) creationEditor.focusName() })
-            }
-        }
-        function onEntryEditFinished() { root.cancelNewFolder() }
-        function onDirectoryCreated(row) {
-            ++root.zoomGeneration
-            root.currentIndex = row
-            if (loader.item) loader.item.positionViewAtIndex(row, ListView.Contain)
-        }
         function onCountChanged() {
             // A background refresh changes the row count. Closing the menu here starts an
             // exit transition, and when that transition finishes Qt hands the focus back to
@@ -1138,9 +1194,9 @@ FocusScope {
         id: loader
         objectName: "activeViewLoader"
         anchors.fill: parent
-        anchors.topMargin: (root.newFolderEditing ? creationEditor.height + Theme.small : 0)
+        anchors.topMargin: (root.newFolderEditing && !root.renamingEntry ? creationEditor.height + Theme.small : 0)
             + (listHeader.visible ? listHeader.height : 0)
-        enabled: !root.newFolderEditing
+        enabled: !root.newFolderEditing || root.renamingEntry
         sourceComponent: root.galleryActive ? galleryViewComponent : (root.columnsActive ? columnsViewComponent : (root.treeActive ? tree : (root.iconsActive ? grid : list)))
         onLoaded: {
             Qt.callLater(root.restoreRepresentationCursor)
@@ -1153,6 +1209,7 @@ FocusScope {
     Component {
         id: galleryViewComponent
         GalleryView {
+            interactionEnabled: !root.newFolderEditing && !root.externalModalOpen
             pasteReadPending: root.pasteReadPending
             directoryModel: root.directoryModel
             onInteracted: { root.activated(); root.cancelRepresentationCursor() }
@@ -1201,6 +1258,7 @@ FocusScope {
         // the view rather than around it (see its comment above).
         FolderTree {
             id: treeComponent
+            interactionEnabled: !root.newFolderEditing && !root.externalModalOpen
             directoryModel: root.directoryModel
             onActivationRequested: (uri, name) => root.treeActivationRequested(uri, name)
             onPreviewRequested: (uri, name, directory) => root.treeQuickViewRequested(uri, name, directory)

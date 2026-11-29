@@ -10,6 +10,7 @@ ListView {
     id: treeView
     objectName: "treeViewport"
     required property var directoryModel
+    property bool interactionEnabled: true
     property var rows: []
     property string currentUri: ""
     property int treeProjectionRevision: 0
@@ -223,6 +224,8 @@ ListView {
     }
     delegate: Item {
         id: treeRow
+        readonly property string renameAnchorUri: modelData.uri
+        readonly property Item renameNameSlot: treeName
         required property var modelData
         required property int index
         readonly property bool cutPending: { const revision = cutLifecycle.revision; return cutLifecycle.isCut(modelData.uri) }
@@ -290,7 +293,7 @@ ListView {
                 }
                 TapHandler {
                     acceptedButtons: Qt.LeftButton
-                    enabled: treeRow.modelData.directory
+                    enabled: treeView.interactionEnabled && treeRow.modelData.directory
                     onTapped: { treeView.forceActiveFocus(); treeView.toggle(treeRow.index) }
                 }
             }
@@ -306,6 +309,7 @@ ListView {
                         spacing: 0
                         Label {
                             Layout.fillWidth: true
+                            id: treeName
                             objectName: "cutVisualName"
                             text: treeRow.modelData.name
                             opacity: treeRow.cutPending ? 0.55 : 1
@@ -330,6 +334,7 @@ ListView {
                     Label { visible: treeRow.modelData.empty; text: qsTr("Empty"); color: Theme.mOnSurfaceVariant; font.pixelSize: Theme.fontSmall }
                 }
                 TapHandler {
+                    enabled: treeView.interactionEnabled
                     acceptedButtons: Qt.LeftButton
                     onTapped: { treeView.forceActiveFocus(); treeView.choose(treeRow.index, point.modifiers, false) }
                     onDoubleTapped: { if (!(point.modifiers & (Qt.ControlModifier | Qt.ShiftModifier | Qt.AltModifier | Qt.MetaModifier))) { treeView.forceActiveFocus(); treeView.activateCurrent() } }
@@ -337,6 +342,7 @@ ListView {
             }
         }
         TapHandler {
+            enabled: treeView.interactionEnabled
             acceptedButtons: Qt.RightButton
             onTapped: {
                 const position = treeRow.mapToItem(null, point.position.x, point.position.y)

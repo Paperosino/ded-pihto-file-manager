@@ -8,6 +8,10 @@ import Hics.Files 1.0
 // existing FolderModel. This component owns only the bounded chain and its viewport.
 FocusScope {
     id: columns
+    readonly property var renameViewport: {
+        const card = viewport.itemAtIndex(activeColumn)
+        return card ? card.renameViewport : null
+    }
     objectName: "columnsView"
     property string initialCursorUri: ""
     property string initialLocation: ""
@@ -651,6 +655,7 @@ FocusScope {
             }
             delegate: Rectangle {
                 id: card
+                readonly property Item renameViewport: files
                 required property int index
                 required property string uri
                 required property var folderModel
@@ -845,6 +850,8 @@ FocusScope {
                             onMovementEnded: card.savePosition()
                             delegate: Rectangle {
                                 id: row
+                                readonly property string renameAnchorUri: entryUri
+                                readonly property Item renameNameSlot: columnName
                                 required property int index
                                 required property string name
                                 required property string entryUri
@@ -874,6 +881,7 @@ FocusScope {
                                     MaterialIcon { symbol: row.iconSymbol; color: Theme.primary; font.pixelSize: 18 }
                                     Label {
                                         Layout.fillWidth: true
+                                        id: columnName
                                         objectName: "cutVisualName"
                                         text: row.name
                                         opacity: row.cutPending ? 0.55 : 1

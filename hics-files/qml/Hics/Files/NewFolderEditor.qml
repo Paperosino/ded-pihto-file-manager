@@ -9,6 +9,7 @@ Rectangle {
     readonly property bool inputMethodComposing: nameField.inputMethodComposing
     property bool renameMode: false
     signal cancelRequested()
+    function focusExisting() { nameField.forceActiveFocus() }
     function focusName() {
         nameField.forceActiveFocus()
         const end = renameMode && !directoryModel.renameDirectory ? nameField.text.lastIndexOf(".") : -1
@@ -19,7 +20,7 @@ Rectangle {
         if (renameMode) directoryModel.renameEntry(nameField.text)
         else directoryModel.createDirectory(nameField.text)
     }
-    height: contents.implicitHeight + Theme.small * 2
+    height: contents.implicitHeight + (renameMode ? 0 : Theme.small * 2)
     color: Theme.surfaceContainerHigh
     radius: Theme.radiusMedium
     border.width: 1
@@ -27,11 +28,11 @@ Rectangle {
     ColumnLayout {
         id: contents
         anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
-        anchors.margins: Theme.small
+        anchors.margins: editor.renameMode ? 0 : Theme.small
         spacing: Theme.small
         RowLayout {
             Layout.fillWidth: true
-            MaterialIcon { symbol: editor.renameMode ? "edit" : "create_new_folder"; color: Theme.primary }
+            MaterialIcon { visible: !editor.renameMode; symbol: editor.renameMode ? "edit" : "create_new_folder"; color: Theme.primary }
             TextField {
                 id: nameField
                 objectName: "newFolderName"
@@ -45,7 +46,23 @@ Rectangle {
                 placeholderTextColor: Theme.mOnSurfaceVariant
                 placeholderText: editor.renameMode ? qsTr("New name") : qsTr("New folder name")
                 Accessible.name: editor.renameMode ? qsTr("Object name") : qsTr("New folder name")
-                background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusSmall; border.width: nameField.activeFocus ? 2 : 1; border.color: nameField.activeFocus ? Theme.primary : Theme.outlineVariant }
+                background: Rectangle {
+                    color: Theme.surfaceContainer
+                    radius: Theme.radiusSmall
+                    border.width: nameField.activeFocus ? 2 : 1
+                    border.color: editor.directoryModel.creationError.length ? Theme.error : nameField.activeFocus ? Theme.primary : Theme.mOutline
+                    Label {
+                        visible: editor.renameMode
+                        x: Theme.small
+                        y: -implicitHeight / 2
+                        text: qsTr("Object name")
+                        color: editor.directoryModel.creationError.length ? Theme.error : nameField.activeFocus ? Theme.primary : Theme.mOnSurfaceVariant
+                        font.pixelSize: Theme.fontSmall
+                        leftPadding: Theme.small
+                        rightPadding: Theme.small
+                        background: Rectangle { color: Theme.surfaceContainer }
+                    }
+                }
                 function submit() { if (!inputMethodComposing) editor.submit() }
                 Keys.onReturnPressed: event => { if (event.isAutoRepeat) { event.accepted = true; return }; if (inputMethodComposing) { event.accepted = false; return }; submit(); event.accepted = true }
                 Keys.onEnterPressed: event => { if (event.isAutoRepeat) { event.accepted = true; return }; if (inputMethodComposing) { event.accepted = false; return }; submit(); event.accepted = true }
