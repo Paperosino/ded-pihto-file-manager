@@ -114,8 +114,9 @@ Conflict probe дополнительно действительно редак�
 поле только у имени, metadata и иконка сохранены. Артефакты:
 `/var/tmp/dpfm/list-user-regression-20261130/`.
 
-Полная приёмка всех девяти сценариев en и ru/narrow/reduced, визуальная приёмка
-результата и ошибок, общие gates и shared-editor mkdir regression ещё впереди.
+Полная приёмка всех девяти сценариев en и ru/narrow/reduced на окончательном
+layout и shared-editor mkdir regression ещё впереди. Общие gates текущего
+checkpoint приведены ниже; отдельные просмотренные кадры перечислены выше.
 Tab/Shift-Tab, focus-loss commit, native IME/AT и filter persistence остаются
 отдельными незавершёнными частями исходной спецификации.
 
