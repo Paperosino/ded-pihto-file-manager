@@ -2002,7 +2002,7 @@ mod info_bounds_tests {
         assert_eq!(reader.metadata()?.len(), MAX_INFO_BYTES);
         let mut writer = OpenOptions::new().append(true).open(&path)?;
         writer.write_all(&vec![b'x'; MAX_INFO_BYTES as usize])?;
-        let error = read_info_body(&reader, &path).expect_err("growth must be refused");
+        let error = read_info_body(&reader, &path).err().ok_or("growth must be refused")?;
         assert!(matches!(error, VfsError::InvalidInput(ref message)
             if message == "refusing an oversized .trashinfo"));
         assert_eq!(
@@ -2032,7 +2032,7 @@ mod info_bounds_tests {
         let root = fixture()?;
         let path = root.path().join("invalid.trashinfo");
         fs::write(&path, [0xff])?;
-        let error = read_info_checked(&path, None).expect_err("invalid UTF-8 must be refused");
+        let error = read_info_checked(&path, None).err().ok_or("invalid UTF-8 must be refused")?;
         assert!(matches!(error, VfsError::Io { source, .. }
             if source.kind() == io::ErrorKind::InvalidData));
         Ok(())
