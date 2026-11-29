@@ -24,7 +24,8 @@ FocusScope {
         columnsHistory = visits
         columnsHistoryIndex = visits.length - 1
     }
-    onActiveLocationChanged: recordColumnsLocation()
+    onActiveLocationChanged: { cancelPendingOpen(); recordColumnsLocation() }
+    onActiveDirectoryModelChanged: cancelPendingOpen()
     function navigateHistory(delta) {
         if (!columnsActive) {
             if (delta < 0) directoryModel.goBack()
@@ -384,6 +385,10 @@ FocusScope {
     property bool singleClickOpen: typeof hicsSingleClickOpen !== "undefined" && hicsSingleClickOpen
     /// The row waiting out the interval, or -1. Only one click can be pending at a time.
     property int pendingOpenRow: -1
+    // A row number is only a position: refresh/sort can put another entry there.
+    // Keep the model and its raw-URI/expected-identity snapshot until activation.
+    property var pendingOpenModel: null
+    property string pendingOpenSource: ""
     readonly property int doubleClickInterval: {
         const hints = typeof hicsStyleHints !== "undefined" ? hicsStyleHints : null
         return hints && hints.mouseDoubleClickInterval > 0 ? hints.mouseDoubleClickInterval : 400
@@ -396,12 +401,19 @@ FocusScope {
     }
     function cancelPendingOpen() {
         pendingOpenRow = -1
+        pendingOpenModel = null
+        pendingOpenSource = ""
         openTimer.stop()
     }
     /// The single-click model for one row: select now, open after the interval.
     function clickOpen(row) {
         cancelPendingOpen()
-        if (!singleClickOpen || row < 0) return
+        const model = activeDirectoryModel
+        if (!singleClickOpen || row < 0 || model.busy || model.refreshing || model.sorting) return
+        const source = model.rowSourceSnapshot(row)
+        if (!source.length) return
+        pendingOpenModel = model
+        pendingOpenSource = source
         pendingOpenRow = row
         openTimer.interval = doubleClickInterval
         openTimer.restart()
@@ -411,9 +423,12 @@ FocusScope {
         objectName: "singleClickOpenTimer"
         repeat: false
         onTriggered: {
-            const row = root.pendingOpenRow
-            root.pendingOpenRow = -1
-            if (row >= 0 && row < root.activeDirectoryModel.count) root.activate(row)
+            const model = root.pendingOpenModel
+            const source = root.pendingOpenSource
+            root.cancelPendingOpen()
+            if (!root.singleClickOpen || !model || model !== root.activeDirectoryModel || !source.length) return
+            const row = model.rowForSourceSnapshot(source)
+            if (row >= 0) root.activate(row)
         }
     }
     // The gestures that cancel a waiting activation: pointer movement, a new press, a
@@ -745,7 +760,7 @@ FocusScope {
     }
     Connections {
         target: root.activeDirectoryModel
-        function onLocationChanged() { backgroundContext.close(); contextMenu.close(); ++root.zoomGeneration; root.clearTypeAhead(); root.reloadColumnWidths(); if (!root.activeDirectoryModel.creatingDirectory) root.newFolderEditing = false }
+        function onLocationChanged() { root.cancelPendingOpen(); backgroundContext.close(); contextMenu.close(); ++root.zoomGeneration; root.clearTypeAhead(); root.reloadColumnWidths(); if (!root.activeDirectoryModel.creatingDirectory) root.newFolderEditing = false }
         function onCreatingDirectoryChanged() {
             if (!root.activeDirectoryModel.creatingDirectory) Qt.callLater(() => root.activeDirectoryModel.flushRefresh())
             if (!root.activeDirectoryModel.creatingDirectory && !root.activeDirectoryModel.creationError.length) {
@@ -770,8 +785,8 @@ FocusScope {
             if (contextMenu.opened && !root.newFolderEditing) contextMenu.close()
             if (!root.activeDirectoryModel.refreshing) { ++root.zoomGeneration; root.clearTypeAhead() }
         }
-        function onBusyChanged() { if (!root.activeDirectoryModel.busy) root.activeDirectoryModel.flushRefresh() }
-        function onRefreshingChanged() { if (!root.activeDirectoryModel.refreshing) root.activeDirectoryModel.flushRefresh() }
+        function onBusyChanged() { if (root.activeDirectoryModel.busy) root.cancelPendingOpen(); else root.activeDirectoryModel.flushRefresh() }
+        function onRefreshingChanged() { if (root.activeDirectoryModel.refreshing) root.cancelPendingOpen(); else root.activeDirectoryModel.flushRefresh() }
         function onRefreshAboutToApply() { root.captureRefreshAnchor() }
         function onRefreshApplied() {
             contextMenu.refreshRevision = (contextMenu.refreshRevision + 1) % 1048576
@@ -782,7 +797,7 @@ FocusScope {
             if (typeInput.text.length && (root.activeDirectoryModel.typeAheadSearching || !root.activeDirectoryModel.typeAheadMatch.length || root.activeDirectoryModel.typeAheadError.length))
                 root.searchPrefix(root.typeAheadIncludeCurrent, false, root.typeAheadReverse)
         }
-        function onSortingChanged() { if (root.activeDirectoryModel.sorting) root.clearTypeAhead(); else root.activeDirectoryModel.flushRefresh() }
+        function onSortingChanged() { if (root.activeDirectoryModel.sorting) { root.cancelPendingOpen(); root.clearTypeAhead() } else root.activeDirectoryModel.flushRefresh() }
         function onTypeAheadFound(row) {
             if (!root.activeFocus || typeInput.inputMethodComposing || !typeInput.text.length) return
             ++root.zoomGeneration
@@ -825,6 +840,7 @@ FocusScope {
     }
     /// One place that performs the switch, whatever the target mode.
     onModeChanged: {
+        cancelPendingOpen()
         clearTypeAhead()
         const generation = ++viewGeneration
         switching = true
