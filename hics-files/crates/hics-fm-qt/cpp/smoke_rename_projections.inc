@@ -93,6 +93,40 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
             && editor->property("targetUri").toString() == source
             && objectValue(view->property("entryEditOwner")) == owner;
     };
+    auto readableSupport = [&] {
+        auto* support = view->findChild<QQuickItem*>("renameSupportScroll");
+        if (!support || !support->isVisible()) return true;
+        auto* content = qobject_cast<QQuickItem*>(objectValue(support->property("contentItem")));
+        QQuickItem* label = nullptr;
+        const auto error = owner->property("creationError").toString();
+        for (auto* candidate : support->findChildren<QQuickItem*>()) {
+            if (candidate->isVisible() && candidate->property("font").isValid()
+                && (error.isEmpty() ? candidate->objectName() == "byteRenameHint"
+                                    : candidate->property("text").toString() == error)) { label = candidate; break; }
+        }
+        auto* actionSurface = view->findChild<QQuickItem*>("renameActionSurface");
+        QQuickItem* row = nullptr;
+        QMetaObject::invokeMethod(viewport,"itemAtIndex",Q_RETURN_ARG(QQuickItem*,row),Q_ARG(int,0));
+        if (!content || !label || !actionSurface || !row) { fail("support oracle missing actual content/label/action surface/source row"); return false; }
+        const auto supportFrame = support->mapRectToScene(QRectF(0,0,support->width(),support->height()));
+        const auto rowFrame = row->mapRectToScene(QRectF(0,0,row->width(),row->height()));
+        const auto actionFrame = actionSurface->mapRectToScene(QRectF(0,0,actionSurface->width(),actionSurface->height()));
+        auto available = view->mapRectToScene(QRectF(0,0,view->width(),view->height()))
+            .intersected(QRectF(0,0,window->width(),window->height()));
+        for (auto* parent = support->parentItem(); parent; parent = parent->parentItem())
+            if (parent->clip()) available = available.intersected(parent->mapRectToScene(QRectF(0,0,parent->width(),parent->height())));
+        const auto lineHeight = QFontMetricsF(label->property("font").value<QFont>()).height();
+        qWarning() << "rename-projections support readability" << "supportFrame" << supportFrame
+            << "contentHeight" << content->height() << "lineHeight" << lineHeight
+            << "sourceRow" << rowFrame << "actionSurface" << actionFrame << "available" << available
+            << "overflow" << (content->property("contentHeight").toReal() > content->height());
+        if (content->height()+1 < lineHeight || !available.adjusted(-1,-1,1,1).contains(supportFrame)
+            || supportFrame.intersects(rowFrame) || supportFrame.intersects(actionFrame)) {
+            fail("support is unreadably short, clipped, or overlaps source row/action surface"); return false;
+        }
+        // Overflow is recorded only; this probe does not claim the tail was read.
+        return true;
+    };
     auto wheel = [&](int direction) {
         auto viewportFrame = viewport->mapRectToScene(QRectF(0,0,viewport->width(),viewport->height()))
             .intersected(QRectF(0,0,window->width(),window->height()));
@@ -393,6 +427,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
                 fail("rename action clipped or overlapping field"); return;
             }
         }
+        if (!readableSupport()) return;
         capture(".editor.png", 21); return;
     }
     if (stage == 21) {
@@ -533,6 +568,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
     if (stage == 60) {
         if (!ready() || owner->property("creatingDirectory").toBool()) return;
         if (!stable() || owner->property("creationError").toString().isEmpty()) { fail("conflict lost draft or lacks error"); return; }
+        if (!readableSupport()) return;
         capture(".error.png",61); return;
     }
     if (stage == 61) {
