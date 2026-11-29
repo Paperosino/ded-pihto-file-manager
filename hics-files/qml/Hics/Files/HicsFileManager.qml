@@ -803,7 +803,13 @@ ApplicationWindow {
         Rectangle {
             id: trashErrorBanner
             objectName: "trashErrorBanner"
+            // The banner is a surface of the window, so it keeps the window's own inset:
+            // `anchors.margins` on the parent ColumnLayout does not constrain a Layout child,
+            // and the banner therefore ran flush to the edges and past the window's rounded
+            // corners. The margins below apply the same inset to the surface itself.
             Layout.fillWidth: true
+            Layout.leftMargin: Theme.medium
+            Layout.rightMargin: Theme.medium
             visible: false
             implicitHeight: errorContents.implicitHeight + Theme.spaceL * 2
             color: Theme.mErrorContainer

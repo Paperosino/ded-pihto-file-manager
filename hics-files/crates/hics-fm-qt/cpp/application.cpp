@@ -5788,6 +5788,8 @@ void SmokeProbe::checkAccessibility() {
             }
             m_a11yPastePressed = true;
             m_a11yRetries = 0;
+            // Everything spoken before the press belongs to earlier stages.
+            m_a11yBaseline = spokenSoFar(m_announceBridge).first.size();
             const auto point = pasteButton->mapToScene(QPointF(pasteButton->width() / 2, pasteButton->height() / 2));
             QMouseEvent press(QEvent::MouseButtonPress, point, point, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
             QMouseEvent release(QEvent::MouseButtonRelease, point, point, Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
@@ -5805,13 +5807,36 @@ void SmokeProbe::checkAccessibility() {
         const auto spoken = spokenSoFar(m_announceBridge);
         const int reported = (job->property("snapshot").toString().isEmpty()) ? 0 : 1;
         if (reported == 0 && m_a11yRetries++ < 100) { QTimer::singleShot(20, this, &SmokeProbe::check); return; }
+        // REQ-A11Y-025: one start, then at most the quarter milestones, then one completion.
+        // The previous version failed on any completion at all ("announced a completion it
+        // never started") without ever looking for the start, so a correct run could never
+        // pass. The state below is what the requirement actually says.
+        bool seenStart = false;
+        bool seenFinish = false;
+        int starts = 0;
+        int finishes = 0;
         for (int at = m_a11yBaseline; at < spoken.first.size(); ++at) {
             const QString& text = spoken.first.at(at);
             const bool copy = text.contains(QLatin1String("Copying")) || text.contains(QString::fromUtf8("Копирование"));
+            if (!copy) continue;
             const bool finished = text.contains(QLatin1String("finished")) || text.contains(QString::fromUtf8("заверш"));
-            if (copy && !finished && !text.contains(QChar('%'))) { fail(726, "the paste announced per file, not once at its start"); return; }
-            if (copy && finished) { fail(727, "the finished paste announced a completion it never started"); return; }
+            if (finished) {
+                ++finishes;
+                if (!seenStart) { fail(727, "the finished paste announced a completion it never started"); return; }
+                seenFinish = true;
+                continue;
+            }
+            if (text.contains(QChar('%'))) continue;
+            // `Copying started` carries no count when the job cannot size the entries, and
+            // the fixture pastes one entry; that is a start, not a per-file report.
+            const bool start = text.contains(QLatin1String("started"))
+                || text.contains(QString::fromUtf8("запущено"));
+            if (!start) { fail(726, "the paste announced per file, not once at its start"); return; }
+            ++starts;
+            if (starts > 1) { fail(728, "the paste announced its start more than once"); return; }
+            seenStart = true;
         }
+        if (!seenStart || !seenFinish) { fail(729, "the paste did not announce both its start and its end"); return; }
         finishA11y();
         return;
     }
@@ -6036,6 +6061,12 @@ int SmokeProbe::a11yProgressState() {
         }
         const bool copy = text.contains(QLatin1String("Copying")) || text.contains(QString::fromUtf8("Копирование"));
         if (!copy) continue;
+        // The harness runs a second job over 2 entries to cover the Assertive error path;
+        // its start is not a milestone of the job under test.
+        if (!text.contains(QLatin1String("1200")) && !text.contains(QChar('%'))
+            && !text.contains(QLatin1String("finished")) && !text.contains(QString::fromUtf8("завершено"))) {
+            continue;
+        }
         const bool finished = text.contains(QLatin1String("finished")) || text.contains(QString::fromUtf8("завершено"));
         if (finished) ++m_a11yProgress.finishes;
         else if (text.contains(QChar('%'))) ++m_a11yProgress.intermediates;
