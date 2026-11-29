@@ -152,20 +152,27 @@ FocusScope {
     /// Move the selection to a destination chosen by the user (REQ-OPS-040/041).
     signal moveToRequested()
     function beginRename() {
+        const owner = activeDirectoryModel
+        if (!owner || owner.busy || owner.trashing || owner.creatingDirectory
+            || externalModalOpen || newFolderEditing || renamingEntry || selectionCount !== 1) return
+        // Freeze the visible selection before closing a focus-taking menu.
+        const tree = treeActive
+        const sources = tree ? treeSelectedSourcesJson() : ""
         cancelRepresentationCursor()
-        if (activeDirectoryModel.busy || activeDirectoryModel.creatingDirectory || newFolderEditing || activeDirectoryModel.selectedCount !== 1) return
-        activeDirectoryModel.clearCreationError()
-        if (!activeDirectoryModel.prepareRename()) return
+        owner.clearCreationError()
+        if (!(tree ? owner.prepareTreeRename(sources) : owner.prepareRename())) return
         clearTypeAhead()
-        // The menu that offered "Rename" is a focus-taking popup. It must close before the
-        // editor asks for focus, or a refresh arriving while both are open re-grabs the
-        // focus for the view and the next keystroke leaves the field (REQ-KBD-021).
-        backgroundContext.close()
-        contextMenu.close()
+        closeContextMenus()
+        // Closing a popup can synchronously change the active pane/model.
+        if (owner !== activeDirectoryModel || tree !== treeActive || externalModalOpen) return
         renamingEntry = true
         newFolderEditing = true
-        creationEditor.text = activeDirectoryModel.renameName
-        Qt.callLater(() => { if (newFolderEditing) creationEditor.focusName() })
+        creationEditor.text = owner.renameName
+        Qt.callLater(() => {
+            if (owner === activeDirectoryModel && tree === treeActive && newFolderEditing
+                && renamingEntry && !externalModalOpen && !contextMenuVisible)
+                creationEditor.focusName()
+        })
     }
     function beginNewFolder() {
         cancelRepresentationCursor()
@@ -712,6 +719,7 @@ FocusScope {
         HicsMenuItem { text: qsTr("Open with…"); symbol: "open_in_new"; enabled: !treeContext.targetDirectory; onTriggered: root.treeOpenWithRequested(treeContext.targetUri, treeContext.targetName) }
         HicsMenuItem { text: qsTr("Quick preview"); symbol: "visibility"; onTriggered: root.treeQuickViewRequested(treeContext.targetUri, treeContext.targetName, treeContext.targetDirectory) }
         MenuSeparator {}
+        HicsMenuItem { objectName: "treeRenameAction"; text: qsTr("Rename"); symbol: "edit"; enabled: root.selectionCount === 1 && !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing && !root.activeDirectoryModel.creatingDirectory && !root.externalModalOpen && !root.newFolderEditing && !root.renamingEntry; onTriggered: root.beginRename() }
         HicsMenuItem { text: qsTr("Copy"); symbol: "content_copy"; enabled: root.selectionCount > 0; onTriggered: root.copySelectedFiles() }
         HicsMenuItem { objectName: "treeCutFilesAction"; text: qsTr("Cut"); symbol: "content_cut"; enabled: root.selectionCount > 0 && !root.activeDirectoryModel.busy; onTriggered: root.cutSelectedFiles() }
         HicsMenuItem { objectName: "treePasteFilesAction"; text: qsTr("Paste"); symbol: "content_paste"; enabled: root.pasteEnabled; onTriggered: root.requestPaste() }

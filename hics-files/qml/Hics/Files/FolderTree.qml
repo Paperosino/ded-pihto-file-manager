@@ -205,8 +205,8 @@ ListView {
             // The owning FileView freezes checked sources for trash or confirmation.
             return false
         case Qt.Key_F2:
-            notice = qsTr("Operations on a nested selection are not available yet.")
-            return true
+            // FileView owns the shared editor and freezes the visible selection.
+            return false
         default: return false
         }
     }
