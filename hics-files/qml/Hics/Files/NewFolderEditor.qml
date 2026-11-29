@@ -65,6 +65,7 @@ Rectangle {
         || width >= Theme.spaceL * 10 + actionRow.implicitWidth + Theme.small
     TextMetrics { id: nameMeasure; font: nameField.font; text: nameField.text }
     signal cancelRequested()
+    signal renameSubmissionRequested(int direction)
     property string targetUri: ""
     property var submittedSelection: null
     function discardSubmittedSelection() {
@@ -114,9 +115,10 @@ Rectangle {
         if (end > 0) nameField.select(0, end)
         else nameField.selectAll()
     }
-    function submit() {
+    function submit(direction = 0) {
         if (directoryModel.creatingDirectory || nameField.inputMethodComposing) return
         if (renameMode) {
+            renameSubmissionRequested(direction)
             errorFocus.stop()
             submittedSelection = { owner: directoryModel, target: targetUri, text: nameField.text,
                 cursor: nameField.cursorPosition, start: nameField.selectionStart, end: nameField.selectionEnd }
@@ -176,6 +178,18 @@ Rectangle {
                     }
                 }
                 function submit() { if (!inputMethodComposing) editor.submit() }
+                // §9's commit-and-next applies only to the name field. Other
+                // editor controls retain their normal form traversal (VIS-118).
+                Keys.onTabPressed: event => {
+                    if (!editor.renameMode || inputMethodComposing) { event.accepted = false; return }
+                    event.accepted = true
+                    if (!event.isAutoRepeat) editor.submit(event.modifiers & Qt.ShiftModifier ? -1 : 1)
+                }
+                Keys.onBacktabPressed: event => {
+                    if (!editor.renameMode || inputMethodComposing) { event.accepted = false; return }
+                    event.accepted = true
+                    if (!event.isAutoRepeat) editor.submit(-1)
+                }
                 Keys.onReturnPressed: event => { if (event.isAutoRepeat) { event.accepted = true; return }; if (inputMethodComposing) { event.accepted = false; return }; submit(); event.accepted = true }
                 Keys.onEnterPressed: event => { if (event.isAutoRepeat) { event.accepted = true; return }; if (inputMethodComposing) { event.accepted = false; return }; submit(); event.accepted = true }
                 Keys.onEscapePressed: event => { if (inputMethodComposing) { event.accepted = false; return }; if (!editor.directoryModel.creatingDirectory) editor.cancelRequested(); event.accepted = true }

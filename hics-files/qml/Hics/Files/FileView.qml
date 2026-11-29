@@ -239,6 +239,86 @@ FocusScope {
     signal copyToRequested()
     /// Move the selection to a destination chosen by the user (REQ-OPS-040/041).
     signal moveToRequested()
+    // Capture the next entry before the mutation can move the edited row in
+    // sort order. Receipts bind URI and identity; row indices are never retained.
+    property var renameAdvance: null
+    function armRenameAdvance(direction) {
+        renameAdvance = null
+        if (!direction || !renamingEntry || entryEditOwner !== activeDirectoryModel) return
+        const owner = entryEditOwner
+        let snapshot = ""
+        if (treeActive && readyTreeItem) {
+            const rows = readyTreeItem.rows
+            const current = readyTreeItem.indexOfUri(renameTargetUri)
+            const next = current + direction
+            if (current >= 0 && next >= 0 && next < rows.length) snapshot = rows[next].sourceSnapshot || ""
+        } else {
+            for (let row = 0; row < owner.count; ++row) {
+                if (owner.rowUri(row) !== renameTargetUri) continue
+                const next = row + direction
+                if (next >= 0 && next < owner.count) snapshot = owner.rowSourceSnapshot(next)
+                break
+            }
+        }
+        if (snapshot.length) renameAdvance = { owner: owner, snapshot: snapshot,
+            location: owner.location, mode: mode, tree: treeActive, finished: false }
+    }
+    function finishEntryEdit() {
+        const next = renameAdvance
+        if (!next) {
+            newFolderEditing = false
+            renamingEntry = false
+            focusContent()
+            return
+        }
+        next.finished = true
+        // The native success callback still has to reset its rename target and
+        // start publication. Never admit a new rename reentrantly inside it.
+        renameContinuation.restart()
+    }
+    Timer {
+        id: renameContinuation
+        interval: 0
+        onTriggered: root.continueRename()
+    }
+    function continueRename() {
+        const next = renameAdvance
+        if (!next || !next.finished) return
+        if (!newFolderEditing || entryEditOwner !== next.owner || activeDirectoryModel !== next.owner
+                || next.location !== next.owner.location || next.mode !== mode || next.tree !== treeActive
+                || externalModalOpen || contextMenuVisible || !root.activeFocus || !visible || !enabled) {
+            renameAdvance = null
+            newFolderEditing = false
+            renamingEntry = false
+            entryEditOwner = null
+            return
+        }
+        const owner = next.owner
+        if (owner.busy || owner.refreshing || owner.sorting || owner.creatingDirectory) return
+        let row = -2
+        if (next.tree) {
+            if (!readyTreeItem) return
+            row = readyTreeItem.rows.findIndex(item => item.sourceSnapshot === next.snapshot)
+            if (row < 0 && readyTreeItem.rows.some(item => item.loading)) return
+        } else row = owner.rowForSourceSnapshot(next.snapshot)
+        if (row === -1 && !next.tree) return
+        renameAdvance = null
+        if (row < 0) { cancelNewFolder(); return }
+        if (next.tree) {
+            if (owner.treeSelectSources(next.snapshot) !== 1) { cancelNewFolder(); return }
+            readyTreeItem.currentUri = readyTreeItem.rows[row].uri
+            readyTreeItem.currentIndex = row
+            readyTreeItem.positionViewAtIndex(row, ListView.Contain)
+        } else {
+            owner.selectRow(row, 0)
+            currentIndex = row
+            if ((columnsActive || galleryActive) && loader.item) loader.item.completeEntryEdit(owner, row)
+            else if (loader.item) loader.item.positionViewAtIndex(row, ListView.Contain)
+        }
+        newFolderEditing = false
+        renamingEntry = false
+        beginRename()
+    }
     function beginRename() {
         const owner = activeDirectoryModel
         if (!owner || owner.busy || owner.trashing || owner.creatingDirectory
@@ -277,6 +357,7 @@ FocusScope {
         scheduleEntryFocus(owner, false)
     }
     function cancelNewFolder() {
+        renameAdvance = null
         if (entryEditOwner && entryEditOwner.creatingDirectory) return
         newFolderEditing = false
         renamingEntry = false
@@ -308,6 +389,7 @@ FocusScope {
         directoryModel: root.entryEditOwner || root.activeDirectoryModel
         renameMode: root.renamingEntry
         onCancelRequested: root.cancelNewFolder()
+        onRenameSubmissionRequested: direction => root.armRenameAdvance(direction)
     }
     /// Remembered column widths for this folder (REQ-VIEW-031): [name, size, modified,
     /// type]. A zero means "use the default". The header writes it and the rows read it.
@@ -960,15 +1042,22 @@ FocusScope {
             if (!owner) return
             if (!owner.creatingDirectory) Qt.callLater(() => { if (owner) owner.flushRefresh() })
             if (!root.entryEditOwner.creatingDirectory && !root.entryEditOwner.creationError.length) {
-                root.newFolderEditing = false
-                root.renamingEntry = false
-                root.focusContent()
+                root.finishEntryEdit()
             } else if (!root.entryEditOwner.creatingDirectory && root.newFolderEditing) {
+                root.renameAdvance = null
                 creationEditor.focusAfterError()
             }
         }
-        function onEntryEditFinished() { root.cancelNewFolder() }
+        function onEntryEditFinished() { root.finishEntryEdit() }
+        function onRefreshApplied() { renameContinuation.restart() }
+        function onSortApplied() { renameContinuation.restart() }
+        function onTreeRowsChanged() { renameContinuation.restart() }
+        function onBusyChanged() { renameContinuation.restart() }
+        function onRefreshingChanged() { renameContinuation.restart() }
+        function onSortingChanged() { renameContinuation.restart() }
+        function onCreationErrorChanged() { if (root.entryEditOwner && root.entryEditOwner.creationError.length) root.renameAdvance = null }
         function onDirectoryCreated(row) {
+            if (root.renameAdvance) return
             if (root.entryEditOwner !== root.activeDirectoryModel) return
             ++root.zoomGeneration
             if ((root.columnsActive || root.galleryActive) && loader.item) {
