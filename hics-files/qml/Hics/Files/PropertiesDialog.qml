@@ -13,6 +13,8 @@ Dialog {
     font.family: Theme.fontFamily
     property bool showNameBytes: false
     property Item returnFocusItem
+    // REQ-A11Y-016: the name a screen reader hears when the dialog takes focus.
+    readonly property string accessibleName: qsTr("Properties")
     modal: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     function showFor(uri, name) { showNameBytes = false; metadata.inspect(uri, name); open() }

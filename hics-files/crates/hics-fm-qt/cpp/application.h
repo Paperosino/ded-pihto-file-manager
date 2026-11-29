@@ -5,10 +5,46 @@
 #include <QPersistentModelIndex>
 #include <QQmlApplicationEngine>
 #include <QSharedPointer>
+#include <QVector>
 #include <QQuickItemGrabResult>
 namespace hics {
 class FolderModelShim;
 void load_ui(QQmlApplicationEngine& engine);
+
+/// Text the window published to assistive technology through `AnnounceBridge`, kept so
+/// a probe can ask what AT was told instead of what QML intended to say (spec 21 §3.6).
+class AnnounceBridge : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(QStringList spokenTexts READ spokenTexts NOTIFY spokenChanged)
+    Q_PROPERTY(QList<bool> spokenAssertive READ spokenAssertive NOTIFY spokenChanged)
+public:
+    explicit AnnounceBridge(QObject* parent = nullptr) : QObject(parent) {}
+    /// Remember one published message for a probe reading it later.
+    void record(const QString& text, bool assertive) {
+        m_texts.append(text);
+        m_assertive.append(assertive);
+        emit spokenChanged();
+    }
+    QStringList spokenTexts() const { return m_texts; }
+    QList<bool> spokenAssertive() const { return m_assertive; }
+signals:
+    void spokenChanged();
+public slots:
+    /// One publication, in the order AT received them.
+    Q_INVOKABLE void nativeAnnounce(const QString& text, bool assertive);
+    /// Install this recorder as the window's speaker property (the QML extension object).
+    Q_INVOKABLE void extendQmlObject(QObject* object, const QString& extensionName);
+    /// Speak one message: publish it to AT and remember it for a probe.
+    Q_INVOKABLE void announce(const QString& text, bool assertive);
+private:
+    QStringList m_texts;
+    QList<bool> m_assertive;
+};
+
+/// One published row, as the accessibility bridge exposes it (probe reading only).
+struct SmokeProbeAccess {
+    struct AccessibleRow { QString name; QString description; bool focused; bool selected; };
+};
 
 bool roots_ready(const QQmlApplicationEngine& engine);
 int run_gui_test(QQmlApplicationEngine& engine, const QString& output, int expected);
@@ -24,6 +60,9 @@ public slots:
     void cancel_reentrant_typeahead();
     void properties_closed();
     void properties_scrolled();
+    /// The probe opened a modal through its own entry point; the modal reports its own
+    /// opening and whether it focuses its first control.
+    void a11yDialogOpened(bool focusInside);
 private:
     QQmlApplicationEngine& m_engine;
     QString m_output;
@@ -67,6 +106,52 @@ private:
     bool m_viewStateChecked = false;
     bool m_captionChecked = false;
     bool m_keysChecked = false;
+    int m_a11yStage = 0;
+    int m_a11yRetries = 0;
+    /// Whether the modal stage has already opened and checked the dialog; the next pass
+    /// then proves the focus came back.
+    bool m_a11yModalChecked = false;
+    /// 0 = not opened yet, 1 = open and waiting for its report, 2 = reported.
+    int m_a11yModalSignalState = 0;
+    QMetaObject::Connection m_a11yModalConnection;
+    /// How many times the open dialog has reported; a report is consumed by the stage.
+    int m_a11yModalReports = 0;
+    /// Frames waited for the dialog's enter transition before it is read.
+    int m_a11yTransitionRetries = 0;
+    bool m_a11yModalFocused = false;
+    /// The copy->paste route: whether the Paste button was pressed for the probe.
+    bool m_a11yPastePressed = false;
+    /// The `modeReady` connection is made once, when the icon grid is first switched to.
+    bool m_a11yGridSignalsConnected = false;
+    /// How many messages the recorder held before the current milestone batch, so each
+    /// check reads only what this batch spoke.
+    int m_a11yBaseline = 0;
+    /// The copy->paste route was started and its Paste button already pressed.
+    bool m_a11yRealPasteStarted = false;
+    /// The one bridge the window publishes through (`AnnounceBridge` in QML, connected to
+    /// the native recorder). Empty when the window has none.
+    QPointer<QObject> m_announceBridge;
+    /// Copy job milestones actually spoken this run: the start, the completion and the
+    /// intermediate percentages (REQ-A11Y-025/027/028).
+    struct A11yProgress {
+        int starts = 0;
+        int finishes = 0;
+        int intermediates = 0;
+    };
+    A11yProgress m_a11yProgress;
+    void checkAccessibility();
+    void startA11yCopyProgress();
+    void finishA11y();
+    int accessibilityTreeState();
+    /// What QML last cleared the modal's announcement baseline at; the probe compares the
+    /// recorder's list from there.
+    bool hasSpokenContaining(const QString& text);
+    /// The name the modal is published with, empty when it is not a named Dialog.
+    QString modalDialogTreeState();
+    /// Every published row of the view, in AT order.
+    QVector<SmokeProbeAccess::AccessibleRow> accessibilityRows();
+    int a11yProgressState();
+    int a11yErrorState();
     bool m_globalViewChecked = false;
     bool m_headerChecked = false;
     bool m_columnwChecked = false;

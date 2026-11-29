@@ -11,6 +11,8 @@ Dialog {
     property string entryName: ""
     property string entryUri: ""
     property bool directory: false
+    /// The name a screen reader hears: the dialog kind and the file being previewed.
+    readonly property string accessibleName: entryName.length ? qsTr("Quick view: %1").arg(entryName) : qsTr("Quick view")
     property bool imageFailed: false
     property Item returnFocusItem
     readonly property string bodyText: directory
@@ -45,6 +47,20 @@ Dialog {
         if (!directory) preview.inspect(uri)
         open()
     }
+    /// Reported once the dialog is open: whether the keyboard focus really moved inside
+    /// it. The probe and the accessibility bridge use this instead of reading focus
+    /// themselves (REQ-A11Y-016).
+    signal a11yOpened(bool focusInside)
+    /// What a screen reader hears for this modal (REQ-A11Y-008/016). Qt publishes a Popup
+    /// as a nameless `Dialog` for its popup item, and that item cannot be reached from QML
+    /// to carry an attached name. The dialog therefore publishes its *content* as the
+    /// named object: the column below is the dialog body, and the title names the entry.
+    /// The header is where the visible dialog title lives, so both say the same thing.
+    onOpened: {
+        forceActiveFocus()
+        // `Qt.callLater` waits for the content to be laid out, then reports the focus.
+        Qt.callLater(() => quickView.a11yOpened(quickView.activeFocus || (quickView.contentItem && quickView.contentItem.activeFocus)))
+    }
     PreviewModel { id: preview; objectName: "previewModel" }
     parent: Overlay.overlay
     anchors.centerIn: parent
@@ -65,6 +81,7 @@ Dialog {
         border.color: Theme.outlineVariant
     }
     header: Label {
+        objectName: "quickViewHeader"
         text: quickView.entryName
         elide: Text.ElideMiddle
         textFormat: Text.PlainText

@@ -211,6 +211,45 @@ FocusScope {
     }
     /// Whether the icon grid is showing; kept for the existing call sites.
     readonly property bool icons: mode === "icons"
+    // REQ-A11Y-011/008: the view publishes itself as a container with a role and a name
+    // that tells the user *what* is shown (spec 21 §3.2), never as a bare list of rows.
+    // Details (every column and every row) is a Table, the icon grid a List, and the tree
+    // also a List: calling the grid a Table would make a screen reader announce columns
+    // that do not exist. Qt keeps the container role when the role is set on an ancestor
+    // of the delegates, so this element can stay a plain Item.
+    readonly property bool accessibilityTable: accessibilityContainerRole === "table"
+    readonly property string accessibilityContainerRole: {
+        if (mode === "list") return "table"
+        if (mode === "tree") return "list"
+        return "list"
+    }
+    /// Name of the view for assistive technology: the folder being shown (spec 21 §3.2
+    /// «Содержимое папки <имя>»). The folder name comes from the model, translated here.
+    readonly property string accessibilityFolderName: {
+        const location = activeLocation
+        if (!location.length) return ""
+        let path = location
+        if (path.startsWith("file://")) path = path.substring(7)
+        while (path.length > 1 && path.endsWith("/")) path = path.substring(0, path.length - 1)
+        const cut = path.lastIndexOf("/")
+        const name = cut >= 0 ? path.substring(cut + 1) : path
+        return decodeURIComponent(name.length ? name : path)
+    }
+    readonly property string accessibilityName: accessibilityFolderName.length
+        ? qsTr("Contents of folder %1").arg(accessibilityFolderName)
+        : qsTr("Folder contents")
+    /// Description for assistive technology (spec 21 §3.2 and REQ-A11Y-018): how many
+    /// entries are visible and by which field the view is sorted, so the state of the
+    /// view is announced once with the folder instead of on every move.
+    readonly property string accessibilityDescription: {
+        const count = entryCount
+        const sortField = activeDirectoryModel && activeDirectoryModel.sortField !== undefined
+            ? activeDirectoryModel.sortField : 0
+        const field = sortField === 1 ? qsTr("size") : sortField === 2 ? qsTr("modified") : qsTr("name")
+        //% "The entry count is plural; the control says how many entries are visible."
+        const entries = qsTr("%n entries", "", count)
+        return qsTr("%1, sorted by %2").arg(entries).arg(field)
+    }
     property int zoomLevel: Theme.defaultZoom
     readonly property int iconSize: Theme.iconSizes[zoomLevel]
     readonly property int rowHeight: Theme.rowHeights[zoomLevel]
@@ -289,6 +328,18 @@ FocusScope {
         activeDirectoryModel.findTypeAhead(typeInput.text, currentIndex, reverse, includeCurrent)
     }
     Timer { id: prefixTimer; interval: 1000; onTriggered: root.clearTypeAhead() }
+    // REQ-A11Y-012: the type-ahead input is an implementation detail, not something a
+    // screen reader should announce. `Accessible.ignored` on the TextInput itself has no
+    // effect (Qt only reads the attached property from the item that owns a Control or a
+    // stacked `Accessible` group), so the input lives inside an element that *is* ignored
+    // by accessibility; children of an ignored element are not in the tree either.
+    Item {
+        id: typeAheadInputHost
+        objectName: "typeAheadHost"
+        width: 1; height: 1
+        Accessible.ignored: true
+        Keys.forwardTo: [typeInput]
+        TapHandler { onTapped: root.activated() }
     TextInput {
         id: typeInput
         objectName: "typeAheadInput"
@@ -300,9 +351,7 @@ FocusScope {
         maximumLength: 1024
         containmentMask: Item { }
         inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
-        Accessible.ignored: true
         Keys.forwardTo: [root]
-        TapHandler { onTapped: root.activated() }
     Keys.onPressed: event => {
             // Commands are forwarded first; never let this internal input own clipboard/undo shortcuts.
             if (!inputMethodComposing && (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) event.accepted = true
@@ -317,6 +366,7 @@ FocusScope {
             if (inputMethodComposing) { prefixTimer.stop(); root.activeDirectoryModel.clearTypeAhead() }
             else root.searchPrefix(false)
         }
+    }
     }
     onActiveFocusChanged: if (!activeFocus) clearTypeAhead()
     property int currentIndex: -1
@@ -732,7 +782,17 @@ FocusScope {
     }
     Component {
         id: list
+        AccessibilityHost {
+            id: listHost
+            objectName: "listAccessibilityHost"
+            role: root.accessibilityContainerRole
+            Accessible.name: root.accessibilityName
+            Accessible.description: root.accessibilityDescription
+            Accessible.focusable: true
+            viewport: listViewport
         ListView {
+            id: listViewport
+            anchors.fill: parent
             objectName: "listViewport"
             WheelHandler { target: null; acceptedModifiers: Qt.ControlModifier; onWheel: event => root.handleZoomWheel(event) }
             clip: true
@@ -748,10 +808,21 @@ FocusScope {
             delegate: FileDelegate { controller: root }
             onCurrentIndexChanged: if (!root.switching) root.currentIndex = currentIndex
         }
+        }
     }
     Component {
         id: grid
+        AccessibilityHost {
+            id: gridHost
+            objectName: "gridAccessibilityHost"
+            role: root.accessibilityContainerRole
+            Accessible.name: root.accessibilityName
+            Accessible.description: root.accessibilityDescription
+            Accessible.focusable: true
+            viewport: gridViewport
         GridView {
+            id: gridViewport
+            anchors.fill: parent
             objectName: "gridViewport"
             WheelHandler { target: null; acceptedModifiers: Qt.ControlModifier; onWheel: event => root.handleZoomWheel(event) }
             clip: true
@@ -767,6 +838,7 @@ FocusScope {
             ScrollBar.vertical: ScrollBar {}
             delegate: FileDelegate { controller: root }
             onCurrentIndexChanged: if (!root.switching) root.currentIndex = currentIndex
+        }
         }
     }
     TapHandler {

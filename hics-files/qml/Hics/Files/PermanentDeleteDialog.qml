@@ -11,6 +11,8 @@ import QtQuick.Layouts
 Dialog {
     id: dialog
     objectName: "permanentDeleteDialog"
+    // REQ-A11Y-016/026: destructive confirmation is announced as an alert.
+    readonly property string accessibleName: qsTr("Delete permanently?")
     property var names: []
     property Item returnFocusItem
     signal confirmed()

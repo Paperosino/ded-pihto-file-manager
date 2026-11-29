@@ -12,6 +12,7 @@ import Hics.Files 1.0
 Dialog {
     id: dialog
     objectName: "moveDialog"
+    readonly property string accessibleName: qsTr("Move to…")
     property Item returnFocusItem
     property string startDirectory: ""
     property bool pathEdited: false

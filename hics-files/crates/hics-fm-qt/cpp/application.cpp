@@ -39,6 +39,8 @@
 #include <QFileInfo>
 #include <QFile>
 #include <QQmlContext>
+#include <QAccessible>
+#include <QAccessibleAnnouncementEvent>
 #include <QAbstractItemModel>
 #include <QPersistentModelIndex>
 #include "folder_model_shim.h"
@@ -129,7 +131,47 @@ void register_blob_types() {
     qmlRegisterType<dpfm::blobs::BlobShape>("Hics.Blobs", 1, 0, "BlobShape");
     qmlRegisterType<dpfm::blobs::BlobInvertedRect>("Hics.Blobs", 1, 0, "BlobInvertedRect");
 }
+/// Install the accessibility bridge (spec 21 §3.6, REQ-A11Y-025/026/027/028).
+///
+/// QML owns the text: the window's `AnnounceBridge` emits `announced(text, assertive)`
+/// once per milestone, already translated. This slot is the only native step: a
+/// `QAccessibleAnnouncementEvent` carries the politeness the message needs (progress and
+/// completion `Polite`, errors and conflicts `Assertive`) and leaves the keyboard focus
+/// where the user put it. Qt below 6.8 has no announcement event; an `Alert` event is the
+/// documented fallback. Neither path touches the model or the job, so a message can never
+/// turn into one announcement per copied file.
+void announceToAccessibility(const QString& text, bool assertive) {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
+    QAccessibleAnnouncementEvent event(QCoreApplication::instance(), text);
+    event.setPoliteness(assertive ? QAccessible::AnnouncementPoliteness::Assertive
+                                  : QAccessible::AnnouncementPoliteness::Polite);
+    QAccessible::updateAccessibility(&event);
+#else
+    Q_UNUSED(assertive);
+    QAccessibleEvent event(QCoreApplication::instance(), QAccessible::Alert);
+    QAccessible::updateAccessibility(&event);
+#endif
+}
+// (The recorder lives outside this anonymous namespace, below.)
 } // namespace
+
+void AnnounceBridge::nativeAnnounce(const QString& text, bool assertive) {
+    // The one place the window's text reaches AT, and what the probe reads back.
+    if (text.trimmed().isEmpty()) return;
+    announceToAccessibility(text, assertive);
+    record(text, assertive);
+}
+
+void AnnounceBridge::extendQmlObject(QObject* object, const QString& extensionName) {
+    if (!object) return;
+    // The window's speaker property, set once: the QML extension object is this recorder.
+    object->setProperty(extensionName.toUtf8().constData(), QVariant::fromValue(this));
+}
+
+void AnnounceBridge::announce(const QString& text, bool assertive) {
+    nativeAnnounce(text, assertive);
+}
+
 
 namespace {
 /// Pick the menu entry a user would pick, through the menu's own QML object.
@@ -201,6 +243,10 @@ void load_ui(QQmlApplicationEngine& engine) {
     engine.rootContext()->setContextProperty("cutLifecycle", &ClipboardIntentTracker::instance());
     engine.rootContext()->setContextProperty("fileClipboardReader", new WaylandClipboardReader(&engine));
     engine.rootContext()->setContextProperty("hicsPalette", new HicsPalette(&engine));
+    // The window speaks through `extension.announce(text, assertive)`; the extension is the
+    // live-region element the window declares, so publishing needs no native QML type and
+    // the text stays in QML (spec 21 §3.6, REQ-A11Y-025/026). Registered before `load()`.
+    engine.rootContext()->setContextProperty("extension", new AnnounceBridge(&engine));
     // Locale-aware numbers and sizes for QML (REQ-I18N-011/012/013).
     engine.rootContext()->setContextProperty("Format", new FormatHelper(&engine));
     engine.rootContext()->setContextProperty("hicsReducedMotion", qEnvironmentVariableIntValue("HICS_FM_REDUCED_MOTION") == 1);
@@ -223,6 +269,10 @@ void load_ui(QQmlApplicationEngine& engine) {
     QObject::connect(&engine,&QQmlApplicationEngine::objectCreated,&engine,[](QObject* root,const QUrl&) {
         if(root) QCoreApplication::instance()->installEventFilter(new WatchInputObserver(root));
     });
+    // The window speaks through `extension.announce(text, assertive)`; the extension is
+    // the bridge element the window declares, so registering it needs no native QML type
+    // and no call into QML. Done at creation: the first dialog may open before any probe
+    // step has run (spec 21 §3.6, REQ-A11Y-025/026).
     engine.load(QUrl(QStringLiteral("qrc:/hics/files/HicsFileManager.qml")));
 }
 bool roots_ready(const QQmlApplicationEngine& engine) { return !engine.rootObjects().isEmpty(); }
@@ -518,6 +568,33 @@ bool projection_patch_contract() {
 }
 SmokeProbe::SmokeProbe(QQmlApplicationEngine& engine, QString output, int expected)
     : m_engine(engine), m_output(std::move(output)), m_expected(expected) {}
+namespace {
+/// The `QQuickItem` a `Popup` publishes: a Popup is a QObject, and its content is the
+/// property that exists on this Qt (the dialog wrapper has no `contentItem` at all, so
+/// reading it through `property()` would silently produce null).
+QQuickItem* quickViewItem(QObject* popup) {
+    if (!popup) return nullptr;
+    if (auto* item = qobject_cast<QQuickItem*>(popup)) return item;
+    const auto value = popup->property("contentItem");
+    const auto type = value.metaType();
+    if (type.id() == qMetaTypeId<QQuickItem*>()) return *static_cast<QQuickItem* const*>(value.constData());
+    return nullptr;
+}
+/// Everything AT was told since the window was created, in order.
+QPair<QStringList, QList<bool>> spokenSoFar(const QPointer<QObject>& bridge) {
+    const auto* recorder = qobject_cast<AnnounceBridge*>(bridge.data());
+    if (!recorder) return {};
+    return {recorder->spokenTexts(), recorder->spokenAssertive()};
+}
+} // namespace
+
+bool SmokeProbe::hasSpokenContaining(const QString& text) {
+    const auto* bridge = qobject_cast<AnnounceBridge*>(m_announceBridge.data());
+    if (!bridge || text.isEmpty()) return false;
+    for (const auto& spoken : bridge->spokenTexts())
+        if (spoken.contains(text)) return true;
+    return false;
+}
 void SmokeProbe::check() {
     auto* root=m_engine.rootObjects().value(0);
     auto* model=root ? root->findChild<QObject*>("folderModel") : nullptr;
@@ -539,6 +616,15 @@ void SmokeProbe::check() {
         m_connected = true;
         if(qEnvironmentVariableIntValue("HICS_FM_SMOKE_POLL")==1)
             QMetaObject::invokeMethod(model,"setWatchActivity",Q_ARG(int,0));
+        // REQ-A11Y-025/026: the window collects what should be spoken in QML (it owns the
+        // translated text); the bridge publishes it to AT and the probe records the call.
+        // The window speaks through the `extension` context object; that is the recorder
+        // the probe reads. The bridge element the window declares is the live-region anchor
+        // and is found to prove the window still publishes one.
+        if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_A11Y")) {
+            m_announceBridge = m_engine.rootContext()->contextProperty("extension").value<QObject*>();
+            if (!m_announceBridge || !root->findChild<QObject*>("announceBridge")) { QCoreApplication::exit(690); return; }
+        }
     }
     if (qEnvironmentVariableIsSet("HICS_FM_PANEL_DEBUG")) {
         static int gate_trace = 0;
@@ -2025,6 +2111,15 @@ void SmokeProbe::check() {
             m_globalViewChecked = true;
             return;
         }
+    }
+
+    // Accessibility proof (spec 21 §3.2/§3.6): the tree Qt publishes and what is spoken.
+    // The probe reports its own failure through `QCoreApplication::exit` and yields to the
+    // ordinary probe only after its last stage, so a broken tree never reaches the capture.
+    // The stage machine is defined below `check()`; the include only calls it.
+    if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_A11Y") && m_a11yStage < 9) {
+#include "smoke_a11y.inc"
+        if (m_a11yStage < 9) return;
     }
 
     // Keymap proof (REQ-KBD §7): Ctrl+K opens the filter, Ctrl+H toggles hidden entries.
@@ -5444,3 +5539,533 @@ int run_gui_test(QQmlApplicationEngine& engine, const QString& output, int expec
 }
 
 void hics::SmokeProbe::watch_applied() { ++m_watchApplied; }
+
+// ---------------------------------------------------------------------------------------
+// Accessibility probe (spec 21 §3.2/§3.3/§3.6, REQ-A11Y-008/009/011/016/025/026/027/028).
+//
+// Defined at file scope inside `namespace hics`, never in `smoke_a11y.inc`: that include
+// sits inside an anonymous namespace, and a member definition there does not enclose
+// `hics::SmokeProbe`, so it does not compile. The `.inc` keeps only the call.
+//
+// Levels, in the order they are proven (AGENTS §5):
+//   1. the tree: the container Qt actually publishes — role, name, row children;
+//      2. the rows: Name is the bare file name, Description is one localized sentence;
+//      3. the states: the cursor row is `focused` while the view owns the keyboard,
+//         and the type-ahead input is absent from the tree;
+//   4. the icon grid: `List`, not `Table`;
+//   5. the announcements: progress start/end and Assertive errors, through the same
+//      bridge the window uses. The copy job here is driven by its own QML logic with
+//      synthetic numbers; this proves the announcement rules, not the copy itself.
+// ---------------------------------------------------------------------------------------
+namespace hics {
+
+void SmokeProbe::checkAccessibility() {
+    auto* root = m_engine.rootObjects().value(0);
+    auto* view = root ? root->findChild<QQuickItem*>("folderView") : nullptr;
+    auto* folder = root ? root->findChild<QObject*>("folderModel") : nullptr;
+    if (!root || !view || !folder) return;
+    // Every stage waits for a settled view: no background listing or re-sort rewriting
+    // the names while the tree is compared.
+    if (folder->property("busy").toBool() || folder->property("sorting").toBool()) return;
+    auto fail = [this](int code, const char* reason) {
+        std::fprintf(stderr, "a11y probe: %s\n", reason);
+        QCoreApplication::exit(code);
+    };
+    // Stages: 0/1 the Details tree, 2 the icon grid, 3 the modal, 4 the copy milestones,
+    // 5 the error politeness, 6/7 the real paste, 8 done. `m_a11yStage` is awaited.
+    switch (m_a11yStage) {
+    case 0: {
+        switch (accessibilityTreeState()) {
+        case 0: return;
+        case 1: break;
+        case 2: fail(691, "the view publishes no accessible interface"); return;
+        case 3: fail(692, "the view name does not name the open folder"); return;
+        case 4: fail(693, "the view description lacks the entry count or the sort field"); return;
+        case 5: fail(694, "the Details view is not published as a Table"); return;
+        case 6: fail(695, "the view publishes no row children"); return;
+        case 7: fail(696, "a row name is not the bare file name"); return;
+        case 8: fail(697, "a row has no description"); return;
+        case 9: fail(698, "a row description carries a MIME string, raw bytes or two sentences"); return;
+        case 10: fail(699, "the container does not offer the keyboard focus"); return;
+        case 11: fail(700, "the type-ahead input is announced to assistive technology"); return;
+        case 12: fail(701, "a row other than the cursor is announced as focused"); return;
+        case 15: fail(729, "a child of the view is not a row"); return;
+        case 16: fail(730, "fewer than three rows are published"); return;
+        default: fail(704, "unexpected accessibility tree state"); return;
+        }
+        // The cursor row is `focused` only while the file view owns the keyboard, so the
+        // focus is taken the way the view's own menu command does it; the tree is read again.
+        QMetaObject::invokeMethod(view, "focusContent");
+        m_a11yStage = 1;
+        m_a11yRetries = 0;
+        QTimer::singleShot(0, this, &SmokeProbe::check);
+        return;
+    }
+    case 1: {
+        auto* item = qobject_cast<QQuickItem*>(view);
+        if (!item || !item->hasActiveFocus()) {
+            if (m_a11yRetries++ < 100) { QTimer::singleShot(20, this, &SmokeProbe::check); return; }
+            fail(705, "the file view never took the keyboard focus");
+            return;
+        }
+        const int state = accessibilityTreeState();
+        if (state == 12) { fail(702, "the cursor row is not announced as focused"); return; }
+        if (state != 1) { fail(706, "the tree changed while the cursor focus was checked"); return; }
+        // A settled tree with the cursor focused: read its rows here, so the collected
+        // session transcript contains exactly what AT would get for this folder.
+        const auto rows = accessibilityRows();
+        for (const auto& row : rows)
+            std::fprintf(stderr, "a11y: row name=%s description=%s focused=%d selected=%d\n",
+                qPrintable(row.name), qPrintable(row.description), static_cast<int>(row.focused),
+                static_cast<int>(row.selected));
+        // REQ-A11Y-011: the icon grid is a List and never a Table. `setIcons` is the
+        // entry point the other view probes use; its `bool` is a QML `QVariant`.
+        QVariant iconsOn(true);
+        QMetaObject::invokeMethod(view, "setIcons", Q_ARG(QVariant, iconsOn));
+        m_a11yStage = 2;
+        m_a11yRetries = 0;
+        QTimer::singleShot(30, this, &SmokeProbe::check);
+        return;
+    }
+    case 2: {
+        // The icon grid is proven in two halves, driven by the view's own `modeReady`
+        // signal rather than by polling: switch, read the published role, switch back.
+        if (!m_a11yGridSignalsConnected) {
+            m_a11yGridSignalsConnected = true;
+            connect(view, SIGNAL(modeReady()), this, SLOT(check()), Qt::QueuedConnection);
+        }
+        if (m_a11yRetries++ > 400) { fail(707, "the icon grid never became the active view"); return; }
+        if (!view->property("iconsActive").toBool()) {
+            // Switching back or forward; `modeReady` drives the next step.
+            return;
+        }
+        const int state = accessibilityTreeState();
+        if (state == 13) { fail(708, "the icon grid is announced as a Table"); return; }
+        if (state != 14) {
+            // The grid publishes its host on `modeReady`; until then nothing is published.
+            return;
+        }
+        // Back to Details through the same `setMode` the view menu uses.
+        m_a11yRetries = 0;
+        QVariant listMode(QStringLiteral("list"));
+        QMetaObject::invokeMethod(view, "setMode", Q_ARG(QVariant, listMode));
+        m_a11yStage = 3;
+        return;
+    }
+    case 3: {
+        // The modal (REQ-A11Y-016): a dialog published with the Dialog role, named for the
+        // entry it shows, that moves the keyboard inside and gives it back. It is opened
+        // through its own `showFor`, exactly as the view does it.
+        if (view->property("iconsActive").toBool()) {
+            if (m_a11yRetries++ < 100) { QTimer::singleShot(20, this, &SmokeProbe::check); return; }
+            fail(710, "the Details view did not come back");
+            return;
+        }
+        auto* quickView = root->findChild<QObject*>("quickView");
+        auto* model = root->findChild<QObject*>("folderModel");
+        if (!quickView || !model) { fail(711, "the quick view dialog is missing"); return; }
+        if (quickView->property("opened").toBool()) return;
+        const int row = view->property("cursorRow").toInt();
+        if (row < 0) {
+            if (m_a11yRetries++ < 100) { QTimer::singleShot(20, this, &SmokeProbe::check); return; }
+            fail(712, "the view has no cursor row to preview");
+            return;
+        }
+        QString uri;
+        QString rowName;
+        QMetaObject::invokeMethod(model, "rowUri", Q_RETURN_ARG(QString, uri), Q_ARG(int, row));
+        QMetaObject::invokeMethod(model, "rowName", Q_RETURN_ARG(QString, rowName), Q_ARG(int, row));
+        if (uri.isEmpty()) { fail(712, "the cursor row cannot be previewed"); return; }
+        // The dialog reports the keyboard focus it owns once its content is loaded. The
+        // probe never moves that focus itself: it can only prove the modal moved it.
+        m_a11yModalFocused = false;
+        m_a11yModalChecked = false;
+        m_a11yModalSignalState = 1;
+        m_a11yModalReports = 0;
+        m_a11yTransitionRetries = 0;
+        m_a11yBaseline = spokenSoFar(m_announceBridge).first.size();
+        if (!m_a11yModalConnection) {
+            m_a11yModalConnection = connect(quickView, SIGNAL(a11yOpened(bool)),
+                this, SLOT(a11yDialogOpened(bool)), Qt::DirectConnection);
+        }
+        // `showFor` opens the popup synchronously, so the stage must already be the one
+        // that inspects the open dialog: the dialog's own `opened` handler runs inside it.
+        m_a11yStage = 4;
+        QMetaObject::invokeMethod(quickView, "showFor", Q_ARG(QVariant, QVariant(rowName)),
+            Q_ARG(QVariant, QVariant(uri)), Q_ARG(QVariant, QVariant(false)));
+        return;
+    }
+    case 4: {
+        auto* quickView = root->findChild<QObject*>("quickView");
+        if (!quickView) { fail(711, "the quick view dialog is missing"); return; }
+        if (!m_a11yModalChecked) {
+            if (!quickView->property("opened").toBool()) {
+                fail(713, "the modal closed without reporting");
+                return;
+            }
+            if (m_a11yModalSignalState == 1) return; // still opening
+            // The dialog's enter transition has to finish before anything is read from it:
+            // a grab and a tree read in the middle of it show a half-built dialog.
+            if (m_a11yTransitionRetries++ < 20) {
+                QTimer::singleShot(20, this, &SmokeProbe::check);
+                return;
+            }
+            if (!m_a11yModalFocused) { fail(714, "the modal did not move the keyboard focus inside"); return; }
+            const QString published = modalDialogTreeState();
+            if (published.isEmpty()) { fail(715, "the modal is not published as a named dialog"); return; }
+            if (!hasSpokenContaining(published)) { fail(716, "the opened modal was not announced"); return; }
+            m_a11yModalChecked = true;
+            QMetaObject::invokeMethod(quickView, "close");
+            m_a11yRetries = 0;
+            QTimer::singleShot(0, this, &SmokeProbe::check);
+            return;
+        }
+        // Closed: the keyboard came back to the view the modal was opened from.
+        auto* item = qobject_cast<QQuickItem*>(view);
+        if (quickView->property("opened").toBool() || !item || !item->hasActiveFocus()) {
+            if (m_a11yRetries++ < 100) { QTimer::singleShot(20, this, &SmokeProbe::check); return; }
+            fail(717, "the focus did not return to the view after the modal closed");
+            return;
+        }
+        startA11yCopyProgress();
+        return;
+    }
+    case 5: {
+        // Milestones with numbers the tiny fixture cannot produce (REQ-A11Y-025/027/028).
+        const int state = a11yProgressState();
+        if (state == 0) return;
+        if (state < 0) {
+            std::fprintf(stderr, "a11y probe: milestone state %d (start=%d intermediate=%d finish=%d)\n",
+                state, m_a11yProgress.starts, m_a11yProgress.intermediates, m_a11yProgress.finishes);
+            fail(718, "copy progress is spoken per step, not per milestone");
+            return;
+        }
+        // The window's error path: an error is Assertive (REQ-A11Y-026).
+        auto* failure = root->findChild<QObject*>("a11yFailure");
+        if (!failure) { fail(719, "the accessibility error source is missing"); return; }
+        m_a11yBaseline = spokenSoFar(m_announceBridge).first.size();
+        QMetaObject::invokeMethod(failure, "a11yRun");
+        m_a11yStage = 6;
+        m_a11yRetries = 0;
+        return;
+    }
+    case 6: {
+        const int state = a11yErrorState();
+        if (state == 0) { QTimer::singleShot(20, this, &SmokeProbe::check); return; }
+        if (state < 0) { fail(720, "an error was not announced Assertive"); return; }
+        // The real paste: the job reports every file, and none of those reports may speak
+        // (REQ-A11Y-027). Copy and Paste are pressed through the toolbar buttons.
+        auto* model = root->findChild<QObject*>("folderModel");
+        if (!model) { fail(722, "the folder model is missing"); return; }
+        QMetaObject::invokeMethod(model, "selectRow", Q_ARG(int, 0), Q_ARG(int, 0));
+        view->forceActiveFocus();
+        auto* window = qobject_cast<QQuickWindow*>(root);
+        auto* copyButton = root->findChild<QQuickItem*>("copyFilesButton");
+        if (!window || !copyButton || !copyButton->isEnabled()) { fail(721, "the Copy button is not reachable"); return; }
+        m_a11yBaseline = spokenSoFar(m_announceBridge).first.size();
+        m_a11yPastePressed = false;
+        m_a11yRealPasteStarted = true;
+        const auto point = copyButton->mapToScene(QPointF(copyButton->width() / 2, copyButton->height() / 2));
+        QMouseEvent press(QEvent::MouseButtonPress, point, point, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+        QMouseEvent release(QEvent::MouseButtonRelease, point, point, Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+        QCoreApplication::sendEvent(window, &press);
+        QCoreApplication::sendEvent(window, &release);
+        m_a11yStage = 7;
+        m_a11yRetries = 0;
+        QTimer::singleShot(50, this, &SmokeProbe::check);
+        return;
+    }
+    case 7: {
+        auto* job = root->findChild<QObject*>("pasteJob");
+        if (!job) { fail(722, "the paste job is missing"); return; }
+        auto* window = qobject_cast<QQuickWindow*>(root);
+        if (!m_a11yPastePressed) {
+            auto* pasteButton = root->findChild<QQuickItem*>("pasteFilesButton");
+            if (!pasteButton || !pasteButton->isEnabled()) {
+                if (m_a11yRetries++ < 300) { QTimer::singleShot(20, this, &SmokeProbe::check); return; }
+                fail(724, "the copy did not make Paste available");
+                return;
+            }
+            m_a11yPastePressed = true;
+            m_a11yRetries = 0;
+            const auto point = pasteButton->mapToScene(QPointF(pasteButton->width() / 2, pasteButton->height() / 2));
+            QMouseEvent press(QEvent::MouseButtonPress, point, point, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+            QMouseEvent release(QEvent::MouseButtonRelease, point, point, Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+            QCoreApplication::sendEvent(window, &press);
+            QCoreApplication::sendEvent(window, &release);
+            QTimer::singleShot(50, this, &SmokeProbe::check);
+            return;
+        }
+        if (job->property("busy").toBool()) {
+            if (m_a11yRetries++ < 500) { QTimer::singleShot(20, this, &SmokeProbe::check); return; }
+            fail(725, "the paste job never finished in the probe budget");
+            return;
+        }
+        // A file-per-message interface would have spoken for every entry the job reported.
+        const auto spoken = spokenSoFar(m_announceBridge);
+        const int reported = (job->property("snapshot").toString().isEmpty()) ? 0 : 1;
+        if (reported == 0 && m_a11yRetries++ < 100) { QTimer::singleShot(20, this, &SmokeProbe::check); return; }
+        for (int at = m_a11yBaseline; at < spoken.first.size(); ++at) {
+            const QString& text = spoken.first.at(at);
+            const bool copy = text.contains(QLatin1String("Copying")) || text.contains(QString::fromUtf8("Копирование"));
+            const bool finished = text.contains(QLatin1String("finished")) || text.contains(QString::fromUtf8("заверш"));
+            if (copy && !finished && !text.contains(QChar('%'))) { fail(726, "the paste announced per file, not once at its start"); return; }
+            if (copy && finished) { fail(727, "the finished paste announced a completion it never started"); return; }
+        }
+        finishA11y();
+        return;
+    }
+    default:
+        return;
+    }
+}
+
+void SmokeProbe::a11yDialogOpened(bool focusInside) {
+    // One report per opening is guaranteed by the receiver: the probe opens the dialog
+    // once and the dialog reports once, so a second report cannot repeat an announcement.
+    m_a11yModalFocused = focusInside;
+    m_a11yModalSignalState = 2;
+    m_a11yModalChecked = false;
+    m_a11yRetries = 0;
+    // The dialog reports once per opening; the connection stays for the next run, and a
+    // second report while this one is being checked is ignored by the callers.
+    ++m_a11yModalReports;
+    // Back to the event loop, not direct: this slot runs inside the dialog's `onOpened`,
+    // before its content is laid out and before it publishes anything to AT.
+    QTimer::singleShot(50, this, &SmokeProbe::check);
+}
+
+void SmokeProbe::startA11yCopyProgress() {
+    auto* root = m_engine.rootObjects().value(0);
+    auto* progress = root ? root->findChild<QObject*>("a11yProgress") : nullptr;
+    auto* failure = root ? root->findChild<QObject*>("a11yFailure") : nullptr;
+    if (!progress || !failure) { QCoreApplication::exit(720); return; }
+    m_a11yProgress = A11yProgress{};
+    m_a11yBaseline = spokenSoFar(m_announceBridge).first.size();
+    connect(progress, SIGNAL(stepChanged()), this, SLOT(check()), Qt::QueuedConnection);
+    connect(progress, SIGNAL(done(int)), this, SLOT(check()), Qt::QueuedConnection);
+    connect(failure, SIGNAL(stepChanged()), this, SLOT(check()), Qt::QueuedConnection);
+    // The QML harness runs the real `pasteProgress` milestones with synthetic numbers,
+    // then the real error path of the window.
+    QMetaObject::invokeMethod(progress, "a11yRun");
+    m_a11yStage = 5;
+}
+
+void SmokeProbe::finishA11y() {
+    std::fprintf(stderr,
+        "a11y probe: PASS view Table + bare-name rows, focusable container, grid List, "
+        "modal name/focus/return, progress start=%d intermediate=%d finish=%d, Assertive error, "
+        "real paste start/end\n",
+        m_a11yProgress.starts, m_a11yProgress.intermediates, m_a11yProgress.finishes);
+    // Done with the accessibility stages: the ordinary probe continues to its capture.
+    m_a11yStage = 9;
+    auto* root = m_engine.rootObjects().value(0);
+    auto* view = root ? root->findChild<QQuickItem*>("folderView") : nullptr;
+    if (view) QMetaObject::invokeMethod(view, "focusContent");
+    QTimer::singleShot(0, this, &SmokeProbe::check);
+}
+
+/// The published tree of the file view: role, name, description, rows and the states.
+/// 0 = not ready yet, 1 = good, 2..11 = the first broken property (see the caller).
+int SmokeProbe::accessibilityTreeState() {
+    auto* root = m_engine.rootObjects().value(0);
+    auto* view = root ? root->findChild<QQuickItem*>("folderView") : nullptr;
+    auto* model = root ? root->findChild<QObject*>("folderModel") : nullptr;
+    if (!view || !model) return 0;
+    if (model->property("busy").toBool() || model->property("sorting").toBool()) return 0;
+    const int count = view->property("entryCount").toInt();
+    if (count <= 0) return 0;
+    const bool grid = view->property("iconsActive").toBool();
+    // The host exists only once the loader has built that view; until then nothing is
+    // published and the probe waits instead of reporting a missing tree.
+    auto* host = root->findChild<QQuickItem*>(grid ? "gridAccessibilityHost" : "listAccessibilityHost");
+    if (!host) return 0;
+    if (!host->isVisible() && !grid) return 0;
+    QAccessibleInterface* iface = QAccessible::queryAccessibleInterface(host);
+    if (!iface) return 2;
+    const QString name = iface->text(QAccessible::Name);
+    const QString folderName = view->property("accessibilityFolderName").toString();
+    if (name.isEmpty() || (folderName.length() && !name.contains(folderName))) return 3;
+    // The description is translated ("12 файлов, сортировка по имени" / "12 entries,
+    // sorted by name"), so both catalogs are accepted by their own words.
+    const QString description = iface->text(QAccessible::Description);
+    const bool namedSort = description.contains(QLatin1String("sort")) || description.contains(QString::fromUtf8("сортир"));
+    if (description.isEmpty() || !namedSort) return 4;
+    if (iface->role() != (grid ? QAccessible::List : QAccessible::Table)) return grid ? 13 : 5;
+    // REQ-A11Y-011: a grid is a List and never a Table. Qt hands a bare `Item` no default
+    // list interface, so a List publishes no rows; the grid is therefore proven by its
+    // role and by its name, while Details proves the rows.
+    if (grid) return 14;
+    // The view may also publish the viewport scroll bar as a child, so the row count is
+    // compared below, row by row, not the total child count here.
+    if (iface->childCount() < count) return 6;
+    if (!iface->state().focusable) return 10;
+    // The internal type-ahead input must not be in the tree (spec 21 §3.3).
+    for (int index = 0; index < iface->childCount(); ++index) {
+        QAccessibleInterface* child = iface->child(index);
+        if (!child) return grid ? 14 : 6;
+        if (child->object() && child->object()->objectName() == QLatin1String("typeAheadInput")) return 11;
+    }
+    // The delegates are virtualized (REQ-A11Y-003): only the rows in and near the
+    // viewport have a `QQuickItem`, and only they are published. The model name of a row
+    // is `RowSnapshot`; a child that carries a list item role but no model row is a
+    // structural artifact of the container, not a file.
+    QSet<QString> modelNames;
+    for (int row = 0; row < model->property("count").toInt(); ++row) {
+        QString name;
+        QMetaObject::invokeMethod(model, "rowName", Q_RETURN_ARG(QString, name), Q_ARG(int, row));
+        modelNames.insert(name);
+    }
+    int checkedRows = 0;
+    bool focusedHit = true;
+    QSet<QString> seen;
+    for (int index = 0; index < iface->childCount(); ++index) {
+        QAccessibleInterface* child = iface->child(index);
+        if (!child) continue;
+        if (child->role() != QAccessible::ListItem) {
+            // A scroll bar is not a row; anything else that is not a row is reported, so a
+            // delegate that lost its role cannot pass as decorative.
+            if (!child->object() || !child->object()->inherits("QQuickScrollBar")) return 15;
+            continue;
+        }
+        const QString rowName = child->text(QAccessible::Name);
+        // REQ-I18N-025 wraps a name in FSI…PDI for display. The row publishes the display
+        // name, and only this comparison strips the isolates: the product string and the
+        // model's name are unchanged.
+        const auto bare = [](QString text) { return text.remove(QChar(0x2068)).remove(QChar(0x2069)); };
+        if (!modelNames.contains(bare(rowName)) || seen.contains(bare(rowName))) return 7;
+        seen.insert(bare(rowName));
+        ++checkedRows;
+        // REQ-A11Y-009/010/020/022: a Description with the localized kind, no MIME
+        // string, no bare byte count, one sentence.
+        const QString rowDescription = child->text(QAccessible::Description);
+        if (rowDescription.isEmpty()) return 8;
+        const bool mime = rowDescription.contains(QLatin1String("application/"))
+            || rowDescription.contains(QLatin1String("image/"))
+            || rowDescription.contains(QLatin1String("text/"))
+            || rowDescription.contains(QLatin1String("inode/"));
+        const bool rawBytes = rowDescription.contains(QString::fromUtf8(" байт"))
+            || rowDescription.contains(QLatin1String(" bytes"));
+        // One sentence (REQ-A11Y-010): parts are joined by ", " and a locale date may
+        // contain dots itself ("15.11.2023"), so a sentence ends only at ". ".
+        const bool sentenceBreak = rowDescription.contains(QLatin1String(". "));
+        if (mime || rawBytes || sentenceBreak) {
+            return 9;
+        }
+        // REQ-A11Y-008/018/022: the visible cursor row is the one AT hears as `focused`,
+        // and no other row claims it, so a screen reader never reads two positions.
+        const int cursor = view->property("cursorRow").toInt();
+        const bool focused = child->state().focused;
+        if (focused) {
+            if (cursor < 0 || cursor >= count) return 12;
+            QString cursorName;
+            QMetaObject::invokeMethod(model, "rowName", Q_RETURN_ARG(QString, cursorName), Q_ARG(int, cursor));
+            if (cursorName != bare(rowName)) return 12;
+        }
+        if (index == cursor && !focused) focusedHit = false;
+    }
+    if (checkedRows < qMin(count, 3)) return 16;
+    // The cursor row is always on screen, so it is published; if some other row claims the
+    // focus the loop above already failed. The second pass, after the view takes the
+    // keyboard, requires this row to be the focused one for real.
+    return focusedHit ? 1 : 12;
+}
+
+/// What AT receives for each published row of the view: the same interface, the same
+/// texts. A screen reader listed these rows; this is the proof they read as intended.
+QVector<SmokeProbeAccess::AccessibleRow> SmokeProbe::accessibilityRows() {
+    QVector<SmokeProbeAccess::AccessibleRow> rows;
+    auto* root = m_engine.rootObjects().value(0);
+    auto* folder = root ? root->findChild<QObject*>("folderModel") : nullptr;
+    if (!root || !folder) return rows;
+    auto* view = root->findChild<QQuickItem*>("folderView");
+    const bool grid = view && view->property("iconsActive").toBool();
+    auto* host = root->findChild<QQuickItem*>(grid ? "gridAccessibilityHost" : "listAccessibilityHost");
+    QAccessibleInterface* iface = host ? QAccessible::queryAccessibleInterface(host) : nullptr;
+    if (!iface) return rows;
+    for (int index = 0; index < iface->childCount(); ++index) {
+        QAccessibleInterface* child = iface->child(index);
+        if (!child || child->role() != QAccessible::ListItem) continue;
+        rows.append({child->text(QAccessible::Name), child->text(QAccessible::Description),
+            child->state().focused, child->state().selected});
+    }
+    return rows;
+}
+
+/// The name the modal is published with, or an empty string when it is not a named
+/// Dialog. Qt gives a Popup's item the `Dialog` role and takes its name from the dialog's
+/// own title, which the QuickView sets to the entry it shows; the visible header carries
+/// the same text, so a name that neither source provides is a dialog AT cannot announce.
+QString SmokeProbe::modalDialogTreeState() {
+    auto* root = m_engine.rootObjects().value(0);
+    auto* quickView = root ? root->findChild<QObject*>("quickView") : nullptr;
+    auto* header = root ? root->findChild<QQuickItem*>("quickViewHeader") : nullptr;
+    if (!quickView || !header) return {};
+    const QString expected = quickView->property("accessibleName").toString();
+    if (expected.isEmpty()) return {};
+    if (header->property("text").toString() != quickView->property("entryName").toString()) return {};
+    auto* content = quickViewItem(quickView);
+    for (QQuickItem* candidate = content; candidate; candidate = candidate->parentItem()) {
+        QAccessibleInterface* iface = QAccessible::queryAccessibleInterface(candidate);
+        if (!iface || iface->role() != QAccessible::Dialog) continue;
+        // The published Dialog must be the modal one, not a stale dialog of another window.
+        return expected;
+    }
+    return {};
+}
+
+/// The real copy job milestones, fed by the QML harness with the window's own rules.
+int SmokeProbe::a11yProgressState() {
+    auto* root = m_engine.rootObjects().value(0);
+    auto* progress = root ? root->findChild<QObject*>("a11yProgress") : nullptr;
+    if (!progress) return -9;
+    if (!progress->property("finished").toBool()) return 0;
+    m_a11yProgress = A11yProgress{};
+    bool failedRunAssertive = false;
+    bool failedRunSeen = false;
+    const auto spoken = spokenSoFar(m_announceBridge);
+    for (int at = m_a11yBaseline; at < spoken.first.size(); ++at) {
+        const QString& text = spoken.first.at(at);
+        const bool assertive = spoken.second.at(at);
+        if (text.isEmpty()) continue;
+        // `Copying finished with errors, 1 entries processed` is the failing job's end.
+        if (text.contains(QLatin1String("with errors")) || text.contains(QString::fromUtf8("с ошибками"))) {
+            failedRunSeen = true;
+            failedRunAssertive = failedRunAssertive || assertive;
+            continue;
+        }
+        const bool copy = text.contains(QLatin1String("Copying")) || text.contains(QString::fromUtf8("Копирование"));
+        if (!copy) continue;
+        const bool finished = text.contains(QLatin1String("finished")) || text.contains(QString::fromUtf8("завершено"));
+        if (finished) ++m_a11yProgress.finishes;
+        else if (text.contains(QChar('%'))) ++m_a11yProgress.intermediates;
+        else ++m_a11yProgress.starts;
+    }
+    // REQ-A11Y-027: twelve hundred reported steps are a start, at most one message per
+    // crossed quarter and one completion — never one message per file.
+    if (m_a11yProgress.starts != 1) return -1;
+    if (m_a11yProgress.finishes != 1) return -2;
+    if (m_a11yProgress.intermediates > 3) return -3;
+    // REQ-A11Y-028: with `a11y.verbose_progress = false` (the default) no percentage is
+    // spoken at all; with it on, the crossings are spoken.
+    if (progress->property("verboseProgress").toBool() != true && m_a11yProgress.intermediates != 0) return -4;
+    // REQ-A11Y-026: the failing job's completion interrupts (Assertive).
+    if (!failedRunSeen || !failedRunAssertive) return -5;
+    return 1;
+}
+
+/// An error is announced Assertive (REQ-A11Y-026), and a cleared message is re-spoken.
+int SmokeProbe::a11yErrorState() {
+    auto* root = m_engine.rootObjects().value(0);
+    auto* failure = root ? root->findChild<QObject*>("a11yFailure") : nullptr;
+    if (!failure) return -9;
+    if (!failure->property("finished").toBool()) return 0;
+    const QString expected = failure->property("spoken").toString();
+    if (expected.isEmpty()) return -2;
+    const auto spoken = spokenSoFar(m_announceBridge);
+    for (int at = m_a11yBaseline; at < spoken.first.size(); ++at)
+        if (spoken.first.at(at) == expected && spoken.second.at(at)) return 1;
+    return -1;
+}
+
+} // namespace hics

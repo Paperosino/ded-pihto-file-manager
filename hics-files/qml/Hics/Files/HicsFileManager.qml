@@ -35,6 +35,173 @@ ApplicationWindow {
     color: Theme.surface
     background: Rectangle { color: Theme.surface }
     font.family: Theme.fontFamily
+    // REQ-A11Y-025/026/027/028: what a screen reader hears, and when. The window keeps
+    // one announcement channel; a message is spoken only when it changes, so a copy of
+    // 1200 files produces a start, a few milestones and a completion instead of 1200
+    // announcements. Every string is produced here with `qsTr()`; Rust only supplies the
+    // numbers.
+    property string announcement: ""
+    property bool announcementAssertive: false
+    /// The bridge element that speaks (declared below, resolved at call time).
+    property Item announceBridgeItem: null
+    function announce(message, assertive) {
+        if (!message || !message.length) return
+        // Rebinding the same text would not change `announcement`, so clear it first.
+        if (announcement === message) announcement = ""
+        announcementAssertive = assertive === true
+        announcement = message
+        extension.announce(message, assertive === true)
+    }
+    /// The milestone already spoken for the current paste job: "" (nothing), "start",
+    /// "25", "50", "75" or "done" (REQ-A11Y-025).
+    property string announcedPasteStage: ""
+    /// `a11y.verbose_progress` (spec 21 §3.6, REQ-A11Y-028): off by default, so the
+    /// intermediate percentages stay silent for someone who does not want them.
+    property bool verboseProgress: false
+    property string lastProgressAnnouncement: ""
+    /// The percentage milestone a completed count has crossed: only the top one, so a
+    /// poll that skips from 10 % to 80 % speaks once, not twice.
+    function progressMilestone(processed, total) {
+        if (!(total > 0) || !(processed > 0)) return ""
+        const percent = Math.floor(processed * 100 / total)
+        return percent >= 75 ? "75" : percent >= 50 ? "50" : percent >= 25 ? "25" : ""
+    }
+    /// The message for one milestone, or "" when this milestone must stay silent.
+    /// Pure apart from `qsTr`, so the probe can drive it with its own numbers.
+    function progressMessage(stage, processed, total, failed, error) {
+        const count = Number(total) || 0
+        if (stage === "start") {
+            //% "The copy job started; %n is the number of entries."
+            return count > 0 ? qsTr("Copying %n entries started", "", count) : qsTr("Copying started")
+        }
+        if (stage === "done") {
+            const failures = Number(failed) || 0
+            if (failures > 0 || (error && error.length))
+                //% "The copy job finished with errors; %n is the number of entries processed."
+                return qsTr("Copying finished with errors, %n entries processed", "", Number(processed) || 0)
+            //% "The copy job finished; %n is the number of entries it processed."
+            return qsTr("Copying finished, %n entries", "", Number(processed) || 0)
+        }
+        // REQ-A11Y-028: the percentages exist only when the user asked for them.
+        if (!verboseProgress) return ""
+        //% "An intermediate copy milestone; %1 is 25, 50 or 75; %n is the number processed."
+        return qsTr("Copying %1, %n entries processed", "", Number(processed) || 0).arg(qsTr("%1%").arg(stage))
+    }
+    function announceProgress(stage, processed, total, failed, error) {
+        if (stage === announcedPasteStage) return
+        if (stage !== "start" && stage !== "done" && announcedPasteStage !== "start") return
+        const message = progressMessage(stage, processed, total, failed, error)
+        announcedPasteStage = stage
+        if (!message.length || message === lastProgressAnnouncement) return
+        lastProgressAnnouncement = message
+        // A failure at the end must interrupt (REQ-A11Y-026), the rest waits its turn.
+        const assertive = stage === "done" && ((Number(failed) || 0) > 0 || (error && error.length) > 0)
+        announce(message, assertive)
+    }
+    /// Advance the announcement to the state of the real paste job (REQ-A11Y-025). The
+    /// job reports its snapshot on every file; the milestone only moves at a boundary, so
+    /// a long copy cannot produce one message per file (REQ-A11Y-027).
+    function publishProgress() {
+        const report = pasteReport || ({ processed: 0, total: 0, failed: 0, error: "" })
+        const busy = pasteJob.busy
+        if (busy) {
+            if (announcedPasteStage === "" || announcedPasteStage === "done")
+                announceProgress("start", report.processed || 0, report.total || 0, report.failed || 0, "")
+            else {
+                const stage = progressMilestone(report.processed || 0, report.total || 0)
+                if (stage.length) announceProgress(stage, report.processed || 0, report.total || 0, report.failed || 0, "")
+            }
+            return
+        }
+        if (announcedPasteStage !== "" && announcedPasteStage !== "done")
+            announceProgress("done", report.processed || 0, report.total || 0, report.failed || 0, report.error || "")
+    }
+    Connections {
+        target: pasteJob
+        function onSnapshotChanged() { window.publishProgress() }
+        function onBusyChanged() { window.publishProgress() }
+    }
+    /// An error is Assertive and is spoken even when the same text was already spoken as
+    /// progress (REQ-A11Y-026): it interrupts instead of queueing behind it.
+    function announceError(message) {
+        if (!message || !message.length) return
+        announcement = ""
+        lastProgressAnnouncement = ""
+        announce(message, true)
+    }
+    Connections { target: folder; function onErrorChanged() { window.announceError(folder.error) } }
+    Connections { target: folder; function onClipboardErrorChanged() { window.announceError(folder.clipboardError) } }
+    Connections {
+        target: activation
+        function onPreparationErrorChanged() { window.announceError(activation.preparationError) }
+        function onPortalErrorChanged() { window.announceError(activation.portalError) }
+    }
+    /// Every modal is spoken by its own name as it opens (REQ-A11Y-016, spec 21 §3.2):
+    /// a dialog at Polite, a conflict at Assertive. The focus move belongs to the dialog.
+    function announceOpened(name, assertive) { if (name && name.length) announce(name, assertive === true) }
+    Connections { target: properties; function onOpened() { window.announceOpened(properties.accessibleName, false) } }
+    Connections { target: riskDialog; function onOpened() { window.announceOpened(riskDialog.accessibleName, true) } }
+    Connections { target: permanentDelete; function onOpened() { window.announceOpened(permanentDelete.accessibleName, false) } }
+    Connections { target: recoveryDialog; function onOpened() { window.announceOpened(recoveryDialog.accessibleName, false) } }
+    Connections { target: copyDialog; function onOpened() { window.announceOpened(copyDialog.accessibleName, false) } }
+    Connections { target: copyReport; function onOpened() { window.announceOpened(copyReport.accessibleName, false) } }
+    Connections { target: moveDialog; function onOpened() { window.announceOpened(moveDialog.accessibleName, false) } }
+    Connections { target: trashPanel; function onOpened() { window.announceOpened(trashPanel.accessibleName, false) } }
+    Connections { target: quickView; function onOpened() { window.announceOpened(quickView.accessibleName, false) } }
+    /// The one live region of the window. `announce()` hands it the text; the element is
+    /// also the native recorder the application installs as `window.extension`, which
+    /// publishes each message to assistive technology and keeps what it published.
+    AnnounceBridge {
+        id: announceBridge
+        objectName: "announceBridge"
+        visible: false
+        width: 0
+        height: 0
+    }
+    /// Drives the real milestone rules with numbers a tiny fixture cannot produce: a
+    /// 1200-entry job reporting every entry, then a job that fails at the end.
+    Item {
+        id: a11yProgress
+        objectName: "a11yProgress"
+        visible: false
+        property bool finished: false
+        signal stepChanged()
+        function a11yRun() {
+            finished = false
+            const total = 1200
+            window.announcedPasteStage = ""
+            // A job starts: exactly one start message.
+            window.announceProgress("start", 0, total, 0, "")
+            for (let processed = 1; processed <= total; ++processed) {
+                const stage = window.progressMilestone(processed, total)
+                if (stage.length) window.announceProgress(stage, processed, total, 0, "")
+            }
+            window.announceProgress("done", total, total, 0, "")
+            // A second job that fails: its completion is Assertive and says so (REQ-A11Y-026).
+            window.announcedPasteStage = ""
+            window.announceProgress("start", 0, 2, 0, "")
+            window.announceProgress("done", 1, 2, 1, qsTr("The destination is full."))
+            stepChanged()
+            finished = true
+        }
+    }
+    /// The window's error channel, as a dialog failure would use it: the text is
+    /// translated here and announced Assertive, and reported back for the probe.
+    Item {
+        id: a11yFailure
+        objectName: "a11yFailure"
+        visible: false
+        property bool finished: false
+        property string spoken: ""
+        signal stepChanged()
+        function a11yRun() {
+            finished = false
+            spoken = qsTr("The selected entry could not be deleted permanently.")
+            window.announceError(spoken)
+            stepChanged()
+            finished = true
+        }
+    }
     property bool pendingCopyReport: false
     property string pendingReportDirectory: ""
     function openPendingCopyReport() { if (pendingCopyReport) { pendingCopyReport = false; Qt.callLater(() => copyReport.open()) } }
@@ -545,7 +712,10 @@ ApplicationWindow {
             textFormat: Text.PlainText
             color: Theme.error
             wrapMode: Text.Wrap
+            // REQ-A11Y-012/026: the banner is an alert for AT, and the same text is
+            // announced Assertive so it interrupts progress instead of waiting behind it.
             Accessible.role: Accessible.AlertMessage
+            Accessible.name: folder.error || folder.clipboardError || folder.watchError
         }
         RowLayout {
             Layout.fillWidth: true
@@ -638,7 +808,7 @@ ApplicationWindow {
             implicitHeight: errorContents.implicitHeight + Theme.spaceL * 2
             color: Theme.mErrorContainer
             radius: Theme.radiusMedium
-            function show(message) { trashErrorLabel.text = message; visible = true }
+            function show(message) { trashErrorLabel.text = message; visible = true; window.announceError(message) }
             ColumnLayout {
                 id: errorContents
                 anchors.centerIn: parent

@@ -269,7 +269,35 @@ Rectangle {
         enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Motion.popupEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.popupEffectsCurve } }
         exit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Motion.popupEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.popupEffectsCurve } }
     }
-    Accessible.description: qsTr("Exact URI: %1").arg(entryUri)
+    /// What a screen reader says once for this row (spec 21 §3.4, REQ-A11Y-018): the
+    /// name, the localized kind, the size in locale units and the modification date —
+    /// never the MIME string (REQ-A11Y-022) and never raw bytes (REQ-A11Y-020). The exact
+    /// URI stays in the properties dialog, so it is not repeated on every cursor move.
+    readonly property string itemKindText: {
+        if (typeDescription.length) return typeDescription
+        // REQ-I18N-018: no localized type available yet is still a word, not an empty cell.
+        return isDirectory || kindId === "directory" ? qsTr("Folder")
+            : kindId === "symlink" ? qsTr("Link")
+            : kindId === "special" ? qsTr("Special file")
+            : qsTr("File")
+    }
+    readonly property string accessibilityItemDescription: {
+        const parts = [itemKindText]
+        const sizeText = Format.dataSizeText(sizeBytes)
+        if (!isDirectory && kindId !== "directory" && sizeText.length) parts.push(sizeText)
+        if (modifiedAvailable) parts.push(qsTr("modified %1").arg(Format.relativeTimeText(modifiedText)))
+        if (cutPending) parts.push(qsTr("cut"))
+        return parts.join(", ")
+    }
+    // REQ-A11Y-009: the Name stays the bare file name; type, size and date go to the
+    // Description so a move through the list is not a paragraph.
+    Accessible.role: Accessible.ListItem
+    Accessible.name: name
+    Accessible.description: accessibilityItemDescription
+    Accessible.selected: isSelected
+    // The view owns the keyboard focus; this flag tells AT which row the cursor is on.
+    Accessible.focused: controller.cursorRow === index && controller.activeFocus
+    // REQ-A11Y-010: one sentence at most.
     HoverHandler { id: pointer }
     TapHandler {
         onTapped: {
@@ -292,7 +320,4 @@ Rectangle {
             row.controller.showContext(row.index, row.isSelected, position.x, position.y)
         }
     }
-    Accessible.role: Accessible.ListItem
-    Accessible.name: name
-    Accessible.selected: isSelected
 }

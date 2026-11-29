@@ -6,6 +6,7 @@ import Hics.Files 1.0
 Dialog {
     id: dialog
     objectName: "copyDialog"
+    readonly property string accessibleName: title
     title: qsTr("Copy to folder")
     parent: Overlay.overlay
     anchors.centerIn: parent

@@ -10,6 +10,8 @@ Dialog {
     signal dismiss()
     property bool acceptedChoice: false
     objectName: "riskDialog"
+    // REQ-A11Y-016: a conflict asks for a decision, so it is named as an alert.
+    readonly property string accessibleName: qsTr("Choose an application")
     parent: Overlay.overlay
     anchors.centerIn: parent
     width: Math.min(520, parent ? parent.width - 32 : 520)
