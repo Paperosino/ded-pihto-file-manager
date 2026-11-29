@@ -5727,6 +5727,21 @@ void SmokeProbe::checkAccessibility() {
                 return;
             }
             if (!m_a11yModalFocused) { fail(714, "the modal did not move the keyboard focus inside"); return; }
+            // REQ-A11Y-016: the focused element must be inside the open dialog, not merely
+            // "somewhere": the dialog reports a focus it owns, and this reads the window's
+            // actual focus item and checks that the dialog contains it.
+            {
+                auto* window = qobject_cast<QQuickWindow*>(root);
+                QQuickItem* focused = window ? window->activeFocusItem() : nullptr;
+                bool inside = false;
+                for (QQuickItem* parent = focused; parent; parent = parent->parentItem())
+                    if (parent->inherits("QQuickPopupItem") || parent == quickViewItem(quickView)) { inside = true; break; }
+                if (!focused || !inside) {
+                    std::fprintf(stderr, "a11y probe: the keyboard focus is not inside the dialog\n");
+                    QCoreApplication::exit(734);
+                    return;
+                }
+            }
             const QString published = modalDialogTreeState();
             if (published.isEmpty()) { fail(715, "the modal is not published as a named dialog"); return; }
             if (!hasSpokenContaining(published)) { fail(716, "the opened modal was not announced"); return; }
