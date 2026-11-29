@@ -291,6 +291,9 @@ FocusScope {
     readonly property bool treeActive: mode === "tree"
     readonly property bool galleryActive: mode === "gallery"
     function setMode(value) {
+        // A Columns projection owns the edit model: keep it alive until the draft
+        // is committed or discarded, even for callers outside the toolbar.
+        if (newFolderEditing) return
         if (mode === value || !["list", "icons", "tree", "columns", "gallery"].includes(value)) return
         cancelBand()
         const previousLocation = activeLocation

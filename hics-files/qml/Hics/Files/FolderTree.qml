@@ -111,6 +111,7 @@ ListView {
         interacted()
     }
     function choose(index, modifiers, keyboard) {
+        if (!interactionEnabled) return
         const row = rows[index]
         if (!row) return
         notice = ""
@@ -127,6 +128,7 @@ ListView {
         interacted()
     }
     function toggle(index) {
+        if (!interactionEnabled) return
         const row = rows[index]
         if (!row || !row.directory) return
         notice = ""
@@ -141,6 +143,7 @@ ListView {
         interacted()
     }
     function activateCurrent() {
+        if (!interactionEnabled) return
         const row = rows[indexOfUri(currentUri)]
         if (!row) return
         activationRequested(row.uri, row.name)
