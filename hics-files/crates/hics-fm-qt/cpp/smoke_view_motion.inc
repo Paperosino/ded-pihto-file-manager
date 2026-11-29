@@ -122,6 +122,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_MENU_INTERRUPT") == 1) {
         if (!menu->property("opened").toBool()) return;
         if (qAbs(alpha - 1) > 0.001 || qAbs(scale - 1) > 0.001) { fail("reopened menu failed final geometry"); return; }
         const QString target = phase % 2 == 0 ? QStringLiteral("icons") : QStringLiteral("list");
+        barrier = frames;
         stage = 4;
         if (!click(root->findChild<QQuickItem*>(("viewMode-" + target).toUtf8().constData()))) {
             fail("native mode action unavailable after interrupted popup"); return;
@@ -131,6 +132,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_MENU_INTERRUPT") == 1) {
     }
     if (stage == 4) {
         if (menu->property("visible").toBool()) return;
+        if (frames <= barrier) { window->update(); return; }
         if (!view->hasActiveFocus()) { fail("closed popup did not return focus to active view"); return; }
         if (++phase < 5) { stage = 0; return; }
         barrier = frames;
@@ -161,6 +163,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_MOTION") == 1) {
     static bool dispatching = false, connected = false, witnessed = false, capturedFrames = false;
     static quint64 frames = 0, barrier = 0;
     static QPointer<QObject> frozen;
+    static QImage originalPixels;
     static QString selectedSources;
     static int selectedIndex = -1;
     static QElapsedTimer deadline;
@@ -204,9 +207,20 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_MOTION") == 1) {
         m_copyJobGrab = target->grabToImage();
         if (!m_copyJobGrab) { fail("diagnostic capture could not start"); return; }
         connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this, suffix, next] {
+            const QImage pixels = m_copyJobGrab->image();
             const bool saved = m_copyJobGrab->saveToFile(qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT") + suffix);
+            bool identityMatches = true;
+            if (suffix == ".old.png") originalPixels = pixels;
+            else if (suffix == ".outgoing.png") {
+                identityMatches = !originalPixels.isNull() && pixels == originalPixels;
+                std::fprintf(stderr, "view-motion frozen pixels equal original: %d\n", static_cast<int>(identityMatches));
+            } else if (suffix == ".incoming.png") {
+                identityMatches = !originalPixels.isNull() && pixels != originalPixels;
+                originalPixels = QImage();
+                std::fprintf(stderr, "view-motion incoming pixels differ from original: %d\n", static_cast<int>(identityMatches));
+            }
             m_copyJobGrab.clear();
-            if (!saved) { QCoreApplication::exit(924); return; }
+            if (!saved || !identityMatches) { QCoreApplication::exit(924); return; }
             stage = next;
             check();
         });

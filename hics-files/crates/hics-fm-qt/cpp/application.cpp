@@ -34,6 +34,7 @@
 #include "gl_setup.h"
 #include "blob_raster.h"
 #include "messages.h"
+#include "menu_control.h"
 #include <QGuiApplication>
 #include "palette.h"
 #include "format.h"
@@ -250,6 +251,10 @@ void load_ui(QQmlApplicationEngine& engine) {
     if (qEnvironmentVariableIntValue("HICS_FM_FORCE_RTL") == 1)
         QGuiApplication::setLayoutDirection(Qt::RightToLeft);
     register_blob_types();
+    // Keep inherited Qt template revisions available in the internal module.
+    qmlRegisterRevision<QQuickPopup, QT_VERSION_MINOR>("Hics.Native", QT_VERSION_MAJOR, 0);
+    qmlRegisterRevision<QQuickMenu, QT_VERSION_MINOR>("Hics.Native", QT_VERSION_MAJOR, 0);
+    qmlRegisterType<hics::MenuControl>("Hics.Native", QT_VERSION_MAJOR, QT_VERSION_MINOR, "MenuControl");
     install_translations(engine);
     engine.rootContext()->setContextProperty("cutLifecycle", &ClipboardIntentTracker::instance());
     engine.rootContext()->setContextProperty("fileClipboardReader", new WaylandClipboardReader(&engine));
@@ -649,6 +654,7 @@ void SmokeProbe::check() {
     // This probe owns its polling, readiness and deadline, including secondary-pane
     // listing. Generic early returns below must not consume its only pending tick.
 #include "smoke_view_notice.inc"
+#include "smoke_view_motion.inc"
     if (qEnvironmentVariableIsSet("HICS_FM_PANEL_DEBUG")) {
         static int gate_trace = 0;
         if (gate_trace++ < 60) std::fprintf(stderr, "gate: watching=%d watchErr=%s refreshing=%d busy=%d err=%s\n",
@@ -6400,6 +6406,8 @@ int run_gui_test(QQmlApplicationEngine& engine, const QString& output, int expec
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_VIEW_FLUSH")
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_FILTER_RETAIN") == 1
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_NOTICE") == 1
+        || qEnvironmentVariableIntValue("HICS_FM_SMOKE_MENU_INTERRUPT") == 1
+        || qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_MOTION") == 1
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_RETAINED_HISTORY")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_RECOVERY_NAV")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_CROSSFS_MOVE");

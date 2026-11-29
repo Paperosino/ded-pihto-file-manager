@@ -595,6 +595,7 @@ ApplicationWindow {
                     // The view switch is the only way to reach the modes by mouse, so it is
                     // named: a probe has to find the control the user presses, not call
                     // `setMode` behind their back.
+                    id: viewButton
                     objectName: "viewButton"
                     text: qsTr("View")
                     symbol: view.iconsActive ? "grid_view" : view.columnsActive ? "view_column"
@@ -605,6 +606,24 @@ ApplicationWindow {
                     HicsMenu {
                         id: viewMenu
                         objectName: "viewMenu"
+                        property bool modeFocusRequested: false
+                        function chooseMode(value) {
+                            modeFocusRequested = true
+                            view.setMode(value)
+                        }
+                        onAboutToShow: modeFocusRequested = false
+                        onClosed: {
+                            if (!modeFocusRequested) return
+                            modeFocusRequested = false
+                            // Native exit restores the anchor's focus after the action.
+                            // Restore the chosen view after cleanup, without stealing a
+                            // subsequent field/dialog interaction or a reopened menu.
+                            Qt.callLater(() => {
+                                if (!viewMenu.visible && !window.anyModalOpen && !view.newFolderEditing && !view.renamingEntry
+                                    && (!window.activeFocusItem || viewButton.activeFocus || view.activeFocus))
+                                    view.focusContent()
+                            })
+                        }
                         // Keep every command reachable in short windows; the native
                         // Menu ListView clips, scrolls and reveals its current item.
                         height: Math.min(implicitHeight, Overlay.overlay
@@ -616,11 +635,11 @@ ApplicationWindow {
                         palette.highlightedText: Theme.mOnSurface
                         font.family: Theme.fontFamily
                         // Chrome and M03 transitions come from HicsMenu (blob membrane).
-                        HicsMenuItem { text: qsTr("Icons"); symbol: "grid_view"; choice: true; objectName: "viewMode-icons"; checkable: true; checked: view.iconsActive; onTriggered: view.setMode("icons") }
-                        HicsMenuItem { text: qsTr("List"); symbol: "view_list"; choice: true; objectName: "viewMode-list"; checkable: true; checked: view.mode === "list"; onTriggered: view.setMode("list") }
-                        HicsMenuItem { text: qsTr("Columns"); symbol: "view_column"; choice: true; objectName: "viewMode-columns"; checkable: true; checked: view.columnsActive; onTriggered: view.setMode("columns") }
-                        HicsMenuItem { text: qsTr("Gallery"); symbol: "gallery_thumbnail"; choice: true; objectName: "viewMode-gallery"; checkable: true; checked: view.galleryActive; onTriggered: view.setMode("gallery") }
-                        HicsMenuItem { text: qsTr("Tree"); symbol: "account_tree"; choice: true; objectName: "viewMode-tree"; checkable: true; checked: view.treeActive; onTriggered: view.setMode("tree") }
+                        HicsMenuItem { text: qsTr("Icons"); symbol: "grid_view"; choice: true; objectName: "viewMode-icons"; checkable: true; checked: view.iconsActive; onTriggered: viewMenu.chooseMode("icons") }
+                        HicsMenuItem { text: qsTr("List"); symbol: "view_list"; choice: true; objectName: "viewMode-list"; checkable: true; checked: view.mode === "list"; onTriggered: viewMenu.chooseMode("list") }
+                        HicsMenuItem { text: qsTr("Columns"); symbol: "view_column"; choice: true; objectName: "viewMode-columns"; checkable: true; checked: view.columnsActive; onTriggered: viewMenu.chooseMode("columns") }
+                        HicsMenuItem { text: qsTr("Gallery"); symbol: "gallery_thumbnail"; choice: true; objectName: "viewMode-gallery"; checkable: true; checked: view.galleryActive; onTriggered: viewMenu.chooseMode("gallery") }
+                        HicsMenuItem { text: qsTr("Tree"); symbol: "account_tree"; choice: true; objectName: "viewMode-tree"; checkable: true; checked: view.treeActive; onTriggered: viewMenu.chooseMode("tree") }
                         MenuSeparator {}
                         HicsMenuItem { objectName: "zoomInAction"; text: qsTr("Increase icon size"); symbol: "zoom_in"; enabled: view.zoomLevel < Theme.iconSizes.length - 1; onTriggered: view.changeZoom(1) }
                         HicsMenuItem { text: qsTr("Decrease icon size"); symbol: "zoom_out"; enabled: view.zoomLevel > 0; onTriggered: view.changeZoom(-1) }

@@ -55,6 +55,13 @@ cargo run -p hics-fm-app
 
 Cargo требует закреплённый Rust 1.85.0, ICU ≥70 (`icu-uc` development headers), libacl ≥2.3 (`libacl` pkg-config development package), wayland-client ≥1.20 development headers, libseccomp ≥2.5 development headers, `pkg-config` и Qt ≥6.9 development tools (`qmake6`, `moc`, `rcc`, Qt Quick/QML). Если Cargo установлен rustup и отсутствует в PATH, используйте `$HOME/.cargo/bin/cargo`.
 
+Для адаптера жизненного цикла меню нужны также Qt Quick Templates 2 и private
+development headers **той же версии SDK** для Core, Gui, Qml, QmlModels, Quick и
+QuickTemplates2. `build.rs` получает версию и пути через pkg-config и выдаёт явную
+ошибку при отсутствии заголовков. Адаптер обходит guard повторного открытия Menu
+во время exit в Qt 6.12; он не читает private-поля и не подменяет layout объектов.
+Это зависимость от private API Qt: сборку и GUI необходимо перепроверять при смене SDK.
+
 Фильтр, type-ahead и поиск в отчётах используют общий `hics-fm-unicode` (ICU без Qt). Поэтому сборка ядра/CLI также требует C++ компилятор и ICU. [Формат размеров в интерфейсе](docs/implementation/DISPLAY_SIZES.md).
 
 Для предпросмотра сборка создаёт отдельный `hics-fm-preview` рядом с приложением. `bubblewrap` используется при доступности; фактическая изоляция и ограничения описаны в [описании среза](docs/implementation/VIEWS_AND_PREVIEW.md).
