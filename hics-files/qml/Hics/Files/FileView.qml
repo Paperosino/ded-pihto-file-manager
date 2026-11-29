@@ -136,6 +136,7 @@ FocusScope {
     property bool newFolderEditing: false
     property bool renamingEntry: false
     property string renameTargetUri: ""
+    property string entryEditSourceSnapshot: ""
     readonly property string inlineRenameUri: newFolderEditing && creationEditor.anchored ? renameTargetUri : ""
     property var entryEditOwner: null
     property int entryEditGeneration: 0
@@ -244,24 +245,43 @@ FocusScope {
     property var renameAdvance: null
     function armRenameAdvance(direction) {
         renameAdvance = null
-        if (!direction || !renamingEntry || entryEditOwner !== activeDirectoryModel) return
+        if (!direction) return true
+        if (!renamingEntry || entryEditOwner !== activeDirectoryModel || !entryEditSourceSnapshot.length) return false
         const owner = entryEditOwner
+        if (owner.busy || owner.refreshing || owner.sorting || owner.creatingDirectory) return false
         let snapshot = ""
-        if (treeActive && readyTreeItem) {
+        if (treeActive) {
+            if (!readyTreeItem) return false
             const rows = readyTreeItem.rows
-            const current = readyTreeItem.indexOfUri(renameTargetUri)
+            const current = rows.findIndex(item => item.sourceSnapshot === entryEditSourceSnapshot)
+            if (current < 0) return false
             const next = current + direction
-            if (current >= 0 && next >= 0 && next < rows.length) snapshot = rows[next].sourceSnapshot || ""
+            if (next >= 0 && next < rows.length) {
+                snapshot = rows[next].sourceSnapshot || ""
+                if (!snapshot.length) return false
+            }
         } else {
-            for (let row = 0; row < owner.count; ++row) {
-                if (owner.rowUri(row) !== renameTargetUri) continue
-                const next = row + direction
-                if (next >= 0 && next < owner.count) snapshot = owner.rowSourceSnapshot(next)
-                break
+            const current = owner.rowForSourceSnapshot(entryEditSourceSnapshot)
+            if (current < 0) return false
+            const next = current + direction
+            if (next >= 0 && next < owner.count) {
+                snapshot = owner.rowSourceSnapshot(next)
+                if (!snapshot.length) return false
             }
         }
-        if (snapshot.length) renameAdvance = { owner: owner, snapshot: snapshot,
-            sourceUri: renameTargetUri, generation: entryEditGeneration, location: owner.location, mode: mode, tree: treeActive, finished: false, phase: "awaitingCommit" }
+        renameAdvance = { owner: owner, snapshot: snapshot, sourceSnapshot: entryEditSourceSnapshot,
+            sourceUri: renameTargetUri, generation: entryEditGeneration, location: owner.location,
+            mode: mode, tree: treeActive, finished: false, phase: "awaitingCommit" }
+        return true
+    }
+    function remappedRenameReceipt(snapshot, sourceUri, targetUri) {
+        if (!snapshot.length) return snapshot
+        const sources = JSON.parse(snapshot)
+        for (const source of sources) {
+            if (source.uri === sourceUri || source.uri.startsWith(sourceUri + "/"))
+                source.uri = targetUri + source.uri.slice(sourceUri.length)
+        }
+        return JSON.stringify(sources)
     }
     function remapRenameAdvance(sourceUri, targetUri) {
         const next = renameAdvance
@@ -269,16 +289,10 @@ FocusScope {
                 || next.owner !== entryEditOwner || next.owner !== activeDirectoryModel
                 || next.generation !== entryEditGeneration || next.location !== next.owner.location
                 || next.mode !== mode || next.tree !== treeActive || !newFolderEditing || !renamingEntry) return
-        // A renamed expanded directory moves its visible descendants. Preserve
-        // the frozen identity; only the backend's committed URI mapping is trusted.
-        if (next.tree) {
-            const sources = JSON.parse(next.snapshot)
-            for (const source of sources) {
-                if (source.uri === sourceUri || source.uri.startsWith(sourceUri + "/"))
-                    source.uri = targetUri + source.uri.slice(sourceUri.length)
-            }
-            next.snapshot = JSON.stringify(sources)
-        }
+        // Only the authoritative committed mapping can change frozen receipt URIs.
+        // The identity remains the one admitted before the rename.
+        next.sourceSnapshot = remappedRenameReceipt(next.sourceSnapshot, sourceUri, targetUri)
+        if (next.tree) next.snapshot = remappedRenameReceipt(next.snapshot, sourceUri, targetUri)
         next.phase = "awaitingProjection"
         renameContinuation.restart()
     }
@@ -306,7 +320,7 @@ FocusScope {
         if (!next || !next.finished || next.phase !== "awaitingProjection") return
         if (!newFolderEditing || entryEditOwner !== next.owner || activeDirectoryModel !== next.owner
                 || next.location !== next.owner.location || next.mode !== mode || next.tree !== treeActive
-                || externalModalOpen || contextMenuVisible || !root.activeFocus || !visible || !enabled) {
+                || next.generation !== entryEditGeneration) {
             renameAdvance = null
             newFolderEditing = false
             renamingEntry = false
@@ -315,6 +329,39 @@ FocusScope {
         }
         const owner = next.owner
         if (owner.busy || owner.refreshing || owner.sorting || owner.creatingDirectory) return
+        let focusOwner = root.Window.window ? root.Window.window.activeFocusItem : null
+        while (focusOwner && focusOwner !== creationEditor) focusOwner = focusOwner.parent
+        const editorOwnsFocus = focusOwner === creationEditor
+        if (!next.snapshot.length || !editorOwnsFocus || externalModalOpen || contextMenuVisible || !visible || !enabled) {
+            // A click in another field cancels next-rename, but not the committed
+            // entry's cursor. Do not select, move focus, or infer a new identity.
+            if (visible && enabled && !externalModalOpen && !contextMenuVisible
+                    && selectionSourcesJson() === next.sourceSnapshot) {
+                if (next.tree && readyTreeItem) {
+                    const committed = readyTreeItem.rows.findIndex(item => item.sourceSnapshot === next.sourceSnapshot)
+                    if (committed < 0 && readyTreeItem.rows.some(item => item.loading)) return
+                    if (committed >= 0) {
+                        readyTreeItem.currentUri = readyTreeItem.rows[committed].uri
+                        readyTreeItem.currentIndex = committed
+                        readyTreeItem.positionViewAtIndex(committed, ListView.Contain)
+                    }
+                } else if (!next.tree) {
+                    const committed = owner.rowForSourceSnapshot(next.sourceSnapshot)
+                    if (committed === -1) return
+                    if (committed >= 0) {
+                        currentIndex = committed
+                        if ((columnsActive || galleryActive) && loader.item) loader.item.completeEntryEdit(owner, committed)
+                        else if (loader.item) loader.item.positionViewAtIndex(committed, ListView.Contain)
+                    }
+                }
+            }
+            renameAdvance = null
+            newFolderEditing = false
+            renamingEntry = false
+            entryEditOwner = null
+            if (editorOwnsFocus && !externalModalOpen && !contextMenuVisible) focusContent()
+            return
+        }
         let row = -2
         if (next.tree) {
             if (!readyTreeItem) return
@@ -357,6 +404,7 @@ FocusScope {
         if (owner !== activeDirectoryModel || tree !== treeActive || externalModalOpen) return
         entryEditOwner = owner
         renameTargetUri = selected[0].uri
+        entryEditSourceSnapshot = sources
         renamingEntry = true
         newFolderEditing = true
         creationEditor.text = owner.renameName
@@ -409,7 +457,7 @@ FocusScope {
         directoryModel: root.entryEditOwner || root.activeDirectoryModel
         renameMode: root.renamingEntry
         onCancelRequested: root.cancelNewFolder()
-        onRenameSubmissionRequested: direction => root.armRenameAdvance(direction)
+        renameSubmissionAdmission: direction => root.armRenameAdvance(direction)
     }
     /// Remembered column widths for this folder (REQ-VIEW-031): [name, size, modified,
     /// type]. A zero means "use the default". The header writes it and the rows read it.

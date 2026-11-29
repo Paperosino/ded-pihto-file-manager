@@ -65,7 +65,7 @@ Rectangle {
         || width >= Theme.spaceL * 10 + actionRow.implicitWidth + Theme.small
     TextMetrics { id: nameMeasure; font: nameField.font; text: nameField.text }
     signal cancelRequested()
-    signal renameSubmissionRequested(int direction)
+    property var renameSubmissionAdmission: null
     property string targetUri: ""
     property var submittedSelection: null
     function discardSubmittedSelection() {
@@ -118,7 +118,7 @@ Rectangle {
     function submit(direction = 0) {
         if (directoryModel.creatingDirectory || nameField.inputMethodComposing) return
         if (renameMode) {
-            renameSubmissionRequested(direction)
+            if (renameSubmissionAdmission && !renameSubmissionAdmission(direction)) return
             errorFocus.stop()
             submittedSelection = { owner: directoryModel, target: targetUri, text: nameField.text,
                 cursor: nameField.cursorPosition, start: nameField.selectionStart, end: nameField.selectionEnd }
