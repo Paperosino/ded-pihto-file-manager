@@ -2,6 +2,7 @@
 #include <QImage>
 #include <QFont>
 #include <QFontMetricsF>
+#include <QtQuickTemplates2/private/qquickabstractbutton_p.h>
 #include <QSaveFile>
 #include <QScopedValueRollback>
 #include <cstdlib>
