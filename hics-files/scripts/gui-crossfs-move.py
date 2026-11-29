@@ -19,18 +19,41 @@ parser.add_argument('--restore', action='store_true', help='Use the real two-ste
 parser.add_argument('--output', type=Path, required=True, help='Fresh evidence directory')
 args = parser.parse_args()
 if args.restore and args.kind == 'file': parser.error('file retirement/restore is not implemented; this gate must not substitute it')
+def verified_disk_directory(path):
+    path = Path(path).resolve(strict=True)
+    if not path.is_dir():
+        parser.error(f'not a directory: {path}')
+    mounted = subprocess.run(
+        ['findmnt', '--noheadings', '--output', 'FSTYPE', '--target', str(path)],
+        check=True, capture_output=True, text=True,
+    ).stdout.split()
+    if not mounted or any(kind in ('tmpfs', 'ramfs') for kind in mounted):
+        parser.error(f'disk storage required; tmpfs/ramfs forbidden: {path}')
+    return path
+
+
+configured_second = os.environ.get('HICS_FM_TEST_SECOND_FS')
+if not configured_second:
+    print(json.dumps({'status': 'not-run', 'reason': 'HICS_FM_TEST_SECOND_FS is unset; distinct disk filesystem required'}))
+    raise SystemExit(77)
+second = verified_disk_directory(configured_second)
+scratch = verified_disk_directory(os.environ.get('TMPDIR', '/var/tmp/dpfm/tmp'))
+if scratch.stat().st_dev == second.stat().st_dev:
+    parser.error('HICS_FM_TEST_SECOND_FS must have a distinct st_dev; no synthetic EXDEV substitution')
 output = args.output.resolve()
 if output.exists(): parser.error('output must be fresh')
+existing_parent = output.parent
+while not existing_parent.exists():
+    existing_parent = existing_parent.parent
+verified_disk_directory(existing_parent)
 output.mkdir(parents=True, mode=0o700)
-private = Path(tempfile.mkdtemp(prefix='hics-crossfs-gui-'))
+private = Path(tempfile.mkdtemp(prefix='hics-crossfs-gui-', dir=scratch))
 destination_root = None
 process = None
 passed = False
 record = {'status': 'running', 'kind': args.kind, 'restoreRequested': args.restore, 'scope': 'Actual offscreen pointer picker; distinct real filesystems; partial retained move, not full OPS-041'}
 try:
-    if not Path('/dev/shm').is_dir() or private.stat().st_dev == Path('/dev/shm').stat().st_dev:
-        raise RuntimeError('distinct writable /dev/shm is required; no synthetic EXDEV substitution')
-    destination_root = Path(tempfile.mkdtemp(prefix='hics-crossfs-target-', dir='/dev/shm'))
+    destination_root = Path(tempfile.mkdtemp(prefix='hics-crossfs-target-', dir=second))
     # Invalid UTF-8 + literal percent/hash exercise the exact URI passed by the picker.
     destination = Path(os.fsdecode(os.fsencode(destination_root) + b'/target-\xff%#'))
     destination.mkdir(mode=0o700)
@@ -52,7 +75,7 @@ try:
     with binary.open('rb') as stream: record['appSha256'] = hashlib.file_digest(stream, 'sha256').hexdigest()
     record.update(sourceUri=source.as_uri(), targetDirectoryUri=destination.as_uri(), sourceDevice=before.st_dev, targetDevice=destination.stat().st_dev)
     (output / 'result.json').write_text(json.dumps(record, indent=2))
-    env = dict(PATH='/usr/bin:/bin', HOME=str(home), LANG='ru_RU.UTF-8', LC_ALL='ru_RU.UTF-8', LANGUAGE='ru_RU',
+    env = dict(PATH='/usr/bin:/bin', TMPDIR=str(scratch), HOME=str(home), LANG='ru_RU.UTF-8', LC_ALL='ru_RU.UTF-8', LANGUAGE='ru_RU',
         XDG_CONFIG_HOME=str(private/'config'), XDG_CACHE_HOME=str(private/'cache'), XDG_DATA_HOME=str(private/'data'), XDG_STATE_HOME=str(private/'state'),
         QT_QPA_PLATFORM='offscreen', QT_QPA_PLATFORMTHEME='', QT_QUICK_BACKEND='software',
         DBUS_SESSION_BUS_ADDRESS='unix:path='+str(private/'absent-session-bus'), DBUS_SYSTEM_BUS_ADDRESS='unix:path='+str(private/'absent-system-bus'),
