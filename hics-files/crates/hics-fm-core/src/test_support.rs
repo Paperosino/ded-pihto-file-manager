@@ -5,7 +5,7 @@
 //! can silently contain tests that proved nothing.
 //!
 //! The counters here are process-wide and printed at exit, so a plain `cargo test` shows
-//! `7 skipped` on a host without `/dev/shm`, without anyone remembering to look. A test that
+//! `7 skipped` when an optional disk fixture is unavailable. A test that
 //! skips without saying why is not possible through this API: the reason is an argument.
 
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -24,6 +24,45 @@ pub fn skipped(test: &str, reason: &str) {
     SKIPPED.fetch_add(1, Ordering::SeqCst);
     // Printed on stderr so it interleaves correctly with the test harness output.
     eprintln!("SKIPPED {test}: {reason}");
+}
+
+/// Resolve an explicitly configured, distinct disk filesystem without creating files.
+/// Missing optional coverage is recorded; invalid explicit configuration is an error.
+pub fn verified_second_filesystem(
+    first: &std::path::Path,
+    test_name: &str,
+) -> Result<Option<std::path::PathBuf>, Box<dyn std::error::Error>> {
+    use std::os::unix::fs::MetadataExt;
+    let Some(configured) = std::env::var_os("HICS_FM_TEST_SECOND_FS") else {
+        skipped(
+            test_name,
+            "HICS_FM_TEST_SECOND_FS is unset; distinct disk filesystem coverage unavailable",
+        );
+        return Ok(None);
+    };
+    let path = std::fs::canonicalize(configured)?;
+    if !path.is_dir() {
+        return Err("HICS_FM_TEST_SECOND_FS must name an existing directory".into());
+    }
+    let output = std::process::Command::new("findmnt")
+        .args(["--noheadings", "--output", "FSTYPE", "--target"])
+        .arg(&path)
+        .output()?;
+    if !output.status.success() {
+        return Err("findmnt could not verify HICS_FM_TEST_SECOND_FS".into());
+    }
+    let filesystem = std::str::from_utf8(&output.stdout)?.trim();
+    if filesystem.is_empty()
+        || filesystem.split_whitespace().any(|kind| matches!(kind, "tmpfs" | "ramfs"))
+    {
+        return Err(
+            "HICS_FM_TEST_SECOND_FS must be verified disk storage, never tmpfs/ramfs".into()
+        );
+    }
+    if std::fs::metadata(first)?.dev() == std::fs::metadata(&path)?.dev() {
+        return Err("HICS_FM_TEST_SECOND_FS must have a distinct st_dev".into());
+    }
+    Ok(Some(path))
 }
 
 /// Record that a test ran to completion.

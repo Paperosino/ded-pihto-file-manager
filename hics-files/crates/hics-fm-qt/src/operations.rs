@@ -270,11 +270,7 @@ mod move_tests {
     use super::*;
     use hics_fm_core::DirGeneration;
     use hics_fm_vfs::{Follow, StatSync, VfsBackend as _};
-    use std::{
-        fs,
-        os::unix::{ffi::OsStrExt, fs::MetadataExt},
-        path::Path,
-    };
+    use std::{fs, os::unix::ffi::OsStrExt, path::Path};
     type TestResult = Result<(), Box<dyn std::error::Error>>;
     fn uri(path: &Path) -> Result<Uri, hics_fm_core::UriError> {
         Uri::from_absolute_bytes(path.as_os_str().as_bytes())
@@ -334,19 +330,14 @@ mod move_tests {
     #[tokio::test]
     async fn crossfs_copy_is_journaled_and_keeps_the_source() -> TestResult {
         let root = tempfile::tempdir()?;
-        let shm = Path::new("/dev/shm");
-        if !shm.is_dir() || fs::metadata(root.path())?.dev() == fs::metadata(shm)?.dev() {
-            hics_fm_core::test_support::skipped(
-                "crossfs GUI operation adapter",
-                "distinct /dev/shm unavailable",
-            );
+        let Some(second) = hics_fm_core::test_support::verified_second_filesystem(
+            root.path(),
+            "crossfs GUI operation adapter",
+        )?
+        else {
             return Ok(());
-        }
-        // /dev/shm is tmpfs, and a tempfile there can fail under memory pressure with
-        // EAGAIN rather than ENOSPC. Naming the step separates that from a product error,
-        // which is what this test is about.
-        let dest = tempfile::tempdir_in(shm)
-            .map_err(|error| format!("tempdir_in(/dev/shm): {error:?}"))?;
+        };
+        let dest = tempfile::tempdir_in(second)?;
         let source = root.path().join("source");
         let target = dest.path().join("target");
         fs::write(&source, b"durable copy leaves source intact")

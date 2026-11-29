@@ -11,21 +11,18 @@ use std::{
 
 type TestResult = Result<(), Box<dyn Error>>;
 
-/// A second filesystem mounted on `/dev/shm`; `None` when it is unavailable or when it
-/// happens to share the device of the temporary directory, so the test skips cleanly
-/// instead of pretending to exercise a cross-device move.
+/// An explicitly configured, verified distinct disk filesystem.
 struct SecondFilesystem {
     root: tempfile::TempDir,
 }
 
 impl SecondFilesystem {
     fn open(first: &Path, prefix: &str) -> Result<Option<Self>, Box<dyn Error>> {
-        let Ok(root) = tempfile::Builder::new().prefix(prefix).tempdir_in("/dev/shm") else {
+        let Some(path) = hics_fm_core::test_support::verified_second_filesystem(first, prefix)?
+        else {
             return Ok(None);
         };
-        if fs::metadata(first)?.dev() == fs::metadata(root.path())?.dev() {
-            return Ok(None);
-        }
+        let root = tempfile::Builder::new().prefix(prefix).tempdir_in(path)?;
         Ok(Some(Self { root }))
     }
 
@@ -114,8 +111,7 @@ async fn move_preserves_mode_and_mtime() -> TestResult {
     Ok(())
 }
 
-/// Cross-filesystem move needs a second real filesystem: `/tmp` and `/dev/shm` are
-/// separate tmpfs mounts on Linux. Skipped when they share a device.
+/// Cross-filesystem move needs an explicitly configured distinct disk filesystem.
 #[tokio::test]
 async fn move_across_filesystems_copies_verifies_and_retains_source() -> TestResult {
     let dir = tempfile::tempdir()?;
@@ -231,15 +227,10 @@ async fn target_created_after_the_precheck_is_never_overwritten() -> TestResult 
 /// executor lives one layer up), and the source must be untouched by that refusal.
 #[tokio::test]
 async fn move_of_non_empty_directory_across_filesystems_is_refused_without_changes() -> TestResult {
-    use std::os::unix::fs::MetadataExt;
-    let Some(second) = tempfile::Builder::new().prefix("dpfm-xdev3.").tempdir_in("/dev/shm").ok()
-    else {
+    let dir = tempfile::tempdir()?;
+    let Some(second) = SecondFilesystem::open(dir.path(), "dpfm-xdev3.")? else {
         return Ok(());
     };
-    let dir = tempfile::tempdir()?;
-    if fs::metadata(dir.path())?.dev() == fs::metadata(second.path())?.dev() {
-        return Ok(());
-    }
     let source = dir.path().join("tree");
     fs::create_dir_all(source.join("nested/deeper"))?;
     fs::write(source.join("a.txt"), b"a")?;
@@ -267,15 +258,14 @@ async fn move_of_non_empty_directory_across_filesystems_is_refused_without_chang
 
 /// A single file that cannot fit is refused before a byte is copied (REQ-OPS-027).
 ///
-/// Needs a destination filesystem with a known small capacity; the test creates one by
-/// checking the free space and skipping when there is room to spare.
+/// Uses a sparse source larger than reported destination capacity; never fills the disk.
 #[tokio::test]
 async fn move_to_a_full_filesystem_is_refused_before_copying() -> TestResult {
     use hics_fm_vfs::VfsBackend;
-    let Ok(second) = tempfile::Builder::new().prefix("dpfm-full.").tempdir_in("/dev/shm") else {
+    let dir = tempfile::tempdir()?;
+    let Some(second) = SecondFilesystem::open(dir.path(), "dpfm-full.")? else {
         return Ok(());
     };
-    let dir = tempfile::tempdir()?;
     let backend = LocalBackend;
     let space = backend
         .filesystem_space(&uri(second.path())?, context())
