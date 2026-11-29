@@ -585,6 +585,34 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
     }
     if (stage == 61) {
         if (!ready()) return;
+        if (!field || !field->isEnabled() || !field->hasActiveFocus() || field != savedField
+            || owner != savedOwner || objectValue(view->property("entryEditOwner")) != savedOwner
+            || editor->property("targetUri").toString() != source || field->property("text").toString() != typed) {
+            fail("error editor is not focused/enabled with original field, draft and frozen target"); return;
+        }
+        key(Qt::Key_End);
+        for (int index = 0; index < 3; ++index) key(Qt::Key_Left,Qt::ShiftModifier);
+        if (field->property("selectedText").toString() != "txt"
+            || field->property("selectionStart").toInt() != typed.size()-3
+            || field->property("selectionEnd").toInt() != typed.size()) {
+            fail("real error-editor End/ShiftLeft did not select txt suffix"); return;
+        }
+        for (const auto character : QStringLiteral("log")) key(0,Qt::NoModifier,QString(character));
+        stage = 62; return;
+    }
+    if (stage == 62) {
+        if (!ready()) return;
+        const auto edited = typed.left(typed.size()-3)+QStringLiteral("log");
+        if (!field || field != savedField || owner != savedOwner
+            || objectValue(view->property("entryEditOwner")) != savedOwner
+            || !view->property("newFolderEditing").toBool() || editor->property("targetUri").toString() != source
+            || owner->property("creatingDirectory").toBool() || field->property("text").toString() != edited
+            || field->property("cursorPosition").toInt() != edited.size()
+            || field->property("selectionStart").toInt() != edited.size()
+            || field->property("selectionEnd").toInt() != edited.size()) {
+            fail("real error-editor replacement did not edit draft while retaining frozen target"); return;
+        }
+        std::fprintf(stderr,"PASS: conflict editor real End/ShiftLeft/text edits draft before Escape without retry submission\n");
         key(Qt::Key_Escape); stage = 6; return;
     }
     if (stage == 6) {
