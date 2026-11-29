@@ -11,7 +11,8 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--binary', type=Path, required=True)
 parser.add_argument('--output', type=Path, required=True)
 parser.add_argument('--language', choices=('en', 'ru'), default='en')
-parser.add_argument('--scenario', choices=('menu', 'views', 'both'), default='both')
+parser.add_argument('--scenario', choices=('menu', 'views', 'view-menu', 'both'), default='both')
+parser.add_argument('--renderer', choices=('software', 'opengl'), default='software')
 parser.add_argument('--narrow', action='store_true')
 parser.add_argument('--reduced', action='store_true')
 parser.add_argument('--capture-frames', action='store_true',
@@ -34,19 +35,25 @@ locale = 'ru_RU.UTF-8' if a.language == 'ru' else 'en_US.UTF-8'
 environment.update(HOME=str(home), XDG_CONFIG_HOME=str(output/'config'),
     XDG_STATE_HOME=str(output/'state'), XDG_DATA_HOME=str(output/'data'),
     XDG_CACHE_HOME=str(output/'cache'), TMPDIR='/var/tmp/dpfm/tmp',
-    QT_QPA_PLATFORM='offscreen', QT_QUICK_BACKEND='software',
+    QT_QPA_PLATFORM='offscreen', QT_QUICK_BACKEND=a.renderer,
     QT_FORCE_STDERR_LOGGING='1', DBUS_SESSION_BUS_ADDRESS='unix:path='+str(output/'absent-bus'),
     LANG=locale, LC_ALL=locale, LANGUAGE=a.language, HICS_FM_EXPECTED_ROWS='3',
     HICS_FM_REDUCED_MOTION=str(int(a.reduced)))
+if a.renderer == 'opengl':
+    # Qt 6 uses its default RHI adaptation for OpenGL; "opengl" is not an
+    # installed QT_QUICK_BACKEND adaptation plugin. Select the RHI explicitly.
+    environment.update(QT_QUICK_BACKEND='rhi', EGL_PLATFORM='surfaceless', QSG_RHI_BACKEND='opengl',
+        HICS_FM_SMOKE_GPU='1', QSG_INFO='1')
 if a.narrow:
     environment['HICS_FM_SMOKE_NARROW'] = '1'
 result = dict(status='running', appSha256=hashlib.sha256(binary.read_bytes()).hexdigest(),
-    language=a.language, narrow=a.narrow, reduced=a.reduced, phases=[])
+    language=a.language, narrow=a.narrow, reduced=a.reduced, requestedRenderer=a.renderer, phases=[])
 result['controlledFrameCapture'] = a.capture_frames
 try:
     for phase, flag, marker in (
         ('views', 'HICS_FM_SMOKE_VIEW_MOTION', 'PASS: M06 actual frozen/live layers'),
-        ('menu', 'HICS_FM_SMOKE_MENU_INTERRUPT', 'PASS: observed popup open-close-open phases')):
+        ('menu', 'HICS_FM_SMOKE_MENU_INTERRUPT', 'PASS: observed popup open-close-open phases'),
+        ('view-menu', 'HICS_FM_SMOKE_VIEW_MENU', 'PASS: five native HICS view choices')):
         if a.scenario not in ('both', phase):
             continue
         frame = output/(phase+'.png')
@@ -60,14 +67,25 @@ try:
         text = (output/(phase+'.log')).read_text()
         assert completed.returncode == 0, (phase, completed.returncode, text[-5000:])
         assert marker in text, text
+        if a.renderer == 'opengl':
+            assert 'Creating QRhi with backend OpenGL' in text and 'Created OpenGL context' in text, text
         assert not any(error in text for error in (
             'hics-fm-qml:', 'ReferenceError:', 'TypeError:', 'failed to load component')), text
         assert frame.read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
         if a.capture_frames and phase == 'views' and not a.reduced:
             for suffix in ('.old.png', '.outgoing.png', '.incoming.png', '.blend.png'):
                 assert Path(str(frame)+suffix).read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
-        result['phases'].append(dict(phase=phase, returncode=0,
-            frameSha256=hashlib.sha256(frame.read_bytes()).hexdigest()))
+        phase_result = dict(phase=phase, returncode=0,
+            frameSha256=hashlib.sha256(frame.read_bytes()).hexdigest())
+        if phase == 'view-menu':
+            assert 'PASS: controlled queued mode handoff preserves newer popup focus and Escape' in text, text
+            phase_result['states'] = {}
+            for state in ('icons', 'list', 'columns', 'gallery', 'tree', 'hover', 'focus', 'pressed'):
+                state_frame = Path(str(frame) + '.menu-' + state + '.png')
+                pixels = state_frame.read_bytes()
+                assert pixels.startswith(b'\x89PNG\r\n\x1a\n')
+                phase_result['states'][state] = hashlib.sha256(pixels).hexdigest()
+        result['phases'].append(phase_result)
     result['status'] = 'passed'
     print('PASS: view motion controls and runtime contracts; '+a.language)
 except BaseException as error:

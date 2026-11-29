@@ -60,6 +60,13 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
     private = Path(directory)
     home = private / "home"
     home.mkdir()
+    selection_context_probe = os.environ.get("HICS_FM_SMOKE_SELECTION_CONTEXT") == "1"
+    selection_mixed_probe = os.environ.get("HICS_FM_SMOKE_SELECTION_MIXED") == "1"
+    selection_hidden_band_probe = os.environ.get("HICS_FM_SMOKE_SELECTION_HIDDEN_BAND") == "1"
+    shared_selection_probe = selection_context_probe or selection_mixed_probe or selection_hidden_band_probe
+    if shared_selection_probe:
+        (private / "selection-context-fixture").write_text("private shared selection acceptance\n")
+        (home / ".private").write_bytes(b"hidden selection fixture")
     if os.environ.get("HICS_FM_SMOKE_PENDING_OPEN") == "1":
         (private / "pending-open-fixture").write_text("hics-pending-open-fixture\n")
     (home / "file2.txt").write_text("second file")
@@ -123,6 +130,11 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         raise SystemExit("raw destination uses an existing directory; mkdir editing has its own fixture")
     folder_name = os.fsdecode(b"folder-\xff\n") if raw_destination else "folder"
     (home / folder_name).mkdir()
+    if selection_mixed_probe:
+        for branch, payload in (('one', b'first nested source'), ('two', b'second nested source')):
+            parent = home / folder_name / branch
+            parent.mkdir()
+            (parent / 'target.txt').write_bytes(payload)
     if os.environ.get("HICS_FM_SMOKE_FILTER_RETAIN") == "1":
         (home.parent / "filter-retention-fixture").write_text("owned filter fixture")
     # The tree probe opens this folder and expects a real child from disk: an empty folder
@@ -271,6 +283,9 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         "HICS_FM_SMOKE_HEADER_GEOMETRY",
         "HICS_FM_SMOKE_SELECTION_HANDOFF",
         "HICS_FM_SMOKE_FILTER_RETAIN",
+        "HICS_FM_SMOKE_SELECTION_CONTEXT",
+        "HICS_FM_SMOKE_SELECTION_MIXED",
+        "HICS_FM_SMOKE_SELECTION_HIDDEN_BAND",
         "HICS_FM_SMOKE_RETAINED_HISTORY", "HICS_FM_SMOKE_FILE_TYPES", "HICS_FM_SMOKE_RECOVERY_NAV", "HICS_FM_SMOKE_HEADER", "HICS_FM_SMOKE_COLUMNW", "HICS_FM_SMOKE_GLOBALVIEW",
         "HICS_FM_SMOKE_CAPTION", "HICS_FM_SMOKE_VIEWSTATE", "HICS_FM_SMOKE_QUICKVIEW",
         "HICS_FM_SMOKE_SPLIT", "HICS_FM_SMOKE_TREE", "HICS_FM_SMOKE_ESCAPE",
@@ -518,6 +533,11 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
     if broken_views:
         broken_views_path.parent.mkdir(parents=True, exist_ok=True)
         broken_views_path.write_bytes(broken_views_body)
+    def selection_inventory():
+        return {str(path.relative_to(home)): (path.stat().st_ino,
+                    path.read_bytes() if path.is_file() else None)
+                for path in home.rglob('*')}
+    original_selection_inventory = selection_inventory() if shared_selection_probe else None
     if args.weston_prefix:
         prefix = args.weston_prefix.resolve(strict=True)
         weston = (prefix / "bin/weston").resolve(strict=True)
@@ -590,6 +610,23 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         assert broken_views_path.read_bytes() == broken_views_body
         assert "preference persistence disabled; original file preserved:" in result.stderr
         print("PASS: corrupt preference file preserved; GUI starts with memory defaults and diagnostic")
+    if shared_selection_probe:
+        expected_marker = ('PASS: shared selection hidden A then Ctrl-add B' if selection_context_probe
+            else 'PASS: mixed-parent Tree receipts survive collapse' if selection_mixed_probe
+            else 'PASS: connected hidden A band B Escape')
+        assert expected_marker in result.stderr, result.stderr
+        assert selection_inventory() == original_selection_inventory, 'selection/dialog scenario mutated fixture files'
+        journal = private / 'state/hics-fm/undo.jsonl'
+        assert not journal.exists() or not journal.read_bytes(), 'selection/dialog scenario started a namespace job'
+        print('PASS: shared selection disk inventory, file bytes/inodes and empty mutation journal')
+    if selection_context_probe:
+        for suffix in ('.retained.png', '.filter-menu.png'):
+            assert Path(str(args.output) + suffix).read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
+    if environment.get('HICS_FM_SMOKE_VIEW_MENU') == '1':
+        assert 'PASS: five native HICS view choices' in result.stderr, result.stderr
+        assert 'PASS: controlled queued mode handoff preserves newer popup focus and Escape' in result.stderr, result.stderr
+        for state in ('icons', 'list', 'columns', 'gallery', 'tree', 'hover', 'focus', 'pressed'):
+            assert Path(str(args.output) + '.menu-' + state + '.png').read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
     if environment.get("HICS_FM_SMOKE_COLUMNS_CLOSE") == "1" or environment.get("HICS_FM_SMOKE_COLUMNS_CLOSE_LOADING") == "1":
         assert columns_stress, "controlled close requires the depth fixture"
         journal = private / "state/hics-fm/undo.jsonl"

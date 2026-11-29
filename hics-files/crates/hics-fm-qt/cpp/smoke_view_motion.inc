@@ -2,6 +2,8 @@
 // probe owns its deadline and render readiness even while a view is being replaced.
 if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_MENU_INTERRUPT") == 1) {
     static int stage = 0, phase = 0;
+    static int closedPhase = -1;
+    static int reopenedPhase = -1;
     static bool dispatching = false, connected = false;
     static quint64 frames = 0, barrier = 0;
     static double closingFrom = 0, lastAlpha = 0;
@@ -121,6 +123,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_MENU_INTERRUPT") == 1) {
         lastAlpha = alpha;
         if (!menu->property("opened").toBool()) return;
         if (qAbs(alpha - 1) > 0.001 || qAbs(scale - 1) > 0.001) { fail("reopened menu failed final geometry"); return; }
+        if (reopenedPhase != phase) { reopenedPhase = phase; barrier = frames; window->update(); return; }
+        if (frames <= barrier) { window->update(); return; }
         const QString target = phase % 2 == 0 ? QStringLiteral("icons") : QStringLiteral("list");
         barrier = frames;
         stage = 4;
@@ -132,6 +136,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_MENU_INTERRUPT") == 1) {
     }
     if (stage == 4) {
         if (menu->property("visible").toBool()) return;
+        // Frames during exit are not a barrier for queued focus cleanup.
+        if (closedPhase != phase) { closedPhase = phase; barrier = frames; window->update(); return; }
         if (frames <= barrier) { window->update(); return; }
         if (!view->hasActiveFocus()) { fail("closed popup did not return focus to active view"); return; }
         if (++phase < 5) { stage = 0; return; }
@@ -161,6 +167,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_MENU_INTERRUPT") == 1) {
 if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_MOTION") == 1) {
     static int stage = 0, bursts = 0;
     static bool dispatching = false, connected = false, witnessed = false, capturedFrames = false;
+    static bool settledBarrier = false;
     static quint64 frames = 0, barrier = 0;
     static QPointer<QObject> frozen;
     static QImage originalPixels;
@@ -367,9 +374,17 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_MOTION") == 1) {
     if (stage == 3) {
         if (frames <= barrier) { window->update(); return; }
         if (outgoingIndex >= 0 || animation->property("running").toBool()) return;
+        if (!settledBarrier) { settledBarrier = true; barrier = frames; window->update(); return; }
+        if (frames <= barrier) { window->update(); return; }
         if ((!reduced && !witnessed) || outgoing || frozen || view->property("mode").toString() != "list"
             || view->property("currentIndex").toInt() != selectedIndex || !view->hasActiveFocus()
             || QJsonDocument::fromJson(sources().toUtf8()) != QJsonDocument::fromJson(selectedSources.toUtf8())) {
+            std::fprintf(stderr, "view-motion settled actual witnessed=%d outgoing=%d frozen=%d mode=%s cursor=%d expected=%d focus=%d sourcesMatch=%d slot0Active=%d slot1Active=%d\n",
+                static_cast<int>(witnessed), static_cast<int>(outgoing != nullptr), static_cast<int>(!frozen.isNull()),
+                qPrintable(view->property("mode").toString()), view->property("currentIndex").toInt(), selectedIndex,
+                static_cast<int>(view->hasActiveFocus()),
+                static_cast<int>(QJsonDocument::fromJson(sources().toUtf8()) == QJsonDocument::fromJson(selectedSources.toUtf8())),
+                static_cast<int>(slot0->property("active").toBool()), static_cast<int>(slot1->property("active").toBool()));
             fail("settled last target, cursor, selection, focus or frozen cleanup differs"); return;
         }
         const int active = view->property("activeViewTexture").toInt();

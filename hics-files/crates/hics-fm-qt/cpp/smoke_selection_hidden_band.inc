@@ -22,7 +22,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_HIDDEN_BAND") == 1) {
         stage = -1; QCoreApplication::exit(890);
     };
     if (stage == -1) return;
-    if (deadline.elapsed() > 30000) { fail("deadline waiting for connected hidden band"); return; }
+    if (deadline.elapsed() > 30000) { fail("deadline waiting for connected hidden band/capture"); return; }
+    if (stage == 30) return;
     if (!QDir::homePath().startsWith("/var/tmp/dpfm/")
         || !QFile::exists(QDir::homePath() + "/../selection-context-fixture")) {
         fail("not an owned selection-context fixture"); return;
@@ -241,12 +242,13 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_HIDDEN_BAND") == 1) {
     if (stage == 11) {
         if (filter->property("visibleBar").toBool() || !view->hasActiveFocus()) return;
         if (++gesture < 4) { stage = 0; return; }
-        stage = -1;
+        stage = 30;
         m_copyJobGrab = window->contentItem()->grabToImage();
         if (!m_copyJobGrab) { fail("final capture unavailable"); return; }
         connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this] {
             const bool saved = m_copyJobGrab->saveToFile(qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT"));
             m_copyJobGrab.clear();
+            stage = -1;
             if (!saved) { QCoreApplication::exit(891); return; }
             std::fprintf(stderr, "PASS: connected hidden A band B Escape and late release rollback; Ctrl/Shift preserve hidden A; visible-only B targets; filter restores exact frozen receipts; controlled structural cancellation rejects stale release\n");
             QCoreApplication::exit(0);

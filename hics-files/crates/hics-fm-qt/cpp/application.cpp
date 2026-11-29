@@ -655,6 +655,9 @@ void SmokeProbe::check() {
     // listing. Generic early returns below must not consume its only pending tick.
 #include "smoke_view_notice.inc"
 #include "smoke_view_motion.inc"
+#include "smoke_selection_context.inc"
+#include "smoke_selection_mixed.inc"
+#include "smoke_selection_hidden_band.inc"
     if (qEnvironmentVariableIsSet("HICS_FM_PANEL_DEBUG")) {
         static int gate_trace = 0;
         if (gate_trace++ < 60) std::fprintf(stderr, "gate: watching=%d watchErr=%s refreshing=%d busy=%d err=%s\n",
@@ -6408,6 +6411,9 @@ int run_gui_test(QQmlApplicationEngine& engine, const QString& output, int expec
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_NOTICE") == 1
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_MENU_INTERRUPT") == 1
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_MOTION") == 1
+        || qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_CONTEXT") == 1
+        || qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_MIXED") == 1
+        || qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_HIDDEN_BAND") == 1
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_RETAINED_HISTORY")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_RECOVERY_NAV")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_CROSSFS_MOVE");

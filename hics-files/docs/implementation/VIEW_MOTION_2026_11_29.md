@@ -58,7 +58,7 @@ root после этого загружается. Артефакты иссле
 
 ## Доказательства
 
-SDK Qt 6.12.0, QPA offscreen / Qt Quick software renderer. Финальный app SHA-256:
+Исторический checkpoint: SDK Qt 6.12.0, QPA offscreen / Qt Quick software renderer. App SHA-256:
 `86f467eaac9b54bc108c57aaa4cb309344ca4bc902819658b3ca6b1fe58d8797`.
 
 - `scripts/view-motion-smoke.py` создаёт private fixture на диске, очищает inherited
@@ -99,9 +99,37 @@ SDK Qt 6.12.0, QPA offscreen / Qt Quick software renderer. Финальный ap
   offline/locked, `-D warnings`, terminal 0; `cargo fmt --all -- --check` PASS.
   Старые C++ warnings (`scrollTo`, `finishes`) остаются; они не являются Rust Clippy.
 
+## Дополнительная проверка на OpenGL и новая focus regression
+
+Текущий app SHA-256:
+`6c008521652e1407dfcf73da3ff455b5ed74eb5eb24c615d18c85bc6f6a47b8c`.
+`/var/tmp/dpfm/shared-selection-gpu-accepted/result.json` — PASS en normal,
+controlled pixel captures M06, M03 interruption и открытые состояния меню видов.
+`/var/tmp/dpfm/shared-selection-gpu-ru-accepted/result.json` — PASS ru/narrow/
+reduced, те же три сценария. Это QPA offscreen с реальным OpenGL QRhi, не
+native Wayland/compositor acceptance. Harness требует Creating QRhi OpenGL и
+Created OpenGL context; одного успешного PNG недостаточно.
+
+Для OpenGL используется `QT_QUICK_BACKEND=rhi`, `QSG_RHI_BACKEND=opengl` и
+surfaceless EGL. Строка `QT_QUICK_BACKEND=opengl` не является именем установленной
+Qt Quick adaptation; её fallback не выдаётся за правильно настроенный renderer.
+Драйвер проверяет backend и каждого renderer-потребителя отдельно.
+
+Новая фаза `--scenario view-menu` сохраняет восемь открытых state PNG/hash
+(пять выбранных режимов, hover, focus, press). Hover native Menu может одновременно
+давать focus/highlight, поэтому эти изображения не обязаны попиксельно отличаться.
+Frame barrier ставится после opened/закрытия/settle, а не раньше перехода.
+Reduced motion не получает искусственную задержку в продукте: кадр ждёт лишь oracle.
+
+Controlled scheduling выявил настоящий late-focus дефект при reduced motion:
+старый mode callback забирал фокус у нового popup. Red/green evidence и границы
+находятся в `SHARED_SELECTION_2026_11_29.md`. Автоматический Loader/mode handoff
+теперь ограничен текущим владельцем фокуса. Возврат из меню остаётся у guarded
+onClosed; явная навигация по-прежнему вызывает focusContent.
+
 ## Границы
 
-GPU/native Wayland renderer для M06 отдельно не принят. Resize во время crossfade,
+Native Wayland renderer/input для M06 отдельно не принят. Resize во время crossfade,
 hide/minimize cleanup и live reduced toggle
 меню остаются отдельными проверками. Переключение reduced во время уже запущенного
 Transition не доказано одним duration binding. TopLeft origin у края и все остальные

@@ -187,7 +187,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_MIXED") == 1) {
         QQmlExpression create(m_engine.rootContext(), root,
             QStringLiteral("Qt.createQmlObject('import Hics.Files 1.0; FolderModel {}', this)"));
         const QVariant created = create.evaluate(); peer = object(created);
-        if (create.hasError() || !peer) { fail("controlled FolderModel creation failed"); return; }
+        if (create.hasError() || !peer) { qWarning() << create.error(); fail("controlled FolderModel creation failed"); return; }
         bool attached = false, loaded = false;
         auto* owner = qobject_cast<FolderModelShim*>(model);
         const QString location = QUrl::fromLocalFile(QDir::homePath() + "/folder/one").toString();

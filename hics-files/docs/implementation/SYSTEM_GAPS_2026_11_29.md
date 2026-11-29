@@ -4,7 +4,9 @@
 
 Обновление: schema/unknown-field writer исправлен и проверен через
 view-integrity-final2/result.json. Ниже сохранён исторический repro. UI уведомления,
-полная backup/migration/repair политика и общий Rust selection owner остаются открытыми.
+полная backup/migration/repair политика остаются открытыми. Общий pane-owned Rust
+selection owner подключён; текущие доказательства и незакрытые границы приведены
+в SHARED_SELECTION_2026_11_29.md. Ниже сохранён исходный диагноз до этого среза.
 
 ## Исправленный путь: недопустимая схема views.json разрешала перезапись
 

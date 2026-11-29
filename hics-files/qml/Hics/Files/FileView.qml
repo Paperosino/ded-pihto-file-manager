@@ -26,7 +26,7 @@ FocusScope {
         columnsHistoryIndex = visits.length - 1
     }
     onActiveLocationChanged: { cancelPendingOpen(false); recordColumnsLocation() }
-    onActiveDirectoryModelChanged: cancelPendingOpen(false)
+    onActiveDirectoryModelChanged: { cancelBand(); cancelPendingOpen(false) }
     function navigateHistory(delta) {
         cancelRepresentationCursor()
         cancelBand()
@@ -247,7 +247,6 @@ FocusScope {
             if (!directoryModel.copyFilterFrom(activeDirectoryModel) || !directoryModel.loadProjection(previousLocation)) return
         }
         mode = value
-        Qt.callLater(root.focusContent)
     }
     /// Kept for the existing call sites and probes.
     function setIcons(value) {
@@ -592,7 +591,7 @@ FocusScope {
         const order = []
         for (let row = 0; row < activeDirectoryModel.count; ++row) order.push(activeDirectoryModel.rowUri(row))
         if (!activeDirectoryModel.beginSelectionPreview(!!(modifiers & (Qt.ControlModifier | Qt.ShiftModifier)))) return false
-        band = { startX: startX, startY: startY,
+        band = { model: activeDirectoryModel, startX: startX, startY: startY,
             base: JSON.parse(activeDirectoryModel.selectedSourcesJson()), order: order,
             modifiers: modifiers, hits: [] }
         bandStart = Qt.point(startX, startY)
@@ -643,7 +642,10 @@ FocusScope {
         // Escape during the drag restores the selection as it stood at the start
         // (REQ-SEL-037). The rows were never modified, so this is an ordinary selection
         // write and leaves no journal record.
-        if (!commit) { activeDirectoryModel.finishSelectionPreview(false); return }
+        // Model handoff must finish the owner that admitted the preview, not the
+        // new active projection. Structural changes invalidate index-based hits.
+        if (!live.model) return
+        if (!commit || live.model !== activeDirectoryModel) { live.model.finishSelectionPreview(false); return }
         if (live.modifiers & Qt.ControlModifier)
             applyBandSelection(live, live.modifiers & Qt.ShiftModifier
                 ? live.base : JSON.parse(activeDirectoryModel.selectedSourcesJson()))
@@ -819,6 +821,13 @@ FocusScope {
     }
     Connections {
         target: root.activeDirectoryModel
+        // dataChanged includes our own selection preview; only structural
+        // about-to signals invalidate the row indices used by the gesture.
+        function onModelAboutToBeReset() { root.cancelBand() }
+        function onLayoutAboutToBeChanged() { root.cancelBand() }
+        function onRowsAboutToBeInserted() { root.cancelBand() }
+        function onRowsAboutToBeRemoved() { root.cancelBand() }
+        function onRowsAboutToBeMoved() { root.cancelBand() }
         function onLocationChanged() { root.cancelPendingOpen(false); backgroundContext.close(); contextMenu.close(); ++root.zoomGeneration; root.clearTypeAhead(); root.reloadColumnWidths(); if (!root.activeDirectoryModel.creatingDirectory) root.newFolderEditing = false }
         function onCreatingDirectoryChanged() {
             if (!root.activeDirectoryModel.creatingDirectory) Qt.callLater(() => root.activeDirectoryModel.flushRefresh())
@@ -846,7 +855,7 @@ FocusScope {
         }
         function onBusyChanged() { if (root.activeDirectoryModel.busy) root.cancelPendingOpen(false); else root.activeDirectoryModel.flushRefresh() }
         function onRefreshingChanged() { if (root.activeDirectoryModel.refreshing) root.cancelPendingOpen(false); else root.activeDirectoryModel.flushRefresh() }
-        function onRefreshAboutToApply() { root.captureRefreshAnchor() }
+        function onRefreshAboutToApply() { root.cancelBand(); root.captureRefreshAnchor() }
         function onRefreshApplied() {
             contextMenu.refreshRevision = (contextMenu.refreshRevision + 1) % 1048576
             if (contextMenu.opened && contextMenu.targetRow < 0) contextMenu.close()
@@ -912,7 +921,10 @@ FocusScope {
                 if (index >= 0) loader.item.positionViewAtIndex(index, ListView.Contain)
             }
             switching = false
-            focusContent()
+            // A newer popup, field or pane owns its focus. The menu's guarded
+            // onClosed handles explicit return after a pointer mode choice.
+            if (root.activeFocus && !root.externalModalOpen && !root.newFolderEditing && !root.renamingEntry)
+                focusContent()
             modeReady()
         })
     }
@@ -1077,8 +1089,9 @@ FocusScope {
         sourceComponent: root.galleryActive ? galleryViewComponent : (root.columnsActive ? columnsViewComponent : (root.treeActive ? tree : (root.iconsActive ? grid : list)))
         onLoaded: {
             Qt.callLater(root.restoreRepresentationCursor)
-            if (root.columnsActive || root.treeActive) item.forceActiveFocus()
-            else { item.currentIndex = root.currentIndex; if (root.galleryActive) item.forceActiveFocus() }
+            if (!root.columnsActive && !root.treeActive) item.currentIndex = root.currentIndex
+            if (root.activeFocus && !root.externalModalOpen && !root.newFolderEditing && !root.renamingEntry)
+                root.focusContent()
         }
     }
     } // viewSurface: stable source, independent of Loader item lifetime

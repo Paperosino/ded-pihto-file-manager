@@ -3602,3 +3602,29 @@ Escape/close focus. Кадр узкого отчёта просмотрен. М�
 Статус требований не повышен:56met/250partial/1572unassessed. Общий Rust owner,
 полный retained handoff между проекциями, config backup/migration/repair UI и
 полное визуальное соответствие всех экранов остаются открытой целью.
+
+## 2026-11-29 — общий pane-owned selection и защита от позднего переноса фокуса
+
+Историческое ограничение выше про отсутствие общего Rust owner больше не описывает
+текущий код. Подключён `SelectionContext<LocalIdentity>` для Tree/Columns/List/
+Icons/Gallery с retained URI+identity, общими anchor/lead и parent observation
+authority. Подробный контракт, подключённые проверки и ограничения:
+`docs/implementation/SHARED_SELECTION_2026_11_29.md`.
+
+Root подтвердил скрытое A + видимое B, mixed-parent Tree, collapse/возврат между
+видами, immutable visible-only dialog, независимость панелей и физический Clear all
+активной панели. Hidden-band сценарий проверяет Escape/late release, Ctrl/Shift и
+controlled structural cancellation. FilterBar перенесён в layout над списком;
+нативный mode selector использует HICS surfaces вместо чужого белого Qt style.
+
+Для меню видов уточнены внешние углы choice-группы по HICS, парный цвет выбранной
+кнопки, реальные hover/focus/pressed кадры с frame barriers. Controlled scheduling
+проба воспроизвела потерю popup focus при reduced motion; автоматический mode/Loader
+handoff теперь сохраняет нового владельца фокуса. Поведение стрелок native Menu
+не переписано. Это не объявление полного M3 Expressive/VIS соответствия.
+
+REQ-SEL-028/031 остаются partial с новым evidence, остальные статусы не повышены:
+56 met / 250 partial / 1572 unassessed. Открыты полная scroll history, реальный
+Miller LRU eviction, clipboard frozen identity, полная active-pane routing и
+остальные требования спецификации. Итоговые логи/hash текущей приёмки зафиксированы
+в отчёте среза: 741 тест, strict Clippy и два GPU runtime маршрута PASS.

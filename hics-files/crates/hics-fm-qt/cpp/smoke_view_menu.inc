@@ -6,6 +6,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_MENU") == 1) {
     static quint64 frames = 0, captureBarrier = 0;
     static QString captureSuffix;
     static int captureNext = 0;
+    static int inputStage = -1, inputChoice = -1;
+    static quint64 inputBarrier = 0;
     if (!connected) {
         connected = true;
         connect(window, &QQuickWindow::frameSwapped, this, [] { ++frames; }, Qt::QueuedConnection);
@@ -60,6 +62,13 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_MENU") == 1) {
         stage = -2;
         window->update();
     };
+    auto inputFrameReady = [&] {
+        if (inputStage != stage || inputChoice != choice) {
+            inputStage = stage; inputChoice = choice; inputBarrier = frames; window->update(); return false;
+        }
+        if (frames <= inputBarrier) { window->update(); return false; }
+        return true;
+    };
     if (stage == -2) {
         if (frames <= captureBarrier) { window->update(); return; }
         stage = -1;
@@ -100,7 +109,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_MENU") == 1) {
         stage = 1; return;
     }
     if (stage == 1) {
-        if (!menu->property("opened").toBool()) return;
+        if (!menu->property("opened").toBool() || !inputFrameReady()) return;
         if (choice == 5) { stage = 10; return; }
         if (!click(item)) { fail("mode item not clickable"); return; }
         stage = 2; return;
@@ -111,7 +120,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_MENU") == 1) {
         key(Qt::Key_Down); return;
     }
     if (stage == 2) {
-        if (menu->property("visible").toBool()) return;
+        if (menu->property("visible").toBool() || !inputFrameReady()) return;
         if (view->property("mode").toString() != modes[choice] || button->property("symbol").toString() != symbols[choice]) {
             fail("activation/toolbar glyph differs from chosen mode"); return;
         }
@@ -158,9 +167,13 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_MENU") == 1) {
     if (stage == 14) {
         auto* other = root->findChild<QQuickItem*>("viewMode-list");
         if (!other) { fail("missing keyboard target"); return; }
-        // Always deliver a keyboard event before accepting the focus frame: hover
-        // may already have focused the row through the native Menu implementation.
-        if (arrows == 0) { ++arrows; key(Qt::Key_Down); return; }
+        std::fprintf(stderr, "view-menu focus arrow=%d current=%d targetFocus=%d targetActive=%d menuFocus=%d active=%s\n",
+            arrows, menu->property("currentIndex").toInt(), static_cast<int>(other->hasFocus()),
+            static_cast<int>(other->hasActiveFocus()), menu->property("activeFocus").toBool(),
+            window->activeFocusItem() ? qPrintable(window->activeFocusItem()->objectName()) : "none");
+        // Hover already focused List. Move up, then down back to it: native Qt
+        // Menu navigation does not wrap at the last row.
+        if (arrows == 0) { ++arrows; key(Qt::Key_Up); return; }
         if (other->hasActiveFocus()) {
             if (other->property("checked").toBool()) { fail("focus changed selection"); return; }
             frame(".menu-focus.png", 4); return;
@@ -199,7 +212,39 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_MENU") == 1) {
     if (stage == 8) {
         key(Qt::Key_Escape);
         if (choice + 1 < static_cast<int>(modes.size())) { ++choice; stage = 0; return; }
+        stage = 20; return;
+    }
+    if (stage == 20) {
+        if (menu->property("visible").toBool() || view->property("switching").toBool()) return;
+        captureBarrier = frames; stage = 21; window->update(); return;
+    }
+    if (stage == 21) {
+        if (frames <= captureBarrier) { window->update(); return; }
+        // Controlled scheduling injection, separate from the pointer/key route:
+        // a mode handoff queues its cleanup before a new popup takes ownership.
+        if (!QMetaObject::invokeMethod(view, "focusContent") || !view->hasActiveFocus()) {
+            fail("controlled focus baseline unavailable"); return;
+        }
+        stage = 22; captureBarrier = frames;
+        if (!QMetaObject::invokeMethod(view, "setMode", Q_ARG(QVariant, QVariant(QStringLiteral("tree"))))
+            || !QMetaObject::invokeMethod(menu, "open")) { fail("controlled mode/popup scheduling unavailable"); return; }
+        window->update(); return;
+    }
+    if (stage == 22) {
+        if (view->property("switching").toBool() || !menu->property("opened").toBool()
+            || frames <= captureBarrier) { window->update(); return; }
+        if (view->hasActiveFocus() || !menu->property("activeFocus").toBool()) {
+            std::fprintf(stderr, "view-menu queued handoff viewFocus=%d menuFocus=%d active=%s\n",
+                static_cast<int>(view->hasActiveFocus()), menu->property("activeFocus").toBool(),
+                window->activeFocusItem() ? qPrintable(window->activeFocusItem()->objectName()) : "none");
+            fail("queued mode handoff stole newer popup focus"); return;
+        }
+        stage = 23; key(Qt::Key_Escape); return;
+    }
+    if (stage == 23) {
+        if (menu->property("visible").toBool()) return;
         std::fprintf(stderr, "PASS: five native HICS view choices, exclusive radio semantics, pointer/key activation, glyphs and press motion\n");
+        std::fprintf(stderr, "PASS: controlled queued mode handoff preserves newer popup focus and Escape\n");
         stage = 9;
         frame(QString(), 11); return;
     }

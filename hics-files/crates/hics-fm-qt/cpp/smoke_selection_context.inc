@@ -3,6 +3,7 @@
 if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_CONTEXT") == 1) {
     static int stage = 0, modeIndex = 0;
     static bool dispatching = false, framesConnected = false;
+    static bool retainedCapture = false, capturing = false, filterChoicesChecked = false;
     static QElapsedTimer deadline;
     static quint64 frame = 0, barrier = 0;
     static int barrierStage = -1, barrierMode = -1;
@@ -19,10 +20,20 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_CONTEXT") == 1) {
     QTimer::singleShot(32, this, &SmokeProbe::check);
     auto fail = [&](const char* why) {
         std::fprintf(stderr, "selection-context stage=%d mode=%d: %s\n", stage, modeIndex, why);
+        if (auto* actual = root->findChild<QQuickItem*>("folderView")) {
+            QVariant payload;
+            QMetaObject::invokeMethod(actual, "selectionSourcesJson", Q_RETURN_ARG(QVariant, payload));
+            std::fprintf(stderr, "selection-context failure visible=%d retained=%d cursor=%d mode=%s focus=%d\n",
+                actual->property("selectionCount").toInt(), actual->property("retainedSelectionCount").toInt(),
+                actual->property("currentIndex").toInt(), qPrintable(actual->property("mode").toString()), static_cast<int>(actual->hasActiveFocus()));
+            if (QDir::homePath().startsWith("/var/tmp/dpfm/"))
+                std::fprintf(stderr, "selection-context private sources=%s expectedA=%s\n", qPrintable(payload.toString()), qPrintable(sourceA));
+        }
         stage = -1; QCoreApplication::exit(898);
     };
     if (stage == -1) return;
     if (deadline.elapsed() > 30000) { fail("deadline waiting for connected selection"); return; }
+    if (capturing) return;
     auto object = [](QVariant value) -> QObject* {
         if (auto* result = value.value<QObject*>()) return result;
         return value.canConvert<QJSValue>() ? value.value<QJSValue>().toQObject() : nullptr;
@@ -43,7 +54,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_CONTEXT") == 1) {
         return true;
     };
     auto click = [&](QQuickItem* item, Qt::KeyboardModifiers modifiers = Qt::NoModifier) {
-        if (!item || !item->isVisible() || !item->isEnabled()) return false;
+        if (!item || !item->isVisible() || !item->isEnabled() || item->width() <= 0 || item->height() <= 0) return false;
         const QPointF point = item->mapToScene(QPointF(item->width()/2, item->height()/2));
         if (!QRectF(0, 0, window->width(), window->height()).contains(point)) return false;
         static ulong timestamp = 920000;
@@ -133,26 +144,92 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_CONTEXT") == 1) {
     }
     if (stage == 3) {
         if (model->property("count").toInt() != 1 || !readyFrame()) return;
+        auto* bar = qobject_cast<QQuickItem*>(filter);
+        const auto barRect = bar ? bar->mapRectToScene(bar->boundingRect()) : QRectF();
+        if (!bar || !bar->isVisible() || barRect.bottom() > view->mapToScene(QPointF()).y() + 0.5) {
+            fail("open filter overlaps the file view"); return;
+        }
         if (!counts(0, 1) || sources() != "[]") { fail("hidden A became command target or was forgotten"); return; }
         auto* b = currentRow("/file10.txt"); if (!b) return;
         stage = 4; if (!click(b, Qt::ControlModifier)) fail("cannot Ctrl-add B"); return;
     }
     if (stage == 4 || stage == 7) {
         if (!readyFrame()) return;
-        if (!counts(1, 2) || !selected(currentRow("/file10.txt"))) { fail("visible B and retained A union differs"); return; }
+        if (!counts(1, 2) || !selected(currentRow("/file10.txt"))) {
+            std::fprintf(stderr, "selection-context actual mode=%s visible=%d retained=%d rowSelected=%d sources=%s\n",
+                qPrintable(view->property("mode").toString()), view->property("selectionCount").toInt(),
+                view->property("retainedSelectionCount").toInt(), static_cast<int>(selected(currentRow("/file10.txt"))), qPrintable(sources()));
+            fail("visible B and retained A union differs"); return;
+        }
         const auto actual = QJsonDocument::fromJson(sources().toUtf8()).array();
         if (actual.size() != 1 || !actual[0].toObject().value("uri").toString().endsWith("/file10.txt")) { fail("operation view includes hidden A"); return; }
         if (sourceB.isEmpty()) sourceB = sources();
         else if (!same(sourceB, sources())) { fail("mode handoff changed frozen B receipt"); return; }
         auto* notice = root->findChild<QQuickItem*>("retainedSelectionNotice");
         if (!notice || !notice->isVisible() || notice->property("text").toString().isEmpty()) { fail("off-projection selection has no explanation"); return; }
+        if (!retainedCapture) {
+            retainedCapture = true; capturing = true;
+            m_copyJobGrab = window->contentItem()->grabToImage();
+            if (!m_copyJobGrab) { fail("retained notice capture unavailable"); return; }
+            connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this] {
+                const bool saved = m_copyJobGrab->saveToFile(qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT") + ".retained.png");
+                m_copyJobGrab.clear(); capturing = false;
+                if (!saved) { stage = -1; QCoreApplication::exit(899); }
+            });
+            return;
+        }
+        if (!filterChoicesChecked) {
+            stage = 30;
+            if (!click(filter->findChild<QQuickItem*>("filterMode"))) fail("filter mode control unreachable");
+            return;
+        }
         if (modeIndex < modes.size()) {
             stage = 5; if (!click(root->findChild<QQuickItem*>("viewButton"))) fail("view menu unavailable"); return;
         }
         stage = 20; key(Qt::Key_K, Qt::ControlModifier); key(Qt::Key_Escape); return;
     }
+    if (stage >= 30 && stage <= 34) {
+        auto* combo = filter->findChild<QQuickItem*>("filterMode");
+        auto* popup = combo ? object(combo->property("popup")) : nullptr;
+        if (!combo || !popup) { fail("missing native filter choice popup"); return; }
+        if (stage == 30) {
+            if (!popup->property("opened").toBool() || !readyFrame()) return;
+            capturing = true;
+            m_copyJobGrab = window->contentItem()->grabToImage();
+            if (!m_copyJobGrab) { fail("filter popup capture unavailable"); return; }
+            connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this] {
+                const bool saved = m_copyJobGrab->saveToFile(qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT") + ".filter-menu.png");
+                m_copyJobGrab.clear(); capturing = false;
+                if (!saved) { stage = -1; QCoreApplication::exit(899); return; }
+                stage = 31;
+            });
+            return;
+        }
+        if (stage == 31) { stage = 32; key(Qt::Key_Down); key(Qt::Key_Return); return; }
+        if (stage == 32) {
+            if (popup->property("visible").toBool() || !readyFrame()) return;
+            // Glob matches the complete name: "file10" is not "file10.txt".
+            // Both retained receipts must survive this intentionally empty view.
+            if (combo->property("currentIndex").toInt() != 1 || !counts(0, 2) || sources() != "[]") {
+                fail("native Glob choice did not preserve receipts outside its empty view"); return;
+            }
+            stage = 33;
+            if (!click(combo)) fail("filter mode cannot reopen");
+            return;
+        }
+        if (stage == 33) {
+            if (!popup->property("opened").toBool()) return;
+            stage = 34; key(Qt::Key_Home); key(Qt::Key_Return); return;
+        }
+        if (popup->property("visible").toBool() || !readyFrame()) return;
+        if (combo->property("currentIndex").toInt() != 0 || !counts(1, 2) || !same(sourceB, sources())) {
+            fail("native Plain choice did not restore filter mode"); return;
+        }
+        filterChoicesChecked = true; stage = 4; return;
+    }
     if (stage == 5) {
-        if (!menu->property("opened").toBool()) return;
+        // Reduced motion can emit opened before the popup's first layout frame.
+        if (!menu->property("opened").toBool() || !readyFrame()) return;
         stage = 6;
         if (!click(root->findChild<QQuickItem*>(qPrintable("viewMode-" + modes[modeIndex])))) fail("mode control unavailable"); return;
     }
@@ -208,6 +285,12 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_CONTEXT") == 1) {
     if (stage == 11) {
         if (model->property("count").toInt() != 3 || !readyFrame()) return;
         if (!counts(0, 0)) { fail("cleared context resurrected hidden A"); return; }
+        if (!needle->property("text").toString().isEmpty()) { fail("first Escape did not clear the filter"); return; }
+        stage = 110; key(Qt::Key_Escape); return;
+    }
+    if (stage == 110) {
+        if (filter->property("visibleBar").toBool() || !readyFrame()) return;
+        if (!view->hasActiveFocus()) { fail("second Escape did not restore view focus"); return; }
         auto* a = currentRow("/file2.txt"); if (!a) return;
         stage = 12; if (!click(a)) fail("cannot select primary A for isolation"); return;
     }

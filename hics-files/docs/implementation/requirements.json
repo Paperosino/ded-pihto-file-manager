@@ -14043,12 +14043,13 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "FileView stages location-bound selection before Loader replacement; ColumnsView imports into its actual active model through physical-identity admission and URI cursor. Tree/root-flat routes also hand off. Nested/mixed selection and common Rust ownership remain incomplete.",
-    "[2026-11-29 filter] FolderModel retains hidden-by-filter IDs, counts visible selected IDs, restores C++ SelectedRole and reapplies filter on refresh. Commands remain visible-only; common Rust owner and retained handoff across projections remain incomplete."
+    "[Historical pre-owner checkpoint] FileView staged location-bound selection and Columns imported visible receipts; nested/mixed and common ownership were incomplete. Superseded by the pane-owned SelectionContext slice described in docs/implementation/SHARED_SELECTION_2026_11_29.md; full requirement remains partial.",
+    "[2026-11-29 shared owner] Pane-owned Rust SelectionContext retains frozen URI+identity across attached projections, filters and collapsed tree branches; local EntryId selection is derived. Commands remain visible-only, dialog payload immutable; retained HUD and clear route to active pane. See SHARED_SELECTION_2026_11_29.md for connected evidence and remaining scope."
    ],
    "verification_evidence": [
     "2026-11-29 columns-import-before.log Tree->Columns actual selection lost; columns-import-after.log full chain PASS. columns-far-before.log and columns-import-ru-far.log verify102-child listing with imported cursor inside real viewport. Logs /var/tmp/dpfm/. Full sort/filter/nested/mixed/late-input matrix not passed.",
-    "filter-retention-final.log and filter-retention-live-ru.log actual A+B/filterB/RenameCancel/clear A+B/refresh after hidden fixture deletion PASS; live delegates checked, en normal and ru640/reduced. GUI does not directly inspect orphan retained IDs; helper/code covers reconciliation. Full nested/mixed/late-input matrix remains open."
+    "filter-retention-final.log and filter-retention-live-ru.log actual A+B/filterB/RenameCancel/clear A+B/refresh after hidden fixture deletion PASS; live delegates checked, en normal and ru640/reduced. GUI does not directly inspect orphan retained IDs; helper/code covers reconciliation. Full nested/mixed/late-input matrix remains open.",
+    "2026-11-29 root: selection-signed-off-en/ru.log and mixed-signed-off-ru.log PASS connected hidden/filter/all-mode receipts, mixed parents/collapse/current Tree delegates and cursor, immutable dialog and physical active-pane clear. Independent disk bytes/inodes and empty journal oracle. See SHARED_SELECTION_2026_11_29.md; actual Miller LRU, scroll history and complete matrix remain open."
    ]
   },
   {
@@ -14076,10 +14077,11 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "FileView stages location-bound selection before Loader replacement; ColumnsView imports into its actual active model through physical-identity admission and URI cursor. Tree/root-flat routes also hand off. Nested/mixed selection and common Rust ownership remain incomplete."
+    "[Historical pre-owner checkpoint] FileView staged location-bound selection and Columns imported visible receipts; nested/mixed and common ownership were incomplete. Superseded by the pane-owned SelectionContext slice described in docs/implementation/SHARED_SELECTION_2026_11_29.md; full requirement remains partial."
    ],
    "verification_evidence": [
-    "2026-11-29 columns-import-before.log Tree->Columns actual selection lost; columns-import-after.log full chain PASS. columns-far-before.log and columns-import-ru-far.log verify102-child listing with imported cursor inside real viewport. Logs /var/tmp/dpfm/. Full sort/filter/nested/mixed/late-input matrix not passed."
+    "2026-11-29 columns-import-before.log Tree->Columns actual selection lost; columns-import-after.log full chain PASS. columns-far-before.log and columns-import-ru-far.log verify102-child listing with imported cursor inside real viewport. Logs /var/tmp/dpfm/. Full sort/filter/nested/mixed/late-input matrix not passed.",
+    "2026-11-29 root: selection-signed-off-en/ru.log and mixed-signed-off-ru.log PASS connected hidden/filter/all-mode receipts, mixed parents/collapse/current Tree delegates and cursor, immutable dialog and physical active-pane clear. Independent disk bytes/inodes and empty journal oracle. See SHARED_SELECTION_2026_11_29.md; actual Miller LRU, scroll history and complete matrix remain open."
    ]
   },
   {

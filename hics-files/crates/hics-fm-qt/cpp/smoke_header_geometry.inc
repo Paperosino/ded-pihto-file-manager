@@ -90,8 +90,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_HEADER_GEOMETRY") == 1) {
         // Normal gestures are spaced apart; the deliberate double-click below uses
         // short intervals and the same timestamp for second press + double-click.
         event.setTimestamp(stamp += advance);
-        if (verbose) std::fprintf(stderr, "header-input stage=%d type=%d scene=(%.3f,%.3f) header=(%.3f,%.3f) buttons=%d timestamp=%lu\n",
-            stage, int(type), point.x(), point.y(), header->mapFromScene(point).x(), header->mapFromScene(point).y(), int(buttons), event.timestamp());
+        if (verbose) std::fprintf(stderr, "header-input stage=%d type=%d scene=(%.3f,%.3f) header=(%.3f,%.3f) buttons=%d timestamp=%llu\n",
+            stage, int(type), point.x(), point.y(), header->mapFromScene(point).x(), header->mapFromScene(point).y(), int(buttons), static_cast<unsigned long long>(event.timestamp()));
         trace("before-event");
         QCoreApplication::sendEvent(window, &event);
         trace("after-event");
