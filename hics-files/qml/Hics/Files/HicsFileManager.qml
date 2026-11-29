@@ -42,104 +42,165 @@ ApplicationWindow {
     // numbers.
     property string announcement: ""
     property bool announcementAssertive: false
+    /// The bridge element that speaks (declared below, resolved at call time).
+    property Item announceBridgeItem: null
     function announce(message, assertive) {
         if (!message || !message.length) return
         // Rebinding the same text would not change `announcement`, so clear it first.
         if (announcement === message) announcement = ""
         announcementAssertive = assertive === true
         announcement = message
+        extension.announce(message, assertive === true)
     }
-    /// Progress milestones already spoken for the current paste job (REQ-A11Y-025: start,
-    /// 25/50/75 and the end; REQ-A11Y-027: never per file).
-    property int announcedPasteStage: 0
-    property bool announcedPasteRunning: false
-    property int pasteAnnounceCount: 0
-    /// `a11y.verbose_progress` (spec 21 §3.8, REQ-A11Y-028): off by default, so the
+    /// The milestone already spoken for the current paste job: "" (nothing), "start",
+    /// "25", "50", "75" or "done" (REQ-A11Y-025).
+    property string announcedPasteStage: ""
+    /// `a11y.verbose_progress` (spec 21 §3.6, REQ-A11Y-028): off by default, so the
     /// intermediate percentages stay silent for someone who does not want them.
     property bool verboseProgress: false
-    readonly property var progressStages: ["running", "25", "50", "75", "done"]
-    /// The same total the list has when `publishProgress` last looked; a per-file update
-    /// with this total cannot advance a milestone.
-    property int progressTotal: -1
     property string lastProgressAnnouncement: ""
-    function announceProgress(stage, processed, total, error) {
-        if (!progressStages.includes(stage)) return
-        progressTotal = total
-        const count = total
-        let message = ""
-        let assertive = false
-        //% "The copy job started; %n is the number of entries."
-        if (stage === "running") message = total > 0 ? qsTr("Copying %n entries started", "", count) : qsTr("Copying started")
-        else if (stage === "done") {
-            const failures = Number((pasteReport && pasteReport.failed) || 0)
-            //% "The copy job finished; %n is the number of entries it processed."
-            message = failures > 0
-                ? qsTr("Copying finished with errors, %n entries processed", "", count)
-                : qsTr("Copying finished, %n entries", "", count)
-            assertive = failures > 0 || (error && error.length > 0)
-        } else {
-            // REQ-A11Y-028: intermediate percentages only when explicitly requested.
-            if (!verboseProgress) return
-            //% "The milestone reads as 25, 50 or 75 percent; %n is the number of entries processed."
-            message = qsTr("Copying %1, %n entries processed", "", count).arg(qsTr("%1%").arg(stage))
+    /// The percentage milestone a completed count has crossed: only the top one, so a
+    /// poll that skips from 10 % to 80 % speaks once, not twice.
+    function progressMilestone(processed, total) {
+        if (!(total > 0) || !(processed > 0)) return ""
+        const percent = Math.floor(processed * 100 / total)
+        return percent >= 75 ? "75" : percent >= 50 ? "50" : percent >= 25 ? "25" : ""
+    }
+    /// The message for one milestone, or "" when this milestone must stay silent.
+    /// Pure apart from `qsTr`, so the probe can drive it with its own numbers.
+    function progressMessage(stage, processed, total, failed, error) {
+        const count = Number(total) || 0
+        if (stage === "start") {
+            //% "The copy job started; %n is the number of entries."
+            return count > 0 ? qsTr("Copying %n entries started", "", count) : qsTr("Copying started")
         }
+        if (stage === "done") {
+            const failures = Number(failed) || 0
+            if (failures > 0 || (error && error.length))
+                //% "The copy job finished with errors; %n is the number of entries processed."
+                return qsTr("Copying finished with errors, %n entries processed", "", Number(processed) || 0)
+            //% "The copy job finished; %n is the number of entries it processed."
+            return qsTr("Copying finished, %n entries", "", Number(processed) || 0)
+        }
+        // REQ-A11Y-028: the percentages exist only when the user asked for them.
+        if (!verboseProgress) return ""
+        //% "An intermediate copy milestone; %1 is 25, 50 or 75; %n is the number processed."
+        return qsTr("Copying %1, %n entries processed", "", Number(processed) || 0).arg(qsTr("%1%").arg(stage))
+    }
+    function announceProgress(stage, processed, total, failed, error) {
+        if (stage === announcedPasteStage) return
+        if (stage !== "start" && stage !== "done" && announcedPasteStage !== "start") return
+        const message = progressMessage(stage, processed, total, failed, error)
+        announcedPasteStage = stage
         if (!message.length || message === lastProgressAnnouncement) return
         lastProgressAnnouncement = message
+        // A failure at the end must interrupt (REQ-A11Y-026), the rest waits its turn.
+        const assertive = stage === "done" && ((Number(failed) || 0) > 0 || (error && error.length) > 0)
         announce(message, assertive)
     }
-    /// Announce a transition of the paste job (REQ-A11Y-025). Called from the job's own
-    /// property changes, and again from the probe so the milestone logic is exercised even
-    /// when a tiny fixture finishes before an intermediate percentage can occur.
+    /// Advance the announcement to the state of the real paste job (REQ-A11Y-025). The
+    /// job reports its snapshot on every file; the milestone only moves at a boundary, so
+    /// a long copy cannot produce one message per file (REQ-A11Y-027).
     function publishProgress() {
-        const report = pasteReport || ({ processed: 0, total: 0 })
-        if (pasteJob.busy) {
-            if (!announcedPasteRunning) { announcedPasteRunning = true; announcedPasteStage = 1; announceProgress("running", report.processed || 0, report.total || 0, ""); return }
-            // Intermediate milestones; a per-file step cannot cross one because the total
-            // does not change and the stage only rises at the boundary.
-            const percent = report.total > 0 ? Math.floor((report.processed || 0) * 100 / report.total) : -1
-            const stage = percent >= 75 ? "75" : percent >= 50 ? "50" : percent >= 25 ? "25" : ""
-            if (stage.length) announceProgress(stage, report.processed || 0, report.total || 0, "")
+        const report = pasteReport || ({ processed: 0, total: 0, failed: 0, error: "" })
+        const busy = pasteJob.busy
+        if (busy) {
+            if (announcedPasteStage === "" || announcedPasteStage === "done")
+                announceProgress("start", report.processed || 0, report.total || 0, report.failed || 0, "")
+            else {
+                const stage = progressMilestone(report.processed || 0, report.total || 0)
+                if (stage.length) announceProgress(stage, report.processed || 0, report.total || 0, report.failed || 0, "")
+            }
             return
         }
-        if (announcedPasteRunning) {
-            announcedPasteRunning = false
-            announcedPasteStage = 4
-            announceProgress("done", report.processed || 0, report.total || 0, report.error || "")
-        }
+        if (announcedPasteStage !== "" && announcedPasteStage !== "done")
+            announceProgress("done", report.processed || 0, report.total || 0, report.failed || 0, report.error || "")
     }
     Connections {
         target: pasteJob
         function onSnapshotChanged() { window.publishProgress() }
         function onBusyChanged() { window.publishProgress() }
     }
-    /// Errors are Assertive (REQ-A11Y-026): an error must interrupt, not queue behind
-    /// progress. Each source is watched separately so a cleared error can be re-announced
-    /// the next time it appears.
-    function announceError(message) { if (message && message.length) announce(message, true) }
+    /// An error is Assertive and is spoken even when the same text was already spoken as
+    /// progress (REQ-A11Y-026): it interrupts instead of queueing behind it.
+    function announceError(message) {
+        if (!message || !message.length) return
+        announcement = ""
+        lastProgressAnnouncement = ""
+        announce(message, true)
+    }
     Connections { target: folder; function onErrorChanged() { window.announceError(folder.error) } }
+    Connections { target: folder; function onClipboardErrorChanged() { window.announceError(folder.clipboardError) } }
     Connections {
         target: activation
         function onPreparationErrorChanged() { window.announceError(activation.preparationError) }
         function onPortalErrorChanged() { window.announceError(activation.portalError) }
     }
-    // Every modal announces itself by name with Assertive politeness as it opens
-    // (REQ-A11Y-016 and spec 21 §3.2: a dialog is a Dialog with a name; a conflict is an
-    // Alert). The focus move itself is the dialog's own `onOpened`.
-    Connections { target: properties; function onOpened() { window.announce(properties.accessibleName, false) } }
-    Connections { target: riskDialog; function onOpened() { window.announce(riskDialog.accessibleName, true) } }
-    Connections { target: permanentDelete; function onOpened() { window.announce(permanentDelete.accessibleName, true) } }
-    Connections { target: recoveryDialog; function onOpened() { window.announce(recoveryDialog.accessibleName, false) } }
-    Connections { target: copyDialog; function onOpened() { window.announce(copyDialog.accessibleName, false) } }
-    Connections { target: copyReport; function onOpened() { window.announce(copyReport.accessibleName, false) } }
-    Connections { target: moveDialog; function onOpened() { window.announce(moveDialog.accessibleName, false) } }
-    Connections { target: trashPanel; function onOpened() { window.announce(trashPanel.accessibleName, false) } }
-    Connections { target: quickView; function onOpened() { window.announce(quickView.accessibleName, false) } }
+    /// Every modal is spoken by its own name as it opens (REQ-A11Y-016, spec 21 §3.2):
+    /// a dialog at Polite, a conflict at Assertive. The focus move belongs to the dialog.
+    function announceOpened(name, assertive) { if (name && name.length) announce(name, assertive === true) }
+    Connections { target: properties; function onOpened() { window.announceOpened(properties.accessibleName, false) } }
+    Connections { target: riskDialog; function onOpened() { window.announceOpened(riskDialog.accessibleName, true) } }
+    Connections { target: permanentDelete; function onOpened() { window.announceOpened(permanentDelete.accessibleName, false) } }
+    Connections { target: recoveryDialog; function onOpened() { window.announceOpened(recoveryDialog.accessibleName, false) } }
+    Connections { target: copyDialog; function onOpened() { window.announceOpened(copyDialog.accessibleName, false) } }
+    Connections { target: copyReport; function onOpened() { window.announceOpened(copyReport.accessibleName, false) } }
+    Connections { target: moveDialog; function onOpened() { window.announceOpened(moveDialog.accessibleName, false) } }
+    Connections { target: trashPanel; function onOpened() { window.announceOpened(trashPanel.accessibleName, false) } }
+    Connections { target: quickView; function onOpened() { window.announceOpened(quickView.accessibleName, false) } }
+    /// The one live region of the window. `announce()` hands it the text; the element is
+    /// also the native recorder the application installs as `window.extension`, which
+    /// publishes each message to assistive technology and keeps what it published.
     AnnounceBridge {
+        id: announceBridge
         objectName: "announceBridge"
-        property string lastAnnouncement: ""
-        message: window.announcement
-        assertive: window.announcementAssertive
-        onAnnounced: (text, assertive) => { window.pasteAnnounceCount += 1; lastAnnouncement = text }
+        visible: false
+        width: 0
+        height: 0
+    }
+    /// Drives the real milestone rules with numbers a tiny fixture cannot produce: a
+    /// 1200-entry job reporting every entry, then a job that fails at the end.
+    Item {
+        id: a11yProgress
+        objectName: "a11yProgress"
+        visible: false
+        property bool finished: false
+        signal stepChanged()
+        function a11yRun() {
+            finished = false
+            const total = 1200
+            window.announcedPasteStage = ""
+            // A job starts: exactly one start message.
+            window.announceProgress("start", 0, total, 0, "")
+            for (let processed = 1; processed <= total; ++processed) {
+                const stage = window.progressMilestone(processed, total)
+                if (stage.length) window.announceProgress(stage, processed, total, 0, "")
+            }
+            window.announceProgress("done", total, total, 0, "")
+            // A second job that fails: its completion is Assertive and says so (REQ-A11Y-026).
+            window.announcedPasteStage = ""
+            window.announceProgress("start", 0, 2, 0, "")
+            window.announceProgress("done", 1, 2, 1, qsTr("The destination is full."))
+            stepChanged()
+            finished = true
+        }
+    }
+    /// The window's error channel, as a dialog failure would use it: the text is
+    /// translated here and announced Assertive, and reported back for the probe.
+    Item {
+        id: a11yFailure
+        objectName: "a11yFailure"
+        visible: false
+        property bool finished: false
+        property string spoken: ""
+        signal stepChanged()
+        function a11yRun() {
+            finished = false
+            spoken = qsTr("The selected entry could not be deleted permanently.")
+            window.announceError(spoken)
+            stepChanged()
+            finished = true
+        }
     }
     property bool pendingCopyReport: false
     property string pendingReportDirectory: ""

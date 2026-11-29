@@ -41,48 +41,6 @@ Item {
         anchors.fill: parent
         color: Theme.surfaceContainer
     }
-            Item {
-                objectName: "sizeResizeHandle"
-                anchors.left: modifiedSlot.left
-                anchors.leftMargin: -header.columnGap / 2 - header.handleWidth / 2
-                // A 1 px slot that a layout will not drop (it drops zero-width items, and an
-                // unplaced item reports a scene x of 0, which would silently break dragging).
-                // It sits in the gap between Size and Modified, so the columns on either side of
-                // it keep their exact row positions. The Type column then ends 4 px inside the
-                // rows' (the display remainder), so its 1 px slot is followed by 3 px less gap.
-                // REQ-VIEW-031
-                // REQ-VIEW-031: the handle is absolutely placed, so it takes no room in either
-                // layout. The previous 1 px slot with `rightMargin: columnGap - 3` was hand
-                // arithmetic that only approximately cancelled itself, and it left the header's
-                // columns 22 px off the rows'.
-                width: header.handleWidth
-                Layout.preferredWidth: 0
-                Layout.maximumWidth: 0
-                Layout.leftMargin: 0
-                Layout.rightMargin: 0
-                z: 1
-                implicitHeight: header.implicitHeight
-                Rectangle {
-                    anchors.centerIn: parent
-                    width: 1
-                    height: parent.height - 8
-                    color: handle.containsMouse ? Theme.primary : Theme.outlineVariant
-                }
-                MouseArea {
-                    id: handle
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.SplitHCursor
-                    property real startX: 0
-                    property int startWidth: 0
-                    onPressed: mouse => { startX = mouse.x; startWidth = header.sizeWidth }
-                    onPositionChanged: mouse => {
-                        if (!pressed) return
-                        header.setColumnWidth(1, startWidth + (mouse.x - startX))
-                    }
-                    onDoubleClicked: header.autoFit(1)
-                }
-            }
     RowLayout {
         anchors.fill: parent
         anchors.leftMargin: Theme.medium
@@ -198,6 +156,49 @@ Item {
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSmall
             }
+        }
+
+    }
+    /// The Size/Modified resize handle: an absolute overlay of the header, placed over
+    /// the gap between the two columns. The row layout above owns the columns themselves,
+    /// so the handle must not be its child (`anchors` and `Layout` together are undefined
+    /// behaviour); it is a sibling that is never laid out.
+    Item {
+        id: sizeResizeHandle
+        objectName: "sizeResizeHandle"
+        // Placed from the header itself: the row layout is not this item's parent, and an
+        // anchor can only name a parent or sibling.
+        x: modifiedSlot.x + modifiedSlot.width - width / 2
+        y: 0
+        // It sits in the gap between Size and Modified, so the columns on either side of it
+        // keep their exact row positions. The Type column then ends 4 px inside the rows'
+        // (the display remainder), so its 1 px slot is followed by 3 px less gap.
+        // REQ-VIEW-031: the handle is absolutely placed, so it takes no room in either
+        // layout. The previous 1 px slot with `rightMargin: columnGap - 3` was hand
+        // arithmetic that only approximately cancelled itself, and it left the header's
+        // columns 22 px off the rows'.
+        width: header.handleWidth
+        height: header.height
+        z: 1
+        Rectangle {
+            anchors.centerIn: parent
+            width: 1
+            height: parent.height - 8
+            color: handle.containsMouse ? Theme.primary : Theme.outlineVariant
+        }
+        MouseArea {
+            id: handle
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.SplitHCursor
+            property real startX: 0
+            property int startWidth: 0
+            onPressed: mouse => { startX = mouse.x; startWidth = header.sizeWidth }
+            onPositionChanged: mouse => {
+                if (!pressed) return
+                header.setColumnWidth(1, startWidth + (mouse.x - startX))
+            }
+            onDoubleClicked: header.autoFit(1)
         }
     }
     /// The direction a click on `field` should produce: flip the current one, or start

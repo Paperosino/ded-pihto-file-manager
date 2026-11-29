@@ -789,7 +789,9 @@ FocusScope {
             Accessible.name: root.accessibilityName
             Accessible.description: root.accessibilityDescription
             Accessible.focusable: true
+            viewport: listViewport
         ListView {
+            id: listViewport
             anchors.fill: parent
             objectName: "listViewport"
             WheelHandler { target: null; acceptedModifiers: Qt.ControlModifier; onWheel: event => root.handleZoomWheel(event) }
@@ -817,7 +819,9 @@ FocusScope {
             Accessible.name: root.accessibilityName
             Accessible.description: root.accessibilityDescription
             Accessible.focusable: true
+            viewport: gridViewport
         GridView {
+            id: gridViewport
             anchors.fill: parent
             objectName: "gridViewport"
             WheelHandler { target: null; acceptedModifiers: Qt.ControlModifier; onWheel: event => root.handleZoomWheel(event) }

@@ -23,4 +23,25 @@ Item {
     /// REQ-A11Y-011: a grid of icons is never announced as a table).
     property string role: "list"
     Accessible.role: host.role === "table" ? Accessible.Table : Accessible.List
+    /// The view this host publishes. The file view keeps addressing `loader.item` for the
+    /// viewport API (`indexAt`, `contentY`, `positionViewAtIndex`) — blank-space clicks,
+    /// refresh anchors, type-ahead — so the host answers with its child instead of
+    /// becoming a different object those call sites would have to be rewritten against.
+    property Item viewport: null
+    function indexAt(x, y) { return viewport ? viewport.indexAt(x, y) : -1 }
+    function itemAtIndex(index) { return viewport ? viewport.itemAtIndex(index) : null }
+    function positionViewAtIndex(index, mode) { if (viewport) viewport.positionViewAtIndex(index, mode) }
+    function forceLayout() { if (viewport) viewport.forceLayout() }
+    property real contentY: viewport ? viewport.contentY : 0
+    onContentYChanged: if (viewport && viewport.contentY !== contentY) viewport.contentY = contentY
+    readonly property real contentX: viewport ? viewport.contentX : 0
+    readonly property real contentHeight: viewport ? viewport.contentHeight : 0
+    readonly property real originY: viewport ? viewport.originY : 0
+    /// The delegate of the cursor row, exactly as the view's other call sites read it.
+    readonly property Item currentItem: viewport ? viewport.currentItem : null
+    /// The cursor row of the view. Assigning it moves the cursor of the viewport, the way
+    /// the file view and the loader already do it; reading gives `-1` while no view is
+    /// loaded.
+    property int currentIndex: viewport ? viewport.currentIndex : -1
+    onCurrentIndexChanged: if (viewport && viewport.currentIndex !== currentIndex) viewport.currentIndex = currentIndex
 }

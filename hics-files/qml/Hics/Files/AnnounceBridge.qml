@@ -5,11 +5,10 @@ import QtQuick
 /// (spec 21 §3.6, REQ-A11Y-025/026/028).
 ///
 /// The message text is produced by the caller through `qsTr()`, so it is translated in
-/// QML and never assembled in Rust. This element only owns the "say this once" part: the
-/// signal reaches native code through `announced()`, where Qt turns it into a
-/// `QAccessibleAnnouncementEvent` with the requested politeness. Declaring the signal on a
-/// QML element (instead of calling back into QML from Rust) keeps the direction of the
-/// call one way: Rust → QML text, QML → Rust announcement.
+/// QML and never assembled in Rust or C++. This element owns one direction only: it turns
+/// a new `message` into the `announced` signal with the politeness the caller asked for.
+/// The accessibility bridge listens to that signal and publishes the text, so calling
+/// into QML from native code is never needed.
 Item {
     id: bridge
     visible: false
@@ -17,10 +16,18 @@ Item {
     height: 0
     /// The text to speak; empty means nothing is announced.
     property string message: ""
-    /// `true` for `Assertive` politeness (errors, conflicts), `false` for `Polite`
+    /// `true` for Assertive politeness (errors, conflicts), `false` for Polite
     /// (progress, completion).
     property bool assertive: false
     signal announced(string text, bool assertive)
+    /// Publishing. The window assigns `message` and `assertive` imperatively (a binding on
+    /// an incrementally updated element would be re-evaluated over the assignment), so the
+    /// text is spoken from here, exactly once per new message.
+    function speak(text, assertiveness) {
+        message = text
+        assertive = assertiveness
+        if (text.length > 0) bridge.announced(text, assertiveness)
+    }
     onMessageChanged: {
         if (message.length > 0) bridge.announced(message, assertive)
     }
