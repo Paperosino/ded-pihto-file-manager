@@ -68,7 +68,6 @@ ListView {
         requestContext(index, position.x, position.y)
     }
     function refresh() {
-        const retained = currentUri
         restoring = true
         try { rows = JSON.parse(directoryModel.treeRowsJson()) } catch (error) { rows = [] }
         let requested = false
@@ -79,6 +78,8 @@ ListView {
             }
         }
         if (requested) rows = JSON.parse(directoryModel.treeRowsJson())
+        // treeReset also reaches refresh directly, without a treeRowsChanged signal.
+        ++treeProjectionRevision
         const visible = new Set(rows.map(row => row.uri))
         if (!visible.has(currentUri)) currentUri = rows.length ? rows[0].uri : ""
         currentIndex = indexOfUri(currentUri)
@@ -86,7 +87,7 @@ ListView {
     }
     Connections {
         target: treeView.directoryModel
-        function onTreeRowsChanged() { treeView.refresh(); ++treeView.treeProjectionRevision }
+        function onTreeRowsChanged() { treeView.refresh() }
     }
     onCurrentIndexChanged: {
         if (!restoring && rows[currentIndex]) currentUri = rows[currentIndex].uri
