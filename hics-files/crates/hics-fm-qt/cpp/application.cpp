@@ -2044,18 +2044,28 @@ void SmokeProbe::check() {
                 std::fprintf(stderr, "viewmodes: the Type header re-sorted the folder\n");
                 QCoreApplication::exit(721); return;
             }
-            auto* handle = visual("sizeResizeHandle");
-            auto* sizeSlot = visual("headerSizeSlot");
-            auto* modifiedSlot = visual("headerModifiedSlot");
-            if (!handle || !sizeSlot || !modifiedSlot) { QCoreApplication::exit(722); return; }
-            // REQ-VIEW-031: the handle is a real sibling across the Size/Modified gap, not
-            // a zero-sized item parked at the header's origin.
-            const auto handleX = handle->mapToScene(QPointF(0, 0)).x();
-            const auto sizeEnd = sizeSlot->mapToScene(QPointF(sizeSlot->width(), 0)).x();
-            const auto modifiedStart = modifiedSlot->mapToScene(QPointF(0, 0)).x();
-            if (handle->width() < 6 || handle->height() < 8 || handleX < sizeEnd - 1 || handleX > modifiedStart) {
-                std::fprintf(stderr, "viewmodes: the resize handle is not in the Size/Modified gap (x=%f size=%fx%f gap=%f..%f)\n",
-                    handleX, handle->width(), handle->height(), sizeEnd, modifiedStart);
+            // Resolve all three objects inside this view's same header, then map their
+            // complete rectangles into that header's coordinate system.
+            auto* header = findVisual(view, QStringLiteral("listHeaderHost"));
+            auto* handle = findVisual(header, QStringLiteral("sizeResizeHandle"));
+            auto* sizeSlot = findVisual(header, QStringLiteral("headerSizeSlot"));
+            auto* modifiedSlot = findVisual(header, QStringLiteral("headerModifiedSlot"));
+            if (!header || !handle || !sizeSlot || !modifiedSlot) { QCoreApplication::exit(722); return; }
+            // REQ-VIEW-031: the complete handle lies in the Size/Modified gap and has
+            // usable dimensions. Item-local x values cannot be compared across parents.
+            const auto handleRect = handle->mapRectToItem(header, handle->boundingRect());
+            const auto sizeRect = sizeSlot->mapRectToItem(header, sizeSlot->boundingRect());
+            const auto modifiedRect = modifiedSlot->mapRectToItem(header, modifiedSlot->boundingRect());
+            if (handleRect.width() < 6 || handleRect.height() < 8
+                || handleRect.left() < sizeRect.right() - 1
+                || handleRect.left() > modifiedRect.left()
+                || handleRect.right() > modifiedRect.left() + 1) {
+                qWarning() << "viewmodes: the resize handle is not in the Size/Modified gap"
+                    << "handle/header" << handleRect << "size/header" << sizeRect
+                    << "modified/header" << modifiedRect << "handleLocalX" << handle->x()
+                    << "handleParent" << (handle->parentItem() ? handle->parentItem()->objectName() : QString())
+                    << "sameWindow" << (handle->window() == header->window()
+                        && sizeSlot->window() == header->window() && modifiedSlot->window() == header->window());
                 QCoreApplication::exit(723); return;
             }
             m_viewModesStage = 12;
