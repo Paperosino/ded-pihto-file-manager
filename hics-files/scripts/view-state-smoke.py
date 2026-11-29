@@ -34,15 +34,16 @@ for key in list(env):
 result = dict(status='running', appSha256=hashlib.sha256(binary.read_bytes()).hexdigest(), phases=[])
 config = output/'config/hics-fm/views.json'
 
-def run(phase, label):
+def run(phase, label, initial=90, target=137):
     log_path = output/(label+'.log')
     with log_path.open('w') as log:
         completed = subprocess.run([str(binary), '--smoke-test'], env=dict(env,
-            HICS_FM_SMOKE_VIEW_FLUSH=phase, HICS_FM_SMOKE_OUTPUT=str(output/(label+'.png'))),
+            HICS_FM_SMOKE_VIEW_FLUSH=phase, HICS_FM_SMOKE_OUTPUT=str(output/(label+'.png')),
+            HICS_FM_VIEW_INITIAL_WIDTH=str(initial), HICS_FM_VIEW_FINAL_WIDTH=str(target)),
             stdout=log, stderr=log, timeout=20)
     text = log_path.read_text()
     assert completed.returncode == 0, (label, completed.returncode, text[-3000:])
-    assert 'PASS: view-flush '+phase+' width=137' in text, text
+    assert 'PASS: view-flush '+phase+' width='+str(target) in text, text
     assert not any(error in text for error in ('hics-fm-qml:', 'ReferenceError:', 'TypeError:')), text
     result['phases'].append(dict(phase=label, returncode=0))
     return text
@@ -62,8 +63,37 @@ try:
     config.write_bytes(committed)  # fixture recovery only; never a product repair claim
     run('read', 'read-after-fixture-recovery')
     assert config.read_bytes() == committed
+    malformed = [
+        ('wrong-schema', {'global': [], 'views': []}),
+        ('mixed-record-types', dict(document, views=dict(document['views'], **{(home/'folder').as_uri(): []}))),
+        ('unsupported-version', dict(document, version=999)),
+        ('wrong-global-field', dict(document, **{'global': dict(document['global'], widths='not an array')})),
+    ]
+    for label, value in malformed:
+        source = (json.dumps(value, ensure_ascii=False, indent=2)+'\n').encode()
+        config.write_bytes(source)
+        log = run('write', label)
+        assert 'preference persistence disabled' in log, (label, log)
+        assert config.read_bytes() == source, label+' was overwritten after failed initialization'
+        assert sorted(p.name for p in config.parent.iterdir()) == ['views.json'], 'rejected source left extra files'
+    unknown_root = {'array': [1, None, {'x': True}], 'text': 'future value', 'counter': (1 << 100) + 1}
+    unknown_state = {'widths': [0, 190, 0, 0], 'zoom': 16, 'mode': 'future-nested-mode'}
+    document['future-root'] = unknown_root
+    document['global']['a-future-global'] = unknown_state
+    document['views'][home.as_uri()]['a-future-folder'] = unknown_state
+    config.write_text(json.dumps(document, ensure_ascii=False, indent=2)+'\n')
+    before = config.read_bytes()
+    run('read', 'nested-fields-do-not-shadow')
+    assert config.read_bytes() == before
+    run('write', 'preserve-unknown-on-edit', initial=137, target=184)
+    edited = json.loads(config.read_bytes())
+    assert edited['future-root'] == unknown_root
+    assert edited['global']['a-future-global'] == unknown_state
+    assert edited['views'][home.as_uri()]['a-future-folder'] == unknown_state
+    assert edited['views'][home.as_uri()]['widths'][1] == 184
+    run('read', 'read-edited-unknown-document', target=184)
     result['status'] = 'passed'
-    print('PASS: immediate-exit disk persistence, new-process UI restoration, corrupt-source preservation')
+    print('PASS: immediate-exit persistence, new-process UI, schema/version refusal, unknown-field preservation')
 except BaseException as error:
     result['status'] = 'failed'
     result['error'] = dict(type=type(error).__name__, message=str(error))

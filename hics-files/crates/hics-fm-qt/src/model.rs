@@ -542,7 +542,10 @@ impl qobject::FolderModel {
         {
             return false;
         }
-        let row = self.visible_selected_ids().first().and_then(|id| self.rust().row_by_id.get(id).copied());
+        let row = self
+            .visible_selected_ids()
+            .first()
+            .and_then(|id| self.rust().row_by_id.get(id).copied());
         let Some(entry) = row.and_then(|row| self.entry_at_row(row)).cloned() else {
             return false;
         };
@@ -1531,9 +1534,15 @@ impl qobject::FolderModel {
     /// A rebuilt projection has fresh cached rows, even when the identity set did not
     /// change. Restore their selected role before notifying count consumers.
     pub(crate) fn publish_visible_selection(mut self: Pin<&mut Self>) {
-        let changes: Vec<_> = self.rust().row_by_id.iter().map(|(id, row)| {
-            qobject::SelectionChange { row: *row, selected: self.rust().selection.contains(*id) }
-        }).collect();
+        let changes: Vec<_> = self
+            .rust()
+            .row_by_id
+            .iter()
+            .map(|(id, row)| qobject::SelectionChange {
+                row: *row,
+                selected: self.rust().selection.contains(*id),
+            })
+            .collect();
         self.as_mut().update_selection(&changes);
         self.publish_selected_count();
     }

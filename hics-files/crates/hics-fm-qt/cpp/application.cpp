@@ -694,6 +694,7 @@ void SmokeProbe::check() {
 #include "smoke_header_geometry.inc"
 #include "smoke_selection_handoff.inc"
 #include "smoke_view_flush.inc"
+#include "smoke_filter_retention.inc"
     // Separate process probe: load the explicitly saved snapshot through actual UI controls.
     if(qEnvironmentVariableIntValue("HICS_FM_SMOKE_RESTORE_REPORT")==1) {
         auto* recovery=root->findChild<QObject*>("recoveryDialog");
@@ -5426,12 +5427,25 @@ void SmokeProbe::check() {
         auto* dialog=root->findChild<QObject*>("copyDialog");
         auto* job=root->findChild<QObject*>("copyJob");
         auto* destination=root->findChild<QObject*>("copyDestinationModel");
+        static ulong inputTimestamp=60000;
         auto click=[&](QQuickItem* item) {
-            if (!item) return false;
+            if (!item || !item->isVisible() || !item->isEnabled() || item->width()<=0 || item->height()<=0) return false;
             const auto point=item->mapToScene(QPointF(item->width()/2,item->height()/2));
+            if (!window->contentItem()->contains(point)) return false;
+            for (auto* parent=item->parentItem();parent;parent=parent->parentItem())
+                if (parent->clip() && !parent->contains(parent->mapFromScene(point))) return false;
+            inputTimestamp+=static_cast<ulong>(QGuiApplication::styleHints()->mouseDoubleClickInterval())+1;
+            const auto targetName=item->objectName();
+            QMouseEvent move(QEvent::MouseMove,point,point,Qt::NoButton,Qt::NoButton,Qt::NoModifier);
+            move.setTimestamp(++inputTimestamp);QCoreApplication::sendEvent(window,&move);
             QMouseEvent press(QEvent::MouseButtonPress,point,point,Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);
+            press.setTimestamp(++inputTimestamp);QCoreApplication::sendEvent(window,&press);
+            // AbstractButton.down proves delivery to this button, rather than merely the window.
+            const bool down=item->property("down").isValid() && item->property("down").toBool();
             QMouseEvent release(QEvent::MouseButtonRelease,point,point,Qt::LeftButton,Qt::NoButton,Qt::NoModifier);
-            QCoreApplication::sendEvent(window,&press);QCoreApplication::sendEvent(window,&release);return true;
+            release.setTimestamp(++inputTimestamp);QCoreApplication::sendEvent(window,&release);
+            if (!down) qWarning()<<"copy job click did not press target"<<targetName;
+            return down;
         };
         if (!dialog || !job || !destination) { QCoreApplication::exit(250);return; }
         if (!m_copyJobStage) {
@@ -5442,8 +5456,12 @@ void SmokeProbe::check() {
             }
             connect(job,SIGNAL(busyChanged()),this,SLOT(check()),Qt::QueuedConnection);
             connect(destination,SIGNAL(busyChanged()),this,SLOT(check()),Qt::QueuedConnection);
+            connect(destination,SIGNAL(sortingChanged()),this,SLOT(check()),Qt::QueuedConnection);
+            connect(destination,SIGNAL(refreshingChanged()),this,SLOT(check()),Qt::QueuedConnection);
+            connect(dialog,SIGNAL(opened()),this,SLOT(check()),Qt::QueuedConnection);
             connect(destination,SIGNAL(creatingDirectoryChanged()),this,SLOT(check()),Qt::QueuedConnection);
-            QMetaObject::invokeMethod(model,"selectAll");m_copyJobStage=1;
+            if (!QMetaObject::invokeMethod(model,"selectAll")) { QCoreApplication::exit(251);return; }
+            m_copyJobStage=1;
             if (!click(root->findChild<QQuickItem*>("copyToButton")) || !dialog->property("visible").toBool()) { QCoreApplication::exit(251);return; }
             if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_COPY_TREE")==1) {
                 auto sources=QJsonDocument::fromJson(dialog->property("sourcesJson").toString().toUtf8()).array();
@@ -5454,12 +5472,14 @@ void SmokeProbe::check() {
             }
             QTimer::singleShot(0,this,&SmokeProbe::check);return;
         }
-        if (destination->property("busy").toBool() || destination->property("creatingDirectory").toBool() || job->property("busy").toBool()) return;
+        if (destination->property("busy").toBool() || destination->property("sorting").toBool()
+            || destination->property("refreshing").toBool() || destination->property("creatingDirectory").toBool()
+            || job->property("busy").toBool()) return;
         if (m_copyJobStage==8) {
             auto* name=root->findChild<QQuickItem*>("copyNewFolderName");
             auto* start=root->findChild<QQuickItem*>("copyStart");
             if (!name || !start || !dialog->property("creatingTarget").toBool() || destination->property("creationError").toString().isEmpty() || start->isEnabled()) { QCoreApplication::exit(267);return; }
-            QMetaObject::invokeMethod(name,"selectAll");
+            if (!name->hasActiveFocus() || !QMetaObject::invokeMethod(name,"selectAll")) { QCoreApplication::exit(267);return; }
             QInputMethodEvent valid;valid.setCommitString(QStringLiteral("Новая папка"));QCoreApplication::sendEvent(window,&valid);
             m_copyJobStage=9;
             QKeyEvent enter(QEvent::KeyPress,Qt::Key_Return,Qt::NoModifier);QCoreApplication::sendEvent(window,&enter);return;
@@ -5481,20 +5501,35 @@ void SmokeProbe::check() {
             return;
         }
         if (m_copyJobStage==1) {
+            if (!dialog->property("opened").toBool()) return;
+            auto* list=root->findChild<QQuickItem*>("copyFolderList");
+            if (!list || !list->isVisible()) { QCoreApplication::exit(252);return; }
+            const auto rawExpected=qEnvironmentVariable("HICS_FM_TEST_DESTINATION_URI");
+            const auto expected=rawExpected.isEmpty() ? QUrl::fromLocalFile(QDir::homePath()+"/folder").toString(QUrl::FullyEncoded) : rawExpected;
+            int targetRow=-1;
+            for (int row=0;row<destination->property("count").toInt();++row) {
+                QString uri;
+                if (!QMetaObject::invokeMethod(destination,"rowUri",Q_RETURN_ARG(QString,uri),Q_ARG(int,row))) { QCoreApplication::exit(252);return; }
+                if (uri==expected) { targetRow=row;break; }
+            }
+            if (targetRow<0) { qWarning()<<"copy picker target missing"<<expected;QCoreApplication::exit(252);return; }
             if (!m_copyJobTargetPrimed) {
                 if (m_copyJobGrab) return;
+                // Materialize the actual target row and observe a polished frame after Popup.opened.
+                QQmlExpression position(qmlContext(list),list,QStringLiteral("positionViewAtIndex(%1, ListView.Contain); forceLayout()").arg(targetRow));
+                position.evaluate();
+                if (position.hasError()) { qWarning()<<position.error();QCoreApplication::exit(252);return; }
                 m_copyJobGrab=window->contentItem()->grabToImage();
                 connect(m_copyJobGrab.data(),&QQuickItemGrabResult::ready,this,[this] { m_copyJobGrab->saveToFile(m_output+".target.png");m_copyJobTargetPrimed=true;m_copyJobGrab.clear();check(); });return;
             }
-            auto* list=root->findChild<QQuickItem*>("copyFolderList");
-            auto* first=list ? list->property("currentItem").value<QQuickItem*>() : nullptr;
-            if (!first) {
-                if (m_copyJobGrab) return;
-                m_copyJobGrab=window->contentItem()->grabToImage();
-                connect(m_copyJobGrab.data(),&QQuickItemGrabResult::ready,this,[this] { m_copyJobGrab.clear();check(); });return;
+            QQuickItem* target=nullptr;
+            if (!QMetaObject::invokeMethod(list,"itemAtIndex",Q_RETURN_ARG(QQuickItem*,target),Q_ARG(int,targetRow))
+                || !target || target->property("entryUri").toString()!=expected || !target->property("isDirectory").toBool()) {
+                QCoreApplication::exit(252);return;
             }
-            if (!dialog->property("visible").toBool() || !click(first)) { QCoreApplication::exit(252);return; }
-            m_copyJobStage=2;QTimer::singleShot(0,this,&SmokeProbe::check);return;
+            m_copyJobStage=2;
+            if (!click(target)) { QCoreApplication::exit(252);return; }
+            QTimer::singleShot(0,this,&SmokeProbe::check);return;
         }
         if (m_copyJobStage==2) {
             const auto location=destination->property("location").toString();
@@ -5526,7 +5561,7 @@ void SmokeProbe::check() {
         if (report["phase"].toInt()!=3 || report["copied"].toInt()!=copied || report["failed"].toInt()!=total-copied || report["processed"].toInt()!=total) {
             qWarning()<<"copy job stage"<<m_copyJobStage<<report;QCoreApplication::exit(255);return;
         }
-        if (m_copyJobStage==3) { m_copyJobStage=4;click(root->findChild<QQuickItem*>("copyStart"));return; }
+        if (m_copyJobStage==3) { m_copyJobStage=4;if (!click(root->findChild<QQuickItem*>("copyStart"))) QCoreApplication::exit(254);return; }
         if (m_copyJobStage==14) m_copyJobStage=4;
         if (m_copyJobStage==4) {
             if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_COPY_RENAME")==1 && !m_copyRenameChecked) {
@@ -5557,24 +5592,33 @@ void SmokeProbe::check() {
             if (model->property("busy").toBool()) { QCoreApplication::exit(256);return; }
             if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_NARROW")==1) {
                 auto* scroll=root->findChild<QQuickItem*>("copyScroll");
-                auto* content=scroll->property("contentItem").value<QObject*>();
-                if (content) connect(content,SIGNAL(movementEnded()),this,SLOT(check()),Qt::QueuedConnection);
+                auto* content=scroll ? scroll->property("contentItem").value<QObject*>() : nullptr;
+                if (!scroll || !content) { QCoreApplication::exit(257);return; }
+                connect(content,SIGNAL(movementEnded()),this,SLOT(check()),Qt::QueuedConnection);
                 // Wheel over outer content, not the nested results ListView.
                 const auto point=scroll->mapToScene(QPointF(scroll->width()-10,8));
+                QMouseEvent move(QEvent::MouseMove,point,point,Qt::NoButton,Qt::NoButton,Qt::NoModifier);
+                move.setTimestamp(++inputTimestamp);QCoreApplication::sendEvent(window,&move);
                 QWheelEvent wheel(point,point,QPoint(),QPoint(0,-480),Qt::NoButton,Qt::NoModifier,Qt::NoScrollPhase,false);
-                QCoreApplication::sendEvent(window,&wheel);
+                wheel.setTimestamp(++inputTimestamp);QCoreApplication::sendEvent(window,&wheel);
             }
             m_copyJobGrab=window->contentItem()->grabToImage();
-            connect(m_copyJobGrab.data(),&QQuickItemGrabResult::ready,this,&SmokeProbe::check);return;
+            connect(m_copyJobGrab.data(),&QQuickItemGrabResult::ready,this,[this] { m_copyJobGrab.clear();check(); });return;
         }
         if (m_copyJobStage==5) {
             auto* scroll=root->findChild<QQuickItem*>("copyScroll");
             auto* content=scroll ? scroll->property("contentItem").value<QObject*>() : nullptr;
-            if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_NARROW")==1 && (!content || content->property("contentY").toReal()<=0)) { QCoreApplication::exit(257);return; }
-            if (content && content->property("moving").toBool()) return;
+            if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_NARROW")==1 && !content) { QCoreApplication::exit(257);return; }
+            if (content && content->property("moving").toBool()) {
+                if (m_copyJobFinalFrameReady) { m_copyJobFinalFrameReady=false;m_copyJobGrab.clear(); }
+                return;
+            }
+            // A signal may wake the probe while either grab is still pending.
+            if (m_copyJobGrab && !m_copyJobFinalFrameReady) return;
+            if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_NARROW")==1 && content->property("contentY").toReal()<=0) { QCoreApplication::exit(257);return; }
             if (!m_copyJobFinalFrameReady) {
-                m_copyJobFinalFrameReady=true;m_copyJobGrab=window->contentItem()->grabToImage();
-                connect(m_copyJobGrab.data(),&QQuickItemGrabResult::ready,this,&SmokeProbe::check);return;
+                m_copyJobGrab=window->contentItem()->grabToImage();
+                connect(m_copyJobGrab.data(),&QQuickItemGrabResult::ready,this,[this] { m_copyJobFinalFrameReady=true;check(); });return;
             }
             if (!m_copyJobGrab || !m_copyJobGrab->saveToFile(m_output+".copy.png")) { QCoreApplication::exit(258);return; }
             m_copyJobStage=7;
@@ -6351,6 +6395,7 @@ int run_gui_test(QQmlApplicationEngine& engine, const QString& output, int expec
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_HEADER_GEOMETRY") == 1
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_HANDOFF") == 1
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_VIEW_FLUSH")
+        || qEnvironmentVariableIntValue("HICS_FM_SMOKE_FILTER_RETAIN") == 1
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_RETAINED_HISTORY")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_RECOVERY_NAV")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_CROSSFS_MOVE");

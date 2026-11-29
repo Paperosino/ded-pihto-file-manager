@@ -120,3 +120,46 @@ A corrupt source remains byte-identical after the same edit/exit. Evidence:
 column-width path at normal exit, not every stored field, a deadline on a blocked
 filesystem, SIGKILL recovery, power-loss durability, multi-process merging or parent
 fsync. The timeout cannot cancel a blocking filesystem syscall already in flight.
+
+## Document integrity follow-up (2026-11-29)
+
+The worker validates the whole document before enabling publication: object root,
+supported version1 (missing version remains legacy), object global/views/records,
+canonicalizable local folder keys and exact types/ranges of every present known
+field. Sparse legacy fields retain defaults. Core storage ranges remain intact;
+GUI zoom/drag limits are not imposed on persistence. Unknown override bits are
+explicitly incompatible, rather than silently masked and lost.
+
+Known fields are decoded from direct raw object members, not substring matches
+inside nested unknown objects. Unknown values remain opaque RawValue JSON: large
+integers, decimal spellings and private-looking object keys are not coerced. The writer re-reads and validates the current source,
+merges unknown root/global/per-folder JSON values with the live store snapshot,
+checks the encoded64MiB limit, then publishes atomically. Evicted records are not
+kept in a shadow map or resurrected. Canonical spelling wins known state over legacy
+aliases; disjoint unknown alias fields merge, conflicting unknown values reject the
+document rather than silently choose one. Unsupported or invalid source stays
+byte-identical; saves remain disabled after failed initialization. Missing version
+migrates to version1 on a successful write. This is not full backup/migration/repair
+UX; errors currently reach startup/exit diagnostics rather than a dedicated page.
+
+`scripts/view-state-smoke.py` now checks wrong schema, mixed record types,
+unsupported version, wrong known field type, nested-field shadowing and unknown
+value preservation after a real width edit137→184 plus independent new-process
+readback. `view-integrity-before.log` fails at wrong-schema acceptance on old code;
+`view-integrity-after1/result.json` passes on the schema-fixed build before the
+separate filter-retention integration. Final-source evidence belongs in status.
+No interprocess lock or external-editor compare-and-swap is claimed by this merge.
+
+
+Precision follow-up: the initial Value-based merge rounded an unknown2^100+1.
+`view-integrity-precision-before.log` reproduces loss after an ordinary edit. The
+final design uses serde_json/raw_value and a standard serde map visitor for schema
+objects. Duplicate direct keys fail closed; unknown nested objects remain opaque,
+including repeated names. Alias extras merge only if disjoint or raw-byte-identical;
+even whitespace differences are conservatively incompatible. No equivalence is
+decided by lossy numeric conversion. A disk test preserves huge integers, a long
+decimal,1e9999 and private-looking Number/RawValue object keys exactly across edit.
+Enabling raw_value also affects Value decoding elsewhere; the source snapshot codec
+uses raw typed fields to retain its strict accepted wire shape. The owner-private
+report renderer still uses its existing Value + format/size/ownership validation;
+review found no new privilege bypass, not universal JSON-format equivalence.

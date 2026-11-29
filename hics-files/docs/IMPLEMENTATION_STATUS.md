@@ -3477,3 +3477,108 @@ unknown fields/version и поиск вложенного поля по substrin
 прохода не доказывал schema/forward compatibility. Установок/shell changes/push нет.
 `columns-import-clippy.log` terminal0: workspace/all-targets/all-features,
 offline/locked, -D warnings. Старые C++ unused smoke-variable warnings остаются.
+
+## 2026-11-29 — views.json integrity и сохранение filter selection
+
+Два пишущих среза в отдельных worktree: view_store schema/writer и model/refresh
+selection retention; третий агент проверил acceptance/backwards-compatibility.
+Root прочитал diff, убрал lint-invalid expects через follow-up автора, интегрировал,
+форматировал model.rs, написал/проверил GUI-пробы; все Cargo/build/GUI шли последовательно.
+
+View document: строгие прямые serde_json поля заменили substring parser. Все записи,
+типы и version проверяются до разрешения записи. Missing-version legacy читается;
+успешный writer публикует version1. Неподдерживаемая версия/тип, ambiguous alias extras
+или oversized output не разрешают перезапись. Unknown JSON root/global/per-folder
+values сохраняются; данные LRU-удалённых записей не держатся в shadow map. Writer
+повторно читает source перед merge. Разрешённые core ranges сохранены; FIFO открывается
+nonblocking и отказывается как nonregular. Нет interprocess lock/CAS и полного repair UX.
+
+`view-integrity-before.log` FAIL wrong-schema на старом коде. Финальный independent
+multi-process driver `view-integrity-final2/result.json` terminal passed: реальный
+header input90→137/137→184, normal quit, внешнее чтение файла, UI нового процесса;
+syntax/schema/mixed-record/version999/wrong-field refusal с byte-identical source;
+nested known names не затеняют direct fields, unknown values переживают edit+restart.
+
+Filter selection: скрытые живые IDs сохраняются; visible count/command targets не
+расширяются. Rebuilt C++ SelectedRole восстанавливается; refresh повторно применяет
+filter и reconcile по всем entries. Rename/Move/trash/permanent delete используют
+видимое подмножество. Общий Rust owner между Tree/Columns/панелями и полный retained
+handoff остаются открытыми; эти частные fixes не закрывают SEL028.
+
+`filter-retention-before.log` FAIL роли оставшейся видимой строки на старом коде.
+`filter-retention-final.log` en и `filter-retention-live-ru.log` ru640/reduced PASS:
+actual pointer A+B, Ctrl+K/typeB, count1/snapshotB, Rename/cancelB, clear→A+B actual
+selected roles, owned hidden A deletion+F5, filter survives refresh, surviving snapshotB.
+GUI видит counts/snapshots/delegates; private orphan-ID pruning проверен helper/code,
+не прямым GUI introspection. Кадр ru просмотрен; новых визуальных композиций нет.
+
+Trials: root сначала ожидал totalCount2 после удаленияA, забыв shared .private;
+на самом деле refresh завершился, correct total4→3. Это исправление фикстуры, не
+продукта. Первый ru aggregate assertion не разделял отсутствующий/pooled delegate
+и его role. Новый oracle использует ListView.itemAtIndex + ожидание layout. Точный
+единственный источник того aggregate failure не доказан; нового дефекта payload
+cache не заявляем. Assertions identity/count/role не удалены. Подробности:
+FILTER_SELECTION_RETENTION.md, VIEW_STATE_LRU.md.
+
+Runtime final SHA256
+`e9b5a776deb10617b6176375782be9b7318ab036cc4bf4fbe4270d6dddf13d32`.
+`integrity-regression-{pending_open,clickopen,band,header_geometry,viewmodes,filter,
+viewstate,globalview,selection_handoff}.log` — девять отдельных GUI PASS.
+`integrity-retention-suite.log` terminal0:727 libtest ok, ignored0,9.6s testphase,
+9.4s prebuild. Observed SKIPPED4 включает helper self-test; точное число conditional
+skips не известно. `integrity-retention-clippy.log` terminal0 strict workspace,
+all-targets/all-features, offline/locked, -D warnings. Старые C++ unused probe warnings
+остаются. Fmt/diff-check, requirements1878, translation1034 +8fixtures, motion31QML,
+contrast14pairs, symbols и7suite-helper tests PASS. Реестр56met/250partial/1572unassessed,
+без новых met. Установок/shell changes/push нет. Полная спецификация/VIS не завершены.
+
+### Финальное уточнение integrity: непрозрачные JSON values и совместимость codec
+
+Дополнительный реальный edit/restart oracle обнаружил округление unknown2^100+1
+в первоначальном Value-based merge: `view-integrity-precision-before.log` FAIL.
+Финальный view document хранит unknown nodes как RawValue; известные прямые поля
+декодируются типизированно. Standard serde map visitor отвергает повторяющиеся
+прямые schema keys; opaque вложенные unknown-объекты сохраняются дословно. Alias
+extras объединяются только disjoint/byte-identical; даже форматно различающиеся
+unknown aliases консервативно несовместимы, а не сравниваются через float.
+
+Включён существующий serde_json/raw_value feature и прямая зависимость serde;
+новых пакетов/версий нет, lock diff — только serde dependency hics-fm-qt.
+Metadata --offline --locked PASS. Проверен эффект feature на Value deserializers:
+codec снимков источников переведён на raw typed fields, чтобы private-marker
+обёртки не расширили прежнюю строгую схему. Limits/URI/identity admission сохранены;
+добавлен negative regression record/identity/birth/whole-array wrapper и missing
+nullable fields. Owner-private report renderer остаётся на прежнем Value+validator;
+review не нашёл privilege bypass, не заявляет универсальную format equivalence.
+
+`integrity-opaque-suite.log` terminal0:730 libtest ok, ignored0,8.3s testphase/
+13.7s prebuild. Включает disk tests unknown huge integers/long decimal/1e9999/private
+object keys, duplicate schema source preservation, codec markers. Observed SKIPPED4
+содержит helper self-test, точное conditional aggregate неизвестно.
+`integrity-opaque-clippy.log` terminal0 strict workspace/all-targets/all-features,
+offline/locked,-D warnings (1m38s); старые C++ unused smoke warnings сохраняются.
+
+Runtime source-specific evidence: на SHA2e0042b7f6eb805b591211b67f833f94c0701f1806d63d3719b3ebf9d0f7d880
+`opaque-regression-{filter_retain,pending_open,band,header_geometry,viewmodes,filter,
+viewstate,globalview,selection_handoff}.log` PASS девяти сценариев; CopyJob trial
+остановился в старой фикстуре выбора destination, не в JSON/source decoder.
+
+Fresh агент исправил только COPY_JOB block, патчи90c672a/c5806a7 интегрированы
+без перезаписи остальных частей application.cpp. Вместо arbitrary currentItem:
+rowUri→itemAtIndex и pointer hover/press/down/release, Popup.opened/frame readiness,
+quiet destination model, общий monotonic input clock для mouse/wheel, observed
+moving=false и ready grab. Навигация остаётся пользовательским onClicked; никаких
+прямых openDirectory ради PASS. Исходный trial не доказывал product defect.
+
+Final binary SHA256
+`f19d46b1b5a450c3a10224d92030fd5e8f7b52018cb3ca231332b8e693f7454d`:
+`view-integrity-signed-off/result.json` passed (включая huge unknown counter,
+реальные width edits/disk/new process); `copy-delivery-signed-off.log` en и
+`copy-delivery-final-ru.log` ru640/reduced PASS actual file copy, no-clobber retry,
+source/conflict preservation, journal identities/terminals, report scrolling,
+Escape/close focus. Кадр узкого отчёта просмотрен. Между matrix730 и final runtime
+менялся только GUI probe delivery; production Rust/QML не менялись.
+
+Статус требований не повышен:56met/250partial/1572unassessed. Общий Rust owner,
+полный retained handoff между проекциями, config backup/migration/repair UI и
+полное визуальное соответствие всех экранов остаются открытой целью.

@@ -18,15 +18,22 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_VIEW_FLUSH")) {
         || model->property("sorting").toBool() || !header || !handle || !handle->isVisible()
         || handle->width() <= 0) return;
     const auto phase = qEnvironmentVariable("HICS_FM_SMOKE_VIEW_FLUSH");
+    const int initial = qEnvironmentVariableIsSet("HICS_FM_VIEW_INITIAL_WIDTH")
+        ? qEnvironmentVariableIntValue("HICS_FM_VIEW_INITIAL_WIDTH") : 90;
+    const int target = qEnvironmentVariableIsSet("HICS_FM_VIEW_FINAL_WIDTH")
+        ? qEnvironmentVariableIntValue("HICS_FM_VIEW_FINAL_WIDTH") : 137;
+    if (initial < 48 || initial > 512 || target < 48 || target > 512) {
+        fail("invalid fixture widths"); return;
+    }
     const int width = header->property("sizeWidth").toInt();
     if (phase == "read") {
-        if (width != 137) { fail("restarted UI did not restore saved width"); return; }
+        if (width != target) { fail("restarted UI did not restore saved width"); return; }
         done = true;
-        std::fprintf(stderr, "PASS: view-flush read width=137 in new process\n");
+        std::fprintf(stderr, "PASS: view-flush read width=%d in new process\n", target);
         QCoreApplication::quit(); return;
     }
     if (phase != "write") { fail("unknown phase"); return; }
-    if (width != 90) { fail("write fixture must start at default width90"); return; }
+    if (width != initial) { fail("write fixture initial width differs"); return; }
     const auto centre = handle->mapToScene(QPointF(handle->width()/2, handle->height()/2));
     QElapsedTimer elapsed;
     elapsed.start();
@@ -39,11 +46,11 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_VIEW_FLUSH")) {
     };
     send(QEvent::MouseMove, centre, Qt::NoButton, 700000);
     send(QEvent::MouseButtonPress, centre, Qt::LeftButton, 700001);
-    send(QEvent::MouseMove, centre + QPointF(47, 0), Qt::LeftButton, 700021);
-    send(QEvent::MouseButtonRelease, centre + QPointF(47, 0), Qt::NoButton, 700022);
-    if (header->property("sizeWidth").toInt() != 137) { fail("actual drag did not change width"); return; }
+    send(QEvent::MouseMove, centre + QPointF(target - initial, 0), Qt::LeftButton, 700021);
+    send(QEvent::MouseButtonRelease, centre + QPointF(target - initial, 0), Qt::NoButton, 700022);
+    if (header->property("sizeWidth").toInt() != target) { fail("actual drag did not change width"); return; }
     if (elapsed.elapsed() >= 1000) { fail("fixture failed to exit before debounce"); return; }
-    std::fprintf(stderr, "PASS: view-flush write width=137, quit requested %lldms after input\n", elapsed.elapsed());
+    std::fprintf(stderr, "PASS: view-flush write width=%d, quit requested %lldms after input\n", target, elapsed.elapsed());
     QCoreApplication::quit();
     return;
 }

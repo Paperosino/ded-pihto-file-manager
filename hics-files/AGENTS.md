@@ -359,3 +359,10 @@ git diff --check
   сначала прекращение producers/наблюдателей и drain операций, затем flush настроек
   в оставшийся общий бюджет. Timeout async waiter не прекращает blocking syscall;
   lock и владение worker должны сохраняться до его фактического завершения.
+- Проверки количества сверяют инвентарь всей фикстуры: hidden-файлы тоже входят
+  в totalCount, даже когда их нет в visible count. Не выводить общий размер из
+  количества видимых строк; фиксировать ожидаемые изменения по namespace.
+- В ListView/GridView с reuseItems поиск по URI среди childItems может найти pooled
+  delegate. Для assertions текущей строки использовать viewport.itemAtIndex(row),
+  сверить rowUri/index и дождаться появления после layout. SelectedRole C++ cache
+  и состояние действующего делегата — разные границы диагностики.

@@ -123,6 +123,8 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         raise SystemExit("raw destination uses an existing directory; mkdir editing has its own fixture")
     folder_name = os.fsdecode(b"folder-\xff\n") if raw_destination else "folder"
     (home / folder_name).mkdir()
+    if os.environ.get("HICS_FM_SMOKE_FILTER_RETAIN") == "1":
+        (home.parent / "filter-retention-fixture").write_text("owned filter fixture")
     # The tree probe opens this folder and expects a real child from disk: an empty folder
     # listing zero children is correct behaviour and would prove the opposite of the intent.
     if os.environ.get("HICS_FM_SMOKE_TREEREAL") == "1":
@@ -268,6 +270,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         "HICS_FM_SMOKE_VIEW_MENU",
         "HICS_FM_SMOKE_HEADER_GEOMETRY",
         "HICS_FM_SMOKE_SELECTION_HANDOFF",
+        "HICS_FM_SMOKE_FILTER_RETAIN",
         "HICS_FM_SMOKE_RETAINED_HISTORY", "HICS_FM_SMOKE_FILE_TYPES", "HICS_FM_SMOKE_RECOVERY_NAV", "HICS_FM_SMOKE_HEADER", "HICS_FM_SMOKE_COLUMNW", "HICS_FM_SMOKE_GLOBALVIEW",
         "HICS_FM_SMOKE_CAPTION", "HICS_FM_SMOKE_VIEWSTATE", "HICS_FM_SMOKE_QUICKVIEW",
         "HICS_FM_SMOKE_SPLIT", "HICS_FM_SMOKE_TREE", "HICS_FM_SMOKE_ESCAPE",
@@ -824,7 +827,10 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         print("PASS: stable refresh/cursor/selection/scroll, failure snapshot/recovery and own-copy automatic refresh without reset")
         if watch_probe:
             print("PASS: external namespace/replacement and moved-directory detection via " + ("real polling fallback" if poll_probe else "real inotify") + ", without F5; automatic recovery after return")
-    removed = 2 if trash_probe else 1 if move_probe else 0
+    removed = 2 if trash_probe else 1 if move_probe or os.environ.get("HICS_FM_SMOKE_FILTER_RETAIN") == "1" else 0
+    if os.environ.get("HICS_FM_SMOKE_FILTER_RETAIN") == "1":
+        assert not (home / "file2.txt").exists(), "the owned hidden-deletion fixture must be removed"
+        assert (home / "file10.txt").is_file() and (home / folder_name).is_dir()
     if move_probe:
         expected_links = os.environ.get("HICS_FM_TEST_MOVE_EXPECT_LINKS", "").strip()
         if expected_links:
