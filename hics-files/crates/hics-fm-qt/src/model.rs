@@ -1247,7 +1247,7 @@ impl qobject::FolderModel {
                     Ok(Err(error)) => failures.push(format!(
                         "{}: {}",
                         path.display(),
-                        describe_trash_error(&error)
+                        describe_checked_trash_error(&error)
                     )),
                     Err(error) => failures.push(format!("{}: {}", path.display(), error)),
                 }
@@ -3722,6 +3722,20 @@ fn describe_move_error(error: &VfsError) -> QString {
     }
 }
 
+/// Checked rename may already have published the object without proving its identity.
+/// Keep that outcome distinct from the legacy cross-filesystem retained-copy contract.
+fn describe_checked_trash_error(error: &VfsError) -> QString {
+    match error {
+        VfsError::Published { uri, source } => {
+            message(codes::TRASH_PUBLISHED_UNCERTAIN, &[uri.as_str(), &source.to_string()])
+        },
+        VfsError::Unsupported { op: "identity-checked cross-filesystem trash", .. } => {
+            message(codes::TRASH_OTHER_FILESYSTEM, &[])
+        },
+        other => describe_trash_error(other),
+    }
+}
+
 /// Localized reason for a failed trash attempt (REQ-OPS-063, REQ-I18N-002).
 ///
 /// The backend returns a structured error; the sentence is chosen by code and translated
@@ -3774,6 +3788,42 @@ mod visible_selection_tests {
 #[cfg(test)]
 mod trash_partial_message_tests {
     use super::*;
+
+    #[test]
+    fn checked_trash_reports_uncertain_publication_without_claiming_source_kept()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let uri = Uri::from_absolute_bytes(b"/var/tmp/dpfm/published-trash-object")?;
+        let error = VfsError::Published {
+            uri: uri.clone(),
+            source: std::io::Error::other("published identity could not be verified"),
+        };
+        let text = describe_checked_trash_error(&error).to_string();
+        assert_eq!(
+            text,
+            message(
+                codes::TRASH_PUBLISHED_UNCERTAIN,
+                &[uri.as_str(), "published identity could not be verified"],
+            ).to_string()
+        );
+        assert!(text.contains(uri.as_str()));
+        assert!(text.contains("published identity could not be verified"));
+        assert!(!text.contains("The source was kept"));
+        assert_ne!(text, describe_trash_error(&error).to_string());
+        let unsupported = VfsError::Unsupported {
+            op: "identity-checked cross-filesystem trash",
+            scheme: "file",
+        };
+        assert_eq!(
+            describe_checked_trash_error(&unsupported).to_string(),
+            message(codes::TRASH_OTHER_FILESYSTEM, &[]).to_string()
+        );
+        let changed = VfsError::SourceChanged { uri };
+        assert_eq!(
+            describe_checked_trash_error(&changed).to_string(),
+            describe_trash_error(&changed).to_string()
+        );
+        Ok(())
+    }
 
     #[test]
     fn retained_copy_is_explained_as_partial_with_its_location_and_reason()
@@ -3955,6 +4005,7 @@ pub(crate) mod codes {
     pub(crate) const DIRECTORY_BUSY: &str = "directory_busy";
     pub(crate) const FOLDER_MOVED_OUT: &str = "folder_moved_out";
     pub(crate) const TRASH_REFUSED: &str = "trash_refused";
+    pub(crate) const TRASH_PUBLISHED_UNCERTAIN: &str = "trash_published_uncertain";
     pub(crate) const TRASH_COPY_RETAINED: &str = "trash_copy_retained";
     pub(crate) const OPERATION_CANCELLED: &str = "operation_cancelled";
     pub(crate) const MOVE_DIRECTORY_ACROSS_FILESYSTEMS: &str = "move_directory_across_filesystems";
