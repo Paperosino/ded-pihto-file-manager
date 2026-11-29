@@ -291,6 +291,9 @@ pub(crate) mod qobject {
         #[cxx_name = "selectedSourcesJson"]
         fn selected_sources_json(self: &FolderModel) -> QString;
         #[qinvokable]
+        #[cxx_name = "sourceNamesJson"]
+        fn source_names_json(self: &FolderModel, sources_json: &QString) -> QString;
+        #[qinvokable]
         #[cxx_name = "selectedUrisJson"]
         fn selected_uris_json(self: &FolderModel) -> QString;
         /// Snapshot the given visible rows as `selectSources` expects them: a band hit is a
@@ -1036,6 +1039,11 @@ impl qobject::FolderModel {
         }
         QString::from(&crate::copy_sources::encode(&sources).unwrap_or_default())
     }
+    /// Display labels from the exact captured sources, including mixed-parent Tree selections.
+    /// No filesystem access or live selection lookup is needed.
+    pub fn source_names_json(&self, sources_json: &QString) -> QString {
+        QString::from(&source_names_snapshot(&sources_json.to_string()).unwrap_or_default())
+    }
     /// The same snapshot shape as `selected_sources_json`, for an explicit list of rows.
     ///
     /// The rubber band decides its hits itself and then needs them in the form
@@ -1235,7 +1243,7 @@ impl qobject::FolderModel {
                     tokio::task::spawn_blocking(move || remove_entry_by_path(&attempt, source.expected.expect("validated identity"))).await;
                 match outcome {
                     Ok(Ok(())) => done += 1,
-                    Ok(Err(error)) => failures.push(format!("{uri}: {error}")),
+                    Ok(Err(error)) => failures.push(format!("{uri}: {}", describe_move_error(&error))),
                     Err(error) => failures.push(format!("{uri}: {error}")),
                 }
             }
@@ -3319,9 +3327,27 @@ fn local_path_of(uri: &Uri) -> Option<std::path::PathBuf> {
 fn destructive_sources(text: &str) -> Result<Vec<crate::copy_sources::Source>, String> {
     let sources = crate::copy_sources::decode(text)?;
     if sources.iter().any(|source| source.expected.is_none()) {
-        return Err("Идентичность источника недоступна; повторите выделение.".into());
+        return Err(message(codes::MISSING_SOURCE_IDENTITY, &[]).to_string());
     }
     Ok(sources)
+}
+
+fn source_names_snapshot(text: &str) -> Result<String, String> {
+    let names = destructive_sources(text)?
+        .into_iter()
+        .map(|source| {
+            let bytes = source.uri.local_bytes();
+            let name = bytes.rsplit(|byte| *byte == b'/').next().unwrap_or_default();
+            EntryName::new(name.to_vec())
+                .map(|name| name.display_one_line().into_owned())
+                .map_err(|error| error.to_string())
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let encoded = serde_json::to_string(&names).map_err(|error| error.to_string())?;
+    if encoded.len() > crate::copy_sources::MAX_BYTES {
+        return Err("source_names_snapshot_limit".into());
+    }
+    Ok(encoded)
 }
 
 #[cfg(test)]
@@ -3349,6 +3375,21 @@ mod destructive_sources_tests {
         ];
         let captured = crate::copy_sources::encode(&sources)?;
         assert_eq!(destructive_sources(&captured)?, sources);
+        let names: Vec<String> = serde_json::from_str(&source_names_snapshot(&captured)?)
+            .map_err(|error| error.to_string())?;
+        assert_eq!(names, vec![EntryName::new(b"raw-\xff".to_vec()).map_err(|e| e.to_string())?
+            .display_one_line().into_owned(), "link".into()]);
+        // Full confirmation count is preserved beyond Tree's short display summary.
+        let many = (0..75).map(|index| {
+            Ok(crate::copy_sources::Source {
+                uri: Uri::parse(&format!("file:///parent-{index}/item-{index}"))
+                    .map_err(|error| error.to_string())?,
+                expected: Some(identity),
+            })
+        }).collect::<Result<Vec<_>, String>>()?;
+        let labels: Vec<String> = serde_json::from_str(&source_names_snapshot(
+            &crate::copy_sources::encode(&many)?)?).map_err(|error| error.to_string())?;
+        assert_eq!(labels.len(), 75);
         let duplicated = crate::copy_sources::encode(&[sources[0].clone(), sources[0].clone()])?;
         assert_eq!(destructive_sources(&duplicated)?.len(), 1);
         let mut conflicting = sources[0].clone();
@@ -3382,7 +3423,10 @@ fn remove_entry_by_path(uri: &Uri, expected: hics_fm_vfs::LocalIdentity) -> Resu
     }
     let name = std::ffi::CString::new(name.to_vec())
         .map_err(|error| VfsError::InvalidInput(error.to_string()))?;
-    delete_entry_in(parent, &name, expected).map_err(|error| VfsError::from_io(error, uri))
+    match delete_entry_in(parent, &name, expected).map_err(|error| VfsError::from_io(error, uri))? {
+        true => Ok(()),
+        false => Err(VfsError::SourceChanged { uri: uri.clone() }),
+    }
 }
 
 /// Whether a statx mode describes a directory.
@@ -3391,7 +3435,7 @@ fn is_directory(mode: u16) -> bool {
 }
 
 /// Open `parent` and delete its `name` child through descriptors.
-fn delete_entry_in(parent: &Path, name: &std::ffi::CStr, expected: hics_fm_vfs::LocalIdentity) -> std::io::Result<()> {
+fn delete_entry_in(parent: &Path, name: &std::ffi::CStr, expected: hics_fm_vfs::LocalIdentity) -> std::io::Result<bool> {
     use std::os::fd::{AsRawFd, FromRawFd};
     // A directory descriptor has no protected_regular rules; opening it as read-only is
     // enough because the child is opened relative to it.
@@ -3435,7 +3479,7 @@ fn delete_entry_in(parent: &Path, name: &std::ffi::CStr, expected: hics_fm_vfs::
             .then_some((observed.stx_btime.tv_sec, observed.stx_btime.tv_nsec)),
     };
     if observed.stx_mask & libc::STATX_INO == 0 || !expected.matches_observation(actual) {
-        return Err(std::io::Error::other("Источник изменился после подтверждения"));
+        return Ok(false);
     }
     if is_directory(observed.stx_mode) {
         // Files and links only here: a directory must never be removed by this path.
@@ -3446,7 +3490,7 @@ fn delete_entry_in(parent: &Path, name: &std::ffi::CStr, expected: hics_fm_vfs::
     // SAFETY: live owned directory descriptor and a NUL-terminated component; without
     // AT_REMOVEDIR the call removes the entry itself and never follows it.
     let status = unsafe { libc::unlinkat(directory.as_raw_fd(), name.as_ptr(), 0) };
-    if status == 0 { Ok(()) } else { Err(std::io::Error::last_os_error()) }
+    if status == 0 { Ok(true) } else { Err(std::io::Error::last_os_error()) }
 }
 
 /// Human-readable reason for a failed move (REQ-OPS-041/043).
