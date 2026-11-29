@@ -119,7 +119,34 @@ type JsonObject = std::collections::BTreeMap<String, Box<serde_json::value::RawV
 type Records = std::collections::BTreeMap<String, JsonObject>;
 
 fn object(text: &str) -> io::Result<JsonObject> {
-    serde_json::from_str(text).map_err(invalid)
+    struct ObjectVisitor;
+    impl<'de> serde::de::Visitor<'de> for ObjectVisitor {
+        type Value = JsonObject;
+
+        fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            formatter.write_str("an object with unique keys")
+        }
+
+        fn visit_map<A: serde::de::MapAccess<'de>>(
+            self,
+            mut map: A,
+        ) -> Result<Self::Value, A::Error> {
+            let mut object = JsonObject::new();
+            while let Some((key, value)) =
+                map.next_entry::<String, Box<serde_json::value::RawValue>>()?
+            {
+                if object.insert(key, value).is_some() {
+                    return Err(serde::de::Error::custom("duplicate object key"));
+                }
+            }
+            Ok(object)
+        }
+    }
+    let mut decoder = serde_json::Deserializer::from_str(text);
+    let object =
+        serde::Deserializer::deserialize_map(&mut decoder, ObjectVisitor).map_err(invalid)?;
+    decoder.end().map_err(invalid)?;
+    Ok(object)
 }
 
 /// Missing fields are legacy defaults; present fields must have their exact type.
@@ -170,7 +197,7 @@ fn override_bits(object: &JsonObject) -> io::Result<Option<hics_fm_core::ViewOve
 }
 
 fn decode_document(body: &[u8]) -> io::Result<JsonObject> {
-    let document: JsonObject = serde_json::from_slice(body).map_err(invalid)?;
+    let document = object(std::str::from_utf8(body).map_err(invalid)?)?;
     if let Some(version) = document.get("version") {
         let version: u64 = serde_json::from_str(version.get()).map_err(invalid)?;
         if version != 1 {
@@ -877,6 +904,39 @@ mod document_integrity_tests {
         );
         assert!(
             decode_document(br#"{"views":{"/a":{"future":1},"file:///a":{"future":2}}}"#).is_err()
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn duplicate_keys_in_schema_objects_preserve_the_ambiguous_source() -> io::Result<()> {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("views.json");
+        for source in [
+            r#"{"views":[],"views":{}}"#,
+            r#"{"future":1,"future":2}"#,
+            r#"{"global":{"zoom":1,"zoom":2}}"#,
+            r#"{"global":{"future":1,"future":2}}"#,
+            r#"{"views":{"/kept":[],"/kept":{}}}"#,
+            r#"{"views":{"/kept":{"zoom":1,"zoom":2}}}"#,
+            r#"{"views":{"/kept":{"future":1,"future":2}}}"#,
+        ] {
+            fs::write(&path, source)?;
+            assert!(read_store_at(Some(path.clone()), Default::default()).is_err(), "{source}");
+            assert!(
+                save_at(&path, &sample_entries(), &ViewState::default(), &[]).is_err(),
+                "{source}"
+            );
+            assert_eq!(fs::read(&path)?, source.as_bytes());
+        }
+        // An opaque future value is never interpreted, including its own keys.
+        let source = br#"{"future":{"repeated":1,"repeated":2}}"#;
+        fs::write(&path, source)?;
+        save_at(&path, &[], &ViewState::default(), &[])?;
+        let saved = decode_document(&fs::read(&path)?)?;
+        assert_eq!(
+            saved.get("future").map(|raw| raw.get()),
+            Some(r#"{"repeated":1,"repeated":2}"#)
         );
         Ok(())
     }
