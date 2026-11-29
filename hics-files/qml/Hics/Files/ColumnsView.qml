@@ -42,6 +42,11 @@ FocusScope {
         return activeColumn >= 0 && activeColumn < chain.count ? chain.get(activeColumn).folderModel : null
     }
     readonly property string activeLocation: activeColumn >= 0 && activeColumn < chain.count ? chain.get(activeColumn).uri : ""
+    /// The folder the chain was opened on. The Columns cursor can walk deep into the
+    /// chain, but leaving Columns returns the window to the folder it presents as a
+    /// whole — that column — not to whichever level the cursor happened to reach
+    /// (REQ-VIEW-052).
+    readonly property string rootLocation: chain.count > 0 ? chain.get(0).uri : ""
     readonly property string currentUri: {
         previewRevision
         cacheRevision

@@ -194,7 +194,13 @@ FocusScope {
     readonly property bool galleryActive: mode === "gallery"
     function setMode(value) {
         if (mode === value || !["list", "icons", "tree", "columns", "gallery"].includes(value)) return
-        const previousLocation = columnsActive && loader.item ? loader.item.activeLocation : ""
+        // Leaving Columns returns to the folder the chain was opened on (column 0), not
+        // to the level the Columns cursor reached. The cursor can be a subfolder several
+        // columns deep; opening that would silently move the whole window downwards,
+        // so the folder the user was looking at would seem to have been replaced by a
+        // child of it. The selection still comes from the cursor's own column, which
+        // is what makes the highlighted entry survive the switch (REQ-VIEW-052).
+        const previousLocation = columnsActive && loader.item ? loader.item.rootLocation : ""
         const previousSelection = columnsActive && loader.item && loader.item.activeDirectoryModel ? loader.item.activeDirectoryModel.selectedSourcesJson() : ""
         clearTypeAhead()
         mode = value
