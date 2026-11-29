@@ -54,6 +54,8 @@ try:
             continue
         case = output / name
         home = case / 'home'
+        runtime = case / 'run'
+        runtime.mkdir(parents=True, mode=0o700)
         for folder in ('one', 'two'):
             (home / folder).mkdir(parents=True)
         (case / 'tree-rename-fixture').write_text('owned Tree rename fixture\n')
@@ -82,7 +84,7 @@ try:
             return 'file://' + quote_from_bytes(os.fsencode(home) + b'/' + relative, safe='/')
         env = base | dict(HOME=str(home), XDG_CONFIG_HOME=str(case / 'config'),
             XDG_STATE_HOME=str(case / 'state'), XDG_DATA_HOME=str(case / 'data'),
-            XDG_CACHE_HOME=str(case / 'cache'), TMPDIR='/var/tmp/dpfm/tmp',
+            XDG_CACHE_HOME=str(case / 'cache'), XDG_RUNTIME_DIR=str(runtime), TMPDIR='/var/tmp/dpfm/tmp',
             QT_QPA_PLATFORM='offscreen', QT_QUICK_BACKEND='software', QT_FORCE_STDERR_LOGGING='1',
             LANGUAGE=a.language, LANG=a.language + '_' + ('RU' if a.language == 'ru' else 'US') + '.UTF-8',
             DBUS_SESSION_BUS_ADDRESS='unix:path=' + str(case / 'absent-bus'),

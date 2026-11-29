@@ -419,7 +419,12 @@ mod mime_worker_tests {
         if std::env::var_os(CHILD).is_none() {
             let mut child = std::process::Command::new(std::env::current_exe()?)
                 .args(["--exact", "row::mime_worker_tests::cached_file_replaced_by_fifo_cannot_block_projection_or_sniff", "--nocapture"])
-                .env(CHILD, "1").spawn()?;
+                .env(CHILD, "1")
+                // A child libtest must not interleave its harness with the parent's
+                // machine-readable results. Its failure output remains diagnostic.
+                .stdout(std::process::Stdio::piped())
+                .stderr(std::process::Stdio::piped())
+                .spawn()?;
             // Wait for child readiness, not a polling sleep. A deliberately regressed
             // blocking FIFO open must fail this parent without hanging the suite.
             let (completed, status) = std::sync::mpsc::sync_channel(1);
@@ -443,11 +448,17 @@ mod mime_worker_tests {
             // SAFETY: successful syscall returned a new owned descriptor.
             let pidfd = unsafe { std::os::fd::OwnedFd::from_raw_fd(descriptor) };
             let waiter = std::thread::spawn(move || {
-                let _ = completed.send(child.wait());
+                let _ = completed.send(child.wait_with_output());
             });
             match status.recv_timeout(std::time::Duration::from_secs(3)) {
                 Ok(result) => {
-                    assert!(result?.success());
+                    let output = result?;
+                    assert!(
+                        output.status.success(),
+                        "FIFO MIME child failed: stdout={}; stderr={}",
+                        String::from_utf8_lossy(&output.stdout),
+                        String::from_utf8_lossy(&output.stderr)
+                    );
                 },
                 Err(error) => {
                     // SAFETY: owned pidfd pins this child, avoiding PID reuse races;

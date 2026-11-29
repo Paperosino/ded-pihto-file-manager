@@ -494,6 +494,10 @@ def measure_suite() -> tuple[int, float] | None:
         passed, failed, ignored = parse_test_results(result.stdout)
     except ValueError as error:
         print(f"FAIL REQ-TEST-002 {error}")
+        print("--- raw cargo stdout for parser diagnosis ---")
+        print(result.stdout)
+        print("--- raw cargo stderr for parser diagnosis ---")
+        print(result.stderr)
         return None
     # These are observed helper messages, not a reliable count of skipped tests:
     # one test may emit several, and the helper's own unit test emits one too.
