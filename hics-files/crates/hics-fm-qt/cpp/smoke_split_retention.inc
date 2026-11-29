@@ -79,13 +79,24 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SPLIT_RETENTION") == 1) {
     auto projection = [&](QObject* view) { return ref(object(view, "activeViewLoader"), "item"); };
     auto viewport = [&](QObject* view) -> QObject* {
         auto* projected = projection(view);
-        if (prop(view, "mode").toString() != "columns") return projected;
+        if (prop(view, "mode").toString() != "columns") return ref(projected, "viewport");
         auto* columnsViewport = object(projected, "columnsViewport");
         QQuickItem* card = nullptr;
         if (!columnsViewport || !QMetaObject::invokeMethod(columnsViewport, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, card),
                 Q_ARG(int, prop(projected, "activeColumn").toInt()))) return nullptr;
         // Only inspect the live card returned by itemAtIndex, never pooled rows/cards.
         return card ? card->findChild<QObject*>(QStringLiteral("columnsList-%1").arg(prop(projected, "activeColumn").toInt())) : nullptr;
+    };
+    auto visibleSelection = [&](QObject* view) {
+        auto* vp = viewport(view);
+        QQuickItem* delegate = nullptr;
+        const int index = prop(view, "currentIndex").toInt();
+        if (!vp || index < 0 || !QMetaObject::invokeMethod(vp, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, delegate), Q_ARG(int, index))) return false;
+        if (!delegate || prop(delegate, "index").toInt() != index || !prop(delegate, "isSelected").toBool()) return false;
+        QString uri;
+        auto* directory = ref(view, "activeDirectoryModel");
+        if (!directory || !QMetaObject::invokeMethod(directory, "rowUri", Q_RETURN_ARG(QString, uri), Q_ARG(int, index))) return false;
+        return prop(delegate, "entryUri").toString() == uri;
     };
     auto filterState = [&](QObject* directory) {
         QString result;
@@ -165,7 +176,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SPLIT_RETENTION") == 1) {
     }
     if (p.stage == 12) {
         auto* vp = viewport(active);
-        if (!vp || prop(active, "selectionCount").toInt() != 1 || prop(vp, "moving").toBool() || !frame()) return;
+        if (!vp || prop(active, "selectionCount").toInt() != 1 || prop(vp, "moving").toBool() || !visibleSelection(active) || !frame()) return;
         p.projection = projection(active); p.directory = ref(active, "activeDirectoryModel");
         p.location = prop(active, "activeLocation").toString(); p.mode = prop(active, "mode").toString();
         p.cursor = prop(active, "currentIndex").toInt(); p.selected = prop(active, "selectionCount").toInt();
@@ -211,7 +222,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SPLIT_RETENTION") == 1) {
             || !keptItem || !keptItem->isVisible() || !keptItem->isEnabled()
             || !hiddenItem || hiddenItem->isVisible() != reopened || hiddenItem->isEnabled() != reopened) { fail("identity/state/hidden admission mismatch"); return; }
         auto* vp = viewport(active);
-        if (!vp || qAbs(prop(vp, "contentY").toReal() - p.offset) > 1
+        if (!vp || !visibleSelection(active) || qAbs(prop(vp, "contentY").toReal() - p.offset) > 1
             || (columnsVariant && prop(p.projection, "columnCount").toInt() != p.columns)
             || prop(needle, "text").toString() != "keep-") { fail("scroll/Columns/draft mismatch"); return; }
         const auto state = QJsonDocument::fromJson(filterState(p.directory).toUtf8()).object();
