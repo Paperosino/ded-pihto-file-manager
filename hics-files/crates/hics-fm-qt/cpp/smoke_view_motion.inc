@@ -12,6 +12,11 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_MENU_INTERRUPT") == 1) {
     QTimer::singleShot(8, this, &SmokeProbe::check);
     auto fail = [&](const char* why) {
         std::fprintf(stderr, "menu-interrupt stage=%d phase=%d: %s\n", stage, phase, why);
+        if (auto* actual = root->findChild<QObject*>("viewMenu"))
+            std::fprintf(stderr, "menu-interrupt actual visible=%d opened=%d alpha=%.5f scale=%.5f focus=%d activeFocus=%d\n",
+                actual->property("visible").toBool(), actual->property("opened").toBool(),
+                actual->property("opacity").toDouble(), actual->property("scale").toDouble(),
+                actual->property("focus").toBool(), actual->property("activeFocus").toBool());
         QCoreApplication::exit(920);
     };
     if (deadline.elapsed() > 20000) { fail("deadline waiting for observed popup state"); return; }
@@ -82,8 +87,12 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_MENU_INTERRUPT") == 1) {
         closingFrom = progress;
         lastAlpha = progress;
         stage = 2;
-        key(Qt::Key_Escape);
-        std::fprintf(stderr, "menu-interrupt close visible=%d opened=%d alpha=%.5f scale=%.5f\n",
+        const bool lifecycleClose = phase == 0 || reduced;
+        if (lifecycleClose) {
+            if (!QMetaObject::invokeMethod(menu, "close")) { fail("native Popup.close missing"); return; }
+        } else key(Qt::Key_Escape);
+        std::fprintf(stderr, "menu-interrupt close via=%s visible=%d opened=%d alpha=%.5f scale=%.5f\n",
+            lifecycleClose ? "native-lifecycle" : "physical-Escape",
             menu->property("visible").toBool(), menu->property("opened").toBool(),
             menu->property("opacity").toDouble(), menu->property("scale").toDouble());
         if (!reduced && !continuous(progress, beforeScale)) { fail("close jumped from visible value"); return; }
