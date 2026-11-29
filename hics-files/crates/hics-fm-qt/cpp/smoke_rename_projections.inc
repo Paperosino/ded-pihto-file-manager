@@ -544,7 +544,31 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
     }
     if (stage == 3) {
         if (!ready() || viewport->property("moving").toBool()) return;
-        if (!stable()) { fail("scroll lost persistent editor/draft/identity"); return; }
+        if (!stable()) {
+            auto* menu = root->findChild<QObject*>("fileContextMenu");
+            qWarning() << "rename-projections scroll stable failure" << "field" << field << "savedField" << savedField.data()
+                << "text" << (field ? field->property("text") : QVariant()) << "expectedText" << typed
+                << "cursor" << (field ? field->property("cursorPosition") : QVariant()) << "expectedCursor" << savedCursor
+                << "selection" << (field ? field->property("selectionStart") : QVariant())
+                << (field ? field->property("selectionEnd") : QVariant()) << "expectedSelection" << savedSelectionStart << savedSelectionEnd
+                << "targetUri" << (editor ? editor->property("targetUri") : QVariant()) << "expectedUri" << source
+                << "owner" << owner << "savedOwner" << savedOwner.data() << "entryEditOwner" << view->property("entryEditOwner")
+                << "editing" << view->property("newFolderEditing") << "fieldFocus" << (field && field->hasActiveFocus())
+                << "activeFocus" << window->activeFocusItem()
+                << "menuOpened" << (menu ? menu->property("opened") : QVariant())
+                << "menuVisible" << (menu ? menu->property("visible") : QVariant())
+                << "menuOpacity" << (menu ? menu->property("opacity") : QVariant())
+                << "menuScale" << (menu ? menu->property("scale") : QVariant());
+            if (menu) {
+                for (auto* child : menu->findChildren<QObject*>()) {
+                    const auto type = QString::fromLatin1(child->metaObject()->className());
+                    if (!type.contains("Transition") && !type.contains("Animation")) continue;
+                    qWarning() << "rename-projections menu motion diagnostic" << child->objectName() << type
+                        << "running" << child->property("running") << "enabled" << child->property("enabled");
+                }
+            }
+            fail("scroll lost persistent editor/draft/identity"); return;
+        }
         const auto y = viewport->property(axis).toReal();
         if (y - initialY < extent * 3) {
             if (wheels > 50) { fail("physical wheel did not move viewport three screens"); return; }
