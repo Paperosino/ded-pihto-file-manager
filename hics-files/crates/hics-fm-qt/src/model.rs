@@ -238,6 +238,10 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "treeAnchorRange"]
         fn tree_anchor_range(self: Pin<&mut FolderModel>, path: &QString);
+        /// Cursor-only user navigation; never changes the selected receipts or anchor.
+        #[qinvokable]
+        #[cxx_name = "treeMoveSelectionCursor"]
+        fn tree_move_selection_cursor(self: Pin<&mut FolderModel>, path: &QString);
         #[qinvokable]
         #[cxx_name = "treeSelectSources"]
         fn tree_select_sources(self: Pin<&mut FolderModel>, sources: &QString) -> i32;
@@ -379,6 +383,10 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "anchorRange"]
         fn anchor_range(self: Pin<&mut FolderModel>, row: i32);
+        /// Cursor-only user navigation in the current visible projection.
+        #[qinvokable]
+        #[cxx_name = "moveSelectionCursor"]
+        fn move_selection_cursor(self: Pin<&mut FolderModel>, row: i32);
         #[qinvokable]
         #[cxx_name = "invertSelection"]
         fn invert_selection(self: Pin<&mut FolderModel>);
@@ -1591,6 +1599,21 @@ impl qobject::FolderModel {
             .select(&target, modifiers, &order);
         self.sync_selection_context();
     }
+    pub fn move_selection_cursor(mut self: Pin<&mut Self>, row: i32) {
+        if self.rust().busy || self.rust().projecting || self.entry_at_row(row).is_none() {
+            return;
+        }
+        let uri = self.row_uri(row).to_string();
+        if uri.is_empty() {
+            return;
+        }
+        self.rust()
+            .selection_context
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .move_lead(uri);
+        self.as_mut().sync_selection_context();
+    }
     pub fn anchor_range(mut self: Pin<&mut Self>, row: i32) {
         if let Some(target) = self.entry_at_row(row).and_then(|entry| self.entry_receipt(entry.id))
         {
@@ -2495,6 +2518,24 @@ impl qobject::FolderModel {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .select(target, modifiers, &order);
+        self.as_mut().sync_selection_context();
+    }
+    pub fn tree_move_selection_cursor(mut self: Pin<&mut Self>, path: &QString) {
+        if self.rust().busy || self.rust().projecting {
+            return;
+        }
+        let uri = path.to_string();
+        let visible = self.rust().uri.as_ref().is_some_and(|root| {
+            tree_state(self.rust()).rows(root).iter().any(|row| row.uri.as_str() == uri)
+        });
+        if !visible {
+            return;
+        }
+        self.rust()
+            .selection_context
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .move_lead(uri);
         self.as_mut().sync_selection_context();
     }
     pub fn tree_anchor_range(mut self: Pin<&mut Self>, path: &QString) {

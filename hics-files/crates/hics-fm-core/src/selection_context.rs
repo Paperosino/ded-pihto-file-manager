@@ -141,6 +141,16 @@ impl<I: Clone + Eq> SelectionContext<I> {
         self.current.lead = order.last().map(|(uri, _)| uri.clone());
         self.changed(before);
     }
+    /// Move the logical cursor for an explicit user navigation intent, retaining all
+    /// frozen selected receipts and the range anchor. The caller validates visibility;
+    /// representation fallback cursors must not overwrite an off-projection lead.
+    pub fn move_lead(&mut self, uri: String) {
+        if self.current.lead.as_ref() == Some(&uri) {
+            return;
+        }
+        self.current.lead = Some(uri);
+        self.revision = self.revision.saturating_add(1);
+    }
     /// Establish a keyboard range anchor without selecting its URI or moving the lead.
     pub fn anchor_if_absent(&mut self, uri: String) {
         let before = self.current.clone();
@@ -427,5 +437,30 @@ mod tests {
         assert!(context.contains("file:///a/new", &7));
         assert!(!context.contains("file:///a/replacement", &8));
         assert_eq!(context.lead(), Some("file:///a/new"));
+    }
+    #[test]
+    fn explicit_cursor_movement_preserves_frozen_selection_and_range_anchor() {
+        let mut context = SelectionContext::default();
+        let a = item("file:///a/a", 1);
+        let b = item("file:///b/b", 2);
+        let c = item("file:///b/c", 3);
+        let order = [a.clone(), b.clone(), c.clone()];
+        context.select(&a, 0, &order);
+        context.select(&b, 1, &order);
+        let before = context.current.items.clone();
+        let anchor = context.current.anchor.clone();
+        let revision = context.revision();
+        context.move_lead(c.0.clone());
+        assert_eq!(context.current.items, before);
+        assert_eq!(context.current.anchor, anchor);
+        assert_eq!(context.lead(), Some(c.0.as_str()));
+        assert!(context.revision() > revision);
+        let revision = context.revision();
+        context.move_lead(c.0.clone());
+        assert_eq!(context.revision(), revision);
+        context.select(&b, 2, &order);
+        assert_eq!(context.len(), 2);
+        assert!(context.contains(&a.0, &1));
+        assert!(context.contains(&b.0, &2));
     }
 }
