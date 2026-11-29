@@ -7,6 +7,17 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_HEADER_GEOMETRY") == 1) {
     static int childWidth = 0, childDelta = 0;
     static double centreBeforeResize = 0;
     static QElapsedTimer lifetime;
+    static bool observingFrames = false;
+    static quint64 frameSerial = 0, barrierSerial = 0;
+    static int barrierStage = -1;
+    if (!observingFrames) {
+        observingFrames = true;
+        // frameSwapped may originate on the render thread; keep the counter and check()
+        // on this probe's GUI thread, including direct model-signal re-entry.
+        connect(window, &QQuickWindow::frameSwapped, this, [] {
+            ++frameSerial;
+        }, Qt::QueuedConnection);
+    }
     if (!lifetime.isValid()) lifetime.start();
     if (dispatching) return;
     QScopedValueRollback<bool> guard(dispatching, true);
@@ -64,6 +75,23 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_HEADER_GEOMETRY") == 1) {
                 if (auto* found = visual(child, name)) return found;
             return nullptr;
         };
+    auto navigationFrameReady = [&] {
+        // Arm only after the caller has observed its new location and populated model.
+        // A model's busyChanged signal can run check() before ListView has polished.
+        if (barrierStage != stage) {
+            barrierStage = stage;
+            barrierSerial = frameSerial;
+            window->update();
+            return false;
+        }
+        if (frameSerial <= barrierSerial) { window->update(); return false; }
+        auto* label = visual(view, "fileSize");
+        if (!label || label->width() <= 0 || label->height() <= 0) {
+            window->update();
+            return false;
+        }
+        return true;
+    };
     auto rowAligned = [&] {
         auto* label = visual(view, "fileSize");
         return label && qAbs(label->width() - size->width()) < 0.75
@@ -174,6 +202,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_HEADER_GEOMETRY") == 1) {
     }
     if (stage == 13) {
         if (model->property("location").toString() == parentLocation || model->property("count").toInt() == 0) return;
+        if (!navigationFrameReady()) return;
         childLocation = model->property("location").toString();
         if (!geometry() || !rowAligned()) { fail("child header/row alignment differs"); return; }
         childWidth = fitted + 24;
@@ -195,19 +224,22 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_HEADER_GEOMETRY") == 1) {
         stage = 15; return;
     }
     if (stage == 15) {
-        if (model->property("location").toString() != parentLocation) return;
+        if (model->property("location").toString() != parentLocation || model->property("count").toInt() == 0) return;
+        if (!navigationFrameReady()) return;
         if (!widthIs(fitted) || !geometry() || !rowAligned()) { fail("Back did not restore parent model width and header/row alignment"); return; }
         if (!click("forwardButton")) { fail("Forward unavailable"); return; }
         stage = 16; return;
     }
     if (stage == 16) {
-        if (model->property("location").toString() != childLocation) return;
+        if (model->property("location").toString() != childLocation || model->property("count").toInt() == 0) return;
+        if (!navigationFrameReady()) return;
         if (!widthIs(childWidth) || !geometry() || !rowAligned()) { fail("Forward did not restore child width and alignment"); return; }
         if (!click("backButton")) { fail("second Back unavailable"); return; }
         stage = 17; return;
     }
     if (stage == 17) {
-        if (model->property("location").toString() != parentLocation) return;
+        if (model->property("location").toString() != parentLocation || model->property("count").toInt() == 0) return;
+        if (!navigationFrameReady()) return;
         if (!widthIs(fitted) || !geometry() || !rowAligned()) { fail("second Back lost parent width/alignment"); return; }
         std::fprintf(stderr, "PASS: reactive header gap; actual two-move drag, stationary pointer, controlled held window resize, double-click estimate auto-fit and per-folder Back/Forward model widths; %d -> %d -> %d; child=%d\n", startWidth, startWidth + 40, fitted, childWidth);
         stage = -1;
