@@ -592,12 +592,17 @@ ApplicationWindow {
                     }
                 }
                 ToolbarButton {
+                    // The view switch is the only way to reach the modes by mouse, so it is
+                    // named: a probe has to find the control the user presses, not call
+                    // `setMode` behind their back.
+                    objectName: "viewButton"
                     text: qsTr("View")
                     symbol: view.icons ? "grid_view" : "view_list"
                     compact: true
                     onClicked: viewMenu.popup()
                     HicsMenu {
                         id: viewMenu
+                        objectName: "viewMenu"
                         palette.window: Theme.surfaceContainerHigh
                         palette.windowText: Theme.mOnSurface
                         palette.text: Theme.mOnSurface
