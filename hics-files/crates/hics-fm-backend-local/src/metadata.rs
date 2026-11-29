@@ -38,13 +38,13 @@ pub(crate) fn access_acl(
 /// uses the pair, so a rename between two calls cannot make the second one describe a
 /// different object than the first. `AT_FDCWD`-relative path walks would re-resolve the
 /// whole string each time and are what the descriptor discipline removes.
-struct EntryPath {
+pub(crate) struct EntryPath {
     parent: File,
     name: CString,
 }
 
 impl EntryPath {
-    fn new(path: &[u8]) -> io::Result<Self> {
+    pub(crate) fn new(path: &[u8]) -> io::Result<Self> {
         let split = path
             .iter()
             .rposition(|byte| *byte == b'/')
@@ -107,8 +107,36 @@ impl EntryPath {
         Ok(unsafe { File::from_raw_fd(fd) })
     }
 
+    /// A descriptor for a metadata change: not following, not blocking, not leaking.
+    ///
+    /// `O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC`, and each flag answers a measured
+    /// fact rather than a preference:
+    ///
+    /// * `O_PATH` is **not** enough: `fchmod` rejects an `O_PATH` descriptor with `EBADF`
+    ///   (kernel 6.x, see `permission_edit::tests::an_o_path_descriptor_cannot_be_chmoded`),
+    ///   so the descriptor has to be a real file description;
+    /// * a real `O_RDONLY` open of a FIFO with no writer blocks forever, `O_NONBLOCK` fails
+    ///   at once with `ENXIO` instead;
+    /// * `O_NOFOLLOW` makes a symbolic link `ELOOP` here rather than opening its target,
+    ///   which is what REQ-META-046/047 require.
+    pub(crate) fn open_held(&self) -> io::Result<File> {
+        // SAFETY: live parent descriptor, terminated single component, kernel flags.
+        let fd = unsafe {
+            libc::openat(
+                self.parent.as_raw_fd(),
+                self.name.as_ptr(),
+                libc::O_RDONLY | libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_CLOEXEC,
+            )
+        };
+        if fd < 0 {
+            return Err(io::Error::last_os_error());
+        }
+        // SAFETY: `fd` was just returned by openat and is owned by this value only.
+        Ok(unsafe { File::from_raw_fd(fd) })
+    }
+
     /// The `statx` view of the entry the descriptor pin is about.
-    fn observe(&self, follow: Follow, sync: StatSync) -> io::Result<StatxLike> {
+    pub(crate) fn observe(&self, follow: Follow, sync: StatSync) -> io::Result<StatxLike> {
         let entry = self.open_entry()?;
         match follow {
             // With no follow, the held descriptor *is* the link: asking `statx` about an
