@@ -567,7 +567,19 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
     }
     if (stage == 60) {
         if (!ready() || owner->property("creatingDirectory").toBool()) return;
-        if (!stable() || owner->property("creationError").toString().isEmpty()) { fail("conflict lost draft or lacks error"); return; }
+        if (!stable() || owner->property("creationError").toString().isEmpty()) {
+            qWarning() << "rename-projections conflict state" << "error" << owner->property("creationError")
+                << "stable" << stable() << "owner" << owner << "savedOwner" << savedOwner.data()
+                << "entryEditOwner" << objectValue(view->property("entryEditOwner"))
+                << "field" << field << "savedField" << savedField.data()
+                << "text" << (field ? field->property("text") : QVariant()) << "expectedText" << typed
+                << "cursor" << (field ? field->property("cursorPosition") : QVariant()) << "expectedCursor" << savedCursor
+                << "selectionStart" << (field ? field->property("selectionStart") : QVariant()) << "expectedStart" << savedSelectionStart
+                << "selectionEnd" << (field ? field->property("selectionEnd") : QVariant()) << "expectedEnd" << savedSelectionEnd
+                << "editing" << view->property("newFolderEditing") << "targetUri" << (editor ? editor->property("targetUri") : QVariant())
+                << "enabled" << (field ? field->isEnabled() : false) << "focus" << window->activeFocusItem();
+            fail("conflict lost draft or lacks error"); return;
+        }
         if (!readableSupport()) return;
         capture(".error.png",61); return;
     }
