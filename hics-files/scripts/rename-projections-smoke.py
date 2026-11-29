@@ -19,6 +19,8 @@ parser.add_argument('--output', type=Path, required=True)
 parser.add_argument('--view', choices=('icons','columns','gallery'))
 parser.add_argument('--case', choices=('commit','cancel','conflict'))
 parser.add_argument('--narrow', action='store_true')
+parser.add_argument('--language', choices=('en', 'ru'), default='en')
+parser.add_argument('--reduced', action='store_true')
 a = parser.parse_args()
 
 
@@ -41,7 +43,7 @@ disk_path(Path('/var/tmp/dpfm/tmp')).mkdir(exist_ok=True)
 if output.exists():
     parser.error('output must be fresh')
 output.mkdir(mode=0o700)
-result = dict(status='running', appSha256=hashlib.sha256(binary.read_bytes()).hexdigest(), cases=[],
+result = dict(status='running', language=a.language, narrow=a.narrow, reduced=a.reduced, appSha256=hashlib.sha256(binary.read_bytes()).hexdigest(), cases=[],
               unproved=['filter persistence', 'focus-loss policy', 'native IME/accessibility'])
 base = {k: v for k, v in os.environ.items() if not k.startswith('HICS_FM_')}
 try:
@@ -68,7 +70,7 @@ try:
             XDG_STATE_HOME=str(case / 'state'), XDG_DATA_HOME=str(case / 'data'),
             XDG_CACHE_HOME=str(case / 'cache'), XDG_RUNTIME_DIR=str(runtime), TMPDIR='/var/tmp/dpfm/tmp',
             QT_QPA_PLATFORM='offscreen', QT_QUICK_BACKEND='software', QT_FORCE_STDERR_LOGGING='1',
-            LANGUAGE='en', LANG='en_US.UTF-8', LC_ALL='en_US.UTF-8',
+            LANGUAGE=a.language, LANG=a.language + '_' + ('RU' if a.language == 'ru' else 'US') + '.UTF-8',
             DBUS_SESSION_BUS_ADDRESS='unix:path=' + str(case / 'absent-bus'),
             HICS_FM_SMOKE_RENAME_PROJECTIONS='1', HICS_FM_EXPECTED_ROWS=str(321 if scenario == 'conflict' else 320),
             HICS_FM_TEST_RENAME_PROJECTION=mode, HICS_FM_TEST_RENAME_SOURCE=uri(source),
@@ -76,6 +78,9 @@ try:
             HICS_FM_TEST_RENAME_CASE=scenario, HICS_FM_TEST_RENAME_START='menu' if scenario == 'cancel' else 'F2',
             HICS_FM_TEST_RENAME_ROUTE='mouse' if scenario == 'commit' else 'Enter',
             HICS_FM_TEST_RENAME_TYPED='renamed.txt', HICS_FM_SMOKE_OUTPUT=str(case / 'frame'))
+        env['LC_ALL'] = env['LANG']
+        if a.reduced:
+            env['HICS_FM_REDUCED_MOTION'] = '1'
         if a.narrow:
             env['HICS_FM_SMOKE_NARROW'] = '1'
         completed = subprocess.run([str(binary), '--smoke-test'], env=env, capture_output=True, text=True, timeout=40)
