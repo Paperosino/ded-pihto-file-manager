@@ -26,6 +26,10 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_INLINE_RENAME") == 1) {
     if (!root->property("fontsReady").toBool() || model->property("busy").toBool()
         || model->property("refreshing").toBool() || model->property("sorting").toBool()
         || view->property("switching").toBool()) return;
+    // Switching settles the view model before the visual crossfade finishes.
+    // Geometry and captures must observe the live projection after that transition.
+    auto* crossfade = view->findChild<QObject*>("viewContentCrossfade");
+    if (crossfade && crossfade->property("running").toBool()) return;
     auto ready = [&] {
         if (barrierStage != stage) { barrierStage = stage; barrier = frame; window->update(); return false; }
         if (frame <= barrier) { window->update(); return false; }
