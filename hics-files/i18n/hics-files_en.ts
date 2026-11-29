@@ -241,6 +241,8 @@
             <source>%n file(s) were written without a staging copy and may be incomplete if the copy was interrupted.</source>
             <translation>
                 <numerusform>%n file(s) were written without a staging copy and may be incomplete if the copy was interrupted.</numerusform>
+                <numerusform>%n file(s) were written without a staging copy and may be incomplete if the copy was interrupted.</numerusform>
+                <numerusform>%n file(s) were written without a staging copy and may be incomplete if the copy was interrupted.</numerusform>
             </translation>
         </message>
         <message>
@@ -1080,6 +1082,96 @@
             <source>Selected: %1 of %2</source>
             <translation>Selected: %1 of %2</translation>
         </message>
+        <message>
+            <source>modified %1</source>
+            <translation>modified %1</translation>
+        </message>
+        <message>
+            <source>cut</source>
+            <translation>cut</translation>
+        </message>
+        <message>
+            <source>Contents of folder %1</source>
+            <translation>Contents of folder %1</translation>
+        </message>
+        <message>
+            <source>Folder contents</source>
+            <translation>Folder contents</translation>
+        </message>
+        <message numerus="yes">
+            <source>%n entries</source>
+            <translation>
+                <numerusform>%n entries</numerusform>
+                <numerusform>%n entries</numerusform>
+                <numerusform>%n entries</numerusform>
+            </translation>
+        </message>
+        <message>
+            <source>%1, sorted by %2</source>
+            <translation>%1, sorted by %2</translation>
+        </message>
+        <message numerus="yes">
+            <source>Copying %n entries started</source>
+            <translation>
+                <numerusform>Copying %n entries started</numerusform>
+                <numerusform>Copying %n entries started</numerusform>
+                <numerusform>Copying %n entries started</numerusform>
+            </translation>
+        </message>
+        <message>
+            <source>Copying started</source>
+            <translation>Copying started</translation>
+        </message>
+        <message numerus="yes">
+            <source>Copying finished with errors, %n entries processed</source>
+            <translation>
+                <numerusform>Copying finished with errors, %n entries processed</numerusform>
+                <numerusform>Copying finished with errors, %n entries processed</numerusform>
+                <numerusform>Copying finished with errors, %n entries processed</numerusform>
+            </translation>
+        </message>
+        <message numerus="yes">
+            <source>Copying finished, %n entries</source>
+            <translation>
+                <numerusform>Copying finished, %n entries</numerusform>
+                <numerusform>Copying finished, %n entries</numerusform>
+                <numerusform>Copying finished, %n entries</numerusform>
+            </translation>
+        </message>
+        <message numerus="yes">
+            <source>Copying %1, %n entries processed</source>
+            <translation>
+                <numerusform>Copying %1, %n entries processed</numerusform>
+                <numerusform>Copying %1, %n entries processed</numerusform>
+                <numerusform>Copying %1, %n entries processed</numerusform>
+            </translation>
+        </message>
+        <message>
+            <source>%1%</source>
+            <translation>%1%</translation>
+        </message>
+        <message>
+            <source>The destination is full.</source>
+            <translation>The destination is full.</translation>
+        </message>
+        <message>
+            <source>The selected entry could not be deleted permanently.</source>
+            <translation>The selected entry could not be deleted permanently.</translation>
+        </message>
+        <message>
+            <source>Byte name: <byte value="x0" />HH — one byte, 
+ — newline, \ — backslash. Escape sequences keep the original bytes.</source>
+            <translation>Byte name: HH — one byte, 
+ — newline, \ — backslash. Escape sequences keep the original bytes.</translation>
+        </message>
+        <message>
+            <source>Quick view: %1</source>
+            <translation>Quick view: %1</translation>
+        </message>
+        <message>
+            <source>Quick view</source>
+            <translation>Quick view</translation>
+        </message>
     </context>
     <context>
         <name>ListHeader</name>
@@ -1189,11 +1281,15 @@
             <extracomment>%n is the number of objects; %1 is the list of their names.</extracomment>
             <translation>
                 <numerusform>To be deleted: %n — %1</numerusform>
+                <numerusform>To be deleted: %n — %1</numerusform>
+                <numerusform>To be deleted: %n — %1</numerusform>
             </translation>
         </message>
         <message numerus="yes">
             <source>To be deleted: %n</source>
             <translation>
+                <numerusform>To be deleted: %n</numerusform>
+                <numerusform>To be deleted: %n</numerusform>
                 <numerusform>To be deleted: %n</numerusform>
             </translation>
         </message>
@@ -1641,11 +1737,15 @@
             <extracomment>%n is the number of objects in the trash; use the plural form the language needs.</extracomment>
             <translation>
                 <numerusform>Items: %n · %1</numerusform>
+                <numerusform>Items: %n · %1</numerusform>
+                <numerusform>Items: %n · %1</numerusform>
             </translation>
         </message>
         <message numerus="yes">
             <source>Items: %n</source>
             <translation>
+                <numerusform>Items: %n</numerusform>
+                <numerusform>Items: %n</numerusform>
                 <numerusform>Items: %n</numerusform>
             </translation>
         </message>
@@ -1653,6 +1753,8 @@
             <source>%n records could not be read: they are listed below without restore.</source>
             <extracomment>%n is the number of unreadable records; the list below is shown without restore.</extracomment>
             <translation>
+                <numerusform>%n records could not be read: they are listed below without restore.</numerusform>
+                <numerusform>%n records could not be read: they are listed below without restore.</numerusform>
                 <numerusform>%n records could not be read: they are listed below without restore.</numerusform>
             </translation>
         </message>
@@ -1936,12 +2038,16 @@ Last observed location: %2
             <extracomment>%n is the number of minutes since the object changed.</extracomment>
             <translation>
                 <numerusform>%n minutes ago</numerusform>
+                <numerusform>%n minutes ago</numerusform>
+                <numerusform>%n minutes ago</numerusform>
             </translation>
         </message>
         <message numerus="yes">
             <source>in %n minutes</source>
             <extracomment>%n is the number of minutes until the object changes.</extracomment>
             <translation>
+                <numerusform>in %n minutes</numerusform>
+                <numerusform>in %n minutes</numerusform>
                 <numerusform>in %n minutes</numerusform>
             </translation>
         </message>

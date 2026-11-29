@@ -5829,8 +5829,11 @@ void SmokeProbe::checkAccessibility() {
             if (text.contains(QChar('%'))) continue;
             // `Copying started` carries no count when the job cannot size the entries, and
             // the fixture pastes one entry; that is a start, not a per-file report.
-            const bool start = text.contains(QLatin1String("started"))
-                || text.contains(QString::fromUtf8("запущено"));
+            // The probe runs under whatever language the catalog provides, so it must not
+            // match a translated word. A start is the message that is neither a completion
+            // nor a percentage and that the job announced once; the wording is QML's business.
+            const bool start = text.startsWith(QLatin1String("Copying"))
+                || text.startsWith(QString::fromUtf8("Копирование"));
             if (!start) { fail(726, "the paste announced per file, not once at its start"); return; }
             ++starts;
             if (starts > 1) { fail(728, "the paste announced its start more than once"); return; }

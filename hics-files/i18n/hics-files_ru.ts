@@ -1082,6 +1082,96 @@
             <source>Selected: %1 of %2</source>
             <translation>Выделено: %1 из %2</translation>
         </message>
+        <message>
+            <source>modified %1</source>
+            <translation>изменён %1</translation>
+        </message>
+        <message>
+            <source>cut</source>
+            <translation>вырезано</translation>
+        </message>
+        <message>
+            <source>Contents of folder %1</source>
+            <translation>Содержимое папки %1</translation>
+        </message>
+        <message>
+            <source>Folder contents</source>
+            <translation>Содержимое папки</translation>
+        </message>
+        <message numerus="yes">
+            <source>%n entries</source>
+            <translation>
+                <numerusform>%n запись</numerusform>
+                <numerusform>%n записи</numerusform>
+                <numerusform>%n записей</numerusform>
+            </translation>
+        </message>
+        <message>
+            <source>%1, sorted by %2</source>
+            <translation>%1, сортировка по %2</translation>
+        </message>
+        <message numerus="yes">
+            <source>Copying %n entries started</source>
+            <translation>
+                <numerusform>Копирование %n записи начато</numerusform>
+                <numerusform>Копирование %n записей начато</numerusform>
+                <numerusform>Копирование %n записей начато</numerusform>
+            </translation>
+        </message>
+        <message>
+            <source>Copying started</source>
+            <translation>Копирование начато</translation>
+        </message>
+        <message numerus="yes">
+            <source>Copying finished with errors, %n entries processed</source>
+            <translation>
+                <numerusform>Копирование завершено с ошибками, обработана %n запись</numerusform>
+                <numerusform>Копирование завершено с ошибками, обработано %n записи</numerusform>
+                <numerusform>Копирование завершено с ошибками, обработано %n записей</numerusform>
+            </translation>
+        </message>
+        <message numerus="yes">
+            <source>Copying finished, %n entries</source>
+            <translation>
+                <numerusform>Копирование завершено, %n запись</numerusform>
+                <numerusform>Копирование завершено, %n записи</numerusform>
+                <numerusform>Копирование завершено, %n записей</numerusform>
+            </translation>
+        </message>
+        <message numerus="yes">
+            <source>Copying %1, %n entries processed</source>
+            <translation>
+                <numerusform>Копирование %1, обработана %n запись</numerusform>
+                <numerusform>Копирование %1, обработано %n записи</numerusform>
+                <numerusform>Копирование %1, обработано %n записей</numerusform>
+            </translation>
+        </message>
+        <message>
+            <source>%1%</source>
+            <translation>%1%</translation>
+        </message>
+        <message>
+            <source>The destination is full.</source>
+            <translation>Каталог назначения заполнен.</translation>
+        </message>
+        <message>
+            <source>The selected entry could not be deleted permanently.</source>
+            <translation>Выбранную запись не удалось удалить окончательно.</translation>
+        </message>
+        <message>
+            <source>Byte name: <byte value="x0" />HH — one byte, 
+ — newline, \ — backslash. Escape sequences keep the original bytes.</source>
+            <translation>Byte name: HH — one byte, 
+ — newline, \ — backslash. Escape sequences keep the original bytes.</translation>
+        </message>
+        <message>
+            <source>Quick view: %1</source>
+            <translation>Быстрый просмотр: %1</translation>
+        </message>
+        <message>
+            <source>Quick view</source>
+            <translation>Быстрый просмотр</translation>
+        </message>
     </context>
     <context>
         <name>ListHeader</name>
@@ -1161,7 +1251,7 @@
         </message>
         <message>
             <source>Byte name: &lt;byte value="x0"/&gt;HH — one byte, \n — newline, \\ — backslash. Escape sequences keep the original bytes.</source>
-            <translation>Байтовое имя: &lt;byte value="x0"/&gt;HH — один байт, \n — перевод строки, \\ — обратная косая черта. Escape-последовательности сохраняют исходные байты.</translation>
+            <translation>Байтовое имя: HH — один байт, \n — перевод строки, \\ — обратная косая черта. Escape-последовательности сохраняют исходные байты.</translation>
         </message>
         <message>
             <source>Renaming…</source>
