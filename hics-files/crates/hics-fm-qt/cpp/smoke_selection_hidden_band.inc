@@ -7,7 +7,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_HIDDEN_BAND") == 1) {
     static QElapsedTimer deadline;
     static quint64 frame = 0, barrier = 0;
     static ulong timestamp = 960000;
-    static QString sourceA, sourceB;
+    static QString sourceA, sourceB, beforeFilterClose;
     static QPointF from, to;
     if (!deadline.isValid()) deadline.start();
     if (!framesConnected) {
@@ -237,10 +237,20 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_HIDDEN_BAND") == 1) {
             || (additive && !actual.contains(expectedB[0]))) {
             fail("clearing filter failed to restore exact frozen A/B receipts and live delegates"); return;
         }
-        stage = 11; key(Qt::Key_Escape); return;
+        beforeFilterClose = sources();
+        stage = 11;
+        // A controlled backend clear now synchronises the field immediately:
+        // its first Escape already closed the empty bar. Never send another
+        // Escape into the view and silently clear the restored selection.
+        if (filter->property("visibleBar").toBool()) key(Qt::Key_Escape);
+        return;
     }
     if (stage == 11) {
         if (filter->property("visibleBar").toBool() || !view->hasActiveFocus()) return;
+        const bool additive = gesture == 1 || gesture == 2;
+        if (!counts(additive ? 2 : 1, additive ? 2 : 1) || !same(beforeFilterClose, sources())) {
+            fail("closing filter changed restored band selection"); return;
+        }
         if (++gesture < 4) { stage = 0; return; }
         stage = 30;
         m_copyJobGrab = window->contentItem()->grabToImage();

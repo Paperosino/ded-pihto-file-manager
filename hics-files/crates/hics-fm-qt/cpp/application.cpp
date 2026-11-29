@@ -658,6 +658,8 @@ void SmokeProbe::check() {
 #include "smoke_selection_context.inc"
 #include "smoke_selection_mixed.inc"
 #include "smoke_selection_hidden_band.inc"
+#include "smoke_active_pane.inc"
+#include "smoke_header_geometry.inc"
     if (qEnvironmentVariableIsSet("HICS_FM_PANEL_DEBUG")) {
         static int gate_trace = 0;
         if (gate_trace++ < 60) std::fprintf(stderr, "gate: watching=%d watchErr=%s refreshing=%d busy=%d err=%s\n",
@@ -703,7 +705,6 @@ void SmokeProbe::check() {
 #include "smoke_pending_open.inc"
 #include "smoke_preferences.inc"
 #include "smoke_view_menu.inc"
-#include "smoke_header_geometry.inc"
 #include "smoke_selection_handoff.inc"
 #include "smoke_view_flush.inc"
 #include "smoke_filter_retention.inc"
@@ -2503,7 +2504,8 @@ void SmokeProbe::check() {
             if (second->property("busy").toBool() || second->property("count").toInt() < 3) return;
             // REQ-VIEW-061: a fresh panel has no history, and a selection in one panel does
             // not touch the other.
-            if (second->property("canGoBack").toBool() || primary->property("canGoBack").toBool()) {
+            if (!second->property("canBack").isValid() || !primary->property("canBack").isValid()
+                || second->property("canBack").toBool() || primary->property("canBack").toBool()) {
                 std::fprintf(stderr, "split probe: a fresh panel already has history\n");
                 QCoreApplication::exit(633); return;
             }
@@ -2520,7 +2522,8 @@ void SmokeProbe::check() {
                 std::fprintf(stderr, "split probe: the second panel did not select\n");
                 QCoreApplication::exit(636); return;
             }
-            // REQ-VIEW-062: move that entry into the first panel's other folder.
+            // Controlled legacy backend MOVE, not REQ-VIEW-062 copy-to-other UI.
+            // The routed COPY contract is exercised by smoke_active_pane.inc.
             m_splitBefore = second->property("count").toInt();
             m_splitStage = 2;
             m_splitRetries = 0;
@@ -6414,6 +6417,7 @@ int run_gui_test(QQmlApplicationEngine& engine, const QString& output, int expec
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_CONTEXT") == 1
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_MIXED") == 1
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_HIDDEN_BAND") == 1
+        || qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE") == 1
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_RETAINED_HISTORY")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_RECOVERY_NAV")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_CROSSFS_MOVE");

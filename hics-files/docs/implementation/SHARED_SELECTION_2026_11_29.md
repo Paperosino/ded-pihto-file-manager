@@ -125,8 +125,10 @@ focusContent и guarded menu.onClosed сохраняются.
 
 ## Открытые границы
 
-- Полная SEL-030 navigation scroll memory, реальный overflow/eviction/reload
-  Miller cache >32 моделей и измерения больших каталогов не доказаны.
+- Полная SEL-030 navigation scroll memory и измерения больших каталогов не доказаны.
+  Дополнительная приёмка в ACTIVE_PANE_2026_11_29.md уже проверила фактическое
+  controller eviction/reload cache32 и восстановление cursor/scroll; это отдельный
+  сценарий от первоначального controlled destroy/recreate двух моделей.
 - Общая маршрутизация toolbar/shortcuts в активную панель ещё не завершена.
   Обновлённый HUD не является доказательством Back/Up/F2/F5/всех операций.
 - Clipboard own MIME с URI без frozen identity — отдельный прежний долг;

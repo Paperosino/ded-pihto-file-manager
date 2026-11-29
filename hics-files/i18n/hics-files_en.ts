@@ -1242,6 +1242,18 @@
             <source>Clear all selection</source>
             <translation>Clear all selection</translation>
         </message>
+    <message>
+        <source>Split view</source>
+        <translation>Split view</translation>
+    </message>
+    <message>
+        <source>Copy to other panel</source>
+        <translation>Copy to other panel</translation>
+    </message>
+    <message>
+        <source>Copy to other panel: %1</source>
+        <translation>Copy to other panel: %1</translation>
+    </message>
 </context>
     <context>
         <name>ListHeader</name>

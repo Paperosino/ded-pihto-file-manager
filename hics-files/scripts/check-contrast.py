@@ -42,6 +42,7 @@ PAIRS = [
     ("primary", "surfaceContainerHigh", 3.0, "inset focus ring inside unselected menu row"),
     ("primary", "errorContainer", 3.0, "focus ring of a view warning action"),
     ("primary", "primaryContainer", 3.0, "focus ring of the checked warning details action"),
+    ("inverseOnSurface", "inverseSurface", 4.5, "plain toolbar tooltip text"),
 ]
 
 ROLE = re.compile(r'readonly property color m(\w+): role\("[^"]*",\s*"(#[0-9a-fA-F]{6})"\)')

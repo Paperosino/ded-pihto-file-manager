@@ -63,10 +63,16 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
     selection_context_probe = os.environ.get("HICS_FM_SMOKE_SELECTION_CONTEXT") == "1"
     selection_mixed_probe = os.environ.get("HICS_FM_SMOKE_SELECTION_MIXED") == "1"
     selection_hidden_band_probe = os.environ.get("HICS_FM_SMOKE_SELECTION_HIDDEN_BAND") == "1"
-    shared_selection_probe = selection_context_probe or selection_mixed_probe or selection_hidden_band_probe
+    active_pane_probe = os.environ.get("HICS_FM_SMOKE_ACTIVE_PANE") == "1"
+    active_pane_copy = os.environ.get("HICS_FM_SMOKE_ACTIVE_PANE_COPY") == "1"
+    if active_pane_copy and not active_pane_probe:
+        raise SystemExit("active-pane copy requires the active-pane fixture")
+    shared_selection_probe = selection_context_probe or selection_mixed_probe or selection_hidden_band_probe or active_pane_probe
     if shared_selection_probe:
         (private / "selection-context-fixture").write_text("private shared selection acceptance\n")
         (home / ".private").write_bytes(b"hidden selection fixture")
+    if active_pane_probe:
+        (private / "active-pane-fixture").write_text("private active pane acceptance\n")
     if os.environ.get("HICS_FM_SMOKE_PENDING_OPEN") == "1":
         (private / "pending-open-fixture").write_text("hics-pending-open-fixture\n")
     (home / "file2.txt").write_text("second file")
@@ -130,6 +136,12 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         raise SystemExit("raw destination uses an existing directory; mkdir editing has its own fixture")
     folder_name = os.fsdecode(b"folder-\xff\n") if raw_destination else "folder"
     (home / folder_name).mkdir()
+    if active_pane_probe:
+        (home / folder_name / "left-note.txt").write_bytes(b"left pane data")
+        right = home / folder_name / "right"
+        (right / "nested").mkdir(parents=True)
+        (right / "right-note.txt").write_bytes(b"right pane data")
+        (right / "nested" / "leaf.txt").write_bytes(b"nested pane data")
     if selection_mixed_probe:
         for branch, payload in (('one', b'first nested source'), ('two', b'second nested source')):
             parent = home / folder_name / branch
@@ -286,6 +298,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         "HICS_FM_SMOKE_SELECTION_CONTEXT",
         "HICS_FM_SMOKE_SELECTION_MIXED",
         "HICS_FM_SMOKE_SELECTION_HIDDEN_BAND",
+        "HICS_FM_SMOKE_ACTIVE_PANE",
         "HICS_FM_SMOKE_RETAINED_HISTORY", "HICS_FM_SMOKE_FILE_TYPES", "HICS_FM_SMOKE_RECOVERY_NAV", "HICS_FM_SMOKE_HEADER", "HICS_FM_SMOKE_COLUMNW", "HICS_FM_SMOKE_GLOBALVIEW",
         "HICS_FM_SMOKE_CAPTION", "HICS_FM_SMOKE_VIEWSTATE", "HICS_FM_SMOKE_QUICKVIEW",
         "HICS_FM_SMOKE_SPLIT", "HICS_FM_SMOKE_TREE", "HICS_FM_SMOKE_ESCAPE",
@@ -606,19 +619,54 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         print(f"--- app stderr (rc={result.returncode}) ---\n{result.stderr}")
     if result.returncode:
         raise SystemExit(f"GUI smoke failed ({result.returncode}):\n{result.stderr}")
+    if environment.get("HICS_FM_SMOKE_HEADER_HORIZONTAL") == "1":
+        assert environment.get("HICS_FM_SMOKE_HEADER_GEOMETRY") == "1", "horizontal probe requires header geometry"
+        assert "PASS: narrow split640 retains live filenames; real horizontal scrollbar mouse drag" in result.stderr, result.stderr
+        assert "PASS: narrow scrolled split header corner plates" in result.stderr, result.stderr
+        assert Path(str(output) + ".horizontal.png").read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
     if broken_views:
         assert broken_views_path.read_bytes() == broken_views_body
         assert "preference persistence disabled; original file preserved:" in result.stderr
         print("PASS: corrupt preference file preserved; GUI starts with memory defaults and diagnostic")
     if shared_selection_probe:
-        expected_marker = ('PASS: shared selection hidden A then Ctrl-add B' if selection_context_probe
+        expected_marker = ('PASS: active-pane routed pointer/key commands' if active_pane_probe
+            else 'PASS: shared selection hidden A then Ctrl-add B' if selection_context_probe
             else 'PASS: mixed-parent Tree receipts survive collapse' if selection_mixed_probe
             else 'PASS: connected hidden A band B Escape')
         assert expected_marker in result.stderr, result.stderr
-        assert selection_inventory() == original_selection_inventory, 'selection/dialog scenario mutated fixture files'
+        if active_pane_probe:
+            route = 'mouse' if environment.get('HICS_FM_SMOKE_ACTIVE_PANE_MOUSE') == '1' else 'keyboard'
+            assert 'route=' + route in result.stderr, result.stderr
+            source_pane = 'primary' if environment.get('HICS_FM_SMOKE_ACTIVE_PANE_FROM_PRIMARY') == '1' else 'secondary'
+            assert 'sourcePane=' + source_pane in result.stderr, result.stderr
+            assert 'PASS: rendered split header corners' in result.stderr, result.stderr
+            assert 'PASS: active pane remains visibly outlined with zero selected objects' in result.stderr, result.stderr
+            assert Path(str(args.output) + '.tooltip.png').read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
         journal = private / 'state/hics-fm/undo.jsonl'
-        assert not journal.exists() or not journal.read_bytes(), 'selection/dialog scenario started a namespace job'
-        print('PASS: shared selection disk inventory, file bytes/inodes and empty mutation journal')
+        actual_inventory = selection_inventory()
+        if active_pane_copy:
+            assert '(copy executed;' in result.stderr, result.stderr
+            from_primary = environment.get('HICS_FM_SMOKE_ACTIVE_PANE_FROM_PRIMARY') == '1'
+            target_relative = folder_name + '/right/file2.txt' if from_primary else 'right-note.txt'
+            target = home / target_relative
+            source = home / 'file2.txt' if from_primary else home / folder_name / 'right' / 'right-note.txt'
+            copied = actual_inventory.pop(target_relative)
+            assert actual_inventory == original_selection_inventory, 'copy changed original fixture objects'
+            assert copied[1] == source.read_bytes() == (b'second file' if from_primary else b'right pane data')
+            assert copied[0] != source.stat().st_ino, 'copy must not move or hard-link its source'
+            records = [json.loads(line) for line in journal.read_text().splitlines()]
+            assert [r['k'] for r in records] == ['op.begin', 'step.done', 'op.commit']
+            assert len({r['op'] for r in records}) == 1
+            assert records[0]['kind'] == 'copy' and records[0]['source'] == source.as_uri()
+            assert records[0]['target'] == target.as_uri()
+            assert records[1]['created'] == target.as_uri()
+            assert int(records[1]['observed']['inode']) == target.stat().st_ino
+            assert records[2]['items'] == 1
+            print('PASS: active-pane copy preserves every original byte/inode; new target and terminal journal match disk')
+        else:
+            assert actual_inventory == original_selection_inventory, 'selection/dialog scenario mutated fixture files'
+            assert not journal.exists() or not journal.read_bytes(), 'selection/dialog scenario started a namespace job'
+            print('PASS: shared selection disk inventory, file bytes/inodes and empty mutation journal')
     if selection_context_probe:
         for suffix in ('.retained.png', '.filter-menu.png'):
             assert Path(str(args.output) + suffix).read_bytes().startswith(b'\x89PNG\r\n\x1a\n')

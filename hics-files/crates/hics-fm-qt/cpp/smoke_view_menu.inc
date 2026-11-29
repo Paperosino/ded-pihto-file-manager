@@ -131,6 +131,23 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_MENU") == 1) {
         if (!menu->property("opened").toBool()
             || qAbs(menu->property("opacity").toDouble() - 1) > 0.001
             || qAbs(menu->property("scale").toDouble() - 1) > 0.001) return;
+        auto* menuContent = menu->property("contentItem").value<QQuickItem*>();
+        if (menu->property("parent").value<QQuickItem*>() != button || !menuContent) {
+            fail("view popup is not anchored to its actual toolbar button"); return;
+        }
+        const auto contentRect = menuContent->mapRectToScene(menuContent->boundingRect());
+        const auto buttonRect = button->mapRectToScene(button->boundingRect());
+        const QRectF windowRect(0, 0, window->width(), window->height());
+        if (!windowRect.adjusted(-1, -1, 1, 1).contains(contentRect)
+            || contentRect.right() < buttonRect.left() || contentRect.left() > buttonRect.right()) {
+            fail("view popup content is detached from button or outside window"); return;
+        }
+        // When it fits below the anchor, a toolbar menu must not become a
+        // pointer-positioned context menu. Oversized text may require Qt's clamp.
+        if (menu->property("height").toDouble() + buttonRect.bottom() + 16 < window->height()
+            && contentRect.top() < buttonRect.bottom() - 1) {
+            fail("view popup did not open below its toolbar anchor"); return;
+        }
         int checked = 0;
         for (int index = 0; index < 5; ++index) {
             auto* candidate = root->findChild<QQuickItem*>(("viewMode-" + modes[index]).toUtf8().constData());

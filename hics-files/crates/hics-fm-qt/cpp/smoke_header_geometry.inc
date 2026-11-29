@@ -438,8 +438,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_HEADER_GEOMETRY") == 1) {
         if (!widthIs(fitted) || !geometry() || !rowAligned()) { fail("second Back lost parent width/alignment"); return; }
         if (horizontalProbe) {
             originalWindowWidth = window->width();
-            window->resize(640, window->height());
             if (!root->property("splitOpen").toBool() && !click("splitPanelButton")) { fail("split button unavailable"); return; }
+            window->resize(640, window->height());
             stage = 21; return;
         }
         stage = 18;

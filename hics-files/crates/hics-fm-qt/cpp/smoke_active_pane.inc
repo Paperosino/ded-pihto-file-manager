@@ -8,6 +8,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE") == 1) {
     static QString primaryMode, secondaryFilter, primaryFilter, frozenSources;
     static QString lastTarget;
     static QPointF lastPoint;
+    static ulong pointerStamp = 900000;
     if (!deadline.isValid()) deadline.start();
     if (!observingFrames) {
         observingFrames = true;
@@ -67,15 +68,21 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE") == 1) {
     auto click = [&](QObject* object) {
         auto* item = qobject_cast<QQuickItem*>(object);
         if (!item || !item->isVisible() || !item->isEnabled()) return false;
-        const auto point = item->mapToScene(QPointF(item->width()/2, item->height()/2));
+        // Details rows can be wider than their clipped viewport. Click the actual
+        // visible intersection, never an off-screen midpoint in the other pane.
+        QRectF visible = item->mapRectToScene(item->boundingRect())
+            .intersected(QRectF(0, 0, window->width(), window->height()));
+        for (auto* ancestor = item->parentItem(); ancestor; ancestor = ancestor->parentItem())
+            if (ancestor->clip()) visible = visible.intersected(ancestor->mapRectToScene(ancestor->boundingRect()));
+        if (visible.isEmpty()) return false;
+        const auto point = visible.center();
         lastTarget = item->objectName(); lastPoint = point;
         if (!QRectF(0, 0, window->width(), window->height()).contains(point)) return false;
-        static ulong timestamp = 900000;
-        timestamp += 1000;
+        pointerStamp += 1000;
         for (auto eventType : {QEvent::MouseMove, QEvent::MouseButtonPress, QEvent::MouseButtonRelease}) {
             QMouseEvent event(eventType, point, point, eventType == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton,
                 eventType == QEvent::MouseButtonPress ? Qt::LeftButton : Qt::NoButton, Qt::NoModifier);
-            event.setTimestamp(timestamp++); QCoreApplication::sendEvent(window, &event);
+            event.setTimestamp(pointerStamp++); QCoreApplication::sendEvent(window, &event);
         }
         return true;
     };
@@ -323,15 +330,55 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE") == 1) {
     if (stage == 27) {
         if (secondaryModel->property("count").toInt() != 2 || !frameReady()) return;
         if (state(model) != primaryFilter) { fail("secondary filter clear changed primary"); return; }
+        stage = 276; key(Qt::Key_K, Qt::ControlModifier); key(Qt::Key_Escape); return;
+    }
+    if (stage == 276) {
+        if (bar->property("visibleBar").toBool() || !frameReady()) return;
         auto* sourceView = copyFromPrimary ? primary : secondary;
         auto* sourceModel = copyFromPrimary ? model : secondaryModel;
         if (!click(row(sourceView, sourceModel, copyFromPrimary ? "/file2.txt" : "/right-note.txt"))) return;
         if (!QMetaObject::invokeMethod(sourceModel, "selectedSourcesJson", Q_RETURN_ARG(QString, frozenSources))) {
             fail("cannot freeze expected active-pane sources"); return;
         }
-        if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE_MOUSE") == 1) {
-            stage = 271; return;
+        stage = 277; return;
+    }
+    if (stage == 277) {
+        if (!frameReady()) return;
+        if (copyFromPrimary && (!bar->property("visibleBar").toBool()
+                || needle->property("text").toString() != "file2")) {
+            fail("remembered active filter stayed invisible after pane activation"); return;
         }
+        if (needle->property("activeFocus").toBool()) { fail("restoring filter stole pane focus"); return; }
+        stage = 272; return;
+    }
+    if (stage == 272) {
+        auto* button = qobject_cast<QQuickItem*>(object(root, "copyToOtherPanelButton"));
+        if (!button || !button->isVisible() || !button->isEnabled()) { fail("copy tooltip target unavailable"); return; }
+        const auto point = button->mapToScene(QPointF(button->width()/2, button->height()/2));
+        QMouseEvent move(QEvent::MouseMove, point, point, Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+        move.setTimestamp(pointerStamp++); stage = 273;
+        QCoreApplication::sendEvent(window, &move); return;
+    }
+    if (stage == 273) {
+        auto* button = object(root, "copyToOtherPanelButton");
+        auto* tip = object(button, "toolbarToolTip");
+        if (!tip || !tip->property("opened").toBool() || !frameReady()) return;
+        auto* label = valueObject(tip, "contentItem");
+        if (!label || label->property("textFormat").toInt() != static_cast<int>(Qt::PlainText)
+            || !tip->property("text").toString().contains(expectedTargetFolder)
+            || tip->property("activeFocus").toBool()) { fail("destination tooltip format/context/focus differs"); return; }
+        stage = 274;
+        m_copyJobGrab = window->contentItem()->grabToImage();
+        if (!m_copyJobGrab) { fail("tooltip capture unavailable"); return; }
+        connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this] {
+            const bool saved = m_copyJobGrab->saveToFile(qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT") + ".tooltip.png");
+            m_copyJobGrab.clear();
+            if (!saved) { stage = -1; QCoreApplication::exit(896); return; }
+            stage = qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE_MOUSE") == 1 ? 271 : 269;
+        });
+        return;
+    }
+    if (stage == 269) {
         stage = 270; key(Qt::Key_L, Qt::ControlModifier); return;
     }
     if (stage == 270) {
@@ -378,8 +425,12 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE") == 1) {
         auto* dialog = object(root, "copyDialog");
         if (!dialog || !dialog->property("opened").toBool() || !frameReady()) return;
         if (!copySnapshotMatches()) { fail("copy-to-other snapshot differs"); return; }
-        // Modal shielding must prevent a pointer behind the dialog from retargeting it.
-        click(copyFromPrimary ? row(secondary, secondaryModel, "/right-note.txt") : row(primary, model, "/file2.txt")); stage = 29; return;
+        // CONTROLLED context mutation: a narrow modal covers the other row, so a
+        // click at that row's coordinates would legitimately hit the picker.
+        // Change only the public pane context to prove the dialog's independence.
+        stage = 29;
+        if (!root->setProperty("secondaryActive", copyFromPrimary)) fail("controlled pane context change unavailable");
+        return;
     }
     if (stage == 29) {
         if (!frameReady()) return;
@@ -412,15 +463,61 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE") == 1) {
     if (stage == 30) {
         if (object(root, "copyDialog")->property("visible").toBool() || !frameReady()) return;
         if (location(model) != home || location(secondaryModel) != right || state(model) != primaryFilter) { fail("inactive pane state changed"); return; }
+        if (valueObject(root, "activeFileView") != (copyFromPrimary ? primary : secondary)) {
+            fail("dialog returned focus to a different pane"); return;
+        }
+        stage = 32;
+        if (!click(object(root, "clearAllSelectionButton"))) fail("active-pane clear action unavailable");
+        return;
+    }
+    if (stage == 32) {
+        if (!frameReady()) return;
+        auto* active = copyFromPrimary ? primary : secondary;
+        if (valueObject(root, "activeFileView") != active || active->property("selectionCount").toInt() != 0
+            || active->property("retainedSelectionCount").toInt() != 0) { fail("clearing selection lost active pane or retained sources"); return; }
+        QList<QPointF> corners;
+        for (auto* pane : {primary, secondary}) {
+            auto* item = qobject_cast<QQuickItem*>(pane);
+            if (!item || pane->property("paneFrameRadius").toDouble() <= 3) { fail("pane corner token missing"); return; }
+            corners << item->mapToScene(QPointF(1, 1)) << item->mapToScene(QPointF(item->width()-2, 1));
+        }
+        QQmlExpression surfaceExpression(qmlContext(root), root, QStringLiteral("Theme.surface"));
+        const auto surfaceValue = surfaceExpression.evaluate();
+        if (surfaceExpression.hasError() || !surfaceValue.canConvert<QColor>()) { fail("cannot read actual canvas color"); return; }
+        const QColor surface = surfaceValue.value<QColor>();
+        QQmlExpression primaryExpression(qmlContext(root), root, QStringLiteral("Theme.primary"));
+        const auto primaryValue = primaryExpression.evaluate();
+        if (primaryExpression.hasError() || !primaryValue.canConvert<QColor>()) { fail("cannot read active outline color"); return; }
+        const QColor outline = primaryValue.value<QColor>();
+        auto* activeItem = qobject_cast<QQuickItem*>(active);
+        const QPointF activeEdge = activeItem->mapToScene(QPointF(1, activeItem->height()/2));
+        const QSize logicalSize(window->width(), window->height());
         stage = 31;
         m_copyJobGrab = window->contentItem()->grabToImage();
         if (!m_copyJobGrab) { fail("capture failed"); return; }
-        connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this] {
+        connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this, corners, surface, outline, activeEdge, logicalSize] {
             if (stage != 31) return;
             const bool saved = m_copyJobGrab->saveToFile(qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT"));
+            const QImage pixels = m_copyJobGrab->image();
             m_copyJobGrab.clear();
             stage = -1;
             if (!saved) { std::fprintf(stderr, "active-pane: PNG save failed\n"); QCoreApplication::exit(896); return; }
+            for (const auto& point : corners) {
+                const QPoint pixel(static_cast<int>(point.x() * pixels.width() / logicalSize.width()),
+                    static_cast<int>(point.y() * pixels.height() / logicalSize.height()));
+                if (!pixels.rect().contains(pixel) || pixels.pixelColor(pixel) != surface) {
+                    qWarning() << "active-pane corner bleed" << pixel << "actual" << pixels.pixelColor(pixel) << "expected" << surface;
+                    QCoreApplication::exit(897); return;
+                }
+            }
+            const QPoint edgePixel(static_cast<int>(activeEdge.x() * pixels.width() / logicalSize.width()),
+                static_cast<int>(activeEdge.y() * pixels.height() / logicalSize.height()));
+            if (!pixels.rect().contains(edgePixel) || pixels.pixelColor(edgePixel) != outline) {
+                qWarning() << "active-pane outline missing without selection" << edgePixel;
+                QCoreApplication::exit(897); return;
+            }
+            std::fprintf(stderr, "PASS: rendered split header corners match the canvas outside rounded pane outlines\n");
+            std::fprintf(stderr, "PASS: active pane remains visibly outlined with zero selected objects\n");
             std::fprintf(stderr, "PASS: active-pane routed pointer/key commands, independent navigation/modes, editor cancellation, filter ownership and copy destination snapshot (%s; route=%s; sourcePane=%s)\n",
                 qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE_COPY") == 1 ? "copy executed" : "no copy executed",
                 qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE_MOUSE") == 1 ? "mouse" : "keyboard",

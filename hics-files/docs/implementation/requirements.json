@@ -20642,18 +20642,26 @@
    "source": "docs/spec/12-views.md",
    "line": 188,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "ColumnsView cache32 reuses cached model objects, defers navigation within its owner lifetime; see ACTIVE_PANE_2026_11_29.md."
+   ],
+   "verification_evidence": [
+    "2026-11-29 pane-final-columns-stress.log PASS: real cache overflow/eviction and cached deepest QObject reuse. This does not count backend reads/strace and does not prove the full no-reread clause."
+   ]
   },
   {
    "id": "REQ-VIEW-052",
    "source": "docs/spec/12-views.md",
    "line": 189,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "ColumnsView retains URI+frozen identity cursor/anchor and scroll offset across model eviction; owner-bound restore timers retain slot admission."
+   ],
+   "verification_evidence": [
+    "2026-11-29 pane-final-columns-stress.log PASS: actual first model destruction/reacquisition, cursor and contentY=327 restored within1 logical pixel after frame; second eviction and inode replacement refuses inherited cursor. Controller activateColumn/contentY injection, not natural pointer reachability; full resize/filter/scale matrix remains open."
+   ]
   },
   {
    "id": "REQ-VIEW-053",
@@ -20710,10 +20718,12 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "HicsFileManager.qml:secondaryLoader FolderModel/FileView; core/history.rs; FileView.qml columnsHistory"
+    "HicsFileManager.qml:secondaryLoader FolderModel/FileView; core/history.rs; FileView.qml columnsHistory",
+    "2026-11-29 activeFileView/activeFolder route shared commands to actual per-pane model, including active Columns child; navigation histories remain per FileView/FolderModel."
    ],
    "verification_evidence": [
-    "HICS_FM_SMOKE_SPLIT проверяет второй model/selection и пустую history, не обе нетривиальные histories"
+    "HICS_FM_SMOKE_SPLIT проверяет второй model/selection и пустую history, не обе нетривиальные histories",
+    "2026-11-29 routed pane-final-* scenarios: two distinct nontrivial plain histories, Up/Back/Forward in each leaves the other unchanged, address and mode commands target active pane. Full mixed Columns-history/session matrix remains open."
    ],
    "previous_evidence": {
     "status": "met",
@@ -20740,10 +20750,12 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "HicsFileManager.qml:sendToOtherPanel/Shortcut CtrlShiftM"
+    "[Historical pre-fix] HicsFileManager.qml:sendToOtherPanel/Shortcut CtrlShiftM",
+    "2026-11-29 sendToOtherPanel now captures visible URI+identity and opens CopyDialog for otherFileView.activeLocation. Native toolbar action supports mouse and physical CtrlL/Tab/Space; erroneous CtrlShiftM MOVE binding removed."
    ],
    "verification_evidence": [
-    "HICS_FM_SMOKE_SPLIT выполняет MOVE, это не доказательство COPY"
+    "HICS_FM_SMOKE_SPLIT выполняет MOVE, это не доказательство COPY",
+    "2026-11-29 pane-final-primary-keyboard, secondary-keyboard, primary-mouse-ru and secondary-mouse logs PASS actual COPY in both directions. Independent original bytes/inodes, one new distinct inode, exact source/target/observed target identity and one terminal journal transaction. Controlled context mutation tests dialog snapshot; full concurrent-job/busy/failure matrix is separate."
    ],
    "previous_evidence": {
     "status": "met",

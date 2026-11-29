@@ -1248,6 +1248,18 @@
             <source>Clear all selection</source>
             <translation>Снять всё выделение</translation>
         </message>
+    <message>
+        <source>Split view</source>
+        <translation>Две панели</translation>
+    </message>
+    <message>
+        <source>Copy to other panel</source>
+        <translation>Копировать в другую панель</translation>
+    </message>
+    <message>
+        <source>Copy to other panel: %1</source>
+        <translation>Копировать в другую панель: %1</translation>
+    </message>
 </context>
     <context>
         <name>ListHeader</name>
