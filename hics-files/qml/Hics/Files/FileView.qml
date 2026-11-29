@@ -637,6 +637,7 @@ FocusScope {
         widths: root.columnWidths
         columnGap: root.columnGap
         nameWidth: root.nameColumnWidth
+        iconWidth: root.rowIconWidth
         columnDefaults: [root.sizeColumnWidth, root.modifiedColumnWidth, root.typeColumnWidth]
         onColumnWidthsChanged: widths => {
             // The rows read this same value, so a resize moves the cells with the header
