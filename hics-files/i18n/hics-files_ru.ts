@@ -1409,6 +1409,66 @@
             <translation>Изменён</translation>
         </message>
         <message>
+            <source>Change permissions</source>
+            <translation>Изменить права доступа</translation>
+        </message>
+        <message>
+            <source>Read</source>
+            <translation>Чтение</translation>
+        </message>
+        <message>
+            <source>Write</source>
+            <translation>Запись</translation>
+        </message>
+        <message>
+            <source>Execute</source>
+            <translation>Выполнение</translation>
+        </message>
+        <message>
+            <source>Owner</source>
+            <translation>Владелец</translation>
+        </message>
+        <message>
+            <source>Group</source>
+            <translation>Группа</translation>
+        </message>
+        <message>
+            <source>Others</source>
+            <translation>Остальные</translation>
+        </message>
+        <message>
+            <source>%1: %2</source>
+            <translation>%1: %2</translation>
+        </message>
+        <message>
+            <source>This object also has set-user-ID, set-group-ID or sticky bits. They are kept when you change the permissions above.</source>
+            <translation>У этого объекта есть биты set-user-ID, set-group-ID или sticky. При изменении прав выше они сохраняются.</translation>
+        </message>
+        <message>
+            <source>Remove special bits</source>
+            <translation>Снять специальные биты</translation>
+        </message>
+        <message>
+            <source>Octal mode, for example 640</source>
+            <translation>Восьмеричный режим, например 640</translation>
+        </message>
+        <message>
+            <source>Octal mode</source>
+            <translation>Восьмеричный режим</translation>
+        </message>
+        <message>
+            <source>Apply</source>
+            <translation>Применить</translation>
+        </message>
+        <message>
+            <source>A symbolic link does not have permissions of its own, so they cannot be changed.</source>
+            <translation>У символической ссылки нет собственных прав доступа, поэтому изменить их нельзя.</translation>
+        </message>
+        <message>
+            <source>Permissions of special files are shown but cannot be changed here.</source>
+            <translation>Права специальных файлов показаны, но здесь не изменяются.</translation>
+        </message>
+        <message>
             <source>These are the link's own properties, not its target's.</source>
             <translation>Показаны свойства самой ссылки, а не её цели.</translation>
         </message>
@@ -2002,6 +2062,30 @@ Last observed location: %2
         <message>
             <source>Folders can only be moved within one filesystem for now.</source>
             <translation>Папки пока перемещаются только в пределах одной файловой системы.</translation>
+        </message>
+        <message>
+            <source>The object changed on disk while its properties were open. Open the properties again.</source>
+            <translation>Объект на диске изменился, пока были открыты его свойства. Откройте свойства заново.</translation>
+        </message>
+        <message>
+            <source>Only the owner of this object can change its permissions. Ask the owner or an administrator.</source>
+            <translation>Менять права доступа может только владелец объекта. Попросите владельца или администратора.</translation>
+        </message>
+        <message>
+            <source>The filesystem refused the change. The object may be protected by an attribute or by a security policy.</source>
+            <translation>Файловая система отклонила изменение. Возможно, объект защищён атрибутом или политикой безопасности.</translation>
+        </message>
+        <message>
+            <source>The volume is mounted read-only, so permissions cannot be changed.</source>
+            <translation>Том смонтирован только для чтения, поэтому права доступа изменить нельзя.</translation>
+        </message>
+        <message>
+            <source>The system removed the set-user-ID, set-group-ID or sticky bit when the permissions changed, because the owner is not allowed to hold it.</source>
+            <translation>Система сняла бит set-user-ID, set-group-ID или sticky при изменении прав: владелец не вправе его иметь.</translation>
+        </message>
+        <message>
+            <source>Permissions of a symbolic link cannot be changed. Its target keeps the permissions it has.</source>
+            <translation>Права символической ссылки изменить нельзя. Права её цели остаются прежними.</translation>
         </message>
         <message>
             <source>You do not have permission to move this object to the trash.</source>

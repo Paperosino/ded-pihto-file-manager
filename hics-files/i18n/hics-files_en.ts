@@ -1409,6 +1409,66 @@
             <translation>Changed</translation>
         </message>
         <message>
+            <source>Change permissions</source>
+            <translation>Change permissions</translation>
+        </message>
+        <message>
+            <source>Read</source>
+            <translation>Read</translation>
+        </message>
+        <message>
+            <source>Write</source>
+            <translation>Write</translation>
+        </message>
+        <message>
+            <source>Execute</source>
+            <translation>Execute</translation>
+        </message>
+        <message>
+            <source>Owner</source>
+            <translation>Owner</translation>
+        </message>
+        <message>
+            <source>Group</source>
+            <translation>Group</translation>
+        </message>
+        <message>
+            <source>Others</source>
+            <translation>Others</translation>
+        </message>
+        <message>
+            <source>%1: %2</source>
+            <translation>%1: %2</translation>
+        </message>
+        <message>
+            <source>This object also has set-user-ID, set-group-ID or sticky bits. They are kept when you change the permissions above.</source>
+            <translation>This object also has set-user-ID, set-group-ID or sticky bits. They are kept when you change the permissions above.</translation>
+        </message>
+        <message>
+            <source>Remove special bits</source>
+            <translation>Remove special bits</translation>
+        </message>
+        <message>
+            <source>Octal mode, for example 640</source>
+            <translation>Octal mode, for example 640</translation>
+        </message>
+        <message>
+            <source>Octal mode</source>
+            <translation>Octal mode</translation>
+        </message>
+        <message>
+            <source>Apply</source>
+            <translation>Apply</translation>
+        </message>
+        <message>
+            <source>A symbolic link does not have permissions of its own, so they cannot be changed.</source>
+            <translation>A symbolic link does not have permissions of its own, so they cannot be changed.</translation>
+        </message>
+        <message>
+            <source>Permissions of special files are shown but cannot be changed here.</source>
+            <translation>Permissions of special files are shown but cannot be changed here.</translation>
+        </message>
+        <message>
             <source>These are the link's own properties, not its target's.</source>
             <translation>These are the link's own properties, not its target's.</translation>
         </message>
@@ -2002,6 +2062,30 @@ Last observed location: %2
         <message>
             <source>Folders can only be moved within one filesystem for now.</source>
             <translation>Folders can only be moved within one filesystem for now.</translation>
+        </message>
+        <message>
+            <source>The object changed on disk while its properties were open. Open the properties again.</source>
+            <translation>The object changed on disk while its properties were open. Open the properties again.</translation>
+        </message>
+        <message>
+            <source>Only the owner of this object can change its permissions. Ask the owner or an administrator.</source>
+            <translation>Only the owner of this object can change its permissions. Ask the owner or an administrator.</translation>
+        </message>
+        <message>
+            <source>The filesystem refused the change. The object may be protected by an attribute or by a security policy.</source>
+            <translation>The filesystem refused the change. The object may be protected by an attribute or by a security policy.</translation>
+        </message>
+        <message>
+            <source>The volume is mounted read-only, so permissions cannot be changed.</source>
+            <translation>The volume is mounted read-only, so permissions cannot be changed.</translation>
+        </message>
+        <message>
+            <source>The system removed the set-user-ID, set-group-ID or sticky bit when the permissions changed, because the owner is not allowed to hold it.</source>
+            <translation>The system removed the set-user-ID, set-group-ID or sticky bit when the permissions changed, because the owner is not allowed to hold it.</translation>
+        </message>
+        <message>
+            <source>Permissions of a symbolic link cannot be changed. Its target keeps the permissions it has.</source>
+            <translation>Permissions of a symbolic link cannot be changed. Its target keeps the permissions it has.</translation>
         </message>
         <message>
             <source>You do not have permission to move this object to the trash.</source>

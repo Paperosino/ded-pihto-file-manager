@@ -32,19 +32,43 @@ mod qobject {
         #[qproperty(QString, io_block_size, cxx_name = "ioBlockSize")]
         #[qproperty(QString, item_count, cxx_name = "itemCount")]
         #[qproperty(i32, kind)]
+        // REQ-META-005: the current low-nine-bit mode, which the editor starts from.
+        #[qproperty(u32, mode)]
+        // REQ-META-005: set when the object carries any of setuid/setgid/sticky, so the
+        // dialog can leave the grid locked until a person says they want to edit bits.
+        #[qproperty(bool, special_bits, cxx_name = "specialBits")]
+        // REQ-META-047: a symbolic link has no permissions of its own, so the field is
+        // disabled — and the reason is carried, not guessed in QML.
+        #[qproperty(bool, mode_editable, cxx_name = "modeEditable")]
+        // REQ-META-048: why the last change failed, already localized; empty otherwise.
+        #[qproperty(QString, mode_error, cxx_name = "modeError")]
+        #[qproperty(bool, saving)]
         type PropertiesModel = super::PropertiesModelRust;
         #[qinvokable]
         fn inspect(self: Pin<&mut PropertiesModel>, uri: &QString, name: &QString);
         #[qinvokable]
         fn cancel(self: Pin<&mut PropertiesModel>);
+        /// Apply one bit of the nine `rwx` bits (REQ-META-005).
+        #[qinvokable]
+        #[cxx_name = "togglePermission"]
+        fn toggle_permission(self: Pin<&mut PropertiesModel>, shift: i32);
+        /// Apply all nine bits at once, from a parsed octal text field.
+        #[qinvokable]
+        #[cxx_name = "applyMode"]
+        fn apply_mode(self: Pin<&mut PropertiesModel>, octal: &QString);
+        /// Drop setuid, setgid and sticky on purpose (REQ-META-005 "do not set by accident").
+        #[qinvokable]
+        #[cxx_name = "clearSpecialBits"]
+        fn clear_special_bits(self: Pin<&mut PropertiesModel>);
     }
     impl cxx_qt::Threading for PropertiesModel {}
 }
+use crate::model::{codes, message};
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 use hics_fm_backend_local::LocalBackend;
 use hics_fm_core::{DirGeneration, Uri};
-use hics_fm_vfs::{EntryKind, Follow, OpContext, StatSync, VfsBackend};
+use hics_fm_vfs::{EntryKind, Follow, OpContext, StatSync, VfsBackend, VfsError};
 use std::{
     pin::Pin,
     time::{Duration, Instant},
@@ -73,6 +97,14 @@ pub struct PropertiesModelRust {
     io_block_size: QString,
     item_count: QString,
     kind: i32,
+    mode: u32,
+    special_bits: bool,
+    mode_editable: bool,
+    mode_error: QString,
+    saving: bool,
+    /// The URI the dialog describes. A change is addressed by this and never by the name
+    /// shown, so a row whose display name was lossy still edits the right entry.
+    uri: Option<Uri>,
     generation: u64,
     cancellation: CancellationToken,
 }
@@ -108,6 +140,12 @@ impl qobject::PropertiesModel {
         self.as_mut().set_io_block_size(QString::default());
         self.as_mut().set_item_count(QString::default());
         self.as_mut().set_kind(0);
+        self.as_mut().set_mode(0);
+        self.as_mut().set_special_bits(false);
+        self.as_mut().set_mode_editable(false);
+        self.as_mut().set_mode_error(QString::default());
+        self.as_mut().set_saving(false);
+        self.as_mut().rust_mut().uri = None;
         let parsed = match Uri::parse(&uri.to_string()) {
             Ok(uri) => uri,
             Err(error) => {
@@ -115,6 +153,7 @@ impl qobject::PropertiesModel {
                 return;
             },
         };
+        self.as_mut().rust_mut().uri = Some(parsed.clone());
         let bytes = parsed.local_bytes().rsplit(|b| *b == b'/').next().unwrap_or_default();
         let hex = bytes.iter().map(|byte| format!("{byte:02X}")).collect::<Vec<_>>().join(" ");
         self.as_mut().set_name_bytes(QString::from(&hex));
@@ -275,12 +314,194 @@ impl qobject::PropertiesModel {
                             EntryKind::Special => 4,
                             _ => 0,
                         });
+                        // REQ-META-005: the editor starts from the mode on disk. A link has
+                        // no permissions of its own, and a special file has no bit grid, so
+                        // the field is disabled for both rather than offering an action the
+                        // kernel would refuse or, worse, apply to another object.
+                        let mode = meta.mode.unwrap_or_default() & 0o7777;
+                        model.as_mut().set_mode(mode);
+                        model.as_mut().set_special_bits(mode & 0o7000 != 0);
+                        model.as_mut().set_mode_editable(matches!(
+                            meta.kind,
+                            EntryKind::File | EntryKind::Directory
+                        ));
                     },
                     Err(error) => model.as_mut().set_error(QString::from(&error.to_string())),
                 }
                 model.set_busy(false);
             });
         });
+    }
+}
+
+/// The bits the editor can change, in the order the grid shows them.
+const GRID_BITS: [i32; 9] = [8, 7, 6, 5, 4, 3, 2, 1, 0];
+
+/// Why a change is being made, which decides what happens to the special bits.
+///
+/// The grid and the text field never mention setuid/setgid/sticky, so a change they start
+/// keeps them. Only the dedicated control starts [`Saving::ClearSpecial`], and that is the
+/// one case where their absence is the request rather than an accident (REQ-META-005).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Saving {
+    /// Keep whatever special bits the object has.
+    Change,
+    /// Drop setuid, setgid and sticky on purpose.
+    ClearSpecial,
+}
+
+impl qobject::PropertiesModel {
+    /// Apply one bit of the nine `rwx` bits (REQ-META-005).
+    ///
+    /// The new mode is computed here, from the mode the dialog shows, and the special bits
+    /// are **kept**: a person clicking a grid did not ask to drop a set-uid bit, and a
+    /// `chmod` that silently cleared it would be a second, unrequested change (spec 08
+    /// §5.6: a clearing caused by the system must be reported, not done quietly).
+    pub fn toggle_permission(mut self: Pin<&mut Self>, shift: i32) {
+        eprintln!("PERMDIAG toggle({shift}) enter");
+        let bit = u32::try_from(shift).ok().filter(|bit| GRID_BITS.contains(&(*bit as i32)));
+        let Some(bit) = bit else {
+            self.as_mut().refuse_change();
+            return;
+        };
+        let mode = *self.mode();
+        // The high bit is inside the grid, so the low three are shifted from 0 and the rest
+        // from a one that is already there; `1 << bit` is exact for both.
+        let flipped = mode ^ (1 << bit);
+        self.as_mut().apply_mode_internal(flipped, Saving::Change);
+    }
+
+    /// Apply all nine bits at once, from a text field such as `750` (REQ-META-005).
+    ///
+    /// Four digits are accepted so a value copied from `ls` (`4755`) is understood, but the
+    /// special bits in it are **not** applied: a person typing a mode has not thereby asked
+    /// to make a file set-uid. The dialog says so, and the dedicated control drops or keeps
+    /// them.
+    pub fn apply_mode(mut self: Pin<&mut Self>, octal: &QString) {
+        let text = octal.to_string();
+        match octal_mode_value(&text) {
+            Some(value) => self.as_mut().apply_mode_internal(value, Saving::Change),
+            None => self.as_mut().refuse_change(),
+        }
+    }
+
+    /// Drop setuid, setgid and sticky on purpose (REQ-META-005).
+    ///
+    /// This is the only path that clears a special bit, and it clears all three at once:
+    /// a partial "keep set-gid but drop set-uid" control would need its own explanation,
+    /// and the spec gives no rule for it.
+    pub fn clear_special_bits(mut self: Pin<&mut Self>) {
+        let normal = *self.mode() & 0o777;
+        self.as_mut().apply_mode_internal(normal, Saving::ClearSpecial);
+    }
+
+    /// The one place a permission change starts, whichever control asked for it.
+    fn apply_mode_internal(mut self: Pin<&mut Self>, requested: u32, intent: Saving) {
+        let requested = requested & 0o7777;
+        eprintln!("PERMDIAG internal requested={requested:04o} intent={intent:?}");
+        let Some(uri) = self.rust().uri.clone() else { return };
+        eprintln!(
+            "PERMDIAG uri ok busy={} saving={} editable={}",
+            *self.busy(),
+            *self.saving(),
+            *self.mode_editable()
+        );
+        if *self.busy() || *self.saving() || !*self.mode_editable() {
+            return;
+        }
+        let current = *self.mode();
+        let clears = special_clears(current, requested, intent);
+        // A click on a bit that is already in the requested state changes nothing; firing a
+        // syscall for it would only move `ctime` and reload the panel for no reason.
+        if requested & 0o777 == current & 0o777 && !clears {
+            return;
+        }
+        let Some(runtime) = crate::RUNTIME.get() else {
+            self.as_mut().set_mode_error(message(codes::RUNTIME_UNAVAILABLE, &[]));
+            return;
+        };
+        let Some(generation) = self.rust().generation.checked_add(1) else {
+            self.as_mut().refuse_change();
+            return;
+        };
+        let keep_special = !clears;
+        let mut context = OpContext::new(DirGeneration(generation));
+        context.deadline = Some(Instant::now() + Duration::from_secs(10));
+        self.as_mut().rust_mut().generation = generation;
+        self.as_mut().rust_mut().cancellation = context.cancellation.clone();
+        let cancellation = context.cancellation.clone();
+        self.as_mut().set_mode_error(QString::default());
+        self.as_mut().set_saving(true);
+        let qt = self.qt_thread();
+        eprintln!("PERMDIAG start requested={requested:04o} keep={keep_special} gen={generation}");
+        runtime.spawn(async move {
+            let result = LocalBackend.set_mode(&uri, requested, keep_special, context).await;
+            eprintln!("PERMDIAG result={:?}", result);
+            let _ = qt.queue(move |mut model| {
+                if cancellation.is_cancelled() || model.rust().generation != generation {
+                    return;
+                }
+                model.as_mut().set_saving(false);
+                match result {
+                    Ok(change) => {
+                        // Show what the kernel reports, not what was asked for: a set-gid
+                        // the caller cannot hold is cleared by the kernel itself.
+                        model.as_mut().set_mode(change.applied);
+                        model.as_mut().set_special_bits(change.applied & 0o7000 != 0);
+                        model.as_mut().set_permissions(QString::from(&format!(
+                            "{} ({})",
+                            hics_fm_core::symbolic_mode(change.applied),
+                            hics_fm_core::octal_mode(change.applied)
+                        )));
+                        model.as_mut().set_mode_error(if change.special_bits_cleared {
+                            message(codes::PERMISSIONS_SPECIAL_CLEARED, &[])
+                        } else {
+                            QString::default()
+                        });
+                    },
+                    Err(error) => model.as_mut().set_mode_error(describe_change_error(&error)),
+                }
+            });
+        });
+    }
+
+    fn refuse_change(mut self: Pin<&mut Self>) {
+        self.as_mut().set_mode_error(message(codes::PERMISSIONS_REFUSED, &[]));
+    }
+}
+
+/// Whether the requested mode deliberately clears a special bit the object has.
+///
+/// The grid never sends special bits, so a request that omits them is not by itself a
+/// request to clear them. Only [`qobject::PropertiesModel::clear_special_bits`] starts
+/// [`Saving::ClearSpecial`], and that is the one case where their absence is the request
+/// rather than an accident (REQ-META-005: a person must not lose a set-uid bit by chance).
+fn special_clears(current: u32, requested: u32, intent: Saving) -> bool {
+    intent == Saving::ClearSpecial && current & 0o7000 != 0 && requested == current & 0o777
+}
+
+/// Parse an octal mode a person typed: two to four digits, never more than `0o7777`.
+fn octal_mode_value(text: &str) -> Option<u32> {
+    let trimmed = text.trim();
+    if !(2..=4).contains(&trimmed.len()) || trimmed.starts_with('+') {
+        return None;
+    }
+    u32::from_str_radix(trimmed, 8).ok().filter(|value| *value <= 0o777)
+}
+
+/// The sentence for a failed change, chosen by code so Rust carries no display text
+/// (REQ-I18N-002, REQ-META-048).
+fn describe_change_error(error: &VfsError) -> QString {
+    match error {
+        VfsError::PermissionDenied { .. } => message(codes::PERMISSIONS_NOT_OWNER, &[]),
+        VfsError::Io { source, .. } => match source.raw_os_error() {
+            Some(libc::EROFS) => message(codes::PERMISSIONS_READ_ONLY, &[]),
+            Some(libc::ENXIO) => message(codes::PERMISSIONS_REFUSED, &[]),
+            _ => message(codes::PERMISSIONS_REFUSED, &[]),
+        },
+        VfsError::NotFound { .. } => message(codes::PERMISSIONS_CHANGED, &[]),
+        VfsError::Cancelled | VfsError::Timeout => message(codes::OPERATION_CANCELLED, &[]),
+        _ => message(codes::PERMISSIONS_REFUSED, &[]),
     }
 }
 

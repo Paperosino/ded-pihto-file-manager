@@ -107,6 +107,16 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         if listing.returncode or "user:nobody:r--" not in listing.stdout:
             raise SystemExit("getfacl does not confirm the fixture ACL")
+    # REQ-META-005: changing permissions from the dialog is a mutation, so it runs in its own
+    # fixture. `file10.txt` carries every special bit the probe must prove survives: set-user-ID
+    # is kept through a grid change and dropped only by the explicit action, and the link to it
+    # must stay refused without touching the target.
+    permissions_probe = os.environ.get("HICS_FM_SMOKE_PERMISSIONS") == "1"
+    if permissions_probe:
+        if os.environ.get("HICS_FM_SMOKE_PROPERTIES") == "1" or os.environ.get("HICS_FM_SMOKE_ACL") == "1":
+            raise SystemExit("the permissions probe replaces the read-only properties fixture")
+        (home / "file10.txt").chmod(0o4755)
+        (home / "link.txt").symlink_to("file10.txt")
     if raw_destination and os.environ.get("HICS_FM_SMOKE_COPY_MKDIR") == "1":
         raise SystemExit("raw destination uses an existing directory; mkdir editing has its own fixture")
     folder_name = os.fsdecode(b"folder-\xff\n") if raw_destination else "folder"
@@ -212,6 +222,14 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         environment["HICS_FM_SMOKE_LIVE_TIMES"] = "1"
         environment["HICS_FM_TEST_TIME_START"] = str(now)
         environment["TZ"] = "UTC"
+    if permissions_probe:
+        # The application proves the change happened through its own controller; this is the
+        # outside view of the same file, taken once the process that made the change is gone.
+        listed = subprocess.run(["stat", "-c", "%a", str(home / "file10.txt")],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        if listed.returncode:
+            raise SystemExit(f"stat could not read the fixture: {listed.stderr.strip()}")
+        print("PASS: stat -c %a before the application started: " + listed.stdout.strip())
     # Pointer/keyboard input assertions extend the selection scenario. Running only
     # INPUT used to skip setup and wait forever at the clipboard stage.
     if environment.get("HICS_FM_SMOKE_INPUT") == "1":
@@ -261,6 +279,8 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         HICS_FM_EXPECTED_ROWS=(
             "6" if mime_probe
             else "103" if live_times else "5" if gallery_probe else "4" if tree_copy_probe else "103" if report_pages_probe else "123" if refresh_probe
+            # The permission fixture adds a symlink beside the usual three entries.
+            else "4" if permissions_probe
             # The hardlink fixture adds `destination` to the usual three entries.
             else "4" if os.environ.get("HICS_FM_SMOKE_SPARSE") == "1"
             or os.environ.get("HICS_FM_SMOKE_MALFORMED") == "1"
@@ -560,6 +580,32 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         assert not journal.exists() or not journal.read_bytes()
         assert not list((home / folder_name).iterdir())
         print("PASS: synthetic preflight/rate/ETA/pause/resume/stall/finalizing QML frames, exact large-byte strings, no filesystem mutations")
+    if permissions_probe:
+        # Independent oracle, from this process, on disk, after the application is gone:
+        # `stat(1)` rather than the controller the dialog used.
+        def octal(path):
+            result = subprocess.run(["stat", "-c", "%a", str(path)], stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE, text=True)
+            if result.returncode:
+                raise SystemExit(f"stat could not read {path}: {result.stderr.strip()}")
+            return result.stdout.strip()
+        def symbolic(path):
+            result = subprocess.run(["stat", "-c", "%A", str(path)], stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE, text=True)
+            if result.returncode:
+                raise SystemExit(f"stat could not read {path}: {result.stderr.strip()}")
+            return result.stdout.strip()
+        changed = octal(home / "file10.txt")
+        print("PASS: stat -c %a after the application exited: " + changed)
+        # 0755 from the grid click, then set-user-ID kept (4755) and dropped on purpose (0755),
+        # then 0640 typed as "640". A stale or unwired control cannot produce this sequence.
+        assert changed == "640", f"the file is {changed}, the typed mode was 640"
+        assert symbolic(home / "file10.txt")[3] != "s", "set-user-ID survived the explicit removal"
+        # REQ-META-047: the link was offered a bit and the change must not have reached it.
+        assert octal(home / "link.txt") == "777", "the symlink's own mode changed"
+        assert (home / "link.txt").is_symlink() and os.readlink(home / "link.txt") == "file10.txt"
+        print("PASS: permissions editor changed file10.txt to 0640 and removed the special bit, "
+              "left the symbolic link at 0777 and still pointing at file10.txt")
     if report_probe:
         report_path = private / "state/hics-fm/reports/last-copy-report.json"
         saved_report = json.loads(report_path.read_text())
@@ -842,7 +888,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         journal = private / "state/hics-fm/undo.jsonl"
         assert not journal.exists() or journal.read_bytes() == b"", "space confirmation started a mutation"
         print("PASS: actual sparse-file space warning, cancellation without mutation/source changes")
-    for flag in ("HICS_FM_SMOKE_SELECTION", "HICS_FM_SMOKE_INPUT", "HICS_FM_SMOKE_NAV", "HICS_FM_SMOKE_PROPERTIES", "HICS_FM_SMOKE_ACL", "HICS_FM_SMOKE_VIEWS", "HICS_FM_SMOKE_HIDDEN", "HICS_FM_SMOKE_SORT", "HICS_FM_SMOKE_ACTIVATE", "HICS_FM_SMOKE_TYPEAHEAD", "HICS_FM_SMOKE_FOCUS", "HICS_FM_SMOKE_MKDIR", "HICS_FM_SMOKE_RENAME", "HICS_FM_SMOKE_JOURNAL_FAILURE", "HICS_FM_SMOKE_FILE_CLIPBOARD", "HICS_FM_SMOKE_CLIPBOARD_READER", "HICS_FM_SMOKE_COPY_JOB", "HICS_FM_SMOKE_SPACE_WARNING", "HICS_FM_SMOKE_COPY_RENAME", "HICS_FM_SMOKE_RAW_DESTINATION", "HICS_FM_SMOKE_RAW_RENAME", "HICS_FM_SMOKE_REFRESH", "HICS_FM_SMOKE_REFRESH_GRID", "HICS_FM_SMOKE_A11Y"):
+    for flag in ("HICS_FM_SMOKE_SELECTION", "HICS_FM_SMOKE_INPUT", "HICS_FM_SMOKE_NAV", "HICS_FM_SMOKE_PROPERTIES", "HICS_FM_SMOKE_ACL", "HICS_FM_SMOKE_PERMISSIONS", "HICS_FM_SMOKE_VIEWS", "HICS_FM_SMOKE_HIDDEN", "HICS_FM_SMOKE_SORT", "HICS_FM_SMOKE_ACTIVATE", "HICS_FM_SMOKE_TYPEAHEAD", "HICS_FM_SMOKE_FOCUS", "HICS_FM_SMOKE_MKDIR", "HICS_FM_SMOKE_RENAME", "HICS_FM_SMOKE_JOURNAL_FAILURE", "HICS_FM_SMOKE_FILE_CLIPBOARD", "HICS_FM_SMOKE_CLIPBOARD_READER", "HICS_FM_SMOKE_COPY_JOB", "HICS_FM_SMOKE_SPACE_WARNING", "HICS_FM_SMOKE_COPY_RENAME", "HICS_FM_SMOKE_RAW_DESTINATION", "HICS_FM_SMOKE_RAW_RENAME", "HICS_FM_SMOKE_REFRESH", "HICS_FM_SMOKE_REFRESH_GRID", "HICS_FM_SMOKE_A11Y"):
         if environment.get(flag) == "1":
             print(f"PASS: {flag}")
     if result.stderr.strip():

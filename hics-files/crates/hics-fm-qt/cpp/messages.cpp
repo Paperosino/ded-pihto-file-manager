@@ -114,6 +114,24 @@ QString hics_message(const QString& code, const QString& arguments)
     if (key == QLatin1String("move_directory_across_filesystems")) {
         return tr("Folders can only be moved within one filesystem for now.");
     }
+    // REQ-META-048: the two permissions failures a person can actually act on are named.
+    // "Permission denied" alone leaves them guessing whether to ask the owner or the
+    // administrator, and which one is true depends on who owns the file.
+    if (key == QLatin1String("permissions_not_owner")) {
+        return tr("Only the owner of this object can change its permissions. Ask the owner or an administrator.");
+    }
+    if (key == QLatin1String("permissions_refused")) {
+        return tr("The filesystem refused the change. The object may be protected by an attribute or by a security policy.");
+    }
+    if (key == QLatin1String("permissions_read_only")) {
+        return tr("The volume is mounted read-only, so permissions cannot be changed.");
+    }
+    if (key == QLatin1String("permissions_changed")) {
+        return tr("The object changed on disk while its properties were open. Open the properties again.");
+    }
+    if (key == QLatin1String("permissions_special_cleared")) {
+        return tr("The system removed the set-user-ID, set-group-ID or sticky bit when the permissions changed, because the owner is not allowed to hold it.");
+    }
     if (key == QLatin1String("trash_permission")) {
         return tr("You do not have permission to move this object to the trash.");
     }

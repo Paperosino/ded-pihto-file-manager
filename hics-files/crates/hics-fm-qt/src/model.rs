@@ -2964,6 +2964,13 @@ pub(crate) mod codes {
     pub(crate) const MOVE_PARTIAL: &str = "move_partial";
     pub(crate) const MOVE_REFUSED: &str = "move_refused";
     pub(crate) const INTERNAL_STATE: &str = "internal_state";
+    // REQ-META-005/048: a permission change that did not happen, named by cause.
+    pub(crate) const PERMISSIONS_NOT_OWNER: &str = "permissions_not_owner";
+    pub(crate) const PERMISSIONS_REFUSED: &str = "permissions_refused";
+    pub(crate) const PERMISSIONS_READ_ONLY: &str = "permissions_read_only";
+    pub(crate) const PERMISSIONS_CHANGED: &str = "permissions_changed";
+    // REQ-META-005: the kernel itself dropped a special bit the change asked to keep.
+    pub(crate) const PERMISSIONS_SPECIAL_CLEARED: &str = "permissions_special_cleared";
 }
 
 /// Message code for a query parse failure (the text names which rule was broken).

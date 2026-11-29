@@ -294,8 +294,9 @@ mod tests {
     /// The wrong `O_PATH` guess must fail loudly, not quietly edit the wrong object.
     ///
     /// The first draft of this module opened the entry `O_PATH`, believing `fchmod` accepts
-    /// it. The kernel answers `EBADF` (measured, kernel 6.x), so the change never happened.
-    /// This test pins the refusal so a future "optimisation" back to `O_PATH` cannot pass.
+    /// such a descriptor. The kernel answers `EBADF` (measured, kernel 6.x), so no change
+    /// happened at all. This test pins that fact so a future "optimisation" back to
+    /// `O_PATH` cannot pass silently.
     #[test]
     fn an_o_path_descriptor_cannot_be_chmoded() -> Result<(), Box<dyn std::error::Error>> {
         let root = tempfile::tempdir()?;
@@ -343,7 +344,7 @@ mod tests {
         );
     }
 
-    /// `O_PATH|O_NOFOLLOW` means no read permission is needed to change the bits.
+    /// A file with no read permission for others is still editable by its owner.
     #[test]
     fn a_file_without_read_permission_is_still_editable() -> Result<(), Box<dyn std::error::Error>>
     {

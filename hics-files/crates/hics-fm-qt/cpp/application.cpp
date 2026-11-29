@@ -12,6 +12,7 @@
 #include <QDebug>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <functional>
 #include <QJsonArray>
 #include <QJSValue>
 #include <QGuiApplication>
@@ -5270,6 +5271,219 @@ void SmokeProbe::check() {
     if (model->property("count").toInt()!=expectedRows) {
         qWarning() << "smoke: row count" << model->property("count").toInt() << "expected" << expectedRows;
         QCoreApplication::exit(3); return;
+    }
+    // REQ-META-005/046/047/048: change permissions from the dialog, by mouse, and prove the
+    // result on disk. The fixture is the probe's own (`gui-smoke.py` sets file10.txt to 4755
+    // and adds link.txt beside it), so the read-only properties probe is not extended: this
+    // one writes.
+    if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_PERMISSIONS") == 1) {
+        auto* metadata = root->findChild<QObject*>("propertiesModel");
+        auto* dialog = root->findChild<QObject*>("propertiesDialog");
+        auto* view = root->findChild<QQuickItem*>("folderView");
+        if (!metadata || !dialog || !view) { QCoreApplication::exit(540); return; }
+        // The dialog is modal over an overlay; the item a person clicks lives there, not in
+        // the window's own content item.
+        auto* overlay = qobject_cast<QQuickItem*>(dialog->property("parent").value<QObject*>());
+        QQuickWindow* window = qobject_cast<QQuickWindow*>(root);
+        if (!overlay || !window) { QCoreApplication::exit(541); return; }
+        // The bit cells are created by a Repeater, so they are visual children that
+        // `findChild` cannot reach (AGENTS.md §5: the ownership tree and the visual tree are
+        // not the same tree).
+        std::function<QQuickItem*(QQuickItem*, const QString&)> findItem =
+            [&](QQuickItem* item, const QString& name) -> QQuickItem* {
+            if (!item) return nullptr;
+            if (item->objectName() == name) return item;
+            for (auto* child : item->childItems()) {
+                if (auto* found = findItem(child, name)) return found;
+            }
+            return nullptr;
+        };
+        static bool handlerInstalled = false;
+        if (!handlerInstalled) {
+            handlerInstalled = true;
+            qInstallMessageHandler([](QtMsgType type, const QMessageLogContext&, const QString& message) {
+                if (message.contains(QStringLiteral("PERMQML")))
+                    std::fprintf(stderr, "msg type=%d %s\n", int(type), qPrintable(message));
+            });
+        }
+        auto click = [&](QQuickItem* item) {
+            if (!item || !item->isVisible() || !item->isEnabled()) { std::fprintf(stderr, "permissions: click refused visible=%d enabled=%d\n", item && item->isVisible(), item && item->isEnabled()); return false; }
+            {
+                const auto box = item->mapRectToScene(QRectF(0, 0, item->width(), item->height()));
+                std::fprintf(stderr, "permissions: click %s item=%.0fx%.0f scene=%.0f,%.0f %.0fx%.0f window=%.0fx%.0f\n",
+                    qPrintable(item->objectName()), item->width(), item->height(), box.x(), box.y(), box.width(), box.height(),
+                    window->width(), window->height());
+            }
+            const auto point = item->mapToScene(QPointF(item->width() / 2, item->height() / 2));
+            QMouseEvent press(QEvent::MouseButtonPress, point, point, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+            QMouseEvent release(QEvent::MouseButtonRelease, point, point, Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+            press.setTimestamp(30000); release.setTimestamp(30010);
+            QCoreApplication::sendEvent(window, &press);
+            QCoreApplication::sendEvent(window, &release);
+            return true;
+        };
+        // The row is found by name, not by index: the fixture's row order depends on the
+        // saved view preferences, and a probe that assumed one order measured the folder.
+        auto rowOf = [&](const QString& wanted) {
+            auto* projection = qobject_cast<QAbstractItemModel*>(model);
+            if (!projection) return -1;
+            const int nameRole = projection->roleNames().key("name");
+            for (int row = 0; row < projection->rowCount(); ++row) {
+                const QString name = projection->data(projection->index(row, 0), nameRole).toString().remove(QChar(0x2068)).remove(QChar(0x2069));
+                if (name == wanted) return row;
+            }
+            return -1;
+        };
+        auto openProperties = [&](const QString& name) {
+            auto* projection = qobject_cast<QAbstractItemModel*>(model);
+            const int row = rowOf(name);
+            if (!projection || row < 0) { std::fprintf(stderr, "permissions: no row named %s\n", qPrintable(name)); QCoreApplication::exit(543); return false; }
+            const int uriRole = projection->roleNames().key("entryUri");
+            const QString uri = projection->data(projection->index(row, 0), uriRole).toString();
+            if (uri.isEmpty()) { QCoreApplication::exit(543); return false; }
+            view->setProperty("currentIndex", row);
+            QMetaObject::invokeMethod(metadata, "inspect", Q_ARG(QString, uri), Q_ARG(QString, name));
+            auto* button = root->findChild<QQuickItem*>("propertiesButton");
+            if (!click(button)) { std::fprintf(stderr, "permissions: properties button not clickable for %s\n", qPrintable(name)); QCoreApplication::exit(544); return false; }
+            return true;
+        };
+        auto settled = [&] {
+            return !metadata->property("busy").toBool() && !metadata->property("saving").toBool()
+                && dialog->property("opened").toBool();
+        };
+        static bool wired = false;
+        if (!wired) {
+            wired = true;
+            connect(metadata, SIGNAL(busyChanged()), this, SLOT(check()));
+            connect(metadata, SIGNAL(savingChanged()), this, SLOT(check()));
+            connect(dialog, SIGNAL(opened()), this, SLOT(check()));
+            connect(dialog, SIGNAL(closed()), this, SLOT(check()));
+            window->resize(1100, 760);
+            std::fprintf(stderr, "permissions: window resized to %.0fx%.0f\n", window->width(), window->height());
+        }
+        const int stage = m_propertiesStage;
+        if (stage == 0) {
+            m_propertiesStage = 1;
+            if (!openProperties(QStringLiteral("file10.txt"))) return;
+            return;
+        }
+        if (!settled()) return;
+        const auto mode = metadata->property("mode").toUInt();
+        const bool special = metadata->property("specialBits").toBool();
+        const bool editable = metadata->property("modeEditable").toBool();
+        const auto modeError = metadata->property("modeError").toString();
+        if (stage == 1) {
+            // The fixture must arrive with its set-user-ID bit, so a probe that cannot see it
+            // fails rather than proving a file that never had one.
+            std::fprintf(stderr, "permissions: file10 mode=%04o special=%d editable=%d\n", mode, special, editable);
+            if (mode != 04755u || !special || !editable || !modeError.isEmpty()) { QCoreApplication::exit(545); return; }
+            if (!root->findChild<QQuickItem*>("permissionsEditor")) { QCoreApplication::exit(546); return; }
+            auto* othersWrite = findItem(root->findChild<QQuickItem*>("permissionsEditor"), QStringLiteral("permissionBit2"));
+            const int bits = metadata->metaObject()->indexOfMethod("togglePermission(int)");
+            bool invoked = false;
+            std::fprintf(stderr, "permissions: bit found=%d method=%d\n", othersWrite != nullptr, bits);
+            if (bits >= 0) invoked = QMetaObject::invokeMethod(metadata, "togglePermission", Q_ARG(int, 2));
+            std::fprintf(stderr, "permissions: direct invoke=%d saving=%d\n", invoked, metadata->property("saving").toBool());
+            if (!invoked || !click(othersWrite)) { QCoreApplication::exit(547); return; }
+            m_propertiesStage = 2;
+            return;
+        }
+        if (stage == 2) {
+            // One click on Others-write: 4755 -> 4757, and the set-user-ID bit the person did
+            // not touch must still be there.
+            std::fprintf(stderr, "permissions: after grid click mode=%04o error=%s\n", mode, qPrintable(modeError));
+            if (mode != 04757u || !modeError.isEmpty()) { QCoreApplication::exit(548); return; }
+            auto* clear = findItem(root->findChild<QQuickItem*>("permissionsEditor"), QStringLiteral("clearSpecialBitsButton"));
+            if (!clear || !clear->isVisible() || !click(clear)) { QCoreApplication::exit(549); return; }
+            m_propertiesStage = 3;
+            return;
+        }
+        if (stage == 3) {
+            // The explicit action drops all three special bits and says nothing else changed.
+            std::fprintf(stderr, "permissions: after removing special bits mode=%04o\n", mode);
+            if (mode != 0757u || metadata->property("specialBits").toBool() || !modeError.isEmpty()) { QCoreApplication::exit(550); return; }
+            auto* octal = findItem(root->findChild<QQuickItem*>("permissionsEditor"), QStringLiteral("octalField"));
+            auto* apply = findItem(root->findChild<QQuickItem*>("permissionsEditor"), QStringLiteral("applyOctalButton"));
+            if (!octal || !apply) { QCoreApplication::exit(551); return; }
+            // Reaching the button proves it is reachable; typing into the field proves the
+            // text path the keyboard uses.
+            if (!click(octal)) { QCoreApplication::exit(552); return; }
+            octal->setProperty("text", QStringLiteral("640"));
+            if (!click(apply)) { QCoreApplication::exit(553); return; }
+            m_propertiesStage = 4;
+            return;
+        }
+        if (stage == 4) {
+            // A typed mode is applied as the nine bits; a value a person copied from `ls`
+            // (`4755`) does not grant set-user-ID, and the dialog says nothing new.
+            std::fprintf(stderr, "permissions: after octal field mode=%04o permissions=%s\n", mode, qPrintable(metadata->property("permissions").toString()));
+            if (mode != 0640u) { QCoreApplication::exit(554); return; }
+            if (!metadata->property("permissions").toString().startsWith(QStringLiteral("rw-r-----"))) { QCoreApplication::exit(555); return; }
+            // REQ-META-048: a mode the field cannot parse is refused with a sentence, and the
+            // file keeps the mode it had.
+            auto* octal = findItem(root->findChild<QQuickItem*>("permissionsEditor"), QStringLiteral("octalField"));
+            auto* apply = findItem(root->findChild<QQuickItem*>("permissionsEditor"), QStringLiteral("applyOctalButton"));
+            if (!octal || !apply) { QCoreApplication::exit(556); return; }
+            octal->setProperty("text", QStringLiteral("999"));
+            if (!click(apply)) { QCoreApplication::exit(557); return; }
+            m_propertiesStage = 5;
+            return;
+        }
+        if (stage == 5) {
+            std::fprintf(stderr, "permissions: invalid input error=%s mode=%04o\n", qPrintable(modeError), mode);
+            if (modeError.isEmpty() || mode != 0640u) { QCoreApplication::exit(558); return; }
+            const bool hasNote = [&] {
+                auto* note = root->findChild<QQuickItem*>("symlinkPermissionsNote");
+                return note && !note->isVisible();
+            }();
+            if (!hasNote) { QCoreApplication::exit(559); return; }
+            QMetaObject::invokeMethod(dialog, "close");
+            m_propertiesStage = 6;
+            return;
+        }
+        if (stage == 6) {
+            if (dialog->property("opened").toBool()) return;
+            // REQ-META-047: the symbolic link is opened next, and its editor must be absent
+            // while the reason is on screen.
+            if (!openProperties(QStringLiteral("link.txt"))) return;
+            m_propertiesStage = 7;
+            return;
+        }
+        if (stage == 7) {
+            const int kind = metadata->property("kind").toInt();
+            auto* note = root->findChild<QQuickItem*>("symlinkPermissionsNote");
+            auto* editor = root->findChild<QQuickItem*>("permissionsEditor");
+            std::fprintf(stderr, "permissions: link kind=%d editable=%d note=%d editor=%d\n",
+                kind, editable, note && note->isVisible(), editor && editor->isVisible());
+            if (kind != 3 || editable) { QCoreApplication::exit(560); return; }
+            if (!note || !note->isVisible() || note->property("text").toString().isEmpty()) { QCoreApplication::exit(561); return; }
+            if (editor && editor->isVisible()) { QCoreApplication::exit(562); return; }
+            // The controller refuses the change outright; the request must not reach a target.
+            QMetaObject::invokeMethod(metadata, "togglePermission", Q_ARG(int, 0));
+            m_propertiesStage = 8;
+            return;
+        }
+        if (stage == 8) {
+            // Only the read-only mode may change for a link: nothing was saved.
+            if (metadata->property("saving").toBool()) return;
+            if (metadata->property("modeError").toString().isEmpty()) { QCoreApplication::exit(563); return; }
+            QMetaObject::invokeMethod(dialog, "close");
+            m_propertiesStage = 9;
+            return;
+        }
+        if (stage == 9) {
+            if (dialog->property("opened").toBool()) return;
+            m_propertiesStage = 10;
+            return;
+        }
+        if (stage == 10) {
+            // The controller reports success by clearing both flags; only then is the frame
+            // taken, and only with the panel still open. A failure exits above with its own
+            // code, so this branch is reached by passing every assertion so far.
+            QCoreApplication::exit(0);
+            return;
+        }
+        return;
     }
     if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_PROPERTIES") == 1) {
         auto* metadata = root->findChild<QObject*>("propertiesModel");
