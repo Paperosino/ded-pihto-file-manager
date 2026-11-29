@@ -134,7 +134,11 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         (home / folder_name / "header-child.txt").write_text("header child fixture")
     if os.environ.get("HICS_FM_SMOKE_SELECTION_HANDOFF") == "1":
         (home / folder_name / "nested").mkdir()
-        (home / folder_name / "file10.txt").write_text("child identity, distinct from root file10.txt")
+        far = os.environ.get("HICS_FM_SMOKE_SELECTION_FAR") == "1"
+        (home / folder_name / ("z-file10.txt" if far else "file10.txt")).write_text("child identity, distinct from root file10.txt")
+        if far:
+            for index in range(100):
+                (home / folder_name / f"a{index:03d}.txt").write_text("scroll fixture")
     if os.environ.get("HICS_FM_SMOKE_COLUMNS") == "1" or os.environ.get("HICS_FM_SMOKE_VIEWMODES") == "1":
         # The view-mode probe opens this folder as a second Columns column and selects a
         # file row in it to get a preview. An empty folder is correct behaviour and would

@@ -14037,10 +14037,10 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "FileView location-bound pending snapshot waits for loaded Tree and model identity admission; explicit input cancels restoration. Tree and flat root projections receive selection. Tree->Columns and nested/mixed Tree->flat remain gaps."
+    "FileView stages location-bound selection before Loader replacement; ColumnsView imports into its actual active model through physical-identity admission and URI cursor. Tree/root-flat routes also hand off. Nested/mixed selection and common Rust ownership remain incomplete."
    ],
    "verification_evidence": [
-    "2026-11-29 selection-handoff-before.log first Tree invariant FAIL; selection-handoff-after.log actual Columns child->Tree->List keyboard->Icons->Tree PASS, same URI+identity and cursor, /var/tmp/dpfm/. Full sort/filter/mode matrix not passed."
+    "2026-11-29 columns-import-before.log Tree->Columns actual selection lost; columns-import-after.log full chain PASS. columns-far-before.log and columns-import-ru-far.log verify102-child listing with imported cursor inside real viewport. Logs /var/tmp/dpfm/. Full sort/filter/nested/mixed/late-input matrix not passed."
    ]
   },
   {
@@ -14068,10 +14068,10 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "FileView/FolderTree implement identity-validated projection handoff; Columns owner import and nested/mixed projection policy remain incomplete."
+    "FileView stages location-bound selection before Loader replacement; ColumnsView imports into its actual active model through physical-identity admission and URI cursor. Tree/root-flat routes also hand off. Nested/mixed selection and common Rust ownership remain incomplete."
    ],
    "verification_evidence": [
-    "2026-11-29 selection-handoff-after.log actual active-view selection and tree cursor survive tested chain. No global mode-preservation claim."
+    "2026-11-29 columns-import-before.log Tree->Columns actual selection lost; columns-import-after.log full chain PASS. columns-far-before.log and columns-import-ru-far.log verify102-child listing with imported cursor inside real viewport. Logs /var/tmp/dpfm/. Full sort/filter/nested/mixed/late-input matrix not passed."
    ]
   },
   {

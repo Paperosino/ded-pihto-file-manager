@@ -3436,3 +3436,44 @@ Tree→flat пока теряет непредставленные источн�
 `handoff-clippy.log` terminal0: workspace/all-targets/all-features strict -D warnings,
 offline/locked. Прежние C++ unused smoke-variable warnings остаются; новых Rust
 lint failures нет. Никаких установок, изменений shell или push не выполнялось.
+
+## 2026-11-29 — обратный handoff в Columns и следующий системный приоритет
+
+Fresh агент реализовал Columns import в отдельном worktree; два read-only агента
+проверили архитектуру nested selection и сохранение конфигурации. Root прочитал
+контракты, интегрировал44bb4f0 и один запускал все сборки/GUI/Cargo.
+
+`FileView` ставит pending canonical location/snapshot ДО замены Loader; ready Columns
+передаёт их собственному active FolderModel с identity admission, затем находит
+cursor по URI и обновляет cache. User intent отменяет перенос. Root probe дополнен
+обратным Tree→Columns и отдельной проверкой существования flat viewports.
+
+`columns-import-before.log`: ожидаемый FAIL на projection4 Tree→Columns,
+actual selection[]=0 при правильном каталоге. `columns-import-after.log`: PASS.
+`columns-far-before.log` и `columns-import-ru-far.log`: PASS chain
+Columns child→Tree→List(Down/Space)→Icons→Tree→Columns с102-child fixture, End
+выбирает дальний файл, final delegate centre находится в actual Columns viewport.
+En normal и ru640/reduced; кадры просмотрены. Подозрение по исходникам на отсутствие
+прокрутки к далёкому курсору не подтвердилось — extra positioning fix не добавлен.
+Final runtime SHA256
+`187ecb619ba4002432969dfe04f26b536eeea4ffa4489d51b3a65cb5c73f45a5`.
+`columns-regression-{pending_open,clickopen,band,header_geometry,viewmodes}.log`:
+пять отдельных GUI PASS. `columns-import-suite.log` terminal0:721 libtest ok,
+ignored0,7.8s test phase/9.6s prebuild; observed SKIPPED4 включает helper self-test,
+точный aggregate conditional count неизвестен. Fmt/diff-check, translations1034,
+requirements1878, motion31QML, symbols PASS. Новых met нет:56/250/1572.
+
+Nested/mixed selection ещё не соответствует полному SEL028/031; документация прямо
+требует общий Rust owner и retained items при фильтре. Не заменять это исключением
+«невозможно представить» или скрытым расширением destructive operation targets.
+Подробные контракты и нерешённая UI/operation policy — SYSTEM_GAPS_2026_11_29.md.
+
+Следующий приоритет — реальная потеря views.json при неверной схеме. Root отдельно
+воспроизвёл ordinary header edit+normal exit с `{"global":[],"views":[]}`: source
+перезаписан вместо отказа; это воспроизведённый **дефект**, не успешная проверка.
+Evidence `/var/tmp/dpfm/view-schema-loss/result.json`. Также review нашёл потерю
+unknown fields/version и поиск вложенного поля по substring. Следующий срез обязан
+проверить/исправить этот importer/writer контракт; normal-exit PASS предыдущего
+прохода не доказывал schema/forward compatibility. Установок/shell changes/push нет.
+`columns-import-clippy.log` terminal0: workspace/all-targets/all-features,
+offline/locked, -D warnings. Старые C++ unused smoke-variable warnings остаются.

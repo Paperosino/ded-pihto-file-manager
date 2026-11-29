@@ -23,6 +23,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_HANDOFF") == 1) {
     if (stage == -1) return;
     if (stage == 10) { QCoreApplication::exit(0); return; }
     auto* view = root->findChild<QQuickItem*>("folderView");
+    const bool far = qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_FAR") == 1;
+    const int childCount = far ? 102 : 2;
     auto* menu = root->findChild<QObject*>("viewMenu");
     if (!view || !menu) { fail("missing view/menu"); return; }
     if (!root->property("fontsReady").toBool()) return;
@@ -83,7 +85,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_HANDOFF") == 1) {
     if (stage == 3) {
         if (!columns || columns->property("columnCount").toInt() != 2) return;
         if (columns->property("activeColumn").toInt() == 0) { key(Qt::Key_Right); return; }
-        if (!active || active->property("busy").toBool() || active->property("count").toInt() != 2) return;
+        if (!active || active->property("busy").toBool() || active->property("count").toInt() != childCount) return;
+        if (far) { stage = 4; key(Qt::Key_End); return; }
         for (int i = 0; i < 2; ++i) {
             auto* row = visual(QStringLiteral("columnsRow-1-%1").arg(i));
             if (row && !row->property("isDirectory").toBool()) {
@@ -105,12 +108,12 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_HANDOFF") == 1) {
         }
         expectedUri = sources.at(0).toObject().value("uri").toString();
         expectedLocation = active->property("location").toString();
-        if (!expectedUri.endsWith("/folder/file10.txt") || expectedLocation.isEmpty()) {
+        if (!expectedUri.endsWith(far ? "/folder/z-file10.txt" : "/folder/file10.txt") || expectedLocation.isEmpty()) {
             fail("fixture selected wrong source"); return;
         }
         openMenu(5); return;
     }
-    const QStringList modes{"tree", "list", "icons", "tree"};
+    const QStringList modes{"tree", "list", "icons", "tree", "columns"};
     if (stage == 5) {
         if (projection != 1) { chooseMode(modes.at(projection), 6); return; }
         if (!menu->property("opened").toBool()) return;
@@ -131,7 +134,13 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_HANDOFF") == 1) {
         // Wait for the actual visible owner. A tree with rows but no selection is a failure,
         // not a condition to poll until the test's timeout hides which invariant broke.
         auto* tree = visual("treeViewport");
-        if (modes.at(projection) == "tree" && (!tree || tree->property("count").toInt() != 2)) return;
+        if (modes.at(projection) == "tree" && (!tree || tree->property("count").toInt() != childCount)) return;
+        if (modes.at(projection) == "columns"
+            && (!columns || !active || active->property("busy").toBool()
+                || active->property("refreshing").toBool() || active->property("sorting").toBool()
+                || active->property("count").toInt() != childCount)) return;
+        if (modes.at(projection) == "list" && !visual("listViewport")) return;
+        if (modes.at(projection) == "icons" && !visual("gridViewport")) return;
         if (!model->property("error").toString().isEmpty()) { fail("listing failed"); return; }
         if (barrierProjection != projection) {
             barrierProjection = projection;
@@ -152,7 +161,18 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_HANDOFF") == 1) {
             fail("active projection lost identity-bound child selection"); return;
         }
         if (tree && tree->property("currentUri").toString() != expectedUri) { fail("tree cursor changed source"); return; }
-        if (!tree) {
+        if (columns && columns->property("currentUri").toString() != expectedUri) {
+            fail("Columns cursor changed source"); return;
+        }
+        if (columns && far) {
+            auto* viewport = visual("columnsList-0");
+            auto* row = visual(QStringLiteral("columnsRow-0-%1").arg(columns->property("currentIndex").toInt()));
+            if (!viewport || !row || !QRectF(0, 0, viewport->width(), viewport->height()).contains(
+                    row->mapToItem(viewport, QPointF(row->width()/2, row->height()/2)))) {
+                fail("imported far cursor is outside actual Columns viewport"); return;
+            }
+        }
+        if (!tree && !columns) {
             QString cursorUri;
             if (!QMetaObject::invokeMethod(model, "rowUri", Q_RETURN_ARG(QString, cursorUri),
                     Q_ARG(int, view->property("currentIndex").toInt())) || cursorUri != expectedUri) {
@@ -168,7 +188,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_HANDOFF") == 1) {
             const bool saved = m_copyJobGrab->saveToFile(qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT"));
             m_copyJobGrab.clear();
             if (!saved) { QCoreApplication::exit(891); return; }
-            std::fprintf(stderr, "PASS: Columns child -> Tree -> List -> Icons -> Tree preserves actual view identity selection and tree cursor\n");
+            std::fprintf(stderr, "PASS: Columns child -> Tree -> List -> Icons -> Tree -> Columns preserves actual view identity selection and cursor\n");
             stage = 10;
             check();
         });

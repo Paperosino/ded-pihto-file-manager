@@ -115,10 +115,30 @@ Evidence: `/var/tmp/dpfm/selection-handoff-before.log` (expected FAIL),
 The baseline probe's later keyboard stage was subsequently strengthened; the
 failing first Tree invariant and its URI/identity oracle were unchanged.
 
-Still partial: Tree→Columns has no imported selection; a nested/mixed Tree
-selection is not representable in a flat root listing and is not falsely matched
-by basename. Replacement-inode and late-new-input scenarios need dedicated GUI
+The follow-up below adds Tree→Columns import. Still partial: a nested/mixed Tree
+selection is not retained by the current flat root model; it is not falsely matched
+by basename, but requires a common owner rather than silent dropping. Replacement-inode and late-new-input scenarios need dedicated GUI
 coverage; model identity admission and source review are not a claim of those
 runtime passes. This wave does not complete REQ-SEL-028/031 or all view modes/VIS.
 These remaining selection losses are unmet requirements, not a waiver permitting
 silent dropping of selection in the final product.
+
+
+### Follow-up: import into Columns (2026-11-29)
+
+The pending snapshot is staged before replacing the Loader. The ready Columns
+component imports it into its own active FolderModel, with identity admission and
+URI cursor lookup; it also updates its cache snapshot. Navigation/selection intent
+cancels the pending transaction. Automatic component setup does not cancel it.
+
+`columns-import-before.log` reproduces actual loss at the final Tree→Columns step.
+`columns-import-after.log` passes the full chain after the fix. The extended far
+fixture has102 children; End selects the last file, and the final imported delegate
+must have its centre inside the actual Columns ListView viewport. Both en normal
+(`columns-far-before.log`, filename denotes exploratory test before a considered
+visibility change) and ru640/reduced (`columns-import-ru-far.log`) pass. Thus a
+suspected offscreen-cursor issue from source review was **not reproduced**, and no
+extra positioning change was added solely on that suspicion. Frames inspected.
+
+Nested/mixed and retained/projected selection remain open; see
+SYSTEM_GAPS_2026_11_29.md. No full SEL028/031 or global VIS completion is claimed.
