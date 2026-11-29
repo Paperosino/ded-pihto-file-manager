@@ -5,6 +5,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_HEADER_GEOMETRY") == 1) {
     static QPointF pressInHeader;
     static QString parentLocation, childLocation;
     static int childWidth = 0, childDelta = 0;
+    static QString resizeSelection;
+    static bool monitoringResize = false;
     static double centreBeforeResize = 0;
     static QElapsedTimer lifetime;
     static bool observingFrames = false;
@@ -49,6 +51,20 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_HEADER_GEOMETRY") == 1) {
             grabber ? grabber->metaObject()->className() : "<none>", grabber ? qPrintable(grabber->objectName()) : "<none>");
         fail("resize gesture lost its mouse grab before release"); return;
     }
+    auto selectionUnchanged = [&] {
+        if (!monitoringResize) return true;
+        QString selected;
+        QQmlExpression bandState(qmlContext(view), view, QStringLiteral("band !== null || bandActive"));
+        const bool band = bandState.evaluate().toBool();
+        if (bandState.hasError() || band || !QMetaObject::invokeMethod(model, "selectedSourcesJson", Q_RETURN_ARG(QString, selected))
+            || selected != resizeSelection) {
+            std::fprintf(stderr, "header-selection stage=%d band=%d expected=%s observed=%s\n", stage, band,
+                qPrintable(resizeSelection), qPrintable(selected));
+            return false;
+        }
+        return true;
+    };
+    if (!selectionUnchanged()) { fail("header resize changed selection or started rubber band"); return; }
     auto trace = [&](const char* where, int expected = -1) {
         QString stored;
         const bool readable = QMetaObject::invokeMethod(model, "columnWidthsJson", Q_RETURN_ARG(QString, stored));
@@ -77,6 +93,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_HEADER_GEOMETRY") == 1) {
         trace("before-event");
         QCoreApplication::sendEvent(window, &event);
         trace("after-event");
+        if (!selectionUnchanged()) fail("header resize event changed selection or started rubber band");
     };
     auto click = [&](const char* name) {
         auto* item = root->findChild<QQuickItem*>(name);
@@ -149,6 +166,10 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_HEADER_GEOMETRY") == 1) {
     if (stage == 2) {
         if (menu->property("visible").toBool()) return;
         if (view->property("mode").toString() != "list" || !geometry()) { fail("initial handle misses column gap"); return; }
+        if (!QMetaObject::invokeMethod(model, "selectedSourcesJson", Q_RETURN_ARG(QString, resizeSelection))) {
+            fail("cannot snapshot selection"); return;
+        }
+        monitoringResize = true;
         startWidth = header->property("sizeWidth").toInt();
         pressInHeader = header->mapFromScene(handleItem->mapToScene(QPointF(handleItem->width()/2, handleItem->height()/2)));
         const auto point = header->mapToScene(pressInHeader);
@@ -192,6 +213,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_HEADER_GEOMETRY") == 1) {
     if (stage == 10) {
         if (!widthIs(startWidth + 40)) { fail("stationary pointer after controlled window resize changed width"); return; }
         send(QEvent::MouseButtonRelease, header->mapToScene(pressInHeader + QPointF(40, 0)), Qt::NoButton);
+        monitoringResize = false;
         window->resize(originalWindowWidth, window->height());
         stage = 8; return;
     }
@@ -237,6 +259,10 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_HEADER_GEOMETRY") == 1) {
         if (!navigationFrameReady()) return;
         childLocation = model->property("location").toString();
         if (!geometry() || !rowAligned()) { fail("child header/row alignment differs"); return; }
+        if (!QMetaObject::invokeMethod(model, "selectedSourcesJson", Q_RETURN_ARG(QString, resizeSelection))) {
+            fail("cannot snapshot child selection"); return;
+        }
+        monitoringResize = true;
         childWidth = fitted + 24;
         childDelta = childWidth - header->property("sizeWidth").toInt();
         if (childDelta == 0) { childWidth += 24; childDelta = 24; }
@@ -252,6 +278,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_HEADER_GEOMETRY") == 1) {
             fail("child resize must establish distinct, aligned model width"); return;
         }
         send(QEvent::MouseButtonRelease, header->mapToScene(pressInHeader + QPointF(childDelta, 0)), Qt::NoButton);
+        monitoringResize = false;
         if (!click("backButton")) { fail("Back unavailable"); return; }
         stage = 15; return;
     }
