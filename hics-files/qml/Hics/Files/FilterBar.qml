@@ -213,6 +213,9 @@ Item {
                 }
             }
             popup.padding: Theme.spaceS
+            popup.height: Math.min(modeBox.popup.contentItem.implicitHeight
+                + modeBox.popup.topPadding + modeBox.popup.bottomPadding,
+                modeBox.Window.height - modeBox.popup.topMargin - modeBox.popup.bottomMargin)
             popup.background: Rectangle {
                 color: Theme.surfaceContainerHigh
                 radius: Theme.radiusMedium
