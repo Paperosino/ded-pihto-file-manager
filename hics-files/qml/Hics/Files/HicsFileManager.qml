@@ -365,7 +365,8 @@ ApplicationWindow {
         target: view.activeDirectoryModel !== primaryFolder ? view.activeDirectoryModel : null
         function onTrashErrorChanged() { if (target.trashError.length) trashErrorBanner.show(target.trashError) }
     }
-    function showPermanentDelete(sourceView = activeFileView) {
+    function showPermanentDelete() { showPermanentDeleteFor(activeFileView) }
+    function showPermanentDeleteFor(sourceView) {
         const folder = sourceView.activeDirectoryModel
         permanentDelete.ownerModel = folder
         permanentDelete.returnFocusItem = sourceView
@@ -374,7 +375,8 @@ ApplicationWindow {
         permanentDelete.names = names
         permanentDelete.open()
     }
-    function showMoveDialog(sourceView = activeFileView) {
+    function showMoveDialog() { showMoveDialogFor(activeFileView) }
+    function showMoveDialogFor(sourceView) {
         const folder = sourceView.activeDirectoryModel
         moveDialog.ownerModel = folder
         moveDialog.returnFocusItem = sourceView
@@ -390,7 +392,8 @@ ApplicationWindow {
             moveDialog.open()
         }
     }
-    function showCopyDialog(sourceView = activeFileView) {
+    function showCopyDialog() { showCopyDialogFor(activeFileView) }
+    function showCopyDialogFor(sourceView) {
         const folder = sourceView.activeDirectoryModel
         copyDialog.returnFocusItem = sourceView
         if (!folder.busy && sourceView.selectionCount > 0) {
@@ -506,7 +509,8 @@ ApplicationWindow {
         onDismiss: activation.cancel()
         returnFocusItem: window.activeFileView
     }
-    function activateRow(row, ask, sourceView = activeFileView) {
+    function activateRow(row, ask) { activateRowFor(row, ask, activeFileView) }
+    function activateRowFor(row, ask, sourceView) {
         const folder = sourceView.activeDirectoryModel
         if (sourceView.treeActive) { window.activateUri(folder, sourceView.treeCurrentUri, sourceView.treeCurrentName, ask); return }
         const uri = folder.rowUri(row)
@@ -954,16 +958,16 @@ ApplicationWindow {
             pasteReadPending: window.pasteView === view
             onCancelPasteRequested: window.cancelPasteRead()
             onPasteRequested: window.pasteFiles(view)
-            onCopyToRequested: window.showCopyDialog(view)
-            onMoveToRequested: window.showMoveDialog(view)
+            onCopyToRequested: window.showCopyDialogFor(view)
+            onMoveToRequested: window.showMoveDialogFor(view)
             onFilterRequested: window.openFilterFor(true)
             onQuickViewRequested: row => {
                 const uri = view.activeDirectoryModel.rowUri(row)
                 if (uri.length && !view.activeDirectoryModel.busy) quickView.showFor(view.activeDirectoryModel.rowName(row), uri, view.activeDirectoryModel.isDirectoryRow(row))
             }
-            onPermanentDeleteRequested: window.showPermanentDelete(view)
-            onActivationRequested: row => window.activateRow(row, false, view)
-            onContextOpenRequested: (row, ask) => window.activateRow(row, ask, view)
+            onPermanentDeleteRequested: window.showPermanentDeleteFor(view)
+            onActivationRequested: row => window.activateRowFor(row, false, view)
+            onContextOpenRequested: (row, ask) => window.activateRowFor(row, ask, view)
             onPropertiesRequested: row => {
                 const uri = view.activeDirectoryModel.rowUri(row)
                 if (uri.length && !view.activeDirectoryModel.busy) { properties.returnFocusItem = view; properties.showFor(uri, view.activeDirectoryModel.rowName(row)) }
@@ -1016,10 +1020,10 @@ ApplicationWindow {
                     pasteReadPending: window.pasteView === secondaryView
                     onCancelPasteRequested: window.cancelPasteRead()
                     onPasteRequested: window.pasteFiles(secondaryView)
-                    onCopyToRequested: window.showCopyDialog(secondaryView)
-                    onMoveToRequested: window.showMoveDialog(secondaryView)
+                    onCopyToRequested: window.showCopyDialogFor(secondaryView)
+                    onMoveToRequested: window.showMoveDialogFor(secondaryView)
                     onFilterRequested: window.openFilterFor(false)
-                    onPermanentDeleteRequested: window.showPermanentDelete(secondaryView)
+                    onPermanentDeleteRequested: window.showPermanentDeleteFor(secondaryView)
                     onPropertiesRequested: row => {
                         const model = secondaryView.activeDirectoryModel
                         if (!model.busy && model.rowUri(row).length) { properties.returnFocusItem = secondaryView; properties.showFor(model.rowUri(row), model.rowName(row)) }
