@@ -7170,30 +7170,28 @@
    "source": "docs/spec/08-metadata.md",
    "line": 126,
    "level": "SHOULD",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
     "crates/hics-fm-backend-local/src/lib.rs entry.nlink",
     "crates/hics-fm-qt/src/row.rs link_badge",
-    "qml/Hics/Files/FileDelegate.qml links text; PropertiesDialog lacks nlink field"
+    "[95c0e65] hics-fm-qt/src/properties.rs `links` property from the same statx nlink, shown by PropertiesDialog.qml as a \"Links\" row for every kind (a directory's 2 is also a fact), with the string translated in ru and en."
    ],
    "verification_evidence": [
-    "core link_badge tests and backend hardlink shared-inode tests"
+    "core link_badge tests and backend hardlink shared-inode tests",
+    "[95c0e65] GUI offscreen HICS_FM_SMOKE_PROPERTIES=1: `properties: links=1` for a single-name file, and the probe fails (exit 68) when the row is empty, so an unwired field cannot pass. Frame viewed: the \"Ссылок\" row is present."
    ],
    "previous_evidence": {
-    "status": "met",
+    "status": "partial",
     "implementation_evidence": [
-     "[3c78ebd] ['link_badge() flags a file whose nlink exceeds one and never a directory, whose count is always at least two; the row carries the badge and the type column shows \"text/plain · 2 links\".']"
+     "[before 95c0e65] the row carried only the hard-link badge; the properties dialog had no link count."
     ],
-    "verification_evidence": [
-     "[3c78ebd] ['meta::link_tests (four) including a real hard link raising nlink to two; the directory test fails when directories are badged.']"
-    ]
+    "verification_evidence": []
    },
    "review": {
     "date": "2026-11-28",
     "report": "docs/implementation/audits/met-shard-1.json",
     "reason": "nlink и бейдж подключены к list-row, но Properties не содержит числа ссылок, требуемого этим же пунктом.",
     "missing_assertions": [
-     "Properties nlink row",
      "Реальный hardlink GUI badge и число ссылок после refresh"
     ]
    }
@@ -8614,9 +8612,23 @@
    "source": "docs/spec/08-metadata.md",
    "line": 1657,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[95c0e65] core/meta.rs symbolic_mode_with_acl appends the `+` after the nine-character mode, so `rwxrwxrwt+` and `rwSr--r--+` keep their special bits; acl_grants_beyond_mode decides from the decoded tags — the base entries (user_obj/group_obj/other) alone are not extended, any named user, named group, mask or default-tagged entry is; acl_marker treats \"not looked\" as no marker.",
+    "[95c0e65] backend-local/src/acl.rs reads system.posix_acl_access with fgetxattr through a held descriptor (O_RDONLY|O_NOFOLLOW: an O_PATH handle answers EBADF), with a 4+8192-byte and 1024-entry bound; ENODATA means \"no attribute\" and EOPNOTSUPP means \"this mount has no ACLs\" (None, distinct from a minimal ACL). The group class is reported already intersected with the mask; a malformed or mis-versioned value is refused instead of being shown as a partial ACL.",
+    "[95c0e65] backend-local/src/metadata.rs resolves the parent and the entry name once and opens the entry with O_NOFOLLOW: a symlink answers ELOOP and falls back to the link's own mode, a read-permission denial falls back to the statx mode, so neither becomes a false \"no ACL\" nor an error. metadata::stat now observes through the same descriptor.",
+    "[95c0e65] hics-fm-qt/src/properties.rs sets permissions with the marker and a new `acl` property holding one getfacl-style line per entry with ids resolved through the same name service as the owner row; qml/Hics/Files/PropertiesDialog.qml shows the \"Access control list\" row only when the ACL is extended. Strings translated in ru and en."
+   ],
+   "verification_evidence": [
+    "[95c0e65] core meta::acl_tests (6): the marker is a tenth character and never the ninth for 4755/2755/1777/7777/4644/2644/1644; base entries alone are not extended; named user, named group, mask-only and default-tagged entries each are; the mask strips named entries.",
+    "[95c0e65] backend-local acl::tests (5 decoder, 1 real file): a_real_named_user_acl_is_extended_and_a_bare_mode_is_not creates a real file, checks the marker is off, runs setfacl -m u:nobody:r on it, and checks the marker is on with the named entry kept — the oracle is the filesystem, not a value the test wrote.",
+    "[95c0e65] GUI offscreen probe HICS_FM_SMOKE_PROPERTIES=1: a mode-only file prints perms=rw-r--r-- (0644) and an empty acl, exit 0. HICS_FM_SMOKE_ACL=1 (gui-smoke.py sets a real ACL with setfacl and confirms it with getfacl) prints perms=rw-r--r--+ (0644) and the five entries user::rw- / user:nobody:r-- / group::r-- / mask::r-- / other::r--, exit 0. Both frames viewed: the marked frame shows the permissions line and the ACL block, the unmarked frame shows neither the marker nor the row."
+   ],
+   "previous_evidence": {
+    "status": "unassessed",
+    "implementation_evidence": [],
+    "verification_evidence": []
+   }
   },
   {
    "id": "REQ-META-119",
