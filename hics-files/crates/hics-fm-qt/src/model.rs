@@ -486,6 +486,9 @@ pub(crate) mod qobject {
         #[cxx_name = "entryEditFinished"]
         fn entry_edit_finished(self: Pin<&mut FolderModel>);
         #[qsignal]
+        #[cxx_name = "renameCommitted"]
+        fn rename_committed(self: Pin<&mut FolderModel>, source_uri: QString, target_uri: QString);
+        #[qsignal]
         #[cxx_name = "directoryCreated"]
         fn directory_created(self: Pin<&mut FolderModel>, row: i32);
         #[qsignal]
@@ -929,6 +932,8 @@ impl qobject::FolderModel {
         let qt = self.qt_thread();
         runtime.spawn(async move {
             let renaming = source.is_some();
+            // Preserve exactly the namespace operands passed to the worker.
+            let committed_rename = source.as_ref().map(|(source, _)| (source.clone(), target.clone()));
             let result = crate::operations::execute(source, target, context).await;
             let _ = qt.queue(move |mut model| {
                 if model.rust().creation_serial != serial {
@@ -993,6 +998,25 @@ impl qobject::FolderModel {
                     {
                         return;
                     }
+                    // Refresh can synchronously publish QML signals. Do not touch its
+                    // QObject afterwards; queue a lifetime-checked terminal notification.
+                    let refresh_then_notify = move |model: Pin<&mut qobject::FolderModel>| {
+                        let qt = model.qt_thread();
+                        model.refresh();
+                        if let Some((source, target)) = committed_rename {
+                            let _ = qt.queue(move |mut model| {
+                                if model.rust().creation_serial != serial
+                                    || model.rust().uri.as_ref() != Some(&scope)
+                                {
+                                    return;
+                                }
+                                model.as_mut().rename_committed(
+                                    QString::from(source.as_str()),
+                                    QString::from(target.as_str()),
+                                );
+                            });
+                        }
+                    };
                     if let Some(frozen) =
                         rename_target.as_ref().filter(|target| target.tree_scope.is_some())
                     {
@@ -1030,7 +1054,7 @@ impl qobject::FolderModel {
                         }
                         model.as_mut().rust_mut().rename_target = None;
                         model.as_mut().sync_selection_context();
-                        model.refresh();
+                        refresh_then_notify(model);
                         return;
                     }
                     // The committed rename is ours, so its old row disappearing is expected.
@@ -1040,7 +1064,7 @@ impl qobject::FolderModel {
                     let after_generation = model.rust().generation;
                     model.as_mut().rust_mut().pending_created =
                         Some((parent.clone(), name, after_generation));
-                    model.refresh();
+                    refresh_then_notify(model);
                 }
             });
         });
