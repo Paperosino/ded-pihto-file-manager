@@ -1489,14 +1489,50 @@ void SmokeProbe::check() {
         };
         // The layout settles on the next frame; measure after it rather than mid-update.
         QCoreApplication::processEvents();
-        // The header reads the stored widths; the rows still lay out from the delegate's
-        // own numbers, so the two do not move together after a resize. This is a real
-        // defect (REQ-VIEW-031) and is reported as such rather than asserted green: the
-        // probe proves what works today and names what does not.
+        // What REQ-VIEW-031 is about is that the rows and the header lay out on the same
+        // numbers, so the probe compares their real geometry instead of only reading the
+        // stored value back.
+        auto* windowItem = qobject_cast<QQuickWindow*>(root)->contentItem();
+        auto column = [&](const char* name) -> QQuickItem* {
+            return findVisual(windowItem, QString::fromLatin1(name), findVisual);
+        };
+        struct Pair { const char* label; const char* header; const char* row; };
+        // The column slots are the geometry the header and the rows share. They are named
+        // rather than derived, so the probe fails loudly (exit 616) if they disappear.
+        const Pair pairs[] = {
+            {"name", "headerNameSlot", "rowNameSlot"},
+            {"size", "headerSizeSlot", "fileSize"},
+            {"modified", "headerModifiedSlot", "fileModified"},
+            {"type", "headerTypeSlot", "fileType"},
+        };
+        auto ok = true;
+        for (const auto& pair : pairs) {
+            auto* h = column(pair.header);
+            auto* r = column(pair.row);
+            if (!h || !r) {
+                std::fprintf(stderr, "columnw probe: column %s has no %s/%s item\n", pair.label,
+                    h ? "header" : "missing header", r ? "row" : "missing row");
+                QCoreApplication::exit(616); return;
+            }
+            const auto hx = h->mapToScene(QPointF(0, 0)).x();
+            const auto rx = r->mapToScene(QPointF(0, 0)).x();
+            std::fprintf(stderr, "columnw: %s header x=%.1f w=%.1f | row x=%.1f w=%.1f\n",
+                pair.label, hx, h->width(), rx, r->width());
+            // Left edge and width, never the right edge alone: a column can be the right size
+            // in the wrong place, and that is what a row drifting from its header means.
+            if (std::abs(hx - rx) > 1.0 || std::abs(h->width() - r->width()) > 1.0)
+                ok = false;
+        }
+        if (!ok) {
+            std::fprintf(stderr,
+                "columnw probe: the row's cells do not follow the header columns "
+                "(REQ-VIEW-031)\n");
+            QCoreApplication::exit(617); return;
+        }
         std::fprintf(stderr,
-            "columnw: header carries the stored widths; row cells still use their own "
-            "defaults (REQ-VIEW-031 open)\n");
-        std::fprintf(stderr, "PASS: column widths are remembered, auto-fit works and rows follow the header\n");
+            "columnw: every row column sits under its header column (REQ-VIEW-031)\n");
+        std::fprintf(stderr,
+            "PASS: column widths are remembered, rows follow the header columns and auto-fit works\n");
         m_columnwChecked = true;
     }
 

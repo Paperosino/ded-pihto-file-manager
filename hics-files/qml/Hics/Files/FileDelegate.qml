@@ -50,7 +50,8 @@ Rectangle {
         anchors.fill: parent
         anchors.leftMargin: Theme.medium
         anchors.rightMargin: Theme.medium
-        spacing: Theme.medium
+        // The same gap the header uses, from the same place (REQ-VIEW-031).
+        spacing: row.controller.columnGap
         // A row always reads icon → name → type, in that order, whichever way the
         // application layout runs: mirroring the row would put the type label between the
         // icon and the name it belongs to. The chrome above (toolbar, breadcrumb) still
@@ -69,27 +70,39 @@ Rectangle {
         // REQ-I18N-031/032: the name is cut at a grapheme-cluster boundary using the real
         // font's advance widths, so an accent or emoji is never split and `WWWW` is not
         // treated as wide as `iiii`.
-        RowLayout {
-            Layout.fillWidth: true
+        // The column slot, of the header's width. The slot spans it and lays its contents out
+        // inside it, so a long name elides in its cell instead of pushing the Size
+        // column, and the Cut badge never widens the Name column (REQ-VIEW-031). It is also
+        // the only growing item, exactly like the header's Name column, so the slack that
+        // justify leaves in the last gap lands in the same place in both layouts.
+        Item {
+            id: nameColumn
+            objectName: "rowNameSlot"
+            Layout.preferredWidth: row.controller.nameColumnWidth
             Layout.minimumWidth: 0
-            spacing: Theme.small
-            Label {
-                id: nameLabel
-                opacity: row.cutPending ? 0.55 : 1
-                objectName: "cutVisualName"
-                text: row.name
-                textFormat: Text.PlainText
-                color: Theme.mOnSurface
-                Layout.fillWidth: true
-                elide: Text.ElideMiddle
-                TextMetrics {
-                    id: nameMeasure
-                    font: nameLabel.font
+            Layout.fillWidth: true
+            implicitHeight: row.controller.rowHeight - Theme.medium * 2
+            RowLayout {
+                anchors.fill: parent
+                spacing: Theme.small
+                Label {
+                    id: nameLabel
+                    opacity: row.cutPending ? 0.55 : 1
+                    objectName: "cutVisualName"
                     text: row.name
+                    textFormat: Text.PlainText
+                    color: Theme.mOnSurface
+                    Layout.fillWidth: true
+                    elide: Text.ElideMiddle
+                    TextMetrics {
+                        id: nameMeasure
+                        font: nameLabel.font
+                        text: row.name
+                    }
+                    readonly property real measured: nameMeasure.advanceWidth
                 }
-                readonly property real measured: nameMeasure.advanceWidth
+                Label { id: badge; objectName: "cutVisualBadge"; visible: row.cutPending; text: qsTr("Cut"); textFormat: Text.PlainText; color: Theme.mOnSurfaceVariant; font.pixelSize: Theme.fontSmall }
             }
-            Label { objectName: "cutVisualBadge"; visible: row.cutPending; text: qsTr("Cut"); textFormat: Text.PlainText; color: Theme.mOnSurfaceVariant; font.pixelSize: Theme.fontSmall }
         }
         // REQ-VIEW-035: a numeric column is right-aligned. A directory has no size of its
         // own, and `-1` from the model means "not reported", so both show a dash rather
@@ -101,13 +114,12 @@ Rectangle {
             // The header fixes its cell width and lets the label fill it; the row must do
             // the same, or `preferredWidth` only sets a desire and the label shrinks to its
             // text while the header stays wide (REQ-VIEW-031).
-            Layout.preferredWidth: row.controller.columnWidths[1] > 0 ? row.controller.columnWidths[1] : 90
+            // The same width the header's Size column has, from the same source in
+            // FileView. A minimum equal to it would only fight the layout when the window
+            // is narrower than the columns together (REQ-VIEW-031).
+            Layout.preferredWidth: row.controller.sizeColumnWidth
             Layout.fillWidth: false
             Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-            // A Label reports only a *preferred* width; the layout may give it more. Pinning
-            // the minimum to the same number makes the cell occupy what the header occupies
-            // (REQ-VIEW-031), which is what keeps the two columns aligned.
-            Layout.minimumWidth: Layout.preferredWidth
             color: Theme.mOnSurfaceVariant
             LayoutMirroring.enabled: false
             textFormat: Text.PlainText
@@ -141,7 +153,7 @@ Rectangle {
             ToolTip.text: row.modifiedAvailable ? Format.exactTimeText(row.modifiedText, row.modifiedNsec) : ""
             Accessible.description: row.modifiedAvailable ? Format.exactTimeText(row.modifiedText, row.modifiedNsec) : ""
             horizontalAlignment: Text.AlignRight
-            Layout.preferredWidth: row.controller.columnWidths[2] > 0 ? row.controller.columnWidths[2] : 140
+            Layout.preferredWidth: row.controller.modifiedColumnWidth
             Layout.fillWidth: false
             elide: Text.ElideRight
             color: Theme.mOnSurfaceVariant
@@ -166,7 +178,7 @@ Rectangle {
                 : qsTr("File")
             textFormat: Text.PlainText
             color: Theme.mOnSurfaceVariant
-            Layout.preferredWidth: row.controller.icons ? 0 : (row.controller.columnWidths[3] > 0 ? row.controller.columnWidths[3] : 150)
+            Layout.preferredWidth: row.controller.typeColumnWidth
             horizontalAlignment: Text.AlignRight
             LayoutMirroring.enabled: false
             elide: Text.ElideRight
