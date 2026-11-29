@@ -40,6 +40,7 @@ Item {
         if (needle.text !== state.text) needle.text = state.text
         if (modeBox.currentIndex !== state.mode) modeBox.currentIndex = state.mode
         caseSensitive = state.caseSensitive
+        if (state.text.length > 0) visibleBar = true
         loadingState = false
     }
     function handoff() {
