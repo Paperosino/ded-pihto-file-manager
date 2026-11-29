@@ -11,6 +11,8 @@ ApplicationWindow {
     readonly property var activeFileView: splitOpen && secondaryActive && secondaryLoader.item
         ? secondaryLoader.item.fileView : view
     readonly property var activeFolder: activeFileView.activeDirectoryModel
+    readonly property var otherFileView: splitOpen && secondaryLoader.item
+        ? secondaryActive ? view : secondaryLoader.item.fileView : null
     readonly property var folder: activeFolder
     /// Whether the second panel owns the keyboard.
     property bool secondaryActive: false
@@ -451,13 +453,14 @@ ApplicationWindow {
     function sendToOtherPanel() {
         if (!splitOpen || !secondaryLoader.item || window.anyModalOpen) return
         const sourceView = activeFileView
-        const otherView = secondaryActive ? view : secondaryLoader.item.fileView
-        const target = otherView.activeDirectoryModel
+        const target = otherFileView.activeDirectoryModel
         if (sourceView.activeDirectoryModel.busy || target.busy || !target.location.length) return
         const sources = sourceView.selectionSourcesJson()
         if (sources.length && sources !== "[]") {
             copyDialog.returnFocusItem = sourceView
             copyDialog.showFor(sources, target.canonicalLocation(target.location))
+        } else if (sourceView.selectionCount > 0) {
+            trashErrorBanner.show(qsTr("The selected objects could not be identified. Refresh the folder and try again."))
         }
     }
     function openFilterFor(primary) {
@@ -782,7 +785,7 @@ ApplicationWindow {
                     onClicked: filterBar.visible ? filterBar.close() : filterBar.open()
                 }
                 ToolbarButton { objectName: "splitPanelButton"; text: qsTr("Split view"); symbol: "view_column"; compact: true; checked: window.splitOpen; onClicked: window.toggleSplit() }
-                ToolbarButton { objectName: "copyToOtherPanelButton"; text: qsTr("Copy to other panel"); symbol: "file_copy"; compact: true; visible: window.splitOpen; enabled: activeFileView.selectionCount > 0 && !folder.busy && !window.anyModalOpen; onClicked: window.sendToOtherPanel() }
+                ToolbarButton { objectName: "copyToOtherPanelButton"; text: qsTr("Copy to other panel"); symbol: "file_copy"; compact: true; visible: window.splitOpen; enabled: activeFileView.selectionCount > 0 && !folder.busy && window.otherFileView && !window.otherFileView.activeDirectoryModel.busy && window.otherFileView.activeDirectoryModel.location.length > 0 && !window.anyModalOpen; onClicked: window.sendToOtherPanel() }
                 ToolbarButton { objectName: "propertiesButton"; text: qsTr("Properties"); symbol: "info"; compact: true; enabled: (activeFileView.treeActive ? activeFileView.treeCurrentUri.length > 0 : activeFileView.currentIndex >= 0 && activeFileView.currentIndex < folder.count) && !folder.busy; onClicked: window.showProperties() }
                 ToolbarButton { objectName: "trashButton"; text: qsTr("Trash"); symbol: "delete"; compact: true; onClicked: trashPanel.open() }
                 ToolbarButton { objectName: "recoveryButton"; text: qsTr("Operation journal"); symbol: "history"; compact: true; onClicked: recoveryDialog.open() }
