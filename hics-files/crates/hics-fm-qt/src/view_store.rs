@@ -468,6 +468,40 @@ impl RuntimeStore {
 }
 static STORE: std::sync::OnceLock<std::sync::Mutex<RuntimeStore>> = std::sync::OnceLock::new();
 static INITIALIZED: tokio::sync::OnceCell<()> = tokio::sync::OnceCell::const_new();
+// Snapshot the first startup result only; subsequent writes/retries cannot turn
+// this into a live persistence-error channel.
+static STARTUP_ERROR: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+
+/// Memory-only startup diagnostic. Empty after successful startup (or before initialization).
+pub(crate) fn startup_error() -> &'static str {
+    STARTUP_ERROR.get().and_then(Option::as_deref).unwrap_or_default()
+}
+
+fn startup_diagnostic(error: &io::Error) -> String {
+    // Parser errors may quote arbitrary config values. Only application-owned
+    // fixed messages enter the UI; OS failures retain kind/errno for diagnosis.
+    let message = error.to_string();
+    let reason = match message.as_str() {
+        "view configuration exceeds byte budget"
+        | "view configuration must be a regular file"
+        | "invalid view mode"
+        | "unsupported override bits"
+        | "unsupported view state version"
+        | "invalid folder key"
+        | "conflicting unknown fields in folder aliases"
+        | "initialize view state before constructing QML" => message.as_str(),
+        _ => "view-state initialization failed",
+    };
+    format!("views.json: {reason}; kind={:?}; errno={:?}", error.kind(), error.raw_os_error())
+}
+
+/// Canonical file URI without filesystem resolution or lossy UTF-8 conversion.
+pub(crate) fn folder_uri(path: &std::path::Path) -> Option<String> {
+    use std::os::unix::ffi::OsStrExt;
+    hics_fm_core::Uri::from_absolute_bytes(path.parent()?.as_os_str().as_bytes())
+        .ok()
+        .map(|uri| uri.to_string())
+}
 
 fn runtime_store() -> &'static std::sync::Mutex<RuntimeStore> {
     STORE.get_or_init(|| std::sync::Mutex::new(RuntimeStore::memory_default()))
@@ -530,7 +564,7 @@ fn import_document(runtime: &mut RuntimeStore, document: &JsonObject) -> io::Res
 /// disabled. The application must report the error and continue, not abort startup.
 /// Retry before editing preferences or restart after repairing the source file.
 pub(crate) async fn initialize() -> io::Result<()> {
-    INITIALIZED
+    let result = INITIALIZED
         .get_or_try_init(|| async {
             let loaded =
                 tokio::task::spawn_blocking(read_store).await.map_err(io::Error::other)??;
@@ -543,7 +577,9 @@ pub(crate) async fn initialize() -> io::Result<()> {
             Ok(())
         })
         .await
-        .map(|_| ())
+        .map(|_| ());
+    let _ = STARTUP_ERROR.set(result.as_ref().err().map(startup_diagnostic));
+    result
 }
 
 /// Publish only protection policy; preferences, LRU ages and open pages stay intact.
@@ -619,6 +655,35 @@ pub(crate) async fn flush(timeout: std::time::Duration) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn startup_diagnostic_never_echoes_config_values_and_preserves_safe_causes() {
+        let failure = decode_document(br#"{"global":{"zoom":"private-config-value"}}"#)
+            .err()
+            .expect("wrong typed view state must fail");
+        let diagnostic = startup_diagnostic(&failure);
+        assert!(diagnostic.contains("InvalidData"));
+        assert!(!diagnostic.contains("private-config-value"));
+        assert!(diagnostic.len() < 256);
+        assert!(
+            startup_diagnostic(&invalid("unsupported view state version"))
+                .contains("unsupported view state version")
+        );
+        assert!(
+            startup_diagnostic(&io::Error::from_raw_os_error(libc::EACCES))
+                .contains("PermissionDenied")
+        );
+        assert!(startup_diagnostic(&invalid("x".repeat(VIEWS_BUDGET))).len() < 256);
+    }
+
+    #[test]
+    fn startup_folder_uri_preserves_non_unicode_and_reserved_path_bytes() {
+        use std::os::unix::ffi::OsStringExt;
+        let path = PathBuf::from(std::ffi::OsString::from_vec(
+            b"/var/config/a \xff#%/views.json".to_vec(),
+        ));
+        assert_eq!(folder_uri(&path).as_deref(), Some("file:///var/config/a%20%FF%23%25"));
+    }
 
     fn sample() -> Vec<(String, ViewState)> {
         vec![

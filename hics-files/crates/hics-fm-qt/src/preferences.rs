@@ -14,6 +14,8 @@ mod qobject {
         #[qproperty(bool, busy, READ, NOTIFY)]
         #[qproperty(QString, error, READ, NOTIFY)]
         #[qproperty(QString, details, READ, NOTIFY)]
+        #[qproperty(QString, view_state_error, cxx_name = "viewStateError", READ, NOTIFY)]
+        #[qproperty(QString, view_state_folder_uri, cxx_name = "viewStateFolderUri", READ, NOTIFY)]
         type PreferencesModel = super::PreferencesModelRust;
         /// Load (or retry loading) config.toml asynchronously.
         #[qinvokable]
@@ -45,6 +47,8 @@ pub struct PreferencesModelRust {
     busy: bool,
     error: QString,
     details: QString,
+    view_state_error: QString,
+    view_state_folder_uri: QString,
 }
 
 #[derive(Debug)]
@@ -60,6 +64,16 @@ impl Failure {
 
 impl qobject::PreferencesModel {
     fn initialize(mut self: Pin<&mut Self>) {
+        // Project the already completed startup read before config.toml's async
+        // request. Its success/failure must never hide the independent views issue.
+        self.as_mut().rust_mut().view_state_error =
+            QString::from(crate::view_store::startup_error());
+        self.as_mut().rust_mut().view_state_folder_uri = crate::view_store::views_path()
+            .and_then(|path| crate::view_store::folder_uri(&path))
+            .map(|uri| QString::from(&uri))
+            .unwrap_or_default();
+        self.as_mut().view_state_error_changed();
+        self.as_mut().view_state_folder_uri_changed();
         if *self.busy() {
             return;
         }
