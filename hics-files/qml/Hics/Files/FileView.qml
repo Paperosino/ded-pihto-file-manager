@@ -243,7 +243,8 @@ FocusScope {
         readonly property rect targetRect: root.renameTargetRect
         readonly property bool anchored: renameMode && targetRect.width > 0
         x: anchored ? Math.max(0, Math.min(root.width - width, targetRect.x)) : 0
-        y: anchored ? Math.max(0, Math.min(root.height - height, targetRect.y)) : 0
+        y: anchored ? Math.max(0, Math.min(root.height - height,
+            targetRect.y + targetRect.height / 2 - fieldCenter.y)) : 0
         width: anchored ? Math.min(root.width, Math.max(Theme.spaceL * 16, targetRect.width)) : root.width
         visible: root.newFolderEditing
         directoryModel: root.entryEditOwner || root.activeDirectoryModel

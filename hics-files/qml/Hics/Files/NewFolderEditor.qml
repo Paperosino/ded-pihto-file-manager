@@ -7,6 +7,13 @@ Rectangle {
     required property var directoryModel
     property alias text: nameField.text
     readonly property bool inputMethodComposing: nameField.inputMethodComposing
+    readonly property point fieldCenter: {
+        // Observe the local layout explicitly; supporting text changes the outer
+        // height, but must not move the alignment reference below the name field.
+        nameField.x; nameField.y; nameField.width; nameField.height
+        nameRow.x; nameRow.y; contents.x; contents.y
+        return nameField.mapToItem(editor, nameField.width / 2, nameField.height / 2)
+    }
     property bool renameMode: false
     signal cancelRequested()
     function focusExisting() { nameField.forceActiveFocus() }
@@ -31,6 +38,7 @@ Rectangle {
         anchors.margins: editor.renameMode ? 0 : Theme.small
         spacing: Theme.small
         RowLayout {
+            id: nameRow
             Layout.fillWidth: true
             MaterialIcon { visible: !editor.renameMode; symbol: editor.renameMode ? "edit" : "create_new_folder"; color: Theme.primary }
             TextField {
