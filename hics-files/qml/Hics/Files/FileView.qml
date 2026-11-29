@@ -140,36 +140,7 @@ FocusScope {
     readonly property string inlineRenameUri: newFolderEditing && creationEditor.anchored ? renameTargetUri : ""
     property var entryEditOwner: null
     property int entryEditGeneration: 0
-    function cancelEntryFocus() {
-        ++entryEditGeneration
-        if (entryFocus) { entryFocus.stop(); entryFocus.request = null }
-    }
-    onNewFolderEditingChanged: if (!newFolderEditing) cancelEntryFocus()
-    function scheduleEntryFocus(owner, rename) {
-        cancelEntryFocus()
-        entryFocus.request = { generation: entryEditGeneration, owner: owner,
-            uri: rename ? renameTargetUri : "", rename: rename, tree: treeActive, viewMode: mode,
-            focusOwner: root.Window.window ? root.Window.window.activeFocusItem : null }
-        entryFocus.restart()
-    }
-    Timer {
-        id: entryFocus
-        interval: 0
-        property var request: null
-        onTriggered: {
-            const pending = request
-            request = null
-            if (!pending || !root.visible || !root.enabled
-                    || pending.generation !== root.entryEditGeneration || !root.newFolderEditing
-                    || pending.owner !== root.entryEditOwner || pending.owner !== root.activeDirectoryModel
-                    || pending.rename !== root.renamingEntry || pending.tree !== root.treeActive
-                    || pending.viewMode !== root.mode
-                    || (pending.rename && pending.uri !== root.renameTargetUri)
-                    || root.externalModalOpen || root.contextMenuVisible || !root.Window.window
-                    || root.Window.window.activeFocusItem !== pending.focusOwner) return
-            creationEditor.focusName()
-        }
-    }
+    onNewFolderEditingChanged: if (!newFolderEditing) ++entryEditGeneration
     // The editor belongs to the pane, never to a recycled delegate. Only placement
     // follows the live name slot; losing that slot preserves the field and IME draft.
     readonly property var renameViewport: {
@@ -393,6 +364,8 @@ FocusScope {
             || externalModalOpen || newFolderEditing || renamingEntry || selectionCount !== 1) return
         // Freeze the visible selection before closing a focus-taking menu.
         const tree = treeActive
+        const viewMode = mode
+        const location = owner.location
         const sources = selectionSourcesJson()
         const selected = JSON.parse(sources)
         if (selected.length !== 1 || !selected[0].uri) return
@@ -402,7 +375,9 @@ FocusScope {
         clearTypeAhead()
         closeContextMenus()
         // Closing a popup can synchronously change the active pane/model.
-        if (owner !== activeDirectoryModel || tree !== treeActive || externalModalOpen) return
+        if (owner !== activeDirectoryModel || tree !== treeActive || viewMode !== mode
+                || location !== owner.location || externalModalOpen) return
+        const generation = ++entryEditGeneration
         renameAdvance = null
         entryEditOwner = owner
         renameTargetUri = selected[0].uri
@@ -410,22 +385,38 @@ FocusScope {
         renamingEntry = true
         newFolderEditing = true
         creationEditor.text = owner.renameName
-        scheduleEntryFocus(owner, true)
+        // Native menus hand focus back before their exit transition. Finish the
+        // synchronous admission before the next key can reach the old endpoint.
+        if (generation === entryEditGeneration && newFolderEditing && renamingEntry
+                && entryEditOwner === owner && owner === activeDirectoryModel
+                && viewMode === mode && tree === treeActive && location === owner.location
+                && renameTargetUri === selected[0].uri && visible && enabled
+                && !externalModalOpen && !contextMenuVisible && root.Window.window)
+            creationEditor.focusName()
     }
     function beginNewFolder() {
         const owner = activeDirectoryModel
+        const viewMode = mode
+        const tree = treeActive
+        const location = owner ? owner.location : ""
         cancelRepresentationCursor()
         if (!owner || owner.busy || owner.creatingDirectory || newFolderEditing || externalModalOpen) return
         clearTypeAhead()
         owner.clearCreationError()
         closeContextMenus()
-        if (owner !== activeDirectoryModel || externalModalOpen) return
+        if (owner !== activeDirectoryModel || viewMode !== mode || tree !== treeActive
+                || location !== owner.location || externalModalOpen) return
+        const generation = ++entryEditGeneration
         renameAdvance = null
         entryEditOwner = owner
         renamingEntry = false
         newFolderEditing = true
         creationEditor.text = qsTr("New folder")
-        scheduleEntryFocus(owner, false)
+        if (generation === entryEditGeneration && newFolderEditing && !renamingEntry
+                && entryEditOwner === owner && owner === activeDirectoryModel
+                && viewMode === mode && tree === treeActive && location === owner.location
+                && visible && enabled && !externalModalOpen && !contextMenuVisible && root.Window.window)
+            creationEditor.focusName()
     }
     function cancelNewFolder() {
         if (entryEditOwner && entryEditOwner.creatingDirectory) return
