@@ -65,7 +65,9 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_HEADER_GEOMETRY") == 1) {
         return true;
     };
     if (!selectionUnchanged()) { fail("header resize changed selection or started rubber band"); return; }
-    auto trace = [&](const char* where, int expected = -1) {
+    const bool verbose = qEnvironmentVariableIntValue("HICS_FM_SMOKE_VERBOSE") == 1;
+    auto trace = [&](const char* where, int expected = -1, bool force = false) {
+        if (!verbose && !force) return;
         QString stored;
         const bool readable = QMetaObject::invokeMethod(model, "columnWidthsJson", Q_RETURN_ARG(QString, stored));
         const auto handleScene = handleItem->mapToScene(QPointF());
@@ -81,14 +83,14 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_HEADER_GEOMETRY") == 1) {
             area ? area->keepMouseGrab() : false, grabber ? grabber->metaObject()->className() : "<none>",
             grabber ? qPrintable(grabber->objectName()) : "<none>", band ? band->property("active").toBool() : false);
     };
-    auto send = [&](QEvent::Type type, const QPointF& point, Qt::MouseButtons buttons) {
+    auto send = [&](QEvent::Type type, const QPointF& point, Qt::MouseButtons buttons, ulong advance = 1000) {
         QMouseEvent event(type, point, point, type == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton,
                           buttons, Qt::NoModifier);
         static ulong stamp = 300000;
-        // Keep separate gestures outside Qt's double-click interval; a deliberate double
-        // click is sent explicitly below with the proper event type.
-        event.setTimestamp(stamp += 1000);
-        std::fprintf(stderr, "header-input stage=%d type=%d scene=(%.3f,%.3f) header=(%.3f,%.3f) buttons=%d timestamp=%lu\n",
+        // Normal gestures are spaced apart; the deliberate double-click below uses
+        // short intervals and the same timestamp for second press + double-click.
+        event.setTimestamp(stamp += advance);
+        if (verbose) std::fprintf(stderr, "header-input stage=%d type=%d scene=(%.3f,%.3f) header=(%.3f,%.3f) buttons=%d timestamp=%lu\n",
             stage, int(type), point.x(), point.y(), header->mapFromScene(point).x(), header->mapFromScene(point).y(), int(buttons), event.timestamp());
         trace("before-event");
         QCoreApplication::sendEvent(window, &event);
@@ -147,11 +149,13 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_HEADER_GEOMETRY") == 1) {
     };
     auto widthIs = [&](int expected) {
         trace("width-assert", expected);
-        if (header->property("sizeWidth").toInt() != expected) return false;
+        if (header->property("sizeWidth").toInt() != expected) { trace("header-width-failed", expected, true); return false; }
         QString stored;
-        if (!QMetaObject::invokeMethod(model, "columnWidthsJson", Q_RETURN_ARG(QString, stored))) return false;
+        if (!QMetaObject::invokeMethod(model, "columnWidthsJson", Q_RETURN_ARG(QString, stored))) { trace("model-read-failed", expected, true); return false; }
         const auto widths = QJsonDocument::fromJson(stored.toUtf8()).array();
-        return widths.size() > 1 && widths.at(1).toInt() == expected;
+        const bool matches = widths.size() > 1 && widths.at(1).toInt() == expected;
+        if (!matches) trace("model-width-failed", expected, true);
+        return matches;
     };
     if (stage == 0) {
         if (menu->property("visible").toBool()) return;
@@ -225,9 +229,13 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_HEADER_GEOMETRY") == 1) {
         const auto point = handleItem->mapToScene(QPointF(handleItem->width()/2, handleItem->height()/2));
         send(QEvent::MouseMove, point, Qt::NoButton);
         send(QEvent::MouseButtonPress, point, Qt::LeftButton);
-        send(QEvent::MouseButtonRelease, point, Qt::NoButton);
-        send(QEvent::MouseButtonDblClick, point, Qt::LeftButton);
-        send(QEvent::MouseButtonRelease, point, Qt::NoButton);
+        send(QEvent::MouseButtonRelease, point, Qt::NoButton, 10);
+        // QGuiApplicationPrivate::processMouseEvent delivers second press first,
+        // then MouseButtonDblClick at that same timestamp. The press establishes
+        // MouseArea's exclusive grab so Qt Quick can deliver the double-click.
+        send(QEvent::MouseButtonPress, point, Qt::LeftButton, 20);
+        send(QEvent::MouseButtonDblClick, point, Qt::LeftButton, 0);
+        send(QEvent::MouseButtonRelease, point, Qt::NoButton, 10);
         stage = 9; return;
     }
     if (stage == 9) {
