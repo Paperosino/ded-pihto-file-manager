@@ -16,6 +16,11 @@ parser.add_argument('--output', type=Path, required=True)
 parser.add_argument('--narrow', action='store_true')
 parser.add_argument('--language', choices=('ru', 'en'), default='ru')
 parser.add_argument('--reduced', action='store_true')
+case_routes = [('file', False), ('file', True), ('directory', True), ('directory-refresh', True),
+               ('directory-retained', False), ('directory-retained', True), ('bytes', False),
+               ('conflict', True), ('escape', False), ('swap', False)]
+case_names = [kind + ('-menu' if mouse else '-F2') for kind, mouse in case_routes]
+parser.add_argument('--case', choices=case_names, help='run exactly one named case; default runs all ten')
 a = parser.parse_args()
 
 
@@ -39,11 +44,14 @@ if output.exists():
     parser.error('output must be fresh')
 output.mkdir(mode=0o700)
 result = dict(status='running', appSha256=hashlib.sha256(binary.read_bytes()).hexdigest(),
-              language=a.language, narrow=a.narrow, reduced=a.reduced, cases=[])
+              language=a.language, narrow=a.narrow, reduced=a.reduced, selectedCase=a.case,
+              selectedCases=[a.case] if a.case else case_names, cases=[])
 base = {k: v for k, v in os.environ.items() if not k.startswith('HICS_FM_')}
 try:
-    for kind, mouse in [('file', False), ('file', True), ('directory', True), ('directory-refresh', True), ('directory-retained', False), ('directory-retained', True), ('bytes', False), ('conflict', True), ('escape', False), ('swap', False)]:
+    for kind, mouse in case_routes:
         name = kind + ('-menu' if mouse else '-F2')
+        if a.case and name != a.case:
+            continue
         case = output / name
         home = case / 'home'
         for folder in ('one', 'two'):
