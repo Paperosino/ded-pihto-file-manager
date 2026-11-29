@@ -84,6 +84,18 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_DESTRUCTIVE") == 1) {
         if (!QMetaObject::invokeMethod(view, "selectionSourcesJson", Q_RETURN_ARG(QVariant, value))) return QString();
         return value.toString();
     };
+    auto capture = [&](const QString& suffix, int nextStage) {
+        stage = 90; // No further input until this actual frame has been saved.
+        m_copyJobGrab = window->contentItem()->grabToImage();
+        if (!m_copyJobGrab) { fail("intermediate capture unavailable"); return; }
+        const auto path = qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT") + suffix;
+        connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this, path, nextStage] {
+            const bool saved = m_copyJobGrab->saveToFile(path);
+            m_copyJobGrab.clear();
+            if (!saved) { stage = -1; QCoreApplication::exit(904); return; }
+            stage = nextStage;
+        });
+    };
     if (stage == 0) {
         if (!home.startsWith("/var/tmp/dpfm/") || !QFile::exists(home + "/../tree-destructive-fixture")) { fail("not owned fixture"); return; }
         auto* viewport = view->findChild<QObject*>("listViewport");
@@ -136,6 +148,10 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_DESTRUCTIVE") == 1) {
     if (stage == 6) {
         if (!menu->property("opened").toBool() || !readyFrame()) return;
         if (sources() != captured) { fail("context click changed mixed selection"); return; }
+        capture(".context.png", 7); return;
+    }
+    if (stage == 7) {
+        if (!menu->property("opened").toBool() || !readyFrame()) return;
         stage = 8;
         if (!click(root->findChild<QQuickItem*>(move ? "treeMoveToAction" : "treeDeletePermanentlyAction"))) fail("tree action not mouse reachable");
         return;
@@ -143,6 +159,17 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_DESTRUCTIVE") == 1) {
     if (stage == 8) {
         if (!dialog->property("opened").toBool() || menu->property("visible").toBool() || !readyFrame()) return;
         if (dialog->property("sourcesJson").toString() != captured) { fail("dialog did not freeze exact mixed receipts"); return; }
+        if (!move) {
+            auto* summary = dialog->findChild<QQuickItem*>("permanentDeleteSummary");
+            if (!summary || !summary->isVisible() || dialog->property("count").toInt() != 2
+                || !summary->property("text").toString().contains("2")
+                || !summary->property("text").toString().contains("a.txt")
+                || !summary->property("text").toString().contains("b.txt")) { fail("visible delete summary does not describe both targets"); return; }
+        }
+        capture(".confirmation.png", 81); return;
+    }
+    if (stage == 81) {
+        if (!readyFrame()) return;
         stage = 9;
         if (move) {
             if (!click(dialog->findChild<QQuickItem*>("moveDestinationInput"))) { fail("destination input unavailable"); return; }
