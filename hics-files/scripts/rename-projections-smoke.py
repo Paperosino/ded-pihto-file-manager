@@ -24,7 +24,7 @@ parser.add_argument('--reduced', action='store_true')
 parser.add_argument('--skip-gallery-focus-seam', action='store_true',
                     help='additional natural menu path; omit only deliberate Gallery focus/Right seam')
 parser.add_argument('--focus-supersession', action='store_true',
-                    help='cancel-only: real address click supersedes deferred rename/menu focus')
+                    help='cancel-only: real filter click supersedes deferred rename/menu focus')
 a = parser.parse_args()
 if a.focus_supersession and a.case != 'cancel':
     parser.error('--focus-supersession requires --case cancel')
@@ -49,7 +49,8 @@ disk_path(Path('/var/tmp/dpfm/tmp')).mkdir(exist_ok=True)
 if output.exists():
     parser.error('output must be fresh')
 output.mkdir(mode=0o700)
-result = dict(status='running', focusSupersession=a.focus_supersession, skipGalleryFocusSeam=a.skip_gallery_focus_seam, language=a.language, narrow=a.narrow, reduced=a.reduced, appSha256=hashlib.sha256(binary.read_bytes()).hexdigest(), cases=[],
+result = dict(status='running', focusSupersession=a.focus_supersession,
+              supersessionSetup='controlled FilterBar.open; empty text; later real filter click' if a.focus_supersession else None, skipGalleryFocusSeam=a.skip_gallery_focus_seam, language=a.language, narrow=a.narrow, reduced=a.reduced, appSha256=hashlib.sha256(binary.read_bytes()).hexdigest(), cases=[],
               unproved=['filter persistence', 'focus-loss policy', 'native IME/accessibility',
                         'structured conflict error classification: journal exposes textual reason only'])
 if a.skip_gallery_focus_seam:
@@ -104,7 +105,7 @@ try:
         assert 'PASS: physical wheel hides source while same editor retains draft' in log, log
         assert 'PASS: projection rename result selection/local identity/cursor/visible delegate/focus' in log, log
         if a.focus_supersession:
-            assert 'PASS: newer real address-field click supersedes deferred rename/menu focus; controlled return to rename field follows' in log, log
+            assert 'PASS: newer real filter-field click supersedes deferred rename/menu focus; controlled return to rename field follows' in log, log
         if scenario == 'conflict':
             assert 'PASS: conflict editor real End/ShiftLeft/text edits draft before Escape without retry submission' in log, log
         if mode == 'gallery':
