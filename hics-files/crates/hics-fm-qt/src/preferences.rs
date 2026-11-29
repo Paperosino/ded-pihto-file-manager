@@ -31,6 +31,7 @@ use cxx_qt_lib::QString;
 use std::{
     fs,
     io::{self, Read, Write},
+    os::unix::fs::OpenOptionsExt,
     path::{Path, PathBuf},
     pin::Pin,
 };
@@ -135,11 +136,21 @@ fn config_path() -> Option<PathBuf> {
 const MAX_CONFIG_BYTES: u64 = 1024 * 1024;
 
 fn read(path: &Path) -> Result<Option<Vec<u8>>, Failure> {
-    let file = match fs::File::open(path) {
+    // A config path may be a FIFO or device. Open without waiting for a writer,
+    // then validate the opened descriptor (not a racy path metadata snapshot).
+    // Symlinks to regular files remain readable, as before.
+    let file = match fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NONBLOCK | libc::O_CLOEXEC)
+        .open(path)
+    {
         Ok(file) => file,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(Failure::new("read", error)),
     };
+    if !file.metadata().map_err(|error| Failure::new("read", error))?.is_file() {
+        return Err(Failure::new("read", "config.toml must be a regular file"));
+    }
     let mut bytes = Vec::new();
     file.take(MAX_CONFIG_BYTES + 1)
         .read_to_end(&mut bytes)
@@ -293,6 +304,31 @@ mod tests {
             assert_eq!(fs::read(root.path().join("config.toml.bak.1"))?, invalid);
             assert!(load(&path).map_err(|failure| failure.details)?);
         }
+        Ok(())
+    }
+
+    #[test]
+    fn non_regular_configs_are_refused_without_waiting_for_a_fifo_writer() -> TestResult {
+        use std::{
+            ffi::CString,
+            os::unix::{ffi::OsStrExt, fs::symlink},
+        };
+        let root = tempfile::tempdir()?;
+        let fifo = root.path().join("fifo.toml");
+        let name = CString::new(fifo.as_os_str().as_bytes())?;
+        // SAFETY: name is a live NUL-terminated pathname in this test's private directory.
+        if unsafe { libc::mkfifo(name.as_ptr(), 0o600) } != 0 {
+            return Err(io::Error::last_os_error().into());
+        }
+        let failure = load(&fifo).err().ok_or("FIFO config was accepted")?;
+        assert_eq!(failure.code, "read");
+        let failure = load(root.path()).err().ok_or("directory config was accepted")?;
+        assert_eq!(failure.code, "read");
+        let regular = root.path().join("regular.toml");
+        fs::write(&regular, "version = 1\n[view]\nsingle_click_open = true\n")?;
+        let link = root.path().join("linked.toml");
+        symlink(&regular, &link)?;
+        assert!(load(&link).map_err(|failure| failure.details)?);
         Ok(())
     }
 
