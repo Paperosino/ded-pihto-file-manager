@@ -2,11 +2,13 @@
 if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_MENU") == 1) {
     static int stage = 0, choice = 0, arrows = 0;
     static bool dispatching = false, intermediate = false, fontStressConfigured = false;
-    static bool connected = false;
+    static bool connected = false, contractChecked = false;
     static quint64 frames = 0, captureBarrier = 0;
     static QString captureSuffix;
     static int captureNext = 0;
     static int inputStage = -1, inputChoice = -1;
+    static int originalWidth = 0, zoomBefore = 0;
+    static bool hiddenBefore = false;
     static quint64 inputBarrier = 0;
     if (!connected) {
         connected = true;
@@ -34,11 +36,28 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_MENU") == 1) {
         QCoreApplication::exit(871);
     };
     if (!view || !menu || !button || !item) { fail("missing actual menu control"); return; }
+    if (!contractChecked) {
+        const QPair<QObject*, const char*> contracts[] = {
+            {view, "mode"}, {view, "switching"}, {view, "zoomLevel"},
+            {button, "text"}, {button, "trailingSymbol"}, {menu, "count"},
+            {menu, "opened"}, {model, "showHidden"}};
+        for (const auto& contract : contracts) {
+            if (!contract.first->property(contract.second).isValid()) { fail("missing reflected menu API"); return; }
+        }
+        QAccessible::setActive(true);
+        contractChecked = true;
+    }
     if (!root->property("fontsReady").toBool() || model->property("busy").toBool()) return;
     auto mouse = [&](QQuickItem* target, QEvent::Type type, Qt::MouseButtons buttons) {
         if (!target->window() || !target->isVisible() || !target->isEnabled()) return false;
-        const auto point = target->mapToScene(QPointF(target->width()/2, target->height()/2));
-        if (!QRectF(0, 0, target->window()->width(), target->window()->height()).contains(point)) return false;
+        QRectF visible = target->mapRectToScene(target->boundingRect()).intersected(
+            QRectF(0, 0, target->window()->width(), target->window()->height()));
+        for (auto* ancestor = target->parentItem(); ancestor; ancestor = ancestor->parentItem()) {
+            if (!ancestor->isVisible() || ancestor->opacity() <= 0) return false;
+            if (ancestor->clip()) visible = visible.intersected(ancestor->mapRectToScene(ancestor->boundingRect()));
+        }
+        if (visible.width() < 2 || visible.height() < 2) return false;
+        const auto point = visible.center();
         QMouseEvent event(type, point, point, type == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton, buttons, Qt::NoModifier);
         static ulong stamp = 120000;
         if (type == QEvent::MouseMove) stamp += 1000;
@@ -83,6 +102,11 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_MENU") == 1) {
         return;
     }
     if (stage == 0) {
+        if (!originalWidth) {
+            originalWidth = window->width();
+            if (menu->property("count").toInt() != 6) { fail("expected five modes and native options submenu"); return; }
+            stage = 30; return;
+        }
         if (!fontStressConfigured && qEnvironmentVariableIntValue("HICS_FM_SMOKE_MENU_LARGE_TEXT") == 1) {
             fontStressConfigured = true;
             for (int index = 0; index < menu->property("count").toInt(); ++index) {
@@ -102,7 +126,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_MENU") == 1) {
         }
         // Escape starts an exit transition; a press while it is still visible is
         // outside-dismiss input, not a fresh click on the underlying toolbar.
-        if (menu->property("visible").toBool()) return;
+        if (menu->property("visible").toBool() || !inputFrameReady()) return;
         QAccessible::setActive(true);
         if (!click(button)) { fail("View button not clickable"); return; }
         arrows = 0;
@@ -121,7 +145,11 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_MENU") == 1) {
     }
     if (stage == 2) {
         if (menu->property("visible").toBool() || !inputFrameReady()) return;
-        if (view->property("mode").toString() != modes[choice] || button->property("symbol").toString() != symbols[choice]) {
+        if (view->property("switching").toBool()) return;
+        if (!view->hasActiveFocus()) { fail("ordinary menu choice did not restore content focus"); return; }
+        if (view->property("mode").toString() != modes[choice] || button->property("symbol").toString() != symbols[choice]
+            || button->property("text").toString() != item->property("text").toString()
+            || button->property("trailingSymbol").toString() != QStringLiteral("expand_more")) {
             fail("activation/toolbar glyph differs from chosen mode"); return;
         }
         if (!click(button)) { fail("cannot reopen menu"); return; }
@@ -164,8 +192,16 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_MENU") == 1) {
             }
         }
         if (checked != 1 || !item->property("checked").toBool()) { fail("mode choices are not exclusive"); return; }
-        frame(".menu-" + modes[choice] + ".png", choice == 0 ? 12 : 8);
+        frame(".menu-" + modes[choice] + ".png", choice == 0 ? 24 : 8);
         return;
+    }
+    if (stage == 24) {
+        if (!mouse(item, QEvent::MouseMove, Qt::NoButton)) { fail("selected hover unavailable"); return; }
+        stage = 25; return;
+    }
+    if (stage == 25) {
+        if (!item->property("hovered").toBool() || !item->hasActiveFocus() || !inputFrameReady()) return;
+        frame(".menu-selected-focus-hover.png", 12); return;
     }
     if (stage == 12) {
         auto* other = root->findChild<QQuickItem*>("viewMode-list");
@@ -199,10 +235,12 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_MENU") == 1) {
         key(Qt::Key_Down); return;
     }
     if (stage == 4) {
+        item = root->findChild<QQuickItem*>("viewMode-list");
         if (!mouse(item, QEvent::MouseMove, Qt::NoButton) || !mouse(item, QEvent::MouseButtonPress, Qt::LeftButton) || !item->property("down").toBool()) { fail("press not delivered immediately"); return; }
         stage = 5; return;
     }
     if (stage == 5) {
+        item = root->findChild<QQuickItem*>("viewMode-list");
         auto* background = qobject_cast<QQuickItem*>(item->property("background").value<QObject*>());
         if (!background || !item->property("down").toBool()) { fail("lost held press"); return; }
         const double radius = background->property("radius").toDouble();
@@ -215,21 +253,123 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_MENU") == 1) {
         if (qAbs(radius - target) > 0.01) return;
         const bool reduced = m_engine.rootContext()->contextProperty("hicsReducedMotion").toBool();
         if (!reduced && !intermediate) { fail("normal press shape skipped every intermediate state"); return; }
+        if (item->property("checked").toBool()) { fail("pressed alternative already selected before release"); return; }
         frame(".menu-pressed.png", 6); return;
     }
     if (stage == 6) {
+        item = root->findChild<QQuickItem*>("viewMode-list");
         if (!mouse(item, QEvent::MouseButtonRelease, Qt::NoButton)) { fail("release not delivered"); return; }
         stage = 7; return;
     }
     if (stage == 7) {
         if (menu->property("visible").toBool()) return;
-        if (!item->property("checked").toBool()) { fail("pressing current mode unchecked it"); return; }
+        if (view->property("mode").toString() != QStringLiteral("list")) { fail("held alternative press did not select List"); return; }
         stage = 8;
     }
     if (stage == 8) {
         key(Qt::Key_Escape);
         if (choice + 1 < static_cast<int>(modes.size())) { ++choice; stage = 0; return; }
         stage = 20; return;
+    }
+    // Closed control and submenu use real pointer/key delivery, never invoke triggered().
+    if (stage >= 30 && stage <= 47) {
+        auto* options = root->findChild<QObject*>("viewOptionsMenu");
+        auto* entry = root->findChild<QQuickItem*>("viewOptionsAction");
+        auto* zoom = root->findChild<QQuickItem*>("zoomInAction");
+        auto* hidden = root->findChild<QQuickItem*>("showHiddenAction");
+        if (!options || !entry || !zoom || !hidden) { fail("missing native options controls"); return; }
+        if (!options->property("opened").isValid() || !options->property("visible").isValid()
+            || !hidden->property("checked").isValid()) { fail("missing reflected submenu API"); return; }
+        if (stage == 30 || stage == 32) {
+            QQuickItem* selected = nullptr;
+            for (int n = 0; n < 5; ++n) {
+                auto* row = root->findChild<QQuickItem*>(("viewMode-" + modes[n]).toUtf8().constData());
+                if (row && row->property("checked").toBool()) selected = row;
+            }
+            if (!selected || button->property("text").toString() != selected->property("text").toString()
+                || button->property("trailingSymbol").toString() != QStringLiteral("expand_more")) {
+                fail("closed control lost current mode label or chevron"); return;
+            }
+            auto* accessible = QAccessible::queryAccessibleInterface(button);
+            if (!accessible || !accessible->text(QAccessible::Name).contains(selected->property("text").toString())) {
+                fail("closed control accessible name lost mode"); return;
+            }
+            if (!inputFrameReady()) return;
+            frame(stage == 30 ? ".view-button.png" : ".view-button-narrow.png", stage + 1); return;
+        }
+        if (stage == 31) { window->setWidth(640); stage = 32; return; }
+        if (stage == 33) { window->setWidth(originalWidth); stage = 34; return; }
+        if (stage == 34) {
+            if (!inputFrameReady()) return;
+            if (!click(button)) { fail("cannot open options parent"); return; }
+            stage = 35; return;
+        }
+        if (stage == 35) {
+            if (!menu->property("opened").toBool() || !inputFrameReady()) return;
+            if (!click(entry)) { fail("native submenu entry not mouse reachable"); return; }
+            stage = 36; return;
+        }
+        if (stage == 36) {
+            if (!options->property("opened").toBool() || !inputFrameReady()) return;
+            frame(".view-options.png", 37); return;
+        }
+        if (stage == 37) { key(Qt::Key_Left); stage = 38; return; }
+        if (stage == 38) {
+            if (options->property("visible").toBool()) return;
+            if (!menu->property("opened").toBool()) { fail("Left dismissed parent instead of submenu"); return; }
+            if (!entry->hasActiveFocus()) { fail("Left did not return focus to submenu entry"); return; }
+            key(Qt::Key_Right); stage = 39; return;
+        }
+        if (stage == 39) {
+            if (!options->property("opened").toBool() || !inputFrameReady()) return;
+            key(Qt::Key_Escape); stage = 40; return;
+        }
+        if (stage == 40) {
+            if (options->property("visible").toBool()) return;
+            if (!menu->property("opened").toBool()) { fail("Escape did not preserve parent cascade"); return; }
+            key(Qt::Key_Right); stage = 41; return;
+        }
+        if (stage == 41) {
+            if (!options->property("opened").toBool() || !inputFrameReady()) return;
+            zoomBefore = view->property("zoomLevel").toInt();
+            if (!zoom->isEnabled() || !click(zoom)) { fail("zoom command inaccessible"); return; }
+            stage = 42; return;
+        }
+        if (stage == 42) {
+            if (options->property("visible").toBool() || menu->property("visible").toBool() || !inputFrameReady()) return;
+            if (view->property("zoomLevel").toInt() != zoomBefore + 1) { fail("actual zoom command had no effect"); return; }
+            if (!click(button)) { fail("menu unavailable after zoom"); return; }
+            stage = 43; return;
+        }
+        if (stage == 43) {
+            if (!menu->property("opened").toBool() || !inputFrameReady()) return;
+            if (!click(entry)) { fail("options unavailable after zoom"); return; }
+            stage = 44; return;
+        }
+        if (stage == 44) {
+            if (!options->property("opened").toBool() || !inputFrameReady()) return;
+            hiddenBefore = model->property("showHidden").toBool();
+            if (!click(hidden)) { fail("hidden command inaccessible"); return; }
+            stage = 45; return;
+        }
+        if (stage == 45) {
+            if (model->property("busy").toBool() || menu->property("visible").toBool() || options->property("visible").toBool() || !inputFrameReady()) return;
+            if (model->property("showHidden").toBool() == hiddenBefore
+                || hidden->property("checked").toBool() != model->property("showHidden").toBool()) {
+                fail("actual hidden command had no effect or lost its check state"); return;
+            }
+            if (!click(button)) { fail("menu unavailable after hidden command"); return; }
+            stage = 46; return;
+        }
+        if (stage == 46) {
+            if (!menu->property("opened").toBool() || !inputFrameReady()) return;
+            key(Qt::Key_Escape); stage = 47; return;
+        }
+        if (stage == 47) {
+            if (menu->property("visible").toBool()) return;
+            std::fprintf(stderr, "PASS: labelled closed View control normal/narrow, native mouse/Right/Left/Escape submenu, actual zoom and hidden commands\n");
+            stage = 0; return;
+        }
     }
     if (stage == 20) {
         if (menu->property("visible").toBool() || view->property("switching").toBool()) return;
@@ -260,7 +400,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_MENU") == 1) {
     }
     if (stage == 23) {
         if (menu->property("visible").toBool()) return;
-        std::fprintf(stderr, "PASS: five native HICS view choices, exclusive radio semantics, pointer/key activation, glyphs and press motion\n");
+        std::fprintf(stderr, "PASS: five native HICS view choices, exclusive radio semantics, pointer/key activation, ordinary content focus, glyphs and unselected press motion\n");
         std::fprintf(stderr, "PASS: controlled queued mode handoff preserves newer popup focus and Escape\n");
         stage = 9;
         frame(QString(), 11); return;
