@@ -7,6 +7,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
     static QPointer<QQuickItem> savedField;
     static QPointer<QObject> savedOwner;
     static QPointer<QObject> focusTrace;
+    static QPointer<QObject> menuPointerTrace;
     static QPointer<QQuickItem> supersessionField;
     static QString supersessionDraft;
     static QJsonValue savedIdentity;
@@ -78,6 +79,44 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
         if (visible.isEmpty()) return false;
         const auto point = visible.center();
         const bool diagnoseMenu = item->objectName() == "entryRenameAction";
+        if (diagnoseMenu && !menuPointerTrace) {
+            struct RenameMenuPointerTrace final : QObject {
+                QPointer<QQuickAbstractButton> button;
+                QPointer<QQuickWindow> window;
+                int events = 0;
+                RenameMenuPointerTrace(QObject* parent, QQuickAbstractButton* observed, QQuickWindow* sceneWindow)
+                    : QObject(parent), button(observed), window(sceneWindow) {
+                    button->installEventFilter(this);
+                    QObject::connect(observed,&QQuickAbstractButton::pressedChanged,this,[this] { dump("pressedChanged"); });
+                    QObject::connect(observed,&QQuickAbstractButton::canceled,this,[this] { dump("canceled"); });
+                    QObject::connect(observed,&QQuickAbstractButton::released,this,[this] { dump("released"); });
+                    QObject::connect(observed,&QQuickAbstractButton::clicked,this,[this] { dump("clicked"); });
+                    dump("installed");
+                }
+                void dump(const char* event, QMouseEvent* mouse = nullptr) {
+                    if (++events > 32 || !button || !window) return;
+                    qWarning() << "rename-projections native menu pointer trace" << events << event
+                        << "buttonObject" << button.data() << "window" << window.data()
+                        << "pressed" << button->isPressed() << "down" << button->isDown()
+                        << "mouseGrabber" << window->mouseGrabberItem()
+                        << "mouseButton" << (mouse ? int(mouse->button()) : -1)
+                        << "mouseButtons" << (mouse ? int(mouse->buttons()) : -1)
+                        << "localPosition" << (mouse ? mouse->position() : QPointF())
+                        << "scenePosition" << (mouse ? mouse->scenePosition() : QPointF());
+                }
+                bool eventFilter(QObject* watched, QEvent* event) override {
+                    if (watched == button) {
+                        if (event->type() == QEvent::MouseButtonPress || event->type() == QEvent::MouseButtonRelease)
+                            dump(event->type() == QEvent::MouseButtonPress ? "nativeMousePress" : "nativeMouseRelease",static_cast<QMouseEvent*>(event));
+                        else if (event->type() == QEvent::UngrabMouse) dump("UngrabMouse");
+                    }
+                    return QObject::eventFilter(watched,event);
+                }
+            };
+            if (auto* button = qobject_cast<QQuickAbstractButton*>(item))
+                menuPointerTrace = new RenameMenuPointerTrace(this,button,window);
+            else qWarning() << "rename-projections entryRenameAction is not native AbstractButton" << item->metaObject()->className();
+        }
         auto menuClickState = [&](const char* phase, QEvent::Type type, bool accepted) {
             if (!diagnoseMenu) return;
             qWarning() << "rename-projections entryRenameAction click event" << phase << "type" << int(type)
