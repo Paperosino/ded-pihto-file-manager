@@ -595,6 +595,7 @@ ApplicationWindow {
                         : view.galleryActive ? "gallery_thumbnail" : view.treeActive ? "account_tree" : "view_list"
                     compact: true
                     checked: viewMenu.visible
+                    contentColor: checked ? Theme.onPrimaryContainer : Theme.onSurface
                     onClicked: viewMenu.popup()
                     HicsMenu {
                         id: viewMenu
@@ -628,11 +629,11 @@ ApplicationWindow {
                         palette.highlightedText: Theme.mOnSurface
                         font.family: Theme.fontFamily
                         // Chrome and M03 transitions come from HicsMenu (blob membrane).
-                        HicsMenuItem { text: qsTr("Icons"); symbol: "grid_view"; choice: true; objectName: "viewMode-icons"; checkable: true; checked: view.iconsActive; onTriggered: viewMenu.chooseMode("icons") }
+                        HicsMenuItem { text: qsTr("Icons"); symbol: "grid_view"; choice: true; firstChoice: true; objectName: "viewMode-icons"; checkable: true; checked: view.iconsActive; onTriggered: viewMenu.chooseMode("icons") }
                         HicsMenuItem { text: qsTr("List"); symbol: "view_list"; choice: true; objectName: "viewMode-list"; checkable: true; checked: view.mode === "list"; onTriggered: viewMenu.chooseMode("list") }
                         HicsMenuItem { text: qsTr("Columns"); symbol: "view_column"; choice: true; objectName: "viewMode-columns"; checkable: true; checked: view.columnsActive; onTriggered: viewMenu.chooseMode("columns") }
                         HicsMenuItem { text: qsTr("Gallery"); symbol: "gallery_thumbnail"; choice: true; objectName: "viewMode-gallery"; checkable: true; checked: view.galleryActive; onTriggered: viewMenu.chooseMode("gallery") }
-                        HicsMenuItem { text: qsTr("Tree"); symbol: "account_tree"; choice: true; objectName: "viewMode-tree"; checkable: true; checked: view.treeActive; onTriggered: viewMenu.chooseMode("tree") }
+                        HicsMenuItem { text: qsTr("Tree"); symbol: "account_tree"; choice: true; lastChoice: true; objectName: "viewMode-tree"; checkable: true; checked: view.treeActive; onTriggered: viewMenu.chooseMode("tree") }
                         MenuSeparator {}
                         HicsMenuItem { objectName: "zoomInAction"; text: qsTr("Increase icon size"); symbol: "zoom_in"; enabled: view.zoomLevel < Theme.iconSizes.length - 1; onTriggered: view.changeZoom(1) }
                         HicsMenuItem { text: qsTr("Decrease icon size"); symbol: "zoom_out"; enabled: view.zoomLevel > 0; onTriggered: view.changeZoom(-1) }

@@ -2,6 +2,14 @@
 if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_MENU") == 1) {
     static int stage = 0, choice = 0, arrows = 0;
     static bool dispatching = false, intermediate = false, fontStressConfigured = false;
+    static bool connected = false;
+    static quint64 frames = 0, captureBarrier = 0;
+    static QString captureSuffix;
+    static int captureNext = 0;
+    if (!connected) {
+        connected = true;
+        connect(window, &QQuickWindow::frameSwapped, this, [] { ++frames; }, Qt::QueuedConnection);
+    }
     static QElapsedTimer lifetime;
     if (!lifetime.isValid()) lifetime.start();
     if (lifetime.elapsed() > 20000) {
@@ -46,16 +54,25 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_MENU") == 1) {
         QCoreApplication::sendEvent(window, &press); QCoreApplication::sendEvent(window, &release);
     };
     auto frame = [&](const QString& suffix, int next) {
+        captureSuffix = suffix;
+        captureNext = next;
+        captureBarrier = frames;
+        stage = -2;
+        window->update();
+    };
+    if (stage == -2) {
+        if (frames <= captureBarrier) { window->update(); return; }
         stage = -1;
         m_copyJobGrab = window->contentItem()->grabToImage();
         if (!m_copyJobGrab) { fail("capture failed"); return; }
-        connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this, suffix, next] {
-            const bool saved = m_copyJobGrab->saveToFile(qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT") + suffix);
+        connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this] {
+            const bool saved = m_copyJobGrab->saveToFile(qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT") + captureSuffix);
             m_copyJobGrab.clear();
             if (!saved) { QCoreApplication::exit(872); return; }
-            stage = next;
+            stage = captureNext;
         });
-    };
+        return;
+    }
     if (stage == 0) {
         if (!fontStressConfigured && qEnvironmentVariableIntValue("HICS_FM_SMOKE_MENU_LARGE_TEXT") == 1) {
             fontStressConfigured = true;
@@ -79,6 +96,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_MENU") == 1) {
         if (menu->property("visible").toBool()) return;
         QAccessible::setActive(true);
         if (!click(button)) { fail("View button not clickable"); return; }
+        arrows = 0;
         stage = 1; return;
     }
     if (stage == 1) {
@@ -101,11 +119,17 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_MENU") == 1) {
         stage = 3; return;
     }
     if (stage == 3) {
-        if (!menu->property("opened").toBool()) return;
+        if (!menu->property("opened").toBool()
+            || qAbs(menu->property("opacity").toDouble() - 1) > 0.001
+            || qAbs(menu->property("scale").toDouble() - 1) > 0.001) return;
         int checked = 0;
         for (int index = 0; index < 5; ++index) {
             auto* candidate = root->findChild<QQuickItem*>(("viewMode-" + modes[index]).toUtf8().constData());
             if (!candidate || candidate->property("indicator").value<QObject*>() != nullptr) { fail("native checkbox indicator remains"); return; }
+            if (candidate->property("firstChoice").toBool() != (index == 0)
+                || candidate->property("lastChoice").toBool() != (index == 4)) {
+                fail("view choice group boundaries differ from actual rows"); return;
+            }
             const bool selected = candidate->property("checked").toBool();
             checked += selected;
             auto* accessible = QAccessible::queryAccessibleInterface(candidate);
@@ -114,8 +138,35 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_MENU") == 1) {
             }
         }
         if (checked != 1 || !item->property("checked").toBool()) { fail("mode choices are not exclusive"); return; }
-        frame(".menu-" + modes[choice] + ".png", choice == 0 ? 4 : 8);
+        frame(".menu-" + modes[choice] + ".png", choice == 0 ? 12 : 8);
         return;
+    }
+    if (stage == 12) {
+        auto* other = root->findChild<QQuickItem*>("viewMode-list");
+        if (!other || other->property("checked").toBool() || !mouse(other, QEvent::MouseMove, Qt::NoButton)) {
+            fail("unselected hover target unavailable"); return;
+        }
+        stage = 13; return;
+    }
+    if (stage == 13) {
+        auto* other = root->findChild<QQuickItem*>("viewMode-list");
+        auto* layer = other ? other->findChild<QQuickItem*>("menuItemStateLayer") : nullptr;
+        if (!other || !layer) { fail("missing actual hover state layer"); return; }
+        if (!other->property("hovered").toBool() || qAbs(layer->opacity() - 0.08) > 0.001) return;
+        frame(".menu-hover.png", 14); return;
+    }
+    if (stage == 14) {
+        auto* other = root->findChild<QQuickItem*>("viewMode-list");
+        if (!other) { fail("missing keyboard target"); return; }
+        // Always deliver a keyboard event before accepting the focus frame: hover
+        // may already have focused the row through the native Menu implementation.
+        if (arrows == 0) { ++arrows; key(Qt::Key_Down); return; }
+        if (other->hasActiveFocus()) {
+            if (other->property("checked").toBool()) { fail("focus changed selection"); return; }
+            frame(".menu-focus.png", 4); return;
+        }
+        if (++arrows > menu->property("count").toInt() + 2) { fail("keyboard focus unreachable"); return; }
+        key(Qt::Key_Down); return;
     }
     if (stage == 4) {
         if (!mouse(item, QEvent::MouseMove, Qt::NoButton) || !mouse(item, QEvent::MouseButtonPress, Qt::LeftButton) || !item->property("down").toBool()) { fail("press not delivered immediately"); return; }
@@ -147,7 +198,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_MENU") == 1) {
     }
     if (stage == 8) {
         key(Qt::Key_Escape);
-        if (++choice < static_cast<int>(modes.size())) { stage = 0; return; }
+        if (choice + 1 < static_cast<int>(modes.size())) { ++choice; stage = 0; return; }
         std::fprintf(stderr, "PASS: five native HICS view choices, exclusive radio semantics, pointer/key activation, glyphs and press motion\n");
         stage = 9;
         frame(QString(), 11); return;

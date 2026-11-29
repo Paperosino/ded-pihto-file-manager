@@ -11,6 +11,8 @@ MenuItem {
 
     property string symbol: ""
     property bool choice: false
+    property bool firstChoice: false
+    property bool lastChoice: false
     readonly property color foreground: !enabled ? Qt.alpha(Theme.onSurface, 0.38)
         : checked ? Theme.onTertiaryContainer : Theme.onSurface
 
@@ -64,11 +66,21 @@ MenuItem {
     }
 
     background: Rectangle {
+        id: rowBackground
         color: control.checked ? Theme.tertiaryContainer : "transparent"
         radius: control.down ? Theme.radiusSmall : control.checked ? Theme.radiusMedium : Theme.radiusXS
+        topLeftRadius: control.firstChoice ? Theme.radiusMedium : radius
+        topRightRadius: topLeftRadius
+        bottomLeftRadius: control.lastChoice ? Theme.radiusMedium : radius
+        bottomRightRadius: bottomLeftRadius
         Rectangle {
+            objectName: "menuItemStateLayer"
             anchors.fill: parent
             radius: parent.radius
+            topLeftRadius: rowBackground.topLeftRadius
+            topRightRadius: rowBackground.topRightRadius
+            bottomLeftRadius: rowBackground.bottomLeftRadius
+            bottomRightRadius: rowBackground.bottomRightRadius
             color: control.checked ? Theme.onTertiaryContainer : Theme.onSurface
             opacity: !control.enabled ? 0 : control.down ? 0.1 : control.highlighted || control.hovered ? 0.08 : 0
             Behavior on opacity {
@@ -82,6 +94,10 @@ MenuItem {
             anchors.fill: parent
             anchors.margins: Theme.spaceXS
             radius: Math.max(0, parent.radius - Theme.spaceXS)
+            topLeftRadius: Math.max(0, rowBackground.topLeftRadius - Theme.spaceXS)
+            topRightRadius: Math.max(0, rowBackground.topRightRadius - Theme.spaceXS)
+            bottomLeftRadius: Math.max(0, rowBackground.bottomLeftRadius - Theme.spaceXS)
+            bottomRightRadius: Math.max(0, rowBackground.bottomRightRadius - Theme.spaceXS)
             color: "transparent"
             visible: control.enabled && control.activeFocus
             border.width: Theme.focusStrokeWidth
