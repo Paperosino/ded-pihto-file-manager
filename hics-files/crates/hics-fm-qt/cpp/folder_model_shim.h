@@ -1,5 +1,6 @@
 #pragma once
 #include <QStringList>
+#include <QMetaObject>
 #include <QAbstractListModel>
 #include <QByteArray>
 #include <QString>
@@ -25,6 +26,8 @@ public:
     ~FolderModelShim() override;
     bool clipboardBusy() const { return m_clipboardBusy; }
     QString clipboardError() const { return m_clipboardError; }
+    Q_INVOKABLE bool attachSelectionContext(FolderModelShim* owner);
+    Q_INVOKABLE bool copyFilterFrom(FolderModelShim* owner);
     Q_INVOKABLE void copySelectionText(bool names);
     Q_INVOKABLE void copySelectionFiles();
     Q_INVOKABLE void cutSelectionFiles();
@@ -44,6 +47,7 @@ signals:
     void countChanged();
     void clipboardChanged();
 private:
+    QMetaObject::Connection m_selectionToOwner, m_selectionFromOwner;
     struct CachedRow { QString name; QString uri; bool directory; quint64 id; bool selected = false; qint64 size = -1; qint64 modified = 0; qint64 allocated = -1; QString kindId; QString nameHex; QString mime; QString icon; QString linkBadge; QString typeDescription; bool modifiedAvailable = false; quint32 modifiedNsec = 0; };
     QVector<CachedRow> m_rows;
     enum class ClipboardKind { Paths, Names, Files, CutFiles };

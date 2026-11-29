@@ -103,3 +103,6 @@ pub struct VolumeId(pub u32);
 /// Position in a projected view, deliberately distinct from [`EntryId`].
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct EntryIndex(pub u32);
+
+mod selection_context;
+pub use selection_context::{SelectionContext, SelectionObservation};

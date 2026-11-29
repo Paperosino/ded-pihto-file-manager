@@ -80,6 +80,26 @@ FolderModelShim::~FolderModelShim() {
     cancelPreparing(m_clipboardTicket);
     if (m_pendingClipboard) cancelPreparing(m_pendingClipboard->ticket);
 }
+bool FolderModelShim::copyFilterFrom(FolderModelShim* owner) {
+    auto* projection = dynamic_cast<FolderModel*>(this);
+    auto* source = dynamic_cast<FolderModel*>(owner);
+    if (!projection || !source || projection == source) return projection && source;
+    if (projection->thread() != source->thread() || QThread::currentThread() != thread()) return false;
+    projection->copyFilter(*source);
+    return true;
+}
+bool FolderModelShim::attachSelectionContext(FolderModelShim* owner) {
+    auto* projection = dynamic_cast<FolderModel*>(this);
+    auto* source = dynamic_cast<FolderModel*>(owner);
+    if (!projection || !source || projection == source) return false;
+    if (projection->thread() != source->thread() || QThread::currentThread() != thread()) return false;
+    QObject::disconnect(m_selectionToOwner);
+    QObject::disconnect(m_selectionFromOwner);
+    projection->shareSelectionContext(*source);
+    m_selectionToOwner = connect(projection, &FolderModel::selectionContextChanged, source, &FolderModel::syncSelectionContext);
+    m_selectionFromOwner = connect(source, &FolderModel::selectionContextChanged, projection, &FolderModel::syncSelectionContext);
+    return true;
+}
 void FolderModelShim::copySelectionText(bool names) {
     queueClipboard(names ? ClipboardKind::Names : ClipboardKind::Paths);
 }
@@ -213,6 +233,7 @@ void FolderModelShim::update_selection(::rust::Slice<const SelectionChange> chan
     int first = count(), last = -1;
     for (const auto& change : changes) {
         if (change.row < 0 || change.row >= count()) continue;
+        if (m_rows[change.row].selected == change.selected) continue;
         m_rows[change.row].selected = change.selected;
         first = std::min(first, change.row);
         last = std::max(last, change.row);

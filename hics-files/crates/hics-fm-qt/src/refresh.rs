@@ -156,6 +156,13 @@ impl qobject::FolderModel {
             descending: self.rust().sort_descending,
             directories_first: !self.rust().mix_directories,
         };
+        let observation = self
+            .rust()
+            .selection_context
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .begin_observation(uri.as_str());
+        self.as_mut().rust_mut().selection_observation = Some(observation);
         let context = OpContext::new(DirGeneration(generation));
         let token = context.cancellation.clone();
         self.as_mut().rust_mut().refresh_cancellation = token.clone();
@@ -279,8 +286,7 @@ impl qobject::FolderModel {
                         model.as_mut().rust_mut().row_by_id = by_id;
                         model.as_mut().rust_mut().entry_serial = entry_serial;
                         // Projection absence is not removal (hidden/filter retention).
-                        let existing = model.rust().entries.iter().map(|entry| entry.id).collect();
-                        model.as_mut().rust_mut().selection.reconcile(&existing);
+                        model.as_mut().observe_selection_parent();
                         let updated=model.as_mut().update_rows(&updates);
                         model.as_mut().rust_mut().projecting = false;
                         if !updated {
@@ -334,7 +340,7 @@ impl qobject::FolderModel {
                 }
                 if token.is_cancelled() || model.rust().generation!=generation {return;}
                 let pending=model.as_mut().rust_mut().pending_navigation.take();
-                if let Some(uri)=pending {model.start_listing(uri);return;}
+                if let Some((uri, projection))=pending {model.resume_listing(uri, projection);return;}
                 model.as_mut().set_refreshing(false);
                 // Destination pickers need the same coalesced drain without a FileView host.
                 model.flush_refresh();
