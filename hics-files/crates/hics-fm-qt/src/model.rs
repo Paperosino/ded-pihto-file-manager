@@ -187,6 +187,10 @@ pub(crate) mod qobject {
             mode: i32,
             case_sensitive: bool,
         );
+        /// Current directory filter, owned by this model rather than the shared bar.
+        #[qinvokable]
+        #[cxx_name = "filterStateJson"]
+        fn filter_state_json(self: &FolderModel) -> QString;
         /// Remember the column widths for this folder (REQ-VIEW-031).
         #[qinvokable]
         #[cxx_name = "setColumnWidths"]
@@ -435,6 +439,9 @@ pub(crate) mod qobject {
     }
     // SAFETY: inherited methods are called only on the Qt thread, with owned batch data.
     unsafe extern "RustQt" {
+        #[qsignal]
+        #[cxx_name = "filterStateChanged"]
+        fn filter_state_changed(self: Pin<&mut FolderModel>);
         #[qsignal]
         #[cxx_name = "treeRowsChanged"]
         fn tree_rows_changed(self: Pin<&mut FolderModel>);
@@ -1761,6 +1768,22 @@ impl qobject::FolderModel {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .select_all(&receipts);
     }
+    pub fn filter_state_json(&self) -> QString {
+        let mode = match self.rust().filter.mode() {
+            hics_fm_core::MatchMode::Plain => 0,
+            hics_fm_core::MatchMode::Glob => 1,
+            hics_fm_core::MatchMode::Regex => 2,
+            hics_fm_core::MatchMode::Fuzzy => 3,
+        };
+        QString::from(
+            &serde_json::json!({
+                "text": self.rust().filter.needle(),
+                "mode": mode,
+                "caseSensitive": self.rust().filter_case_sensitive,
+            })
+            .to_string(),
+        )
+    }
     pub fn copy_filter(mut self: Pin<&mut Self>, owner: &Self) {
         let mode = match owner.rust().filter.mode() {
             hics_fm_core::MatchMode::Plain => 0,
@@ -2176,6 +2199,7 @@ impl qobject::FolderModel {
         self.as_mut().rust_mut().filter.set_case_sensitive(case_sensitive);
         self.as_mut().rust_mut().filter.set_needle(&text);
         self.as_mut().apply_filter();
+        self.as_mut().filter_state_changed();
     }
 
     /// Publish the span of a filter error, converted from the parser's byte offsets into
@@ -2219,6 +2243,7 @@ impl qobject::FolderModel {
     pub fn clear_filter(mut self: Pin<&mut Self>) {
         self.as_mut().rust_mut().filter.clear();
         self.as_mut().apply_filter();
+        self.as_mut().filter_state_changed();
     }
     /// Rebuild the visible projection with the current filter applied.
     ///

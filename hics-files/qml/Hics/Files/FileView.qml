@@ -1100,7 +1100,7 @@ FocusScope {
         GalleryView {
             pasteReadPending: root.pasteReadPending
             directoryModel: root.directoryModel
-            onInteracted: root.cancelRepresentationCursor()
+            onInteracted: { root.activated(); root.cancelRepresentationCursor() }
             currentIndex: root.currentIndex
             onCurrentIndexChanged: root.currentIndex = currentIndex
             onActivationRequested: row => root.activationRequested(row)
@@ -1116,7 +1116,7 @@ FocusScope {
         id: columnsViewComponent
         ColumnsView {
             id: columnsComponent
-            onInteracted: root.cancelRepresentationCursor()
+            onInteracted: { root.activated(); root.cancelRepresentationCursor() }
             initialLocation: root.directoryModel.location
             initialCursorUri: root.representationCursorUri
             pathResolver: root.directoryModel

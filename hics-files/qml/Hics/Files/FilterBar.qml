@@ -27,17 +27,52 @@ Item {
         visibleBar = true
         needle.forceActiveFocus()
     }
-    function close() {
-        // Escape clears the filter without touching the selection (REQ-SEARCH-019).
-        visibleBar = false
-        needle.text = ""
+    // A draft belongs to the model being edited, even while directoryModel changes.
+    property var editedOwner: null
+    property bool stateReady: false
+    property bool loadingState: false
+    property bool draftPending: false
+    function loadState() {
+        if (!editedOwner || loadingState || draftPending) return
+        const state = JSON.parse(editedOwner.filterStateJson())
+        loadingState = true
+        // Avoid resetting the caret/selection when our own apply emits the signal.
+        if (needle.text !== state.text) needle.text = state.text
+        if (modeBox.currentIndex !== state.mode) modeBox.currentIndex = state.mode
+        caseSensitive = state.caseSensitive
+        loadingState = false
+    }
+    function handoff() {
         debounce.stop()
+        if (editedOwner && draftPending) applyNow()
+        draftPending = false
+        editedOwner = directoryModel
+        loadState()
+    }
+    onDirectoryModelChanged: if (stateReady) handoff()
+    Component.onCompleted: { stateReady = true; handoff() }
+    Connections {
+        target: bar.editedOwner
+        function onFilterStateChanged() { bar.loadState() }
+    }
+    function clear() {
+        debounce.stop()
+        draftPending = false
+        if (editedOwner) editedOwner.clearFilter()
+    }
+    function close() {
+        // Escape clears only this owner's filter, without touching its selection.
+        const focusItem = returnFocusItem
+        visibleBar = false
+        clear()
         needle.deselect()
-        directoryModel.clearFilter()
-        if (returnFocusItem) returnFocusItem.forceActiveFocus()
+        if (focusItem) focusItem.forceActiveFocus()
     }
     function applyNow() {
-        directoryModel.setFilter(needle.text, modeBox.currentIndex, caseSensitive)
+        debounce.stop()
+        if (!editedOwner || loadingState) return
+        draftPending = false
+        editedOwner.setFilter(needle.text, modeBox.currentIndex, caseSensitive)
     }
     /// Byte range of the failing text, already converted by the model into the units of
     /// the needle string (REQ-SEARCH-002). -1 means "no particular text".
@@ -114,7 +149,11 @@ Item {
             font.pixelSize: Theme.fontLarger
                 verticalAlignment: TextInput.AlignVCenter
                 clip: true
-                onTextChanged: debounce.restart()
+                onTextChanged: {
+                    if (!bar.stateReady || bar.loadingState) return
+                    bar.draftPending = true
+                    debounce.restart()
+                }
                 /// Select the offending range so a click or F3-like navigation lands on
                 /// the text the message is about, then keep typing over it.
                 function focusError() {
@@ -126,9 +165,7 @@ Item {
                 }
                 Keys.onEscapePressed: {
                     if (text.length > 0) {
-                        text = ""
-                        debounce.stop()
-                        directoryModel.clearFilter()
+                        bar.clear()
                     } else {
                         bar.close()
                     }
