@@ -71,7 +71,7 @@ try:
         assert 'PASS: persistent inline rename view=' + mode in log, log
         assert 'PASS: physical wheel hides and recycles source row while same editor retains draft' in log, log
         assert not any(error in log for error in ('hics-fm-qml:', 'ReferenceError:', 'TypeError:')), log
-        for suffix in ('editor', 'hidden', 'result'):
+        for suffix in ('before', 'selected', 'editor', 'hidden', 'result'):
             png = (case / ('frame.' + suffix + '.png')).read_bytes()
             assert len(png) > 8 and png.startswith(b'\x89PNG\r\n\x1a\n'), (mode, suffix)
         expected = dict(before)

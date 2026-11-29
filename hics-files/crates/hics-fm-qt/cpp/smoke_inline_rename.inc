@@ -5,7 +5,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_INLINE_RENAME") == 1) {
     static bool connected = false, dispatching = false;
     static QElapsedTimer deadline;
     static QPointer<QQuickItem> savedField;
-    static qreal initialY = 0;
+    static qreal initialY = 0, unselectedNameCenterY = 0;
     static int savedCursor = -1, savedSelectionStart = -1, savedSelectionEnd = -1;
     if (!deadline.isValid()) deadline.start();
     if (!connected) {
@@ -120,16 +120,52 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_INLINE_RENAME") == 1) {
         auto* initial = view->findChild<QQuickItem*>("listViewport");
         QQuickItem* row = nullptr;
         if (!initial || !QMetaObject::invokeMethod(initial, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, row), Q_ARG(int, 0)) || !row || !ready()) return;
-        if (!click(row)) { fail("initial row unavailable"); return; }
         stage = 1;
-        if (mode == "tree") key(Qt::Key_4, Qt::ControlModifier);
+        if (mode == "tree") {
+            if (!click(row)) { fail("initial row unavailable"); return; }
+            key(Qt::Key_4, Qt::ControlModifier);
+        }
         return;
     }
     if (!viewport) return;
     if (stage == 1) {
         QQuickItem* row = nullptr;
         if (!ready() || !QMetaObject::invokeMethod(viewport, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, row), Q_ARG(int, 0)) || !row) return;
+        auto* label = row->findChild<QQuickItem*>("cutVisualName");
+        if (mode == "details" && !label) { fail("real name label unavailable"); return; }
+        if (label) unselectedNameCenterY = label->mapRectToScene(label->boundingRect()).center().y();
+        capture(".before.png", 10); return;
+    }
+    if (stage == 10) {
+        if (!ready()) return;
+        QQuickItem* row = nullptr;
+        QMetaObject::invokeMethod(viewport, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, row), Q_ARG(int, 0));
         if (!click(row)) { fail("selected row unavailable"); return; }
+        stage = 11; return;
+    }
+    if (stage == 11) {
+        if (!ready()) return;
+        capture(".selected.png", 12); return;
+    }
+    if (stage == 12) {
+        if (!ready()) return;
+        if (mode == "details") {
+            QQuickItem* row = nullptr;
+            QMetaObject::invokeMethod(viewport, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, row), Q_ARG(int, 0));
+            auto* label = row ? row->findChild<QQuickItem*>("cutVisualName") : nullptr;
+            auto* size = row ? row->findChild<QQuickItem*>("fileSize") : nullptr;
+            if (!label || !size) { fail("real name/metadata labels unavailable"); return; }
+            const auto labelRect = label->mapRectToScene(label->boundingRect());
+            const auto sizeRect = size->mapRectToScene(size->boundingRect());
+            const auto rowRect = row->mapRectToScene(row->boundingRect());
+            qWarning() << "inline-rename selected geometry" << "beforeNameY" << unselectedNameCenterY
+                << "name" << labelRect << "size" << sizeRect << "row" << rowRect;
+            if (qAbs(labelRect.center().y() - unselectedNameCenterY) > 1) { fail("selection moved filename vertically"); return; }
+            if (qAbs(labelRect.center().y() - sizeRect.center().y()) > 2
+                || qAbs(labelRect.center().y() - rowRect.center().y()) > 2) {
+                fail("filename not aligned with metadata/row center"); return;
+            }
+        }
         stage = 2; key(Qt::Key_F2); return;
     }
     if (stage == 2) {
@@ -148,6 +184,17 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_INLINE_RENAME") == 1) {
         auto* slot = qobject_cast<QQuickItem*>(slotObject);
         if (!slot || !field->mapRectToScene(field->boundingRect()).intersects(slot->mapRectToScene(slot->boundingRect()))) {
             fail("field outside live selected name slot"); return;
+        }
+        if (mode == "details") {
+            const auto slotRect = slot->mapRectToScene(slot->boundingRect());
+            const auto fieldRect = field->mapRectToScene(field->boundingRect());
+            auto* size = sourceRow->findChild<QQuickItem*>("fileSize");
+            const auto sizeRect = size ? size->mapRectToScene(size->boundingRect()) : QRectF();
+            qWarning() << "inline-rename field geometry" << "field" << fieldRect << "nameSlot" << slotRect << "size" << sizeRect;
+            if (fieldRect.left() < slotRect.left() - 1 || fieldRect.right() > slotRect.right() + 1
+                || (!sizeRect.isEmpty() && fieldRect.intersects(sizeRect))) {
+                fail("rename field escapes name column or covers metadata"); return;
+            }
         }
         const auto anchor = editor ? editor->property("targetRect").toRectF() : QRectF();
         if (!editor || !editor->property("anchored").toBool() || anchor.isEmpty()
