@@ -3,170 +3,498 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Hics.Files 1.0
+
 Dialog {
     id: dialog
-    objectName: "propertiesDialog"
-    parent: Overlay.overlay
-    anchors.centerIn: parent
-    width: Math.min(560, parent ? parent.width - 32 : 560)
-    padding: 24
-    font.family: Theme.fontFamily
-    property bool showNameBytes: false
-    property Item returnFocusItem
+
     // REQ-A11Y-016: the name a screen reader hears when the dialog takes focus.
     readonly property string accessibleName: qsTr("Properties")
-    modal: true
-    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-    function showFor(uri, name) { showNameBytes = false; metadata.inspect(uri, name); open() }
-    onClosed: {
-        metadata.cancel()
-        if (returnFocusItem) returnFocusItem.forceActiveFocus()
+    property Item returnFocusItem
+    property bool showNameBytes: false
+
+    function showFor(uri, name) {
+        showNameBytes = false;
+        metadata.inspect(uri, name);
+        open();
     }
-    onOpened: closeButton.forceActiveFocus()
-    PropertiesModel { id: metadata; objectName: "propertiesModel" }
-    background: Rectangle { color: Theme.surfaceContainerHigh; radius: 28; border.color: Theme.outlineVariant; border.width: 1 }
-    header: Label {
-        text: qsTr("Properties")
-        font.family: Theme.fontFamily
-        font.pixelSize: 24
-        color: Theme.mOnSurface
-        padding: 24
-        bottomPadding: 12
+
+    anchors.centerIn: parent
+    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+    font.family: Theme.fontFamily
+    modal: true
+    objectName: "propertiesDialog"
+    padding: 24
+    parent: Overlay.overlay
+    width: Math.min(560, parent ? parent.width - 32 : 560)
+
+    background: Rectangle {
+        border.color: Theme.outlineVariant
+        border.width: 1
+        color: Theme.surfaceContainerHigh
+        radius: 28
     }
     contentItem: ScrollView {
         id: scroll
-        objectName: "propertiesScroll"
-        implicitHeight: Math.min(fields.implicitHeight, Math.max(120, dialog.parent ? dialog.parent.height - 220 : 420))
-        contentWidth: availableWidth
+
         clip: true
+        contentWidth: availableWidth
+        implicitHeight: Math.min(fields.implicitHeight, Math.max(120, dialog.parent ? dialog.parent.height - 220 : 420))
+        objectName: "propertiesScroll"
+
         ColumnLayout {
             id: fields
-            width: scroll.availableWidth
-            spacing: Theme.medium
-            PropertyField { Layout.fillWidth: true; label: qsTr("Name"); value: metadata.displayName }
-            PropertyField { Layout.fillWidth: true; label: qsTr("Location"); value: metadata.requestedUri }
-            ToolbarButton { objectName: "showNameBytes"; text: dialog.showNameBytes ? qsTr("Hide name bytes") : qsTr("Show name bytes"); checkable: true; checked: dialog.showNameBytes; enabled: metadata.nameBytes.length > 0; onClicked: dialog.showNameBytes = !dialog.showNameBytes }
-            PropertyField { objectName: "nameBytesField"; Layout.fillWidth: true; visible: dialog.showNameBytes; label: qsTr("Name bytes (hex)"); value: metadata.nameBytes }
 
-            Label {
-                visible: metadata.busy
-                text: qsTr("Reading properties…")
-                color: Theme.mOnSurfaceVariant
-                Accessible.role: Accessible.StaticText
-            }
-            Label {
+            spacing: Theme.medium
+            width: scroll.availableWidth
+
+            PropertyField {
                 Layout.fillWidth: true
-                visible: metadata.error.length > 0
-                text: metadata.error
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                color: Theme.error
-                Accessible.role: Accessible.AlertMessage
+                label: qsTr("Name")
+                value: metadata.displayName
             }
             PropertyField {
                 Layout.fillWidth: true
-                visible: !metadata.busy && !metadata.error.length
+                label: qsTr("Location")
+                value: metadata.requestedUri
+            }
+            ToolbarButton {
+                checkable: true
+                checked: dialog.showNameBytes
+                enabled: metadata.nameBytes.length > 0
+                objectName: "showNameBytes"
+                text: dialog.showNameBytes ? qsTr("Hide name bytes") : qsTr("Show name bytes")
+
+                onClicked: dialog.showNameBytes = !dialog.showNameBytes
+            }
+            PropertyField {
+                Layout.fillWidth: true
+                label: qsTr("Name bytes (hex)")
+                objectName: "nameBytesField"
+                value: metadata.nameBytes
+                visible: dialog.showNameBytes
+            }
+            Label {
+                Accessible.role: Accessible.StaticText
+                color: Theme.mOnSurfaceVariant
+                text: qsTr("Reading properties…")
+                visible: metadata.busy
+            }
+            Label {
+                Accessible.role: Accessible.AlertMessage
+                Layout.fillWidth: true
+                color: Theme.error
+                text: metadata.error
+                textFormat: Text.PlainText
+                visible: metadata.error.length > 0
+                wrapMode: Text.Wrap
+            }
+            PropertyField {
+                Layout.fillWidth: true
                 label: qsTr("Type")
                 value: [qsTr("Unknown"), qsTr("Folder"), qsTr("File"), qsTr("Symbolic link"), qsTr("Special file")][metadata.kind]
+                visible: !metadata.busy && !metadata.error.length
             }
             // REQ-I18N-012/013: the human-readable size follows the locale, while the exact byte
             // count is always shown so there is no argument about the real number.
             PropertyField {
                 Layout.fillWidth: true
-                visible: !metadata.busy && !metadata.error.length
-                objectName: "propertiesSizeField"
                 label: qsTr("Size")
+                objectName: "propertiesSizeField"
                 value: {
-                    const exact = Format.exactBytesText(metadata.size)
-                    if (!exact.length) return qsTr("Unavailable")
-                    const human = Format.dataSizeText(metadata.size)
-                    return human.length ? qsTr("%1 (%2 bytes)").arg(human).arg(exact) : qsTr("Unavailable")
+                    const exact = Format.exactBytesText(metadata.size);
+                    if (!exact.length)
+                        return qsTr("Unavailable");
+                    const human = Format.dataSizeText(metadata.size);
+                    return human.length ? qsTr("%1 (%2 bytes)").arg(human).arg(exact) : qsTr("Unavailable");
+                }
+                visible: !metadata.busy && !metadata.error.length
+            }
+            PropertyField {
+                Layout.fillWidth: true
+                label: qsTr("Permissions")
+                value: metadata.permissions || qsTr("Unavailable")
+                visible: !metadata.busy && !metadata.error.length
+            }
+            // REQ-META-005: the same permissions, changeable. The grid is the nine `rwx`
+            // bits; setuid, setgid and sticky are never offered here, because a permission
+            // dialog that can hand out a set-uid bit by a stray click is a privilege
+            // escalation waiting to happen. They are shown when present, kept by every
+            // change, and dropped only by the explicit action below.
+            ColumnLayout {
+                id: permissionsEditor
+
+                Layout.fillWidth: true
+                objectName: "permissionsEditor"
+                spacing: Theme.small
+                visible: !metadata.busy && !metadata.error.length && metadata.modeEditable
+
+                Label {
+                    Accessible.role: Accessible.StaticText
+                    Layout.fillWidth: true
+                    color: Theme.mOnSurfaceVariant
+                    text: qsTr("Change permissions")
+                    textFormat: Text.PlainText
+                }
+                // A fixed 4x4 grid: the row headers in column 0 and one bit per cell. Each
+                // cell is assigned explicitly rather than flowed, so a missing or repeated
+                // cell is a layout error the probe sees instead of a silent shuffle.
+                GridLayout {
+                    columnSpacing: Theme.small
+                    columns: 4
+                    rowSpacing: Theme.small
+
+                    Repeater {
+                        model: [
+                            {
+                                label: "",
+                                row: 0,
+                                column: 0,
+                                header: true
+                            },
+                            {
+                                label: qsTr("Read"),
+                                row: 0,
+                                column: 1,
+                                header: true
+                            },
+                            {
+                                label: qsTr("Write"),
+                                row: 0,
+                                column: 2,
+                                header: true
+                            },
+                            {
+                                label: qsTr("Execute"),
+                                row: 0,
+                                column: 3,
+                                header: true
+                            },
+                            {
+                                label: qsTr("Owner"),
+                                row: 1,
+                                column: 0,
+                                header: true
+                            },
+                            {
+                                label: qsTr("Group"),
+                                row: 2,
+                                column: 0,
+                                header: true
+                            },
+                            {
+                                label: qsTr("Others"),
+                                row: 3,
+                                column: 0,
+                                header: true
+                            }
+                        ]
+
+                        delegate: Label {
+                            required property var modelData
+
+                            Accessible.ignored: modelData.label.length === 0
+                            Accessible.role: Accessible.StaticText
+                            Layout.alignment: Qt.AlignVCenter | Qt.AlignLeft
+                            Layout.column: modelData.column
+                            Layout.row: modelData.row
+                            color: Theme.mOnSurfaceVariant
+                            text: modelData.label
+                        }
+                    }
+                    Repeater {
+                        model: [8, 7, 6, 5, 4, 3, 2, 1, 0]
+
+                        delegate: Rectangle {
+                            id: permissionBit
+
+                            readonly property string bitAction: [qsTr("read"), qsTr("write"), qsTr("execute")][(8 - permissionBit.modelData) % 3]
+                            readonly property string bitClass: [qsTr("Owner"), qsTr("Group"), qsTr("Others")][Math.floor((8 - permissionBit.modelData) / 3)]
+                            readonly property bool granted: (metadata.mode & (1 << permissionBit.modelData)) !== 0
+                            required property int modelData
+
+                            Accessible.checkable: true
+                            Accessible.checked: permissionBit.granted
+                            Accessible.name: qsTr("%1: %2").arg(permissionBit.bitClass).arg(permissionBit.bitAction)
+                            // A screen reader hears the bit as a checkbox with its current
+                            // state; the keyboard reaches it through `activeFocusOnTab` and
+                            // the space key. Neither path can produce a special bit, because
+                            // only the nine `rwx` bits exist here.
+                            Accessible.role: Accessible.CheckBox
+                            Layout.alignment: Qt.AlignVCenter | Qt.AlignHCenter
+                            Layout.column: (8 - permissionBit.modelData) % 3 + 1
+                            Layout.preferredHeight: 40
+                            Layout.preferredWidth: 40
+                            Layout.row: Math.floor((8 - permissionBit.modelData) / 3) + 1
+                            activeFocusOnTab: true
+                            border.color: Theme.primary
+                            border.width: permissionBit.activeFocus ? 2 : permissionBitMouse.hovered ? 2 : 0
+                            color: permissionBit.granted ? Theme.primaryContainer : Theme.surfaceContainer
+                            objectName: "permissionBit" + permissionBit.modelData
+                            opacity: metadata.saving ? 0.6 : 1
+                            radius: Theme.radiusSmall
+
+                            Accessible.onPressAction: metadata.togglePermission(permissionBit.modelData)
+                            Keys.onSpacePressed: metadata.togglePermission(permissionBit.modelData)
+
+                            Label {
+                                Accessible.ignored: true
+                                anchors.centerIn: parent
+                                color: Theme.mOnSurface
+                                text: permissionBit.granted ? "\u2713" : ""
+                            }
+                            HoverHandler {
+                                id: permissionBitMouse
+
+                                enabled: !metadata.saving
+                            }
+                            // Mouse and touch go through the tap handler; the keyboard
+                            // through space; assistive technology through `onPressAction`.
+                            TapHandler {
+                                enabled: !metadata.saving
+
+                                onTapped: metadata.togglePermission(permissionBit.modelData)
+                            }
+                        }
+                    }
+                }
+                Label {
+                    Accessible.role: Accessible.StaticText
+                    Layout.fillWidth: true
+                    color: Theme.mOnSurfaceVariant
+                    text: qsTr("This object also has set-user-ID, set-group-ID or sticky bits. They are kept when you change the permissions above.")
+                    visible: metadata.specialBits
+                    wrapMode: Text.Wrap
+                }
+                ToolbarButton {
+                    Layout.fillWidth: true
+                    enabled: !metadata.saving
+                    objectName: "clearSpecialBitsButton"
+                    text: qsTr("Remove special bits")
+                    visible: metadata.specialBits
+
+                    onClicked: metadata.clearSpecialBits()
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.small
+
+                    TextArea {
+                        id: octalField
+
+                        Accessible.name: qsTr("Octal mode")
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 48
+                        color: Theme.mOnSurface
+                        enabled: !metadata.saving
+                        font.family: Theme.fontFamily
+                        objectName: "octalField"
+                        padding: Theme.small
+                        placeholderText: qsTr("Octal mode, for example 640")
+                        selectByMouse: true
+                        selectedTextColor: Theme.mOnSurface
+                        selectionColor: Theme.primaryContainer
+                        textFormat: TextEdit.PlainText
+
+                        background: Rectangle {
+                            border.color: Theme.primary
+                            border.width: octalField.activeFocus ? 2 : 0
+                            color: Theme.surfaceContainer
+                            radius: Theme.radiusSmall
+                        }
+
+                        Keys.onEnterPressed: applyOctalButton.clicked()
+                        Keys.onReturnPressed: applyOctalButton.clicked()
+                    }
+                    ToolbarButton {
+                        id: applyOctalButton
+
+                        // `Layout.alignment`, never `anchors`: an item inside a layout that
+                        // anchors itself is positioned against the layout's bounds and cannot
+                        // be laid out by it, which is how this row ended up with a 512-point
+                        // implicit width and pushed the button past the dialog's right edge.
+                        Layout.alignment: Qt.AlignVCenter
+
+                        // The field takes the room left after the button, whose width is a
+                        // token multiple rather than "whatever is left": `implicitWidth` read
+                        // zero while the row was being solved. Without a floor the button was
+                        // pushed past the dialog's right edge, where it is visible, enabled and
+                        // unclickable — every action must stay reachable with a mouse.
+                        Layout.minimumWidth: Theme.space3XL * 3
+                        Layout.preferredWidth: Theme.space3XL * 3
+                        enabled: !metadata.saving && octalField.text.length > 0
+                        objectName: "applyOctalButton"
+                        text: qsTr("Apply")
+
+                        onClicked: metadata.applyMode(octalField.text)
+                    }
+                }
+                Label {
+                    Accessible.role: Accessible.AlertMessage
+                    Layout.fillWidth: true
+                    color: metadata.saving ? Theme.mOnSurfaceVariant : Theme.error
+                    objectName: "modeErrorLabel"
+                    text: metadata.modeError
+                    textFormat: Text.PlainText
+                    visible: metadata.modeError.length > 0
+                    wrapMode: Text.Wrap
                 }
             }
-            PropertyField { Layout.fillWidth: true; visible: !metadata.busy && !metadata.error.length; label: qsTr("Permissions"); value: metadata.permissions || qsTr("Unavailable") }
+            // REQ-META-047: a symbolic link has no permissions of its own. On Linux `chmod`
+            // on a link silently changes its *target*, so the editor is absent and says why
+            // instead of offering an action that would affect a different object.
+            Label {
+                Accessible.role: Accessible.StaticText
+                Layout.fillWidth: true
+                color: Theme.mOnSurfaceVariant
+                objectName: "symlinkPermissionsNote"
+                text: qsTr("A symbolic link does not have permissions of its own, so they cannot be changed.")
+                visible: !metadata.busy && !metadata.error.length && metadata.kind === 3
+                wrapMode: Text.Wrap
+            }
+            Label {
+                Accessible.role: Accessible.StaticText
+                Layout.fillWidth: true
+                color: Theme.mOnSurfaceVariant
+                objectName: "specialFilePermissionsNote"
+                text: qsTr("Permissions of special files are shown but cannot be changed here.")
+                visible: !metadata.busy && !metadata.error.length && metadata.kind === 4
+                wrapMode: Text.Wrap
+            }
             // REQ-META-118: the entries behind the trailing "+" of the permissions line,
             // in the same form `getfacl` prints. The row is hidden when the file has no
             // ACL that grants anything beyond its mode.
             PropertyField {
                 Layout.fillWidth: true
-                visible: !metadata.busy && !metadata.error.length && metadata.acl.length > 0
                 label: qsTr("Access control list")
                 value: metadata.acl
+                visible: !metadata.busy && !metadata.error.length && metadata.acl.length > 0
             }
-            PropertyField { Layout.fillWidth: true; visible: !metadata.busy && !metadata.error.length; label: qsTr("Owner"); value: metadata.owner || qsTr("Unavailable") }
-            // REQ-META-013: how many names the inode has; more than one means the file
-            // survives under another name and an edit through either is seen by both.
-            PropertyField { Layout.fillWidth: true; visible: !metadata.busy && !metadata.error.length && metadata.links.length > 0; label: qsTr("Links"); value: metadata.links }
             PropertyField {
                 Layout.fillWidth: true
+                label: qsTr("Owner")
+                value: metadata.owner || qsTr("Unavailable")
                 visible: !metadata.busy && !metadata.error.length
+            }
+            // REQ-META-013: how many names the inode has; more than one means the file
+            // survives under another name and an edit through either is seen by both.
+            PropertyField {
+                Layout.fillWidth: true
+                label: qsTr("Links")
+                value: metadata.links
+                visible: !metadata.busy && !metadata.error.length && metadata.links.length > 0
+            }
+            PropertyField {
+                Layout.fillWidth: true
                 label: qsTr("Modified")
                 value: {
-                    if (!metadata.modified.length) return qsTr("Unavailable")
-                    return Format.exactTimeText(metadata.modified, metadata.modifiedNsec) || qsTr("Unavailable")
+                    if (!metadata.modified.length)
+                        return qsTr("Unavailable");
+                    return Format.exactTimeText(metadata.modified, metadata.modifiedNsec) || qsTr("Unavailable");
                 }
+                visible: !metadata.busy && !metadata.error.length
             }
             // REQ-META-028: the exact number of entries, read when the panel opens. The
             // text may still end in "+" if the directory could not be read at all, in
             // which case the link count is the only bound available.
             PropertyField {
                 Layout.fillWidth: true
-                visible: !metadata.busy && !metadata.error.length
-                    && metadata.itemCount.length > 0 && metadata.kind === 1
                 label: qsTr("Items")
                 value: metadata.itemCount
+                visible: !metadata.busy && !metadata.error.length && metadata.itemCount.length > 0 && metadata.kind === 1
             }
             // REQ-META-015: only a device node has a device number, so the row is hidden
             // for ordinary files rather than shown empty.
             PropertyField {
                 Layout.fillWidth: true
-                visible: !metadata.busy && !metadata.error.length && metadata.device.length > 0
                 label: qsTr("Device")
                 value: metadata.device
+                visible: !metadata.busy && !metadata.error.length && metadata.device.length > 0
             }
             // REQ-META-016: the filesystem's preferred I/O size.
             PropertyField {
                 Layout.fillWidth: true
-                visible: !metadata.busy && !metadata.error.length && metadata.ioBlockSize.length > 0
                 label: qsTr("Block size")
                 value: Format.dataSizeText(metadata.ioBlockSize) || qsTr("Unavailable")
+                visible: !metadata.busy && !metadata.error.length && metadata.ioBlockSize.length > 0
             }
             // REQ-META-011: an absent creation time hides the row instead of showing a
             // dash, because the filesystem cannot answer at all.
             PropertyField {
                 Layout.fillWidth: true
-                visible: !metadata.busy && !metadata.error.length && metadata.created.length > 0
                 label: qsTr("Created")
                 value: Format.exactTimeText(metadata.created, metadata.createdNsec) || qsTr("Unavailable")
+                visible: !metadata.busy && !metadata.error.length && metadata.created.length > 0
             }
             // REQ-META-010: "changed" is the inode change time, which moves when
             // permissions or ownership change even though the contents do not.
             PropertyField {
                 Layout.fillWidth: true
-                visible: !metadata.busy && !metadata.error.length && metadata.changed.length > 0
                 label: qsTr("Changed")
                 value: Format.exactTimeText(metadata.changed, metadata.changedNsec) || qsTr("Unavailable")
+                visible: !metadata.busy && !metadata.error.length && metadata.changed.length > 0
             }
             Label {
                 Layout.fillWidth: true
-                visible: metadata.kind === 3
-                text: qsTr("These are the link's own properties, not its target's.")
-                wrapMode: Text.Wrap
                 color: Theme.mOnSurfaceVariant
+                text: qsTr("These are the link's own properties, not its target's.")
+                visible: metadata.kind === 3
+                wrapMode: Text.Wrap
             }
+        }
+    }
+    enter: Transition {
+        NumberAnimation {
+            duration: Motion.popupEffectsDuration
+            easing.bezierCurve: Motion.popupEffectsCurve
+            easing.type: Easing.BezierSpline
+            from: 0
+            property: "opacity"
+            to: 1
+        }
+    }
+    exit: Transition {
+        NumberAnimation {
+            duration: Motion.popupEffectsDuration
+            easing.bezierCurve: Motion.popupEffectsCurve
+            easing.type: Easing.BezierSpline
+            from: 1
+            property: "opacity"
+            to: 0
         }
     }
     footer: Item {
         implicitHeight: 64
+
         ToolbarButton {
             id: closeButton
-            text: qsTr("Close")
+
             anchors.right: parent.right
             anchors.rightMargin: 24
             anchors.verticalCenter: parent.verticalCenter
+            text: qsTr("Close")
+
             onClicked: dialog.close()
         }
     }
-    enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Motion.popupEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.popupEffectsCurve } }
-    exit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Motion.popupEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.popupEffectsCurve } }
+    header: Label {
+        bottomPadding: 12
+        color: Theme.mOnSurface
+        font.family: Theme.fontFamily
+        font.pixelSize: 24
+        padding: 24
+        text: qsTr("Properties")
+    }
+
+    onClosed: {
+        metadata.cancel();
+        if (returnFocusItem)
+            returnFocusItem.forceActiveFocus();
+    }
+    onOpened: closeButton.forceActiveFocus()
+
+    PropertiesModel {
+        id: metadata
+
+        objectName: "propertiesModel"
+    }
 }

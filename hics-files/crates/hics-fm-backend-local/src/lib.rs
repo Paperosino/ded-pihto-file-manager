@@ -13,6 +13,7 @@ mod mkdir;
 mod move_entry;
 pub use move_entry::{MoveKind, MoveReceipt};
 mod namespace;
+mod permission_edit;
 mod poll;
 mod prepare;
 mod rename;
@@ -170,6 +171,21 @@ impl VfsBackend for LocalBackend {
         Box<dyn std::future::Future<Output = Result<hics_fm_vfs::StatxLike, VfsError>> + Send>,
     > {
         metadata::stat(uri.clone(), follow, sync, context)
+    }
+
+    fn set_mode(
+        &self,
+        uri: &Uri,
+        mode: u32,
+        keep_special_bits: bool,
+        context: OpContext,
+    ) -> std::pin::Pin<
+        Box<
+            dyn std::future::Future<Output = Result<hics_fm_vfs::PermissionChange, VfsError>>
+                + Send,
+        >,
+    > {
+        permission_edit::set_mode(uri.clone(), mode, keep_special_bits, context)
     }
 
     fn list(

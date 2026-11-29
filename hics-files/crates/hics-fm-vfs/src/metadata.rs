@@ -59,6 +59,21 @@ impl AclSnapshot {
 }
 use crate::{EntryKind, LocalIdentity};
 
+/// What a backend did to an object's permission bits (REQ-META-005/048).
+///
+/// The dialog shows `applied`, not what the person clicked: the kernel may drop a special
+/// bit (set-gid on a file whose group the caller is not in, set-uid dropped by policy), and
+/// a UI that reports the request instead of the result would claim a bit that is not there.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PermissionChange {
+    /// The complete `0o7777` mode the caller asked for.
+    pub requested: u32,
+    /// The `0o7777` mode read back from the same descriptor after the change.
+    pub applied: u32,
+    /// Whether a requested special bit is absent from `applied`.
+    pub special_bits_cleared: bool,
+}
+
 /// Unix timestamp, preserving subsecond precision.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Timestamp {

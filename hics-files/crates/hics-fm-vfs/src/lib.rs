@@ -23,7 +23,9 @@ pub use symlink_copy::{SymlinkCopyOptions, SymlinkCopyReceipt};
 mod directory_metadata;
 pub use directory_metadata::{DirectoryMetadataOptions, DirectoryMetadataReceipt};
 mod metadata;
-pub use metadata::{AclEntry, AclSnapshot, Follow, StatSync, StatxLike, Timestamp};
+pub use metadata::{
+    AclEntry, AclSnapshot, Follow, PermissionChange, StatSync, StatxLike, Timestamp,
+};
 
 /// A filesystem observation, not a reservation or a quota guarantee.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -568,6 +570,23 @@ pub trait VfsBackend: Send + Sync + 'static {
         options: ListOptions,
         context: OpContext,
     ) -> Result<DirStream, VfsError>;
+
+    /// Change an object's permission bits through a descriptor it holds (REQ-META-046).
+    ///
+    /// `mode` carries the nine `rwx` bits; `keep_special_bits` decides whether the set-uid,
+    /// set-gid and sticky bits the object already has survive the change. A person editing a
+    /// bit grid never asked about them, so dropping them would be a silent second change.
+    /// A backend that cannot change permissions says so with `Unsupported`; none may fall
+    /// back to `chmod(path)`, which follows a symbolic link and re-resolves the name.
+    fn set_mode(
+        &self,
+        _uri: &Uri,
+        _mode: u32,
+        _keep_special_bits: bool,
+        _context: OpContext,
+    ) -> Pin<Box<dyn Future<Output = Result<PermissionChange, VfsError>> + Send>> {
+        Box::pin(async { Err(VfsError::Unsupported { op: "set_mode", scheme: "unknown" }) })
+    }
 }
 
 #[cfg(test)]
