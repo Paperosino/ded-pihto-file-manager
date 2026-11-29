@@ -6,6 +6,8 @@ import Hics.Files 1.0
 Button {
     id: control
     property string symbol: ""
+    property string trailingSymbol: ""
+    property string toolTipText: text
     property bool compact: false
     property bool wrapText: false
     property color contentColor: checked ? Theme.onPrimaryContainer : Theme.onSurface
@@ -15,7 +17,7 @@ Button {
         parent: control
         popupType: Popup.Item
         visible: control.hovered && control.compact
-        text: control.text
+        text: control.toolTipText
         delay: 700
         width: Math.min(implicitWidth, control.Window.window
             ? Math.max(0, control.Window.window.width - 2 * margins) : implicitWidth)
@@ -54,6 +56,12 @@ Button {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
             wrapMode: control.wrapText ? Text.Wrap : Text.NoWrap
+        }
+        MaterialIcon {
+            visible: control.trailingSymbol.length > 0
+            symbol: control.trailingSymbol
+            color: control.contentColor
+            opacity: control.enabled ? 1 : 0.38
         }
     }
     background: Rectangle {

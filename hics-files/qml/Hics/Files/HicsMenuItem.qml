@@ -18,7 +18,16 @@ MenuItem {
 
     autoExclusive: choice
     indicator: null
-    arrow: null
+    arrow: MaterialIcon {
+        visible: control.subMenu !== null
+        symbol: control.mirrored ? "chevron_left" : "chevron_right"
+        color: control.foreground
+        font.pixelSize: Theme.iconSizes[1]
+        x: control.mirrored ? control.horizontalPadding : control.width - width - control.horizontalPadding
+        y: (control.height - height) / 2
+    }
+    rightPadding: horizontalPadding + (subMenu && !mirrored ? Theme.iconSizes[1] + spacing : 0)
+    leftPadding: horizontalPadding + (subMenu && mirrored ? Theme.iconSizes[1] + spacing : 0)
     hoverEnabled: true
     padding: Theme.padM
     horizontalPadding: Theme.padL
@@ -56,6 +65,7 @@ MenuItem {
             verticalAlignment: Text.AlignVCenter
         }
         MaterialIcon {
+            visible: !control.subMenu
             symbol: "check"
             Layout.preferredWidth: Theme.iconSizes[1]
             Layout.preferredHeight: Theme.iconSizes[1]
@@ -69,9 +79,11 @@ MenuItem {
         id: rowBackground
         color: control.checked ? Theme.tertiaryContainer : "transparent"
         radius: control.down ? Theme.radiusSmall : control.checked ? Theme.radiusMedium : Theme.radiusXS
-        topLeftRadius: control.firstChoice ? Theme.radiusMedium : radius
+        topLeftRadius: control.down ? Theme.radiusSmall
+            : control.firstChoice || control.checked ? Theme.radiusMedium : Theme.radiusXS
         topRightRadius: topLeftRadius
-        bottomLeftRadius: control.lastChoice ? Theme.radiusMedium : radius
+        bottomLeftRadius: control.down ? Theme.radiusSmall
+            : control.lastChoice || control.checked ? Theme.radiusMedium : Theme.radiusXS
         bottomRightRadius: bottomLeftRadius
         Rectangle {
             objectName: "menuItemStateLayer"
@@ -102,6 +114,14 @@ MenuItem {
             visible: control.enabled && control.activeFocus
             border.width: Theme.focusStrokeWidth
             border.color: control.checked ? Theme.onTertiaryContainer : Theme.primary
+        }
+        Behavior on topLeftRadius {
+            enabled: Motion.effectsEnabled
+            NumberAnimation { duration: Motion.pressDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.pressCurve }
+        }
+        Behavior on bottomLeftRadius {
+            enabled: Motion.effectsEnabled
+            NumberAnimation { duration: Motion.pressDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.pressCurve }
         }
         Behavior on radius {
             enabled: Motion.effectsEnabled

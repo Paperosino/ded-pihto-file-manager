@@ -29,9 +29,23 @@ MenuControl {
         return Math.min(widest, overlay ? Math.max(0, overlay.width - Theme.spaceL) : widest)
     }
     implicitHeight: implicitContentHeight + topPadding + bottomPadding
-    margins: 0
+    height: Math.min(implicitHeight, Overlay.overlay
+        ? Math.max(0, Overlay.overlay.height - Theme.spaceL) : implicitHeight)
+    margins: Theme.spaceS
     overlap: 1
-    delegate: MenuItem {}
+    // Qt creates this delegate for native submenu entries as well as Actions.
+    delegate: HicsMenuItem {
+        objectName: subMenu ? subMenu.objectName.replace(/Menu$/, "") + "Action" : ""
+        symbol: subMenu ? "tune" : ""
+    }
+    readonly property bool chainOpen: {
+        if (visible) return true
+        for (let index = 0; index < count; ++index) {
+            const child = menuAt(index)
+            if (child && child.chainOpen) return true
+        }
+        return false
+    }
     // MenuControl retains native Menu semantics; supply the style's ordinary
     // scrolling viewport explicitly because its base is the Menu template.
     contentItem: ListView {

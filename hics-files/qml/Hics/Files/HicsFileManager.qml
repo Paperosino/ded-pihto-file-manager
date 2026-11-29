@@ -411,7 +411,7 @@ ApplicationWindow {
         if (uri.length && !folder.busy) properties.showFor(uri, folder.rowName(activeFileView.currentIndex))
     }
     readonly property bool focusNavigationAllowed: !activeFileView.newFolderEditing && !window.anyModalOpen
-        && !selectionMenu.visible && !viewMenu.visible && !sortMenu.visible && !openMenu.visible
+        && !selectionMenu.visible && !viewMenu.chainOpen && !sortMenu.visible && !openMenu.visible
         && !activeFileView.contextMenuVisible && !activeFileView.typeAheadComposing && !address.inputMethodComposing
     function focusAddress() {
         address.forceActiveFocus(Qt.ShortcutFocusReason)
@@ -637,11 +637,15 @@ ApplicationWindow {
                     // `setMode` behind their back.
                     id: viewButton
                     objectName: "viewButton"
-                    text: qsTr("View")
+                    text: activeFileView.iconsActive ? qsTr("Icons") : activeFileView.columnsActive ? qsTr("Columns")
+                        : activeFileView.galleryActive ? qsTr("Gallery") : activeFileView.treeActive ? qsTr("Tree") : qsTr("List")
+                    Accessible.name: qsTr("View: %1").arg(text)
+                    toolTipText: Accessible.name
+                    trailingSymbol: "expand_more"
                     symbol: activeFileView.iconsActive ? "grid_view" : activeFileView.columnsActive ? "view_column"
                         : activeFileView.galleryActive ? "gallery_thumbnail" : activeFileView.treeActive ? "account_tree" : "view_list"
-                    compact: true
-                    checked: viewMenu.visible
+                    compact: window.width < Theme.space4XL * 20
+                    checked: viewMenu.chainOpen
                     contentColor: checked ? Theme.onPrimaryContainer : Theme.onSurface
                     onClicked: viewMenu.open()
                     HicsMenu {
@@ -674,7 +678,7 @@ ApplicationWindow {
                             // Restore the chosen view after cleanup, without stealing a
                             // subsequent field/dialog interaction or a reopened menu.
                             Qt.callLater(() => {
-                                if (owner && owner === window.activeFileView && !viewMenu.visible && !window.anyModalOpen
+                                if (owner && owner === window.activeFileView && !viewMenu.chainOpen && !window.anyModalOpen
                                     && !owner.newFolderEditing && !owner.renamingEntry
                                     && (!window.activeFocusItem || viewButton.activeFocus || owner.activeFocus))
                                     owner.focusContent()
@@ -696,24 +700,28 @@ ApplicationWindow {
                         HicsMenuItem { text: qsTr("Columns"); symbol: "view_column"; choice: true; objectName: "viewMode-columns"; checkable: true; checked: activeFileView.columnsActive; onTriggered: viewMenu.chooseMode("columns") }
                         HicsMenuItem { text: qsTr("Gallery"); symbol: "gallery_thumbnail"; choice: true; objectName: "viewMode-gallery"; checkable: true; checked: activeFileView.galleryActive; onTriggered: viewMenu.chooseMode("gallery") }
                         HicsMenuItem { text: qsTr("Tree"); symbol: "account_tree"; choice: true; lastChoice: true; objectName: "viewMode-tree"; checkable: true; checked: activeFileView.treeActive; onTriggered: viewMenu.chooseMode("tree") }
-                        MenuSeparator {}
-                        HicsMenuItem { objectName: "zoomInAction"; text: qsTr("Increase icon size"); symbol: "zoom_in"; enabled: activeFileView.zoomLevel < Theme.iconSizes.length - 1; onTriggered: activeFileView.changeZoom(1) }
-                        HicsMenuItem { text: qsTr("Decrease icon size"); symbol: "zoom_out"; enabled: activeFileView.zoomLevel > 0; onTriggered: activeFileView.changeZoom(-1) }
-                        HicsMenuItem { text: qsTr("Default icon size"); symbol: "restart_alt"; enabled: activeFileView.zoomLevel !== Theme.defaultZoom; onTriggered: activeFileView.resetZoom() }
-                        MenuSeparator {}
-                        HicsMenuItem { text: qsTr("Show hidden files"); symbol: "visibility"; enabled: !folder.sorting && !folder.refreshing; checkable: true; checked: folder.showHidden; onTriggered: window.toggleHidden() }
-                        MenuSeparator {}
-                        HicsMenuItem {
-                            objectName: "singleClickOpenAction"
-                            text: qsTr("Open files and folders with one click")
-                            symbol: "touch_app"
-                            checkable: true
-                            checked: hicsPreferences.singleClickOpen
-                            enabled: hicsPreferences.ready && !hicsPreferences.busy
-                            onTriggered: {
-                                hicsPreferences.requestSingleClickOpen(!hicsPreferences.singleClickOpen)
-                                // MenuItem toggles optimistically; only a successful write commits policy.
-                                checked = Qt.binding(() => hicsPreferences.singleClickOpen)
+                        HicsMenu {
+                            id: viewOptionsMenu
+                            objectName: "viewOptionsMenu"
+                            title: qsTr("View options")
+                            HicsMenuItem { objectName: "zoomInAction"; text: qsTr("Increase icon size"); symbol: "zoom_in"; enabled: activeFileView.zoomLevel < Theme.iconSizes.length - 1; onTriggered: activeFileView.changeZoom(1) }
+                            HicsMenuItem { text: qsTr("Decrease icon size"); symbol: "zoom_out"; enabled: activeFileView.zoomLevel > 0; onTriggered: activeFileView.changeZoom(-1) }
+                            HicsMenuItem { text: qsTr("Default icon size"); symbol: "restart_alt"; enabled: activeFileView.zoomLevel !== Theme.defaultZoom; onTriggered: activeFileView.resetZoom() }
+                            MenuSeparator {}
+                            HicsMenuItem { objectName: "showHiddenAction"; text: qsTr("Show hidden files"); symbol: "visibility"; enabled: !folder.sorting && !folder.refreshing; checkable: true; checked: folder.showHidden; onTriggered: window.toggleHidden() }
+                            MenuSeparator {}
+                            HicsMenuItem {
+                                objectName: "singleClickOpenAction"
+                                text: qsTr("Open files and folders with one click")
+                                symbol: "touch_app"
+                                checkable: true
+                                checked: hicsPreferences.singleClickOpen
+                                enabled: hicsPreferences.ready && !hicsPreferences.busy
+                                onTriggered: {
+                                    hicsPreferences.requestSingleClickOpen(!hicsPreferences.singleClickOpen)
+                                    // MenuItem toggles optimistically; only a successful write commits policy.
+                                    checked = Qt.binding(() => hicsPreferences.singleClickOpen)
+                                }
                             }
                         }
                     }
