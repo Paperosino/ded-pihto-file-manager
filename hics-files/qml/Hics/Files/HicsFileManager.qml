@@ -8,7 +8,9 @@ ApplicationWindow {
     id: window
     /// Whether a second panel is open (REQ-VIEW-060).
     property bool splitOpen: false
-    readonly property var activeFileView: splitOpen && secondaryActive && secondaryLoader.item
+    property bool secondaryCreated: false
+    property int splitFocusGeneration: 0
+    readonly property var activeFileView: secondaryActive && secondaryLoader.item
         ? secondaryLoader.item.fileView : view
     readonly property var activeFolder: activeFileView.activeDirectoryModel
     readonly property var otherFileView: splitOpen && secondaryLoader.item
@@ -358,10 +360,27 @@ ApplicationWindow {
     onClosing: { fileClipboardReader.cancel(); pasteJob.cancel() }
     function syncWatchActivity() {
         const state = !window.visible || window.visibility === Window.Minimized ? 2 : window.active ? 0 : 1
-        if (view) view.setWatchActivity(state)
-        if (secondaryLoader.item) secondaryLoader.item.fileView.setWatchActivity(state)
+        if (view) {
+            const primaryState = splitOpen || !secondaryActive ? state : 2
+            view.directoryModel.setWatchActivity(primaryState)
+            view.setWatchActivity(primaryState)
+        }
+        if (secondaryLoader.item) {
+            const secondaryState = splitOpen || secondaryActive ? state : 2
+            secondaryLoader.item.fileView.directoryModel.setWatchActivity(secondaryState)
+            secondaryLoader.item.fileView.setWatchActivity(secondaryState)
+        }
         if (copyDialog) copyDialog.setWatchActivity(state)
     }
+    onSplitOpenChanged: {
+        ++splitFocusGeneration
+        if (splitOpen && !secondaryCreated) {
+            secondaryLocation = activeFileView.activeLocation
+            secondaryCreated = true
+        }
+        syncWatchActivity()
+    }
+    onSecondaryActiveChanged: syncWatchActivity()
     onActiveChanged: syncWatchActivity()
     onVisibilityChanged: syncWatchActivity()
     Component.onCompleted: syncWatchActivity()
@@ -457,19 +476,21 @@ ApplicationWindow {
     function toggleSplit() {
         if (!splitOpen) {
             const previousFocus = window.activeFocusItem
-            secondaryLocation = folder.location
+            const firstOpen = !secondaryCreated
             splitOpen = true
+            const generation = splitFocusGeneration
             Qt.callLater(() => {
-                // Loading a second pane must not steal a newer menu/dialog/field
-                // interaction queued after the split command.
-                if (splitOpen && secondaryLoader.item && window.focusNavigationAllowed
-                    && window.activeFocusItem === previousFocus)
-                    secondaryLoader.item.fileView.forceActiveFocus()
+                // A retained pane does not gain focus over a newer menu/dialog/field.
+                if (splitOpen && generation === splitFocusGeneration && secondaryLoader.item
+                    && window.focusNavigationAllowed && window.activeFocusItem === previousFocus) {
+                    const target = firstOpen ? secondaryLoader.item.fileView : activeFileView
+                    target.forceActiveFocus()
+                }
             })
         } else {
+            // Keep the actual FileView and projection graph, not a copy of its URI.
             splitOpen = false
-            secondaryActive = false
-            activeFileView.forceActiveFocus()
+            if (window.focusNavigationAllowed) activeFileView.forceActiveFocus()
         }
     }
     /// Freeze visible sources before opening the existing copy destination picker.
@@ -487,6 +508,7 @@ ApplicationWindow {
         }
     }
     function openFilterFor(primary) {
+        if (!splitOpen && primary === secondaryActive) return
         secondaryActive = !primary
         filterBar.open()
     }
@@ -825,7 +847,19 @@ ApplicationWindow {
                     compact: true
                     onClicked: filterBar.visible ? filterBar.close() : filterBar.open()
                 }
-                ToolbarButton { objectName: "splitPanelButton"; text: qsTr("Split view"); symbol: "view_column"; compact: true; checked: window.splitOpen; onClicked: window.toggleSplit() }
+                ToolbarButton {
+                    objectName: "splitPanelButton"
+                    text: window.splitOpen
+                        ? qsTr("Keep current panel: %1").arg(window.activeFileView.activeLocation)
+                        : qsTr("Split view")
+                    Accessible.description: window.splitOpen
+                        ? qsTr("Close other panel: %1").arg(window.otherFileView ? window.otherFileView.activeLocation : "") : ""
+                    toolTipText: window.splitOpen ? text + "\n" + Accessible.description : text
+                    symbol: "view_column"
+                    compact: true
+                    checked: window.splitOpen
+                    onClicked: window.toggleSplit()
+                }
                 ToolbarButton { objectName: "copyToOtherPanelButton"; text: qsTr("Copy to other panel: %1").arg(window.otherFileView ? window.otherFileView.activeLocation : ""); symbol: "file_copy"; compact: true; visible: window.splitOpen; enabled: activeFileView.selectionCount > 0 && !folder.busy && window.otherFileView && !window.otherFileView.activeDirectoryModel.busy && window.otherFileView.activeDirectoryModel.location.length > 0 && !window.anyModalOpen; onClicked: window.sendToOtherPanel() }
                 ToolbarButton { objectName: "propertiesButton"; text: qsTr("Properties"); symbol: "info"; compact: true; enabled: (activeFileView.treeActive ? activeFileView.treeCurrentUri.length > 0 : activeFileView.currentIndex >= 0 && activeFileView.currentIndex < folder.count) && !folder.busy; onClicked: window.showProperties() }
                 ToolbarButton { objectName: "trashButton"; text: qsTr("Trash"); symbol: "delete"; compact: true; onClicked: trashPanel.open() }
@@ -926,7 +960,7 @@ ApplicationWindow {
                             symbol: "folder_open"
                             enabled: hicsPreferences.viewStateFolderUri.length > 0
                             onClicked: {
-                                const target = window.secondaryActive && secondaryLoader.item ? secondaryLoader.item.fileView : view
+                                const target = window.activeFileView
                                 if (target.navigateTo(hicsPreferences.viewStateFolderUri)) {
                                     viewStateNoticeDetails.checked = false
                                     target.focusContent()
@@ -990,6 +1024,9 @@ ApplicationWindow {
             id: view
             paneFrameRadius: window.splitOpen ? Theme.radiusMedium : 0
             objectName: "folderView"
+            visible: window.splitOpen || !window.secondaryActive
+            enabled: visible
+            Accessible.ignored: !visible
             Layout.fillWidth: true
             Layout.fillHeight: true
             directoryModel: primaryFolder
@@ -1027,29 +1064,32 @@ ApplicationWindow {
                 z: 10
             }
             }
-        // The second panel sits beside the first and exists only while the split is open
-        // (REQ-VIEW-060), so the single-panel path is unchanged.
+        // Two stable pane identities: split changes layout, never pane lifetime.
         Loader {
             id: secondaryLoader
             objectName: "secondaryPanelLoader"
             Layout.fillWidth: true
             Layout.fillHeight: true
-            active: window.splitOpen
+            active: window.secondaryCreated
             onLoaded: window.syncWatchActivity()
-            // An inactive Loader still participates in RowLayout unless hidden.
-            visible: window.splitOpen
+            visible: window.splitOpen || window.secondaryActive
+            enabled: visible
+            Accessible.ignored: !visible
             sourceComponent: Item {
                 property alias fileView: secondaryView
                 FileView {
                     id: secondaryView
-                    paneFrameRadius: Theme.radiusMedium
+                    paneFrameRadius: window.splitOpen ? Theme.radiusMedium : 0
+                    visible: secondaryLoader.visible
+                    enabled: visible
+                    Accessible.ignored: !visible
                     objectName: "folderViewSecondary"
                     anchors.fill: parent
                     Rectangle {
                         anchors.fill: parent
                         color: "transparent"
                         border.color: Theme.primary
-                        border.width: window.secondaryActive ? Theme.focusStrokeWidth : 0
+                        border.width: window.splitOpen && window.secondaryActive ? Theme.focusStrokeWidth : 0
                         radius: Theme.radiusMedium
                         z: 10
                     }
