@@ -946,10 +946,21 @@ FocusScope {
         clearTypeAhead()
         if ((modifiers & Qt.ShiftModifier) && currentIndex >= 0) activeDirectoryModel.anchorRange(currentIndex)
         currentIndex = currentIndex < 0 ? 0 : Math.max(0, Math.min(activeDirectoryModel.count - 1, target))
-        if (loader.item) loader.item.positionViewAtIndex(currentIndex, ListView.Contain)
         if (!(modifiers & Qt.ControlModifier) || (modifiers & Qt.ShiftModifier))
             activeDirectoryModel.selectRow(currentIndex, selectionModifiers(modifiers))
         else activeDirectoryModel.moveSelectionCursor(currentIndex)
+        if (loader.item) loader.item.positionViewAtIndex(currentIndex, ListView.Contain)
+    }
+    function containVisibleCursorAfterShrink(viewport, previousHeight) {
+        if (previousHeight <= 0 || viewport.height >= previousHeight || !root.activeFocus
+            || root.switching || root.activeDirectoryModel.busy || root.activeDirectoryModel.refreshing) return
+        const item = viewport.currentItem
+        // Preserve a cursor that was visible before footer/layout shrink. A
+        // manually scrolled-away cursor must not pull the viewport back to it.
+        if (!item || item.y < viewport.contentY - 1
+            || item.y + item.height > viewport.contentY + previousHeight + 1) return
+        viewport.forceLayout()
+        viewport.positionViewAtIndex(root.currentIndex, ListView.Contain)
     }
     onCurrentIndexChanged: if (!root.columnsActive && !root.treeActive && loader.item && loader.item.currentIndex !== currentIndex) loader.item.currentIndex = currentIndex
     Component.onCompleted: reloadColumnWidths()
@@ -1128,6 +1139,11 @@ FocusScope {
         id: columnsViewComponent
         ColumnsView {
             id: columnsComponent
+            Accessible.role: Accessible.List
+            Accessible.name: root.accessibilityName
+            Accessible.description: root.accessibilityDescription
+            Accessible.focusable: true
+            onViewportShrunk: (viewport, previousHeight) => root.containVisibleCursorAfterShrink(viewport, previousHeight)
             onInteracted: { root.activated(); root.cancelRepresentationCursor() }
             initialLocation: root.directoryModel.location
             initialCursorUri: root.representationCursorUri
@@ -1240,6 +1256,14 @@ FocusScope {
             id: listViewport
             anchors.fill: parent
             objectName: "listViewport"
+            property real previousViewportHeight: 0
+            // A first selection reveals footer actions and can shrink this
+            // viewport after moveCursor positioned the row in the old geometry.
+            onHeightChanged: {
+                const previous = previousViewportHeight
+                previousViewportHeight = height
+                root.containVisibleCursorAfterShrink(listViewport, previous)
+            }
             WheelHandler { target: null; acceptedModifiers: Qt.ControlModifier; onWheel: event => root.handleZoomWheel(event) }
             clip: true
             reuseItems: true
@@ -1275,6 +1299,12 @@ FocusScope {
             id: gridViewport
             anchors.fill: parent
             objectName: "gridViewport"
+            property real previousViewportHeight: 0
+            onHeightChanged: {
+                const previous = previousViewportHeight
+                previousViewportHeight = height
+                root.containVisibleCursorAfterShrink(gridViewport, previous)
+            }
             WheelHandler { target: null; acceptedModifiers: Qt.ControlModifier; onWheel: event => root.handleZoomWheel(event) }
             clip: true
             reuseItems: true

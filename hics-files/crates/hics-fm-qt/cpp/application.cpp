@@ -46,6 +46,8 @@
 #include <QFile>
 #include <QQmlContext>
 #include <QAccessible>
+#include <QSet>
+#include <QVector>
 #include <QAccessibleAnnouncementEvent>
 #include <QAbstractItemModel>
 #include <QPersistentModelIndex>
@@ -664,6 +666,7 @@ void SmokeProbe::check() {
 #include "smoke_frozen_sources.inc"
 #include "smoke_tree_destructive.inc"
 #include "smoke_split_retention.inc"
+#include "smoke_split_job.inc"
 #include "smoke_preferences.inc"
     if (qEnvironmentVariableIsSet("HICS_FM_PANEL_DEBUG")) {
         static int gate_trace = 0;
@@ -6424,6 +6427,7 @@ int run_gui_test(QQmlApplicationEngine& engine, const QString& output, int expec
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_FROZEN_SOURCES") == 1
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_DESTRUCTIVE") == 1
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_SPLIT_RETENTION") == 1
+        || qEnvironmentVariableIntValue("HICS_FM_SMOKE_SPLIT_JOB") == 1
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_RETAINED_HISTORY")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_RECOVERY_NAV")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_CROSSFS_MOVE");

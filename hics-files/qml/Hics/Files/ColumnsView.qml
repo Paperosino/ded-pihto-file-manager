@@ -62,6 +62,7 @@ FocusScope {
     readonly property real contentX: 0
     readonly property real contentY: 0
     signal interacted()
+    signal viewportShrunk(var viewport, real previousHeight)
     signal activeDirectoryChanged(var directoryModel)
     signal activationRequested(int row)
     signal contextOpenRequested(int row, bool ask)
@@ -825,6 +826,12 @@ FocusScope {
                         ListView {
                             id: files
                             objectName: "columnsList-" + card.index
+                            property real previousViewportHeight: 0
+                            onHeightChanged: {
+                                const previous = previousViewportHeight
+                                previousViewportHeight = height
+                                if (card.active) columns.viewportShrunk(files, previous)
+                            }
                             anchors.fill: parent
                             anchors.margins: 2
                             clip: true
@@ -846,6 +853,11 @@ FocusScope {
                                 required property bool isSelected
                                 required property string iconSymbol
                                 objectName: "columnsRow-" + card.index + "-" + index
+                                Accessible.role: Accessible.ListItem
+                                Accessible.name: row.name
+                                Accessible.selectable: true
+                                Accessible.selected: row.isSelected
+                                Accessible.focused: card.active && columns.activeFocus && files.currentIndex === row.index
                                 width: files.width
                                 height: columns.rowHeight
                                 radius: Theme.radiusSmall

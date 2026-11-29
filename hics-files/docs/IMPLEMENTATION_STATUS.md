@@ -19,8 +19,13 @@
 реальных панелей при закрытии split. Проверены обе стороны, Columns, история,
 выделение/прокрутка и узкое окно; исправлено вытеснение активного столбца превью.
 REQ-SEL-033 остаётся partial: результат для Tree не доказывает все виды удаления.
-Job lifetime и native accessibility ещё требуют отдельных проверок. Результаты:
+Последующая приёмка доказала pending GUI job lifetime при hide обеих сторон и
+проверила native QAccessible hidden states/focus; AT-SPI/Orca и background Copy
+остаются открыты. Найдены и исправлены уход cursor за viewport после появления
+selection footer и отсутствие ролей списка/строк в Columns. Результаты:
 [SPLIT_SUCCESSOR_2026_11_29.md](implementation/SPLIT_SUCCESSOR_2026_11_29.md).
+[SPLIT_NATIVE_ACCEPTANCE_2026_11_29.md](implementation/SPLIT_NATIVE_ACCEPTANCE_2026_11_29.md).
+Следующий приоритет безопасности: [потеря captured identity в обычном Trash](implementation/TRASH_SOURCE_IDENTITY_AUDIT_2026_11_29.md).
 
 ## Новая композиция видов и снимки Move/Delete, 29.11.2026
 

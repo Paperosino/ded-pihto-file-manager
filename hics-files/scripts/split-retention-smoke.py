@@ -18,6 +18,9 @@ a = parser.parse_args()
 output = a.output.resolve()
 if not str(output).startswith('/var/tmp/dpfm/') or output.exists():
     parser.error('output must be fresh below /var/tmp/dpfm/')
+filesystem = subprocess.check_output(['findmnt', '-n', '-o', 'FSTYPE', '-T', str(output.parent)], text=True).strip()
+if filesystem in ('tmpfs', 'ramfs'):
+    parser.error('fixtures must reside on disk, not tmpfs/ramfs')
 output.mkdir(mode=0o700)
 binary = a.binary.resolve(strict=True)
 manifest = dict(status='running', appSha256=hashlib.sha256(binary.read_bytes()).hexdigest(),

@@ -99,7 +99,19 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SPLIT_RETENTION") == 1) {
         QQuickItem* delegate = nullptr;
         const int index = prop(view, "currentIndex").toInt();
         if (!vp || index < 0 || !QMetaObject::invokeMethod(vp, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, delegate), Q_ARG(int, index))) return false;
-        if (!delegate || clippedRect(delegate).isEmpty() || prop(delegate, "index").toInt() != index || !prop(delegate, "isSelected").toBool()) return false;
+        if (delegate && clippedRect(delegate).isEmpty()) {
+            static int reportedVisibilityStage = -1;
+            if (reportedVisibilityStage != p.stage) {
+                reportedVisibilityStage = p.stage;
+                qWarning() << "split selected delegate clipped" << p.stage << index << delegate
+                           << "scene" << delegate->mapRectToScene(delegate->boundingRect())
+                           << "contentY" << prop(vp, "contentY");
+                for (auto* a = delegate->parentItem(); a; a = a->parentItem())
+                    if (a->clip()) qWarning() << "clip ancestor" << a << a->mapRectToScene(a->boundingRect());
+            }
+            return false;
+        }
+        if (!delegate || prop(delegate, "index").toInt() != index || !prop(delegate, "isSelected").toBool()) return false;
         QString uri;
         auto* directory = ref(view, "activeDirectoryModel");
         if (!directory || !QMetaObject::invokeMethod(directory, "rowUri", Q_RETURN_ARG(QString, uri), Q_ARG(int, index))) return false;
@@ -121,6 +133,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SPLIT_RETENTION") == 1) {
         if (top) pending.append({top, 0});
         QSet<QAccessible::Id> seen;
         int nodes[2] = {}, hosts[2] = {}, focusable[2] = {}, focused[2] = {};
+        int unsafeHidden = 0;
         QStringList diagnostic;
         auto paneOf = [&](QAccessibleInterface* iface) {
             auto* item = iface ? qobject_cast<QQuickItem*>(iface->object()) : nullptr;
@@ -141,6 +154,10 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SPLIT_RETENTION") == 1) {
             const auto state = iface->state();
             if (pane >= 0) {
                 ++nodes[pane];
+                // Qt 6.12 enumerates invisible children and flattens ignored
+                // containers. Inspect every hidden node's native state instead
+                // of confusing cached reachability with visible AT exposure.
+                if (pane == 1 && (!state.invisible || !state.disabled || state.focusable || state.focused)) ++unsafeHidden;
                 if (!state.invisible && !state.disabled) {
                     focusable[pane] += state.focusable;
                     focused[pane] += state.focused;
@@ -160,7 +177,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SPLIT_RETENTION") == 1) {
         }
         const int focusPane = top ? paneOf(top->focusChild()) : -1;
         const bool valid = bounded && top && hosts[0] > 0 && focusable[0] > 0
-            && (both ? hosts[1] > 0 && focusable[1] > 0 : nodes[1] == 0)
+            && (both ? hosts[1] > 0 && focusable[1] > 0 : unsafeHidden == 0 && hosts[1] == 0)
             && (!requireFocus || focused[0] > 0) && (both || focusPane != 1);
         if (!valid) {
             qWarning() << "split native QAccessible mismatch stage" << p.stage << "bounded" << bounded
@@ -168,6 +185,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SPLIT_RETENTION") == 1) {
                        << "kept nodes/hosts/focusable/focused" << nodes[0] << hosts[0] << focusable[0] << focused[0]
                        << "other nodes/hosts/focusable/focused" << nodes[1] << hosts[1] << focusable[1] << focused[1]
                        << "window focusChild pane" << focusPane;
+            qWarning() << "unsafe hidden native states" << unsafeHidden;
             for (const auto& line : diagnostic) qWarning().noquote() << line;
             fail("native QAccessible reachable-tree contract");
         }
@@ -378,7 +396,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SPLIT_RETENTION") == 1) {
         if (!frame()) return;
         if (!accessibleTree(p.stage == 22, true)) return;
         if (p.stage == 20) { p.stage = 21; key(Qt::Key_E, Qt::ControlModifier | Qt::ShiftModifier); return; }
-        std::fprintf(stderr, "PASS split-retention: physical split/close/reopen; QPointer FileView/projection/model identity; history, mode, draft, selection, cursor, scroll, hidden input admission, native QAccessible reachable-tree omission/exposure and kept focus after close/reopen (pane=%s mode=%s). LIMIT: no job completion, AT-SPI D-Bus/Orca or natural debounce race claim.\n", primaryVariant ? "primary" : "secondary", qPrintable(p.mode));
+        std::fprintf(stderr, "PASS split-retention: physical split/close/reopen; QPointer FileView/projection/model identity; history, mode, draft, selection, cursor, scroll, hidden input admission, native QAccessible hidden state isolation/exposure and kept focus after close/reopen (pane=%s mode=%s). LIMIT: no hidden-node omission, job completion, AT-SPI D-Bus/Orca or natural debounce race claim.\n", primaryVariant ? "primary" : "secondary", qPrintable(p.mode));
         p.stage = -1; QCoreApplication::exit(0); return;
     }
     return;
