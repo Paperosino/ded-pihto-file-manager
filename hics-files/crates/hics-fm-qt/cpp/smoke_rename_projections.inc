@@ -6,6 +6,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
     static QElapsedTimer deadline;
     static QPointer<QQuickItem> savedField;
     static QPointer<QObject> savedOwner;
+    static QPointer<QObject> focusTrace;
     static QJsonValue savedIdentity;
     static qreal initialY = 0;
     static int savedCursor = -1, savedSelectionStart = -1, savedSelectionEnd = -1;
@@ -384,6 +385,36 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
         stage = 2; return;
     }
     if (stage == 2) {
+        if (field && !focusTrace) {
+            struct RenameFocusTrace final : QObject {
+                QPointer<QQuickItem> field;
+                QPointer<QObject> root;
+                QPointer<QQuickWindow> window;
+                int events = 0;
+                RenameFocusTrace(QObject* parent, QQuickItem* input, QObject* sceneRoot, QQuickWindow* sceneWindow)
+                    : QObject(parent), field(input), root(sceneRoot), window(sceneWindow) {
+                    field->installEventFilter(this);
+                    QObject::connect(sceneWindow,&QQuickWindow::activeFocusItemChanged,this,[this] { dump("activeFocusItemChanged",-1); });
+                    dump("installed",-1);
+                }
+                void dump(const char* event, int reason) {
+                    if (++events > 32 || !field || !root || !window) return;
+                    auto* menu = root->findChild<QObject*>("fileContextMenu");
+                    qWarning() << "rename-projections field focus trace" << events << event << "focusReason" << reason
+                        << "cursor" << field->property("cursorPosition") << "selection" << field->property("selectionStart")
+                        << field->property("selectionEnd") << "fieldActiveFocus" << field->hasActiveFocus()
+                        << "activeFocusItem" << window->activeFocusItem()
+                        << "menuOpened" << (menu ? menu->property("opened") : QVariant())
+                        << "menuVisible" << (menu ? menu->property("visible") : QVariant());
+                }
+                bool eventFilter(QObject* watched, QEvent* event) override {
+                    if (watched == field && (event->type() == QEvent::FocusIn || event->type() == QEvent::FocusOut))
+                        dump(event->type() == QEvent::FocusIn ? "FocusIn" : "FocusOut",static_cast<QFocusEvent*>(event)->reason());
+                    return QObject::eventFilter(watched,event);
+                }
+            };
+            focusTrace = new RenameFocusTrace(this,field,root,window);
+        }
         if (!ready() || !field || !field->hasActiveFocus() || !view->property("newFolderEditing").toBool()) return;
         // Initial focus readiness admits typing; geometry is asserted only after
         // the resulting draft has polished and passed the stage20 frame barrier.
