@@ -39,12 +39,15 @@ fn assert_empty_trash(data: &Path) -> TestResult {
 
 #[test]
 fn checked_trash_acceptance_in_private_process() -> TestResult {
+    if let Some(root) = std::env::var_os("HICS_CHECKED_TRASH_FIXTURE") {
+        return checked_trash_identity_child(PathBuf::from(root));
+    }
     // Explicit disk scratch: do not let tempfile fall back to a RAM-backed /tmp.
     let fixture = tempfile::Builder::new()
         .prefix("checked-trash-identity-")
         .tempdir_in("/var/tmp/dpfm/tmp")?;
     let output = Command::new(std::env::current_exe()?)
-        .args(["--ignored", "--exact", "checked_trash_identity_child", "--nocapture"])
+        .args(["--exact", "checked_trash_acceptance_in_private_process", "--nocapture"])
         .env("HICS_CHECKED_TRASH_FIXTURE", fixture.path())
         .env("XDG_DATA_HOME", fixture.path().join("data"))
         .env("HOME", fixture.path())
@@ -59,12 +62,7 @@ fn checked_trash_acceptance_in_private_process() -> TestResult {
     Ok(())
 }
 
-#[test]
-#[ignore = "launched only by the environment-isolated parent test"]
-fn checked_trash_identity_child() -> TestResult {
-    let root = PathBuf::from(
-        std::env::var_os("HICS_CHECKED_TRASH_FIXTURE").ok_or("run the parent acceptance test")?,
-    );
+fn checked_trash_identity_child(root: PathBuf) -> TestResult {
     let data = root.join("data");
     fs::create_dir(&data)?;
 
