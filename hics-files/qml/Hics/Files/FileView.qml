@@ -883,9 +883,9 @@ FocusScope {
     HicsMenu {
         id: backgroundContext
         objectName: "backgroundContextMenu"
+        exitFocusTarget: root
         MenuItem { objectName: "backgroundPasteFilesAction"; text: qsTr("Paste"); enabled: root.pasteEnabled; onTriggered: root.requestPaste() }
-        MenuItem { text: qsTr("Create folder"); enabled: !root.activeDirectoryModel.busy && !root.activeDirectoryModel.creatingDirectory; onTriggered: root.beginNewFolder() }
-        onClosed: if (!root.externalModalOpen && !root.newFolderEditing) root.forceActiveFocus()
+        MenuItem { objectName: "backgroundCreateFolderAction"; text: qsTr("Create folder"); enabled: !root.activeDirectoryModel.busy && !root.activeDirectoryModel.creatingDirectory; onTriggered: root.beginNewFolder() }
     }
     TapHandler {
         acceptedButtons: Qt.RightButton
