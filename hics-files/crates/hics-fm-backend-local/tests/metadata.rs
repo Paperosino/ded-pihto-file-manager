@@ -219,13 +219,27 @@ async fn counting_entries_is_exact_and_the_heuristic_is_a_bound()
     let counted = LocalBackend.count_entries(&uri, context.clone()).await?;
     assert_eq!(counted, 5, "the count covers files and subdirectories alike");
 
-    // The free heuristic counts only subdirectories: nlink - 2 == 2 here.
+    // Read the real link count independently: btrfs reports 1 for directories,
+    // so the nlink - 2 heuristic is unavailable there, even after a full stat.
+    use std::os::unix::fs::MetadataExt;
+    let actual_nlink = u32::try_from(fs::metadata(dir.path())?.nlink())?;
     let meta = LocalBackend.stat(&uri, Follow::NoFollow, StatSync::Cached, context).await?;
-    let bound = hics_fm_core::EntryCount::from_nlink(meta.nlink.unwrap_or(0))
-        .ok_or("a directory must report a link count")?;
-    assert!(bound.lower() <= counted, "the heuristic is a lower bound, never an overstatement");
-    assert_eq!(bound.lower(), 2, "only subdirectories add a link");
-    assert!(bound.is_lower_bound(), "so it must be shown with a plus");
+    assert_ne!(meta.mask & libc::STATX_NLINK, 0, "a directory stat must report nlink");
+    assert_eq!(meta.nlink, Some(actual_nlink), "preserve the filesystem's real link count");
+    let bound = hics_fm_core::EntryCount::from_nlink(actual_nlink);
+    if actual_nlink >= 2 {
+        let bound = bound.ok_or("a usable link count must produce a lower bound")?;
+        assert!(bound.lower() <= counted, "the heuristic never overstates the total");
+        assert_eq!(bound.lower(), 2, "only subdirectories add a link");
+        assert!(bound.is_lower_bound(), "so it must be shown with a plus");
+    } else {
+        assert_eq!(bound, None, "an unusable link count must not fabricate an estimate");
+    }
+    assert_eq!(
+        hics_fm_core::EntryCount::best(Some(counted), meta.nlink),
+        Some(hics_fm_core::EntryCount::Exact(5)),
+        "the exact count wins regardless of filesystem link-count semantics"
+    );
     Ok(())
 }
 

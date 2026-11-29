@@ -13508,18 +13508,26 @@
    "source": "docs/spec/13-interaction.md",
    "line": 127,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "[2026-11-29 root integration] Default single-click selects without activation in real QML root offscreen fixture."
+   ],
+   "verification_evidence": [
+    "[2026-11-29] /var/tmp/dpfm/root-source-final-band.log and root-source-final-clickopen.log; controlled offscreen Qt input, not host HICS acceptance. Gap: Other projections and native desktop input remain unverified."
+   ]
   },
   {
    "id": "REQ-SEL-003",
    "source": "docs/spec/13-interaction.md",
    "line": 128,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "[2026-11-29 root integration] Existing row/background TapHandlers now cancel pending activation on press; fixture observes the actual FileView signal and distinguishes cancellation from a new click."
+   ],
+   "verification_evidence": [
+    "[2026-11-29] /var/tmp/dpfm/root-source-final-band.log and root-source-final-clickopen.log; controlled offscreen Qt input, not host HICS acceptance. Gap: CLICKOPEN remains FAIL 835: background press delivery is unresolved; delayed opening still uses row index, settings UI and full cancellation parity are incomplete."
+   ]
   },
   {
    "id": "REQ-SEL-004",
@@ -14076,45 +14084,65 @@
    "source": "docs/spec/13-interaction.md",
    "line": 466,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "[2026-11-29 root integration] Band hit-test uses actual loaded delegate rectangles in ListView content coordinates; narrow test intersects row 2 without its centre and expects only row 2."
+   ],
+   "verification_evidence": [
+    "[2026-11-29] /var/tmp/dpfm/root-source-final-band.log and root-source-final-clickopen.log; controlled offscreen Qt input, not host HICS acceptance. Gap: Icons, scroll/virtualization and model changes during drag need separate acceptance."
+   ]
   },
   {
    "id": "REQ-SEL-037",
    "source": "docs/spec/13-interaction.md",
    "line": 467,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "[2026-11-29 root integration] Immutable baseline survives reactivation; Qt centroid reset is not treated as movement; Escape while held and later release restore empty initial selection."
+   ],
+   "verification_evidence": [
+    "[2026-11-29] /var/tmp/dpfm/root-source-final-band.log and root-source-final-clickopen.log; controlled offscreen Qt input, not host HICS acceptance. Gap: Nonempty baseline, grab cancellation, navigation and native input need additional coverage."
+   ]
   },
   {
    "id": "REQ-SEL-038",
    "source": "docs/spec/13-interaction.md",
    "line": 468,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "[2026-11-29 root integration] Real root pointer fixture rejects header drag and checks row click and sub-threshold movement."
+   ],
+   "verification_evidence": [
+    "[2026-11-29] /var/tmp/dpfm/root-source-final-band.log and root-source-final-clickopen.log; controlled offscreen Qt input, not host HICS acceptance. Gap: Row drag, scrollbar/hover-button exclusion and all applicable projections are not fully proven."
+   ]
   },
   {
    "id": "REQ-SEL-039",
    "source": "docs/spec/13-interaction.md",
    "line": 469,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "[2026-11-29 root integration] List band supports Replace, Ctrl add at release, Shift add from start; fixture checks exact live/release sets and ignores Alt/Meta."
+   ],
+   "verification_evidence": [
+    "[2026-11-29] /var/tmp/dpfm/root-source-final-band.log and root-source-final-clickopen.log; controlled offscreen Qt input, not host HICS acceptance. Gap: Ctrl+Shift, modifier changes during gesture and Icons/native parity remain unverified."
+   ]
   },
   {
    "id": "REQ-SEL-040",
    "source": "docs/spec/13-interaction.md",
    "line": 470,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "[2026-11-29 root integration] Band hit-test and selection snapshots use loaded projection/delegate data, no filesystem operation is introduced in this path."
+   ],
+   "verification_evidence": [
+    "[2026-11-29] /var/tmp/dpfm/root-source-final-band.log and root-source-final-clickopen.log; controlled offscreen Qt input, not host HICS acceptance. Gap: No system-call tracing or large-directory/virtualized acceptance in this pass."
+   ]
   },
   {
    "id": "REQ-SEL-041",

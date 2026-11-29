@@ -584,8 +584,8 @@ fn lookup_field(database: &str, id: u32) -> Option<String> {
 #[cfg(test)]
 mod count_wiring_tests {
 
-    /// A directory has subdirectories that raise its link count, and the row is shown for
-    /// directories only — the model must produce a value that ends in `+` for one.
+    /// A usable directory link count produces a lower bound ending in `+`; filesystems
+    /// without that convention need an exact count instead.
     #[test]
     fn a_directory_reports_a_count_from_its_link_count() -> Result<(), std::io::Error> {
         use std::os::unix::fs::MetadataExt;
@@ -595,12 +595,21 @@ mod count_wiring_tests {
         std::fs::write(root.path().join("file.txt"), b"x")?;
         let nlink = u32::try_from(std::fs::metadata(root.path())?.nlink())
             .map_err(|_| std::io::Error::other("link count does not fit"))?;
-        let count = hics_fm_core::EntryCount::from_nlink(nlink)
-            .ok_or_else(|| std::io::Error::other("a directory reports a link count"))?;
-        // Two subdirectories: nlink is 4, and the bound is shown with a plus because the
-        // file does not contribute a link and the real total is three.
-        assert_eq!(count.lower(), 2);
-        assert_eq!(count.display(), "2+");
+        let bound = hics_fm_core::EntryCount::from_nlink(nlink);
+        if nlink >= 2 {
+            let count = bound.ok_or_else(|| std::io::Error::other("missing usable bound"))?;
+            // Two subdirectories contribute links; the file contributes none.
+            assert_eq!(count.lower(), 2);
+            assert_eq!(count.display(), "2+");
+        } else {
+            // btrfs reports nlink=1 for directories, without a subdirectory estimate.
+            assert_eq!(bound, None, "do not fabricate a lower bound");
+        }
+        let counted = std::fs::read_dir(root.path())?.collect::<Result<Vec<_>, _>>()?.len() as u64;
+        assert_eq!(counted, 3, "count both subdirectories and the file");
+        let exact = hics_fm_core::EntryCount::best(Some(counted), Some(nlink));
+        assert_eq!(exact, Some(hics_fm_core::EntryCount::Exact(3)));
+        assert_eq!(exact.map(|count| count.display()), Some("3".to_owned()));
         Ok(())
     }
 }

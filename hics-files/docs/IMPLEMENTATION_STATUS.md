@@ -3091,3 +3091,96 @@ b2s0; b2s0; b471s3; esc; r3;
 - `base` хранится строкой, без повторного `JSON.stringify`.
 
 705 тестов, 0 падений, все гейты PASS.
+
+
+## Интеграционная перепроверка рамки и приёмочных проб (29.11.2026, root)
+
+База проверки: `ba2db1b`. Три свежих агента отдельно проверили продукт, GUI-пробы
+и реестр; затем независимые исполнители исправили QML, BAND и CLICKOPEN fixtures.
+Оркестратор собирал и запускал проверки последовательно по Cargo, на дисковом
+`/var/tmp/dpfm/target-base`, с private HOME/XDG и TMPDIR на btrfs.
+
+### Доказанные исправления
+
+- Qt `grabChanged` получает transition первым, QEventPoint вторым; enum берётся
+  из PointerDevice. Завершение обрабатывается на реальном Released, а не на любом
+  active=false. Qt сбрасывает active до grabChanged и может сбросить centroid до
+  окончания события: нулевой сброс не считается движением; финальная позиция берётся
+  из QEventPoint. API сверены с установленными Qt 6.12 headers/qmltypes и исходниками.
+- Baseline выделения фиксируется один раз. Escape восстанавливает его; последующее
+  отпускание не публикует отменённые попадания. Ctrl добавляет при release, Shift
+  использует стартовую базу, Alt/Meta не запускают рамку.
+- Геометрия хранится в content coordinates настоящего ListView/GridView. Loader
+  содержит AccessibilityHost, поэтому его собственный отсутствующий contentItem
+  нельзя использовать как цель mapToItem. Старый побочный bandTouched удалён.
+- Пустой набор попаданий действительно очищает выделение. Snapshot передаётся
+  в формате существующего API, а не массивом голых URI.
+- Новое нажатие на строке/фоне отменяет ожидающее открытие до release.
+
+BAND на финальном коде: PASS. Сценарий проверяет широкий drag, Escape при удержании
+и release после него; узкое пересечение только последней строки без её центра;
+точные наборы для Replace/Ctrl/Shift, игнорирование Alt/Meta, освобождение рамки,
+header/row-click/sub-threshold негативы. Кадр просмотрен глазами.
+Evidence: `/var/tmp/dpfm/root-source-final-band.log`,
+`root-source-final-band.png.band.png`. Это управляемая offscreen/software проба,
+а не доказательство host HICS/Hyprland/native input, GPU или полного VIS.
+SELECTION, VIEWS и INPUT проверены отдельными GUI-запусками на том же бинарнике
+(`/var/tmp/dpfm/root-source-final-*.log`).
+
+### CLICKOPEN остаётся открытым — без ложного PASS
+
+Убраны ошибки самой пробы: connect к сигналу FileView вместо окна, смешение pending
+с фактической активацией, запрет штатного открытия после интервала, случайные double
+taps между независимыми кликами, неверная передача координат MouseMove. Удерживаемое
+новое нажатие проверяется отдельно от нового клика, который может образовать release.
+Wheel завершается ScrollEnd, viewport получает отдельный readiness этап.
+
+Часть «single_click_open=false» и отмена ожидания движением/клавишей/новым нажатием
+проходят. Полная CLICKOPEN остаётся FAIL 835: фоновый клик не снимает выделение.
+Временная диагностика показала delta press/tap=0/0 у backgroundTap в этом сценарии;
+последний зарегистрированный tap принадлежит предыдущей строке. Перенос handler
+к Loader не исправил результат и ОТКАЧЕН как неподтверждённый; counters удалены.
+Не объявлять это доказанным дефектом Qt/offscreen или причиной z-order без нового
+независимого воспроизведения. Evidence: `/var/tmp/dpfm/root-source-final-clickopen.log`;
+диагностический прогон — `root-clickopen-stage.log`. Нужна проверка реальной доставки
+ввода и отдельная native fixture. Позитивное delayed opening и двойной клик в части B
+пока не достигнуты в полном сценарии; исправление их oracle не является PASS.
+
+Дополнительный открытый риск: pendingOpenRow хранит индекс, а не EntryId/generation;
+смена порядка/каталога до timeout не должна открыть другой объект. Пользовательская
+настройка single-click-open ещё не завершена. Рамка тоже требует Icons/scrolled/native,
+nonempty Escape baseline, Ctrl+Shift, model-change и полной negative-target матрицы.
+
+### Инфраструктура проверки
+
+Исправлен ложный REQ-ENG-007 gate: упоминание `.qml` в комментарии рядом с include_str
+каталога `.ts` не означает встраивание QML. Узкий lexical scanner проверяет реальные
+пути include_str и QML в строковых литералах; семь parser tests включают положительные
+и отрицательные fixtures. Это не полный Rust macro expansion и не обещание анализа
+произвольных вычисляемых путей. Проверка canonical qrc-ссылок не менялась.
+
+Перенос временных fixtures на btrfs выявил три старых тестовых предположения о nlink:
+backend metadata, core count и Qt properties. Каталог btrfs может иметь nlink=1,
+поэтому эвристика отсутствует, хотя STATX_NLINK присутствует. Тесты теперь проверяют
+реальное поле/маску и обязательный точный count, сохраняя строгие проверки nlink-2
+для ФС с этой семантикой. Production формулы не менялись. Также устранены старые
+unused import/dead helper/useless conversions, мешавшие строгому Clippy.
+
+### Реестр
+
+SEL-002/003/036/037/038/039/040 переведены из unassessed в partial с scoped evidence
+и явными gaps. Новых met не добавлено: 55 met, 242 partial, 1581 unassessed из 1878.
+Это прогресс проверяемости, не процент завершённости продукта. Полная исходная цель
+и все VIS остаются обязательными.
+
+Итоговые gates этого прохода: app build terminal 0
+(`/var/tmp/dpfm/root-band-final-build.log`); workspace suite audit terminal 0
+(`/var/tmp/dpfm/root-band-suite-final4.log`: 704 libtest ok, 0 ignored, 7.9 s test
+phase, 15.0 s prebuild; observed SKIPPED=3 включает helper self-test, точный счётчик
+условных пропусков недоступен); строгий Clippy workspace/all-targets/all-features
+`-D warnings` terminal 0 (`/var/tmp/dpfm/root-band-clippy-accepted.log`); fmt,
+requirements, translations (1014 messages), Motion, symbols, contrast и 7 parser
+fixtures PASS. У C++ остаются старые warnings unused probe locals; это не утверждение
+о полностью warning-free C++ build. CLICKOPEN FAIL 835 указан выше и не скрывается
+этими зелёными gates. Никаких установок/перезапуска оболочки/push не выполнялось.
+Бинарник GUI: SHA256 `8487141b67fdff8699c0aba64fdae66e69d64252cc82644f90f8717ee1dec44f`.

@@ -457,33 +457,20 @@ FocusScope {
     readonly property bool bandAvailable: !treeActive && !columnsActive && !galleryActive
     /// Where the band started, in viewport content coordinates.
     property point bandStart: Qt.point(0, 0)
-    /// The dragged rectangle, normalised and already clipped to the viewport.
+    /// The normalized dragged rectangle in viewport content coordinates.
     property rect bandRect: Qt.rect(0, 0, 0, 0)
     readonly property bool bandActive: bandRect.width > 0 && bandRect.height > 0
-    /// Move the band to a pointer position in viewport-local coordinates.
-    ///
-    /// The DragHandler converts the scene position into FileView's coordinates and calls
-    /// this; the viewport scroll is added here rather than at the call site, so a scrolled
-    /// list measures the band against the same content the rows are laid out in.
+    /// Pointer positions are viewport-local; all stored geometry is content-local.
     function bandPointer(x, y) {
-        if (!band) return
         const viewport = loader.item
-        if (!viewport) return
-        // `bandPointer` receives viewport-local coordinates; the rows test the rectangle in
-        // FileView coordinates (`mapToItem(row.controller)`), so the viewport's own offset
-        // inside the view has to be added as well as its scroll position. Without it the
-        // rectangle sat `headerOffset` pixels above the rows it was supposed to sweep.
-        const offset = viewport.mapToItem(root, 0, 0)
-        updateBand(x + (viewport.contentX || 0) + offset.x, y + (viewport.contentY || 0) + offset.y)
+        if (!band || !viewport) return
+        updateBand(x + viewport.contentX, y + viewport.contentY)
     }
-    /// Whether a viewport-local press may start a band: the column header and the rows
-    /// above the pointer claim their own presses (REQ-SEL-038).
     function bandMayStartAt(x, y) {
         const viewport = loader.item
         if (!viewport || !bandAvailable || newFolderEditing || activeDirectoryModel.busy) return false
-        const inside = y >= headerOffset && x >= 0 && y >= 0 && x < viewport.width && y < viewport.height
-        const row = inside ? viewport.indexAt(x + viewport.contentX, y + viewport.contentY) : -99
-        return inside && row < 0
+        const inside = x >= 0 && y >= 0 && x < viewport.width && y < viewport.height
+        return inside && viewport.indexAt(x + viewport.contentX, y + viewport.contentY) < 0
     }
     /// Let go of a press the band declined to own.
     ///
@@ -521,36 +508,24 @@ FocusScope {
     /// Set by Escape during a drag: the release then restores the start selection instead
     /// of committing the band (REQ-SEL-037).
     property bool bandCancelled: false
-    /// Bumped on every band update so a row's binding on its own hit is re-evaluated.
-    property int bandRevision: 0
-    /// Height of the column header above the scrolling viewport: the band starts only
-    /// from the list's background, never from the header (REQ-SEL-038).
+    /// Height reserved for the Details header.
     readonly property real headerOffset: mode === "list" && listHeader ? listHeader.height : 0
-    /// Rows caught by the live band, as a sparse array indexed by display row. Each
-    /// delegate writes its own entry and reads it back, so the rows decide their own hit
-    /// from the rectangle they actually occupy (REQ-SEL-036) and nothing is measured from
-    /// an estimated row height.
-    property var bandHits: []
     function beginBand(startX, startY, modifiers) {
         const viewport = loader.item
         if (!viewport || !bandAvailable || newFolderEditing || activeDirectoryModel.busy) return false
-        // Shift+click on the background extends the range to the last entry (§3.3), and
-        // Ctrl+click on the background changes nothing on Linux (§3.3). Neither starts a
-        // band, exactly as they change nothing else (REQ-SEL-039).
-        if (modifiers & Qt.ShiftModifier) { activeDirectoryModel.selectRow(activeDirectoryModel.count - 1, selectionModifiers(Qt.ShiftModifier)); return false }
-        if (modifiers & Qt.ControlModifier) return false
+        // Reactivation during the same press must never replace the original baseline.
+        if (band) return true
+        if (bandCancelled || (modifiers & (Qt.AltModifier | Qt.MetaModifier))) return false
         const order = []
         for (let row = 0; row < activeDirectoryModel.count; ++row) order.push(activeDirectoryModel.rowUri(row))
-        band = { startX: startX, startY: startY, base: JSON.parse(activeDirectoryModel.selectedSourcesJson()), order: order }
-        bandHits = []
+        band = { startX: startX, startY: startY,
+            base: JSON.parse(activeDirectoryModel.selectedSourcesJson()), order: order,
+            modifiers: modifiers, hits: [] }
         bandStart = Qt.point(startX, startY)
         bandRect = Qt.rect(0, 0, 0, 0)
         return true
     }
-    /// Publish where the pointer is now. The delegates have already written
-    /// `bandHits` from their own rectangles; this collects them in display order so the
-    /// model receives a `ViewIndex`-ordered set (REQ-SEL-023), and touches no disk
-    /// (REQ-SEL-040).
+    /// Intersect loaded delegates in content coordinates, independent of viewport scroll.
     function updateBand(currentX, currentY) {
         const live = band
         if (!live) return
@@ -565,23 +540,31 @@ FocusScope {
         for (let row = 0; row < live.order.length; ++row) {
             const item = viewport ? viewport.itemAtIndex(row) : null
             if (!item) continue
-            const origin = item.mapToItem(root, 0, 0)
+            const origin = item.mapToItem(viewport.viewport.contentItem, 0, 0)
             if (bandRect.x < origin.x + item.width && origin.x < bandRect.x + bandRect.width
                 && bandRect.y < origin.y + item.height && origin.y < bandRect.y + bandRect.height)
                 hit.push(row)
         }
-        batchSelectRows(JSON.stringify(hit))
+        live.hits = hit
+        // Ctrl adds once at release; Shift uses the immutable start selection live.
+        if (!(live.modifiers & Qt.ControlModifier))
+            applyBandSelection(live, live.modifiers & Qt.ShiftModifier ? live.base : [])
     }
-    /// `selectSources` takes an identity snapshot, not bare URIs, so the rows the band
-    /// touched are snapshotted first and then handed over whole.
-    function batchSelectRows(rowsJson) {
-        activeDirectoryModel.selectSources(activeDirectoryModel.sourcesSnapshotForRows(rowsJson))
+    function applyBandSelection(live, base) {
+        const sources = base.slice()
+        const hits = JSON.parse(activeDirectoryModel.sourcesSnapshotForRows(JSON.stringify(live.hits)))
+        const seen = new Set(sources.map(source => source.uri))
+        for (const source of hits) {
+            if (!seen.has(source.uri)) { sources.push(source); seen.add(source.uri) }
+        }
+        // The shared source decoder intentionally rejects an empty operation payload.
+        // An empty band selection is valid and must clear the previous frame explicitly.
+        if (sources.length) activeDirectoryModel.selectSources(JSON.stringify(sources))
+        else activeDirectoryModel.clearSelection()
     }
     function endBand(commit) {
         const live = band
         band = null
-        bandHits = []
-        ++bandRevision
         bandStart = Qt.point(0, 0)
         bandRect = Qt.rect(0, 0, 0, 0)
         if (!live) return
@@ -589,12 +572,15 @@ FocusScope {
         // (REQ-SEL-037). The rows were never modified, so this is an ordinary selection
         // write and leaves no journal record.
         if (!commit) { if (activeDirectoryModel.restoreSelectionSources(JSON.stringify(live.base)) < 0) activeDirectoryModel.clearSelection(); return }
+        if (live.modifiers & Qt.ControlModifier)
+            applyBandSelection(live, live.modifiers & Qt.ShiftModifier
+                ? live.base : JSON.parse(activeDirectoryModel.selectedSourcesJson()))
         const viewport = loader.item
         if (!viewport) return
         // The cursor follows the first entry the band caught; a band over empty space
         // leaves both the selection and the anchor empty.
         for (let row = 0; row < activeDirectoryModel.count; ++row)
-            if (activeDirectoryModel.isRowSelected(row)) { currentIndex = row; viewport.positionViewAtIndex(row, ListView.Contain); return }
+            if (activeDirectoryModel.isRowSelected(row)) { currentIndex = row; return }
     }
     function selectionSourcesJson() { return treeActive ? treeSelectedSourcesJson() : activeDirectoryModel.selectedSourcesJson() }
     function copySelectedFiles() {
@@ -1076,6 +1062,8 @@ FocusScope {
         enabled: !root.newFolderEditing && !root.columnsActive && !root.treeActive && !root.galleryActive
         TapHandler {
             id: backgroundTap
+            objectName: "backgroundTap"
+            onPressedChanged: if (pressed) root.cancelPendingOpen()
             onTapped: {
                 const item = loader.item
                 if (!item) return
@@ -1103,61 +1091,45 @@ FocusScope {
             // header or a hover button is claimed by that item's own handler first, and
             // this handler takes over only a press nobody else wanted (REQ-SEL-038).
             dragThreshold: Qt.styleHints.startDragDistance
-            // The sibling `TapHandler` on this surface competes for the same press and
-            // wins it, which deactivated this handler one event later (the trace showed
-            // =T;=F;=T;ACT;=F;…). Both handlers take the left button unconditionally, so
-            // the drag must ask to keep the gesture once it starts moving.
+            // Allow takeover once background movement exceeds the system threshold.
             grabPermissions: PointerHandler.CanTakeOverFromAnything
             enabled: root.bandAvailable
-            property bool handlerReleased: false
-            onGrabChanged: (grab, transition) => { handlerReleased = transition === PointerHandler.Ungrab ; }
+            // Qt 6.12 sets active=false before emitting grabChanged. Finish here,
+            // never from onActiveChanged, which can also run during grab arbitration.
+            onGrabChanged: (transition, point) => {
+                if ((transition === PointerDevice.UngrabExclusive || transition === PointerDevice.UngrabPassive)
+                    && point.state === EventPoint.Released) {
+                    if (root.band && !root.bandCancelled && loader.item) {
+                        const local = loader.item.mapFromItem(null, point.scenePosition.x, point.scenePosition.y)
+                        root.bandPointer(local.x, local.y)
+                    }
+                    if (root.band) root.endBand(!root.bandCancelled)
+                    root.bandCancelled = false
+                    root.bandPointerRelease()
+                } else if (transition === PointerDevice.CancelGrabExclusive) {
+                    if (root.band) root.cancelBand()
+                }
+            }
             onActiveChanged: {
                 const item = loader.item
-                if (!item) return
-                if (active) {
-                    // The band is anchored where the button went down, not where the
-                    // pointer is now: activation happens after `dragThreshold` of travel,
-                    // so `scenePosition` has already moved -- far enough, when the press
-                    // was on the column header, to land on the viewport background and
-                    // start a band from a press the header owns (REQ-SEL-038).
-                    // `pressPosition` is already local to this handler's parent, while
-                    // `mapFromItem` expects scene coordinates; mapping it again shifted the
-                    // band's start by the item's offset.
-                    // `bandMayStartAt` speaks FileView's coordinates: it compares against
-                    // `headerOffset`, which is where the viewport starts inside this view.
-                    // Mapping the scene press into the *viewport* instead shifted it up by
-                    // the header height, so a press on a row arrived as y=16 and looked like
-                    // background above the header.
-                    const local = root.mapFromItem(null, centroid.scenePressPosition.x, centroid.scenePressPosition.y)
-                    // The column header and the new-folder editor sit above the viewport in
-                    // FileView, and a row claims its own press, so neither is the
-                    // background where a band may start (REQ-SEL-038).
-                    if (root.bandMayStartAt(local.x, local.y)) {
-                        root.forceActiveFocus()
-                        if (!root.beginBand(local.x + item.contentX, local.y + item.contentY, centroid.modifiers)) return
-                    } else if (!root.band) {
-                        // A press this band must not own releases the marker so the header or
-                        // the row underneath decides what the press means (REQ-SEL-038).
-                        // Only when no band exists: an intermediate deactivation during a
-                        // live drag must not wipe the rectangle that was just computed.
-                        root.bandPointerRelease()
-                    }
-                } else if (root.band && handlerReleased) {
-                    // Commit only when the button is actually up. `active` also drops for a
-                    // moment during a drag (the trace shows =T;=F;=T;ACT;=F;…), and treating
-                    // every drop as the end destroyed the band before its first centroid.
-                    if (root.bandCancelled) root.endBand(false)
-                    else root.endBand(true)
-                    root.bandCancelled = false
+                if (!active || !item || root.bandCancelled) return
+                if (!root.band) {
+                    const press = item.mapFromItem(null, centroid.scenePressPosition.x, centroid.scenePressPosition.y)
+                    if (!root.bandMayStartAt(press.x, press.y)) return
+                    if (!root.beginBand(press.x + item.contentX, press.y + item.contentY, centroid.modifiers)) return
+                    root.clearTypeAhead()
+                    root.cancelPendingOpen()
+                    root.forceActiveFocus()
                 }
+                const local = item.mapFromItem(null, centroid.scenePosition.x, centroid.scenePosition.y)
+                root.bandPointer(local.x, local.y)
             }
             onCentroidChanged: {
                 const item = loader.item
-                // `centroidChanged` is emitted before `setActive(true)` in the same event
-                // (qquickdraghandler.cpp calls setActive at the end), so on the move that
-                // starts the drag `active` is still false while a band already exists.
-                // The band itself is the reliable signal that the gesture is ours.
-                if (!item || !root.band) return
+                // Qt resets the centroid when the released point becomes ineligible,
+                // before grabChanged. That reset is not a pointer move. The release
+                // branch samples its actual QEventPoint instead.
+                if (!item || !root.band || !(centroid.pressedButtons & Qt.LeftButton)) return
                 const local = item.mapFromItem(null, centroid.scenePosition.x, centroid.scenePosition.y)
                 root.bandPointer(local.x, local.y)
             }
@@ -1169,8 +1141,8 @@ FocusScope {
             // the one thing it must draw over them (§5.1).
             z: 1
             visible: root.bandActive
-            x: root.bandRect.x - (loader.item ? loader.item.contentX : 0)
-            y: root.bandRect.y - (loader.item ? loader.item.contentY : 0)
+            x: root.bandRect.x + (loader.item ? loader.x + loader.item.x - loader.item.contentX : 0)
+            y: root.bandRect.y + (loader.item ? loader.y + loader.item.y - loader.item.contentY : 0)
             width: root.bandRect.width
             height: root.bandRect.height
             color: Theme.primaryContainer

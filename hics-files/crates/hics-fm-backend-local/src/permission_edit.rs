@@ -26,10 +26,7 @@ use std::{
     fs::File,
     future::Future,
     io,
-    os::{
-        fd::{AsRawFd, FromRawFd},
-        unix::fs::MetadataExt,
-    },
+    os::{fd::AsRawFd, unix::fs::MetadataExt},
     pin::Pin,
 };
 
@@ -149,7 +146,7 @@ fn change(uri: &Uri, mode: u32, keep_special_bits: bool) -> Result<PermissionCha
     // show what is true rather than what was requested (`fstat` works on any descriptor).
     let after =
         file.metadata().map_err(|error| failure(PermissionFailure::from_io(error, owner)))?;
-    let applied = u32::from(after.mode()) & 0o7777;
+    let applied = after.mode() & 0o7777;
     Ok(PermissionChange {
         requested: target & 0o7777,
         applied,
@@ -182,7 +179,7 @@ fn caller_owns(owner: u32) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::os::unix::fs::PermissionsExt;
+    use std::os::{fd::FromRawFd, unix::fs::PermissionsExt};
 
     fn uri_of(path: &std::path::Path) -> Result<Uri, Box<dyn std::error::Error>> {
         Uri::from_absolute_bytes(path.as_os_str().as_encoded_bytes()).map_err(Into::into)

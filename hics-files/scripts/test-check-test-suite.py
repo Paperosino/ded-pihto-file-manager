@@ -18,6 +18,38 @@ def result(passed=2, failed=0, ignored=0):
 
 
 class AuditTests(unittest.TestCase):
+    def test_qml_embedding_rejects_actual_resources_and_literals(self):
+        cases = [
+            ('const UI: &str = include_str!("../../qml/FileView.qml");', ".rs"),
+            ('const UI: &str = include_str /* comment */ ! (r#"FileView.qml"#);', ".rs"),
+            ('include_str!["FileView.qml"]', ".rs"),
+            ('include_str!{"FileView.qml"}', ".rs"),
+            ('include_str!(concat!(env!("ROOT"), "/FileView.qml"))', ".rs"),
+            ('const UI: &str = r###"import QtQuick\nItem { width: 1 }"###;', ".rs"),
+            ('const UI: &str = "Item { width: 1 }";', ".rs"),
+            ('const UI: &str = "import QtQuick\\nItem {}";', ".rs"),
+            ('Item {}', ".qml"),
+        ]
+        for source, suffix in cases:
+            with self.subTest(source=source):
+                self.assertTrue(audit.embeds_qml(source, suffix))
+
+    def test_qml_embedding_ignores_mentions_comments_and_other_resources(self):
+        cases = [
+            ('format!("SKIPPED {test}: {reason}"); format!("Field{index}\\0value");', ".rs"),
+            ("let quote = '\"'; const NAME: &str = \"FileView.qml\";", ".rs"),
+            ('/// FileView.qml translates these catalogs.\nconst RU: &str = include_str!("ru.ts");', ".rs"),
+            ('const NAME: &str = "FileView.qml"; const RU: &str = include_str!("ru.ts");', ".rs"),
+            ('// include_str!("FileView.qml")\nconst RU: &str = include_str!("ru.ts");', ".rs"),
+            ('/* outer /* nested */ include_str!("FileView.qml") */', ".rs"),
+            ('const EXAMPLE: &str = r#"include_str!("FileView.qml")"#;', ".rs"),
+            ('const URI: &str = "https://example.test"; const RU: &str = include_str!("ru.ts");', ".rs"),
+            ('<RCC><!-- FileView.qml --><qresource><file>ru.ts</file></qresource></RCC>', ".qrc"),
+        ]
+        for source, suffix in cases:
+            with self.subTest(source=source):
+                self.assertFalse(audit.embeds_qml(source, suffix))
+
     def test_nested_child_and_multiple_binaries(self):
         log = ("running 2 tests\ntest watchdog ... running 1 test\n" + result(1)
                + "ok\n" + result(2) + "running 0 tests\n" + result(0)

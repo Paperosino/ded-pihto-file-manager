@@ -637,9 +637,11 @@ mod real_device_tests {
 ///   parent, so the count is the number of *subdirectories only* — files in the directory
 ///   do not add a link.
 ///
-/// The second number is therefore a lower bound, which is why the interface shows `12+`
+/// On filesystems with this link-count convention, the second number is a lower bound,
+/// which is why the interface shows `12+`
 /// rather than `12`: a directory holding three folders and nine files has `nlink` 5 and
-/// would otherwise claim to hold three things.
+/// would otherwise claim to hold three things. Filesystems such as btrfs report directory
+/// link counts below two; there the heuristic is unavailable and entries must be counted.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum EntryCount {
     /// A counted total.
@@ -665,8 +667,9 @@ impl EntryCount {
 
     /// The count from a directory's link count.
     ///
-    /// A directory has at least two links (its own name and `.`); anything less is not a
-    /// directory and yields no answer rather than a wrapped-around number.
+    /// The subdirectory heuristic requires at least two links. Some filesystems, including
+    /// btrfs, report one for directories; such counts yield no estimate rather than a
+    /// wrapped-around number.
     #[must_use]
     pub fn from_nlink(nlink: u32) -> Option<Self> {
         (nlink >= 2).then(|| Self::AtLeast(u64::from(nlink - 2)))
@@ -695,8 +698,8 @@ mod count_tests {
         assert_eq!(EntryCount::from_nlink(4), Some(EntryCount::AtLeast(2)));
     }
 
-    /// Files do not add links, which is exactly why the number must not be presented as a
-    /// total: a folder with two subdirectories and ten files still reports 2.
+    /// Files do not add links, so a link-count estimate cannot be presented as a total.
+    /// Filesystems without the subdirectory link-count convention provide no estimate.
     #[test]
     fn files_do_not_change_the_link_count() -> Result<(), std::io::Error> {
         use std::os::unix::fs::MetadataExt;
@@ -710,9 +713,22 @@ mod count_tests {
             empty,
             "adding files must not change a directory's link count"
         );
-        // Adding a subdirectory does.
         std::fs::create_dir(root.path().join("sub"))?;
-        assert_eq!(std::fs::metadata(root.path())?.nlink(), empty + 1);
+        let with_subdirectory = std::fs::metadata(root.path())?.nlink();
+        let nlink = u32::try_from(with_subdirectory).map_err(std::io::Error::other)?;
+        if empty >= 2 {
+            assert_eq!(with_subdirectory, empty + 1, "a subdirectory adds a parent link");
+        } else {
+            assert_eq!(with_subdirectory, empty, "this filesystem does not count parent links");
+            assert_eq!(EntryCount::from_nlink(nlink), None);
+        }
+        let counted = std::fs::read_dir(root.path())?.collect::<Result<Vec<_>, _>>()?.len() as u64;
+        assert_eq!(counted, 4, "the exact count includes three files and one subdirectory");
+        assert_eq!(
+            EntryCount::best(Some(counted), Some(nlink)),
+            Some(EntryCount::Exact(4)),
+            "the counted total wins on either filesystem"
+        );
         Ok(())
     }
 
@@ -733,7 +749,7 @@ mod count_tests {
         assert_eq!(EntryCount::best(None, None), None);
     }
 
-    /// A link count that cannot describe a directory gives no answer rather than a huge
+    /// A link count that cannot support the heuristic gives no answer rather than a huge
     /// number through subtraction overflow.
     #[test]
     fn an_impossible_link_count_yields_nothing() {
@@ -805,8 +821,8 @@ mod link_tests {
         assert_eq!(link_badge(Some(1), false), None);
     }
 
-    /// A directory's link count is always at least two, so badging it would flag every
-    /// folder in the listing.
+    /// Directory link counts may include parent links, so they do not represent
+    /// additional file names and must not produce a hard-link badge.
     #[test]
     fn a_directory_is_never_badged() {
         assert!(!has_other_links(Some(2), true));

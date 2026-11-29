@@ -1470,7 +1470,7 @@ impl qobject::FolderModel {
                 self.rust()
                     .row_by_id
                     .get(id)
-                    .and_then(|row| self.entry_at_row(i32::try_from(*row).ok()?))
+                    .and_then(|row| self.entry_at_row(*row))
                     .and_then(|entry| child_uri(&parent, &entry.name).ok())
                     .is_some_and(|uri| wanted.contains(uri.as_str()))
             })
@@ -1894,12 +1894,6 @@ impl qobject::FolderModel {
         self.as_mut().rust_mut().filter.clear();
         self.as_mut().apply_filter();
     }
-    /// Entries the folder holds, hidden ones included: the "of M" of REQ-SEL-024.
-    #[must_use]
-    pub fn total_rows(&self) -> i32 {
-        i32::try_from(self.rust().entries.len()).unwrap_or(i32::MAX)
-    }
-
     /// Rebuild the visible projection with the current filter applied.
     ///
     /// A pattern that cannot be applied leaves the previous projection in place and

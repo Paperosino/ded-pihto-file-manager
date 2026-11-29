@@ -251,6 +251,63 @@ def check_unsafe_confinement() -> list[str]:
     return problems
 
 
+def embeds_qml(text: str, suffix: str) -> bool:
+    """Inspect resource paths and Rust string contents, ignoring source comments.
+
+    This is a lexical gate, not Rust macro expansion: include_str! paths assembled
+    from literals (including concat!) are checked without evaluating Rust code.
+    """
+    if suffix == ".qml":
+        return True
+    if suffix != ".rs":
+        return False
+
+    token_pattern = re.compile(
+        r'//[^\n]*|/\*|r(?P<hashes>\#*)".*?"(?P=hashes)'
+        r"|'(?:\\.|[^'\\])'"
+        r'|"(?:\\.|[^"\\])*"|[A-Za-z_][A-Za-z_0-9]*|[^\s]', re.S)
+    tokens: list[tuple[str, bool]] = []
+    offset = 0
+    while match := token_pattern.search(text, offset):
+        token = match.group()
+        offset = match.end()
+        if token.startswith("//"):
+            continue
+        if token == "/*":
+            depth = 1
+            while depth and (comment := re.search(r"/\*|\*/", text[offset:])):
+                depth += 1 if comment.group() == "/*" else -1
+                offset += comment.end()
+            if depth:
+                break
+            continue
+        is_string = token.startswith('"') or match.group("hashes") is not None
+        if is_string:
+            hashes = match.group("hashes")
+            token = token[2 + len(hashes):-1 - len(hashes)] if hashes is not None else token[1:-1]
+            # Rust escaped newlines/quotes do not change whether this is QML.
+            token = token.replace('\\n', '\n').replace('\\"', '"')
+            if re.search(r"(?:^|\n)\s*import\s+[A-Z][\w.]*", token) or re.search(
+                    r"(?:^|\n)\s*[A-Z][\w.]*\s*\{\s*(?:\}|(?:property\s+\w+\s+)?\w+\s*:)", token):
+                return True
+        tokens.append((token, is_string))
+    for index, token in enumerate(tokens):
+        if token != ("include_str", False) or tokens[index + 1:index + 2] != [("!", False)]:
+            continue
+        opening = tokens[index + 2:index + 3]
+        if not opening or opening[0] not in [("(", False), ("[", False), ("{", False)]:
+            continue
+        depth = 1
+        for value, is_string in tokens[index + 3:]:
+            if is_string and value.endswith(".qml"):
+                return True
+            if not is_string:
+                depth += (value in "([{") - (value in ")]}")
+                if depth == 0:
+                    break
+    return False
+
+
 def check_workspace_rules() -> list[str]:
     """REQ-ENG-004/005/007/008/011, checked mechanically.
 
@@ -270,9 +327,9 @@ def check_workspace_rules() -> list[str]:
             problems.append(f"REQ-ENG-005: {manifest.parent.name} does not inherit the edition")
     # REQ-ENG-007: no QML inside crates as a string, include_str! or qrc.
     for path in CRATES.rglob("*"):
-        if path.suffix in (".rs", ".qrc") and path.is_file():
+        if path.suffix in (".rs", ".qrc", ".qml") and path.is_file():
             text = path.read_text(errors="replace")
-            if "include_str!" in text and ".qml" in text:
+            if embeds_qml(text, path.suffix):
                 problems.append(f"REQ-ENG-007: {path.relative_to(ROOT)} embeds QML")
     # REQ-ENG-011: `fuzz/` must be excluded from the workspace when it exists.
     if (ROOT / "fuzz").is_dir() and "fuzz" not in workspace.split("[workspace]")[-1][:400]:

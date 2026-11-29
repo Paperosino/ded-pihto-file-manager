@@ -3945,7 +3945,7 @@ void SmokeProbe::check() {
     // Part B, REQ-SEL-003, turns `view.single_click_open` on and cancels each of the
     // spec's events inside that window, then lets one click through and requires the
     // opening that follows — without it the cancels would prove nothing.
-    if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_CLICKOPEN") == 1 && m_clickStage < 6) {
+    if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_CLICKOPEN") == 1 && m_clickStage < 8) {
         auto* view = root->findChild<QQuickItem*>("folderView");
         auto* activation = root->findChild<QObject*>("fileActivation");
         auto* projection = qobject_cast<QAbstractItemModel*>(model);
@@ -3953,7 +3953,14 @@ void SmokeProbe::check() {
         auto* viewport = root->findChild<QQuickItem*>("listViewport");
         auto* window = qobject_cast<QQuickWindow*>(root);
         if (!viewport || !window) { QCoreApplication::exit(811); return; }
-        if (activating() || activation->property("preparing").toBool() || activation->property("needsChoice").toBool()) { QCoreApplication::exit(812); return; }
+        // activating() also includes the pending row and the cumulative activation
+        // count. Both are expected in this probe and are asserted separately below.
+        auto activationBusy = [&] {
+            return activation->property("preparing").toBool()
+                || activation->property("needsChoice").toBool()
+                || activation->property("portalBusy").toBool();
+        };
+        if (m_clickStage < 3 && activationBusy()) { QCoreApplication::exit(812); return; }
         const int interval = QGuiApplication::styleHints()->mouseDoubleClickInterval();
         auto itemAt = [&](int row) -> QQuickItem* {
             QQuickItem* item = nullptr;
@@ -3961,22 +3968,30 @@ void SmokeProbe::check() {
             return item;
         };
         auto center = [&](QQuickItem* item) { return item->mapToScene(QPointF(std::min(150.0, item->width() / 2), item->height() / 2)); };
+        // Separate independent synthetic clicks in the event timestamp domain too:
+        // QQuickTapHandler uses input timestamps to recognise multiple taps. Wall-clock
+        // waits alone do not help when every manually sent event has timestamp zero.
+        static ulong clickTimestamp = 1;
         auto press = [&](const QPointF& position, Qt::KeyboardModifiers modifiers) {
             QMouseEvent event(QEvent::MouseButtonPress, position, position, Qt::LeftButton, Qt::LeftButton, modifiers);
+            event.setTimestamp(++clickTimestamp);
             QCoreApplication::sendEvent(window, &event);
         };
         auto release = [&](const QPointF& position, Qt::KeyboardModifiers modifiers) {
             QMouseEvent event(QEvent::MouseButtonRelease, position, position, Qt::LeftButton, Qt::NoButton, modifiers);
+            event.setTimestamp(++clickTimestamp);
             QCoreApplication::sendEvent(window, &event);
         };
         // A pointer cannot click inside a window without first being somewhere in it: the
         // hover pass is what makes Qt deliver the press to the item under it, and it is
         // also the first thing that must cancel a click's waiting opening.
         auto hover = [&](const QPointF& position, const QPointF& delta = QPointF()) {
-            QMouseEvent event(QEvent::MouseMove, position, position + delta, delta, Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+            QMouseEvent event(QEvent::MouseMove, position + delta, position + delta, Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+            event.setTimestamp(++clickTimestamp);
             QCoreApplication::sendEvent(window, &event);
         };
         auto click = [&](int row, Qt::KeyboardModifiers modifiers) {
+            clickTimestamp += static_cast<ulong>(interval) + 1;
             QQuickItem* item = itemAt(row);
             if (!item) return false;
             const auto position = center(item);
@@ -3988,18 +4003,22 @@ void SmokeProbe::check() {
         // A real double click at one point: Qt delivers press, release, then the same
         // press again as QEvent::MouseButtonDblClick.
         auto doubleClick = [&](int row) {
+            clickTimestamp += static_cast<ulong>(interval) + 1;
             QQuickItem* item = itemAt(row);
             if (!item) return false;
             const auto position = center(item);
+            hover(position);
             press(position, Qt::NoModifier);
             release(position, Qt::NoModifier);
             QMouseEvent again(QEvent::MouseButtonDblClick, position, position, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+            again.setTimestamp(++clickTimestamp);
             QCoreApplication::sendEvent(window, &again);
             release(position, Qt::NoModifier);
             return true;
         };
         auto key = [&](int code) {
             QKeyEvent event(QEvent::KeyPress, code, Qt::NoModifier);
+            event.setTimestamp(++clickTimestamp);
             QCoreApplication::sendEvent(window, &event);
         };
         auto pending = [&] { return view->property("pendingOpenRow").toInt(); };
@@ -4011,7 +4030,11 @@ void SmokeProbe::check() {
         auto countdown = [&](int next, int ms) { m_clickStage = next; m_clickDeadline.start(); QTimer::singleShot(ms, this, &SmokeProbe::check); };
         if (m_clickStage == 0) {
             // Watch every activation for the whole run: both parts must see exactly one.
-            if (!m_clickWatched) { m_clickActivated = connect(root, SIGNAL(activationRequested(int)), this, SLOT(click_activated(int))); m_clickWatched = true; }
+            if (!m_clickWatched) {
+                m_clickActivated = connect(view, SIGNAL(activationRequested(int)), this, SLOT(click_activated(int)));
+                if (!m_clickActivated) { QCoreApplication::exit(813); return; }
+                m_clickWatched = true;
+            }
             view->forceActiveFocus();
             std::fprintf(stderr, "clickopen: double-click interval %d ms\n", interval);
             // The setting defaults to off: a single click may only select.
@@ -4026,7 +4049,8 @@ void SmokeProbe::check() {
             return;
         }
         if (m_clickStage == 1) {
-            if (m_clickActivations != 0 || projection->rowCount() != 3 || activating()) {
+            if (m_clickDeadline.elapsed() < interval + 300) { QTimer::singleShot(25, this, &SmokeProbe::check); return; }
+            if (m_clickActivations != 0 || projection->rowCount() != 3 || activationBusy()) {
                 std::fprintf(stderr, "clickopen: a single click with the setting off activated %d time(s)\n", m_clickActivations);
                 QCoreApplication::exit(816); return;
             }
@@ -4044,7 +4068,6 @@ void SmokeProbe::check() {
             QQuickItem* item = itemAt(0);
             if (!item) { QCoreApplication::exit(818); return; }
             const auto inside = center(item);
-            if (!click(0, Qt::NoModifier)) { QCoreApplication::exit(819); return; }
             // QtQuick cancels a TapHandler when the press moves past the platform's start
             // drag distance, so the move that must cancel has to stay inside it; moving
             // further would prove the drag threshold, not the cancel.
@@ -4064,27 +4087,32 @@ void SmokeProbe::check() {
             if (!click(0, Qt::NoModifier) || pending() != 0) { QCoreApplication::exit(823); return; }
             key(Qt::Key_Down);
             if (pending() >= 0) { QCoreApplication::exit(845); return; }
-            // 3. A new press: it cancels the armed opening and, while the button is still
-            // held, arms nothing of its own; the release that follows is not a new click
-            // in the TapHandler's eyes, so nothing is waiting afterwards.
+            // 3. A new press cancels the previous opening. Keep it held beyond the
+            // interval: a subsequent release is a fresh click and may arm its own open.
             if (!click(0, Qt::NoModifier) || pending() != 0) { QCoreApplication::exit(824); return; }
-            hover(inside, QPointF(2, 2));
-            if (pending() >= 0) { QCoreApplication::exit(825); return; }
             press(inside, Qt::NoModifier);
             if (pending() >= 0) { QCoreApplication::exit(843); return; }
-            release(inside, Qt::NoModifier);
             countdown(2, interval + 200);
             return;
         }
         if (m_clickStage == 2) {
-            // The pointer left the row, so a second move cancels this last one too; the
-            // window then shows what the three cancels left behind: no opening at all.
-            hover(view->mapToScene(QPointF(view->width() / 2, view->height() - 2)));
+            if (m_clickDeadline.elapsed() < interval + 200) { QTimer::singleShot(25, this, &SmokeProbe::check); return; }
+            // Check the new press before releasing it; otherwise a valid new click
+            // could hide a failure to cancel the previous click's opening.
             if (pending() >= 0) { QCoreApplication::exit(826); return; }
-            if (m_clickActivations != 0 || activating()) {
+            if (m_clickActivations != 0 || activationBusy()) {
                 std::fprintf(stderr, "clickopen: movement/key/click cancels left %d activation(s)\n", m_clickActivations);
                 QCoreApplication::exit(827); return;
             }
+            // Finish the held gesture outside its row. Releasing on the row would be
+            // a valid second tap and could activate independently of the cancelled timer.
+            const auto emptyPoint = viewport->mapToScene(QPointF(viewport->width() / 2, viewport->height() - 2));
+            clickTimestamp += static_cast<ulong>(m_clickDeadline.elapsed());
+            QMouseEvent heldMove(QEvent::MouseMove, emptyPoint, emptyPoint, Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+            heldMove.setTimestamp(++clickTimestamp);
+            QCoreApplication::sendEvent(window, &heldMove);
+            release(emptyPoint, Qt::NoModifier);
+            if (pending() >= 0 || m_clickActivations != 0) { QCoreApplication::exit(826); return; }
             std::fprintf(stderr, "PASS: moving the pointer, a key and a new click cancel the delayed opening\n");
             // 4. A wheel scroll.
             if (!click(0, Qt::NoModifier) || pending() != 0) { QCoreApplication::exit(827); return; }
@@ -4092,55 +4120,104 @@ void SmokeProbe::check() {
             if (!item) { QCoreApplication::exit(828); return; }
             const auto position = center(item);
             QWheelEvent wheel(position, position, QPoint(0, -20), QPoint(0, -60), Qt::NoButton, Qt::NoModifier, Qt::ScrollUpdate, false);
+            wheel.setTimestamp(++clickTimestamp);
             QCoreApplication::sendEvent(window, &wheel);
             if (pending() >= 0) { QCoreApplication::exit(829); return; }
+            QWheelEvent wheelEnd(position, position, QPoint(), QPoint(), Qt::NoButton, Qt::NoModifier, Qt::ScrollEnd, false);
+            wheelEnd.setTimestamp(++clickTimestamp);
+            QCoreApplication::sendEvent(window, &wheelEnd);
+            countdown(6, 25);
+            return;
+        }
+        if (m_clickStage == 6) {
+            // The background gesture is independent of scrolling; wait for the actual
+            // Flickable state, so its press is not consumed to stop a prior scroll.
+            if (viewport->property("moving").toBool() || viewport->property("dragging").toBool()
+                || viewport->property("flicking").toBool()) {
+                if (m_clickDeadline.elapsed() < 2000) { QTimer::singleShot(25, this, &SmokeProbe::check); return; }
+                QCoreApplication::exit(847); return;
+            }
+            if (pending() >= 0 || m_clickActivations != 0) { QCoreApplication::exit(829); return; }
             // 5. A click on the background. Its tap lives in the view and reaches neither
             // the row nor the window's row handler, so the row hit test proves the press
             // really landed on no row before the cancel is read.
             if (!click(0, Qt::NoModifier) || pending() != 0) { QCoreApplication::exit(830); return; }
-            const auto background = view->mapToScene(QPointF(view->width() / 2, view->height() - 2));
+            const auto background = viewport->mapToScene(QPointF(viewport->width() / 2, viewport->height() - 2));
             bool onRow = false;
             for (int row = 0; row < projection->rowCount() && !onRow; ++row) {
                 QQuickItem* candidate = itemAt(row);
                 onRow = candidate && candidate->mapRectToScene(candidate->boundingRect()).contains(background);
             }
             if (onRow) { QCoreApplication::exit(833); return; }
+            // Move the pointer to the background before pressing there, as a real
+            // pointer gesture does; the no-row hit test above establishes the target.
+            hover(background);
             press(background, Qt::NoModifier);
+            if (pending() >= 0) { QCoreApplication::exit(834); return; }
             release(background, Qt::NoModifier);
             if (pending() >= 0) { QCoreApplication::exit(834); return; }
-            if (selectedCount() != 0) { QCoreApplication::exit(835); return; }
+            if (selectedCount() != 0) {
+                std::fprintf(stderr, "clickopen: background click left %d rows selected at (%.1f,%.1f)\n",
+                    selectedCount(), background.x(), background.y());
+                QCoreApplication::exit(835); return;
+            }
             std::fprintf(stderr, "PASS: a wheel scroll and a background click cancel the delayed opening\n");
             // 6. The click that is not cancelled opens exactly once, after the interval.
-            if (!click(0, Qt::NoModifier) || pending() != 0) { QCoreApplication::exit(836); return; }
-            if (activating()) { QCoreApplication::exit(837); return; }
+            // Start before dispatching the click so synchronous activation is also
+            // covered by the activation signal's early-opening assertion.
+            QString childUri;
+            if (!QMetaObject::invokeMethod(model, "rowUri", Q_RETURN_ARG(QString, childUri), Q_ARG(int, 0))) { QCoreApplication::exit(836); return; }
+            m_clickResult = QStringList{model->property("location").toString(), QUrl(childUri).toLocalFile()};
             countdown(3, std::max(1, interval / 3));
+            if (!click(0, Qt::NoModifier) || pending() != 0) { QCoreApplication::exit(836); return; }
+            if (activationBusy()) { QCoreApplication::exit(837); return; }
             return;
         }
         if (m_clickStage == 3) {
-            if (m_clickDeadline.elapsed() >= interval / 2 && (m_clickActivations != 0 || activating())) { QCoreApplication::exit(841); return; }
+            if (m_clickDeadline.elapsed() < interval && m_clickActivations != 0) { QCoreApplication::exit(841); return; }
             if (m_clickDeadline.elapsed() < interval + 100) { QTimer::singleShot(25, this, &SmokeProbe::check); return; }
-            if (m_clickActivations != 1 || projection->rowCount() != 3 || activating()) {
+            if (activationBusy() && m_clickDeadline.elapsed() < interval + 2000) { QTimer::singleShot(25, this, &SmokeProbe::check); return; }
+            if (m_clickActivations != 1 || projection->rowCount() != 0 || pending() >= 0 || activationBusy()
+                || model->property("location").toString() != m_clickResult.toStringList().value(1)) {
                 std::fprintf(stderr, "clickopen: an uncancelled click activated %d time(s), rows %d\n", m_clickActivations, projection->rowCount());
                 QCoreApplication::exit(842); return;
             }
             std::fprintf(stderr, "PASS: with single_click_open on, a click opens its row once after the interval\n");
+            countdown(5, 25);
+            QMetaObject::invokeMethod(model, "goBack");
+            return;
+        }
+        if (m_clickStage == 5 || m_clickStage == 7) {
+            if (model->property("location").toString() != m_clickResult.toStringList().value(0) || projection->rowCount() != 3) {
+                if (m_clickDeadline.elapsed() < 2000) { QTimer::singleShot(25, this, &SmokeProbe::check); return; }
+                QCoreApplication::exit(846); return;
+            }
+            if (m_clickActivations != 1) { QCoreApplication::exit(839); return; }
+            if (m_clickStage == 7) {
+                if (!setSetting(false) || view->property("singleClickOpen").toBool() || pending() >= 0) { QCoreApplication::exit(840); return; }
+                m_clickActivations = 0;
+                m_clickStage = 8;
+                return;
+            }
             m_clickActivations = 0;
+            view->forceActiveFocus();
             // A double click must open the row exactly once even with the setting on:
             // the auto-activated first click must not add a second opening.
-            m_clickDeadline.restart();
-            if (!doubleClick(0)) { QCoreApplication::exit(838); return; }
             countdown(4, interval + 200);
+            if (!doubleClick(0)) { QCoreApplication::exit(838); return; }
             return;
         }
         if (m_clickStage == 4) {
-            if (m_clickActivations != 1) {
+            if (m_clickDeadline.elapsed() < interval + 200) { QTimer::singleShot(25, this, &SmokeProbe::check); return; }
+            if (activationBusy() && m_clickDeadline.elapsed() < interval + 2000) { QTimer::singleShot(25, this, &SmokeProbe::check); return; }
+            if (m_clickActivations != 1 || pending() >= 0 || activationBusy() || projection->rowCount() != 0
+                || model->property("location").toString() != m_clickResult.toStringList().value(1)) {
                 std::fprintf(stderr, "clickopen: a double click with the setting on activated %d time(s)\n", m_clickActivations);
                 QCoreApplication::exit(839); return;
             }
             std::fprintf(stderr, "PASS: a double click still opens exactly once with single_click_open on\n");
-            if (!setSetting(false) || view->property("singleClickOpen").toBool() || view->property("pendingOpenRow").toInt() >= 0) { QCoreApplication::exit(840); return; }
-            m_clickActivations = 0;
-            m_clickStage = 6;
+            countdown(7, 25);
+            QMetaObject::invokeMethod(model, "goBack");
             return;
         }
         return;
@@ -6028,6 +6105,13 @@ void SmokeProbe::properties_closed() {
     QCoreApplication::exit(m_propertiesStage == 3 ? 0 : 46);
 }
 void SmokeProbe::click_activated(int row) {
+    // Observe the actual signal time: a poll after the interval cannot detect an
+    // activation that happened too early between two checks.
+    if (m_clickStage == 3
+        && m_clickDeadline.elapsed() < QGuiApplication::styleHints()->mouseDoubleClickInterval()) {
+        std::fprintf(stderr, "clickopen: activation before the double-click interval\n");
+        QCoreApplication::exit(841);
+    }
     ++m_clickActivations;
     std::fprintf(stderr, "clickopen: activation of row %d\n", row);
 }
