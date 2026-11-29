@@ -427,6 +427,28 @@ mod tests {
         assert_eq!(context.len(), 1);
     }
     #[test]
+    fn additive_band_retains_hidden_base_and_replaces_previous_hits() {
+        let mut context = SelectionContext::default();
+        let hidden = item("file:///a/hidden", 1);
+        let first = item("file:///a/first", 2);
+        let last = item("file:///a/last", 3);
+        context.select_all(&[hidden.clone()]);
+        assert!(context.begin_preview(true));
+        context.select_all(&[first.clone()]);
+        assert!(context.contains(&hidden.0, &1));
+        context.select_all(&[last.clone()]);
+        assert!(context.contains(&hidden.0, &1));
+        assert_eq!(context.receipt(&first.0), None);
+        assert!(context.contains(&last.0, &3));
+        context.finish_preview(true);
+        assert_eq!(context.len(), 2);
+        // The hidden original anchor still governs a later visible range gesture.
+        context.select(&first, 2, &[hidden.clone(), first.clone(), last]);
+        assert!(context.contains(&hidden.0, &1));
+        assert!(context.contains(&first.0, &2));
+        assert_eq!(context.len(), 2);
+    }
+    #[test]
     fn later_selection_does_not_protect_earlier_deleted_receipts() {
         let mut context = SelectionContext::default();
         let a = item("file:///a/x", 1);
