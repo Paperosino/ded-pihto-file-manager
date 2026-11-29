@@ -97,7 +97,13 @@ FocusScope {
         renderedPreviewSnapshot = snapshot
         previewName = activeDirectoryModel.rowName(currentIndex)
         filePreview.inspect(activeDirectoryModel.rowUri(currentIndex))
-        Qt.callLater(() => {
+        previewLayout.restart()
+    }
+    // Unlike engine-wide callLater callbacks, these deferred tasks die with the view.
+    Timer {
+        id: previewLayout
+        interval: 0
+        onTriggered: {
             if (!renderedPreviewSnapshot.length) return
             viewport.forceLayout()
             let right = viewport.footerItem ? viewport.footerItem.width : 0
@@ -107,7 +113,39 @@ FocusScope {
                 viewport.contentX = Math.min(Math.max(0, viewport.contentWidth - viewport.width),
                     Math.max(0, right - viewport.width))
             syncActivity()
-        })
+        }
+    }
+    Timer {
+        id: previewInvalidation
+        interval: 0
+        onTriggered: columns.invalidatePreview()
+    }
+    Timer {
+        id: activeReveal
+        interval: 0
+        onTriggered: columns.ensureVisible(columns.activeColumn)
+    }
+    Timer {
+        id: deferredNavigation
+        interval: 0
+        property var requests: []
+        onTriggered: {
+            const pending = requests
+            requests = []
+            for (const request of pending) {
+                if (request.index < 0 || request.index >= chain.count
+                        || chain.get(request.index).uri !== request.uri) continue
+                if (request.reveal) columns.ensureVisible(request.index)
+                if (request.activate) columns.activateColumn(request.index, request.takeFocus)
+            }
+        }
+    }
+    function deferNavigation(index, reveal, activate, takeFocus) {
+        deferredNavigation.requests = deferredNavigation.requests.concat([{
+            index: index, uri: chain.get(index).uri, reveal: reveal,
+            activate: activate, takeFocus: takeFocus
+        }])
+        deferredNavigation.restart()
     }
     function previewErrorText(code) {
         switch (code) {
@@ -256,7 +294,7 @@ FocusScope {
         viewport.contentX = 0
         ++cacheRevision
         syncActivity()
-        Qt.callLater(() => activateColumn(0, false))
+        deferNavigation(0, false, true, false)
         return true
     }
     function truncateAfter(index) {
@@ -333,10 +371,7 @@ FocusScope {
         chain.append({uri: uri, folderModel: next, widthPx: previous.widthPx,
             cursorIdentity: previous.cursorIdentity, anchorIdentity: previous.anchorIdentity, offset: previous.offset})
         syncActivity()
-        Qt.callLater(() => {
-            ensureVisible(index + 1)
-            if (takeFocus) activateColumn(index + 1, true)
-        })
+        deferNavigation(index + 1, true, takeFocus, true)
         return true
     }
     function choose(index, row, modifiers, follow) {
@@ -401,7 +436,7 @@ FocusScope {
         chain.setProperty(index, "widthPx", bounded)
         const entry = cached(chain.get(index).uri)
         if (entry) entry.widthPx = bounded
-        Qt.callLater(() => ensureVisible(activeColumn))
+        activeReveal.restart()
     }
     function indexAt(x, y) {
         const card = viewport.itemAtIndex(activeColumn)
@@ -422,9 +457,9 @@ FocusScope {
         target: columns.activeDirectoryModel
         // A single-selection change need not change selectedCount. Re-evaluate
         // after the whole model publication, including identity/projection updates.
-        function onDataChanged() { Qt.callLater(columns.invalidatePreview) }
-        function onRefreshApplied() { Qt.callLater(columns.invalidatePreview) }
-        function onSortApplied() { Qt.callLater(columns.invalidatePreview) }
+        function onDataChanged() { previewInvalidation.restart() }
+        function onRefreshApplied() { previewInvalidation.restart() }
+        function onSortApplied() { previewInvalidation.restart() }
     }
     onCurrentIndexChanged: {
         const card = viewport.itemAtIndex(activeColumn)
@@ -439,6 +474,11 @@ FocusScope {
     }
     Component.onCompleted: if (initialLocation.length) navigate(initialLocation, true)
     Component.onDestruction: {
+        previewLayout.stop()
+        previewInvalidation.stop()
+        activeReveal.stop()
+        deferredNavigation.stop()
+        deferredNavigation.requests = []
         filePreview.cancel()
         for (const entry of cache) entry.folderModel.stopWatching()
     }
@@ -620,8 +660,9 @@ FocusScope {
                 property var positionedModel: null
                 property string positionedUri: ""
                 property bool restoringPosition: false
-                onFolderModelChanged: { positionedModel = null; Qt.callLater(restorePosition) }
-                onUriChanged: { positionedModel = null; Qt.callLater(restorePosition) }
+                property bool restoreReady: false
+                onFolderModelChanged: { positionedModel = null; scheduleRestore() }
+                onUriChanged: { positionedModel = null; scheduleRestore() }
                 property real revealOffset: 0
                 transform: Translate { x: card.revealOffset }
                 readonly property int cursorIndex: files.currentIndex
@@ -632,6 +673,17 @@ FocusScope {
                 border.width: active ? 2 : 1
                 border.color: active ? Theme.primary : Theme.outlineVariant
                 objectName: "columnsCard-" + index
+                Timer {
+                    id: positionRestore
+                    interval: 0
+                    onTriggered: card.restorePosition()
+                }
+                function scheduleRestore() {
+                    // Required roles can change before the child timer is constructed.
+                    if (!restoreReady) return
+                    positionRestore.stop()
+                    if (!inPool) positionRestore.start()
+                }
                 function ownsSlot() {
                     return !inPool && index >= 0 && index < chain.count && chain.get(index).uri === uri
                         && chain.get(index).folderModel === folderModel
@@ -693,8 +745,9 @@ FocusScope {
                 }
                 function positionViewAtIndex(row, mode) { files.positionViewAtIndex(row, mode) }
                 Component.onCompleted: {
+                    restoreReady = true
                     columns.ensureColumn(index)
-                    Qt.callLater(restorePosition)
+                    scheduleRestore()
                 }
                 ListView.onReused: {
                     card.inPool = false
@@ -702,26 +755,31 @@ FocusScope {
                     card.opacity = 1
                     card.revealOffset = 0
                     columns.ensureColumn(index)
-                    Qt.callLater(restorePosition)
+                    scheduleRestore()
                 }
                 // Position is committed on user movement/deactivation. By pooled(),
                 // Qt may have reset the nested view already; do not sample it here.
-                ListView.onPooled: { card.inPool = true; card.positionedModel = null }
+                ListView.onPooled: {
+                    positionRestore.stop()
+                    card.inPool = true
+                    card.positionedModel = null
+                }
+                Component.onDestruction: { restoreReady = false; positionRestore.stop() }
                 Connections {
                     target: card.folderModel
                     enabled: !card.inPool
                     function onBusyChanged() {
                         if (card.folderModel && !card.folderModel.busy)
-                            Qt.callLater(card.restorePosition)
+                            card.scheduleRestore()
                     }
-                    function onCountChanged() { if (card.folderModel && !card.folderModel.busy) Qt.callLater(card.restorePosition) }
+                    function onCountChanged() { if (card.folderModel && !card.folderModel.busy) card.scheduleRestore() }
                     function onRefreshingChanged() {
                         if (card.folderModel && !card.folderModel.refreshing)
-                            Qt.callLater(card.restorePosition)
+                            card.scheduleRestore()
                     }
-                    function onSortApplied() { Qt.callLater(card.restorePosition) }
+                    function onSortApplied() { card.scheduleRestore() }
                     function onRefreshAboutToApply() { card.savePosition(true) }
-                    function onRefreshApplied() { Qt.callLater(card.restorePosition) }
+                    function onRefreshApplied() { card.scheduleRestore() }
                 }
                 ColumnLayout {
                     anchors.fill: parent
