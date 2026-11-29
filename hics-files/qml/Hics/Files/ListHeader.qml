@@ -41,112 +41,141 @@ Item {
         anchors.fill: parent
         color: Theme.surfaceContainer
     }
-    RowLayout {
+    // The column cells live in their own layout item, and the resize handle is a sibling of
+    // that item rather than a child of it. Neither placement may be undone:
+    //
+    // - A child of the layout may not set anchors at all. Qt reports "Detected anchors on an
+    //   item that is managed by a layout" for any anchored layout child — whatever it anchors
+    //   to — and the handle's position is a layout decision it must not make.
+    // - The handle must not take a column slot either: it is placed by its own anchor, so it
+    //   occupies no width in the layout and the cells after Size stay on the geometry the
+    //   rows use (REQ-VIEW-031).
+    //
+    // An earlier revision put the handle inside the Size cell, where its anchor resolved to
+    // neither parent nor sibling ("Cannot anchor to an item that isn't a parent or sibling"),
+    // leaving a zero-sized item at the origin and no drag or double-click auto-fit.
+    Item {
+        id: headerColumnRow
+        objectName: "headerColumnRow"
         anchors.fill: parent
-        anchors.leftMargin: Theme.medium
-        anchors.rightMargin: Theme.medium
-        spacing: header.columnGap
-        // Same mirroring rule as the rows: the header never flips.
-        LayoutMirroring.enabled: false
-        LayoutMirroring.childrenInherit: false
-        // Name is the flexible column. Its width is the view's `nameColumnWidth`, but it
-        // also accepts the space left over, so the header and the rows both end up with the
-        // same fractional width instead of drifting apart by padding differences
-        // (REQ-VIEW-031). Both layouts drop the same sub-pixel remainder at the same place,
-        // so no pixel has to be moved by hand.
-        Item {
-            id: nameSlot
-            objectName: "headerNameSlot"
-            Layout.fillWidth: true
-            Layout.preferredWidth: header.nameWidth
-            Layout.minimumWidth: 0
-            implicitHeight: header.implicitHeight
-            // The rows put the icon inside their Name slot, before the name; the header
-            // leaves that same space empty, so a name starts at the same x in both. The
-            // view measures the icon, so the two cannot drift when the row height or the
-            // font changes (REQ-VIEW-031).
-            RowLayout {
-                anchors.fill: parent
-                spacing: Theme.small
-                // Same offsets the row's Name slot uses: the icon's advance, then the same
-                // gap before the name, so "Name" starts where names start (REQ-VIEW-031).
-                // These two paddings are one pixel plus the width justify drops in this
-                // fractional layout, counted in the same way for every cell below, so the
-                // Name→Size gap and the row's agree and every column starts on the same x.
-                // The row's Name slot is 24 px wider than the name it shows, because the
-                // view's Name width covers the icon; the icon spacer contains that.
-                // REQ-VIEW-031: the row draws its icon *before* its Name slot, so the
-                // header's Name column starts at the same x without any spacer here. The
-                // spacer that used to sit inside the slot made the header's Name 36 px wider
-                // than the row's; the columns after it then drifted by that amount.
-                Item {
-                    Layout.preferredWidth: 0
-                    Layout.fillHeight: true
+        RowLayout {
+            id: row
+            anchors.fill: parent
+            anchors.leftMargin: Theme.medium
+            anchors.rightMargin: Theme.medium
+            spacing: header.columnGap
+            // Same mirroring rule as the rows: the header never flips.
+            LayoutMirroring.enabled: false
+            LayoutMirroring.childrenInherit: false
+            // Name is the flexible column. Its width is the view's `nameColumnWidth`, but it
+            // also accepts the space left over, so the header and the rows both end up with the
+            // same fractional width instead of drifting apart by padding differences
+            // (REQ-VIEW-031). Both layouts drop the same sub-pixel remainder at the same place,
+            // so no pixel has to be moved by hand.
+            Item {
+                id: nameSlot
+                objectName: "headerNameSlot"
+                Layout.fillWidth: true
+                Layout.preferredWidth: header.nameWidth
+                Layout.minimumWidth: 0
+                implicitHeight: header.implicitHeight
+                // The rows put the icon inside their Name slot, before the name; the header
+                // leaves that same space empty, so a name starts at the same x in both. The
+                // view measures the icon, so the two cannot drift when the row height or the
+                // font changes (REQ-VIEW-031).
+                RowLayout {
+                    anchors.fill: parent
+                    spacing: Theme.small
+                    // Same offsets the row's Name slot uses: the icon's advance, then the same
+                    // gap before the name, so "Name" starts where names start (REQ-VIEW-031).
+                    // The row draws its icon *before* its Name slot, so the header's Name
+                    // column starts at the same x without a spacer here.
+                    Item {
+                        Layout.preferredWidth: 0
+                        Layout.fillHeight: true
+                    }
+                    HeaderCell {
+                        // The cell fills whatever the spacer left, exactly as the row's name
+                        // label fills what its icon left.
+                        Layout.minimumWidth: 0
+                        objectName: "headerName"
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        text: qsTr("Name")
+                        field: 0
+                        active: header.directoryModel.sortField === 0
+                        descending: header.directoryModel.sortDescending
+                        onActivated: header.directoryModel.sortBy(0, header.nextDirection(0))
+                    }
                 }
+            }
+            Item {
+                objectName: "headerSizeSlot"
+                Layout.fillWidth: false
+                Layout.preferredWidth: header.sizeWidth
+                implicitHeight: header.implicitHeight
                 HeaderCell {
-                    // The cell fills whatever the spacer left, exactly as the row's name
-                    // label fills what its icon left. A hand-computed maximum (the previous
-                    // `- iconWidth - small - 1`) made the slot 14 px wider than the row's
-                    // and every column after Name started 22 px to the left.
-                    Layout.minimumWidth: 0
-                    objectName: "headerName"
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    text: qsTr("Name")
-                    field: 0
-                    active: header.directoryModel.sortField === 0
+                    anchors.fill: parent
+                    objectName: "headerSize"
+                    text: qsTr("Size")
+                    field: 1
+                    active: header.directoryModel.sortField === 1
                     descending: header.directoryModel.sortDescending
-                    onActivated: header.directoryModel.sortBy(0, header.nextDirection(0))
+                    onActivated: header.directoryModel.sortBy(1, header.nextDirection(1))
                 }
             }
-        }
-        Item {
-            objectName: "headerSizeSlot"
-            Layout.fillWidth: false
-            Layout.preferredWidth: header.sizeWidth
-            implicitHeight: header.implicitHeight
-            HeaderCell {
-                anchors.fill: parent
-                objectName: "headerSize"
-                text: qsTr("Size")
-                field: 1
-                active: header.directoryModel.sortField === 1
-                descending: header.directoryModel.sortDescending
-                onActivated: header.directoryModel.sortBy(1, header.nextDirection(1))
+            Item {
+                id: modifiedSlot
+                objectName: "headerModifiedSlot"
+                Layout.fillWidth: false
+                Layout.preferredWidth: header.modifiedWidth
+                implicitHeight: header.implicitHeight
+                HeaderCell {
+                    anchors.fill: parent
+                    objectName: "headerModified"
+                    text: qsTr("Modified")
+                    field: 2
+                    active: header.directoryModel.sortField === 2
+                    descending: header.directoryModel.sortDescending
+                    onActivated: header.directoryModel.sortBy(2, header.nextDirection(2))
+                }
             }
-        }
-        Item {
-            id: modifiedSlot
-            objectName: "headerModifiedSlot"
-            Layout.fillWidth: false
-            Layout.preferredWidth: header.modifiedWidth
-            implicitHeight: header.implicitHeight
-            HeaderCell {
-                anchors.fill: parent
-                objectName: "headerModified"
-                text: qsTr("Modified")
-                field: 2
-                active: header.directoryModel.sortField === 2
-                descending: header.directoryModel.sortDescending
-                onActivated: header.directoryModel.sortBy(2, header.nextDirection(2))
+            Item {
+                objectName: "headerTypeSlot"
+                Layout.fillWidth: false
+                Layout.preferredWidth: header.typeWidth
+                implicitHeight: header.implicitHeight
+                Label {
+                    // The invisible half of the header's slack (see `headerNameSlot`): it keeps
+                    // the Type label where the rows put their text.
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.rightMargin: 1
+                    anchors.top: parent.top
+                    anchors.bottom: parent.bottom
+                    verticalAlignment: Text.AlignVCenter
+                    horizontalAlignment: Text.AlignRight
+                    text: qsTr("Type")
+                    color: Theme.mOnSurfaceVariant
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSmall
+                }
             }
         }
         // Drag handle between Size and Modified: drag resizes, double click auto-fits
         // (REQ-VIEW-031). It is 8 px wide in the column gap, so it overlaps neither cell's
-        // label and is easy to grab.
-        //
-        // REQ-VIEW-031: it is absolutely placed, so it takes no room in either layout and
-        // the columns stay on the geometry the rows use. REQ-VIEW-032/033: it must stay a
-        // sibling of the cells it anchors to — inside the header's header cell the anchor
-        // is neither parent nor sibling, which made the handle a zero-sized item at the
-        // origin and silently removed drag and double-click auto-fit from the header.
+        // label and is easy to grab. It is a sibling of the layout (not a layout child): its
+        // anchor is resolved against the Size and Modified cells inside that layout, which
+        // are neither its parent nor its siblings, so it anchors to one of them directly.
         Item {
             objectName: "sizeResizeHandle"
-            anchors.left: modifiedSlot.left
-            anchors.leftMargin: -header.columnGap / 2 - header.handleWidth / 2
+            // The Modified cell mapped into this item is where it really is, however the
+            // layout distributed the fractional remainder; half the gap to the left of it is
+            // the centre of the Size/Modified gap, and the handle is centred on that.
+            x: modifiedSlot.mapToItem(headerColumnRow, 0, 0).x - header.columnGap / 2 - header.handleWidth / 2
             width: header.handleWidth
+            height: header.implicitHeight
             z: 1
-            implicitHeight: header.implicitHeight
             Rectangle {
                 anchors.centerIn: parent
                 width: 1
@@ -167,27 +196,6 @@ Item {
                 }
                 onDoubleClicked: header.autoFit(1)
             }
-        }
-    }
-    Item {
-        objectName: "headerTypeSlot"
-        Layout.fillWidth: false
-        Layout.preferredWidth: header.typeWidth
-        implicitHeight: header.implicitHeight
-        Label {
-            // The invisible half of the header's slack (see `headerNameSlot`): it keeps
-            // the Type label where the rows put their text.
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.rightMargin: 1
-            anchors.top: parent.top
-            anchors.bottom: parent.bottom
-            verticalAlignment: Text.AlignVCenter
-            horizontalAlignment: Text.AlignRight
-            text: qsTr("Type")
-            color: Theme.mOnSurfaceVariant
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSmall
         }
     }
     /// The direction a click on `field` should produce: flip the current one, or start

@@ -38,6 +38,64 @@ Menu {
     // Popup chrome: the plate grows from the pointer/target corner.
     transformOrigin: Item.TopLeft
 
+    /// Import the metadata every menu delegate actually exposes.
+    ///
+    /// A probe outside the QML engine holds this menu as a plain QObject; it cannot reach
+    /// the delegates' private types (a Qt Quick Controls `MenuItem` is not a `QAction`).
+    /// `menuEntries` is therefore the one place that names them, and `pick` acts on the
+    /// same list, so what a probe reads is exactly what a click reaches (REQ-VIEW-050).
+    readonly property var menuEntries: {
+        const entries = []
+        for (let index = 0; index < count; ++index) {
+            const item = itemAt(index)
+            if (!item) continue
+            // A separator has no text and no action of its own; it is not an entry a user
+            // can pick, and the templates expose no `isSeparator` on the delegate.
+            if (!String(item.text || "").length) continue
+            // The mode entries of the View switcher carry a `viewMode-<id>` objectName. It
+            // is a stable identity, so a probe names a mode rather than a translated
+            // label; `MenuItem` has no spare property to hold one (REQ-I18N).
+            const name = String(item.objectName || "")
+            entries.push({ text: String(item.text), enabled: !!item.enabled,
+                mode: name.indexOf("viewMode-") === 0 ? name.slice("viewMode-".length) : "" })
+        }
+        return entries
+    }
+    /// Whether an enabled entry carries the mode `wanted`.
+    function hasMode(wanted) {
+        const id = wanted === undefined || wanted === null ? "" : String(wanted)
+        if (!id.length) return false
+        const entries = menuEntries
+        for (let index = 0; index < entries.length; ++index)
+            if (entries[index].enabled && entries[index].mode === id) return true
+        return false
+    }
+    /// Press the first enabled entry whose mode is `wanted` (or, failing that, whose text
+    /// is exactly `wanted`), exactly as a click does.
+    ///
+    /// `accessiblePressAction()` is the button's own accessible press: it emits
+    /// `clicked`, and `MenuItem` forwards that to its `onTriggered` handler, so the entry
+    /// runs the same product code a pointer press runs.
+    function pick(wanted) {
+        // A C++ caller reaches this through the meta-object, where the argument arrives as
+        // a QVariant; normalise it instead of comparing a variant to a string.
+        const wantedText = wanted === undefined || wanted === null ? "" : String(wanted)
+        if (!wantedText.length) return false
+        for (let pass = 0; pass < 2; ++pass) {
+            for (let index = 0; index < count; ++index) {
+                const item = itemAt(index)
+                if (!item || !item.enabled || !String(item.text || "").length) continue
+                const name = String(item.objectName || "")
+                const itemMode = name.indexOf("viewMode-") === 0 ? name.slice("viewMode-".length) : ""
+                const matches = pass === 0 ? itemMode === wantedText : String(item.text) === wantedText
+                if (!matches) continue
+                item.accessiblePressAction()
+                return true
+            }
+        }
+        return false
+    }
+
     enter: Transition {
         ParallelAnimation {
             NumberAnimation {

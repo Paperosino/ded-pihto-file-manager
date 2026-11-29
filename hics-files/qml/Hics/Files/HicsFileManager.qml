@@ -440,11 +440,11 @@ ApplicationWindow {
                         palette.highlightedText: Theme.mOnSurface
                         font.family: Theme.fontFamily
                         // Chrome and M03 transitions come from HicsMenu (blob membrane).
-                        MenuItem { text: qsTr("Icons"); checkable: true; checked: view.iconsActive; onTriggered: view.setMode("icons") }
-                        MenuItem { text: qsTr("List"); checkable: true; checked: view.mode === "list"; onTriggered: view.setMode("list") }
-                        MenuItem { text: qsTr("Columns"); checkable: true; checked: view.columnsActive; onTriggered: view.setMode("columns") }
-                        MenuItem { text: qsTr("Gallery"); checkable: true; checked: view.galleryActive; onTriggered: view.setMode("gallery") }
-                        MenuItem { text: qsTr("Tree"); checkable: true; checked: view.treeActive; onTriggered: view.setMode("tree") }
+                        MenuItem { text: qsTr("Icons"); objectName: "viewMode-icons"; checkable: true; checked: view.iconsActive; onTriggered: view.setMode("icons") }
+                        MenuItem { text: qsTr("List"); objectName: "viewMode-list"; checkable: true; checked: view.mode === "list"; onTriggered: view.setMode("list") }
+                        MenuItem { text: qsTr("Columns"); objectName: "viewMode-columns"; checkable: true; checked: view.columnsActive; onTriggered: view.setMode("columns") }
+                        MenuItem { text: qsTr("Gallery"); objectName: "viewMode-gallery"; checkable: true; checked: view.galleryActive; onTriggered: view.setMode("gallery") }
+                        MenuItem { text: qsTr("Tree"); objectName: "viewMode-tree"; checkable: true; checked: view.treeActive; onTriggered: view.setMode("tree") }
                         MenuSeparator {}
                         MenuItem { objectName: "zoomInAction"; text: qsTr("Increase icon size"); enabled: view.zoomLevel < Theme.iconSizes.length - 1; onTriggered: view.changeZoom(1) }
                         MenuItem { text: qsTr("Decrease icon size"); enabled: view.zoomLevel > 0; onTriggered: view.changeZoom(-1) }
