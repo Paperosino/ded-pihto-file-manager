@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import stat
 import subprocess
@@ -128,7 +129,7 @@ try:
             added = set(after) - set(trash_before)
             info_paths = {path for path in added if path.startswith(b'info/')}
             assert len(info_paths) == len(sources), (name, added)
-            observed, expected_added = set(), set()
+            observed, expected_added, expected_cache = set(), set(), {}
             for info in info_paths:
                 assert stat.S_ISREG(after[info][0]), after[info]
                 lines = after[info][-1].splitlines()
@@ -141,11 +142,40 @@ try:
                 observed.add(source)
                 target = b'files/' + info[len(b'info/'):-len(b'.trashinfo')]
                 expected_added.add(info)
+                if stat.S_ISDIR(before[source][0]):
+                    # Independently walk actual objects with lstat; links contribute
+                    # their own allocated blocks and never their referent's data.
+                    def allocated_bytes(path):
+                        metadata = os.lstat(path)
+                        total = metadata.st_blocks * 512
+                        if stat.S_ISDIR(metadata.st_mode):
+                            with os.scandir(path) as children:
+                                total += sum(allocated_bytes(child.path) for child in children)
+                        return total
+
+                    target_path = os.fsencode(trash) + b'/' + target
+                    info_path = os.fsencode(trash) + b'/' + info
+                    expected_cache[target[len(b'files/'):]] = (
+                        allocated_bytes(target_path), os.lstat(info_path).st_mtime_ns // 1_000_000_000)
                 for path, entry in before.items():
                     if path == source or path.startswith(source + b'/'):
                         relocated = target + path[len(source):]
                         assert after.get(relocated) == entry, (name, source, relocated, entry, after.get(relocated))
                         expected_added.add(relocated)
+            cache = after.get(b'directorysizes')
+            assert cache is not None and stat.S_ISREG(cache[0]), (name, 'missing/nonregular directorysizes', cache)
+            observed_cache = {}
+            for line in cache[-1].splitlines():
+                fields = line.split(b' ', 2)
+                assert len(fields) == 3 and fields[0].isdigit() and fields[1].isdigit(), (name, line)
+                encoded = fields[2]
+                assert encoded and not re.search(br'%(?![0-9A-Fa-f]{2})', encoded), (name, line)
+                decoded = unquote_to_bytes(encoded)
+                assert decoded not in (b'', b'.', b'..') and b'/' not in decoded and b'\0' not in decoded, (name, line)
+                assert decoded not in observed_cache, (name, 'duplicate directorysizes entry', decoded)
+                observed_cache[decoded] = (int(fields[0]), int(fields[1]))
+            assert observed_cache == expected_cache, (name, 'directorysizes mismatch', observed_cache, expected_cache)
+            expected_added.add(b'directorysizes')
             assert observed == set(sources) and added == expected_added, (name, added, expected_added)
             assert (journal.read_bytes() if journal.exists() else None) == journal_before, 'Trash wrote undo journal'
             result['cases'].append(dict(name=name, passed=True))
