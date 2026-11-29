@@ -166,10 +166,15 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
             const auto ribbon = viewport->mapRectToScene(QRectF(0,0,viewport->width(),viewport->height()));
             if (!available.adjusted(-1,-1,1,1).contains(ribbon)) {
                 if (++revealWheels > 8) { fail("real outer wheel did not reveal Gallery ribbon"); return; }
-                // Hit the outer vertical scrollbar edge, never the nested read-only
-                // text preview. This is ordinary pointer/wheel delivery, not a
-                // direct contentY write or ensureItemVisible instrumentation.
-                const auto point = QPointF(available.right()-2, available.center().y());
+                // The outer toolbar contains no nested Flickable. The preview
+                // body does, including at its right edge, so enter above it.
+                // A large ordinary wheel gesture should reveal the whole ribbon.
+                const auto point = QPointF(available.center().x(), available.top()+16);
+                auto* hit = window->contentItem();
+                while (auto* child = hit->childAt(hit->mapFromScene(point).x(),hit->mapFromScene(point).y())) hit = child;
+                QString hitChain;
+                for (auto* item = hit; item; item = item->parentItem())
+                    hitChain += QStringLiteral("%1(%2) <- ").arg(item->objectName(),QString::fromLatin1(item->metaObject()->className()));
                 const auto global = window->mapToGlobal(point);
                 static ulong revealTimestamp = 1700000;
                 revealTimestamp += 100;
@@ -181,7 +186,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
                 qWarning() << "rename-projections Gallery outer reveal wheel" << revealWheels
                     << "point" << point << "available" << available << "ribbon" << ribbon
                     << "contentY" << flick->property("contentY") << "contentHeight" << flick->property("contentHeight")
-                    << "accepted" << event.isAccepted();
+                    << "accepted" << event.isAccepted() << "deepestHit" << hit->objectName()
+                    << hit->metaObject()->className() << "hitChain" << hitChain;
                 barrierStage = -1; return;
             }
         }
