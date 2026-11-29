@@ -1,0 +1,195 @@
+// Actual Tree input: plain Delete or a physical context-menu click. The driver owns the independent
+// namespace/bytes/inode/journal oracle; no action is invoked directly here.
+if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_RENAME") == 1) {
+    static int stage = 0, barrierStage = -1;
+    static bool dispatching = false, connected = false;
+    static quint64 frame = 0, barrier = 0;
+    static QElapsedTimer deadline;
+    static QString captured;
+    if (!deadline.isValid()) deadline.start();
+    if (!connected) {
+        connected = true;
+        connect(window, &QQuickWindow::frameSwapped, this, [] { ++frame; }, Qt::QueuedConnection);
+    }
+    if (dispatching) return;
+    QScopedValueRollback<bool> guard(dispatching, true);
+    QTimer::singleShot(24, this, &SmokeProbe::check);
+    auto fail = [&](const char* why) {
+        std::fprintf(stderr, "tree-rename stage=%d: %s; error=%s\n", stage, why,
+            qPrintable(model->property("creationError").toString()));
+        stage = -1; QCoreApplication::exit(903);
+    };
+    if (stage == -1) return;
+    if (deadline.elapsed() > 35000) { fail("own deadline"); return; }
+    const bool mouseRename = qEnvironmentVariableIntValue("HICS_FM_TEST_TREE_RENAME_MOUSE") == 1;
+    const QString home = QDir::homePath();
+    const QString mode = qEnvironmentVariable("HICS_FM_TEST_TREE_RENAME_CASE");
+    const QString firstUri = qEnvironmentVariable("HICS_FM_TEST_TREE_RENAME_SOURCE");
+    const QString targetUri = qEnvironmentVariable("HICS_FM_TEST_TREE_RENAME_TARGET");
+    const QString typed = qEnvironmentVariable("HICS_FM_TEST_TREE_RENAME_TYPED");
+    const auto uri = [&](const QString& path) { return QUrl::fromLocalFile(home + path).toString(QUrl::FullyEncoded); };
+    auto object = [](QVariant value) -> QObject* {
+        if (auto* result = value.value<QObject*>()) return result;
+        return value.canConvert<QJSValue>() ? value.value<QJSValue>().toQObject() : nullptr;
+    };
+    auto* view = root->findChild<QQuickItem*>("folderView");
+    auto* loader = view ? view->findChild<QObject*>("activeViewLoader") : nullptr;
+    auto* projection = loader ? object(loader->property("item")) : nullptr;
+    auto* tree = projection && projection->objectName() == "treeViewport" ? projection : nullptr;
+    auto* menu = root->findChild<QObject*>("treeContextMenu");
+    if (!view || !menu) { fail("missing real controls"); return; }
+    if (!root->property("fontsReady").toBool() || model->property("busy").toBool()
+        || model->property("refreshing").toBool() || model->property("sorting").toBool()
+        || view->property("switching").toBool()) return;
+    auto readyFrame = [&] {
+        if (barrierStage != stage) { barrierStage = stage; barrier = frame; window->update(); return false; }
+        if (frame <= barrier) { window->update(); return false; }
+        return true;
+    };
+    auto click = [&](QQuickItem* item, Qt::KeyboardModifiers modifiers = Qt::NoModifier,
+                     Qt::MouseButton button = Qt::LeftButton) {
+        if (!item || !item->isVisible() || !item->isEnabled()) return false;
+        auto visible = item->mapRectToScene(item->boundingRect())
+            .intersected(QRectF(0, 0, window->width(), window->height()));
+        for (auto* parent = item->parentItem(); parent; parent = parent->parentItem())
+            if (parent->clip()) visible = visible.intersected(parent->mapRectToScene(parent->boundingRect()));
+        if (visible.isEmpty()) return false;
+        const auto point = visible.center();
+        static ulong timestamp = 1800000; timestamp += 1000;
+        for (auto type : {QEvent::MouseMove, QEvent::MouseButtonPress, QEvent::MouseButtonRelease}) {
+            QMouseEvent event(type, point, point, type == QEvent::MouseMove ? Qt::NoButton : button,
+                type == QEvent::MouseButtonPress ? button : Qt::NoButton, modifiers);
+            event.setTimestamp(timestamp++); QCoreApplication::sendEvent(window, &event);
+        }
+        return true;
+    };
+    auto key = [&](int code, Qt::KeyboardModifiers modifiers = Qt::NoModifier, const QString& text = {}) {
+        QKeyEvent press(QEvent::KeyPress, code, modifiers, text), release(QEvent::KeyRelease, code, modifiers, text);
+        QCoreApplication::sendEvent(window, &press); QCoreApplication::sendEvent(window, &release);
+    };
+    auto metadata = [](QQuickItem* row) {
+        const auto value = row ? row->property("modelData") : QVariant();
+        return value.canConvert<QJSValue>() ? value.value<QJSValue>().toVariant().toMap() : value.toMap();
+    };
+    auto rowFor = [&](const QString& wanted) -> QQuickItem* {
+        if (!tree) return nullptr;
+        for (int index = 0; index < tree->property("count").toInt(); ++index) {
+            QQuickItem* row = nullptr;
+            if (!QMetaObject::invokeMethod(tree, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, row), Q_ARG(int, index))) return nullptr;
+            if (row && row->property("index").toInt() == index && metadata(row).value("uri").toString() == wanted) return row;
+        }
+        return nullptr;
+    };
+    auto sources = [&] {
+        QVariant value;
+        if (!QMetaObject::invokeMethod(view, "selectionSourcesJson", Q_RETURN_ARG(QVariant, value))) return QString();
+        return value.toString();
+    };
+    auto capture = [&](const QString& suffix, int nextStage) {
+        stage = 90; // No further input until this actual frame has been saved.
+        m_copyJobGrab = window->contentItem()->grabToImage();
+        if (!m_copyJobGrab) { fail("intermediate capture unavailable"); return; }
+        const auto path = qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT") + suffix;
+        connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this, path, nextStage] {
+            const bool saved = m_copyJobGrab->saveToFile(path);
+            m_copyJobGrab.clear();
+            if (!saved) { stage = -1; QCoreApplication::exit(904); return; }
+            stage = nextStage;
+        });
+    };
+    if (stage == 0) {
+        if (!home.startsWith("/var/tmp/dpfm/") || !QFile::exists(home + "/../tree-rename-fixture")) { fail("not owned fixture"); return; }
+        auto* viewport = view->findChild<QObject*>("listViewport");
+        QQuickItem* row = nullptr;
+        if (!viewport || !QMetaObject::invokeMethod(viewport, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, row), Q_ARG(int, 0)) || !row || !readyFrame()) return;
+        stage = 1; if (!click(row)) { fail("initial row unavailable"); return; }
+        key(Qt::Key_4, Qt::ControlModifier); return;
+    }
+    if (stage == 1) {
+        if (!tree || !readyFrame()) return;
+        auto* row = rowFor(uri("/one"));
+        if (!row || metadata(row).value("loading").toBool()) return;
+        stage = 2;
+        if (!metadata(row).value("expanded").toBool() && !click(row->findChild<QQuickItem*>(qPrintable(QStringLiteral("treeTwisty-%1").arg(row->property("index").toInt()))))) fail("physical twisty unavailable");
+        return;
+    }
+    if (stage == 2) {
+        auto* row = rowFor(firstUri);
+        if (!row || !readyFrame()) return;
+        stage = 3; if (!click(row)) fail("nested row unavailable"); return;
+    }
+    if (stage == 3) {
+        auto* row = rowFor(firstUri);
+        if (!row || !readyFrame()) return;
+        if (!row->property("selected").toBool() || view->property("selectionCount").toInt() != 1) { fail("single nested selection missing"); return; }
+        captured = sources(); stage = mouseRename ? 4 : 6;
+        if (mouseRename) { if (!click(row, Qt::NoModifier, Qt::RightButton)) fail("context unavailable"); }
+        else key(Qt::Key_F2);
+        return;
+    }
+    if (stage == 4) {
+        if (!menu->property("opened").toBool() || !readyFrame()) return;
+        if (sources() != captured) { fail("context changed nested selection"); return; }
+        capture(".context.png", 5); return;
+    }
+    if (stage == 5) {
+        if (!readyFrame()) return;
+        stage = 6; if (!click(root->findChild<QQuickItem*>("treeRenameAction"))) fail("rename menu action unavailable"); return;
+    }
+    auto* field = root->findChild<QQuickItem*>("newFolderName");
+    if (stage == 6) {
+        if (!field || !field->hasActiveFocus() || !view->property("newFolderEditing").toBool() || !readyFrame()) return;
+        if (!view->property("renamingEntry").toBool()) { fail("editor is not rename editor"); return; }
+        if (mode == "bytes" && !model->property("renameEscaped").toBool()) { fail("byte-name editor missing"); return; }
+        capture(".editor.png", 7); return;
+    }
+    if (stage == 7) {
+        if (!field || !field->hasActiveFocus() || !readyFrame()) return;
+        key(Qt::Key_A, Qt::ControlModifier);
+        for (const auto ch : typed) key(0, Qt::NoModifier, QString(ch));
+        stage = 8; return;
+    }
+    if (stage == 8) {
+        if (!readyFrame()) return;
+        if (!field || field->property("text").toString() != typed) { fail("physical typing mismatch"); return; }
+        if (mode == "swap") {
+            // Deliberate controlled substitution after editor snapshot, not a naturally reproduced race.
+            const auto source = QUrl(firstUri).toLocalFile();
+            if (!QFile::rename(source, home + "/one/original.saved")) { fail("controlled swap could not save source"); return; }
+            QFile replacement(source);
+            if (!replacement.open(QIODevice::WriteOnly | QIODevice::NewOnly) || replacement.write("replacement") != 11) { fail("controlled swap could not create replacement"); return; }
+            replacement.close();
+        }
+        stage = mode == "escape" ? 11 : 9;
+        key(mode == "escape" ? Qt::Key_Escape : Qt::Key_Return); return;
+    }
+    if (stage == 9) {
+        if (model->property("creatingDirectory").toBool() || !readyFrame()) return;
+        if (mode == "conflict" || mode == "swap") {
+            if (model->property("creationError").toString().isEmpty()) return;
+            if (!view->property("newFolderEditing").toBool() || !field || field->property("text").toString() != typed) { fail("failed rename discarded input"); return; }
+            capture(".error.png", 10); return;
+        }
+        if (view->property("newFolderEditing").toBool()) return;
+        QString rows;
+        if (!QMetaObject::invokeMethod(model, "treeRowsJson", Q_RETURN_ARG(QString, rows))) { fail("no Tree projection"); return; }
+        for (const auto entry : QJsonDocument::fromJson(rows.toUtf8()).array()) if (entry.toObject().value("loading").toBool()) return;
+        auto* row = rowFor(targetUri);
+        if (!row) return;
+        QString lead;
+        if (!QMetaObject::invokeMethod(model, "treeSelectionLeadUri", Q_RETURN_ARG(QString, lead)) || lead != targetUri) { fail("rename lost Tree selection lead"); return;
+        if (!row->property("selected").toBool() || view->property("selectionCount").toInt() != 1 || view->property("retainedSelectionCount").toInt() != 1 || tree->property("currentUri").toString() != targetUri) { fail("rename lost selection or lead cursor"); return; }
+        capture(".result.png", 12); return;
+    }
+    if (stage == 10) { stage = 11; key(Qt::Key_Escape); return; }
+    if (stage == 11) {
+        if (view->property("newFolderEditing").toBool() || !readyFrame()) return;
+        capture(".result.png", 12); return;
+    }
+    if (stage == 12) {
+        stage = -1;
+        std::fprintf(stderr, "PASS: Tree rename real input case=%s route=%s; top-form editor, settled selection/cursor checked for success\n", qPrintable(mode), mouseRename ? "menu" : "F2");
+        QCoreApplication::exit(0); return;
+    }
+    return;
+}
