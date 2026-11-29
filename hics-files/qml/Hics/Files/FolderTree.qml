@@ -126,6 +126,7 @@ ListView {
         selectedUris = []
         anchorUri = ""
         directoryModel.clearSelection()
+        interacted()
     }
     function choose(index, modifiers, keyboard) {
         const row = rows[index]
@@ -383,17 +384,30 @@ ListView {
         }
         HoverHandler { id: rowHover }
     }
+    // Import only an identity-validated snapshot from the owning FileView. Keep the
+    // captured identities; URI-only reconstruction could admit a replaced file.
+    function restoreSelectionSources(snapshot) {
+        let captured = []
+        try { captured = JSON.parse(snapshot) } catch (error) {}
+        const identities = ({})
+        const uris = []
+        for (const source of captured) {
+            if (!source.identity || indexOfUri(source.uri) < 0) continue
+            identities[source.uri] = source.identity
+            uris.push(source.uri)
+        }
+        sourceIdentities = identities
+        selectedUris = uris
+        currentUri = uris.length ? uris[0] : rows.length ? rows[0].uri : ""
+        anchorUri = uris.length ? uris[0] : ""
+        currentIndex = indexOfUri(currentUri)
+        if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
+    }
     Component.onCompleted: {
-        try {
-            const captured = JSON.parse(directoryModel.selectedSourcesJson())
-            const identities = ({})
-            for (const source of captured) identities[source.uri] = source.identity
-            sourceIdentities = identities
-            selectedUris = captured.map(source => source.uri)
-            if (selectedUris.length) currentUri = selectedUris[0]
-        } catch (error) { selectedUris = [] }
-        directoryModel.clearSelection()
+        const captured = directoryModel.busy ? "[]" : directoryModel.selectedSourcesJson()
         directoryModel.treeReset()
         refresh()
+        restoreSelectionSources(captured)
+        directoryModel.clearSelection()
     }
 }
