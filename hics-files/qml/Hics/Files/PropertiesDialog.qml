@@ -247,14 +247,12 @@ Dialog {
 
                                 enabled: !metadata.saving
                             }
+                            // Mouse and touch go through the tap handler; the keyboard
+                            // through space; assistive technology through `onPressAction`.
                             TapHandler {
                                 enabled: !metadata.saving
 
-                                onTapped: {
-                                    console.error("PERMQML tapped", permissionBit.objectName, permissionBit.modelData, metadata.mode);
-                                    metadata.togglePermission(permissionBit.modelData);
-                                    console.error("PERMQML after toggle saving", metadata.saving, metadata.mode);
-                                }
+                                onTapped: metadata.togglePermission(permissionBit.modelData)
                             }
                         }
                     }
@@ -268,6 +266,7 @@ Dialog {
                     wrapMode: Text.Wrap
                 }
                 ToolbarButton {
+                    Layout.fillWidth: true
                     enabled: !metadata.saving
                     objectName: "clearSpecialBitsButton"
                     text: qsTr("Remove special bits")
@@ -309,6 +308,13 @@ Dialog {
                     ToolbarButton {
                         id: applyOctalButton
 
+                        // The field takes the room left after the button, whose width is a
+                        // token multiple rather than "whatever is left": `implicitWidth` read
+                        // zero while the row was being solved. Without a floor the button was
+                        // pushed past the dialog's right edge, where it is visible, enabled and
+                        // unclickable — every action must stay reachable with a mouse.
+                        Layout.minimumWidth: Theme.space3XL * 3
+                        Layout.preferredWidth: Theme.space3XL * 3
                         enabled: !metadata.saving && octalField.text.length > 0
                         objectName: "applyOctalButton"
                         text: qsTr("Apply")

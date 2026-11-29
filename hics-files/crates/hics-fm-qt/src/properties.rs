@@ -358,7 +358,6 @@ impl qobject::PropertiesModel {
     /// `chmod` that silently cleared it would be a second, unrequested change (spec 08
     /// §5.6: a clearing caused by the system must be reported, not done quietly).
     pub fn toggle_permission(mut self: Pin<&mut Self>, shift: i32) {
-        eprintln!("PERMDIAG toggle({shift}) enter");
         let bit = u32::try_from(shift).ok().filter(|bit| GRID_BITS.contains(&(*bit as i32)));
         let Some(bit) = bit else {
             self.as_mut().refuse_change();
@@ -398,14 +397,7 @@ impl qobject::PropertiesModel {
     /// The one place a permission change starts, whichever control asked for it.
     fn apply_mode_internal(mut self: Pin<&mut Self>, requested: u32, intent: Saving) {
         let requested = requested & 0o7777;
-        eprintln!("PERMDIAG internal requested={requested:04o} intent={intent:?}");
         let Some(uri) = self.rust().uri.clone() else { return };
-        eprintln!(
-            "PERMDIAG uri ok busy={} saving={} editable={}",
-            *self.busy(),
-            *self.saving(),
-            *self.mode_editable()
-        );
         if *self.busy() || *self.saving() || !*self.mode_editable() {
             return;
         }
@@ -433,10 +425,8 @@ impl qobject::PropertiesModel {
         self.as_mut().set_mode_error(QString::default());
         self.as_mut().set_saving(true);
         let qt = self.qt_thread();
-        eprintln!("PERMDIAG start requested={requested:04o} keep={keep_special} gen={generation}");
         runtime.spawn(async move {
             let result = LocalBackend.set_mode(&uri, requested, keep_special, context).await;
-            eprintln!("PERMDIAG result={:?}", result);
             let _ = qt.queue(move |mut model| {
                 if cancellation.is_cancelled() || model.rust().generation != generation {
                     return;

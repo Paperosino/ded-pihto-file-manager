@@ -269,6 +269,8 @@ private:
     int m_propertiesStage = 0;
     bool m_propertiesMetaChecked = false;
     bool m_propertiesWheelDone = false;
+    /// REQ-META-005: the permissions editor finished every step; the frame may be captured.
+    bool m_propertiesReady = false;
     bool m_inputReady = false;
     int m_inputContextStage = 0;
     QElapsedTimer m_inputContextDeadline;
