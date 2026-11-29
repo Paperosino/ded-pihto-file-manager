@@ -3085,6 +3085,109 @@ void SmokeProbe::check() {
             if (!m_mkdirGrab) { QCoreApplication::exit(174); return; }
             connect(m_mkdirGrab.data(), &QQuickItemGrabResult::ready, this, &SmokeProbe::check);
         };
+        if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_MKDIR_BACKGROUND") == 1) {
+            static int phase = 0, barrierPhase = -1, cursor = -1, start = -1, end = -1;
+            static quint64 frames = 0, barrier = 0;
+            static bool connected = false, wakePending = false;
+            static QPointer<QQuickItem> persistentField;
+            static QElapsedTimer deadline;
+            const auto draft = QStringLiteral("background-draft");
+            if (!connected) {
+                connected = true; deadline.start();
+                connect(window,&QQuickWindow::frameSwapped,this,[] { ++frames; },Qt::QueuedConnection);
+            }
+            auto fail = [&](const char* why) {
+                qWarning() << "mkdir background phase" << phase << why;
+                QCoreApplication::exit(976);
+            };
+            auto ready = [&] {
+                if (barrierPhase != phase) { barrierPhase = phase; barrier = frames; window->update(); return false; }
+                if (frames <= barrier) { window->update(); return false; }
+                return true;
+            };
+            auto input = [&](int code, Qt::KeyboardModifiers modifiers = Qt::NoModifier, const QString& text = {}) {
+                QKeyEvent press(QEvent::KeyPress,code,modifiers,text),release(QEvent::KeyRelease,code,modifiers,text);
+                QCoreApplication::sendEvent(window,&press); QCoreApplication::sendEvent(window,&release);
+            };
+            auto mouse = [&](const QPointF& point, Qt::MouseButton button) {
+                for (auto type : {QEvent::MouseMove,QEvent::MouseButtonPress,QEvent::MouseButtonRelease}) {
+                    QMouseEvent event(type,point,point,type == QEvent::MouseMove ? Qt::NoButton : button,
+                        type == QEvent::MouseButtonPress ? button : Qt::NoButton,Qt::NoModifier);
+                    QCoreApplication::sendEvent(window,&event);
+                }
+            };
+            auto stable = [&] {
+                return persistentField && persistentField == name && name->hasActiveFocus()
+                    && name->property("text").toString() == draft && name->property("cursorPosition").toInt() == cursor
+                    && name->property("selectionStart").toInt() == start && name->property("selectionEnd").toInt() == end
+                    && view->property("newFolderEditing").toBool() && !model->property("creatingDirectory").toBool();
+            };
+            auto* menu = root->findChild<QObject*>("backgroundContextMenu");
+            if (phase < 6) {
+                if (!wakePending) {
+                    wakePending = true;
+                    QTimer::singleShot(24,this,[this] { wakePending = false; check(); });
+                }
+                if (deadline.elapsed() > 12000) { fail("bounded deadline"); return; }
+                if (!ready()) return;
+                if (phase == 0) {
+                    auto* viewport = view->findChild<QQuickItem*>("listViewport");
+                    if (!viewport || !menu) { fail("actual List viewport/background menu unavailable"); return; }
+                    QPointF point; bool found = false;
+                    for (qreal y = viewport->height()-8; y > 0 && !found; y -= 16) {
+                        const qreal x = viewport->width()/2; int index = -2;
+                        if (!QMetaObject::invokeMethod(viewport,"indexAt",Q_RETURN_ARG(int,index),
+                            Q_ARG(qreal,x+viewport->property("contentX").toReal()),Q_ARG(qreal,y+viewport->property("contentY").toReal()))) {
+                            fail("real indexAt lookup unavailable"); return;
+                        }
+                        if (index < 0) { point = viewport->mapToScene(QPointF(x,y)); found = true; }
+                    }
+                    if (!found || !QRectF(0,0,window->width(),window->height()).contains(point)) { fail("no actual empty background click area"); return; }
+                    phase = 1; mouse(point,Qt::RightButton); return;
+                }
+                if (phase == 1) {
+                    if (!menu || !menu->property("visible").toBool()) return;
+                    QQuickItem* action = nullptr;
+                    if (!QMetaObject::invokeMethod(menu,"itemAt",Q_RETURN_ARG(QQuickItem*,action),Q_ARG(int,1))
+                        || !action || action->property("text").toString() != QCoreApplication::translate("FileView","Create folder")) {
+                        fail("exact native background Create folder item unavailable"); return;
+                    }
+                    auto available = action->mapRectToScene(QRectF(0,0,action->width(),action->height()))
+                        .intersected(QRectF(0,0,window->width(),window->height()));
+                    for (auto* parent = action->parentItem(); parent; parent = parent->parentItem())
+                        if (parent->clip()) available = available.intersected(parent->mapRectToScene(QRectF(0,0,parent->width(),parent->height())));
+                    if (available.isEmpty() || !action->isEnabled()) { fail("background action has no enabled real click area"); return; }
+                    phase = 2; mouse(available.center(),Qt::LeftButton); return;
+                }
+                if (phase == 2) {
+                    if (!name->hasActiveFocus() || !view->property("newFolderEditing").toBool()) return;
+                    if (!menu || !menu->property("visible").toBool()) { fail("menu exit ended before early typing baseline; overlap not proved"); return; }
+                    phase = 3; input(Qt::Key_A,Qt::ControlModifier);
+                    for (const auto character : draft) input(0,Qt::NoModifier,QString(character));
+                    input(Qt::Key_End);
+                    for (int index = 0; index < 3; ++index) input(Qt::Key_Left,Qt::ShiftModifier);
+                    persistentField = name; cursor = name->property("cursorPosition").toInt();
+                    start = name->property("selectionStart").toInt(); end = name->property("selectionEnd").toInt();
+                    if (end-start != 3 || !stable()) { fail("real early draft/selection baseline failed"); return; }
+                    qWarning() << "mkdir background baseline during visible menu exit" << draft << cursor << start << end;
+                    return;
+                }
+                if (phase == 3) {
+                    if (!stable()) { fail("menu exit changed early new-folder field/draft/selection/focus"); return; }
+                    if (menu && menu->property("visible").toBool()) return;
+                    phase = 4; return;
+                }
+                if (phase == 4) {
+                    if (!stable()) { fail("post-close rendered frame changed new-folder draft"); return; }
+                    phase = 5; input(Qt::Key_Escape);
+                    if (view->property("newFolderEditing").toBool() || model->property("creatingDirectory").toBool()) { fail("Escape did not cancel without submission"); return; }
+                    return;
+                }
+                phase = 6;
+                std::fprintf(stderr,"PASS: background menu Create folder real early draft survives exit and next frame, Escape submits nothing\n");
+                return;
+            }
+        }
         if (m_mkdirStage == 0) {
             if (QFileInfo::exists(created)) { QCoreApplication::exit(175); return; }
             m_namespaceResetBaseline=m_namespaceResets;
@@ -3097,7 +3200,7 @@ void SmokeProbe::check() {
         if (m_mkdirStage == 1) {
             if (!m_mkdirDraftReady) { m_mkdirDraftReady = true; frame(); return; }
             if (!m_mkdirGrab->saveToFile(m_output + ".new-folder-edit.png")) { QCoreApplication::exit(184); return; }
-            if (!name->hasActiveFocus() || name->property("selectedText").toString() != "Новая папка") { QCoreApplication::exit(176); return; }
+            if (!name->hasActiveFocus() || name->property("selectedText").toString() != QCoreApplication::translate("FileView", "New folder")) { QCoreApplication::exit(176); return; }
             key(Qt::Key_Escape);
             if (view->property("newFolderEditing").toBool() || QDir(created).exists()) { QCoreApplication::exit(177); return; }
             const auto point = button->mapToScene(QPointF(button->width()/2, button->height()/2));
