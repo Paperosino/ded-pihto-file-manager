@@ -11,6 +11,9 @@ ApplicationWindow {
     readonly property var folder: view.activeDirectoryModel || primaryFolder
     /// Whether the second panel owns the keyboard.
     property bool secondaryActive: false
+    readonly property var selectionStatusView: secondaryActive && secondaryLoader.item
+        ? secondaryLoader.item.fileView : view
+    readonly property var selectionStatusModel: selectionStatusView.activeDirectoryModel
     /// The folder the second panel opens on.
     property string secondaryLocation: ""
     /// Any modal anywhere in the window, for the panels' popup suppression.
@@ -1125,8 +1128,8 @@ ApplicationWindow {
         Label {
             objectName: "retainedSelectionNotice"
             Layout.fillWidth: true
-            visible: view.offProjectionSelectionCount > 0
-            text: qsTr("Selected outside this view: %1. Actions affect visible selected items only.").arg(view.offProjectionSelectionCount)
+            visible: window.selectionStatusView.offProjectionSelectionCount > 0
+            text: qsTr("Selected outside this view: %1. Actions affect visible selected items only.").arg(window.selectionStatusView.offProjectionSelectionCount)
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
             font.family: Theme.fontFamily
@@ -1136,23 +1139,23 @@ ApplicationWindow {
         }
         ToolbarButton {
             objectName: "clearAllSelectionButton"
-            visible: view.retainedSelectionCount > 0
+            visible: window.selectionStatusView.retainedSelectionCount > 0
             Layout.maximumWidth: parent.width
             text: qsTr("Clear all selection")
             symbol: "deselect"
             wrapText: true
             font.family: Theme.fontFamily
             font.pointSize: Theme.bodySmallPointSize
-            onClicked: view.clearVisibleSelection()
+            onClicked: window.selectionStatusView.clearVisibleSelection()
         }
         Label {
             objectName: "statusLabel"
             //: The status line may be elided; the pseudolocale probe asserts `truncated`
             // is false at the default width (REQ-I18N-042).
             readonly property bool truncated: contentWidth > width + 1
-            Layout.fillWidth: true; textFormat: Text.PlainText; elide: Text.ElideRight; text: view.typeAheadStatus || (folder.busy ? qsTr("Reading folder…") : folder.clipboardBusy ? qsTr("Preparing clipboard…") : folder.sorting ? qsTr("Sorting…") : folder.refreshing ? qsTr("Refreshing folder…") : (folder.watchMechanism === "polling"
-            ? qsTr("Selected: %1 of %2 · auto-refresh by polling").arg(view.selectionCount).arg(view.statusTotal)
-            : qsTr("Selected: %1 of %2").arg(view.selectionCount).arg(view.statusTotal))); color: Theme.mOnSurfaceVariant }
+            Layout.fillWidth: true; textFormat: Text.PlainText; elide: Text.ElideRight; text: window.selectionStatusView.typeAheadStatus || (window.selectionStatusModel.busy ? qsTr("Reading folder…") : window.selectionStatusModel.clipboardBusy ? qsTr("Preparing clipboard…") : window.selectionStatusModel.sorting ? qsTr("Sorting…") : window.selectionStatusModel.refreshing ? qsTr("Refreshing folder…") : (window.selectionStatusModel.watchMechanism === "polling"
+            ? qsTr("Selected: %1 of %2 · auto-refresh by polling").arg(window.selectionStatusView.selectionCount).arg(window.selectionStatusView.statusTotal)
+            : qsTr("Selected: %1 of %2").arg(window.selectionStatusView.selectionCount).arg(window.selectionStatusView.statusTotal))); color: Theme.mOnSurfaceVariant }
     }
     TapHandler { enabled: !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible; acceptedButtons: Qt.BackButton; onTapped: view.navigateBack() }
     TapHandler { enabled: !properties.visible && !riskDialog.visible && !recoveryDialog.visible && !copyDialog.visible && !copyReport.visible; acceptedButtons: Qt.ForwardButton; onTapped: view.navigateForward() }
