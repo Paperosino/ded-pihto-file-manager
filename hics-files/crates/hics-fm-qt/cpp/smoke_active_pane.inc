@@ -296,6 +296,10 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE") == 1) {
         // Discover the real toolbar control through keyboard traversal, then activate it.
         auto* button = object(root, "copyToOtherPanelButton");
         if (!button) { fail("copy-to-other toolbar button missing"); return; }
+        if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE_MOUSE") == 1) {
+            if (!click(button)) { fail("copy-to-other mouse route unavailable"); return; }
+            stage = 28; return;
+        }
         if (button->property("activeFocus").toBool()) {
             stage = 28; key(Qt::Key_Space, Qt::NoModifier, QStringLiteral(" ")); return;
         }
@@ -363,8 +367,9 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE") == 1) {
             m_copyJobGrab.clear();
             stage = -1;
             if (!saved) { std::fprintf(stderr, "active-pane: PNG save failed\n"); QCoreApplication::exit(896); return; }
-            std::fprintf(stderr, "PASS: active-pane routed pointer/key commands, independent navigation/modes, editor cancellation, filter ownership and copy destination snapshot (%s)\n",
-                qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE_COPY") == 1 ? "copy executed" : "no copy executed");
+            std::fprintf(stderr, "PASS: active-pane routed pointer/key commands, independent navigation/modes, editor cancellation, filter ownership and copy destination snapshot (%s; route=%s)\n",
+                qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE_COPY") == 1 ? "copy executed" : "no copy executed",
+                qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE_MOUSE") == 1 ? "mouse" : "keyboard");
             QCoreApplication::exit(0);
         });
         return;
