@@ -278,7 +278,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
         fail("loaded Columns renameViewport is not an actual itemAtIndex row view"); return;
     }
     if (stage == 14) {
-        if (qEnvironmentVariableIntValue("HICS_FM_TEST_FOCUS_SUPERSESSION") == 1) {
+        if (qEnvironmentVariableIntValue("HICS_FM_TEST_FOCUS_SUPERSESSION") == 1 && supersessionField) {
             if (!ready()) return;
             auto* address = root->findChild<QQuickItem*>("addressField");
             auto* menu = root->findChild<QObject*>("fileContextMenu");
