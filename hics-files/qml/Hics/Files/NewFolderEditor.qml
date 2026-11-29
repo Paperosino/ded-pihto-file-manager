@@ -139,6 +139,7 @@ Rectangle {
         }
     }
     Rectangle {
+        objectName: "renameActionSurface"
         x: actionRow.x
         y: editor.actionBlockY
         width: actionRow.width
