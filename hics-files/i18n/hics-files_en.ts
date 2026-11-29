@@ -2286,5 +2286,11 @@ Details: %2</translation>
         <source>The source has changed. Refresh the folder and select the object again.</source>
         <translation>The source has changed. Refresh the folder and select the object again.</translation>
     </message>
+        <message>
+            <source>The object may have moved to %1, but its identity could not be confirmed. Check the original location and the trash before continuing.
+Details: %2</source>
+            <translation>The object may have moved to %1, but its identity could not be confirmed. Check the original location and the trash before continuing.
+Details: %2</translation>
+        </message>
 </context>
 </TS>

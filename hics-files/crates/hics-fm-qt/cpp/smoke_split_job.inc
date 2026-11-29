@@ -75,6 +75,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SPLIT_JOB") == 1) {
     };
     const auto home = QDir::homePath();
     const bool primaryOwner = qEnvironmentVariableIntValue("HICS_FM_SMOKE_SPLIT_JOB_PRIMARY") == 1;
+    const bool sourceSwap = qEnvironmentVariableIntValue("HICS_FM_SMOKE_TRASH_SOURCE_SWAP") == 1;
     auto* primary = object(root, "folderView");
     auto* secondary = ref(ref(object(root, "secondaryPanelLoader"), "item"), "fileView");
     auto* active = ref(root, "activeFileView");
@@ -129,6 +130,19 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SPLIT_JOB") == 1) {
             || p.model->property("trashing").toBool()) { fail("exact selected source precondition"); return; }
         // No event-loop yield between start and hide: the backend may finish, but
         // its queued GUI completion cannot yet run. No delays or oversized data.
+        if (sourceSwap) {
+            // Controlled namespace replacement before Delete, without delivering
+            // watcher events: the selected model still names the original inode.
+            if (!QDir().rename(source, source + ".saved") || !QDir().mkdir(source)) {
+                fail("controlled source swap failed"); return;
+            }
+            QFile replacement(source + "/replacement.txt");
+            if (!replacement.open(QIODevice::WriteOnly | QIODevice::NewOnly)
+                || replacement.write("replacement must stay\n") != 22) {
+                fail("controlled replacement write failed"); return;
+            }
+            replacement.close();
+        }
         key(Qt::Key_Delete);
         if (!p.model->property("trashing").toBool() || p.model->property("trashTotal").toInt() != 1) { fail("actual Delete did not start pending owner job"); return; }
         if (!click(object(p.kept, "viewBackground")) || ref(root, "activeFileView") != p.kept
@@ -145,12 +159,17 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SPLIT_JOB") == 1) {
         if (!p.primary || !p.secondary || primary != p.primary || secondary != p.secondary || !p.owner || !p.model
             || ref(p.owner, "activeDirectoryModel") != p.model || active != p.kept) { fail("pending job owner identity lost"); return; }
         if (p.model->property("trashing").toBool()) return;
-        if (p.model->property("trashDone").toInt() != 1 || !p.model->property("trashError").toString().isEmpty()) { fail("hidden owner job completion failed"); return; }
+        if (sourceSwap) {
+            if (p.model->property("trashDone").toInt() != 0 || p.model->property("trashError").toString().isEmpty()) {
+                fail("source replacement was not refused"); return;
+            }
+        } else if (p.model->property("trashDone").toInt() != 1 || !p.model->property("trashError").toString().isEmpty()) { fail("hidden owner job completion failed"); return; }
         auto* hidden = qobject_cast<QQuickItem*>(p.owner.data());
         if (!hidden || hidden->isVisible() || hidden->isEnabled() || !frame()) return;
         if (!p.grab) { p.grab = window->contentItem()->grabToImage(); return; }
         if (p.grab->image().isNull()) return;
         if (!p.grab->saveToFile(m_output)) { fail("capture failed"); return; }
+        if (sourceSwap) std::fprintf(stderr, "PASS controlled trash source swap refused owner=%s\n", primaryOwner ? "primary" : "secondary");
         std::fprintf(stderr, "PASS split-job: actual Delete; physical keep-other; retained hidden owner completes pending GUI job (owner=%s). LIMIT: controlled same-stack GUI completion; no worker-still-running, CopyDialog, natural race, restore or AT claim.\n", primaryOwner ? "primary" : "secondary");
         p.stage = -1; QCoreApplication::exit(0); return;
     }

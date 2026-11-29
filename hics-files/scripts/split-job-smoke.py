@@ -23,6 +23,7 @@ parser.add_argument('--output', type=Path, required=True)
 parser.add_argument('--language', choices=('en', 'ru'), default='en')
 parser.add_argument('--narrow', action='store_true')
 parser.add_argument('--reduced', action='store_true')
+parser.add_argument('--source-swap', action='store_true', help='controlled cached-selection inode replacement before Delete')
 a = parser.parse_args()
 output = a.output.resolve()
 if not str(output).startswith('/var/tmp/dpfm/') or output.exists():
@@ -32,7 +33,7 @@ if filesystem in ('tmpfs', 'ramfs'):
     parser.error('fixtures must reside on disk, not tmpfs/ramfs')
 output.mkdir(mode=0o700)
 binary = a.binary.resolve(strict=True)
-manifest = dict(status='running', appSha256=hashlib.sha256(binary.read_bytes()).hexdigest(),
+manifest = dict(status='running', sourceSwap=a.source_swap, appSha256=hashlib.sha256(binary.read_bytes()).hexdigest(),
                 scope=__doc__, language=a.language, narrow=a.narrow, reduced=a.reduced, cases=[])
 base = {k: v for k, v in os.environ.items() if not k.startswith('HICS_FM_')}
 try:
@@ -71,6 +72,7 @@ try:
             LANG=('ru_RU.UTF-8' if a.language == 'ru' else 'en_US.UTF-8'),
             DBUS_SESSION_BUS_ADDRESS='unix:path=' + str(case / 'absent-bus'), HICS_FM_EXPECTED_ROWS='2',
             HICS_FM_SMOKE_SPLIT_JOB='1', HICS_FM_SMOKE_SPLIT_JOB_PRIMARY=str(int(owner == 'primary')),
+            HICS_FM_SMOKE_TRASH_SOURCE_SWAP=str(int(a.source_swap)),
             HICS_FM_SMOKE_OUTPUT=str(case / 'result.png'))
         env['LC_ALL'] = env['LANG']
         if a.narrow:
@@ -85,21 +87,38 @@ try:
         assert f'split-job witnessed pending GUI completion at physical hide owner={owner}' in text, text
         assert not any(error in text for error in ('hics-fm-qml:', 'ReferenceError:', 'TypeError:')), text
         assert (case / 'result.png').read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
-        assert inventory(home) == expected_home, 'source/unselected namespace changed unexpectedly'
-        assert inventory(data / 'Trash/files') == expected_trash, 'trash identity, bytes, links or inventory differ'
-        info_dir = data / 'Trash/info'
-        assert sorted(os.listdir(info_dir)) == ['bundle.trashinfo']
-        info = configparser.ConfigParser(interpolation=None)
-        info.read(info_dir / 'bundle.trashinfo')
-        assert info.sections() == ['Trash Info']
-        assert unquote_to_bytes(info['Trash Info']['Path']) == os.fsencode(source)
-        assert re.fullmatch(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}', info['Trash Info']['DeletionDate'])
+        if a.source_swap:
+            assert f'PASS controlled trash source swap refused owner={owner}' in text
+            after = inventory(home)
+            saved = {prefix + b'.saved' + key[len(prefix):]: value for key, value in before.items()
+                     if key == prefix or key.startswith(prefix + b'/')}
+            assert {key: value for key, value in after.items() if key in saved} == saved, 'original source identity/payload lost'
+            replacement_keys = {prefix, prefix + b'/replacement.txt'}
+            assert set(after) == set(expected_home) | set(saved) | replacement_keys, 'unexpected namespace mutation'
+            assert {key: after[key] for key in expected_home} == expected_home, 'unselected objects changed'
+            assert stat.S_ISDIR(after[prefix][0]) and after[prefix][1:3] != before[prefix][1:3]
+            assert stat.S_ISREG(after[prefix + b'/replacement.txt'][0])
+            assert after[prefix + b'/replacement.txt'][3] == b'replacement must stay\n'
+            for directory in (data / 'Trash/files', data / 'Trash/info'):
+                assert not directory.exists() or not os.listdir(directory), 'refused source published trash data'
+        else:
+            assert inventory(home) == expected_home, 'source/unselected namespace changed unexpectedly'
+            assert inventory(data / 'Trash/files') == expected_trash, 'trash identity, bytes, links or inventory differ'
+            info_dir = data / 'Trash/info'
+            assert sorted(os.listdir(info_dir)) == ['bundle.trashinfo']
+            info = configparser.ConfigParser(interpolation=None)
+            info.read(info_dir / 'bundle.trashinfo')
+            assert info.sections() == ['Trash Info']
+            assert unquote_to_bytes(info['Trash Info']['Path']) == os.fsencode(source)
+            assert re.fullmatch(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}', info['Trash Info']['DeletionDate'])
         journal = case / 'state/hics-fm/undo.jsonl'
         assert not journal.exists() or not journal.read_bytes(), 'direct trash unexpectedly wrote journal'
         hashes = {key.hex(): hashlib.sha256(value[3]).hexdigest()
                   for key, value in expected_trash.items() if stat.S_ISREG(value[0])}
         manifest['cases'].append(dict(owner=owner, passed=True, preservedFileSha256=hashes, journal='unchanged/absent'))
-        print('PASS independent private Trash inode/link-safe inventory/hash/info; journal unchanged:', owner, flush=True)
+        label = ('PASS controlled source replacement refused; original and replacement preserved; journal unchanged:'
+                 if a.source_swap else 'PASS independent private Trash inode/link-safe inventory/hash/info; journal unchanged:')
+        print(label, owner, flush=True)
     manifest['status'] = 'passed'
 except BaseException as error:
     manifest['status'] = 'failed'

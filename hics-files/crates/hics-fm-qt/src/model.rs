@@ -3803,16 +3803,15 @@ mod trash_partial_message_tests {
             message(
                 codes::TRASH_PUBLISHED_UNCERTAIN,
                 &[uri.as_str(), "published identity could not be verified"],
-            ).to_string()
+            )
+            .to_string()
         );
         assert!(text.contains(uri.as_str()));
         assert!(text.contains("published identity could not be verified"));
         assert!(!text.contains("The source was kept"));
         assert_ne!(text, describe_trash_error(&error).to_string());
-        let unsupported = VfsError::Unsupported {
-            op: "identity-checked cross-filesystem trash",
-            scheme: "file",
-        };
+        let unsupported =
+            VfsError::Unsupported { op: "identity-checked cross-filesystem trash", scheme: "file" };
         assert_eq!(
             describe_checked_trash_error(&unsupported).to_string(),
             message(codes::TRASH_OTHER_FILESYSTEM, &[]).to_string()

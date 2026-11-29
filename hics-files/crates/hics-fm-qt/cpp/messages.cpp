@@ -110,6 +110,12 @@ QString hics_message(const QString& code, const QString& arguments)
         return tr("The source was kept. A possibly incomplete copy remains in the trash at %1. "
                   "Review both locations before continuing.\nDetails: %2").arg(parts.value(0), parts.value(1));
     }
+    if (key == QLatin1String("trash_published_uncertain")) {
+        //: %1 is the possible trash destination URI; %2 is a technical diagnostic.
+        return tr("The object may have moved to %1, but its identity could not be confirmed. "
+                  "Check the original location and the trash before continuing.\nDetails: %2")
+            .arg(parts.value(0), parts.value(1));
+    }
     if (key == QLatin1String("trash_refused")) {
         //: %1 is the file name or path that was refused.
         return tr("The trash refused this object: %1").arg(parts.value(0));

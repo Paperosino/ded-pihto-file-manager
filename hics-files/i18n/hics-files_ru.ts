@@ -2299,5 +2299,11 @@ Details: %2</source>
         <source>The source has changed. Refresh the folder and select the object again.</source>
         <translation>Источник изменился. Обновите папку и выберите объект заново.</translation>
     </message>
+        <message>
+            <source>The object may have moved to %1, but its identity could not be confirmed. Check the original location and the trash before continuing.
+Details: %2</source>
+            <translation>Возможно, объект перемещён в %1, но подтвердить его идентичность не удалось. Перед продолжением проверьте исходное расположение и корзину.
+Подробности: %2</translation>
+        </message>
 </context>
 </TS>

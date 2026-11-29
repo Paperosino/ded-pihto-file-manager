@@ -390,14 +390,14 @@ fn trashing_never_overwrites_an_object_that_appeared_under_the_same_name() -> Te
 // runtime no-clobber tests above remain the behavioral oracle. Fail closed if the
 // boundary or entry point disappears.
 fn trash_function_source(source: &str) -> Option<&str> {
-    let (_, tail) = source.split_once("pub fn trash(")?;
+    let (_, tail) = source.split_once("fn trash_impl(")?;
     let (body, _) = tail.split_once("\n}\n")?;
     Some(body)
 }
 
 #[test]
 fn trash_source_gate_excludes_fixtures_but_keeps_the_entire_move() -> TestResult {
-    let source = "pub fn trash() {\n    if ready {\n        prepare();\n    }\n    rename_noreplace(a, b);\n}\n#[cfg(test)]\nmod tests { fs::rename(a, b); }\n";
+    let source = "fn trash_impl() {\n    if ready {\n        prepare();\n    }\n    rename_noreplace(a, b);\n}\n#[cfg(test)]\nmod tests { fs::rename(a, b); }\n";
     let body = trash_function_source(source).ok_or("fixture trash() must exist")?;
     assert!(body.contains("rename_noreplace("));
     assert!(!body.contains("fs::rename("), "test-only renames are outside trash()");
@@ -412,7 +412,7 @@ fn trash_source_gate_excludes_fixtures_but_keeps_the_entire_move() -> TestResult
     let unsafe_body =
         trash_function_source(&unsafe_source).ok_or("negative fixture trash() must exist")?;
     assert!(unsafe_body.contains("fs::rename("), "the gate must catch a production rename");
-    assert!(trash_function_source("pub fn trash() {\n    rename_noreplace(a, b);").is_none());
+    assert!(trash_function_source("fn trash_impl() {\n    rename_noreplace(a, b);").is_none());
     Ok(())
 }
 
@@ -425,7 +425,11 @@ fn the_move_into_files_uses_rename_noreplace() -> TestResult {
     // destroyed), so its absence is asserted on the shipped trash() body, excluding
     // independent cfg(test) fixtures later in the file.
     let source = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/src/trash.rs"))?;
-    let trash_fn = trash_function_source(&source).ok_or("complete trash() must exist")?;
+    // Both public entry points share the actual mutation body. Keep checking that
+    // body after the checked API split, rather than only the delegating wrapper.
+    assert!(source.contains("trash_impl(original, None)"));
+    assert!(source.contains("trash_impl(original, Some(expected))"));
+    let trash_fn = trash_function_source(&source).ok_or("complete trash_impl() must exist")?;
     assert!(
         trash_fn.contains("rename_noreplace("),
         "trashing must move the object with renameat2(RENAME_NOREPLACE)"

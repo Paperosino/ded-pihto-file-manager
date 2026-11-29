@@ -25,7 +25,10 @@ REQ-SEL-033 остаётся partial: результат для Tree не док
 selection footer и отсутствие ролей списка/строк в Columns. Результаты:
 [SPLIT_SUCCESSOR_2026_11_29.md](implementation/SPLIT_SUCCESSOR_2026_11_29.md).
 [SPLIT_NATIVE_ACCEPTANCE_2026_11_29.md](implementation/SPLIT_NATIVE_ACCEPTANCE_2026_11_29.md).
-Следующий приоритет безопасности: [потеря captured identity в обычном Trash](implementation/TRASH_SOURCE_IDENTITY_AUDIT_2026_11_29.md).
+Последующий safety-срез устранил потерю captured identity в обычном flat Trash:
+red/green через настоящий Delete и независимый backend-тест, 755 тестов и строгий
+Clippy PASS. Checked EXDEV и Tree Trash остаются открыты; residual syscall race
+не объявляется устранённой. [Подробный протокол](implementation/TRASH_SOURCE_IDENTITY_AUDIT_2026_11_29.md).
 
 ## Новая композиция видов и снимки Move/Delete, 29.11.2026
 
