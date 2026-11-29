@@ -683,7 +683,10 @@ fn copy_into_trash_with(
         return Err(error);
     }
     // The seam has no production failure; tests propagate fixture I/O without panic.
-    let barrier_error = after_copy().err();
+    let barrier_detail = match after_copy() {
+        Ok(()) => String::new(),
+        Err(error) => format!("; copy barrier failed: {error}"),
+    };
     // Preserve the info so the retained copy remains discoverable. Published is an
     // error, never a completed trash receipt. The copy is not a filesystem snapshot.
     Err(VfsError::Published {
@@ -691,8 +694,7 @@ fn copy_into_trash_with(
             .map_err(|error| invalid(error.to_string()))?,
         source: io::Error::other(format!(
             "cross-filesystem trash is incomplete: a copy was kept at `{}`; source `{}` \
-             was not removed and must be reviewed explicitly; the copy is not a snapshot; \
-             barrier status: {barrier_error:?}",
+             was not removed and must be reviewed explicitly; the copy is not a snapshot{barrier_detail}",
             target.display(),
             original.display()
         )),
