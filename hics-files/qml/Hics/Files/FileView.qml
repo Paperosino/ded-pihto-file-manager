@@ -28,6 +28,7 @@ FocusScope {
     onActiveLocationChanged: { cancelPendingOpen(false); recordColumnsLocation() }
     onActiveDirectoryModelChanged: cancelPendingOpen(false)
     function navigateHistory(delta) {
+        cancelRepresentationCursor()
         cancelBand()
         if (!columnsActive) {
             if (delta < 0) directoryModel.goBack()
@@ -54,6 +55,7 @@ FocusScope {
         else typeInput.forceActiveFocus()
     }
     function navigateTo(location) {
+        cancelRepresentationCursor()
         cancelBand()
         return columnsActive && loader.item ? loader.item.navigate(location) : directoryModel.openDirectory(location)
     }
@@ -64,6 +66,7 @@ FocusScope {
         return false
     }
     function navigateUp() {
+        cancelRepresentationCursor()
         cancelBand()
         if (columnsActive && loader.item) return loader.item.goUp()
         directoryModel.goUp()
@@ -77,29 +80,49 @@ FocusScope {
         && loader.item instanceof ColumnsView ? loader.item : null
     readonly property int retainedSelectionCount: directoryModel.retainedSelectionCount
     property string representationCursorUri: ""
+    property string representationLeadAtStage: ""
+    function cancelRepresentationCursor() { representationCursorUri = "" }
+    function projectionContainsUri(uri) {
+        if (!uri.length) return false
+        if (readyTreeItem) return readyTreeItem.indexOfUri(uri) >= 0
+        for (let row = 0; row < activeDirectoryModel.count; ++row)
+            if (activeDirectoryModel.rowUri(row) === uri) return true
+        return false
+    }
+    Connections {
+        target: root.directoryModel
+        function onSelectionRevisionChanged() {
+            if (root.representationCursorUri.length && root.directoryModel.selectionLeadUri !== root.representationLeadAtStage)
+                root.cancelRepresentationCursor()
+        }
+    }
     function restoreRepresentationCursor() {
         if (!representationCursorUri.length || columnsActive || activeDirectoryModel.busy || loader.status !== Loader.Ready) return
+        let restored = false
         if (readyTreeItem) {
             const row = readyTreeItem.indexOfUri(representationCursorUri)
             if (row >= 0) {
                 readyTreeItem.currentUri = representationCursorUri
                 readyTreeItem.currentIndex = row
                 readyTreeItem.positionViewAtIndex(row, ListView.Contain)
+                restored = true
             }
         } else if (!columnsActive) {
             for (let row = 0; row < activeDirectoryModel.count; ++row)
                 if (activeDirectoryModel.rowUri(row) === representationCursorUri) {
                     currentIndex = row
                     if (loader.item) loader.item.positionViewAtIndex(row, ListView.Contain)
+                    restored = true
                     break
                 }
         }
-        representationCursorUri = ""
+        if (restored) cancelRepresentationCursor()
     }
     Connections {
         target: root.activeDirectoryModel
         function onBusyChanged() { Qt.callLater(root.restoreRepresentationCursor) }
         function onCountChanged() { Qt.callLater(root.restoreRepresentationCursor) }
+        function onTreeRowsChanged() { Qt.callLater(root.restoreRepresentationCursor) }
     }
     readonly property int offProjectionSelectionCount: Math.max(0, retainedSelectionCount - selectionCount)
 
@@ -128,6 +151,7 @@ FocusScope {
     /// Move the selection to a destination chosen by the user (REQ-OPS-040/041).
     signal moveToRequested()
     function beginRename() {
+        cancelRepresentationCursor()
         if (activeDirectoryModel.busy || activeDirectoryModel.creatingDirectory || newFolderEditing || activeDirectoryModel.selectedCount !== 1) return
         activeDirectoryModel.clearCreationError()
         if (!activeDirectoryModel.prepareRename()) return
@@ -143,6 +167,7 @@ FocusScope {
         Qt.callLater(() => { if (newFolderEditing) creationEditor.focusName() })
     }
     function beginNewFolder() {
+        cancelRepresentationCursor()
         if (activeDirectoryModel.busy || activeDirectoryModel.creatingDirectory || newFolderEditing) return
         clearTypeAhead()
         activeDirectoryModel.clearCreationError()
@@ -212,7 +237,10 @@ FocusScope {
         if (mode === value || !["list", "icons", "tree", "columns", "gallery"].includes(value)) return
         cancelBand()
         const previousLocation = activeLocation
-        representationCursorUri = readyTreeItem ? readyTreeItem.currentUri : activeDirectoryModel.rowUri(currentIndex)
+        const lead = directoryModel.selectionLeadUri
+        const visualCursor = readyTreeItem ? readyTreeItem.currentUri : activeDirectoryModel.rowUri(currentIndex)
+        representationCursorUri = lead.length && !projectionContainsUri(lead) ? lead : visualCursor || lead
+        representationLeadAtStage = lead
         beginViewCrossfade()
         clearTypeAhead()
         if (columnsActive && value !== "columns") {
@@ -416,6 +444,7 @@ FocusScope {
         return singleClickOpen
     }
     function cancelPendingOpen(cancelSelection) {
+        if (cancelSelection !== false) cancelRepresentationCursor()
         pendingOpenRow = -1
         pendingOpenModel = null
         pendingOpenSource = ""
@@ -559,6 +588,7 @@ FocusScope {
         // Reactivation during the same press must never replace the original baseline.
         if (band) return true
         if (bandCancelled || (modifiers & (Qt.AltModifier | Qt.MetaModifier))) return false
+        cancelRepresentationCursor()
         const order = []
         for (let row = 0; row < activeDirectoryModel.count; ++row) order.push(activeDirectoryModel.rowUri(row))
         if (!activeDirectoryModel.beginSelectionPreview(!!(modifiers & (Qt.ControlModifier | Qt.ShiftModifier)))) return false
@@ -702,6 +732,7 @@ FocusScope {
         forceActiveFocus()
         currentIndex = row
         if (!selected) activeDirectoryModel.selectRow(row, 0)
+        else activeDirectoryModel.moveSelectionCursor(row)
         backgroundContext.close()
         treeContext.close()
         contextMenu.targetIdentity = activeDirectoryModel.rowIdentity(row)
@@ -889,6 +920,7 @@ FocusScope {
         return ((modifiers & Qt.ControlModifier) ? 1 : 0) | ((modifiers & Qt.ShiftModifier) ? 2 : 0)
     }
     function moveCursor(target, modifiers) {
+        cancelRepresentationCursor()
         if (!activeDirectoryModel.count || activeDirectoryModel.busy || switching) return
         clearTypeAhead()
         if ((modifiers & Qt.ShiftModifier) && currentIndex >= 0) activeDirectoryModel.anchorRange(currentIndex)
@@ -896,6 +928,7 @@ FocusScope {
         if (loader.item) loader.item.positionViewAtIndex(currentIndex, ListView.Contain)
         if (!(modifiers & Qt.ControlModifier) || (modifiers & Qt.ShiftModifier))
             activeDirectoryModel.selectRow(currentIndex, selectionModifiers(modifiers))
+        else activeDirectoryModel.moveSelectionCursor(currentIndex)
     }
     onCurrentIndexChanged: if (!root.columnsActive && !root.treeActive && loader.item && loader.item.currentIndex !== currentIndex) loader.item.currentIndex = currentIndex
     Component.onCompleted: reloadColumnWidths()
@@ -1054,6 +1087,7 @@ FocusScope {
         GalleryView {
             pasteReadPending: root.pasteReadPending
             directoryModel: root.directoryModel
+            onInteracted: root.cancelRepresentationCursor()
             currentIndex: root.currentIndex
             onCurrentIndexChanged: root.currentIndex = currentIndex
             onActivationRequested: row => root.activationRequested(row)
@@ -1069,6 +1103,7 @@ FocusScope {
         id: columnsViewComponent
         ColumnsView {
             id: columnsComponent
+            onInteracted: root.cancelRepresentationCursor()
             initialLocation: root.directoryModel.location
             initialCursorUri: root.representationCursorUri
             pathResolver: root.directoryModel
@@ -1097,7 +1132,7 @@ FocusScope {
             onActivationRequested: (uri, name) => root.treeActivationRequested(uri, name)
             onPreviewRequested: (uri, name, directory) => root.treeQuickViewRequested(uri, name, directory)
             onContextMenuRequested: (index, sceneX, sceneY) => root.showTreeContext(index, sceneX, sceneY)
-            onInteracted: { root.activated() }
+            onInteracted: root.activated()
             // REQ-VIEW-042: the tree renders only rows whose ancestors are open, so opening
             // a folder asks for its children instead of the tree walking the filesystem.
             Connections {

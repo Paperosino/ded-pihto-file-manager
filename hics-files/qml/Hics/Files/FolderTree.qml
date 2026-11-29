@@ -55,6 +55,7 @@ ListView {
         const row = rows[index]
         if (!row) return
         if (selectedUris.indexOf(row.uri) < 0) choose(index, Qt.NoModifier, false)
+        else directoryModel.treeMoveSelectionCursor(row.uri)
         currentUri = row.uri
         currentIndex = index
         forceActiveFocus()
@@ -108,6 +109,7 @@ ListView {
         if (shift && keyboard && previous.length) directoryModel.treeAnchorRange(previous)
         if (!(control && keyboard && !shift))
             directoryModel.treeSelectUri(row.uri, (control ? 1 : 0) | (shift ? 2 : 0))
+        else directoryModel.treeMoveSelectionCursor(row.uri)
         positionViewAtIndex(index, ListView.Contain)
         interacted()
     }

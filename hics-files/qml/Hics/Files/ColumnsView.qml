@@ -364,6 +364,7 @@ FocusScope {
             // Ctrl+navigation moves only the cursor, never toggles the visited row.
             if (card) card.setCursor(row)
             currentIndex = row
+            model.moveSelectionCursor(row)
             if (card) card.savePosition()
         } else {
             // Keyboard range extension starts at the pre-move cursor. Mouse Shift-click
@@ -830,7 +831,7 @@ FocusScope {
                                         columns.interacted()
                                         columns.activateColumn(card.index, false)
                                         if (!row.isSelected) columns.choose(card.index, row.index, 0, false)
-                                        else { card.setCursor(row.index); columns.currentIndex = row.index }
+                                        else { card.setCursor(row.index); columns.currentIndex = row.index; card.folderModel.moveSelectionCursor(row.index) }
                                         const point = row.mapToItem(null, row.width / 2, row.height / 2)
                                         columns.contextMenuRequested(row.index, point.x, point.y)
                                     }

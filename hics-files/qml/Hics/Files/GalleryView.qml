@@ -55,6 +55,7 @@ FocusScope {
     property bool panMode: false
     property real zoom: 1
     readonly property bool imageReady: preview.kind === "image" && picture.status === Image.Ready && !imageFailed
+    signal interacted()
     signal activationRequested(int row)
     signal quickViewRequested(int row)
     signal propertiesRequested(int row)
@@ -78,6 +79,7 @@ FocusScope {
         if (valid) ribbon.positionViewAtIndex(currentIndex, ListView.Contain)
     }
     function choose(index, modifiers) {
+        interacted()
         if (publishing || directoryModel.busy || directoryModel.refreshing || directoryModel.count < 1) return
         const row = Math.max(0, Math.min(directoryModel.count - 1, index))
         directoryModel.selectRow(row, modifiers || 0)
@@ -85,10 +87,12 @@ FocusScope {
         keyboardTarget.forceActiveFocus()
     }
     function moveCursor(index, modifiers) {
+        interacted()
         if (publishing || directoryModel.busy || directoryModel.refreshing || directoryModel.count < 1) return
         if ((modifiers & 2) && currentIndex >= 0) directoryModel.anchorRange(currentIndex)
         const row = Math.max(0, Math.min(directoryModel.count - 1, index))
         if (!(modifiers & 1) || (modifiers & 2)) directoryModel.selectRow(row, modifiers)
+        else directoryModel.moveSelectionCursor(row)
         currentIndex = row
         keyboardTarget.forceActiveFocus()
     }
@@ -333,7 +337,7 @@ FocusScope {
                     Label { objectName: "cutVisualName"; Layout.fillWidth: true; text: card.name; opacity: card.cutPending ? 0.55 : 1; textFormat: Text.PlainText; elide: Text.ElideMiddle; horizontalAlignment: Text.AlignHCenter; color: Theme.mOnSurface }
                 }
                 TapHandler { acceptedButtons: Qt.LeftButton; onTapped: (eventPoint, button) => gallery.choose(card.index, (point.modifiers & Qt.ControlModifier ? 1 : 0) | (point.modifiers & Qt.ShiftModifier ? 2 : 0)); onDoubleTapped: gallery.activationRequested(card.index) }
-                TapHandler { acceptedButtons: Qt.RightButton; onTapped: { if (!card.isSelected) gallery.choose(card.index, 0); const p = card.mapToItem(null, point.position.x, point.position.y); gallery.contextMenuRequested(card.index, p.x, p.y) } }
+                TapHandler { acceptedButtons: Qt.RightButton; onTapped: { if (!card.isSelected) gallery.choose(card.index, 0); else { gallery.interacted(); gallery.currentIndex = card.index; gallery.directoryModel.moveSelectionCursor(card.index) } const p = card.mapToItem(null, point.position.x, point.position.y); gallery.contextMenuRequested(card.index, p.x, p.y) } }
                 Label { objectName: "cutVisualBadge"; z: 1; anchors.top: parent.top; anchors.right: parent.right; anchors.margins: Theme.spaceS; visible: card.cutPending; text: qsTr("Cut"); textFormat: Text.PlainText; color: Theme.mOnSurface; font.pixelSize: Theme.fontSmall; background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusSmall } }
                 Loader {
                     anchors.fill: parent
