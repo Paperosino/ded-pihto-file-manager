@@ -1952,6 +1952,9 @@ void SmokeProbe::check() {
         }
         case 9: {
             if (mode() != "list" || !quiet()) return;
+            // Model quietness can precede the QML selection/cursor restoration.
+            if (!view->property("pendingSelectionRestore").toString().isEmpty()
+                || view->property("switching").toBool()) return;
             if (model->property("location").toString() != columnsLocation) {
                 qWarning() << "viewmodes: switching from Columns changed the active directory"
                     << model->property("location") << "expected" << columnsLocation;
@@ -2084,7 +2087,7 @@ void SmokeProbe::check() {
             if (!quiet() || model->property("location").toString() != initialLocation
                 || model->property("count").toInt() != initialCount) return;
             std::fprintf(stderr,
-                "PASS: Columns, Tree, Gallery, Icons and List are reachable from the View switcher by pointer; "
+                "PASS: Columns, Tree, Gallery, Icons and List are reachable through View switcher actions; "
                 "cached columns are reused, the preview is the optional final column, "
                 "the cursor and selection survive the switch, Shift+header keeps the primary key, "
                 "the resize handle sits in the header gap\n");
