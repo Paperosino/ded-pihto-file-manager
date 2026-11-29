@@ -4,20 +4,22 @@ use std::{error::Error, ffi::OsString, fs, os::unix::ffi::OsStringExt, path::Pat
 
 type TestResult = Result<(), Box<dyn Error>>;
 
+// All tests hold this lock: tempfile and trash discovery may read the environment.
+static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 fn body(path: &str) -> String {
     format!("[Trash Info]\nPath={path}\nDeletionDate=2026-11-29T12:00:00\n")
 }
 
 #[test]
 fn contextual_parser_keeps_raw_bytes_and_rejects_unsafe_paths() -> TestResult {
+    let _guard = ENV_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let fixture = tempfile::tempdir()?;
     let topdir = fixture.path();
-    // Both .Trash/UID and .Trash-UID use topdir, not the immediate root parent.
-    for root in [topdir.join(".Trash/123"), topdir.join(".Trash-123")] {
-        let parsed = trash::parse_info_with_base(&body("folder/raw%FF%20%25"), topdir)?.0;
-        assert_eq!(parsed, topdir.join(OsString::from_vec(b"folder/raw\xff %".to_vec())));
-        assert!(!parsed.starts_with(root));
-    }
+    // Lexical resolution with an explicit verified base; this does not exercise
+    // automatic mount-layout detection or a real per-mount restore.
+    let parsed = trash::parse_info_with_base(&body("folder/raw%FF%20%25"), topdir)?.0;
+    assert_eq!(parsed, topdir.join(OsString::from_vec(b"folder/raw\xff %".to_vec())));
     for path in ["../victim", "dir/%2E%2e/victim", "%00bad", "dir/%00", "", ".", "%GG", "%2"] {
         assert!(trash::parse_info_with_base(&body(path), topdir).is_err(), "{path:?}");
     }
@@ -31,6 +33,7 @@ fn contextual_parser_keeps_raw_bytes_and_rejects_unsafe_paths() -> TestResult {
 
 #[test]
 fn private_home_relative_entry_lists_rereads_and_restores() -> TestResult {
+    let _guard = ENV_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let fixture = tempfile::tempdir()?;
     let data = fixture.path().join("data");
     let root = data.join("Trash");
@@ -41,7 +44,7 @@ fn private_home_relative_entry_lists_rereads_and_restores() -> TestResult {
     struct RestoreEnv(Option<OsString>);
     impl Drop for RestoreEnv {
         fn drop(&mut self) {
-            // This integration-test binary has only one environment-mutating test.
+            // SAFETY: ENV_LOCK excludes environment readers in every test in this binary.
             unsafe {
                 match &self.0 {
                     Some(value) => std::env::set_var("XDG_DATA_HOME", value),
@@ -51,6 +54,7 @@ fn private_home_relative_entry_lists_rereads_and_restores() -> TestResult {
         }
     }
     let _restore = RestoreEnv(previous);
+    // SAFETY: every test in this binary holds ENV_LOCK, including environment readers.
     unsafe { std::env::set_var("XDG_DATA_HOME", &data) };
     let name = OsString::from_vec(b"entry\xff".to_vec());
     let mut info_name = name.clone();
@@ -76,6 +80,7 @@ fn private_home_relative_entry_lists_rereads_and_restores() -> TestResult {
 
 #[test]
 fn unknown_and_foreign_mount_layouts_do_not_guess_relative_bases() -> TestResult {
+    let _guard = ENV_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let fixture = tempfile::tempdir()?;
     let uid = trash::current_uid();
     for root in [
