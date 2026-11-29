@@ -72,6 +72,7 @@ try:
             DBUS_SESSION_BUS_ADDRESS='unix:path=' + str(case / 'absent-bus'),
             HICS_FM_SMOKE_RENAME_PROJECTIONS='1', HICS_FM_EXPECTED_ROWS=str(321 if scenario == 'conflict' else 320),
             HICS_FM_TEST_RENAME_PROJECTION=mode, HICS_FM_TEST_RENAME_SOURCE=uri(source),
+            HICS_FM_TEST_RENAME_TARGET=uri(target),
             HICS_FM_TEST_RENAME_CASE=scenario, HICS_FM_TEST_RENAME_START='menu' if scenario == 'cancel' else 'F2',
             HICS_FM_TEST_RENAME_ROUTE='mouse' if scenario == 'commit' else 'Enter',
             HICS_FM_TEST_RENAME_TYPED='renamed.txt', HICS_FM_SMOKE_OUTPUT=str(case / 'frame'))
@@ -83,6 +84,7 @@ try:
         assert completed.returncode == 0, (mode, completed.returncode, log[-6000:])
         assert 'PASS: persistent projection rename view=' + mode in log, log
         assert 'PASS: physical wheel hides source while same editor retains draft' in log, log
+        assert 'PASS: projection rename result selection/local identity/cursor/visible delegate/focus' in log, log
         assert not any(error in log for error in ('hics-fm-qml:', 'ReferenceError:', 'TypeError:')), log
         for suffix in (('before', 'selected', 'editor', 'hidden', 'result') + (('error',) if scenario == 'conflict' else ())):
             png = (case / ('frame.' + suffix + '.png')).read_bytes()

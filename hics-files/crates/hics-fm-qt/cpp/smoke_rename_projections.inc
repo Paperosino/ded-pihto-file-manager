@@ -5,6 +5,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
     static bool connected = false, dispatching = false, compactSent = false;
     static QElapsedTimer deadline;
     static QPointer<QQuickItem> savedField;
+    static QPointer<QObject> savedOwner;
+    static QJsonValue savedIdentity;
     static qreal initialY = 0;
     static int savedCursor = -1, savedSelectionStart = -1, savedSelectionEnd = -1;
     if (!deadline.isValid()) deadline.start();
@@ -202,6 +204,16 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
     }
     if (stage == 12) {
         if (!ready()) return;
+        QString selected;
+        if (!QMetaObject::invokeMethod(owner,"selectedSourcesJson",Q_RETURN_ARG(QString,selected))) {
+            fail("initial source selection snapshot unavailable"); return;
+        }
+        const auto selection = QJsonDocument::fromJson(selected.toUtf8()).array();
+        if (selection.size() != 1 || selection[0].toObject().value("uri").toString() != source
+            || !selection[0].toObject().value("identity").isObject()) {
+            fail("initial source selection lacks exact raw URI and local identity"); return;
+        }
+        savedOwner = owner; savedIdentity = selection[0].toObject().value("identity");
         stage = qEnvironmentVariable("HICS_FM_TEST_RENAME_START") == "menu" ? 13 : 2;
         if (stage == 2) key(Qt::Key_F2);
         else {
@@ -431,6 +443,41 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
     }
     if (stage == 7) {
         if (!ready()) return;
+        const auto expectedUri = scenario == "commit" ? qEnvironmentVariable("HICS_FM_TEST_RENAME_TARGET") : source;
+        QString selected;
+        QMetaObject::invokeMethod(owner,"selectedSourcesJson",Q_RETURN_ARG(QString,selected));
+        const auto selection = QJsonDocument::fromJson(selected.toUtf8()).array();
+        if (!savedOwner || savedOwner != owner || selection.size() != 1
+            || selection[0].toObject().value("uri").toString() != expectedUri
+            || selection[0].toObject().value("identity") != savedIdentity) {
+            qWarning() << "rename-projections result selection" << selected << "expectedUri" << expectedUri;
+            fail("result owner/selection changed frozen local identity or did not follow rename URI"); return;
+        }
+        auto* projection = mode == "columns" ? view->findChild<QQuickItem*>("columnsView")
+            : mode == "gallery" ? view->findChild<QQuickItem*>("galleryView") : view;
+        const int cursor = projection ? projection->property("currentIndex").toInt() : -1;
+        QString cursorUri;
+        QMetaObject::invokeMethod(owner,"rowUri",Q_RETURN_ARG(QString,cursorUri),Q_ARG(int,cursor));
+        QQuickItem* row = nullptr;
+        QMetaObject::invokeMethod(viewport,"itemAtIndex",Q_RETURN_ARG(QQuickItem*,row),Q_ARG(int,cursor));
+        auto visible = row ? row->mapRectToScene(QRectF(0,0,row->width(),row->height())) : QRectF();
+        visible = visible.intersected(QRectF(0,0,window->width(),window->height()));
+        for (auto* parent = row ? row->parentItem() : nullptr; parent; parent = parent->parentItem())
+            if (parent->clip()) visible = visible.intersected(parent->mapRectToScene(QRectF(0,0,parent->width(),parent->height())));
+        if (!projection || cursorUri != expectedUri || !row || visible.isEmpty()
+            || row->property("renameAnchorUri").toString() != expectedUri || !row->property("isSelected").toBool()
+            || (mode != "icons" && projection->property("currentUri").toString() != expectedUri)) {
+            qWarning() << "rename-projections result cursor" << cursor << cursorUri << "expected" << expectedUri
+                << "row" << row << "visible" << visible;
+            fail("result cursor and actual visible selected delegate did not follow target"); return;
+        }
+        bool focusInside = false, focusInEditor = false;
+        for (auto* item = window->activeFocusItem(); item; item = item->parentItem()) {
+            if (item == view) focusInside = true;
+            if (item == editor || item == field) focusInEditor = true;
+        }
+        if (!focusInside || focusInEditor) { fail("result focus did not return from hidden editor into FileView"); return; }
+        std::fprintf(stderr,"PASS: projection rename result selection/local identity/cursor/visible delegate/focus\n");
         stage = -1;
         std::fprintf(stderr, "PASS: persistent projection rename view=%s real F2/wheel/refresh/return/%s\n",
             qPrintable(mode), qEnvironmentVariable("HICS_FM_TEST_RENAME_ROUTE") == "mouse" ? "mouse-confirm" : "Enter");
