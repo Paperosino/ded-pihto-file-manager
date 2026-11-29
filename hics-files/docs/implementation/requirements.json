@@ -14035,9 +14035,13 @@
    "source": "docs/spec/13-interaction.md",
    "line": 398,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "FileView.setMode preserves active Columns location and identity-bound selection for folder projections. FolderTree has separate URI selection; asynchronous restore does not yet import into it."
+   ],
+   "verification_evidence": [
+    "2026-11-29 viewmodes-header-fixed.log proves Columns child to List cursor/selection; read-only review found Columns to Tree selection gap. Full sort/filter/mode matrix not passed."
+   ]
   },
   {
    "id": "REQ-SEL-029",
@@ -20611,9 +20615,13 @@
    "source": "docs/spec/12-views.md",
    "line": 187,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "qml/Hics/Files/HicsFileManager.qml: default View menu includes Columns; FileView loads ColumnsView."
+   ],
+   "verification_evidence": [
+    "2026-11-29 actual root: expressive-final-en/ru/dpr/large.log pointer activation of all five modes; viewmodes-header-fixed.log actual Columns chain, preview and child selection. Scope is default switcher reachability only; logs /var/tmp/dpfm/."
+   ]
   },
   {
    "id": "REQ-VIEW-051",

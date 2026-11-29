@@ -41,7 +41,7 @@ MenuItem {
             Layout.preferredWidth: Theme.iconSizes[1]
             Layout.preferredHeight: Theme.iconSizes[1]
             font.pixelSize: Theme.iconSizes[1]
-            color: control.foreground
+            color: !control.enabled || control.checked ? control.foreground : Theme.onSurfaceVariant
         }
         Text {
             Layout.fillWidth: true
@@ -84,7 +84,7 @@ MenuItem {
             radius: Math.max(0, parent.radius - Theme.spaceXS)
             color: "transparent"
             visible: control.enabled && control.activeFocus
-            border.width: 2 // Shared HICS control focus stroke.
+            border.width: Theme.focusStrokeWidth
             border.color: control.checked ? Theme.onTertiaryContainer : Theme.primary
         }
         Behavior on radius {

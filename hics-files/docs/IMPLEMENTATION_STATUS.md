@@ -3315,3 +3315,77 @@ en2/ru3 и полные placeholders; не заменяет lrelease.
 Material3 Expressive. Это обязательный следующий визуальный срез; текущие PASS
 не означают полного VIS или визуальной завершённости settings/menu. Требование
 усилено в AGENTS.md. Никаких установок, shell changes или push не выполнялось.
+
+
+## 2026-11-29 — Expressive View menu и системная приёмка
+
+AGENTS.md §7 закрепляет Material 3 Expressive / HICS как обязательный критерий.
+Пять стандартных checkbox-индикаторов заменены единым HicsMenuItem с Material
+Symbols, checked tertiary surface, отдельным focus ring и состояниями press/hover.
+Клавиатурный путь остаётся нативным MenuItem. Подробности и границы —
+`implementation/EXPRESSIVE_VIEW_MENU.md`. Это не полный PASS VIS всего приложения.
+M03 исправлен: opacity получает FastEffects, scale — FastSpatial; прежде opacity
+использовала spatial overshoot. Шрифт меню использует HICS point-size, не px.
+
+На бинарнике SHA256 `72f7ec97d32c2a0f210ed64451eb6035c00984e18ad5dab29a6419506315ea5f`:
+`/var/tmp/dpfm/expressive-final-{en,ru,dpr,large}.log` — PASS реального root,
+пять pointer choices, exclusive radio state, toolbar glyph, Down/Space и press motion.
+Варианты: en normal; ru 640x480 reduced motion; DPR1.5; ru640 controlled200% font.
+Кадры normal/narrow просмотрены; это компонентный stress, не глобальная настройка
+крупного текста и не аппаратный замер плавности на пользовательском композиторе.
+
+`viewmodes-header-fixed.log` PASS на предшествующей сборке: фактический optional
+preview/footer и QuickView, дочерний каталог Columns→List, cursor/selection, сортировка
+и геометрия ручки. Восстановлены реальные API и достижимость старой VIEWMODES-пробы;
+наличие прежней пробы само по себе не доказывало выполнение всех её стадий.
+Новая HEADER_GEOMETRY выявила потерю grab после первого движения; текущий FAIL
+не засчитан как успех. Точные значения — `header-trace-proof.log`.
+
+Независимый read-only review выявил отдельный долг Columns→Tree: позднее восстановление
+FolderModel selection не импортируется в собственное выделение FolderTree, которое
+читает модель лишь при создании. Нужен пользовательский oracle tree selection,
+а не только FolderModel.selectedCount. REQ-SEL-028 остаётся partial.
+View store debounce также не доказывает запись при немедленном выходе: getter JSON
+и Back/Forward не заменяют отдельный процесс и файловый oracle.
+
+`expressive-system-suite.log`: terminal0, 720 libtest ok, ignored0, test phase8.3s;
+observed SKIPPED4 включает self-test helper, точное число conditional skips неизвестно.
+Первый strict Clippy выявил два u64→usize cast в новых bounds tests; исправлены
+checked conversion, повторная проверка требуется. Static motion/contrast14pairs,
+translations1034, requirements1878, symbols, fmt, 8catalog и7suite-helper PASS.
+До сверки этой волны реестр: 55met/248partial/1575unassessed.
+
+
+Продолжение приёмки: трасса HEADER_GEOMETRY локализовала grab loss: фоновой
+DragHandler охватывал заголовок, а bandMayStartAt выполнялся лишь после takeover.
+Ввод фона теперь ограничен областью ниже заголовка, ручка держит свой press.
+`header-grab-proof.log` проходит два движения +20/+40, stationary held event и
+resize окна во время press, без изменения selection/создания band. Пока FAIL на
+следующей стадии double-click: отдельно проверяется корректность event sequence
+фикстуры; не объявляется ни успешным auto-fit, ни новым продуктовым дефектом.
+`header-regression-band.log` PASS полного существующего band scenario;
+`expressive-preferences-final.log` и pref12/result.json PASS ru640: реальная
+прокрутка к пункту, сохранение, restart readback и failed-save state.
+
+Strict Clippy `expressive-system-clippy-final.log` terminal0 после checked conversions;
+прежние C++ unused-variable warnings в smoke остаются. Второй double-click press
+отсутствовал в новой фикстуре: последовательность исправлена по фактическому Qt6.12
+input delivery (press/release/second press/dblclick/release), не вызовом autoFit напрямую.
+
+Сверка реестра: REQ-VIEW-050 met только за доступность Columns по умолчанию;
+REQ-SEL-028 partial за доказанный узкий переход и оставшийся Tree/sort/filter scope.
+Итог: 56met/249partial/1573unassessed. Это не процент готовности продукта.
+
+
+Финальная HEADER_GEOMETRY: `/var/tmp/dpfm/header-acceptance.log` terminal0,
+два движения, stationary event, controlled held window resize, неизменность
+selection и отсутствие band, double-click estimate auto-fit 90→130→128,
+child152 и реальные Back/Forward с выравниванием строк. Это in-process model
+restoration; сохранение view_store на диск отдельным процессом не доказано.
+Финальный бинарник SHA256
+`117974e55aacecdbf9d3495a4c5d8495d7e41ea18c17235f792e93ab1110ec36`.
+`expressive-pending-final.log` PASS: sort/refresh/mode/navigation cancel,
+обычное открытие ровно один раз. Matrix меню выше выполнен до финальных
+header-only изменений; меню и Motion после него не менялись.
+`expressive-accepted-en.log` terminal0 на этом финальном SHA: повторная приёмка
+пяти menu choices, radio semantics, клавиатуры, glyph и press motion.

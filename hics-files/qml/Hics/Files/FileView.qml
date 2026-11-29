@@ -912,7 +912,10 @@ FocusScope {
             root.columnWidths = widths
             root.activeDirectoryModel.setColumnWidths(JSON.stringify(widths))
         }
-        onAutoFitRequested: index => root.activeDirectoryModel.autoFitColumn(index)
+        onAutoFitRequested: index => {
+            const estimated = root.activeDirectoryModel.autoFitColumn(index)
+            if (estimated > 0) listHeader.setColumnWidth(index, estimated)
+        }
     }
     /// REQ-A11Y-011: the tree's accessible container. Details publishes itself as the
     /// Table through `listHost` and the icon grid as the List through `gridHost`; the tree
@@ -1135,55 +1138,61 @@ FocusScope {
         // surface declared after the Loader would otherwise sit on top of every row.
         z: -1
         enabled: !root.newFolderEditing && !root.columnsActive && !root.treeActive && !root.galleryActive
-        DragHandler {
-            id: backgroundDrag
-            objectName: "rubberBandDrag"
-            target: null
-            // The band starts only from the viewport background: a press on a row, the
-            // header or a hover button is claimed by that item's own handler first, and
-            // this handler takes over only a press nobody else wanted (REQ-SEL-038).
-            dragThreshold: Qt.styleHints.startDragDistance
-            // Allow takeover once background movement exceeds the system threshold.
-            grabPermissions: PointerHandler.CanTakeOverFromAnything
-            enabled: root.bandAvailable
-            // Qt 6.12 sets active=false before emitting grabChanged. Finish here,
-            // never from onActiveChanged, which can also run during grab arbitration.
-            onGrabChanged: (transition, point) => {
-                if ((transition === PointerDevice.UngrabExclusive || transition === PointerDevice.UngrabPassive)
-                    && point.state === EventPoint.Released) {
-                    if (root.band && !root.bandCancelled && loader.item) {
-                        const local = loader.item.mapFromItem(null, point.scenePosition.x, point.scenePosition.y)
-                        root.bandPointer(local.x, local.y)
+        // Admission must exclude the header before a handler can steal a grab.
+        // Checking bandMayStartAt after activeChanged is too late for its controls.
+        Item {
+            anchors.fill: parent
+            anchors.topMargin: root.headerOffset
+            DragHandler {
+                id: backgroundDrag
+                objectName: "rubberBandDrag"
+                target: null
+                // The band starts only from the viewport background: a press on a row, the
+                // header or a hover button is claimed by that item's own handler first, and
+                // this handler takes over only a press nobody else wanted (REQ-SEL-038).
+                dragThreshold: Qt.styleHints.startDragDistance
+                // Allow takeover once background movement exceeds the system threshold.
+                grabPermissions: PointerHandler.CanTakeOverFromAnything
+                enabled: root.bandAvailable
+                // Qt 6.12 sets active=false before emitting grabChanged. Finish here,
+                // never from onActiveChanged, which can also run during grab arbitration.
+                onGrabChanged: (transition, point) => {
+                    if ((transition === PointerDevice.UngrabExclusive || transition === PointerDevice.UngrabPassive)
+                        && point.state === EventPoint.Released) {
+                        if (root.band && !root.bandCancelled && loader.item) {
+                            const local = loader.item.mapFromItem(null, point.scenePosition.x, point.scenePosition.y)
+                            root.bandPointer(local.x, local.y)
+                        }
+                        if (root.band) root.endBand(!root.bandCancelled)
+                        root.bandCancelled = false
+                        root.bandPointerRelease()
+                    } else if (transition === PointerDevice.CancelGrabExclusive) {
+                        if (root.band) root.cancelBand()
                     }
-                    if (root.band) root.endBand(!root.bandCancelled)
-                    root.bandCancelled = false
-                    root.bandPointerRelease()
-                } else if (transition === PointerDevice.CancelGrabExclusive) {
-                    if (root.band) root.cancelBand()
                 }
-            }
-            onActiveChanged: {
-                const item = loader.item
-                if (!active || !item || root.bandCancelled) return
-                if (!root.band) {
-                    const press = item.mapFromItem(null, centroid.scenePressPosition.x, centroid.scenePressPosition.y)
-                    if (!root.bandMayStartAt(press.x, press.y)) return
-                    if (!root.beginBand(press.x + item.contentX, press.y + item.contentY, centroid.modifiers)) return
-                    root.clearTypeAhead()
-                    root.cancelPendingOpen()
-                    root.forceActiveFocus()
+                onActiveChanged: {
+                    const item = loader.item
+                    if (!active || !item || root.bandCancelled) return
+                    if (!root.band) {
+                        const press = item.mapFromItem(null, centroid.scenePressPosition.x, centroid.scenePressPosition.y)
+                        if (!root.bandMayStartAt(press.x, press.y)) return
+                        if (!root.beginBand(press.x + item.contentX, press.y + item.contentY, centroid.modifiers)) return
+                        root.clearTypeAhead()
+                        root.cancelPendingOpen()
+                        root.forceActiveFocus()
+                    }
+                    const local = item.mapFromItem(null, centroid.scenePosition.x, centroid.scenePosition.y)
+                    root.bandPointer(local.x, local.y)
                 }
-                const local = item.mapFromItem(null, centroid.scenePosition.x, centroid.scenePosition.y)
-                root.bandPointer(local.x, local.y)
-            }
-            onCentroidChanged: {
-                const item = loader.item
-                // Qt resets the centroid when the released point becomes ineligible,
-                // before grabChanged. That reset is not a pointer move. The release
-                // branch samples its actual QEventPoint instead.
-                if (!item || !root.band || !(centroid.pressedButtons & Qt.LeftButton)) return
-                const local = item.mapFromItem(null, centroid.scenePosition.x, centroid.scenePosition.y)
-                root.bandPointer(local.x, local.y)
+                onCentroidChanged: {
+                    const item = loader.item
+                    // Qt resets the centroid when the released point becomes ineligible,
+                    // before grabChanged. That reset is not a pointer move. The release
+                    // branch samples its actual QEventPoint instead.
+                    if (!item || !root.band || !(centroid.pressedButtons & Qt.LeftButton)) return
+                    const local = item.mapFromItem(null, centroid.scenePosition.x, centroid.scenePosition.y)
+                    root.bandPointer(local.x, local.y)
+                }
             }
         }
         Rectangle {

@@ -47,6 +47,7 @@ QtObject {
     readonly property int padXL: spaceXL
     readonly property int pad2XL: space2XL
     readonly property int radiusXS: 4
+    readonly property int focusStrokeWidth: 2
     readonly property int radiusFull: 999
 
     // --- Typography (FontSizeTokens) ---------------------------------------------

@@ -1,7 +1,7 @@
 pragma Singleton
 import QtQuick
 
-// Motion passports M01–M12 from docs/DESIGN_REQUIREMENTS.md §19.1.
+// Motion passports M01–M12 from ../docs/DESIGN_REQUIREMENTS.md §19.1 (repository root).
 //
 // Every animation in the app goes through this object, so the contract stays in one
 // place (VIS-171): each passport fixes which properties may animate, the HICS profile
@@ -74,8 +74,9 @@ QtObject {
     /// M03 popup chrome: opacity plus a short spatial grow from the anchor.
     readonly property int popupSpatialDuration: duration("M03")
     readonly property var popupSpatialCurve: curve("M03")
-    readonly property int popupEffectsDuration: duration("M03")
-    readonly property var popupEffectsCurve: curve("M03")
+    // M03 combines two profiles: bounded opacity must not inherit spatial overshoot.
+    readonly property int popupEffectsDuration: motion.reduced ? 0 : Theme.fastEffectsDuration
+    readonly property var popupEffectsCurve: Theme.fastEffectsCurve
     /// M04 inspector width/content reveal.
     readonly property int inspectorDuration: duration("M04")
     readonly property var inspectorCurve: curve("M04")
