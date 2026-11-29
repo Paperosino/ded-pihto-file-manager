@@ -208,10 +208,16 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BAND") == 1 && !m_bandDone) {
         // moves that follow as one gesture; sending the whole gesture inside a single
         // callback folds every move into the activation sample and no centroid reaches the
         // band, so each step below runs on its own event-loop turn, as real input does.
-        const auto from = backgroundPoint(0.98);
-        const auto last = rowRect(2);
-        if (from.x() < 0 || last.isNull()) { fail("no room for the drag", 811); return; }
-        const auto to = QPointF(last.right() - 8, last.top() + 2);
+        // The band must actually cover the rows it is expected to select. The old pair
+        // started at the right edge and ended at the top-right of row 2, so the rectangle
+        // was a narrow vertical strip along the right border that intersects no row — the
+        // expectation of three selected rows could never hold. The drag now runs from the
+        // empty strip below the rows up to the left edge of the first row, which sweeps
+        // across all three.
+        const auto from = backgroundPoint(0.02);
+        const auto first = rowRect(0);
+        if (from.x() < 0 || first.isNull()) { fail("no room for the drag", 811); return; }
+        const auto to = QPointF(first.left() + 8, first.top() + 2);
         if (m_bandDragStep == 0) {
             press(from);
             ++m_bandDragStep;

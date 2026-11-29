@@ -469,15 +469,21 @@ FocusScope {
         if (!band) return
         const viewport = loader.item
         if (!viewport) return
-        updateBand(x + (viewport.contentX || 0), y + (viewport.contentY || 0))
+        // `bandPointer` receives viewport-local coordinates; the rows test the rectangle in
+        // FileView coordinates (`mapToItem(row.controller)`), so the viewport's own offset
+        // inside the view has to be added as well as its scroll position. Without it the
+        // rectangle sat `headerOffset` pixels above the rows it was supposed to sweep.
+        const offset = viewport.mapToItem(root, 0, 0)
+        updateBand(x + (viewport.contentX || 0) + offset.x, y + (viewport.contentY || 0) + offset.y)
     }
     /// Whether a viewport-local press may start a band: the column header and the rows
     /// above the pointer claim their own presses (REQ-SEL-038).
     function bandMayStartAt(x, y) {
         const viewport = loader.item
         if (!viewport || !bandAvailable || newFolderEditing || activeDirectoryModel.busy) return false
-        return y >= headerOffset && x >= 0 && y >= 0 && x < viewport.width && y < viewport.height
-            && viewport.indexAt(x + viewport.contentX, y + viewport.contentY) < 0
+        const inside = y >= headerOffset && x >= 0 && y >= 0 && x < viewport.width && y < viewport.height
+        const row = inside ? viewport.indexAt(x + viewport.contentX, y + viewport.contentY) : -99
+        return inside && row < 0
     }
     /// Let go of a press the band declined to own.
     ///
@@ -1084,7 +1090,14 @@ FocusScope {
             // header or a hover button is claimed by that item's own handler first, and
             // this handler takes over only a press nobody else wanted (REQ-SEL-038).
             dragThreshold: Qt.styleHints.startDragDistance
+            // The sibling `TapHandler` on this surface competes for the same press and
+            // wins it, which deactivated this handler one event later (the trace showed
+            // =T;=F;=T;ACT;=F;…). Both handlers take the left button unconditionally, so
+            // the drag must ask to keep the gesture once it starts moving.
+            grabPermissions: PointerHandler.CanTakeOverFromAnything
             enabled: root.bandAvailable
+            property bool handlerReleased: false
+            onGrabChanged: (grab, transition) => { handlerReleased = transition === PointerHandler.Ungrab ; }
             onActiveChanged: {
                 const item = loader.item
                 if (!item) return
@@ -1097,22 +1110,29 @@ FocusScope {
                     // `pressPosition` is already local to this handler's parent, while
                     // `mapFromItem` expects scene coordinates; mapping it again shifted the
                     // band's start by the item's offset.
-                    const local = item.mapFromItem(null, centroid.scenePressPosition.x, centroid.scenePressPosition.y)
+                    // `bandMayStartAt` speaks FileView's coordinates: it compares against
+                    // `headerOffset`, which is where the viewport starts inside this view.
+                    // Mapping the scene press into the *viewport* instead shifted it up by
+                    // the header height, so a press on a row arrived as y=16 and looked like
+                    // background above the header.
+                    const local = root.mapFromItem(null, centroid.scenePressPosition.x, centroid.scenePressPosition.y)
                     // The column header and the new-folder editor sit above the viewport in
                     // FileView, and a row claims its own press, so neither is the
                     // background where a band may start (REQ-SEL-038).
                     if (root.bandMayStartAt(local.x, local.y)) {
                         root.forceActiveFocus()
                         if (!root.beginBand(local.x + item.contentX, local.y + item.contentY, centroid.modifiers)) return
-                    } else {
-                        // A press this band must not own is released at once, so it cannot
-                        // keep the pointer grab: the header or the row underneath decides
-                        // whether that press means a sort or a selection (REQ-SEL-038).
+                    } else if (!root.band) {
+                        // A press this band must not own releases the marker so the header or
+                        // the row underneath decides what the press means (REQ-SEL-038).
+                        // Only when no band exists: an intermediate deactivation during a
+                        // live drag must not wipe the rectangle that was just computed.
                         root.bandPointerRelease()
                     }
-                } else if (root.band) {
-                    // Releasing the button commits. Escape cancels the band before this
-                    // runs (REQ-SEL-037), so the release only reports what is left.
+                } else if (root.band && handlerReleased) {
+                    // Commit only when the button is actually up. `active` also drops for a
+                    // moment during a drag (the trace shows =T;=F;=T;ACT;=F;…), and treating
+                    // every drop as the end destroyed the band before its first centroid.
                     if (root.bandCancelled) root.endBand(false)
                     else root.endBand(true)
                     root.bandCancelled = false
@@ -1120,7 +1140,11 @@ FocusScope {
             }
             onCentroidChanged: {
                 const item = loader.item
-                if (!active || !item || !root.band) return
+                // `centroidChanged` is emitted before `setActive(true)` in the same event
+                // (qquickdraghandler.cpp calls setActive at the end), so on the move that
+                // starts the drag `active` is still false while a band already exists.
+                // The band itself is the reliable signal that the gesture is ours.
+                if (!item || !root.band) return
                 const local = item.mapFromItem(null, centroid.scenePosition.x, centroid.scenePosition.y)
                 root.bandPointer(local.x, local.y)
             }
