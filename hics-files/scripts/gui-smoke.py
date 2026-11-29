@@ -824,6 +824,11 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         elif args.journal_fixture == "warnings":
             assert warning_target.read_bytes() == warning_source.read_bytes() == b"complete copy data", "warning inspection changed copied data"
     if environment.get("HICS_FM_SMOKE_MKDIR") == "1" or environment.get("HICS_FM_SMOKE_RENAME") == "1" or environment.get("HICS_FM_SMOKE_COPY_JOB") == "1" or raw_rename:
+        if environment.get("HICS_FM_SMOKE_MKDIR") == "1" and environment.get("HICS_FM_SMOKE_MKDIR_BACKGROUND") == "1":
+            log = result.stdout + result.stderr
+            assert "PASS: background menu Create folder real early draft survives exit and next frame, Escape submits nothing" in log, log
+            assert "mkdir background baseline during visible menu exit" in log, log
+            assert not os.path.lexists(home / "background-draft"), "canceled background draft created a namespace entry"
         journal = private / "state/hics-fm/undo.jsonl"
         records = [json.loads(line) for line in journal.read_text().splitlines()]
         pending = set()
