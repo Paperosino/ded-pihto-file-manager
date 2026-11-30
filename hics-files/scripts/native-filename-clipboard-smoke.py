@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Private Weston component gate; policy API transport, not actual application GUI acceptance."""
 import argparse
+import ctypes
 import hashlib
 import json
 import os
@@ -25,7 +26,7 @@ if not out.is_relative_to(Path('/var/tmp/dpfm')) or out.exists():
     p.error('output must be fresh below /var/tmp/dpfm')
 # Refuse memory-backed evidence/temp before creating the fixture.
 fs = subprocess.check_output(['findmnt', '-n', '-o', 'FSTYPE', '-T', str(out.parent)], text=True).strip()
-if fs in ('tmpfs', 'ramfs') or os.environ.get('TMPDIR') != '/var/tmp/dpfm/tmp':
+if not fs or fs in ('tmpfs', 'ramfs') or os.environ.get('TMPDIR') != '/var/tmp/dpfm/tmp':
     p.error('disk filesystem and TMPDIR=/var/tmp/dpfm/tmp are required')
 out.mkdir(mode=0o700)
 for d in ('run', 'home', 'config', 'data', 'cache', 'state'):
@@ -47,6 +48,8 @@ modules=list((prefix/'lib/libweston-15').glob('*.so'))+list((prefix/'lib/weston'
 env['WESTON_MODULE_MAP']=';'.join(x.name+'='+str(x) for x in modules)
 env['LD_LIBRARY_PATH']=str(prefix/'lib')+':'+str(prefix/'lib/weston')
 processes=[]; logs=[]; endpoints={}; sock=socket.socket(socket.AF_UNIX,socket.SOCK_DGRAM)
+readiness_watch = None
+weston_pidfd = None
 result=dict(status='running', scope=__doc__, filesystem=fs, cases=[], events=[])
 sha=lambda x:hashlib.sha256(x.read_bytes()).hexdigest()
 result['sha256']={str(x):sha(x) for x in (probe,peer,module,prefix/'bin/weston')}
@@ -96,14 +99,37 @@ def focus(name,pid):
 
 try:
     sock.bind(str(client)); sock.settimeout(2)
+    # Register before launch: no create event can race the readiness check.
+    libc = ctypes.CDLL(None, use_errno=True)
+    libc.inotify_init1.argtypes = [ctypes.c_int]
+    libc.inotify_init1.restype = ctypes.c_int
+    libc.inotify_add_watch.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_uint32]
+    libc.inotify_add_watch.restype = ctypes.c_int
+    readiness_watch = libc.inotify_init1(os.O_NONBLOCK | os.O_CLOEXEC)
+    if readiness_watch < 0:
+        readiness_watch = None
+        code = ctypes.get_errno()
+        raise OSError(code, os.strerror(code))
+    # IN_CREATE | IN_MOVED_TO | IN_DELETE_SELF | IN_MOVE_SELF.
+    if libc.inotify_add_watch(readiness_watch, os.fsencode(run), 0x100 | 0x80 | 0x400 | 0x800) < 0:
+        code = ctypes.get_errno()
+        raise OSError(code, os.strerror(code))
     weston=launch('weston',[str(prefix/'bin/weston'),'--backend=headless','--renderer=pixman','--fake-seat',
         '--shell=kiosk-shell.so','--width=1100','--height=760','--idle-time=0','--no-config',
         '--socket=private-filename','--modules='+str(module)],env)
+    weston_pidfd = os.pidfd_open(weston.pid)
     deadline=time.monotonic()+8
     while not (run/'private-filename').is_socket() or not control.is_socket():
         assert weston.poll() is None, 'Weston exited before readiness'
-        assert time.monotonic()<deadline, 'Weston readiness deadline'
-        select.select([],[],[],.01)
+        remaining = deadline-time.monotonic()
+        assert remaining > 0, 'Weston readiness deadline'
+        events, _, _ = select.select([readiness_watch, weston_pidfd], [], [], remaining)
+        assert events, 'Weston readiness deadline'
+        assert weston_pidfd not in events, 'Weston exited before readiness'
+        if readiness_watch in events:
+            os.read(readiness_watch, 65536)
+    os.close(readiness_watch); readiness_watch = None
+    os.close(weston_pidfd); weston_pidfd = None
     stock_env=dict(env,QT_QPA_PLATFORM_PLUGIN_PATH=str(stock))
     launch('peer',[str(peer)],stock_env,True)
     peer_ready=wait('peer',lambda e:e.get('ready'))
@@ -144,6 +170,8 @@ try:
 except BaseException as error:
     result['status']='failed';result['error']=repr(error);raise
 finally:
+    for fd in (readiness_watch, weston_pidfd):
+        if fd is not None: os.close(fd)
     for proc in reversed(processes):
         if proc.poll() is None:
             os.killpg(proc.pid,signal.SIGTERM)
