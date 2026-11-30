@@ -39,8 +39,39 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
     }
     if (p.dispatching || p.stage < 0) return;
     QScopedValueRollback<bool> dispatchGuard(p.dispatching, true);
+    auto pointerState = [&] {
+        auto* pane = root->findChild<QQuickItem*>("folderView");
+        auto* editor = pane ? pane->findChild<QObject*>("newFolderEditor") : nullptr;
+        auto* name = pane ? pane->findChild<QQuickItem*>("newFolderName") : nullptr;
+        auto intent = [&](const char* property) {
+            const auto raw = pane ? pane->property(property) : QVariant();
+            if (raw.canConvert<QJSValue>()) {
+                const auto value = raw.value<QJSValue>();
+                return QJsonObject{{"present", value.isObject() && !value.isNull()},
+                    {"inputRevision", QJsonValue::fromVariant(value.property("inputRevision").toVariant())}};
+            }
+            const auto values = raw.toMap();
+            return QJsonObject{{"present", !values.isEmpty()},
+                {"inputRevision", QJsonValue::fromVariant(values.value("inputRevision"))}};
+        };
+        auto* focusWindow = QGuiApplication::focusWindow();
+        return QJsonObject{{"windowActive", window->isActive()}, {"focusWindowIsWindow", focusWindow == window},
+            {"focusWindow", focusWindow ? focusWindow->objectName() : QString()},
+            {"inputIntentRevision", QJsonValue::fromVariant(root->property("inputIntentRevision"))},
+            {"externalInputRevision", pane ? QJsonValue::fromVariant(pane->property("externalInputRevision")) : QJsonValue()},
+            {"outsideRenamePress", intent("outsideRenamePress")}, {"outsideRenameAttempt", intent("outsideRenameAttempt")},
+            {"newFolderEditing", pane && pane->property("newFolderEditing").toBool()},
+            {"renamingEntry", pane && pane->property("renamingEntry").toBool()},
+            {"fieldFocus", name && name->hasActiveFocus()},
+            {"nativeMenuVisible", editor && editor->property("nativeMenuVisible").toBool()},
+            {"paneActive", pane && pane->property("paneActive").toBool()},
+            {"contextMenuShowing", pane && pane->property("contextMenuShowing").toBool()}};
+    };
     auto fail = [&](const char* reason) {
         qWarning() << "rename-workflow stage" << p.stage << reason << "focus" << window->activeFocusItem();
+        qWarning().noquote() << "rename-workflow failure input state" << QJsonDocument(pointerState()).toJson(QJsonDocument::Compact);
+        if (!p.pointerEvents.isEmpty())
+            qWarning().noquote() << "rename-workflow last pointer event trace" << QJsonDocument(p.pointerEvents.last().toObject()).toJson(QJsonDocument::Compact);
         const auto path = qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT") + QStringLiteral(".failure-stage%1.png").arg(p.stage);
         p.stage = -1;
         p.failureGrab = window->contentItem()->grabToImage();
@@ -157,13 +188,21 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         const QList<QEvent::Type> events = drag
             ? QList<QEvent::Type>{QEvent::MouseMove, QEvent::MouseButtonPress, QEvent::MouseMove, QEvent::MouseButtonRelease}
             : QList<QEvent::Type>{QEvent::MouseMove, QEvent::MouseButtonPress, QEvent::MouseButtonRelease};
+        QJsonArray eventTrace;
         for (auto type : events) {
             const auto eventPoint = drag && pressed ? point + QPointF(0, QGuiApplication::styleHints()->startDragDistance()+24) : point;
             QMouseEvent event(type, eventPoint, window->mapToGlobal(eventPoint), type == QEvent::MouseMove ? Qt::NoButton : button,
                 (type == QEvent::MouseButtonPress || (type == QEvent::MouseMove && pressed)) ? button : Qt::NoButton, Qt::NoModifier);
-            event.setTimestamp(++p.timestamp); QCoreApplication::sendEvent(window, &event);
+            event.setTimestamp(++p.timestamp);
+            QJsonObject trace{{"type", type == QEvent::MouseMove ? "MouseMove" : type == QEvent::MouseButtonPress ? "MouseButtonPress" : "MouseButtonRelease"},
+                {"point", QJsonArray{eventPoint.x(), eventPoint.y()}}, {"button", int(event.button())},
+                {"buttons", int(event.buttons())}, {"before", pointerState()}};
+            QCoreApplication::sendEvent(window, &event);
+            trace.insert("after", pointerState());
+            eventTrace.append(trace);
             if (type == QEvent::MouseButtonPress) pressed = true;
         }
+        eventReceipt.insert("events", eventTrace);
         eventReceipt.insert("focusAfter", focusSnapshot());
         p.pointerEvents.append(eventReceipt);
         return true;
