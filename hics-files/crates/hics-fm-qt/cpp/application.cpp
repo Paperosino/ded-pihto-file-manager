@@ -37,6 +37,7 @@
 #include "blob_raster.h"
 #include "messages.h"
 #include "menu_control.h"
+#include "passive_tap_observer.h"
 #include <QGuiApplication>
 #include "palette.h"
 #include "format.h"
@@ -96,11 +97,27 @@ Q_IMPORT_PLUGIN(Hics_Files_plugin);
 namespace hics {
 namespace {
 class WatchInputObserver final : public QObject {
+    QPointer<QObject> m_root;
     QPointer<QObject> m_main;
     QPointer<QObject> m_destination;
 public:
-    explicit WatchInputObserver(QObject* root) : QObject(root), m_main(root->findChild<QObject*>("folderModel")), m_destination(root->findChild<QObject*>("copyDestinationModel")) {}
-    bool eventFilter(QObject*, QEvent* event) override {
+    explicit WatchInputObserver(QObject* root) : QObject(root), m_root(root), m_main(root->findChild<QObject*>("folderModel")), m_destination(root->findChild<QObject*>("copyDestinationModel")) {}
+    bool eventFilter(QObject* watched, QEvent* event) override {
+        const auto type = event->type();
+        const bool pointerPress = type == QEvent::MouseButtonPress || type == QEvent::MouseButtonDblClick;
+        // Count primary delivery once at the window, not every QQuickItem
+        // redispatch of the same event. An IME commit may target the item directly.
+        const bool windowInput = (pointerPress || type == QEvent::KeyPress || type == QEvent::Wheel
+            || type == QEvent::TouchBegin || type == QEvent::TabletPress) && qobject_cast<QWindow*>(watched);
+        const auto* input = type == QEvent::InputMethod ? static_cast<QInputMethodEvent*>(event) : nullptr;
+        const bool imeInput = input && (!input->commitString().isEmpty() || !input->preeditString().isEmpty()
+            || input->replacementLength() != 0);
+        if (windowInput || imeInput || type == QEvent::Shortcut) {
+            QPointer<WatchInputObserver> self(this);
+            QPointer<QObject> receiver(watched);
+            if (m_root) QMetaObject::invokeMethod(m_root, "observeUserInput", Qt::DirectConnection);
+            if (!self || !receiver) return !receiver;
+        }
         switch(event->type()) {
         case QEvent::KeyPress: case QEvent::MouseButtonPress: case QEvent::Wheel: case QEvent::TouchBegin:
             if(m_main) QMetaObject::invokeMethod(m_main,"touchWatcher");
@@ -259,6 +276,11 @@ void load_ui(QQmlApplicationEngine& engine) {
     qmlRegisterRevision<QQuickPopup, QT_VERSION_MINOR>("Hics.Native", QT_VERSION_MAJOR, 0);
     qmlRegisterRevision<QQuickMenu, QT_VERSION_MINOR>("Hics.Native", QT_VERSION_MAJOR, 0);
     qmlRegisterType<hics::MenuControl>("Hics.Native", QT_VERSION_MAJOR, QT_VERSION_MINOR, "MenuControl");
+    qmlRegisterRevision<QQuickPointerHandler, QT_VERSION_MINOR>("Hics.Native", QT_VERSION_MAJOR, 0);
+    qmlRegisterRevision<QQuickPointerDeviceHandler, QT_VERSION_MINOR>("Hics.Native", QT_VERSION_MAJOR, 0);
+    qmlRegisterRevision<QQuickSinglePointHandler, QT_VERSION_MINOR>("Hics.Native", QT_VERSION_MAJOR, 0);
+    qmlRegisterRevision<QQuickTapHandler, QT_VERSION_MINOR>("Hics.Native", QT_VERSION_MAJOR, 0);
+    qmlRegisterType<hics::PassiveTapObserver>("Hics.Native", QT_VERSION_MAJOR, QT_VERSION_MINOR, "PassiveTapObserver");
     install_translations(engine);
     engine.rootContext()->setContextProperty("cutLifecycle", &ClipboardIntentTracker::instance());
     engine.rootContext()->setContextProperty("fileClipboardReader", new WaylandClipboardReader(&engine));

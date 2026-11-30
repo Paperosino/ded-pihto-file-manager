@@ -148,6 +148,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let menu_includes = menu_private_includes()?;
     println!("cargo:rerun-if-changed=cpp/menu_control.h");
     println!("cargo:rerun-if-changed=cpp/menu_control.cpp");
+    println!("cargo:rerun-if-changed=cpp/passive_tap_observer.h");
+    println!("cargo:rerun-if-changed=cpp/passive_tap_observer.cpp");
     // Track the whole C++ directory rather than a hand-kept list. The list used to name
     // individual smoke_*.inc files and missed `application.cpp` itself, so editing the main
     // C++ source did not trigger a rebuild: cargo reported "Finished" and the previous
@@ -216,6 +218,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .qobject_header(cxx_qt_build::QObjectHeaderOpts::from("cpp/menu_control.h").moc_arguments(
             cxx_qt_build::MocArguments::default().include_paths(menu_includes.clone()),
         ))
+        .qobject_header(
+            cxx_qt_build::QObjectHeaderOpts::from("cpp/passive_tap_observer.h").moc_arguments(
+                cxx_qt_build::MocArguments::default().include_paths(menu_includes.clone()),
+            ),
+        )
         .qobject_header("cpp/palette.h")
         .qobject_header("cpp/portal_client.h")
         .qobject_header("cpp/clipboard_reader.h")
@@ -238,6 +245,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .file("cpp/folder_model_shim.cpp")
                 .file("cpp/application.cpp")
                 .file("cpp/menu_control.cpp")
+                .file("cpp/passive_tap_observer.cpp")
                 .file("cpp/palette.cpp")
                 .file("cpp/portal_client.cpp")
                 .file("cpp/clipboard_reader.cpp")

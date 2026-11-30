@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Window
 import Hics.Files 1.0
+import Hics.Native
 FocusScope {
     id: root
     property real paneFrameRadius: 0
@@ -323,7 +324,7 @@ FocusScope {
         z: root.Overlay.overlay ? root.Overlay.overlay.z - 1 : 1
         visible: root.newFolderEditing && root.renamingEntry && root.visible && root.enabled
         enabled: visible
-        TapHandler {
+        PassiveTapObserver {
             objectName: "renameOutsideTapHandler"
             acceptedButtons: Qt.AllButtons
             gesturePolicy: TapHandler.DragThreshold
