@@ -133,12 +133,20 @@ Rectangle {
             nameField.forceActiveFocus()
         }
     }
+    function selectNameAll() {
+        // Qt 6.12 undo can leave its internal selection cache inconsistent with
+        // the public range. Reset it before requesting the full selection.
+        nameField.deselect()
+        nameField.selectAll()
+    }
     function focusName() {
         discardSubmittedSelection()
         nameField.forceActiveFocus()
         const end = renameMode && !directoryModel.renameDirectory ? nameField.text.lastIndexOf(".") : -1
-        if (end > 0) nameField.select(0, end)
-        else nameField.selectAll()
+        if (end > 0) {
+            nameField.deselect()
+            nameField.select(0, end)
+        } else selectNameAll()
     }
     function submit(direction = 0, savedSelection = null) {
         if (directoryModel.creatingDirectory || continuationPending || nameField.inputMethodComposing) return
@@ -202,7 +210,7 @@ Rectangle {
                     HicsMenuItem { objectName: "renameTextPasteAction"; text: qsTr("Paste"); symbol: "content_paste"; enabled: !nameField.readOnly && nameField.canPaste; onTriggered: nameField.paste() }
                     HicsMenuItem { objectName: "renameTextDeleteAction"; text: qsTr("Delete"); symbol: "delete"; enabled: !nameField.readOnly && editor.hasNameSelection; onTriggered: nameField.remove(nameField.selectionStart, nameField.selectionEnd) }
                     MenuSeparator {}
-                    HicsMenuItem { objectName: "renameTextSelectAllAction"; text: qsTr("Select all"); symbol: "select_all"; enabled: nameField.length > 0; onTriggered: nameField.selectAll() }
+                    HicsMenuItem { objectName: "renameTextSelectAllAction"; text: qsTr("Select all"); symbol: "select_all"; enabled: nameField.length > 0; onTriggered: editor.selectNameAll() }
                 }
                 onTextEdited: editor.discardSubmittedSelection()
                 color: Theme.mOnSurface
@@ -232,6 +240,12 @@ Rectangle {
                 function submit() { if (!inputMethodComposing) editor.submit() }
                 // §9's commit-and-next applies only to the name field. Other
                 // editor controls retain their normal form traversal (VIS-118).
+                Keys.onPressed: event => {
+                    if (!inputMethodComposing && event.matches(StandardKey.SelectAll)) {
+                        editor.selectNameAll()
+                        event.accepted = true
+                    } else event.accepted = false
+                }
                 Keys.onTabPressed: event => {
                     if (!editor.renameMode || inputMethodComposing) { event.accepted = false; return }
                     event.accepted = true
