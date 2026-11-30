@@ -537,6 +537,8 @@ FocusScope {
         entryEditSourceSnapshot = sources
         renamingEntry = true
         newFolderEditing = true
+        creationEditor.renameSelectBasenameOnly = typeof hicsPreferences === "undefined"
+            || hicsPreferences.renameSelectBasenameOnly
         creationEditor.text = owner.renameName
         // Native menus hand focus back before their exit transition. Finish the
         // synchronous admission before the next key can reach the old endpoint.

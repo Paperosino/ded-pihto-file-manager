@@ -10,6 +10,13 @@ mod qobject {
         #[qobject]
         #[qml_element]
         #[qproperty(bool, single_click_open, cxx_name = "singleClickOpen", READ, NOTIFY)]
+        #[qproperty(
+            bool,
+            rename_select_basename_only,
+            cxx_name = "renameSelectBasenameOnly",
+            READ,
+            NOTIFY
+        )]
         #[qproperty(bool, ready, READ, NOTIFY)]
         #[qproperty(bool, busy, READ, NOTIFY)]
         #[qproperty(QString, error, READ, NOTIFY)]
@@ -24,6 +31,9 @@ mod qobject {
         #[qinvokable]
         #[cxx_name = "requestSingleClickOpen"]
         fn request_single_click_open(self: Pin<&mut PreferencesModel>, enabled: bool);
+        #[qinvokable]
+        #[cxx_name = "requestRenameSelectBasenameOnly"]
+        fn request_rename_select_basename_only(self: Pin<&mut PreferencesModel>, enabled: bool);
     }
     impl cxx_qt::Threading for PreferencesModel {}
 }
@@ -40,15 +50,46 @@ use std::{
 use toml_edit::{DocumentMut, value};
 
 /// Projection of one application-owned preference store, shared by all panels.
-#[derive(Default)]
 pub struct PreferencesModelRust {
     single_click_open: bool,
+    rename_select_basename_only: bool,
     ready: bool,
     busy: bool,
     error: QString,
     details: QString,
     view_state_error: QString,
     view_state_folder_uri: QString,
+}
+
+impl Default for PreferencesModelRust {
+    fn default() -> Self {
+        Self {
+            single_click_open: false,
+            rename_select_basename_only: true,
+            ready: false,
+            busy: false,
+            error: QString::default(),
+            details: QString::default(),
+            view_state_error: QString::default(),
+            view_state_folder_uri: QString::default(),
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+enum Change {
+    SingleClick(bool),
+    RenameSelection(bool),
+}
+impl Change {
+    fn setting(self) -> (&'static str, &'static str, bool) {
+        match self {
+            Self::SingleClick(enabled) => ("view", "single_click_open", enabled),
+            Self::RenameSelection(enabled) => {
+                ("interaction", "rename_select_basename_only", enabled)
+            },
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -84,10 +125,17 @@ impl qobject::PreferencesModel {
         if *self.busy() || !*self.ready() {
             return;
         }
-        self.as_mut().start(Some(enabled));
+        self.as_mut().start(Some(Change::SingleClick(enabled)));
     }
 
-    fn start(mut self: Pin<&mut Self>, requested: Option<bool>) {
+    fn request_rename_select_basename_only(mut self: Pin<&mut Self>, enabled: bool) {
+        if *self.busy() || !*self.ready() {
+            return;
+        }
+        self.as_mut().start(Some(Change::RenameSelection(enabled)));
+    }
+
+    fn start(mut self: Pin<&mut Self>, requested: Option<Change>) {
         let Some(runtime) = crate::RUNTIME.get() else {
             self.as_mut()
                 .finish(Err(Failure::new("runtime", "runtime unavailable")), requested.is_none());
@@ -101,11 +149,8 @@ impl qobject::PreferencesModel {
                 let path = config_path()
                     .ok_or_else(|| Failure::new("read", "no absolute configuration directory"))?;
                 match requested {
-                    Some(enabled) => {
-                        save(&path, enabled)?;
-                        Ok(enabled)
-                    },
-                    None => load(&path),
+                    Some(change) => save_setting(&path, change),
+                    None => load_policies(&path),
                 }
             })
             .await
@@ -115,10 +160,11 @@ impl qobject::PreferencesModel {
         });
     }
 
-    fn finish(mut self: Pin<&mut Self>, result: Result<bool, Failure>, loading: bool) {
+    fn finish(mut self: Pin<&mut Self>, result: Result<(bool, bool), Failure>, loading: bool) {
         match result {
-            Ok(enabled) => {
-                self.as_mut().rust_mut().single_click_open = enabled;
+            Ok((single_click, rename_basename)) => {
+                self.as_mut().rust_mut().single_click_open = single_click;
+                self.as_mut().rust_mut().rename_select_basename_only = rename_basename;
                 self.as_mut().rust_mut().error = QString::default();
                 self.as_mut().rust_mut().details = QString::default();
             },
@@ -127,6 +173,7 @@ impl qobject::PreferencesModel {
                 // Failed saves retain the committed policy. Invalid loads use the documented default.
                 if loading {
                     self.as_mut().rust_mut().single_click_open = false;
+                    self.as_mut().rust_mut().rename_select_basename_only = true;
                 }
                 self.as_mut().rust_mut().error = QString::from(error.code);
                 self.as_mut().rust_mut().details = QString::from(&error.details);
@@ -135,6 +182,7 @@ impl qobject::PreferencesModel {
         self.as_mut().rust_mut().ready = true;
         self.as_mut().rust_mut().busy = false;
         self.as_mut().single_click_open_changed();
+        self.as_mut().rename_select_basename_only_changed();
         self.as_mut().error_changed();
         self.as_mut().details_changed();
         self.as_mut().ready_changed();
@@ -191,19 +239,46 @@ fn decode(bytes: &[u8]) -> Result<DocumentMut, Failure> {
             return Err(Failure::new("invalid", "view.single_click_open must be a boolean"));
         }
     }
+    if let Some(interaction) = document.get("interaction") {
+        let Some(table) = interaction.as_table_like() else {
+            return Err(Failure::new("invalid", "interaction must be a TOML table"));
+        };
+        if table.get("rename_select_basename_only").is_some_and(|item| item.as_bool().is_none()) {
+            return Err(Failure::new(
+                "invalid",
+                "interaction.rename_select_basename_only must be a boolean",
+            ));
+        }
+    }
     Ok(document)
 }
 
-fn load(path: &Path) -> Result<bool, Failure> {
+fn load_policies(path: &Path) -> Result<(bool, bool), Failure> {
     let Some(bytes) = read(path)? else {
-        return Ok(false);
+        return Ok((false, true));
     };
     let document = decode(&bytes)?;
-    Ok(document
-        .get("view")
-        .and_then(|view| view.get("single_click_open"))
-        .and_then(toml_edit::Item::as_bool)
-        .unwrap_or(false))
+    Ok(policies(&document))
+}
+
+fn policies(document: &DocumentMut) -> (bool, bool) {
+    (
+        document
+            .get("view")
+            .and_then(|table| table.get("single_click_open"))
+            .and_then(toml_edit::Item::as_bool)
+            .unwrap_or(false),
+        document
+            .get("interaction")
+            .and_then(|table| table.get("rename_select_basename_only"))
+            .and_then(toml_edit::Item::as_bool)
+            .unwrap_or(true),
+    )
+}
+
+#[cfg(test)]
+fn load(path: &Path) -> Result<bool, Failure> {
+    load_policies(path).map(|policies| policies.0)
 }
 
 fn backup(path: &Path, bytes: &[u8]) -> io::Result<()> {
@@ -230,7 +305,13 @@ fn backup(path: &Path, bytes: &[u8]) -> io::Result<()> {
     Err(io::Error::other("configuration backup limit reached"))
 }
 
+#[cfg(test)]
 fn save(path: &Path, enabled: bool) -> Result<(), Failure> {
+    save_setting(path, Change::SingleClick(enabled)).map(|_| ())
+}
+
+fn save_setting(path: &Path, change: Change) -> Result<(bool, bool), Failure> {
+    let (section, key, enabled) = change.setting();
     let parent = path.parent().ok_or_else(|| Failure::new("write", "no configuration parent"))?;
     fs::create_dir_all(parent).map_err(|error| Failure::new("write", error))?;
     let mut document = match read(path)? {
@@ -248,21 +329,20 @@ fn save(path: &Path, enabled: bool) -> Result<(), Failure> {
         document["version"] = value(1);
     }
     let mut setting = value(enabled);
-    if let Some(previous) = document
-        .get("view")
-        .and_then(|view| view.get("single_click_open"))
-        .and_then(toml_edit::Item::as_value)
+    if let Some(previous) =
+        document.get(section).and_then(|table| table.get(key)).and_then(toml_edit::Item::as_value)
     {
         if let Some(next) = setting.as_value_mut() {
             *next.decor_mut() = previous.decor().clone();
         }
     }
-    document["view"]["single_click_open"] = setting;
+    document[section][key] = setting;
     let encoded = document.to_string();
     if encoded.len() as u64 > MAX_CONFIG_BYTES {
         return Err(Failure::new("write", "updated config.toml would exceed 1 MiB"));
     }
-    write_atomic(path, encoded.as_bytes()).map_err(|error| Failure::new("write", error))
+    write_atomic(path, encoded.as_bytes()).map_err(|error| Failure::new("write", error))?;
+    Ok(policies(&document))
 }
 
 pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
@@ -278,6 +358,36 @@ pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
 mod tests {
     use super::*;
     type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+    #[test]
+    fn rename_selection_defaults_and_shared_writes_preserve_other_policy() -> TestResult {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("config.toml");
+        assert!(PreferencesModelRust::default().rename_select_basename_only);
+        assert_eq!(load_policies(&path).map_err(|failure| failure.details)?, (false, true));
+        fs::write(
+            &path,
+            "version = 1\n[view]\nsingle_click_open = true\n[interaction]\nrename_select_basename_only = true # selection\nfuture_option = 42\n",
+        )?;
+        assert_eq!(
+            save_setting(&path, Change::RenameSelection(false))
+                .map_err(|failure| failure.details)?,
+            (true, false)
+        );
+        assert_eq!(load_policies(&path).map_err(|failure| failure.details)?, (true, false));
+        save(&path, false).map_err(|failure| failure.details)?;
+        assert_eq!(load_policies(&path).map_err(|failure| failure.details)?, (false, false));
+        let text = fs::read_to_string(&path)?;
+        assert!(text.contains("# selection"));
+        assert!(text.contains("future_option = 42"));
+        for invalid in [
+            "version = 1\ninteraction = false\n",
+            "version = 1\n[interaction]\nrename_select_basename_only = 'false'\n",
+        ] {
+            assert!(decode(invalid.as_bytes()).is_err());
+        }
+        Ok(())
+    }
 
     #[test]
     fn saved_policy_reloads_and_preserves_unowned_settings_and_comments() -> TestResult {

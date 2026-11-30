@@ -30,6 +30,8 @@ Rectangle {
     readonly property real fieldTop: fieldCenter.y - nameField.height / 2
     readonly property real fieldBottom: fieldCenter.y + nameField.height / 2
     property bool renameMode: false
+    // Captured by beginRename; preference changes never disturb an active draft.
+    property bool renameSelectBasenameOnly: true
     property bool continuationPending: false
     property bool anchoredPlacement: true
     property real viewportHeight: 0
@@ -164,7 +166,7 @@ Rectangle {
     function focusName() {
         discardSubmittedSelection()
         nameField.forceActiveFocus()
-        const end = renameMode && !directoryModel.renameDirectory ? nameField.text.lastIndexOf(".") : -1
+        const end = renameMode && renameSelectBasenameOnly && !directoryModel.renameDirectory ? nameField.text.lastIndexOf(".") : -1
         if (end > 0) {
             nameField.deselect()
             nameField.select(0, end)

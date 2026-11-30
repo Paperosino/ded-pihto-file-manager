@@ -831,6 +831,18 @@ ApplicationWindow {
                                     checked = Qt.binding(() => hicsPreferences.singleClickOpen)
                                 }
                             }
+                            HicsMenuItem {
+                                objectName: "renameSelectBasenameOnlyAction"
+                                text: qsTr("Select only the name when renaming files")
+                                symbol: "edit"
+                                checkable: true
+                                checked: hicsPreferences.renameSelectBasenameOnly
+                                enabled: hicsPreferences.ready && !hicsPreferences.busy
+                                onTriggered: {
+                                    hicsPreferences.requestRenameSelectBasenameOnly(!hicsPreferences.renameSelectBasenameOnly)
+                                    checked = Qt.binding(() => hicsPreferences.renameSelectBasenameOnly)
+                                }
+                            }
                         }
                     }
                 }
