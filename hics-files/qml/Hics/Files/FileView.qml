@@ -175,10 +175,16 @@ FocusScope {
                 ancestor.x; ancestor.y; ancestor.width; ancestor.height
                 if (ancestor.clip) {
                     const clip = ancestor.mapToItem(root, 0, 0)
-                    left = Math.max(left, clip.x)
-                    top = Math.max(top, clip.y)
-                    right = Math.min(right, clip.x + ancestor.width)
-                    bottom = Math.min(bottom, clip.y + ancestor.height)
+                    if (item === name) {
+                        if (renameTargetRect.x < clip.x || renameTargetRect.x + name.width > clip.x + ancestor.width
+                                || fieldTop < clip.y || fieldBottom > clip.y + ancestor.height)
+                            return Qt.rect(0, 0, 0, 0)
+                    } else {
+                        left = Math.max(left, clip.x)
+                        top = Math.max(top, clip.y)
+                        right = Math.min(right, clip.x + ancestor.width)
+                        bottom = Math.min(bottom, clip.y + ancestor.height)
+                    }
                 }
                 ancestor = ancestor.parent
             }
