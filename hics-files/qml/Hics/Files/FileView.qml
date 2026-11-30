@@ -273,16 +273,18 @@ FocusScope {
         next.phase = "awaitingProjection"
         renameContinuation.restart()
     }
+    property real externalInputRevision: 0
+    onExternalInputRevisionChanged: outsideRenameAttempt = null
     property bool paneActive: true
     onPaneActiveChanged: if (!paneActive) outsideRenameAttempt = null
     onExternalModalOpenChanged: if (externalModalOpen) outsideRenameAttempt = null
-    onContextMenuVisibleChanged: if (contextMenuVisible) outsideRenameAttempt = null
+    onContextMenuShowingChanged: if (contextMenuShowing) outsideRenameAttempt = null
     property bool outsideRenameSubmitted: false
     property var outsideRenamePress: null
     property var outsideRenameAttempt: null
     function outsideRenameCurrent(intent) {
         return intent && newFolderEditing && renamingEntry && visible && enabled
-            && !externalModalOpen && !contextMenuVisible && !creationEditor.nativeMenuVisible
+            && !externalModalOpen && !contextMenuShowing && !creationEditor.nativeMenuVisible
             && entryEditOwner === intent.owner && activeDirectoryModel === intent.owner
             && intent.location === intent.owner.location && intent.mode === mode && intent.tree === treeActive
             && intent.generation === entryEditGeneration && intent.uri === renameTargetUri
@@ -290,7 +292,8 @@ FocusScope {
     }
     function outsideRenameMayRestore() {
         const intent = outsideRenameAttempt
-        return paneActive && outsideRenameCurrent(intent) && intent.focus === root.Window.window.activeFocusItem
+        return paneActive && outsideRenameCurrent(intent)
+            && intent.inputRevision === externalInputRevision && intent.focus === root.Window.window.activeFocusItem
     }
     // Passive observation preserves the clicked control's normal press/release.
     // Focus changes alone (including programmatic changes) never submit a rename.
@@ -318,6 +321,7 @@ FocusScope {
             if (!root.outsideRenameCurrent(intent) || creationEditor.inputMethodComposing
                     || intent.selection.text !== creationEditor.text
                     || creationEditor.containsEditingPoint(point.scenePosition)) return
+            intent.inputRevision = root.externalInputRevision
             intent.focus = root.Window.window.activeFocusItem
             root.outsideRenameAttempt = intent
             creationEditor.submit(0, intent.selection)
@@ -345,7 +349,7 @@ FocusScope {
             outsideRenameAttempt = null
             newFolderEditing = false
             renamingEntry = false
-            if (!outside || (editorOwnsFocus && paneActive && !externalModalOpen && !contextMenuVisible)) focusContent()
+            if (!outside || (editorOwnsFocus && paneActive && !externalModalOpen && !contextMenuShowing)) focusContent()
             return
         }
         next.finished = true

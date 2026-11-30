@@ -6,6 +6,8 @@ import Hics.Files 1.0
 
 ApplicationWindow {
     id: window
+    property real inputIntentRevision: 0
+    function observeUserInput() { ++inputIntentRevision }
     /// Whether a second panel is open (REQ-VIEW-060).
     property bool splitOpen: false
     property bool secondaryCreated: false
@@ -1027,6 +1029,7 @@ ApplicationWindow {
             spacing: 0
         FileView {
             paneActive: !window.secondaryActive
+            externalInputRevision: window.inputIntentRevision
             id: view
             paneFrameRadius: window.splitOpen ? Theme.radiusMedium : 0
             objectName: "folderView"
@@ -1086,6 +1089,7 @@ ApplicationWindow {
                 FileView {
                     id: secondaryView
                     paneActive: window.secondaryActive
+                    externalInputRevision: window.inputIntentRevision
                     paneFrameRadius: window.splitOpen ? Theme.radiusMedium : 0
                     visible: secondaryLoader.visible
                     enabled: visible
