@@ -69,6 +69,12 @@ class RuntimeValidationTests(unittest.TestCase):
         self.assertEqual(environment['QT_QPA_PLATFORM_PLUGIN_PATH'], str(self.plugin.parent))
         self.assertEqual(dict(os.environ), before)
 
+    def test_v1_only_manifest_cannot_claim_primary_support(self):
+        self.manifest['api'] = 'hics_wayland_clipboard_receive_v1'
+        self.write_manifest()
+        with self.assertRaisesRegex(RuntimeValidationError, 'requires API'):
+            validate_runtime(self.prefix)
+
     def test_rejects_changed_library_and_host_hash(self):
         self.library.write_bytes(b'changed')
         with self.assertRaisesRegex(RuntimeValidationError, 'Wayland library SHA256 mismatch'):

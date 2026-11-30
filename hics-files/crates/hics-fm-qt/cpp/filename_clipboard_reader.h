@@ -32,6 +32,7 @@ private:
     QClipboard::Mode m_mode = QClipboard::Clipboard;
     QPointer<const QMimeData> m_source;
     QElapsedTimer m_elapsed;
+    QTimer m_timeout;
     wl_display* m_display = nullptr;
     wl_seat* m_seat = nullptr; // Qt-owned identity, never dereferenced.
     bool m_workerActive = false;

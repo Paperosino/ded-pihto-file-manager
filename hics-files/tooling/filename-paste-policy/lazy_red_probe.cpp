@@ -34,6 +34,15 @@ int main(int argc, char** argv) {
     QGuiApplication::clipboard()->setMimeData(data);
     data->armed = true;
     policy.paste();
+    if (policy.metaObject()->indexOfProperty("busy") >= 0) {
+        QCoreApplication::processEvents();
+        if (data->fired || field.text() != "stable" || field.isReadOnly() || policy.property("busy").toBool()) {
+            std::fprintf(stderr, "FAIL async policy invoked untrusted lazy retrieval or remained busy\n");
+            return 1;
+        }
+        std::puts("PASS async policy never invokes untrusted lazy retrieval");
+        return 0;
+    }
     if (!data->fired) { std::fprintf(stderr, "FAIL lazy callback did not execute; not a valid reentrancy run\n"); return 2; }
     if (field.text() != "stable") {
         std::fprintf(stderr, "FAIL lazy readOnly transition allowed stale paste (harmless RED oracle)\n");

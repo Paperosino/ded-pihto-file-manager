@@ -28,6 +28,8 @@ void FilenameClipboardReader::publishText(const QString& text, bool primary) {
         primary ? QClipboard::Selection : QClipboard::Clipboard);
 }
 FilenameClipboardReader::FilenameClipboardReader(QObject* parent) : QObject(parent) {
+    m_timeout.setSingleShot(true);
+    connect(&m_timeout, &QTimer::timeout, this, [this] { finish({}, false, QStringLiteral("clipboard-timeout")); });
     connect(&m_barrier, &ClipboardBarrier::finished, this, [this](bool success) {
         if (!m_request) return;
         if (m_barrierRequest != m_request) { begin();return; }
@@ -74,6 +76,7 @@ void FilenameClipboardReader::cancel() {
     if (m_request) m_request->store(true);
     m_request.reset();
     m_completion = {};
+    m_timeout.stop();
     m_source.clear();
     m_captured = false;
     if (m_stream) m_stream->cancel();
@@ -85,12 +88,19 @@ void FilenameClipboardReader::read(bool primary, Completion completion) {
     m_completion = std::move(completion);
     m_request = std::make_shared<std::atomic_bool>(false);
     m_elapsed.start();
+    m_timeout.start(5000);
+    // Freeze Qt's exact selection at command admission. The barrier can update
+    // Qt's event queue, but can never substitute a newer offer into this intent.
+    m_source = QGuiApplication::clipboard()->mimeData(m_mode);
+    m_captured = true;
     begin();
 }
 void FilenameClipboardReader::begin() {
     if (!m_request || m_workerActive || m_barrier.busy()) return;
     if (m_elapsed.elapsed() >= 5000) { finish({}, false, QStringLiteral("clipboard-timeout"));return; }
-    m_source = QGuiApplication::clipboard()->mimeData(m_mode);
+    if (!m_source || QGuiApplication::clipboard()->mimeData(m_mode) != m_source.data()) {
+        finish({}, false, QStringLiteral("clipboard-changed"));return;
+    }
     // This final private class is created only by publishText. Arbitrary concrete
     // QMimeData and ownsClipboard() alone are deliberately not trusted.
     if (const auto* owned = dynamic_cast<const OwnedTextMimeData*>(m_source.data())) {
@@ -102,7 +112,6 @@ void FilenameClipboardReader::begin() {
         }, Qt::QueuedConnection);
         return;
     }
-    m_source.clear();
     // Only the tracker proves this concrete eager publication belongs to us.
     auto& tracker = ClipboardIntentTracker::instance();
     const auto intent = tracker.latest();
@@ -146,9 +155,7 @@ void FilenameClipboardReader::receiveOffer() {
     const auto* native = qGuiApp->nativeInterface<QNativeInterface::QWaylandApplication>();
     if (!native || native->seat() != m_seat) { finish({}, false, QStringLiteral("clipboard-changed"));return; }
 #endif
-    m_source = QGuiApplication::clipboard()->mimeData(m_mode);
-    m_captured = true;
-    if (!m_source) { finish({}, false, QStringLiteral("clipboard-no-text"));return; }
+    if (!m_source || QGuiApplication::clipboard()->mimeData(m_mode) != m_source.data()) { finish({}, false, QStringLiteral("clipboard-no-text"));return; }
     const auto types = m_source->formats(); // metadata only, never data()/text()
     const auto mime = types.contains(QStringLiteral("text/plain;charset=utf-8"))
         ? QByteArrayLiteral("text/plain;charset=utf-8") : QByteArrayLiteral("text/plain");
@@ -181,6 +188,9 @@ void FilenameClipboardReader::finish(QString text, bool truncated, QString error
         text.clear();truncated = false;error = QStringLiteral("clipboard-changed");
     }
     if (error.isEmpty() && m_elapsed.elapsed() >= 5000) { text.clear();truncated = false;error = QStringLiteral("clipboard-timeout"); }
+    m_timeout.stop();
+    if (m_stream) m_stream->cancel();
+    m_barrier.cancel();
     auto completion = std::move(m_completion);
     m_request.reset();
     m_source.clear();

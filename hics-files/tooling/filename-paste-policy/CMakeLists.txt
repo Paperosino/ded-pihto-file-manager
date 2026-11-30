@@ -2,12 +2,23 @@ cmake_minimum_required(VERSION 3.27)
 project(filename_paste_policy_probe LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_AUTOMOC ON)
-find_package(Qt6 6.9 REQUIRED COMPONENTS Quick Test)
+find_package(Qt6 6.9 REQUIRED COMPONENTS Quick Test Concurrent)
 find_package(PkgConfig REQUIRED)
 find_package(ICU 70 REQUIRED COMPONENTS uc i18n)
+find_package(Threads REQUIRED)
+pkg_check_modules(WAYLAND REQUIRED IMPORTED_TARGET wayland-client)
 set(adapter ../../crates/hics-fm-qt/cpp)
-add_executable(filename-paste-probe probe.cpp ${adapter}/filename_paste_policy.cpp ${adapter}/filename_paste_policy.h)
-add_executable(filename-paste-lazy-red lazy_red_probe.cpp ${adapter}/filename_paste_policy.cpp ${adapter}/filename_paste_policy.h)
+set(policy_sources
+    ${adapter}/filename_paste_policy.cpp ${adapter}/filename_paste_policy.h
+    ${adapter}/filename_clipboard_reader.cpp ${adapter}/filename_clipboard_reader.h
+    ${adapter}/filename_clipboard_stream.cpp ${adapter}/filename_clipboard_stream.h
+    ${adapter}/clipboard_barrier.cpp ${adapter}/clipboard_barrier.h
+    ${adapter}/clipboard_intent.cpp ${adapter}/clipboard_intent.h)
+add_executable(filename-paste-probe probe.cpp ${policy_sources})
+add_executable(filename-paste-lazy-red lazy_red_probe.cpp ${policy_sources})
+add_executable(filename-paste-stream stream_probe.cpp ${adapter}/filename_clipboard_stream.cpp)
+target_include_directories(filename-paste-stream PRIVATE ${adapter})
+target_link_libraries(filename-paste-stream PRIVATE Threads::Threads)
 add_executable(filename-paste-native native_probe.cpp)
 foreach(probe filename-paste-probe filename-paste-lazy-red filename-paste-native)
     target_include_directories(${probe} PRIVATE ${adapter})
@@ -25,5 +36,5 @@ foreach(probe filename-paste-probe filename-paste-lazy-red filename-paste-native
         endif()
         target_include_directories(${probe} PRIVATE "${version_root}" "${version_root}/Qt${module}")
     endforeach()
-    target_link_libraries(${probe} PRIVATE Qt6::Quick Qt6::Test ICU::uc ICU::i18n)
+    target_link_libraries(${probe} PRIVATE Qt6::Quick Qt6::Test Qt6::Concurrent ICU::uc ICU::i18n PkgConfig::WAYLAND)
 endforeach()

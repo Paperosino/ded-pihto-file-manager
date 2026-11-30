@@ -1,4 +1,4 @@
-# Private Qt Wayland clipboard extension v1
+# Private Qt Wayland clipboard extension v2
 
 This dependency patch supports **Qt 6.12.0 only**, pinned to QtBase commit
 `025bdad181de241e81bf853c8a2d7bf3d19261a9` (the `v6.12.0` release tag).
@@ -8,7 +8,7 @@ unpatched Qt 6.9 provides asynchronous foreign clipboard receive.
 Build without installing or replacing a system file:
 
 ```sh
-python3 tooling/qt-wayland-runtime/build.py --work /tmp/hics-qt-wayland --jobs 2
+python3 tooling/qt-wayland-runtime/build.py --work /var/tmp/dpfm/hics-qt-wayland-v2 --jobs 2
 ```
 
 Requires exact-version installed Qt Core/Gui private development packages,
@@ -44,7 +44,7 @@ Launch the development application with the checked private runtime:
 
 ```sh
 python3 -B tooling/qt-wayland-runtime/run.py \
-  --runtime /tmp/hics-qt-wayland/runtime \
+  --runtime /var/tmp/dpfm/hics-qt-wayland-v2/runtime \
   --binary ./target/debug/hics-fm-app
 ```
 
@@ -128,3 +128,24 @@ Primary sources:
 [Qt data offer](https://github.com/qt/qtbase/blob/025bdad181de241e81bf853c8a2d7bf3d19261a9/src/plugins/platforms/wayland/qwaylanddataoffer.cpp),
 [Qt QPA plugin allocation](https://github.com/qt/qtbase/blob/025bdad181de241e81bf853c8a2d7bf3d19261a9/src/plugins/platforms/wayland/main.cpp),
 [Qt module build graph](https://github.com/qt/qtbase/blob/025bdad181de241e81bf853c8a2d7bf3d19261a9/src/plugins/platforms/wayland/CMakeLists.txt).
+
+## Clipboard and PRIMARY v2
+
+The current manifest requires `hics_wayland_clipboard_receive_v2`. Its C ABI is
+`bool(const QMimeData *expected, const char *mime, int fd, int mode)`; mode is
+`QClipboard::Clipboard` or `QClipboard::Selection`. All other values fail. The
+v1 symbol remains a wrapper fixed to Clipboard, preserving existing file-paste
+callers. The old v1 patch is retained as historical source; build.py applies v2.
+
+Selection follows pinned QWaylandClipboard's exact priority: data-control primary
+source/offer, then the Qt-owned primary-selection device when compiled in.
+Clipboard keeps data-control then core-data-device priority. Own unknown sources
+are refused, while the application's immutable trusted text publication is read
+without invoking its provider. Expected MIME identity is checked against both the
+chosen offer and Qt's current mode before queuing receive. No second device,
+round-trip dispatch or payload retrieval is introduced in the GUI thread.
+
+Use a fresh verified disk work directory for v2; a v1 build/cache is retained and
+its changed patch marker intentionally refuses in-place repatching. Root owns
+compilation and isolated-compositor Clipboard/PRIMARY validation; these changes
+alone do not prove PRIMARY delivery or update any requirement status.

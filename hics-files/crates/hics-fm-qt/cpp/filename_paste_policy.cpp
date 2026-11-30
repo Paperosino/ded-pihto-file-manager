@@ -188,7 +188,7 @@ bool FilenamePastePolicy::eventFilter(QObject* watched, QEvent* event) {
             || event->type() == QEvent::FocusOut)) {
         QPointer<FilenamePastePolicy> self(this);
         invalidateScope();
-        if (!self) return false;
+        if (!self) return true;
     }
     if (event->type() == QEvent::MouseButtonRelease
             && static_cast<QMouseEvent*>(event)->button() == Qt::LeftButton

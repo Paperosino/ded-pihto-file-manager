@@ -26,9 +26,12 @@ FilenameClipboardStream::Result FilenameClipboardStream::read(std::chrono::stead
     Result out;
     auto fail = [&](const char* code) { out.error = code;return out; };
     if (m_fd < 0 || m_wakeup < 0) return fail("clipboard-channel");
-    const auto flags = ::fcntl(m_fd, F_GETFL);
-    if (flags < 0 || ::fcntl(m_fd, F_SETFL, flags | O_NONBLOCK) < 0)
-        return fail("clipboard-channel");
+    int flags;
+    do { flags = ::fcntl(m_fd, F_GETFL); } while (flags < 0 && errno == EINTR);
+    if (flags < 0) return fail("clipboard-channel");
+    int configured;
+    do { configured = ::fcntl(m_fd, F_SETFL, flags | O_NONBLOCK); } while (configured < 0 && errno == EINTR);
+    if (configured < 0) return fail("clipboard-channel");
     std::array<pollfd, 2> fds{{{m_fd, POLLIN, 0}, {m_wakeup, POLLIN, 0}}};
     for (;;) {
         if (m_cancelled.load()) return fail("clipboard-cancelled");

@@ -1,4 +1,5 @@
 #include "filename_paste_policy.h"
+#include "filename_clipboard_reader.h"
 #include <QGuiApplication>
 #include <QClipboard>
 #include <QInputMethodEvent>
@@ -61,9 +62,13 @@ int main(int argc, char** argv) {
     if (app.arguments().contains("--native-only")) return 0;
     hics::FilenamePastePolicy policy;
     policy.setTarget(&field);
+    auto settle = [&] {
+        check(QTest::qWaitFor([&] { return !policy.busy(); }, 6000), "async paste finishes within deadline");
+        QCoreApplication::processEvents();
+    };
     auto paste = [&](QString initial, int start, int end, QString payload, QString expected, bool escaped = false) {
         field.setText(initial); field.select(start, end);
-        policy.setProperty("escaped", escaped); clip->setText(payload); policy.paste();
+        policy.setProperty("escaped", escaped); hics::FilenameClipboardReader::publishText(payload); policy.paste(); settle();
         check(field.text() == expected, "paste exact text");
         if (expected != initial) {
             field.undo(); check(field.text() == initial, "one native undo restores exact initial name");
@@ -95,12 +100,12 @@ int main(int argc, char** argv) {
     paste("\\xFF.txt", 0, 1, "a", "axFF.txt", true);
     paste("\\xFF.txt", 0, 4, "\\xF", "\\xFF.txt", true);
     paste(".txt", 0, 0, QString(250, u'a') + "\\u{301}", QString(249, u'a') + ".txt", true);
-    field.setText("\\xFF.txt"); field.select(1, 2); clip->setText("a"); policy.paste();
+    field.setText("\\xFF.txt"); field.select(1, 2); hics::FilenameClipboardReader::publishText("a"); policy.paste(); settle();
     check(field.text() == "\\xFF.txt" && field.selectionStart() == 1 && field.selectionEnd() == 2,
         "invalid partial escape selection remains intact");
     policy.setProperty("escaped", false);
-    field.setText("old"); field.selectAll(); clip->setText("new\nname");
-    QTest::keyClick(&window, Qt::Key_V, Qt::ControlModifier);
+    field.setText("old"); field.selectAll(); hics::FilenameClipboardReader::publishText("new\nname");
+    QTest::keyClick(&window, Qt::Key_V, Qt::ControlModifier); settle();
     check(field.text() == "new name", "Ctrl+V routes through policy");
     field.undo(); check(field.text() == "old", "Ctrl+V native undo");
     field.selectAll();
@@ -118,13 +123,13 @@ int main(int argc, char** argv) {
     field.deselect(); field.selectAll();
     check(field.selectionStart() == 0 && field.selectionEnd() == 3
         && field.selectedText() == "old", "Shift+Insert full selection precondition uses product recovery helper");
-    QTest::keyClick(&window, Qt::Key_Insert, Qt::ShiftModifier);
+    QTest::keyClick(&window, Qt::Key_Insert, Qt::ShiftModifier); settle();
     if (field.text() != "new name") std::printf("OBSERVED Shift+Insert resultUtf8=%s range=%d..%d\n",
         field.text().toUtf8().toHex().constData(), field.selectionStart(), field.selectionEnd());
     check(field.text() == "new name", "Shift+Insert routes through policy");
     field.setText("o"); field.setCursorPosition(1);
     QTest::keyClick(&window, Qt::Key_A);
-    clip->setText("b"); policy.paste();
+    hics::FilenameClipboardReader::publishText("b"); policy.paste(); settle();
     QTest::keyClick(&window, Qt::Key_C);
     check(field.text() == "oabc", "typing-paste-typing precondition");
     field.undo(); check(field.text() == "oab", "typing after paste is separate undo");
@@ -132,12 +137,12 @@ int main(int argc, char** argv) {
     field.undo(); check(field.text() == "o", "typing before paste retained in history");
     field.redo(); field.redo(); field.redo(); check(field.text() == "oabc", "native redo chain");
     field.setText("new name");
-    field.setReadOnly(true); clip->setText("blocked"); policy.paste();
+    field.setReadOnly(true); hics::FilenameClipboardReader::publishText("blocked"); policy.paste(); settle();
     check(field.text() == "new name", "read-only paste no-op"); field.setReadOnly(false);
-    policy.setProperty("blocked", true); policy.paste(); check(field.text() == "new name", "pending paste no-op");
+    policy.setProperty("blocked", true); policy.paste(); settle(); check(field.text() == "new name", "pending paste no-op");
     policy.setProperty("blocked", false);
     QInputMethodEvent composing("preedit", {}); QCoreApplication::sendEvent(&field, &composing);
-    check(field.isInputMethodComposing(), "IME precondition"); policy.paste();
+    check(field.isInputMethodComposing(), "IME precondition"); policy.paste(); settle();
     check(field.text() == "new name" && field.isInputMethodComposing(), "IME paste preserves composition");
     QInputMethodEvent cancel; QCoreApplication::sendEvent(&field, &cancel);
     field.setText(QString(255, u'a')); field.setCursorPosition(255);
@@ -146,15 +151,15 @@ int main(int argc, char** argv) {
     // Compare the same backward-selection case to an untouched native input,
     // not an invented requirement that Undo restore a particular active edge.
     QQuickTextInput nativeBackward(window.contentItem());
-    nativeBackward.setText("old.txt"); nativeBackward.select(3, 0); clip->setText("new");
+    nativeBackward.setText("old.txt"); nativeBackward.select(3, 0); hics::FilenameClipboardReader::publishText("new");
     reportField("untouched native backward selection before paste", nativeBackward);
     nativeBackward.paste(); nativeBackward.undo();
     reportField("untouched native backward paste undo", nativeBackward);
-    field.setText("old.txt"); field.select(3, 0); clip->setText("new");
+    field.setText("old.txt"); field.select(3, 0); hics::FilenameClipboardReader::publishText("new");
     reportField("policy backward selection before paste", field);
     check(field.cursorPosition() == 0 && field.selectionStart() == 0 && field.selectionEnd() == 3,
         "policy backward selection precondition");
-    policy.paste(); field.undo();
+    policy.paste(); settle(); field.undo();
     reportField("policy backward paste undo", field);
     check(field.text() == "old.txt", "policy backward paste undo restores exact text");
     check(field.cursorPosition() == nativeBackward.cursorPosition()
@@ -163,7 +168,7 @@ int main(int argc, char** argv) {
         && field.selectedText() == nativeBackward.selectedText(),
         "policy backward paste undo getters match untouched native Qt");
     // Empty-field boundary must retain the earlier cut command separately.
-    field.setText("old"); field.selectAll(); field.cut(); clip->setText("new"); policy.paste();
+    field.setText("old"); field.selectAll(); field.cut(); hics::FilenameClipboardReader::publishText("new"); policy.paste(); settle();
     field.undo(); check(field.text().isEmpty(), "empty-field paste undo preserves prior cut command");
     field.undo(); check(field.text() == "old", "prior cut remains a separate undo operation");
     field.redo(); field.redo(); check(field.text() == "new", "empty-field cut-paste redo chain");
@@ -175,10 +180,10 @@ int main(int argc, char** argv) {
     const bool accessibilityWasActive = QAccessible::isActive();
     QAccessible::setActive(true);
     const auto oldAccessibilityHandler = QAccessible::installUpdateHandler(recordAccessibility);
-    field.setText("abc"); field.setCursorPosition(3); clip->setText("d");
+    field.setText("abc"); field.setCursorPosition(3); hics::FilenameClipboardReader::publishText("d");
     accessibilityCursors.clear();
     QSignalSpy cursorSignals(&field, &QQuickTextInput::cursorPositionChanged);
-    policy.paste();
+    policy.paste(); settle();
     check(field.text() == "abcd" && field.cursorPosition() == 4 && cursorSignals.count() == 1,
         "undo boundaries emit no transient QObject cursor signals");
     if (accessibilityCursors.isEmpty()) std::puts("SKIP accessibility cursor delivery inactive on this platform; no silence claim");
@@ -190,27 +195,34 @@ int main(int argc, char** argv) {
     }
     QAccessible::installUpdateHandler(oldAccessibilityHandler);
     QAccessible::setActive(accessibilityWasActive);
-    // The clipboard provider is application-owned and deterministic. These
-    // checks must run in the private offscreen/platform fixture, never a user's
-    // global clipboard session. A provider that was eagerly cached is a FAIL,
-    // not evidence of exercising the lazy retrieval reentrancy path.
+    // A lazy arbitrary provider is never retrieved on the GUI thread.
+    bool foreignHook = false;
+    auto* foreign = new LazyMimeData([&] { foreignHook = true; });
+    clip->setMimeData(foreign); foreign->armed = true;
+    QSignalSpy readErrors(&policy, &hics::FilenamePastePolicy::readFailed);
+    const auto unchanged = field.text();
+    policy.paste(); settle();
+    check(!foreignHook && !foreign->fired && readErrors.count() == 1 && field.text() == unchanged,
+        "untrusted lazy provider cannot run retrieval on GUI thread");
+    // Controlled pending own-text reads exercise stale-intent guards. These are
+    // asynchronous lifecycle fixtures, not foreign platform delivery evidence.
     auto lazy = [&](std::function<void()> callback) {
-        auto* data = new LazyMimeData(std::move(callback));
-        clip->setMimeData(data);
-        data->armed = true;
+        hics::FilenameClipboardReader::publishText("injected");
         policy.paste();
-        check(data->fired, "lazy clipboard callback actually executed during paste");
+        check(policy.busy(), "owned publication read is asynchronous");
+        callback();
+        settle();
     };
     auto resetLazy = [&] {
         policy.setTarget(&field); policy.setBlocked(false); policy.setEscaped(false);
         field.setReadOnly(false); field.setText("stable"); field.select(1, 3);
     };
     resetLazy(); lazy([&] { field.setReadOnly(true); });
-    check(field.text() == "stable" && !field.canUndo(), "lazy readOnly transition prevents insertion/history");
+    check(field.text() == "stable" && !field.canUndo(), "pending readOnly transition prevents insertion/history");
     resetLazy(); lazy([&] { policy.setBlocked(true); });
-    check(field.text() == "stable" && !field.canUndo(), "lazy pending transition prevents insertion/history");
+    check(field.text() == "stable" && !field.canUndo(), "pending blocked transition prevents insertion/history");
     resetLazy(); lazy([&] { field.setText("new owner text"); });
-    check(field.text() == "new owner text" && !field.canUndo(), "lazy text change never overwritten");
+    check(field.text() == "new owner text" && !field.canUndo(), "pending text change never overwritten");
     resetLazy(); lazy([&] { field.setText("other"); field.setText("stable"); field.select(1, 3); });
     check(field.text() == "stable" && field.selectionStart() == 1 && field.selectionEnd() == 3
         && !field.canUndo(), "text ABA invalidates stale clipboard return");
@@ -238,26 +250,57 @@ int main(int argc, char** argv) {
     resetLazy();
     QPointer<hics::FilenamePastePolicy> doomedPolicy = new hics::FilenamePastePolicy;
     doomedPolicy->setTarget(&field);
-    auto* destroyPolicyData = new LazyMimeData([&] { delete doomedPolicy.data(); });
-    clip->setMimeData(destroyPolicyData); destroyPolicyData->armed = true;
+    hics::FilenameClipboardReader::publishText("injected");
     doomedPolicy->paste();
-    check(destroyPolicyData->fired && !doomedPolicy && field.text() == "stable" && !field.canUndo(),
-        "destroyed policy is never dereferenced after lazy retrieval");
+    check(doomedPolicy->busy(), "destruction fixture has pending read");
+    delete doomedPolicy.data();
+    QCoreApplication::processEvents();
+    check(!doomedPolicy && field.text() == "stable" && !field.canUndo(),
+        "destroyed policy is never dereferenced after pending read");
+    resetLazy();
+    hics::FilenameClipboardReader::publishText("old source");
+    policy.paste();
+    hics::FilenameClipboardReader::publishText("new source");
+    settle();
+    check(field.text() == "stable" && !field.canUndo(), "clipboard owner replacement cancels captured read");
+    resetLazy();
+    hics::FilenameClipboardReader::publishText("first");
+    policy.paste();
+    policy.paste();
+    settle();
+    check(field.text() == "sfirstble", "newest paste request wins over queued older callback");
+    resetLazy();
+    hics::FilenameClipboardReader::publishText("pending");
+    policy.paste();
+    QTest::keyClick(&window, Qt::Key_X);
+    const auto typed = field.text();
+    settle();
+    check(field.text() == typed && field.text() != "spendingble", "typing cancels pending read and remains editable");
+    resetLazy();
+    field.setReadOnly(true);
+    policy.copy();
+    field.setReadOnly(false);field.setText("");policy.paste();settle();
+    check(field.text() == "ta", "readonly Copy publishes through real owned clipboard");
+    resetLazy();
+    hics::FilenameClipboardReader::publishText("paste");policy.paste();
+    policy.cut();
+    check(field.text() == "stable", "Cut while pending cannot mutate editor");
+    policy.invalidateScope();settle();
     resetLazy();
     if (clip->supportsSelection()) {
-        field.setText(""); clip->setText("primary\nname", QClipboard::Selection);
-        policy.paste(true); check(field.text() == "primary name", "PRIMARY explicit policy route");
+        field.setText(""); hics::FilenameClipboardReader::publishText("primary\nname", true);
+        policy.paste(true); settle(); check(field.text() == "primary name", "PRIMARY explicit policy route");
         field.setText("old"); field.setCursorPosition(3);
         QMouseEvent release(QEvent::MouseButtonRelease, QPointF(10, 10), QPointF(10, 10), Qt::MiddleButton, Qt::NoButton, Qt::NoModifier);
-        QCoreApplication::sendEvent(&field, &release);
+        QCoreApplication::sendEvent(&field, &release); settle();
         check(field.text() == "oldprimary name", "middle release uses PRIMARY policy");
         field.setText("stable"); field.selectAll();
-        clip->setText("primary", QClipboard::Selection);
+        hics::FilenameClipboardReader::publishText("primary", true);
         bool invalidateOnDeselect = true;
         const auto connection = QObject::connect(&field, &QQuickTextInput::selectedTextChanged, &policy, [&] {
             if (invalidateOnDeselect) { invalidateOnDeselect = false; policy.invalidateScope(); }
         });
-        policy.paste(true);
+        policy.paste(true); settle();
         QObject::disconnect(connection);
         check(field.text() == "stable" && !field.canUndo(), "PRIMARY deselection callback revalidates scope before insert");
     } else std::puts("SKIP PRIMARY unsupported by platform; test on Wayland/X11 as well");

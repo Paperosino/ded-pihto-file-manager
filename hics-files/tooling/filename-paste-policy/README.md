@@ -83,8 +83,8 @@ Only a bounded clipboard prefix is normalized/decoded: at most
 `(remainingBudget + 8) * 10 + 2` UTF-16 units (remainingBudget is clamped to zero),
 with decoding stopped after `remainingBudget + 8` bytes and a complete token.
 Eight-byte lookahead covers full UTF-8 scalar context past every eligible cutoff;
-there is no extra full clipboard UTF-8 copy. Qt's clipboard read itself remains
-Qt-owned. A malformed escape encountered within that prefix is refused; data
+there is no extra full clipboard UTF-8 copy. Acquisition now uses a bounded
+worker prefix from Qt's exact selected offer or a trusted immutable publication. A malformed escape encountered within that prefix is refused; data
 beyond the retained prefix is neither inserted nor validated. Valid multi-token UTF-8 escapes and combining/ZWJ sequences
 are grouped before clipping. A cutoff must also be a full source-token endpoint,
 so `\xHH`, `\\`, `\n`, `\r`, `\t`, `\u{...}` cannot be split. Retained prefix
@@ -94,46 +94,63 @@ The unversioned QML import permits the declared Qt >=6.9 project range; this
 slice has not been runtime-tested on Qt 6.9. Private headers must always match
 the actual SDK/runtime.
 
-## Clipboard callback lifetime contract
+## Asynchronous clipboard and lifetime contract
 
-`FilenamePastePolicy` also exposes `double inputRevision` (read/write) and
-`Q_INVOKABLE void invalidateScope()`. `NewFolderEditor` exposes
-`property real inputRevision: 0` and forwards it. Root must bind this editor
-property to the owning FileView's `externalInputRevision`; the shared FileView
-binding is intentionally outside this slice's ownership.
+`FilenamePastePolicy` keeps `paste(bool primary=false)`, `inputRevision`, target,
+escaped, blocked and invalidateScope. It adds read-only `busy`, `busyChanged`,
+`readFailed(QString errorCode)`, and `copy()/cut()`. Fetching does not make the
+field read-only: input, cursor/selection changes, scope changes and a newer paste
+cancel the older request. Copy works on a read-only enabled field. Cut refuses
+while blocked, busy, read-only or composing, and publishes before mutating.
+Copy/Cut keys use this API; QML menu actions must call it too.
 
-The editor calls invalidateScope on visibility, directoryModel, targetUri and
-renameMode transitions. Native target/mode/pending/revision changes increment a
-scope epoch; public text/cursor/selectedText signals increment an edit epoch.
-Text/target/pending/revision ABA changes invalidate an outstanding paste even if
-their final values equal the old snapshot. Every new paste request also
-supersedes an older reentrant request.
+FilenameClipboardReader freezes Qt's exact mode/MIME QPointer at command
+admission. A selection change cancels the request even before its Wayland sync
+barrier completes; the barrier cannot replace the frozen offer with a newer
+owner. The native v2 runtime function queues Clipboard or PRIMARY transfer into
+an owned pipe through the device Qt already selected. Its v1 Clipboard wrapper
+preserves file-clipboard callers. No foreign `data()/text()/retrieveData()` runs
+on the GUI thread and workers never access a QObject.
 
-Before reading clipboard text, the policy captures QPointers to itself and its
-target, scope and edit epochs, input revision, text, cursor, selection and mode.
-A lazy QMimeData provider can synchronously run arbitrary application callbacks.
-The snapshot is therefore revalidated immediately after retrieval and before
-insertion. PRIMARY's intentional deselect is followed by another check, allowing
-exactly its native selectedTextChanged notification and no other input changes.
-No stale retrieval can insert text or append undo history. Reentrancy that
-happens during native deselection may have intentionally changed selection; it
-is not rolled back over the newer owner's changes.
+One worker drains at most 16 KiB plus one overflow sentinel, then retains the
+prefix and marks truncation rather than rejecting large text. This exceeds the
+maximum filename decoder lookahead including escaped spelling. Reads have one
+five-second deadline including barrier, queue and worker time. Cancellation wakes
+poll using eventfd; no sleep or fixed polling tick is used. A new request waits
+for the previous canceled worker instead of queuing additional workers. Workers
+own their FDs and capture only plain shared state, so destruction never leaves a
+callback with a destroyed QObject or blocks the GUI waiting for the producer.
+UTF-8 is decoded only from the bounded prefix; malformed complete input fails.
 
-The standalone probe includes armed LazyMimeData::retrieveData hooks for target
-and policy destruction, target ABA, pending/readOnly transitions, pending ABA,
-text ABA, scope invalidation, inputRevision ABA and PRIMARY deselection scope
-changes. It asserts that each lazy hook actually ran. These are deterministic
-SDK callback tests, not evidence of physical clipboard delivery, platform
-clipboard-manager behavior or real pointer interaction. No author-side build or
-runtime checks have been run; root owns that verification in a private fixture.
+`FilenameClipboardReader::publishText(QString,bool primary=false)` creates a
+private final OwnedTextMimeData with an immutable bounded snapshot. The reader
+recognizes that exact implementation and never retrieves its payload. Existing
+ClipboardIntentTracker publication receipts also supply immutable snapshots.
+Arbitrary concrete QMimeData and ownsClipboard()/ownsSelection() alone are not
+trusted: their text conversions or lazy providers could block the GUI. Native
+left-release cleanup is preserved while selection publication gains provenance.
 
-The independent harmless RED-first target is `filename-paste-lazy-red`.
-Commit `3bbfa4478c6372151ce01d486b8678427c28b328` contains that test and matching
-SDK CMake fixes with the old policy. Its lazy readOnly callback is expected to
-produce exit 1 (`FAIL ... stale paste`) before the lifetime fix; the same target
-must produce exit 0 after integration. The destructive lazy cases only live in
-the subsequent full probe and should follow this harmless baseline. Root must
-record actual results; these expectations are not author-observed PASS/RED.
+The policy snapshots itself/target QPointers, scope/edit epochs, inputRevision,
+text, cursor, selection and escaped mode. All are revalidated before mutation,
+including after PRIMARY deselection and undo boundaries. Busy/error signal
+handlers may themselves edit, restart or destroy the editor. Text/target/mode/
+revision ABA changes invalidate old work even if final values match the snapshot.
+
+The standalone probe uses real owned clipboard publications and waits for async
+completion. Its untouched Qt baseline still proves native text storage behavior.
+Controlled pending-read cases cover mutations, ABA, owner replacement, newer
+paste, typing, readonly Copy, blocked Cut and object destruction. An independent
+lazy provider must never run retrieval. These fixtures do not prove foreign
+Wayland/PRIMARY, compositor timing, physical pointer or X11 transfer behavior.
+The historical harmless lazy-red target detects the new busy API: old policies
+still exercise retrieval/lifetime RED; the new policy must never invoke it.
+Root owns every compilation/run under the shared QA lease; no PASS is asserted
+by the implementation author.
+
+Build the independent `filename-paste-stream` target to check bounded bytes,
+delayed input, timeout, wakeup cancellation and closed/invalid channels without
+GUI or a Rust bridge. Policy tooling links the shared barrier and intent tracker
+directly with the matching Qt SDK.
 
 ## Legal undo boundary compatibility
 
@@ -215,10 +232,23 @@ hardlink/dangling-symlink entries and one committed rename journal transaction.
 These are controlled app input tests, not physical compositor/PRIMARY coverage.
 Author has not built or run the app fixture; root owns compilation and runtime.
 
-Remaining limitation: QClipboard::text() is synchronous GUI-thread access to an
-external/lazy provider and Qt's original returned QString is not size-bounded.
-Bounding subsequent decoding does **not** make acquisition asynchronous, bounded
-or cancellable. REQ-SEL-943/944 must not be declared fully complete on the strength
-of this policy/fixture alone. A later slice can reuse existing ClipboardReader /
-ClipboardBarrier transport for size/time/cancel limits without a competing
-Wayland data device; that transport change is outside the current integration.
+Remaining platform work: foreign native X11 QPA clipboard/PRIMARY has no
+bounded async Qt-owned hook yet. Unsupported acquisition returns an explicit
+`clipboard-native-unavailable`; this is WIP, not a fulfillment of REQ-SEL-943/944
+or a claim that refusing paste is functional support. HICS Wayland with the v2
+runtime still requires root's isolated-compositor positive Clipboard/PRIMARY and
+XWayland-peer interop checks. In particular test first input after focus, an
+owner replacement before the sync barrier, late transfer, timeout, cancellation
+and window/editor destruction. If focus has not yet delivered Qt's offer, an
+intervening offer change fails safely rather than silently changing source.
+
+A future native X11 runtime hook must stay inside QXcbClipboard: freeze its
+selection mode, owner and timestamp/generation together with expected QMimeData;
+queue ConvertSelection using Qt's existing connection/window; route
+SelectionNotify, PropertyNotify/INCR and owner-change notifications through Qt's
+existing event machinery into a nonblocking owned FD; enforce bounded bytes,
+deadline and cancellation; dispose the transfer/property without consuming later
+selection events. Reusing `QXcbClipboard::getSelection()` on a worker is invalid:
+its event dispatch and QObject/connection affinity remain Qt-owned. Do not add an
+independent clipboard manager or call foreign providers from a worker. This
+contract remains outstanding through whole-clipboard acceptance.
