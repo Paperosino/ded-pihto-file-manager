@@ -25,6 +25,8 @@ pub use copy_policy::{CopyPolicy, MetadataWarnings};
 mod tree_plan;
 pub use tree_plan::{PlannedEntry, TreeLimits, TreePlan, TreeStep, plan_tree, plan_tree_ref};
 
+mod create_file_policy;
+pub use create_file_policy::CreateFilePolicy;
 mod mkdir_policy;
 pub use mkdir_policy::MkdirPolicy;
 

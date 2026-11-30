@@ -296,6 +296,7 @@ async fn journal_mkdir_policy_validates_kind_mode_durability_and_birth()
                 directory_metadata: None,
                 hardlink: None,
                 mkdir: Some(policy),
+                create_file: None,
                 copy: None,
                 observed: None,
                 kind,
@@ -314,6 +315,6 @@ async fn journal_mkdir_policy_validates_kind_mode_durability_and_birth()
         "{{\"v\":1,\"ts\":\"0\",\"op\":\"{}\",\"k\":\"op.begin\",\"kind\":\"mkdir\",\"source\":null,\"target\":\"file:///legacy\"}}",
         hics_fm_ops::OpId::new()?
     ))?;
-    assert!(matches!(legacy.kind, EventKind::Begin { mkdir: None, .. }));
+    assert!(matches!(legacy.kind, EventKind::Begin { mkdir: None, create_file: None, .. }));
     Ok(())
 }

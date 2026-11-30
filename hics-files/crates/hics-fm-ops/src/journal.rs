@@ -83,6 +83,8 @@ pub enum MutationKind {
     Hardlink,
     /// Creation of one directory.
     Mkdir,
+    /// Exclusive creation of one empty regular file.
+    CreateFile,
     /// Atomic no-clobber rename.
     Rename,
     /// Atomic publication of one complete regular-file copy.
@@ -116,6 +118,7 @@ impl MutationKind {
             MutationKind::DirectoryMetadata => "directory-metadata",
             MutationKind::Hardlink => "hardlink",
             MutationKind::Mkdir => "mkdir",
+            MutationKind::CreateFile => "create-file",
             MutationKind::Rename => "rename",
             MutationKind::CopyFile => "copy",
             MutationKind::CopyFileUnsafe => "copy-unsafe",
@@ -141,6 +144,9 @@ pub enum EventKind {
         /// Checked mkdir intent, absent for legacy mkdir and other operations.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         mkdir: Option<crate::MkdirPolicy>,
+        /// Exclusive empty-file creation policy, required only for create_file.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        create_file: Option<crate::CreateFilePolicy>,
         /// Explicit copy policy; absent for mkdir/rename and historical records.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         copy: Option<crate::CopyPolicy>,
@@ -697,6 +703,7 @@ impl Journal {
                 target,
                 copy,
                 mkdir,
+                create_file,
                 hardlink,
                 observed,
                 directory_metadata,
@@ -708,7 +715,9 @@ impl Journal {
                 if self.states.len() >= self.limits.operations {
                     return Err(JournalError::Capacity);
                 }
-                if (*kind != MutationKind::Mkdir) != source.is_some() {
+                if !matches!(kind, MutationKind::Mkdir | MutationKind::CreateFile)
+                    != source.is_some()
+                {
                     return Err(JournalError::Invalid("source/kind mismatch"));
                 }
                 if (*kind == MutationKind::CopyFile) != copy.is_some() {
@@ -759,6 +768,18 @@ impl Journal {
                         return Err(JournalError::Invalid(
                             "invalid hardlink identity/durability policy",
                         ));
+                    }
+                }
+                if (*kind == MutationKind::CreateFile) != create_file.is_some() {
+                    return Err(JournalError::Invalid("create_file policy/kind mismatch"));
+                }
+                if let Some(policy) = create_file {
+                    if policy.mode & !0o777 != 0
+                        || !policy.strict_durability
+                        || observed.is_some()
+                        || policy.expected_parent.birth.is_some_and(|(_, ns)| ns >= 1_000_000_000)
+                    {
+                        return Err(JournalError::Invalid("invalid create_file policy"));
                     }
                 }
                 if let Some(policy) = mkdir {
@@ -891,6 +912,7 @@ mod tests {
                 directory_metadata: None,
                 hardlink: None,
                 mkdir: None,
+                create_file: None,
                 copy: None,
                 observed: None,
                 kind: MutationKind::Mkdir,
@@ -932,6 +954,7 @@ mod sync_failure_tests {
                 directory_metadata: None,
                 hardlink: None,
                 mkdir: None,
+                create_file: None,
                 copy: None,
                 observed: None,
                 kind: MutationKind::Mkdir,
@@ -964,6 +987,7 @@ mod snapshot_tests {
                 directory_metadata: None,
                 hardlink: None,
                 mkdir: None,
+                create_file: None,
                 copy: None,
                 observed: None,
                 kind: MutationKind::Mkdir,

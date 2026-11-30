@@ -285,6 +285,7 @@ async fn symlink_intent_requires_link_observation_matching_kind_and_valid_times(
                 directory_metadata: None,
                 hardlink: None,
                 mkdir: None,
+                create_file: None,
                 copy: None,
                 source: Some("file:///source".into()),
                 target: "file:///target".into(),

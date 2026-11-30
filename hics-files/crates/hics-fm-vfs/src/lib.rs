@@ -553,6 +553,21 @@ pub trait VfsBackend: Send + Sync + 'static {
         Box::pin(async { Err(VfsError::Unsupported { op: "mkdir_checked", scheme: "unknown" }) })
     }
 
+    /// Create an empty regular file exclusively under a captured parent.
+    /// The requested rwx mode is subject to umask. Return the created FD's identity
+    /// after child and parent fsync; post-publication failures must be Published.
+    fn create_file_checked(
+        &self,
+        _uri: &Uri,
+        _mode: u32,
+        _expected_parent: LocalIdentity,
+        _context: OpContext,
+    ) -> Pin<Box<dyn Future<Output = Result<LocalIdentity, VfsError>> + Send>> {
+        Box::pin(async {
+            Err(VfsError::Unsupported { op: "create_file_checked", scheme: "unknown" })
+        })
+    }
+
     /// Query one object's metadata without blocking the caller's thread.
     /// Dropping the returned future cancels queued work; an in-flight syscall may finish later.
     fn stat(

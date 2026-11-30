@@ -448,7 +448,7 @@ impl OperationEngine {
                 let claim = Uri::from_absolute_bytes(&raw).map_err(|_| refuse())?;
                 let mut begin = Event::new(op, EventKind::Begin {
                     source: Some(payload.to_string()), target: source.to_string(), kind: MutationKind::Rename,
-                    observed: Some(anchor.payload), copy: None, mkdir: None, hardlink: None, directory_metadata: None, symlink: None,
+                    observed: Some(anchor.payload), copy: None, mkdir: None, create_file: None, hardlink: None, directory_metadata: None, symlink: None,
                 })?;
                 begin.v = 2; begin.retirement = Some(RetirementIntent::RestoreSource);
                 begin.restore_of = Some(original); begin.restore_claim = Some(claim.to_string());
@@ -591,6 +591,7 @@ impl OperationEngine {
                     observed: Some(ObjectIdentity::from(selected)),
                     copy: None,
                     mkdir: None,
+                    create_file: None,
                     hardlink: None,
                     directory_metadata: None,
                     symlink: None,

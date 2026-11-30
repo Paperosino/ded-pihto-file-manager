@@ -89,6 +89,7 @@ async fn copied_group_uses_one_new_inode_and_persists_exact_hardlink_intent()
             hardlink: Some(policy),
             copy: None,
             mkdir: None,
+            create_file: None,
             ..
         } => {
             assert_eq!(id, copied.observed);
@@ -297,6 +298,7 @@ async fn hardlink_journal_policy_requires_source_observation_and_matching_kind()
                 observed,
                 hardlink,
                 mkdir: None,
+                create_file: None,
                 copy: None,
                 source: Some("file:///source".into()),
                 target: "file:///target".into(),

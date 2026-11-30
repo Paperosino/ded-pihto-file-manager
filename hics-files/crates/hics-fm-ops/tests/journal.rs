@@ -14,6 +14,7 @@ fn begin(id: OpId) -> Result<Event, JournalError> {
             directory_metadata: None,
             hardlink: None,
             mkdir: None,
+            create_file: None,
             copy: None,
             observed: None,
             kind: MutationKind::Rename,

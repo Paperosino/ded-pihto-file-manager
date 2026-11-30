@@ -6,6 +6,7 @@ mod ancestry;
 mod blocking;
 mod copy;
 mod copy_metadata;
+mod create_file;
 mod directory_metadata;
 mod hardlink;
 mod metadata;
@@ -159,6 +160,18 @@ impl VfsBackend for LocalBackend {
         Box<dyn std::future::Future<Output = Result<hics_fm_vfs::LocalIdentity, VfsError>> + Send>,
     > {
         mkdir::create_checked(uri.clone(), mode, expected_parent, context)
+    }
+
+    fn create_file_checked(
+        &self,
+        uri: &Uri,
+        mode: u32,
+        expected_parent: hics_fm_vfs::LocalIdentity,
+        context: OpContext,
+    ) -> std::pin::Pin<
+        Box<dyn std::future::Future<Output = Result<hics_fm_vfs::LocalIdentity, VfsError>> + Send>,
+    > {
+        create_file::create(uri.clone(), mode, expected_parent, context)
     }
 
     fn stat(

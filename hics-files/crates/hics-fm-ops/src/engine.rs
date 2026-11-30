@@ -75,6 +75,15 @@ pub enum Mutation {
         /// Parent observation captured during traversal/execution.
         expected_parent: hics_fm_vfs::LocalIdentity,
     },
+    /// Create one empty regular file, exclusively, under a captured parent.
+    CreateFileChecked {
+        /// Destination URI.
+        target: Uri,
+        /// Initial rwx bits, subject to umask (normally 0666).
+        mode: u32,
+        /// Parent observation captured before admission.
+        expected_parent: hics_fm_vfs::LocalIdentity,
+    },
     /// Create exactly one directory.
     Mkdir {
         /// Destination URI.
@@ -107,6 +116,8 @@ pub struct Receipt {
     /// Full session-local observation of a checked created directory, including mount id.
     /// Used as the next child operation's precondition; not an owned descriptor/capability.
     pub created_directory: Option<hics_fm_vfs::LocalIdentity>,
+    /// Created empty file observation, never deletion or undo authority.
+    pub created_file: Option<hics_fm_vfs::LocalIdentity>,
     /// Existing-directory metadata application result, absent for namespace/data operations.
     pub directory_metadata: Option<hics_fm_vfs::DirectoryMetadataReceipt>,
     /// Literal symlink copy observation, absent for all other operations.
@@ -394,6 +405,12 @@ impl OperationEngine {
                 }
                 (None, target.clone(), MutationKind::Mkdir)
             },
+            Mutation::CreateFileChecked { target, mode, .. } => {
+                if mode & !0o777 != 0 {
+                    return Err(VfsError::InvalidInput("invalid file mode".into()).into());
+                }
+                (None, target.clone(), MutationKind::CreateFile)
+            },
             Mutation::CopySymlink { source, target, options } => {
                 options.validate()?;
                 (Some(source.clone()), target.clone(), MutationKind::CopySymlink)
@@ -535,6 +552,17 @@ impl OperationEngine {
             }),
             _ => None,
         };
+        let create_file_policy = match &mutation {
+            Mutation::CreateFileChecked { mode, expected_parent, .. } => {
+                Some(crate::CreateFilePolicy {
+                    mode: *mode,
+                    expected_parent: (*expected_parent).into(),
+                    expected_mount: expected_parent.mount_id,
+                    strict_durability: true,
+                })
+            },
+            _ => None,
+        };
         let begin_source = source.as_ref().map(ToString::to_string);
         let begin_target = target.to_string();
         let admission_context = context.clone();
@@ -547,6 +575,7 @@ impl OperationEngine {
                     EventKind::Begin {
                         copy: copy_policy,
                         mkdir: mkdir_policy,
+                        create_file: create_file_policy,
                         hardlink: hardlink_policy,
                         directory_metadata: directory_metadata_policy.map(Box::new),
                         symlink: symlink_policy.map(Box::new),
@@ -584,6 +613,7 @@ impl OperationEngine {
             })
             .await?;
         let mut created_directory = None;
+        let mut created_file = None;
         let mut linked_file = None;
         let mut applied_metadata = None;
         let mut copied_symlink = None;
@@ -634,6 +664,20 @@ impl OperationEngine {
                     {
                         Ok(observed) => {
                             linked_file = Some(observed);
+                            Ok(None)
+                        },
+                        Err(error) => Err(error),
+                    }
+                },
+                Mutation::CreateFileChecked { target, mode, expected_parent } => {
+                    match self
+                        .0
+                        .backend
+                        .create_file_checked(&target, mode, expected_parent, context.child())
+                        .await
+                    {
+                        Ok(observed) => {
+                            created_file = Some(observed);
                             Ok(None)
                         },
                         Err(error) => Err(error),
@@ -792,6 +836,18 @@ impl OperationEngine {
                             ));
                         }
                     }
+                    if let Some(expected) = created_file {
+                        if metadata.kind != EntryKind::File
+                            || metadata.size != Some(0)
+                            || !metadata
+                                .local_identity
+                                .is_some_and(|actual| expected.matches_observation(actual))
+                        {
+                            return Err(VfsError::InvalidInput(
+                                "created file identity/type/size changed before observation".into(),
+                            ));
+                        }
+                    }
                     if let Some(expected) = created_directory {
                         if metadata.kind != EntryKind::Directory
                             || !metadata
@@ -829,7 +885,9 @@ impl OperationEngine {
                             && source.inode == target.inode
                     })
                 },
-                MutationKind::Mkdir | MutationKind::DirectoryMetadata => false,
+                MutationKind::Mkdir
+                | MutationKind::CreateFile
+                | MutationKind::DirectoryMetadata => false,
             };
         let needs_recovery = after.is_err() || changed_identity;
         let logged_target = target.to_string();
@@ -886,6 +944,7 @@ impl OperationEngine {
                 observed,
                 copied,
                 created_directory,
+                created_file,
                 directory_metadata: applied_metadata,
                 symlink: copied_symlink,
             }),

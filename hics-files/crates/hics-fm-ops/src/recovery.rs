@@ -43,6 +43,9 @@ pub struct RecoveryEntry {
     /// Captured checked-mkdir intent, absent for historical namespace records.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mkdir: Option<crate::MkdirPolicy>,
+    /// Exclusive empty-file intent; paths are evidence, never deletion authority.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub create_file: Option<crate::CreateFilePolicy>,
     /// Hard-link intent, absent for other operation types.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hardlink: Option<crate::HardlinkPolicy>,
@@ -82,6 +85,7 @@ pub fn recovery_entries(journal: &Journal) -> Vec<RecoveryEntry> {
             let EventKind::Begin {
                 copy,
                 mkdir,
+                create_file,
                 hardlink,
                 kind,
                 source,
@@ -110,6 +114,7 @@ pub fn recovery_entries(journal: &Journal) -> Vec<RecoveryEntry> {
                 completed_steps: count,
                 copy: *copy,
                 mkdir: *mkdir,
+                create_file: *create_file,
                 hardlink: *hardlink,
                 directory_metadata: directory_metadata.as_deref().copied(),
                 symlink: symlink.as_deref().copied(),

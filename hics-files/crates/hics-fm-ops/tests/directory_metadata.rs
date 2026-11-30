@@ -332,6 +332,7 @@ async fn directory_policy_validates_kind_observation_modes_acls_and_timestamps()
                 directory_metadata: directory_metadata.map(Box::new),
                 copy: None,
                 mkdir: None,
+                create_file: None,
                 hardlink: None,
                 source: Some("file:///source".into()),
                 target: "file:///target".into(),
