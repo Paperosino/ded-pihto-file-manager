@@ -8,6 +8,7 @@ from pathlib import Path
 import subprocess
 import tomllib
 from urllib.parse import quote_from_bytes
+from fixture_inventory import inventory
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--binary', type=Path, required=True)
@@ -51,25 +52,6 @@ if a.pointer:
         file.write(b'raw filename payload\n')
 
 
-def inventory(path):
-    # lstat/scandir preserve link objects and raw names; never follow a referent.
-    result = []
-    def walk(directory):
-        for item in sorted(os.scandir(directory), key=lambda item: item.name):
-            info = item.stat(follow_symlinks=False)
-            row = [os.path.relpath(item.path, os.fsencode(path)).hex(), info.st_dev,
-                   info.st_ino, info.st_mode, info.st_size, info.st_mtime_ns]
-            if item.is_symlink():
-                row.append(os.readlink(item.path).hex())
-            elif item.is_file(follow_symlinks=False):
-                with open(item.path, 'rb') as file:
-                    row.append(hashlib.sha256(file.read()).hexdigest())
-            result.append(row)
-            if item.is_dir(follow_symlinks=False):
-                walk(item.path)
-    walk(os.fsencode(path))
-    return result
-
 
 before_inventory = inventory(home)
 config = output / 'config'
@@ -90,7 +72,12 @@ bookmark_path.write_text('version = 1\nfuture = "preserved"\n\n'
     'label = "Documents fixture"\nicon = "folder"\norder = 20\n')
 if a.pointer:
     original = bookmark_path.read_text()
-    custom = ''.join('[[bookmark]]\nid = "fixture-' + key + '"\nuri = ' + json.dumps(uri(home / ('Pointer ' + key.upper()))) + '\nlabel = "Pointer ' + key.upper() + '"\nicon = "folder"\norder = ' + str(order) + '\n\n' for key, order in (('a', -20), ('b', -10)))
+    custom = ""
+    for key, order in (('a', -20), ('b', -10)):
+        label = 'Pointer ' + key.upper()
+        custom += (f'[[bookmark]]\nid = "fixture-{key}"\n'
+                   f'uri = {json.dumps(uri(home / label))}\n'
+                   f'label = "{label}"\nicon = "folder"\norder = {order}\n\n')
     bookmark_path.write_text(original.replace('[[bookmark]]', custom + '[[bookmark]]', 1))
 base = {key: value for key, value in os.environ.items() if not key.startswith('HICS_FM_')}
 env = base | dict(HOME=str(home), XDG_RUNTIME_DIR=str(runtime), XDG_CONFIG_HOME=str(config),
