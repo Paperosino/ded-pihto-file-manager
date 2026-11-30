@@ -1,0 +1,517 @@
+//! Frozen selection, bounded preview worker and one durable grouped rename/undo.
+#[cxx_qt::bridge(namespace = "hics")]
+mod qobject {
+    #[namespace = ""]
+    unsafe extern "C++" {
+        include!("cxx-qt-lib/qstring.h");
+        type QString = cxx_qt_lib::QString;
+    }
+    extern "RustQt" {
+        #[qobject]
+        #[qml_element]
+        #[qproperty(bool, busy, READ, NOTIFY)]
+        #[qproperty(QString, error, READ, NOTIFY)]
+        #[qproperty(i32, revision, READ, NOTIFY)]
+        #[qproperty(QString, preview_json, cxx_name = "previewJson", READ, NOTIFY)]
+        #[qproperty(bool, can_apply, cxx_name = "canApply", READ, NOTIFY)]
+        #[qproperty(bool, can_undo, cxx_name = "canUndo", READ, NOTIFY)]
+        type BatchRenameModel = super::BatchRenameModelRust;
+        #[qinvokable]
+        fn begin(self: Pin<&mut BatchRenameModel>, sources: QString);
+        #[qinvokable]
+        fn preview(self: Pin<&mut BatchRenameModel>, spec: QString);
+        #[qinvokable]
+        fn apply(self: Pin<&mut BatchRenameModel>);
+        #[qinvokable]
+        fn undo(self: Pin<&mut BatchRenameModel>);
+        #[qinvokable]
+        fn reset(self: Pin<&mut BatchRenameModel>);
+        #[qinvokable]
+        fn cancel(self: Pin<&mut BatchRenameModel>);
+        #[qsignal]
+        #[cxx_name = "directoryChanged"]
+        fn directory_changed(self: Pin<&mut BatchRenameModel>, directory: QString);
+    }
+    impl cxx_qt::Threading for BatchRenameModel {}
+}
+use cxx_qt::{CxxQtType, Threading};
+use cxx_qt_lib::QString;
+use hics_fm_backend_local::LocalBackend;
+use hics_fm_core::{
+    BatchMode, BatchRenameItem, BatchRenameSpec, BatchVerdict, CaseTransform, ConflictStrategy,
+    DirGeneration, EntryName, Numbering, RenameScope, Uri, preview_batch_rename,
+};
+use hics_fm_ops::{BatchRenameEntry, OpId};
+use hics_fm_vfs::{EntryKind, Follow, LocalIdentity, OpContext, StatSync, VfsBackend};
+use serde_json::{Value, json};
+use std::{collections::BTreeSet, os::unix::ffi::OsStrExt, path::Path, pin::Pin, sync::Arc};
+use tokio_util::sync::CancellationToken;
+static PREVIEW_WORKERS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
+#[derive(Clone)]
+struct Frozen {
+    source: Uri,
+    parent: Uri,
+    expected: LocalIdentity,
+    parent_identity: LocalIdentity,
+    item: BatchRenameItem,
+}
+pub struct BatchRenameModelRust {
+    busy: bool,
+    error: QString,
+    revision: i32,
+    preview_json: QString,
+    can_apply: bool,
+    can_undo: bool,
+    frozen: Arc<Vec<Frozen>>,
+    entries: Vec<BatchRenameEntry>,
+    undo_id: Option<OpId>,
+    cancellation: CancellationToken,
+    preparing: bool,
+    applying: bool,
+    pending: Option<String>,
+}
+impl Default for BatchRenameModelRust {
+    fn default() -> Self {
+        Self {
+            busy: false,
+            error: QString::default(),
+            revision: 0,
+            preview_json: QString::from("{}"),
+            can_apply: false,
+            can_undo: false,
+            frozen: Arc::new(Vec::new()),
+            entries: Vec::new(),
+            undo_id: None,
+            cancellation: CancellationToken::new(),
+            preparing: false,
+            applying: false,
+            pending: None,
+        }
+    }
+}
+impl Drop for BatchRenameModelRust {
+    fn drop(&mut self) {
+        self.cancellation.cancel();
+    }
+}
+impl qobject::BatchRenameModel {
+    fn publish(mut self: Pin<&mut Self>) {
+        self.as_mut().busy_changed();
+        self.as_mut().error_changed();
+        self.as_mut().revision_changed();
+        self.as_mut().preview_json_changed();
+        self.as_mut().can_apply_changed();
+        self.as_mut().can_undo_changed();
+    }
+    fn invalidate(mut self: Pin<&mut Self>) {
+        let mut rust = self.as_mut().rust_mut();
+        rust.cancellation.cancel();
+        rust.cancellation = CancellationToken::new();
+        rust.revision = rust.revision.wrapping_add(1);
+        rust.can_apply = false;
+        rust.entries.clear();
+        rust.error = QString::default();
+    }
+    fn reset(mut self: Pin<&mut Self>) {
+        if self.applying {
+            return;
+        }
+        self.as_mut().invalidate();
+        {
+            let mut rust = self.as_mut().rust_mut();
+            rust.busy = false;
+            rust.preparing = false;
+            rust.pending = None;
+            rust.frozen = Arc::new(Vec::new());
+            rust.preview_json = QString::from("{}");
+        }
+        self.publish();
+    }
+    fn cancel(mut self: Pin<&mut Self>) {
+        self.cancellation.cancel();
+        if !self.applying {
+            self.as_mut().reset();
+        }
+    }
+    fn begin(mut self: Pin<&mut Self>, sources: QString) {
+        if self.applying {
+            return;
+        }
+        self.as_mut().reset();
+        let sources = match crate::copy_sources::decode(&sources.to_string()) {
+            Ok(value) => value,
+            Err(error) => {
+                self.as_mut().rust_mut().error = QString::from(&error);
+                self.publish();
+                return;
+            },
+        };
+        let Some(runtime) = crate::RUNTIME.get() else {
+            return;
+        };
+        let revision = self.revision;
+        let cancellation = self.cancellation.clone();
+        let qt = self.qt_thread();
+        {
+            let mut rust = self.as_mut().rust_mut();
+            rust.busy = true;
+            rust.preparing = true;
+        }
+        self.as_mut().publish();
+        runtime.spawn(async move {
+            let result = prepare(sources, cancellation).await;
+            let _ = qt.queue(move |mut model| {
+                if model.revision != revision {
+                    return;
+                }
+                {
+                    let mut rust = model.as_mut().rust_mut();
+                    rust.preparing = false;
+                    rust.busy = false;
+                    match result {
+                        Ok(rows) => rust.frozen = Arc::new(rows),
+                        Err(error) => rust.error = QString::from(&error),
+                    }
+                }
+                let pending = model.as_mut().rust_mut().pending.take();
+                model.as_mut().publish();
+                if let Some(spec) = pending {
+                    if model.error.to_string().is_empty() {
+                        model.preview(QString::from(&spec));
+                    }
+                }
+            });
+        });
+    }
+    fn preview(mut self: Pin<&mut Self>, spec: QString) {
+        if self.applying {
+            return;
+        }
+        let text = spec.to_string();
+        if self.preparing {
+            self.as_mut().rust_mut().pending = Some(text);
+            return;
+        }
+        self.as_mut().invalidate();
+        if self.frozen.is_empty() {
+            self.as_mut().publish();
+            return;
+        }
+        let spec = match parse_spec(&text) {
+            Ok(spec) => spec,
+            Err(error) => {
+                self.as_mut().rust_mut().error = QString::from(&error);
+                self.as_mut().rust_mut().busy = false;
+                self.publish();
+                return;
+            },
+        };
+        let Some(runtime) = crate::RUNTIME.get() else {
+            return;
+        };
+        let revision = self.revision;
+        let cancellation = self.cancellation.clone();
+        let frozen = self.frozen.clone();
+        let qt = self.qt_thread();
+        self.as_mut().rust_mut().busy = true;
+        self.as_mut().publish();
+        runtime.spawn(async move {
+            let permit=tokio::select! { value=PREVIEW_WORKERS.acquire()=>value.ok(), _=cancellation.cancelled()=>None };
+            if permit.is_none() { return; }
+            let result=tokio::task::spawn_blocking(move || plan(&frozen,&spec,&cancellation)).await.map_err(|error|error.to_string()).and_then(|value|value);
+            let _=qt.queue(move |mut model| {if model.revision!=revision{return;}
+                {let mut rust=model.as_mut().rust_mut();rust.busy=false;
+                 match result {Ok((snapshot,entries))=>{rust.can_apply=!entries.is_empty();rust.preview_json=QString::from(&snapshot);rust.entries=entries;},Err(error)=>rust.error=QString::from(&error)} }
+                model.publish();
+            });
+        });
+    }
+    fn apply(mut self: Pin<&mut Self>) {
+        if self.busy || !self.can_apply {
+            return;
+        }
+        self.as_mut().run(false);
+    }
+    fn undo(mut self: Pin<&mut Self>) {
+        if self.busy || !self.can_undo {
+            return;
+        }
+        self.as_mut().run(true);
+    }
+    fn run(mut self: Pin<&mut Self>, undo: bool) {
+        let Some(runtime) = crate::RUNTIME.get() else {
+            return;
+        };
+        let entries = self.entries.clone();
+        let op = self.undo_id;
+        let context = OpContext::new(DirGeneration(0));
+        {
+            let mut rust = self.as_mut().rust_mut();
+            rust.cancellation = context.cancellation.clone();
+            rust.busy = true;
+            rust.applying = true;
+            rust.can_apply = false;
+            rust.error = QString::default();
+        }
+        self.as_mut().publish();
+        let qt = self.qt_thread();
+        runtime.spawn(async move {
+            let result = async {
+                let engine =
+                    crate::operations::engine().await.map_err(|error| error.to_string())?;
+                if undo {
+                    engine.undo_batch(op.ok_or("No batch operation to undo")?, context).await
+                } else {
+                    engine.rename_batch(entries, context).await
+                }
+                .map_err(|error| error.to_string())
+            }
+            .await;
+            let _ = qt.queue(move |mut model| {
+                {
+                    let mut rust = model.as_mut().rust_mut();
+                    rust.busy = false;
+                    rust.applying = false;
+                }
+                match result {
+                    Ok(receipt) => {
+                        let mut directories = BTreeSet::new();
+                        for entry in &receipt.entries {
+                            if let Ok((parent, _)) = split(&entry.source) {
+                                directories.insert(parent.to_string());
+                            }
+                        }
+                        {
+                            let mut rust = model.as_mut().rust_mut();
+                            rust.undo_id = if undo { None } else { Some(receipt.op) };
+                            rust.can_undo = !undo;
+                            rust.entries.clear();
+                            rust.preview_json = QString::from(if undo {
+                                "{\"outcome\":\"undone\"}"
+                            } else {
+                                "{\"outcome\":\"applied\"}"
+                            });
+                        }
+                        for directory in directories {
+                            model.as_mut().directory_changed(QString::from(&directory));
+                        }
+                    },
+                    Err(error) => {
+                        model.as_mut().rust_mut().error = QString::from(&error);
+                    },
+                }
+                model.publish();
+            });
+        });
+    }
+}
+fn split(uri: &Uri) -> Result<(Uri, EntryName), String> {
+    let bytes = uri.local_bytes();
+    let index = bytes.iter().rposition(|byte| *byte == b'/').ok_or("Missing parent")?;
+    Ok((
+        Uri::from_absolute_bytes(if index == 0 { b"/" } else { &bytes[..index] })
+            .map_err(|e| e.to_string())?,
+        EntryName::new(bytes[index + 1..].to_vec()).map_err(|e| e.to_string())?,
+    ))
+}
+async fn prepare(
+    sources: Vec<crate::copy_sources::Source>,
+    cancellation: CancellationToken,
+) -> Result<Vec<Frozen>, String> {
+    let context = OpContext::new(DirGeneration(0));
+    let mut context = context;
+    context.cancellation = cancellation;
+    let mut frozen = Vec::with_capacity(sources.len());
+    for source in sources {
+        context.check().map_err(|e| e.to_string())?;
+        let expected = source
+            .expected
+            .ok_or("Source identity unavailable. Refresh the folder and select the files again.")?;
+        let (parent, name) = split(&source.uri)?;
+        let meta = LocalBackend
+            .stat(&source.uri, Follow::NoFollow, StatSync::Refresh, context.child())
+            .await
+            .map_err(|e| e.to_string())?;
+        if !meta.local_identity.is_some_and(|actual| expected.matches_observation(actual)) {
+            return Err("The selected file changed. Refresh and select it again.".into());
+        }
+        let parent_meta = LocalBackend
+            .stat(&parent, Follow::Follow, StatSync::Refresh, context.child())
+            .await
+            .map_err(|e| e.to_string())?;
+        let parent_identity = parent_meta.local_identity.ok_or("Parent identity unavailable")?;
+        let parent_name =
+            parent.local_bytes().rsplit(|byte| *byte == b'/').next().unwrap_or_default().to_vec();
+        let item = BatchRenameItem {
+            name,
+            parent_key: parent.local_bytes().to_vec(),
+            parent_name,
+            date: meta.mtime.and_then(|time| iso_date(time.sec)),
+            is_directory: meta.kind == EntryKind::Directory,
+        };
+        frozen.push(Frozen { source: source.uri, parent, expected, parent_identity, item });
+    }
+    Ok(frozen)
+}
+fn iso_date(seconds: i64) -> Option<String> {
+    let seconds: libc::time_t = seconds;
+    let mut date = std::mem::MaybeUninit::<libc::tm>::uninit();
+    // SAFETY: both pointers are valid for the duration of localtime_r; result checked before reading.
+    if unsafe { libc::localtime_r(&seconds, date.as_mut_ptr()) }.is_null() {
+        return None;
+    }
+    // SAFETY: localtime_r initialized the complete tm on success.
+    let date = unsafe { date.assume_init() };
+    Some(format!("{:04}-{:02}-{:02}", date.tm_year + 1900, date.tm_mon + 1, date.tm_mday))
+}
+fn plan(
+    frozen: &[Frozen],
+    spec: &BatchRenameSpec,
+    cancel: &CancellationToken,
+) -> Result<(String, Vec<BatchRenameEntry>), String> {
+    let mut occupied = Vec::new();
+    let mut parents = BTreeSet::new();
+    for row in frozen {
+        if parents.insert(row.parent.local_bytes().to_vec()) {
+            for entry in
+                std::fs::read_dir(Path::new(std::ffi::OsStr::from_bytes(row.parent.local_bytes())))
+                    .map_err(|e| e.to_string())?
+            {
+                if cancel.is_cancelled() {
+                    return Err("Cancelled".into());
+                }
+                if occupied.len() >= 200_000 {
+                    return Err(
+                        "The selected folders contain too many entries to preview safely.".into()
+                    );
+                }
+                occupied.push((
+                    row.parent.local_bytes().to_vec(),
+                    entry.map_err(|e| e.to_string())?.file_name().as_bytes().to_vec(),
+                ));
+            }
+        }
+    }
+    let items: Vec<_> = frozen.iter().map(|row| row.item.clone()).collect();
+    let preview = preview_batch_rename(&items, spec, &occupied).map_err(|e| e.to_string())?;
+    if cancel.is_cancelled() {
+        return Err("Cancelled".into());
+    }
+    let mut entries = Vec::new();
+    let mut rows = Vec::new();
+    for (index, row) in preview.rows.iter().enumerate() {
+        rows.push(json!({"old":row.old.display(),"new":row.new.as_ref().map(|name|name.display()),"verdict":format!("{:?}",row.verdict),"error":row.error,"sourceUri":frozen[index].source.to_string()}));
+        if preview.can_apply && row.verdict == BatchVerdict::Changed {
+            let source = &frozen[index];
+            let mut bytes = source.parent.local_bytes().to_vec();
+            if !bytes.ends_with(b"/") {
+                bytes.push(b'/');
+            }
+            bytes.extend_from_slice(row.new.as_ref().ok_or("Missing target name")?.as_bytes());
+            entries.push(BatchRenameEntry {
+                source: source.source.clone(),
+                target: Uri::from_absolute_bytes(&bytes).map_err(|e| e.to_string())?,
+                expected_source: source.expected,
+                expected_parent: source.parent_identity,
+            });
+        }
+    }
+    Ok((json!({"rows":rows,"total":frozen.len(),"changed":entries.len(),"unchanged":preview.unchanged,"conflicts":preview.conflicts.len()}).to_string(),entries))
+}
+fn parse_spec(text: &str) -> Result<BatchRenameSpec, String> {
+    if text.len() > 65536 {
+        return Err("Rename settings are too large".into());
+    }
+    let value: Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
+    let string = |key: &str| value[key].as_str().unwrap_or("").to_owned();
+    Ok(BatchRenameSpec {
+        mode: match string("mode").as_str() {
+            "FindReplace" => BatchMode::FindReplace,
+            "Numbering" => BatchMode::Numbering,
+            "Case" => BatchMode::Case,
+            _ => BatchMode::Pattern,
+        },
+        pattern: string("pattern"),
+        find: string("find"),
+        replacement: string("replacement"),
+        regex: value["regex"].as_bool().unwrap_or(false),
+        numbering: Numbering {
+            start: value["start"].as_i64().unwrap_or(1),
+            step: value["step"].as_i64().unwrap_or(1),
+            padding: usize::try_from(value["padding"].as_u64().unwrap_or(0))
+                .map_err(|e| e.to_string())?,
+            reverse: value["reverse"].as_bool().unwrap_or(false),
+        },
+        case: match string("case").as_str() {
+            "Upper" => CaseTransform::Upper,
+            "Lower" => CaseTransform::Lower,
+            "Title" => CaseTransform::Title,
+            "Sentence" => CaseTransform::Sentence,
+            _ => CaseTransform::None,
+        },
+        translit: value["translit"].as_bool().unwrap_or(false),
+        apply_to: match string("scope").as_str() {
+            "Ext" => RenameScope::Ext,
+            "Both" => RenameScope::Both,
+            _ => RenameScope::Name,
+        },
+        locale: string("locale"),
+        conflict_strategy: match string("conflict").as_str() {
+            "Suffix" => ConflictStrategy::Suffix,
+            "Exclude" => ConflictStrategy::Exclude,
+            _ => ConflictStrategy::Block,
+        },
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn frozen_preview_preserves_order_and_never_changes_disk()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let directory = tempfile::tempdir()?;
+        std::fs::write(directory.path().join("b.txt"), b"b")?;
+        std::fs::write(directory.path().join("a.txt"), b"a")?;
+        let parent = Uri::from_absolute_bytes(directory.path().as_os_str().as_bytes())?;
+        let identity = LocalIdentity {
+            device_major: 0,
+            device_minor: 0,
+            inode: 1,
+            mount_id: None,
+            birth: None,
+        };
+        let frozen: Vec<_> = ["b.txt", "a.txt"]
+            .into_iter()
+            .map(|name| {
+                let source =
+                    Uri::from_absolute_bytes(directory.path().join(name).as_os_str().as_bytes())?;
+                Ok::<_, Box<dyn std::error::Error>>(Frozen {
+                    source,
+                    parent: parent.clone(),
+                    expected: identity,
+                    parent_identity: identity,
+                    item: BatchRenameItem {
+                        name: EntryName::new(name.as_bytes().to_vec())?,
+                        parent_key: parent.local_bytes().to_vec(),
+                        parent_name: b"fixture".to_vec(),
+                        date: None,
+                        is_directory: false,
+                    },
+                })
+            })
+            .collect::<Result<_, _>>()?;
+        let spec = parse_spec(r#"{"mode":"Pattern","pattern":"doc-{nn}","scope":"Name"}"#)?;
+        let (json, entries) = plan(&frozen, &spec, &CancellationToken::new())?;
+        let preview: Value = serde_json::from_str(&json)?;
+        assert_eq!(preview["rows"][0]["old"], "b.txt");
+        assert_eq!(preview["rows"][0]["new"], "doc-01.txt");
+        assert_eq!(entries[0].source, frozen[0].source);
+        assert_eq!(std::fs::read(directory.path().join("b.txt"))?, b"b");
+        assert!(!directory.path().join("doc-01.txt").exists());
+        let conflict = parse_spec(r#"{"mode":"Pattern","pattern":"constant","scope":"Both"}"#)?;
+        let (_, entries) = plan(&frozen, &conflict, &CancellationToken::new())?;
+        assert!(entries.is_empty());
+        Ok(())
+    }
+}

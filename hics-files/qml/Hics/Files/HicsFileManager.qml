@@ -82,7 +82,7 @@ ApplicationWindow {
     property string secondaryLocation: ""
     /// Any modal anywhere in the window, for the panels' popup suppression.
     readonly property bool otherModalOpen: properties.visible || riskDialog.visible
-        || recoveryDialog.visible || copyDialog.visible || copyReport.visible
+        || recoveryDialog.visible || copyDialog.visible || copyReport.visible || batchRenameDialog.visible
         || permanentDelete.visible || trashPanel.visible || moveDialog.visible
         || quickView.visible || widePlaces.editorOpen || narrowPlacesSidebar.editorOpen
     readonly property bool anyModalOpen: otherModalOpen || placesDrawer.visible
@@ -915,7 +915,7 @@ ApplicationWindow {
                 ToolbarButton { objectName: "copyToButton"; text: qsTr("Copy to…"); symbol: "file_copy"; compact: true; enabled: activeFileView.selectionCount > 0 && !folder.busy; onClicked: window.showCopyDialog() }
                 ToolbarButton { objectName: "pasteFilesButton"; text: qsTr("Paste"); symbol: "content_paste"; compact: true; enabled: window.canPasteFiles && !folder.busy && !folder.trashing; onClicked: window.pasteFiles(window.activeFileView) }
                 ToolbarButton { objectName: "moveToButton"; text: qsTr("Move to…"); symbol: "drive_file_move"; compact: true; enabled: activeFileView.selectionCount > 0 && !folder.busy && !folder.trashing; onClicked: window.showMoveDialog() }
-                ToolbarButton { objectName: "renameButton"; text: qsTr("Rename"); symbol: "edit"; compact: true; enabled: !folder.busy && !folder.creatingDirectory && folder.selectedCount === 1; onClicked: activeFileView.beginRename() }
+                ToolbarButton { objectName: "renameButton"; text: qsTr("Rename"); symbol: "edit"; compact: true; enabled: !folder.busy && !folder.creatingDirectory && activeFileView.selectionCount > 0; onClicked: activeFileView.beginRename() }
                 ToolbarButton { objectName: "newFolderButton"; text: qsTr("Create folder"); symbol: "create_new_folder"; compact: true; enabled: !folder.busy && !folder.creatingDirectory; onClicked: activeFileView.beginNewFolder() }
                 ToolbarButton { objectName: "newFileButton"; text: qsTr("Create file"); symbol: "note_add"; compact: true; enabled: !folder.busy && !folder.creatingDirectory; onClicked: activeFileView.beginNewFile() }
                 ToolbarButton {
@@ -1444,7 +1444,22 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+L"; enabled: !activeFileView.newFolderEditing && !window.anyModalOpen; onActivated: window.focusAddress() }
     Shortcut { sequence: "F6"; enabled: !activeFileView.newFolderEditing && window.focusNavigationAllowed; onActivated: window.cycleFocus(false) }
     Shortcut { sequence: "Shift+F6"; enabled: !activeFileView.newFolderEditing && window.focusNavigationAllowed; onActivated: window.cycleFocus(true) }
-    Shortcut { sequence: "F2"; autoRepeat: false; enabled: !activeFileView.newFolderEditing && activeFileView.activeFocus && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && activeFileView.selectionCount === 1 && !activeFileView.typeAheadComposing; onActivated: activeFileView.beginRename() }
+    BatchRenameModel {
+        id: batchRenameModel
+        objectName: "batchRenameModel"
+        onDirectoryChanged: directory => {
+            primaryFolder.refreshDirectory(directory)
+            if (view.activeDirectoryModel !== primaryFolder) view.activeDirectoryModel.refreshDirectory(directory)
+            if (secondaryLoader.item) secondaryLoader.item.fileView.activeDirectoryModel.refreshDirectory(directory)
+        }
+    }
+    BatchRenameDialog { id: batchRenameDialog; renameModel: batchRenameModel }
+    Connections {
+        target: window.activeFileView
+        function onBatchRenameRequested(sources, owner) { batchRenameDialog.showFor(sources, owner) }
+    }
+    Shortcut { sequence: "Ctrl+Z"; autoRepeat: false; enabled: batchRenameModel.canUndo && !batchRenameModel.busy && !window.anyModalOpen && activeFileView.activeFocus && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing; onActivated: batchRenameModel.undo() }
+    Shortcut { sequence: "F2"; autoRepeat: false; enabled: !activeFileView.newFolderEditing && activeFileView.activeFocus && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && activeFileView.selectionCount > 0 && !activeFileView.typeAheadComposing; onActivated: activeFileView.beginRename() }
     Shortcut { sequence: "Ctrl+Shift+M"; autoRepeat: false; enabled: activeFileView.paneActive && activeFileView.activeFocus && !activeFileView.newFolderEditing && !activeFileView.contextMenuShowing && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.typeAheadComposing && !address.inputMethodComposing; onActivated: activeFileView.beginNewFile() }
     Shortcut { sequences: ["Ctrl+Shift+N", "F7"]; autoRepeat: false; enabled: !activeFileView.newFolderEditing && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.typeAheadComposing && !address.inputMethodComposing; onActivated: activeFileView.beginNewFolder() }
     Shortcut { sequence: "F9"; enabled: !activeFileView.newFolderEditing && !window.anyModalOpen; onActivated: window.togglePlaces() }

@@ -23,7 +23,14 @@ mod qobject {
         #[qproperty(QString, details, READ, NOTIFY)]
         #[qproperty(QString, view_state_error, cxx_name = "viewStateError", READ, NOTIFY)]
         #[qproperty(QString, view_state_folder_uri, cxx_name = "viewStateFolderUri", READ, NOTIFY)]
+        #[qproperty(QString, rename_presets_json, cxx_name = "renamePresetsJson", READ, NOTIFY)]
         type PreferencesModel = super::PreferencesModelRust;
+        #[qinvokable]
+        #[cxx_name = "saveRenamePreset"]
+        fn save_rename_preset(self: Pin<&mut PreferencesModel>, name: QString, spec: QString);
+        #[qinvokable]
+        #[cxx_name = "removeRenamePreset"]
+        fn remove_rename_preset(self: Pin<&mut PreferencesModel>, name: QString);
         /// Load (or retry loading) config.toml asynchronously.
         #[qinvokable]
         fn initialize(self: Pin<&mut PreferencesModel>);
@@ -51,6 +58,7 @@ use toml_edit::{DocumentMut, value};
 
 /// Projection of one application-owned preference store, shared by all panels.
 pub struct PreferencesModelRust {
+    rename_presets_json: QString,
     single_click_open: bool,
     rename_select_basename_only: bool,
     ready: bool,
@@ -64,6 +72,7 @@ pub struct PreferencesModelRust {
 impl Default for PreferencesModelRust {
     fn default() -> Self {
         Self {
+            rename_presets_json: QString::from("[]"),
             single_click_open: false,
             rename_select_basename_only: true,
             ready: false,
@@ -104,6 +113,49 @@ impl Failure {
 }
 
 impl qobject::PreferencesModel {
+    fn save_rename_preset(mut self: Pin<&mut Self>, name: QString, spec: QString) {
+        if *self.busy() || !*self.ready() {
+            return;
+        }
+        self.as_mut().start_presets(Some((name.to_string(), Some(spec.to_string()))));
+    }
+    fn remove_rename_preset(mut self: Pin<&mut Self>, name: QString) {
+        if *self.busy() || !*self.ready() {
+            return;
+        }
+        self.as_mut().start_presets(Some((name.to_string(), None)));
+    }
+    fn start_presets(mut self: Pin<&mut Self>, change: Option<(String, Option<String>)>) {
+        let Some(runtime) = crate::RUNTIME.get() else {
+            return;
+        };
+        self.as_mut().rust_mut().busy = true;
+        self.as_mut().busy_changed();
+        let qt = self.qt_thread();
+        runtime.spawn(async move {
+            let result = tokio::task::spawn_blocking(move || rename_presets(change))
+                .await
+                .unwrap_or_else(|error| Err(Failure::new("worker", error)));
+            let _ = qt.queue(move |mut model| {
+                match result {
+                    Ok(presets) => {
+                        model.as_mut().rust_mut().rename_presets_json = QString::from(&presets);
+                        model.as_mut().rust_mut().error = QString::default();
+                        model.as_mut().rust_mut().details = QString::default();
+                    },
+                    Err(error) => {
+                        model.as_mut().rust_mut().error = QString::from(error.code);
+                        model.as_mut().rust_mut().details = QString::from(&error.details);
+                    },
+                }
+                model.as_mut().rust_mut().busy = false;
+                model.as_mut().rename_presets_json_changed();
+                model.as_mut().error_changed();
+                model.as_mut().details_changed();
+                model.as_mut().busy_changed();
+            });
+        });
+    }
     fn initialize(mut self: Pin<&mut Self>) {
         // Project the already completed startup read before config.toml's async
         // request. Its success/failure must never hide the independent views issue.
@@ -187,6 +239,9 @@ impl qobject::PreferencesModel {
         self.as_mut().details_changed();
         self.as_mut().ready_changed();
         self.as_mut().busy_changed();
+        if loading {
+            self.as_mut().start_presets(None);
+        }
     }
 }
 
@@ -310,7 +365,12 @@ fn save(path: &Path, enabled: bool) -> Result<(), Failure> {
     save_setting(path, Change::SingleClick(enabled)).map(|_| ())
 }
 
+// One read-modify-write queue for all config producers, including rename presets.
+static CONFIG_WRITES: std::sync::Mutex<()> = std::sync::Mutex::new(());
 fn save_setting(path: &Path, change: Change) -> Result<(bool, bool), Failure> {
+    let _guard = CONFIG_WRITES
+        .lock()
+        .map_err(|_| Failure::new("write", "configuration queue unavailable"))?;
     let (section, key, enabled) = change.setting();
     let parent = path.parent().ok_or_else(|| Failure::new("write", "no configuration parent"))?;
     fs::create_dir_all(parent).map_err(|error| Failure::new("write", error))?;
@@ -343,6 +403,114 @@ fn save_setting(path: &Path, change: Change) -> Result<(bool, bool), Failure> {
     }
     write_atomic(path, encoded.as_bytes()).map_err(|error| Failure::new("write", error))?;
     Ok(policies(&document))
+}
+
+fn rename_presets(change: Option<(String, Option<String>)>) -> Result<String, Failure> {
+    let _guard = CONFIG_WRITES
+        .lock()
+        .map_err(|_| Failure::new("write", "configuration queue unavailable"))?;
+    let path =
+        config_path().ok_or_else(|| Failure::new("read", "configuration directory unavailable"))?;
+    let mut document = match read(&path)? {
+        Some(bytes) => decode(&bytes)?,
+        None => {
+            let mut document = DocumentMut::new();
+            document["version"] = value(1);
+            document
+        },
+    };
+    if document.get("ops").is_some_and(|ops| ops.as_table_like().is_none()) {
+        return Err(Failure::new("invalid", "ops must be a TOML table"));
+    }
+    if document
+        .get("ops")
+        .and_then(|ops| ops.get("rename_presets"))
+        .is_some_and(|presets| presets.as_array().is_none())
+    {
+        return Err(Failure::new("invalid", "ops.rename_presets must be an array"));
+    }
+    let mut presets = document
+        .get("ops")
+        .and_then(|ops| ops.get("rename_presets"))
+        .and_then(toml_edit::Item::as_array)
+        .cloned()
+        .unwrap_or_default();
+    if let Some((name, spec)) = change {
+        let name = name.trim();
+        if name.is_empty() || name.len() > 256 {
+            return Err(Failure::new("invalid", "Preset name must contain 1 to 256 bytes"));
+        }
+        presets.retain(|entry| {
+            entry
+                .as_inline_table()
+                .and_then(|table| table.get("name"))
+                .and_then(toml_edit::Value::as_str)
+                != Some(name)
+        });
+        if let Some(spec) = spec {
+            if spec.len() > 65536 || presets.len() >= 64 {
+                return Err(Failure::new("invalid", "Preset limit exceeded"));
+            }
+            let fields: serde_json::Map<String, serde_json::Value> =
+                serde_json::from_str(&spec).map_err(|error| Failure::new("invalid", error))?;
+            let mut settings = toml_edit::InlineTable::new();
+            for (key, field) in fields {
+                let value = match field {
+                    serde_json::Value::String(text) => toml_edit::Value::from(text),
+                    serde_json::Value::Bool(enabled) => toml_edit::Value::from(enabled),
+                    serde_json::Value::Number(number) => toml_edit::Value::from(
+                        number
+                            .as_i64()
+                            .ok_or_else(|| Failure::new("invalid", "Preset number out of range"))?,
+                    ),
+                    _ => return Err(Failure::new("invalid", "Invalid preset field")),
+                };
+                settings.insert(&key, value);
+            }
+            let mut entry = toml_edit::InlineTable::new();
+            entry.insert("name", name.into());
+            entry.insert("spec", settings.into());
+            presets.push(entry);
+        }
+        document["ops"]["rename_presets"] = value(presets.clone());
+        let encoded = document.to_string();
+        if encoded.len() as u64 > MAX_CONFIG_BYTES {
+            return Err(Failure::new("write", "updated configuration exceeds 1 MiB"));
+        }
+        let parent =
+            path.parent().ok_or_else(|| Failure::new("write", "no configuration parent"))?;
+        fs::create_dir_all(parent).map_err(|error| Failure::new("write", error))?;
+        write_atomic(&path, encoded.as_bytes()).map_err(|error| Failure::new("write", error))?;
+    }
+    let mut output = Vec::new();
+    for preset in presets.iter().take(64) {
+        let table = preset
+            .as_inline_table()
+            .ok_or_else(|| Failure::new("invalid", "Invalid rename preset"))?;
+        let name = table
+            .get("name")
+            .and_then(toml_edit::Value::as_str)
+            .ok_or_else(|| Failure::new("invalid", "Missing preset name"))?;
+        let settings = table
+            .get("spec")
+            .and_then(toml_edit::Value::as_inline_table)
+            .ok_or_else(|| Failure::new("invalid", "Missing preset settings"))?;
+        let mut fields = serde_json::Map::new();
+        for (key, field) in settings.iter() {
+            let field = if let Some(value) = field.as_str() {
+                serde_json::json!(value)
+            } else if let Some(value) = field.as_bool() {
+                serde_json::json!(value)
+            } else if let Some(value) = field.as_integer() {
+                serde_json::json!(value)
+            } else {
+                return Err(Failure::new("invalid", "Invalid preset setting"));
+            };
+            fields.insert(key.into(), field);
+        }
+        output.push(serde_json::json!({"name":name,"spec":fields}));
+    }
+    serde_json::to_string(&output).map_err(|error| Failure::new("invalid", error))
 }
 
 pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
