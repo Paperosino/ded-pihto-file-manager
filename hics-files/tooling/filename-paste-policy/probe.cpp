@@ -277,10 +277,35 @@ int main(int argc, char** argv) {
     settle();
     check(field.text() == typed && field.text() != "spendingble", "typing cancels pending read and remains editable");
     resetLazy();
-    field.setReadOnly(true);
+    QQuickTextInput nativeReadonly(window.contentItem());
+    nativeReadonly.setText("stable");nativeReadonly.select(1, 3);
+    reportField("native before readonly transition", nativeReadonly);
+    reportField("policy before readonly transition", field);
+    nativeReadonly.setReadOnly(true);field.setReadOnly(true);
+    reportField("native after readonly transition", nativeReadonly);
+    reportField("policy after readonly transition", field);
+    check(field.text() == nativeReadonly.text() && field.cursorPosition() == nativeReadonly.cursorPosition()
+        && field.selectionStart() == nativeReadonly.selectionStart() && field.selectionEnd() == nativeReadonly.selectionEnd()
+        && field.selectedText() == nativeReadonly.selectedText(), "readonly transition matches untouched native Qt");
+    // readOnly is a mode transition, not a guarantee that Qt preserves an old
+    // selection. Select after the transition, as a user copies readonly text.
+    nativeReadonly.deselect();nativeReadonly.select(1, 3);
+    field.deselect();field.select(1, 3);
+    reportField("native readonly Copy selection", nativeReadonly);
+    reportField("policy readonly Copy selection", field);
+    check(field.isReadOnly() && nativeReadonly.isReadOnly() && field.selectedText() == "ta"
+        && nativeReadonly.selectedText() == "ta" && field.selectionStart() == 1 && field.selectionEnd() == 3
+        && field.cursorPosition() == nativeReadonly.cursorPosition(), "readonly Copy actual selected range precondition");
+    nativeReadonly.copy();
+    const QString nativeReadonlyCopied = clip->text(); // untouched native baseline, eager own text only
+    std::printf("OBSERVED native readonly copiedUtf8=%s\n", nativeReadonlyCopied.toUtf8().toHex().constData());
+    check(nativeReadonlyCopied == "ta", "untouched native readonly Copy publishes selected bytes");
     policy.copy();
+    const QString policyReadonlyCopied = clip->text(); // independent observation of this fixture's own publication
+    std::printf("OBSERVED policy readonly copiedUtf8=%s\n", policyReadonlyCopied.toUtf8().toHex().constData());
+    check(policyReadonlyCopied == nativeReadonlyCopied, "policy readonly Copy payload matches untouched native Qt");
     field.setReadOnly(false);field.setText("");policy.paste();settle();
-    check(field.text() == "ta", "readonly Copy publishes through real owned clipboard");
+    check(field.text() == "ta" && field.text() == nativeReadonlyCopied, "readonly Copy publishes through real owned clipboard");
     resetLazy();
     hics::FilenameClipboardReader::publishText("paste");policy.paste();
     policy.cut();
@@ -318,6 +343,6 @@ int main(int argc, char** argv) {
         policy.paste(true); settle();
         QObject::disconnect(connection);
         check(field.text() == "stable" && !field.canUndo(), "PRIMARY deselection callback revalidates scope before insert");
-    } else std::puts("SKIP PRIMARY unsupported by platform; test on Wayland/X11 as well");
+    } else std::puts("SKIP PRIMARY unsupported by fixture platform; test Wayland app with Wayland and XWayland peers");
     std::puts("PASS filename-paste-policy");
 }

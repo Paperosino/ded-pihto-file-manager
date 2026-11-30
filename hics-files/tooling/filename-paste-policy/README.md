@@ -9,8 +9,9 @@ been compiled or run by its author. Run on the application's exact SDK/runtime:
 ```
 
 The default offscreen platform cannot prove PRIMARY support. Repeat in an owned
-Wayland/X11 fixture session with `QT_QPA_PLATFORM=wayland`/`xcb`; clipboard writes
-must stay inside that fixture. Physical middle press/release, dragging afterwards,
+Wayland fixture session with `QT_QPA_PLATFORM=wayland`, testing external
+Wayland and XWayland peers through its compositor; clipboard writes must stay
+inside that fixture. Physical middle press/release, dragging afterwards,
 menu click, focus/readOnly/pending races, IME integration and translated inline
 error still require the application fixture. The standalone synthetic release
 checks the adapter's release branch only, not hardware delivery or pointer grabs.
@@ -141,7 +142,7 @@ completion. Its untouched Qt baseline still proves native text storage behavior.
 Controlled pending-read cases cover mutations, ABA, owner replacement, newer
 paste, typing, readonly Copy, blocked Cut and object destruction. An independent
 lazy provider must never run retrieval. These fixtures do not prove foreign
-Wayland/PRIMARY, compositor timing, physical pointer or X11 transfer behavior.
+Wayland/PRIMARY, compositor timing, physical pointer or XWayland-peer interoperability.
 The historical harmless lazy-red target detects the new busy API: old policies
 still exercise retrieval/lifetime RED; the new policy must never invoke it.
 Root owns every compilation/run under the shared QA lease; no PASS is asserted
@@ -184,8 +185,8 @@ public deselect → selectAll helper and asserts the full `old` selection before
 sending the actual Shift+Insert key. The exact expected pasted result is unchanged.
 It also prints QKeyEvent::matches(Paste) and platform Paste key bindings, so a
 platform binding failure is distinguishable from a malformed selection fixture.
-Qt's v6.12.0 primary qkeysequence.cpp documentation lists Shift+Ins among X11 Paste
-bindings; actual platform behavior still requires root's SDK run.
+Qt's v6.12.0 qkeysequence.cpp documents platform Paste bindings; actual
+Wayland behavior still requires root's SDK run.
 
 `run-probe.sh ... --native-only` now builds and executes only the independent
 `filename-paste-native` target. It does not compile the policy or full probe.
@@ -232,23 +233,24 @@ hardlink/dangling-symlink entries and one committed rename journal transaction.
 These are controlled app input tests, not physical compositor/PRIMARY coverage.
 Author has not built or run the app fixture; root owns compilation and runtime.
 
-Remaining platform work: foreign native X11 QPA clipboard/PRIMARY has no
-bounded async Qt-owned hook yet. Unsupported acquisition returns an explicit
-`clipboard-native-unavailable`; this is WIP, not a fulfillment of REQ-SEL-943/944
-or a claim that refusing paste is functional support. HICS Wayland with the v2
-runtime still requires root's isolated-compositor positive Clipboard/PRIMARY and
-XWayland-peer interop checks. In particular test first input after focus, an
-owner replacement before the sync barrier, late transfer, timeout, cancellation
-and window/editor destruction. If focus has not yet delivered Qt's offer, an
-intervening offer change fails safely rather than silently changing source.
+Required platform scope is **Wayland-only**: spec00 REQ-UX-023 explicitly
+forbids supporting native X11; REQ-UX-025 and spec18 §4.7 require XWayland peers
+through compositor interoperability. No native QPA xcb clipboard hook is needed
+or planned. `clipboard-native-unavailable` on an unsupported native platform is
+an explicit platform error, not a missing native-X11 feature. Offscreen is only
+an owned-provider fixture; it does not establish production clipboard delivery.
 
-A future native X11 runtime hook must stay inside QXcbClipboard: freeze its
-selection mode, owner and timestamp/generation together with expected QMimeData;
-queue ConvertSelection using Qt's existing connection/window; route
-SelectionNotify, PropertyNotify/INCR and owner-change notifications through Qt's
-existing event machinery into a nonblocking owned FD; enforce bounded bytes,
-deadline and cancellation; dispose the transfer/property without consuming later
-selection events. Reusing `QXcbClipboard::getSelection()` on a worker is invalid:
-its event dispatch and QObject/connection affinity remain Qt-owned. Do not add an
-independent clipboard manager or call foreign providers from a worker. This
-contract remains outstanding through whole-clipboard acceptance.
+HICS Wayland with the v2 runtime still requires root's isolated-compositor
+positive Clipboard/PRIMARY matrix for external Wayland **and XWayland peers**.
+In particular test first input after focus, owner replacement before the sync
+barrier, late transfer, timeout, cancellation and window/editor destruction.
+If focus has not yet delivered Qt's offer, an intervening offer change fails
+safely rather than silently changing source. These platform tests remain needed
+before accepting the clipboard slice or raising REQ-SEL-943/944 status.
+
+The readonly Copy fixture records untouched native and policy text/cursor/range
+before and after setReadOnly. It then establishes the actual selected range
+**after** that mode transition, checks exact `ta` bytes, observes both native and
+policy clipboard payloads, and pastes the trusted publication through the real
+async policy. It does not assume that Qt retains a prior selection across a
+read-only transition or remove the native parity requirement.
