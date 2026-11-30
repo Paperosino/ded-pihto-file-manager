@@ -2,6 +2,24 @@
 
 Цель: полная реализация всего входного ТЗ на Rust + QML и соответствие оформлению/анимациям HICS. Цель не заменяется готовностью одного среза. Дата начала: 27.11.2026.
 
+## Outside rename, Gallery actions и checked mkdir, 30.11.2026
+
+Исправлены подтверждение имени кликом вне поля, повторный одинаковый отказ,
+семь команд HICS text menu, Ctrl+A после Qt Undo и реальная свежесть QM.
+В narrow Gallery кнопки больше не уходят к соседней карточке; имя сохраняет
+pre-F2 baseline, scroll/fallback остаётся в панели. Icons/Details сохраняют
+точный cursor receipt при пользовательской фильтрации и её очистке.
+
+Дополнительная регрессия выявила старый GUI Mkdir без created_directory receipt:
+созданная папка не выделялась. Использован существующий MkdirChecked с worker
+parent identity и FD receipt; строгие publication guards сохранены.
+
+146 en cases, 2 clear endpoint cases, 149 уникальных ru/narrow/reduced cases,
+23 persistent-editor regressions и финальные targeted rename/mkdir/crossFS checks
+прошли. После последнего production fix — 771 Rust-тест, строгий Clippy и fmt PASS.
+Это software/offscreen local-fixture scope; статусы требований не повышены.
+[Протокол и открытые границы](implementation/RENAME_OUTSIDE_2026_11_30.md).
+
 ## Переименование остальных проекций и focus lifecycle, 30.11.2026
 
 Исправлены минимальная ширина поля Icons/Gallery, независимая читаемая панель

@@ -15150,9 +15150,10 @@
     "Historical pre-inline checkpoint: TREE_RENAME_2026_11_29.md covered eight Tree rename cases with a top-form editor. Superseded placement evidence is in INLINE_RENAME_2026_11_29.md; descendant receipt migration is separately covered by TREE_RENAME_SELECTION_2026_11_29.md.",
     "Refresh list/grid normal/narrow probes preserve draft/focus; controlled replacement preserves draft but blocks mutation. Filtering/offscreen/native IME lifecycle is not fully covered.",
     "136 workspace tests, native cache payload/roles/no-op/invalid-batch contract and manual/inotify/poll GUI rename-return/current URI/menu target checks PASS. Existing draft/replacement/read-error/owned-copy probes remain active; this is software/offscreen local-fixture acceptance.",
-    "2026-11-30: 96 controlled Qt rename-workflow cases plus 21 persistent-editor regressions, independent no-follow namespace/identity/payload/journal oracles. Focus-loss, native IME/AT and full remote/filter matrix remain open; see report for setup corrections and evidence limitations."
+    "2026-11-30: 96 controlled Qt rename-workflow cases plus 21 persistent-editor regressions, independent no-follow namespace/identity/payload/journal oracles. Focus-loss, native IME/AT and full remote/filter matrix remain open; see report for setup corrections and evidence limitations.",
+    "2026-11-30 RENAME_OUTSIDE_2026_11_30.md: 146 normal en workflow cases plus two real clear-filter endpoints; 149 unique ru/narrow/reduced cases with per-case provenance and no-follow namespace/identity/journal checks. Gallery vertical wheel preserves field/draft/receipt through inline/fallback/return, pre-F2 name baseline and safe action bounds are checked. Empty/retained filter projections and flat cursor remapping are covered; post-mkdir-fix targeted regressions pass. Controlled offscreen input, not full native IME/AT or remote/watcher acceptance; status stays partial."
    ],
-   "remaining": "Complete filtering/hidden-change and remote watcher scenarios plus native input/accessibility remain required. Local wheel/recycling/offscreen and controlled-refresh cases are covered in all five documented projections."
+   "remaining": "Complete filtering/hidden-change and remote watcher combinations plus native input/accessibility remain required. Local empty/retained filter and clear-filter endpoints, Gallery wheel/fallback, recycling/offscreen and controlled-refresh cases are covered within the documented five-projection scope."
   },
   {
    "id": "REQ-SEL-935",
