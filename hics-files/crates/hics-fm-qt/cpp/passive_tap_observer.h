@@ -13,6 +13,7 @@ public:
     using QQuickTapHandler::QQuickTapHandler;
 
 protected:
+    bool wantsPointerEvent(QPointerEvent* event) override;
     void handleEventPoint(QPointerEvent* event, QEventPoint& point) override;
 };
 }

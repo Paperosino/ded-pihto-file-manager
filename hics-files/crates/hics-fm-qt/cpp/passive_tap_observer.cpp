@@ -2,11 +2,31 @@
 #include <QPointer>
 
 namespace hics {
-void PassiveTapObserver::handleEventPoint(QPointerEvent* event, QEventPoint& point) {
+namespace {
+bool isObservedMouseEvent(const QPointerEvent* event) {
     const auto type = event->type();
-    const bool observational = gesturePolicy() == DragThreshold
+    return event->pointCount() == 1
         && (type == QEvent::MouseButtonPress || type == QEvent::MouseButtonRelease
             || type == QEvent::MouseMove || type == QEvent::MouseButtonDblClick);
+}
+}
+
+bool PassiveTapObserver::wantsPointerEvent(QPointerEvent* event) {
+    const bool observational = gesturePolicy() == DragThreshold && isObservedMouseEvent(event);
+    const bool wasAccepted = observational && event->point(0).isAccepted();
+    QPointer<PassiveTapObserver> self(this);
+    const bool wants = QQuickTapHandler::wantsPointerEvent(event);
+    if (!self)
+        return false;
+    // Qt 6.12 also accepts the mouse point during admission, before
+    // handleEventPoint runs. Restore it at both stages without changing grabs.
+    if (observational)
+        event->point(0).setAccepted(wasAccepted);
+    return wants;
+}
+
+void PassiveTapObserver::handleEventPoint(QPointerEvent* event, QEventPoint& point) {
+    const bool observational = gesturePolicy() == DragThreshold && isObservedMouseEvent(event);
     const bool wasAccepted = point.isAccepted();
     QPointer<PassiveTapObserver> self(this);
     QQuickTapHandler::handleEventPoint(event, point);
