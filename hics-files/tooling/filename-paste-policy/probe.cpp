@@ -2,10 +2,28 @@
 #include <QGuiApplication>
 #include <QClipboard>
 #include <QInputMethodEvent>
+#include <QMimeData>
+#include <functional>
 #include <QQuickWindow>
 #include <QTest>
 #include <cstdio>
 #include <cstdlib>
+
+class LazyMimeData : public QMimeData {
+public:
+    explicit LazyMimeData(std::function<void()> callback) : hook(std::move(callback)) {}
+    QStringList formats() const override { return {QStringLiteral("text/plain")}; }
+    mutable bool armed = false;
+    mutable bool fired = false;
+protected:
+    QVariant retrieveData(const QString& mimeType, QMetaType) const override {
+        if (!mimeType.startsWith("text/plain")) return {};
+        if (armed && !fired) { fired = true; hook(); }
+        return QStringLiteral("injected");
+    }
+private:
+    std::function<void()> hook;
+};
 
 static void check(bool condition, const char* label) {
     if (!condition) { std::fprintf(stderr, "FAIL %s\n", label); std::exit(1); }
@@ -92,6 +110,60 @@ int main(int argc, char** argv) {
     field.setText(QString(255, u'a')); field.setCursorPosition(255);
     QTest::keyClick(&window, Qt::Key_B);
     check(field.text() == QString(255, u'a') + "b", "ordinary typing is not silently truncated");
+    // The clipboard provider is application-owned and deterministic. These
+    // checks must run in the private offscreen/platform fixture, never a user's
+    // global clipboard session. A provider that was eagerly cached is a FAIL,
+    // not evidence of exercising the lazy retrieval reentrancy path.
+    auto lazy = [&](std::function<void()> callback) {
+        auto* data = new LazyMimeData(std::move(callback));
+        clip->setMimeData(data);
+        data->armed = true;
+        policy.paste();
+        check(data->fired, "lazy clipboard callback actually executed during paste");
+    };
+    auto resetLazy = [&] {
+        policy.setTarget(&field); policy.setBlocked(false); policy.setEscaped(false);
+        field.setReadOnly(false); field.setText("stable"); field.select(1, 3);
+    };
+    resetLazy(); lazy([&] { field.setReadOnly(true); });
+    check(field.text() == "stable" && !field.canUndo(), "lazy readOnly transition prevents insertion/history");
+    resetLazy(); lazy([&] { policy.setBlocked(true); });
+    check(field.text() == "stable" && !field.canUndo(), "lazy pending transition prevents insertion/history");
+    resetLazy(); lazy([&] { field.setText("new owner text"); });
+    check(field.text() == "new owner text" && !field.canUndo(), "lazy text change never overwritten");
+    resetLazy(); lazy([&] { field.setText("other"); field.setText("stable"); field.select(1, 3); });
+    check(field.text() == "stable" && field.selectionStart() == 1 && field.selectionEnd() == 3
+        && !field.canUndo(), "text ABA invalidates stale clipboard return");
+    resetLazy(); lazy([&] { policy.invalidateScope(); });
+    check(field.text() == "stable" && field.selectionStart() == 1 && field.selectionEnd() == 3
+        && !field.canUndo(), "scope reuse invalidates stale clipboard return");
+    resetLazy(); lazy([&] { policy.setInputRevision(1); policy.setInputRevision(0); });
+    check(field.text() == "stable" && !field.canUndo(), "input revision ABA invalidates stale clipboard return");
+    resetLazy(); lazy([&] { field.setReadOnly(true); field.setReadOnly(false); field.select(1, 3); });
+    check(field.text() == "stable" && !field.canUndo(), "readOnly ABA invalidates stale clipboard return");
+    resetLazy(); lazy([&] { field.setCursorPosition(0); field.select(1, 3); });
+    check(field.text() == "stable" && !field.canUndo(), "cursor/selection ABA invalidates stale clipboard return");
+    resetLazy(); lazy([&] { policy.setEscaped(true); policy.setEscaped(false); });
+    check(field.text() == "stable" && !field.canUndo(), "escape-mode ABA invalidates stale clipboard return");
+    resetLazy(); lazy([&] { policy.setBlocked(true); policy.setBlocked(false); });
+    check(field.text() == "stable" && !field.canUndo(), "pending ABA invalidates stale clipboard return");
+    QQuickTextInput alternate(window.contentItem()); alternate.setText("alternate");
+    resetLazy(); lazy([&] { policy.setTarget(&alternate); policy.setTarget(&field); });
+    check(field.text() == "stable" && alternate.text() == "alternate" && !field.canUndo(),
+        "target ABA invalidates stale clipboard return");
+    QPointer<QQuickTextInput> doomed = new QQuickTextInput(window.contentItem());
+    doomed->setText("doomed"); policy.setTarget(doomed);
+    lazy([&] { delete doomed.data(); });
+    check(!doomed && !policy.target(), "destroyed clipboard target is never dereferenced");
+    resetLazy();
+    QPointer<hics::FilenamePastePolicy> doomedPolicy = new hics::FilenamePastePolicy;
+    doomedPolicy->setTarget(&field);
+    auto* destroyPolicyData = new LazyMimeData([&] { delete doomedPolicy.data(); });
+    clip->setMimeData(destroyPolicyData); destroyPolicyData->armed = true;
+    doomedPolicy->paste();
+    check(destroyPolicyData->fired && !doomedPolicy && field.text() == "stable" && !field.canUndo(),
+        "destroyed policy is never dereferenced after lazy retrieval");
+    resetLazy();
     if (clip->supportsSelection()) {
         field.setText(""); clip->setText("primary\nname", QClipboard::Selection);
         policy.paste(true); check(field.text() == "primary name", "PRIMARY explicit policy route");
@@ -99,6 +171,15 @@ int main(int argc, char** argv) {
         QMouseEvent release(QEvent::MouseButtonRelease, QPointF(10, 10), QPointF(10, 10), Qt::MiddleButton, Qt::NoButton, Qt::NoModifier);
         QCoreApplication::sendEvent(&field, &release);
         check(field.text() == "oldprimary name", "middle release uses PRIMARY policy");
+        field.setText("stable"); field.selectAll();
+        clip->setText("primary", QClipboard::Selection);
+        bool invalidateOnDeselect = true;
+        const auto connection = QObject::connect(&field, &QQuickTextInput::selectedTextChanged, &policy, [&] {
+            if (invalidateOnDeselect) { invalidateOnDeselect = false; policy.invalidateScope(); }
+        });
+        policy.paste(true);
+        QObject::disconnect(connection);
+        check(field.text() == "stable" && !field.canUndo(), "PRIMARY deselection callback revalidates scope before insert");
     } else std::puts("SKIP PRIMARY unsupported by platform; test on Wayland/X11 as well");
     std::puts("PASS filename-paste-policy");
 }

@@ -73,7 +73,7 @@ Retained prefix and suffix are included in ICU segmentation, so a leading ZWJ
 cannot be separated from an existing emoji and regional-indicator parity includes
 preceding text. The standalone negative/positive cases cover both directions.
 When truncation is possible, retained decoded context is at most 255 bytes and
-its combination with bounded payload is at most 521 bytes (the final complete
+its combination with bounded payload is at most 266 bytes (the final complete
 four-byte scalar can overshoot the byte lookahead by three).
 Only a bounded clipboard prefix is normalized/decoded: at most
 `(remainingBudget + 8) * 10 + 2` UTF-16 units (remainingBudget is clamped to zero),
@@ -89,3 +89,44 @@ and suffix are never trimmed. A truncated nonempty insertion is selected.
 The unversioned QML import permits the declared Qt >=6.9 project range; this
 slice has not been runtime-tested on Qt 6.9. Private headers must always match
 the actual SDK/runtime.
+
+## Clipboard callback lifetime contract
+
+`FilenamePastePolicy` also exposes `double inputRevision` (read/write) and
+`Q_INVOKABLE void invalidateScope()`. `NewFolderEditor` exposes
+`property real inputRevision: 0` and forwards it. Root must bind this editor
+property to the owning FileView's `externalInputRevision`; the shared FileView
+binding is intentionally outside this slice's ownership.
+
+The editor calls invalidateScope on visibility, directoryModel, targetUri and
+renameMode transitions. Native target/mode/pending/revision changes increment a
+scope epoch; public text/cursor/selectedText signals increment an edit epoch.
+Text/target/pending/revision ABA changes invalidate an outstanding paste even if
+their final values equal the old snapshot. Every new paste request also
+supersedes an older reentrant request.
+
+Before reading clipboard text, the policy captures QPointers to itself and its
+target, scope and edit epochs, input revision, text, cursor, selection and mode.
+A lazy QMimeData provider can synchronously run arbitrary application callbacks.
+The snapshot is therefore revalidated immediately after retrieval and before
+insertion. PRIMARY's intentional deselect is followed by another check, allowing
+exactly its native selectedTextChanged notification and no other input changes.
+No stale retrieval can insert text or append undo history. Reentrancy that
+happens during native deselection may have intentionally changed selection; it
+is not rolled back over the newer owner's changes.
+
+The standalone probe includes armed LazyMimeData::retrieveData hooks for target
+and policy destruction, target ABA, pending/readOnly transitions, pending ABA,
+text ABA, scope invalidation, inputRevision ABA and PRIMARY deselection scope
+changes. It asserts that each lazy hook actually ran. These are deterministic
+SDK callback tests, not evidence of physical clipboard delivery, platform
+clipboard-manager behavior or real pointer interaction. No author-side build or
+runtime checks have been run; root owns that verification in a private fixture.
+
+The independent harmless RED-first target is `filename-paste-lazy-red`.
+Commit `3bbfa4478c6372151ce01d486b8678427c28b328` contains that test and matching
+SDK CMake fixes with the old policy. Its lazy readOnly callback is expected to
+produce exit 1 (`FAIL ... stale paste`) before the lifetime fix; the same target
+must produce exit 0 after integration. The destructive lazy cases only live in
+the subsequent full probe and should follow this harmless baseline. Root must
+record actual results; these expectations are not author-observed PASS/RED.

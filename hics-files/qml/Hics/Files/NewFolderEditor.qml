@@ -8,9 +8,11 @@ Rectangle {
     required property var directoryModel
     property alias text: nameField.text
     property bool pasteRejected: false
+    property real inputRevision: 0
     FilenamePastePolicy {
         id: filenamePaste
         target: nameField
+        inputRevision: editor.inputRevision
         escaped: editor.renameMode && editor.directoryModel.renameEscaped
         blocked: editor.directoryModel.creatingDirectory || editor.continuationPending
         onRejected: editor.pasteRejected = true
@@ -90,13 +92,16 @@ Rectangle {
         submittedSelection = null
         if (errorFocus) errorFocus.stop()
     }
-    onDirectoryModelChanged: { discardSubmittedSelection(); pasteRejected = false }
-    onTargetUriChanged: { discardSubmittedSelection(); pasteRejected = false }
-    onRenameModeChanged: { discardSubmittedSelection(); pasteRejected = false }
-    onVisibleChanged: if (!visible) {
-        pasteRejected = false
-        discardSubmittedSelection()
-        if (textMenuInstance && textMenuInstance.visible) textMenuInstance.close()
+    onDirectoryModelChanged: { if (filenamePaste) filenamePaste.invalidateScope(); discardSubmittedSelection(); pasteRejected = false }
+    onTargetUriChanged: { if (filenamePaste) filenamePaste.invalidateScope(); discardSubmittedSelection(); pasteRejected = false }
+    onRenameModeChanged: { if (filenamePaste) filenamePaste.invalidateScope(); discardSubmittedSelection(); pasteRejected = false }
+    onVisibleChanged: {
+        if (filenamePaste) filenamePaste.invalidateScope()
+        if (!visible) {
+            pasteRejected = false
+            discardSubmittedSelection()
+            if (textMenuInstance && textMenuInstance.visible) textMenuInstance.close()
+        }
     }
     readonly property bool nameOwnsFocus: nameField.activeFocus
     readonly property bool hasNameSelection: nameField.selectionStart < nameField.selectionEnd

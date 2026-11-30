@@ -79,9 +79,24 @@ QString oneLine(QString text) {
 namespace hics {
 void FilenamePastePolicy::setTarget(QQuickTextInput* target) {
     if (m_target == target) return;
-    if (m_target) m_target->removeEventFilter(this);
+    invalidateScope();
+    if (m_target) {
+        m_target->removeEventFilter(this);
+        disconnect(m_target, nullptr, this, nullptr);
+    }
     m_target = target;
-    if (m_target) m_target->installEventFilter(this);
+    if (m_target) {
+        m_target->installEventFilter(this);
+        auto edited = [this] { ++m_editEpoch; };
+        auto scopeChanged = [this] { invalidateScope(); };
+        connect(m_target, &QQuickTextInput::textChanged, this, edited);
+        connect(m_target, &QQuickTextInput::cursorPositionChanged, this, edited);
+        connect(m_target, &QQuickTextInput::selectedTextChanged, this, edited);
+        connect(m_target, &QQuickTextInput::readOnlyChanged, this, scopeChanged);
+        connect(m_target, &QQuickTextInput::inputMethodComposingChanged, this, scopeChanged);
+        connect(m_target, &QQuickItem::enabledChanged, this, scopeChanged);
+        connect(m_target, &QObject::destroyed, this, scopeChanged);
+    }
     emit targetChanged();
 }
 bool FilenamePastePolicy::eventFilter(QObject* watched, QEvent* event) {
@@ -103,8 +118,9 @@ bool FilenamePastePolicy::eventFilter(QObject* watched, QEvent* event) {
         QPointer<FilenamePastePolicy> self(this);
         QPointer<QQuickTextInput> field = m_target;
         const bool composing = field->isInputMethodComposing();
+        const quint64 scopeEpoch = m_scopeEpoch;
         QCoreApplication::sendEvent(field, &cleanup);
-        if (!self || !field) return true;
+        if (!self || !field || m_target != field || m_scopeEpoch != scopeEpoch) return true;
         // Native TextInput moves its cursor on press, then deselects before
         // PRIMARY insertion on release. Do not replace the old selected range.
         if (!composing && !m_blocked && m_target->isEnabled() && !m_target->isReadOnly()
@@ -116,21 +132,48 @@ bool FilenamePastePolicy::eventFilter(QObject* watched, QEvent* event) {
     return false;
 }
 void FilenamePastePolicy::paste(bool primary) {
+    invalidateScope(); // A newer reentrant paste supersedes this request.
     QPointer<FilenamePastePolicy> self(this);
     QPointer<QQuickTextInput> field = m_target;
     if (!field || m_blocked || !field->isEnabled() || field->isReadOnly()
             || field->isInputMethodComposing()) return;
+    // Clipboard providers may lazily compute text, dispatch events, delete the
+    // editor or reuse it for another file. Snapshot before entering that code.
+    const quint64 scopeEpoch = m_scopeEpoch;
+    const quint64 editEpoch = m_editEpoch;
+    const double inputRevision = m_inputRevision;
+    const bool escaped = m_escaped;
+    const QString current = field->text();
+    const int savedCursor = field->cursorPosition();
+    const int savedStart = field->selectionStart();
+    const int savedEnd = field->selectionEnd();
+    auto valid = [&](quint64 expectedEditEpoch, bool deselected = false) {
+        if (!self || !field) return false;
+        return self->m_target == field && self->m_scopeEpoch == scopeEpoch
+            && self->m_editEpoch == expectedEditEpoch && self->m_inputRevision == inputRevision
+            && self->m_escaped == escaped && !self->m_blocked
+            && field->isEnabled() && !field->isReadOnly() && !field->isInputMethodComposing()
+            && field->text() == current && field->cursorPosition() == savedCursor
+            && (deselected ? field->selectionStart() == field->selectionEnd()
+                : field->selectionStart() == savedStart && field->selectionEnd() == savedEnd);
+    };
     auto* clipboard = QGuiApplication::clipboard();
     if (primary && !clipboard->supportsSelection()) return;
     const QString original = clipboard->text(primary ? QClipboard::Selection : QClipboard::Clipboard);
-    if (original.isEmpty()) return;
-    const QString current = field->text();
+    if (!valid(editEpoch) || original.isEmpty()) return;
     const int start = !primary && field->selectionStart() < field->selectionEnd() ? field->selectionStart() : field->cursorPosition();
     const int end = !primary && field->selectionStart() < field->selectionEnd() ? field->selectionEnd() : start;
     auto apply = [&](const QString& value, bool truncated, bool normalized) {
+        // Recheck at the mutation boundary, including callbacks from intentional
+        // PRIMARY deselection. Matching Qt emits one selectedTextChanged when a
+        // nonempty selection is cleared; any extra input signal invalidates it.
+        if (!valid(editEpoch)) return;
+        if (primary) {
+            const quint64 expected = editEpoch + (savedStart < savedEnd ? 1 : 0);
+            field->deselect();
+            if (!valid(expected, true)) return;
+        }
         // Qt's own paste undo transaction; no post-edit setText normalization.
-        if (primary) field->deselect();
-        if (!self || !field) return;
         auto* control = QQuickTextInputPrivate::get(field);
         control->separate();
         control->insert(value);
@@ -145,16 +188,16 @@ void FilenamePastePolicy::paste(bool primary) {
     constexpr int sourceProbeLimit = (nameByteLimit + 8) * 10 + 2;
     if (original.size() <= sourceProbeLimit) {
         const QString normalized = oneLine(original);
-        const auto proposal = decode(current.left(start) + normalized + current.mid(end), m_escaped);
+        const auto proposal = decode(current.left(start) + normalized + current.mid(end), escaped);
         if (proposal && proposal->bytes.size() <= nameByteLimit) {
             apply(normalized, false, normalized != original);
             return;
         }
     }
-    const auto whole = decode(current, m_escaped);
+    const auto whole = decode(current, escaped);
     if (!whole || !whole->sourceAtByte.contains(start) || !whole->sourceAtByte.contains(end)) { emit rejected(); return; }
-    const auto before = decode(current.left(start), m_escaped);
-    const auto after = decode(current.mid(end), m_escaped);
+    const auto before = decode(current.left(start), escaped);
+    const auto after = decode(current.mid(end), escaped);
     if (!before || !after) { emit rejected(); return; }
     const int available = nameByteLimit - before->bytes.size() - after->bytes.size();
     if (available < 0) { emit adjusted(true); return; }
@@ -166,7 +209,7 @@ void FilenamePastePolicy::paste(bool primary) {
     const int lookahead = std::max(0, available) + 8;
     const QString prefix = original.left(lookahead * 10 + 2);
     const QString inserted = oneLine(prefix);
-    const auto payload = decode(inserted, m_escaped, lookahead);
+    const auto payload = decode(inserted, escaped, lookahead);
     if (!payload) { emit rejected(); return; }
     int sourceEnd = payload->sourceAtByte.last();
     const bool truncated = payload->bytes.size() > available || prefix.size() < original.size();
