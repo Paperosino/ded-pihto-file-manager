@@ -274,7 +274,10 @@ FocusScope {
         renameContinuation.restart()
     }
     property real externalInputRevision: 0
-    onExternalInputRevisionChanged: outsideRenameAttempt = null
+    onExternalInputRevisionChanged: {
+        outsideRenamePress = null
+        outsideRenameAttempt = null
+    }
     property bool paneActive: true
     onPaneActiveChanged: if (!paneActive) outsideRenameAttempt = null
     onExternalModalOpenChanged: if (externalModalOpen) outsideRenameAttempt = null
@@ -299,6 +302,7 @@ FocusScope {
     // Focus changes alone (including programmatic changes) never submit a rename.
     TapHandler {
         parent: root.Window.window ? root.Window.window.contentItem : null
+        enabled: root.newFolderEditing && root.renamingEntry
         acceptedButtons: Qt.AllButtons
         gesturePolicy: TapHandler.DragThreshold
         onPressedChanged: {
@@ -312,16 +316,18 @@ FocusScope {
             if (!owner || owner.creatingDirectory || root.renameAdvance) return
             const intent = { owner: owner, location: owner.location, mode: root.mode, tree: root.treeActive,
                 generation: root.entryEditGeneration, uri: root.renameTargetUri,
-                source: root.entryEditSourceSnapshot, selection: creationEditor.selectionSnapshot() }
+                source: root.entryEditSourceSnapshot, selection: creationEditor.selectionSnapshot(),
+                inputRevision: root.externalInputRevision }
             if (root.outsideRenameCurrent(intent)) root.outsideRenamePress = intent
         }
-        onTapped: {
+        onCanceled: root.outsideRenamePress = null
+        onTapped: (eventPoint, button) => {
             const intent = root.outsideRenamePress
             root.outsideRenamePress = null
-            if (!root.outsideRenameCurrent(intent) || creationEditor.inputMethodComposing
+            if (button !== Qt.LeftButton || !root.outsideRenameCurrent(intent)
+                    || intent.inputRevision !== root.externalInputRevision || creationEditor.inputMethodComposing
                     || intent.selection.text !== creationEditor.text
                     || creationEditor.containsEditingPoint(point.scenePosition)) return
-            intent.inputRevision = root.externalInputRevision
             intent.focus = root.Window.window.activeFocusItem
             root.outsideRenameAttempt = intent
             creationEditor.submit(0, intent.selection)
