@@ -17,6 +17,19 @@ Rectangle {
     property string filterText: ""
     property var sourceRows: []
     property var contextRow: null
+    property string draggedId: ""
+    property int draggedIndex: -1
+    property string draggedLabel: ""
+    property string dropLabel: ""
+    property string dropId: ""
+    property Item dragPosition: null
+    function cancelReorder() {
+        if (dragPosition) dragPosition.Drag.cancel()
+        draggedId = ""
+        dropLabel = ""
+        dropId = ""
+        dragPosition = null
+    }
     signal navigateRequested(string uri)
     readonly property alias navigationItem: destinations
     function focusSidebar() { if (destinations.currentIndex < 0 && rows.count) destinations.currentIndex = 0; destinations.forceActiveFocus(Qt.ShortcutFocusReason) }
@@ -68,9 +81,9 @@ Rectangle {
         else unavailable.text = row.badge === "backend" ? qsTr("The backend for this location is unavailable.") : qsTr("This folder is unavailable. The bookmark has been kept.")
     }
     function currentRow() { return destinations.currentIndex >= 0 && destinations.currentIndex < rows.count ? rows.get(destinations.currentIndex) : null }
-    onFilterTextChanged: reconcile()
+    onFilterTextChanged: { cancelReorder(); reconcile() }
     Component.onCompleted: updateRows()
-    Connections { target: sidebar.places; function onEntriesChanged() { sidebar.updateRows() } }
+    Connections { target: sidebar.places; function onEntriesChanged() { sidebar.cancelReorder(); sidebar.updateRows() } }
     ListModel { id: rows; dynamicRoles: true }
     BookmarkEditor { id: editor; places: sidebar.places }
     HicsMenu {
@@ -81,6 +94,17 @@ Rectangle {
         HicsMenuItem { text: qsTr("Move up"); symbol: "arrow_upward"; enabled: sidebar.contextRow !== null && sidebar.contextRow.bookmarkIndex > 0 && !sidebar.places.busy; onTriggered: sidebar.places.moveBookmark(sidebar.contextRow.bookmarkId, -1) }
         HicsMenuItem { text: qsTr("Move down"); symbol: "arrow_downward"; enabled: sidebar.contextRow !== null && sidebar.contextRow.bookmarkId.length > 0 && !sidebar.places.busy; onTriggered: sidebar.places.moveBookmark(sidebar.contextRow.bookmarkId, 1) }
         HicsMenuItem { objectName: "removeBookmarkAction"; text: qsTr("Remove bookmark"); symbol: "bookmark_remove"; enabled: sidebar.contextRow !== null && sidebar.contextRow.bookmarkId.length > 0 && !sidebar.places.busy; onTriggered: sidebar.places.removeBookmark(sidebar.contextRow.bookmarkId) }
+    }
+    Timer {
+        interval: 40
+        repeat: true
+        running: sidebar.draggedId.length > 0 && sidebar.dragPosition !== null
+        onTriggered: {
+            const point = sidebar.dragPosition.mapToItem(destinations, 0, 0)
+            const edge = Theme.space2XL
+            const delta = point.y < edge ? -Theme.spaceM : point.y > destinations.height - edge ? Theme.spaceM : 0
+            if (delta) destinations.contentY = Math.max(destinations.originY, Math.min(destinations.contentY + delta, destinations.originY + Math.max(0, destinations.contentHeight - destinations.height)))
+        }
     }
     ColumnLayout {
         anchors.fill: parent
@@ -122,6 +146,8 @@ Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
+            // Keep the grabbed source alive while the viewport scrolls.
+            cacheBuffer: sidebar.draggedId.length ? contentHeight : height
             model: rows
             section.property: "group"
             section.delegate: Label {
@@ -144,6 +170,7 @@ Rectangle {
             Keys.onReturnPressed: sidebar.choose(sidebar.currentRow())
             Keys.onEnterPressed: sidebar.choose(sidebar.currentRow())
             Keys.onPressed: event => {
+                if (event.key === Qt.Key_Escape && sidebar.draggedId.length) { sidebar.cancelReorder(); event.accepted = true; return }
                 const row = sidebar.currentRow()
                 if (event.key === Qt.Key_F2 && row && row.bookmarkId.length) { sidebar.rename(row); event.accepted = true }
                 else if (event.key === Qt.Key_Delete && row && row.bookmarkId.length && !sidebar.places.busy) { sidebar.places.removeBookmark(row.bookmarkId); event.accepted = true }
@@ -156,33 +183,65 @@ Rectangle {
                 required property var model
                 width: ListView.view.width
                 height: button.implicitHeight
+                z: sidebar.draggedId === model.bookmarkId && sidebar.draggedId.length ? 2 : 0
                 readonly property var record: ({id:model.id, uri:model.uri, label:model.label, icon:model.icon, group:model.group, kind:model.kind, badge:model.badge, available:model.available, bookmarkId:model.bookmarkId, bookmarkIndex:model.bookmarkIndex})
                 Item {
                     id: dragPoint
                     // The row stays in its layout; only the internal drag position
                     // follows the pointer, so neighbouring targets receive move/drop.
-                    x: reorder.centroid.position.x
-                    y: reorder.centroid.position.y
+                    x: { const scroll = destinations.contentY; return destination.mapFromItem(null, reorder.centroid.scenePosition.x, reorder.centroid.scenePosition.y).x }
+                    y: { const scroll = destinations.contentY; return destination.mapFromItem(null, reorder.centroid.scenePosition.x, reorder.centroid.scenePosition.y).y }
                     Drag.source: destination
                     Drag.keys: ["hics-bookmark"]
                     Drag.supportedActions: Qt.MoveAction
+                    Label {
+                        visible: sidebar.draggedId.length > 0 && sidebar.draggedId === destination.model.bookmarkId
+                        x: Math.max(-dragPoint.x + Theme.spaceS, Math.min(Theme.spaceS, destinations.width - width - dragPoint.x - Theme.spaceS))
+                        y: -height - Theme.spaceS
+                        width: Math.min(implicitWidth, destinations.width - Theme.spaceM)
+                        text: sidebar.dropLabel.length ? qsTr("Move %1 to %2").arg(sidebar.draggedLabel).arg(sidebar.dropLabel) : sidebar.draggedLabel
+                        color: Theme.mOnPrimaryContainer
+                        padding: Theme.spaceS
+                        wrapMode: Text.Wrap
+                        font.pointSize: Theme.bodySmallPointSize
+                        background: Rectangle { color: Theme.primaryContainer; radius: Theme.radiusMedium; border.color: Theme.primary; border.width: 1 }
+                    }
                 }
                 DragHandler {
                     id: reorder
                     target: null
-                    enabled: destination.model.bookmarkId.length > 0 && !sidebar.places.busy
+                    enabled: destination.model.kind === "bookmark" && !sidebar.places.busy
                     onActiveChanged: {
-                        if (active) dragPoint.Drag.active = true
-                        else { dragPoint.Drag.drop(); dragPoint.Drag.active = false }
+                        if (active) {
+                            sidebar.draggedId = destination.model.bookmarkId
+                            sidebar.draggedIndex = destination.model.bookmarkIndex
+                            sidebar.draggedLabel = sidebar.labelFor(destination.record)
+                            sidebar.dragPosition = dragPoint
+                            destinations.forceActiveFocus()
+                            dragPoint.Drag.active = true
+                        } else {
+                            if (sidebar.draggedId.length) dragPoint.Drag.drop()
+                            else dragPoint.Drag.cancel()
+                            dragPoint.Drag.active = false
+                            sidebar.cancelReorder()
+                        }
                     }
                 }
                 DropArea {
                     anchors.fill: parent
                     keys: ["hics-bookmark"]
-                    enabled: destination.model.bookmarkId.length > 0 && !sidebar.places.busy
+                    enabled: destination.model.kind === "bookmark" && !sidebar.places.busy
+                    onEntered: drag => {
+                        if (!sidebar.draggedId.length || sidebar.draggedId === destination.model.bookmarkId) drag.accepted = false
+                        else { sidebar.dropId = destination.model.bookmarkId; sidebar.dropLabel = sidebar.labelFor(destination.record) }
+                    }
+                    onExited: if (sidebar.dropId === destination.model.bookmarkId) { sidebar.dropId = ""; sidebar.dropLabel = "" }
                     onDropped: drop => {
-                        if (drop.source && drop.source.record.bookmarkId.length) {
-                            sidebar.places.moveBookmark(drop.source.record.bookmarkId, destination.model.bookmarkIndex - drop.source.record.bookmarkIndex)
+                        if (sidebar.draggedId.length && sidebar.draggedId !== destination.model.bookmarkId && !sidebar.places.busy) {
+                            const id = sidebar.draggedId
+                            const delta = destination.model.bookmarkIndex - sidebar.draggedIndex
+                            sidebar.draggedId = ""
+                            if (delta) sidebar.places.moveBookmark(id, delta)
                             drop.acceptProposedAction()
                         }
                     }
@@ -206,7 +265,7 @@ Rectangle {
                     Accessible.name: text + (destination.model.available ? "" : ", " + qsTr("Unavailable"))
                     onClicked: { destinations.currentIndex = destination.index; destinations.forceActiveFocus(); sidebar.choose(destination.record) }
                     TapHandler { acceptedButtons: Qt.RightButton; onTapped: { destinations.currentIndex = destination.index; sidebar.contextRow = destination.record; placeMenu.popup(button) } }
-                    Rectangle { anchors.fill: parent; color: "transparent"; radius: Theme.radiusLarge; border.width: destinations.activeFocus && destinations.currentIndex === destination.index ? Theme.focusStrokeWidth : 0; border.color: Theme.primary }
+                    Rectangle { anchors.fill: parent; color: "transparent"; radius: Theme.radiusLarge; border.width: (destinations.activeFocus && destinations.currentIndex === destination.index) || (sidebar.dropId.length && sidebar.dropId === destination.model.bookmarkId) ? Theme.focusStrokeWidth : 0; border.color: Theme.primary }
                 }
             }
         }
