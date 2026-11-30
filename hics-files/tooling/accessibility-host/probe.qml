@@ -60,6 +60,18 @@ Window {
             rows.remove(0); first.forceLayout()
             require(first.currentIndex === 5, "native cursor did not follow removed row")
             equal(first)
+            stage = "checked publication after pending remove/insert at same row"
+            host.currentIndex = 0
+            first.forceLayout()
+            rows.remove(0)
+            rows.insert(0, {label: "renamed-target"})
+            // --skip-publication-layout reproduces the old publication ordering;
+            // the assertion stays identical for both runs.
+            if (!Qt.application.arguments.includes("--skip-publication-layout")) host.forceLayout()
+            host.currentIndex = 0
+            first.forceLayout()
+            require(first.currentIndex === 0, "pending row changes overwrote checked cursor")
+            equal(first)
             stage = "replacement takes new viewport state"
             second.currentIndex = 2; second.contentY = 20
             host.viewport = second
