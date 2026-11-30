@@ -167,7 +167,22 @@ pub(crate) fn change(path: &Path, change: Change) -> io::Result<()> {
             table["uri"] = value(uri);
             table["label"] = value(label(&text)?);
             table["icon"] = value("folder");
-            table["order"] = value(rows.last().map_or(0, |row| row.order).saturating_add(10));
+            let order = match rows.last().map_or(0, |row| row.order).checked_add(10) {
+                Some(order) => order,
+                None => {
+                    for (index, row) in rows.iter().enumerate() {
+                        if let Some(existing) = tables
+                            .iter_mut()
+                            .find(|t| t.get("id").and_then(Item::as_str) == Some(row.id.as_str()))
+                        {
+                            existing["order"] =
+                                value(i64::try_from(index).map_err(io::Error::other)? * 10);
+                        }
+                    }
+                    i64::try_from(rows.len()).map_err(io::Error::other)? * 10
+                },
+            };
+            table["order"] = value(order);
             tables.push(table);
         },
         Change::Rename { id, label: text } => {
@@ -246,6 +261,84 @@ mod tests {
         assert_eq!(load(&path)?.len(), 1);
         Ok(())
     }
+    #[test]
+    fn cooperating_lock_rejects_mutations_without_changing_bytes()
+    -> Result<(), Box<dyn std::error::Error>> {
+        use std::os::fd::AsRawFd;
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("bookmarks.toml");
+        let bytes =
+            b"version=1\n[[bookmark]]\nid='old'\nuri='file:///kept'\nlabel='Kept'\norder=10\n";
+        fs::write(&path, bytes)?;
+        let lock = fs::File::create(root.path().join("bookmarks.lock"))?;
+        // SAFETY: live owned descriptor; the separate open in change must contend.
+        assert_eq!(unsafe { libc::flock(lock.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) }, 0);
+        for mutation in [
+            Change::Add { uri: "/new".into(), label: "New".into() },
+            Change::Rename { id: "old".into(), label: "Changed".into() },
+            Change::Remove { id: "old".into() },
+            Change::Move { id: "old".into(), delta: i32::MAX },
+        ] {
+            assert_eq!(change(&path, mutation).unwrap_err().kind(), io::ErrorKind::WouldBlock);
+            assert_eq!(fs::read(&path)?, bytes);
+        }
+        drop(lock);
+        change(&path, Change::Rename { id: "old".into(), label: "Unlocked".into() })?;
+        assert_eq!(load(&path)?[0].label, "Unlocked");
+        Ok(())
+    }
+
+    #[test]
+    fn malformed_and_oversized_documents_are_never_clobbered()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("bookmarks.toml");
+        let mut oversized = b"version=1\n#".to_vec();
+        oversized.resize(MAX_BYTES + 1, b'x');
+        for bytes in [
+            b"version=1\n[broken".to_vec(),
+            b"version=1\n# invalid UTF-8: \xff".to_vec(),
+            b"version=1\nbookmark='wrong type'\n".to_vec(),
+            b"version=1\n[[bookmark]]\nid='old'\nuri='file:///kept'\nlabel='Kept'\n".to_vec(),
+            oversized,
+        ] {
+            fs::write(&path, &bytes)?;
+            assert_eq!(load(&path).unwrap_err().kind(), io::ErrorKind::InvalidData);
+            assert_eq!(
+                change(&path, Change::Add { uri: "/new".into(), label: "New".into() })
+                    .unwrap_err()
+                    .kind(),
+                io::ErrorKind::InvalidData,
+            );
+            assert_eq!(fs::read(&path)?, bytes);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn append_after_maximum_order_preserves_existing_identity_and_unknown_fields()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("bookmarks.toml");
+        fs::write(
+            &path,
+            "# retain\nversion=1\nfuture='kept'\n[[bookmark]]\nid='zzzz'\nuri='file:///old'\nlabel='Old'\norder=9223372036854775807\nextra=42\n",
+        )?;
+        change(&path, Change::Add { uri: "/new".into(), label: "New".into() })?;
+        let rows = load(&path)?;
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].id, "zzzz");
+        assert_eq!(rows[1].uri, "file:///new");
+        assert!(rows[0].order < rows[1].order);
+        let text = fs::read_to_string(&path)?;
+        assert!(
+            text.contains("# retain")
+                && text.contains("future='kept'")
+                && text.contains("extra=42")
+        );
+        Ok(())
+    }
+
     #[test]
     fn invalid_version_and_bad_labels_never_destroy_document()
     -> Result<(), Box<dyn std::error::Error>> {
