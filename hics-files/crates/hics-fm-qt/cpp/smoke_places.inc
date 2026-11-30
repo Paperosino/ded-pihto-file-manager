@@ -182,12 +182,21 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PLACES")) {
     }
     if (p.stage == 103) {
         if (!frameReady()) return;
+        if (!sidebar->property("reorderActive").toBool()) {
+            std::fprintf(stderr, "places drag before Escape: drawerOpened=%d position=%.3f policy=%d focus=%s(%s)\n",
+                drawer->property("opened").toBool(), drawer->property("position").toDouble(), drawer->property("closePolicy").toInt(),
+                window->activeFocusItem() ? qPrintable(window->activeFocusItem()->objectName()) : "<none>",
+                window->activeFocusItem() ? window->activeFocusItem()->metaObject()->className() : "<none>");
+            fail("bookmark reorder lost pointer grab before Escape"); return;
+        }
         key(Qt::Key_Escape);
+        if (sidebar->property("reorderActive").toBool()) { fail("Escape did not cancel active bookmark reorder"); return; }
         sendMouse(QEvent::MouseButtonRelease, p.dragEnd, Qt::NoButton);
         p.stage = 104; return;
     }
     if (p.stage == 104) {
         if (!ready() || !frameReady()) return;
+        if (narrow && !drawer->property("opened").toBool()) { fail("Escape cancellation closed Places drawer"); return; }
         if (model->property("location").toString() != QDir::homePath()) { fail("canceled bookmark drag navigated"); return; }
         if (entry("fixture-a").value("bookmarkIndex").toInt() != 0 || entry("fixture-b").value("bookmarkIndex").toInt() != 1) { fail("Escape drag cancellation persisted a reorder"); return; }
         auto* a = visualChild(sidebar, "place-fixture-a");
