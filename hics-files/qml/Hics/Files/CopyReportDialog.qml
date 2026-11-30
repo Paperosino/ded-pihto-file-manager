@@ -38,7 +38,7 @@ Dialog {
             if (row.metadataWarnings.capabilitiesDenied) lines.push(qsTr("Saving file capabilities is denied by the current permissions."))
         }
         if (row.completedSteps) {
-            lines.push("", qsTr("Tree steps completed: %1").arg(row.completedStepCount || row.completedSteps.length))
+            lines.push("", qsTr("Tree steps completed: %1").arg(Format.number(row.completedStepCount || row.completedSteps.length)))
             for (const step of row.completedSteps) lines.push(step.operationId + " → " + step.targetUri)
             if (row.completedStepCount > row.completedSteps.length) lines.push(qsTr("The first 25 steps are shown. The full list is in the saved JSON report."))
         }
@@ -51,20 +51,20 @@ Dialog {
     readonly property var summary: copyJob.reportSummary.length ? JSON.parse(copyJob.reportSummary) : ({total: 0, processed: 0, copied: 0, failed: 0, warnings: 0, error: ""})
     parent: Overlay.overlay
     anchors.centerIn: parent
-    width: Math.min(700, parent ? parent.width - 32 : 700)
-    height: Math.min(680, parent ? parent.height - 32 : 680)
-    padding: 24
+    width: Math.min(700, parent ? parent.width - Theme.space3XL : 700)
+    height: Math.min(680, parent ? parent.height - Theme.space3XL : 680)
+    padding: Theme.space2XL
     modal: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     onOpened: { showResults = false; closeReport.forceActiveFocus() }
     onAboutToHide: { searchDelay.stop(); copyJob.cancelReportPage() }
     onClosed: if (returnFocusItem) returnFocusItem.forceActiveFocus()
-    background: Rectangle { color: Theme.surfaceContainerHigh; radius: 28; border.color: Theme.outlineVariant; border.width: 1 }
-    header: Label { text: qsTr("Copy report"); font.family: Theme.fontFamily; font.pixelSize: 24; padding: 24; bottomPadding: 12; color: Theme.mOnSurface }
+    background: Rectangle { color: Theme.surfaceContainerHigh; radius: Theme.blobLargeRadius; border.color: Theme.outlineVariant; border.width: 1 }
+    header: Label { text: qsTr("Copy report"); font.family: Theme.fontFamily; font.pixelSize: Theme.fontLarge; padding: Theme.space2XL; bottomPadding: Theme.spaceM; color: Theme.mOnSurface }
     contentItem: ColumnLayout {
-        spacing: Theme.small
+        spacing: Theme.spaceS
         Label { visible: !dialog.showResults; Layout.fillWidth: true; text: dialog.summary.phase === 4 ? qsTr("Job cancelled. Completed copies are kept.") : dialog.summary.phase === 5 ? qsTr("Operations stopped. The reason is listed below.") : dialog.summary.failed > 0 ? qsTr("Finished with errors.") : qsTr("Copy finished."); color: dialog.summary.failed > 0 || dialog.summary.phase === 5 ? Theme.error : Theme.mOnSurface; wrapMode: Text.Wrap }
-        Label { objectName: "copyReportSummary"; Layout.fillWidth: true; text: qsTr("Copied: %1 · Errors: %2 · Warnings: %3 · Not processed: %4").arg(dialog.summary.copied).arg(dialog.summary.failed).arg(dialog.summary.warnings).arg(Math.max(0, dialog.summary.total - dialog.summary.processed)); color: Theme.mOnSurface; wrapMode: Text.Wrap }
+        Label { objectName: "copyReportSummary"; Layout.fillWidth: true; text: qsTr("Copied: %1 · Errors: %2 · Warnings: %3 · Not processed: %4").arg(Format.number(dialog.summary.copied)).arg(Format.number(dialog.summary.failed)).arg(Format.number(dialog.summary.warnings)).arg(Format.number(Math.max(0, dialog.summary.total - dialog.summary.processed))); color: Theme.mOnSurface; wrapMode: Text.Wrap }
 
         ScrollView {
             id: reportScroll
@@ -77,7 +77,7 @@ Dialog {
             clip: true
             ColumnLayout {
                 width: reportScroll.availableWidth
-                spacing: Theme.small
+                spacing: Theme.spaceS
                 Label { Layout.fillWidth: true; text: qsTr("The last available report. It stays available after the dialog closes until the next job finishes. A saved report can be loaded from the operation journal after a restart."); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
                 Label { Layout.fillWidth: true; visible: dialog.summary.error.length > 0; text: dialog.summary.error; textFormat: Text.PlainText; color: Theme.error; wrapMode: Text.Wrap }
                 Label { Layout.fillWidth: true; text: qsTr("The JSON report contains every result, full failure reasons and exact URIs, including names that do not fit the preview list. Saving replaces only the app's previously exported report."); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
@@ -117,7 +117,7 @@ Dialog {
             Layout.minimumHeight: 40
             visible: dialog.showResults
             clip: true
-            spacing: Theme.small
+            spacing: Theme.spaceS
             model: dialog.searchPending ? [] : dialog.pageData.rows
             ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
             Label { anchors.centerIn: parent; visible: !dialog.searchPending && !dialog.copyJob.reportPageError.length && reportResults.count === 0; text: qsTr("No results"); color: Theme.mOnSurfaceVariant }
@@ -126,10 +126,10 @@ Dialog {
                 required property var modelData
                 property bool expanded: false
                 width: reportResults.width
-                padding: Theme.small
+                padding: Theme.spaceS
                 background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusMedium; border.color: Theme.outlineVariant; border.width: 1 }
                 contentItem: ColumnLayout {
-                    spacing: Theme.small / 2
+                    spacing: Theme.spaceXS
                     Label { Layout.fillWidth: true; text: resultRow.modelData.name || resultRow.modelData.uri; textFormat: Text.PlainText; color: Theme.mOnSurface; elide: Text.ElideRight }
                     Label { Layout.fillWidth: true; text: dialog.statusText(resultRow.modelData); color: resultRow.modelData.status === "error" || resultRow.modelData.uncertain ? Theme.error : Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
                     Label { Layout.fillWidth: true; text: resultRow.modelData.detail || ""; textFormat: Text.PlainText; color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight }
@@ -165,7 +165,7 @@ Dialog {
             Layout.fillWidth: true
             visible: dialog.showResults
             ToolbarButton { objectName: "copyReportPrevious"; text: qsTr("Back"); enabled: !dialog.searchPending && dialog.pageIndex > 0; onClicked: dialog.loadPage(dialog.pageIndex - 1) }
-            Label { Layout.fillWidth: true; text: dialog.searchPending ? qsTr("Search…") : qsTr("Page %1 of %2 · Total: %3").arg(dialog.pageData.page + 1).arg(dialog.pageData.pages).arg(dialog.pageData.count); color: Theme.mOnSurfaceVariant; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap }
+            Label { objectName: "copyReportPagination"; Layout.fillWidth: true; text: dialog.searchPending ? qsTr("Search…") : qsTr("Page %1 of %2 · Total: %3").arg(Format.number(dialog.pageData.page + 1)).arg(Format.number(dialog.pageData.pages)).arg(Format.number(dialog.pageData.count)); color: Theme.mOnSurfaceVariant; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap }
             ToolbarButton { objectName: "copyReportNext"; text: qsTr("Next"); enabled: !dialog.searchPending && dialog.pageIndex + 1 < dialog.pageData.pages; onClicked: dialog.loadPage(dialog.pageIndex + 1) }
         }
         ToolbarButton { objectName: "saveCopyReport"; visible: !dialog.showResults; text: dialog.copyJob.savingReport ? qsTr("Saving…") : qsTr("Save the full report"); enabled: dialog.copyJob.hasReport && !dialog.copyJob.savingReport; onClicked: dialog.copyJob.saveReport() }
@@ -185,14 +185,14 @@ Dialog {
             visible: !dialog.showResults && dialog.copyJob.reportUri.length > 0
             contentWidth: availableWidth
             clip: true
-            TextArea { objectName: "copyReportLocation"; width: locationScroll.availableWidth; text: dialog.copyJob.reportUri; readOnly: true; padding: Theme.small / 2; selectByMouse: true; wrapMode: TextEdit.WrapAnywhere; textFormat: TextEdit.PlainText; color: Theme.mOnSurface; selectionColor: Theme.primaryContainer; selectedTextColor: Theme.mOnSurface; font.family: Theme.fontFamily; background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusSmall } }
+            TextArea { objectName: "copyReportLocation"; width: locationScroll.availableWidth; text: dialog.copyJob.reportUri; readOnly: true; padding: Theme.spaceXS; selectByMouse: true; wrapMode: TextEdit.WrapAnywhere; textFormat: TextEdit.PlainText; color: Theme.mOnSurface; selectionColor: Theme.primaryContainer; selectedTextColor: Theme.mOnSurface; font.family: Theme.fontFamily; background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusSmall } }
         }
     }
     footer: Item {
         implicitHeight: 64
         RowLayout {
-            anchors.right: parent.right; anchors.rightMargin: 24; anchors.verticalCenter: parent.verticalCenter
-            spacing: Theme.small
+            anchors.right: parent.right; anchors.rightMargin: Theme.space2XL; anchors.verticalCenter: parent.verticalCenter
+            spacing: Theme.spaceS
             ToolbarButton { objectName: "viewCopyReportResults"; text: dialog.showResults ? qsTr("Summary") : qsTr("Results"); onClicked: { if (dialog.showResults) { dialog.showResults = false; searchDelay.stop(); dialog.copyJob.cancelReportPage() } else { problems.checked = false; reportSearch.clear(); dialog.showResults = true; dialog.loadPage(0) } } }
             ToolbarButton { objectName: "showCopyReportDirectory"; visible: !dialog.showResults && dialog.copyJob.reportUri.length > 0; text: qsTr("Show in folder"); onClicked: dialog.showDirectory(dialog.copyJob.reportUri.slice(0, dialog.copyJob.reportUri.lastIndexOf("/"))) }
             ToolbarButton { id: closeReport; text: qsTr("Close"); onClicked: dialog.close() }

@@ -34,6 +34,18 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FORMAT") == 1) {
             bool helpersCorrect = true;
             for (const auto& locale : locales) {
                 QLocale::setDefault(locale);
+                // Exercise the production QML detail formatter without claiming
+                // that this synthetic numeric fixture is a visible report scenario.
+                auto* report = root->findChild<QObject*>("copyReportDialog");
+                const QVariant row = QVariantMap{{QStringLiteral("uri"), QStringLiteral("file:///synthetic")},
+                    {QStringLiteral("completedSteps"), QVariantList{}},
+                    {QStringLiteral("completedStepCount"), 12345}};
+                QVariant details;
+                helpersCorrect = helpersCorrect && report
+                    && QMetaObject::invokeMethod(report, "fullText", Q_RETURN_ARG(QVariant, details), Q_ARG(QVariant, row))
+                    && details.toString().contains(locale.toString(12345));
+                for (const int count : {0, 999, 1000, 12345, 2147483647})
+                    helpersCorrect = helpersCorrect && format.number(count) == locale.toString(count);
                 for (const auto& sample : samples) {
                     bool ok = false;
                     const auto value = sample.toULongLong(&ok);
@@ -69,7 +81,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FORMAT") == 1) {
             }
             if (unitsPresent) qputenv("HICS_FM_SIZE_UNITS", oldUnits); else qunsetenv("HICS_FM_SIZE_UNITS");
             QLocale::setDefault(formatSmoke.previousLocale);
-            if (!helpersCorrect) { fail(832, "exact u64/invalid input/ru-en SI-IEC contract"); return; }
+            if (!helpersCorrect) { fail(832, "exact u64/invalid input/ru-en SI-IEC and QML report count contract"); return; }
             // Deterministic timestamps: epoch/negative instants, exact fractions,
             // locale month/day order, independently offset DST instants and invalid input.
             const bool hadTz = qEnvironmentVariableIsSet("TZ");
