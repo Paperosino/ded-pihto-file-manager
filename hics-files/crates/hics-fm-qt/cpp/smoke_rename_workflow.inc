@@ -25,6 +25,9 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         QJsonArray menuActions;
         QJsonObject invalidRepeatFirst;
         bool invalidRepeatInjected = false;
+        bool filterPublicationConnected = false, filterPublicationObserved = false;
+        quint64 filterPublicationFrame = 0;
+        QJsonObject filterPublication, retainedVisibleRow;
         QString neighbor;
     };
     static RenameWorkflowProbe p;
@@ -97,14 +100,33 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
     auto* field = view->findChild<QQuickItem*>("newFolderName");
     auto* filter = root->findChild<QQuickItem*>("filterNeedle");
     const auto scenario = qEnvironmentVariable("HICS_FM_TEST_RENAME_WORKFLOW_CASE");
-    if (scenario == "focus-conflict-late-type" && p.stage == 7 && p.lateTypeFirstError.isEmpty()
+    const bool lateRetain = scenario == "focus-conflict-late-retain";
+    const bool lateInput = scenario == "focus-conflict-late-type" || lateRetain;
+    const auto lateText = lateRetain ? QStringLiteral("b") : QStringLiteral("q");
+    if (lateRetain && !p.filterPublicationObserved && p.filterPublicationConnected && sender() == owner
+        && senderSignalIndex() == owner->metaObject()->indexOfSignal("filterStateChanged()")) {
+        QString stateJson;
+        if (!QMetaObject::invokeMethod(owner, "filterStateJson", Q_RETURN_ARG(QString, stateJson))) {
+            fail("queued filter publication public getter unavailable"); return;
+        }
+        const auto state = QJsonDocument::fromJson(stateJson.toUtf8()).object();
+        if (state.value("text").toString() == lateText) {
+            p.filterPublicationObserved = true;
+            p.filterPublicationFrame = p.frame;
+            p.filterPublication = QJsonObject{{"state", state}, {"frame", qint64(p.frame)},
+                {"senderIsOwner", sender() == owner}, {"signalIndex", senderSignalIndex()}};
+            p.barrierStage = -1;
+            std::fprintf(stderr, "CONTROLLED FILTER: queued owner filterStateChanged text=b observed before fresh-frame retained-row assertion\n");
+        }
+    }
+    if (lateInput && p.stage == 7 && p.lateTypeFirstError.isEmpty()
         && !owner->property("creatingDirectory").toBool() && !owner->property("creationError").toString().isEmpty()) {
         const auto frozen = QJsonDocument::fromJson(view->property("entryEditSourceSnapshot").toString().toUtf8()).array();
         p.lateTypeFirstError = QJsonObject{{"frame", qint64(p.frame)},
             {"filterFocus", filter && filter->hasActiveFocus()}, {"filterText", filter ? filter->property("text").toString() : QString()},
             {"fieldFocus", field && field->hasActiveFocus()}, {"fieldText", field ? field->property("text").toString() : QString()},
             {"error", owner->property("creationError").toString()}, {"sourceReceipt", frozen}};
-        if (!filter || !filter->hasActiveFocus() || filter->property("text").toString() != "q"
+        if (!filter || !filter->hasActiveFocus() || filter->property("text").toString() != lateText
             || !field || field != p.field || field->hasActiveFocus() || owner != p.owner
             || !view->property("newFolderEditing").toBool() || frozen != p.receipt
             || field->property("text").toString() != qEnvironmentVariable("HICS_FM_TEST_RENAME_TYPED")) {
@@ -483,18 +505,25 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         } else if (scenario == "cancel") key(Qt::Key_Escape);
         else if (scenario == "rapid-input") key(Qt::Key_Return);
         else if (scenario.startsWith("focus-")) {
+            if (lateRetain && !p.filterPublicationConnected) {
+                if (owner->metaObject()->indexOfSignal("filterStateChanged()") < 0
+                    || !connect(owner, SIGNAL(filterStateChanged()), this, SLOT(check()), Qt::QueuedConnection)) {
+                    fail("queued terminal filter publication observation unavailable"); return;
+                }
+                p.filterPublicationConnected = true;
+            }
             if (!click(filter)) { fail("actual outside filter click unavailable"); return; }
-            if (scenario == "focus-conflict-late-type") {
+            if (lateInput) {
                 p.lateTypeAdmission = QJsonObject{{"creatingDirectory", owner->property("creatingDirectory").toBool()},
                     {"filterFocus", filter && filter->hasActiveFocus()}, {"sourceReceipt", p.receipt}};
                 if (!owner->property("creatingDirectory").toBool() || !filter || !filter->hasActiveFocus()) {
                     qWarning() << "rename-workflow late-type exact admission" << p.lateTypeAdmission;
-                    fail("same-stack late type requires admitted worker and actual filter focus before q"); return;
+                    fail("same-stack late type requires admitted worker and actual filter focus before text"); return;
                 }
-                key(Qt::Key_Q, Qt::NoModifier, QStringLiteral("q"));
+                key(lateRetain ? Qt::Key_B : Qt::Key_Q, Qt::NoModifier, lateText);
                 p.lateTypeAdmission.insert("filterTextAfterKey", filter->property("text").toString());
-                if (!filter->hasActiveFocus() || filter->property("text").toString() != "q") { fail("same-stack q failed to reach clicked filter"); return; }
-                std::fprintf(stderr, "CONTROLLED ORDER: rename outside conflict admitted creating=true then real filter q in same dispatch\n");
+                if (!filter->hasActiveFocus() || filter->property("text").toString() != lateText) { fail("same-stack late text failed to reach clicked filter"); return; }
+                std::fprintf(stderr, "CONTROLLED ORDER: rename outside conflict admitted creating=true then real filter %s in same dispatch\n", qPrintable(lateText));
             }
         } else if (scenario == "programmatic-focus") {
             // Deliberate negative control, explicitly not user focus-loss evidence.
@@ -526,17 +555,35 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         if (editor && editor->property("continuationPending").toBool()) { p.barrierStage = -1; return; }
         if (!ready() || owner->property("creatingDirectory").toBool()) return;
         if (owner != p.owner) { fail("operation changed pane owner"); return; }
-        if (scenario == "focus-conflict-late-type") {
+        if (lateInput) {
+            if (lateRetain && (!p.filterPublicationObserved || p.frame <= p.filterPublicationFrame)) {
+                window->update(); return;
+            }
             const auto visible = rows();
             const auto selected = selection();
             const auto frozen = QJsonDocument::fromJson(view->property("entryEditSourceSnapshot").toString().toUtf8()).array();
             if (p.lateTypeFirstError.isEmpty() || owner->property("creationError").toString().isEmpty()
-                || !filter || !filter->hasActiveFocus() || filter->property("text").toString() != "q"
+                || !filter || !filter->hasActiveFocus() || filter->property("text").toString() != lateText
                 || !field || field != p.field || field->hasActiveFocus() || field->property("text").toString() != typed
                 || !view->property("newFolderEditing").toBool() || view->property("renameTargetUri").toString() != source
-                || frozen != p.receipt || (visible.isEmpty() ? !selected.isEmpty() || !currentUri().isEmpty()
-                    : visible != p.before || selected != p.receipt || currentUri() != source)) {
+                || frozen != p.receipt || (!lateRetain && (visible.isEmpty() ? !selected.isEmpty() || !currentUri().isEmpty()
+                    : visible != p.before || selected != p.receipt || currentUri() != source))) {
                 fail("late keyboard intent conflict lost filter focus, frozen editor receipt, or exact filtered selection"); return;
+            }
+            if (lateRetain) {
+                const auto retainedRows = mode == "tree" && visible.size() == 1
+                    ? QJsonDocument::fromJson(visible[0].toObject().value("sourceSnapshot").toString().toUtf8()).array() : visible;
+                QQuickItem* rowZero = nullptr;
+                QMetaObject::invokeMethod(viewport, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, rowZero), Q_ARG(int, 0));
+                auto* gallery = view->findChild<QQuickItem*>("galleryView");
+                if (retainedRows != p.receipt || selected != p.receipt || currentUri() != source
+                    || !rowZero || rowZero->property("renameAnchorUri").toString() != source || visibleRect(rowZero).isEmpty()
+                    || rowFor(source) != rowZero || (mode == "gallery" && (!gallery || gallery->property("currentIndex").toInt() != 0))) {
+                    fail("terminal retained filter must publish exact source receipt, visible row zero and current index zero"); return;
+                }
+                p.retainedVisibleRow = QJsonObject{{"index", 0}, {"uri", rowZero->property("renameAnchorUri").toString()},
+                    {"frame", rectJson(frameRect(rowZero))}, {"visibleFrame", rectJson(visibleRect(rowZero))},
+                    {"sourceReceipt", retainedRows}};
             }
             capture(".result.png", 8); return;
         }
@@ -591,6 +638,11 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
             {"preArmSnapshot", p.preArmSnapshot},
             {"lateTypeAdmission", p.lateTypeAdmission}, {"lateTypeFirstError", p.lateTypeFirstError},
             {"filterText", filter ? filter->property("text").toString() : QString()},
+            {"filterPublication", p.filterPublication}, {"filterPublicationObserved", p.filterPublicationObserved},
+            {"retainedVisibleRow", p.retainedVisibleRow},
+            {"resultFrame", qint64(p.frame)},
+            {"galleryCurrentIndex", view->findChild<QQuickItem*>("galleryView")
+                ? view->findChild<QQuickItem*>("galleryView")->property("currentIndex").toInt() : -1},
             {"editorSourceReceipt", QJsonDocument::fromJson(view->property("entryEditSourceSnapshot").toString().toUtf8()).array()},
             {"selected", selection()}, {"editorTarget", view->property("renameTargetUri").toString()},
             {"editorOpen", view->property("newFolderEditing").toBool()}, {"error", owner->property("creationError").toString()},
@@ -619,7 +671,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
             for (const auto ch : qEnvironmentVariable("HICS_FM_TEST_RENAME_CHAIN_TYPED")) key(ch.toUpper().unicode(), Qt::NoModifier, QString(ch));
             p.stage = 10; return;
         }
-        if (scenario == "programmatic-focus" || scenario == "focus-drag" || scenario == "focus-support" || scenario == "focus-conflict-late-type") {
+        if (scenario == "programmatic-focus" || scenario == "focus-drag" || scenario == "focus-support" || lateInput) {
             // The immutable result above proves the negative control with filter focus.
             // Cleanup now uses actual editor input rather than sending Escape to the filter.
             p.stage = 14;
@@ -663,8 +715,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         if (!ready()) return;
         if (field != p.field || !field || !field->hasActiveFocus() || field->property("text").toString() != typed
             || view->property("renameTargetUri").toString() != source || !view->property("newFolderEditing").toBool()
-            || owner != p.owner || (scenario != "focus-conflict-late-type" && selection() != p.receipt)
-            || (scenario == "focus-conflict-late-type" && QJsonDocument::fromJson(view->property("entryEditSourceSnapshot").toString().toUtf8()).array() != p.receipt)) { fail("post-evidence cleanup lost frozen editor before Escape"); return; }
+            || owner != p.owner || (!lateInput && selection() != p.receipt)
+            || (lateInput && QJsonDocument::fromJson(view->property("entryEditSourceSnapshot").toString().toUtf8()).array() != p.receipt)) { fail("post-evidence cleanup lost frozen editor before Escape"); return; }
         std::fprintf(stderr, "CLEANUP AFTER EVIDENCE: actual editor click restores focus before editor Escape\n");
         key(Qt::Key_Escape); p.stage = 9; return;
     }

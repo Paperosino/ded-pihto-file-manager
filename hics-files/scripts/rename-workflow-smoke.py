@@ -16,7 +16,7 @@ from fixture_inventory import inventory
 
 VIEWS = ('icons', 'details', 'columns', 'tree', 'gallery')
 CASES = ('next', 'next-chain', 'repeat-submit', 'repeat-submit-late', 'cancel-after-worker', 'rapid-input', 'previous', 'same-name', 'last-boundary', 'first-boundary',
-         'focus-valid', 'focus-conflict', 'focus-conflict-late-type', 'focus-invalid', 'focus-invalid-repeat', 'tab-invalid-repeat', 'focus-own-cancel', 'focus-inside', 'focus-context-menu', 'focus-menu-actions', 'focus-drag', 'focus-support', 'cancel',
+         'focus-valid', 'focus-conflict', 'focus-conflict-late-type', 'focus-conflict-late-retain', 'focus-invalid', 'focus-invalid-repeat', 'tab-invalid-repeat', 'focus-own-cancel', 'focus-inside', 'focus-context-menu', 'focus-menu-actions', 'focus-drag', 'focus-support', 'cancel',
          'tab-conflict', 'tab-invalid', 'latest-pointer', 'programmatic-focus', 'tree-parent-next')
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--binary', type=Path, required=True)
@@ -91,7 +91,7 @@ try:
             if scenario == 'same-name':
                 # Valid UTF-8 is needed to type exactly the original bytes.
                 source, target, neighbor = names[2], names[2], names[3]
-            if scenario in ('focus-conflict', 'focus-conflict-late-type', 'tab-conflict'):
+            if scenario in ('focus-conflict', 'focus-conflict-late-type', 'focus-conflict-late-retain', 'tab-conflict'):
                 target = names[2]
             if scenario == 'tree-parent-next':
                 source, target, neighbor = b'b-parent', b'z-parent', b'b-parent/a-child.txt'
@@ -235,17 +235,33 @@ try:
             if mutated:
                 expected = {(target + name[len(source):] if name == source or name.startswith(source + b'/') else name): value
                             for name, value in before.items()}
-            if scenario == 'focus-conflict-late-type':
+            if scenario in ('focus-conflict-late-type', 'focus-conflict-late-retain'):
+                late_text = 'b' if scenario == 'focus-conflict-late-retain' else 'q'
                 admission, first = evidence['lateTypeAdmission'], evidence['lateTypeFirstError']
-                assert admission['creatingDirectory'] and admission['filterFocus'] and admission['filterTextAfterKey'] == 'q', evidence
+                assert admission['creatingDirectory'] and admission['filterFocus'] and admission['filterTextAfterKey'] == late_text, evidence
                 assert admission['sourceReceipt'] == evidence['sourceReceipt'], evidence
-                assert first['filterFocus'] and not first['fieldFocus'] and first['filterText'] == 'q' and first['error'], evidence
+                assert first['filterFocus'] and not first['fieldFocus'] and first['filterText'] == late_text and first['error'], evidence
                 assert first['fieldText'] == typed and first['sourceReceipt'] == evidence['sourceReceipt'], evidence
-                assert evidence['filterFocus'] and not evidence['fieldFocus'] and evidence['filterText'] == 'q', evidence
+                assert evidence['filterFocus'] and not evidence['fieldFocus'] and evidence['filterText'] == late_text, evidence
                 assert evidence['fieldText'] == typed and evidence['editorOpen'] and evidence['error'], evidence
                 assert evidence['editorTarget'] == uri(source) and evidence['editorSourceReceipt'] == evidence['sourceReceipt'], evidence
-                assert 'CONTROLLED ORDER: rename outside conflict admitted creating=true then real filter q in same dispatch' in log, log
-                if evidence['rowsAfter']:
+                assert f'CONTROLLED ORDER: rename outside conflict admitted creating=true then real filter {late_text} in same dispatch' in log, log
+                if scenario == 'focus-conflict-late-retain':
+                    publication = evidence['filterPublication']
+                    assert evidence['filterPublicationObserved'] and publication['senderIsOwner'], evidence
+                    assert publication['signalIndex'] >= 0 and publication['state']['text'] == 'b', evidence
+                    assert evidence['resultFrame'] > publication['frame'], evidence
+                    retained_rows = ([json.loads(evidence['rowsAfter'][0]['sourceSnapshot'])[0]]
+                                     if view == 'tree' and len(evidence['rowsAfter']) == 1 else evidence['rowsAfter'])
+                    assert retained_rows == evidence['sourceReceipt'] == evidence['selected'], evidence
+                    assert evidence['currentUri'] == uri(source), evidence
+                    row = evidence['retainedVisibleRow']
+                    assert row['index'] == 0 and row['uri'] == uri(source) and row['sourceReceipt'] == evidence['sourceReceipt'], evidence
+                    assert row['visibleFrame'][2] > 0 and row['visibleFrame'][3] > 0, evidence
+                    assert 'CONTROLLED FILTER: queued owner filterStateChanged text=b observed before fresh-frame retained-row assertion' in log, log
+                    if view == 'gallery':
+                        assert evidence['galleryCurrentIndex'] == 0, evidence
+                elif evidence['rowsAfter']:
                     assert evidence['rowsAfter'] == evidence['rowsBefore'], evidence
                     assert evidence['selected'] == evidence['sourceReceipt'] and evidence['currentUri'] == uri(source), evidence
                 else:
@@ -279,7 +295,7 @@ try:
                     assert selected == [original], evidence
             journal = case / 'state/hics-fm/undo.jsonl'
             records = [json.loads(line) for line in journal.read_text().splitlines()] if journal.exists() else []
-            conflict = scenario in ('focus-conflict', 'focus-conflict-late-type', 'tab-conflict')
+            conflict = scenario in ('focus-conflict', 'focus-conflict-late-type', 'focus-conflict-late-retain', 'tab-conflict')
             if scenario == 'next-chain':
                 assert [r['k'] for r in records] == ['op.begin', 'step.done', 'op.commit'] * 2, records
                 assert len({r['op'] for r in records}) == 2, records
