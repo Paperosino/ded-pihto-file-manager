@@ -12,7 +12,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
     static QString supersessionDraft;
     static QJsonValue savedIdentity;
     static qreal initialY = 0;
-    static bool anchorPositioned = false;
+    static bool anchorPositioned = false, selectedAnchorPositioned = false;
     static QRectF beforeNameSlot;
     static qreal beforeNameBaseline = 0;
     static int savedCursor = -1, savedSelectionStart = -1, savedSelectionEnd = -1;
@@ -284,7 +284,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
         QMouseEvent hover(QEvent::MouseMove, point, global, Qt::NoButton, Qt::NoButton, Qt::NoModifier);
         hover.setTimestamp(timestamp);
         QCoreApplication::sendEvent(window, &hover);
-        QWheelEvent event(point, global, QPoint(), horizontal ? QPoint(direction * 1200, 0) : QPoint(0, direction * 1200), Qt::NoButton,
+        const int angle = adversarialAnchor && stage == 5 ? 120 : 1200;
+        QWheelEvent event(point, global, QPoint(), horizontal ? QPoint(direction * angle, 0) : QPoint(0, direction * angle), Qt::NoButton,
             Qt::NoModifier, Qt::NoScrollPhase, false);
         event.setTimestamp(timestamp + 1);
         event.setAccepted(false);
@@ -446,6 +447,16 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
     }
     if (stage == 11) {
         if (!ready()) return;
+        if (adversarialAnchor && !selectedAnchorPositioned) {
+            // choose()->syncPreview() uses Contain and may normalize a clipped
+            // card. Establish the adversarial geometry after that real selection.
+            QQuickItem* target = nullptr;
+            QMetaObject::invokeMethod(viewport,"itemAtIndex",Q_RETURN_ARG(QQuickItem*,target),Q_ARG(int,sourceIndex));
+            if (!target) { fail("selected adversarial source card unavailable"); return; }
+            const qreal inset = qEnvironmentVariable("HICS_FM_TEST_GALLERY_ANCHOR") == "partial-card" ? -4 : 2;
+            viewport->setProperty("contentX", target->x()+target->width()-viewport->width()+inset);
+            selectedAnchorPositioned = true; barrierStage = -1; return;
+        }
         capture(".selected.png", 12); return;
     }
     if (stage == 12) {
@@ -828,7 +839,16 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
     if (stage == 5) {
         if (!ready() || viewport->property("moving").toBool()) return;
         if (!stable()) { fail("return scroll replaced editor or draft"); return; }
-        if (viewport->property(axis).toReal() > initialY + 2) {
+        if (adversarialAnchor) {
+            // Refresh may already reveal this nonfirst card. Still require an
+            // actual return gesture, then stop on real anchoring rather than
+            // overshooting to zero as the default first-card scenario can do.
+            if (wheels == 0 || !editor->property("anchored").toBool()) {
+                if (wheels > 80) { fail("adversarial physical return wheel failed to reveal source"); return; }
+                wheel(viewport->property(axis).toReal() > initialY ? 1 : -1); return;
+            }
+            std::fprintf(stderr,"PASS: Gallery nonfirst physical return wheel restores actual source anchoring\n");
+        } else if (viewport->property(axis).toReal() > initialY + 2) {
             if (wheels > 80) { fail("physical return wheel failed"); return; }
             wheel(1); return;
         }

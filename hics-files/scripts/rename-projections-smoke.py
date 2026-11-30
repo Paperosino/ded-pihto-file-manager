@@ -120,6 +120,7 @@ try:
         assert 'PASS: projection rename result selection/local identity/cursor/visible delegate/focus' in log, log
         if a.gallery_anchor:
             assert 'PASS: Gallery adversarial nonfirst anchor geometry before F2 and settled draft' in log, log
+            assert 'PASS: Gallery nonfirst physical return wheel restores actual source anchoring' in log, log
         if a.focus_supersession:
             assert 'PASS: newer real filter-field click supersedes deferred rename/menu focus; controlled return to rename field follows' in log, log
         if scenario == 'conflict':
