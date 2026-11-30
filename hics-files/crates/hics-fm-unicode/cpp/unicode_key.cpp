@@ -1,6 +1,12 @@
 #include "unicode_key.h"
 #include "unicode_key.cxx.h"
 #include <unicode/unorm2.h>
+#include <unicode/casemap.h>
+#include <unicode/stringoptions.h>
+#include <unicode/ubrk.h>
+#include <unicode/translit.h>
+#include <unicode/unistr.h>
+#include <memory>
 #include <unicode/ustring.h>
 #include <stdexcept>
 #include <string>
@@ -66,5 +72,36 @@ PreparedSearchKey prepare_search_key(::rust::Str text) {
 PreparedSearchKey prepare_report_search_key(::rust::Str text) {
     if(text.size()>maxReportInputBytes) throw std::length_error("report search field exceeds 64 MiB limit");
     return prepare(text,maxReportOutputUnits);
+}
+}
+
+namespace hics_unicode {
+::rust::String rename_transform(::rust::Str text, ::rust::Str locale, uint8_t mode, bool translit) {
+    if (text.size() > maxInputBytes || locale.size() > 128 || mode > 4)
+        throw std::length_error("invalid filename transform input");
+    const std::string loc(locale.data(), locale.size());
+    if (loc.find('\0') != std::string::npos) throw std::invalid_argument("invalid locale");
+    auto input = transform(maxOutputUnits,[&](UChar* out,int32_t cap,UErrorCode* status) {
+        int32_t length=0; u_strFromUTF8(out,cap,&length,text.data(),static_cast<int32_t>(text.size()),status); return length;
+    });
+    if (mode) {
+        input = transform(maxOutputUnits,[&](UChar* out,int32_t cap,UErrorCode* status) {
+            const auto length=static_cast<int32_t>(input.size());
+            if (mode==1) return u_strToUpper(out,cap,input.data(),length,loc.c_str(),status);
+            if (mode==2) return u_strToLower(out,cap,input.data(),length,loc.c_str(),status);
+            if (mode==3) return icu::CaseMap::toTitle(loc.c_str(),0,nullptr,input.data(),length,out,cap,nullptr,*status);
+            return icu::CaseMap::toTitle(loc.c_str(),U_TITLECASE_SENTENCES,nullptr,input.data(),length,out,cap,nullptr,*status);
+        });
+    }
+    if (translit) {
+        UErrorCode error=U_ZERO_ERROR;
+        std::unique_ptr<icu::Transliterator> tr(icu::Transliterator::createInstance("Any-Latin; Latin-ASCII",UTRANS_FORWARD,error));
+        if (U_FAILURE(error) || !tr) throw std::runtime_error("ICU transliteration unavailable");
+        icu::UnicodeString value(input.data(),static_cast<int32_t>(input.size()));
+        tr->transliterate(value);
+        if (value.length()>maxOutputUnits) throw std::length_error("transliteration expansion exceeds limit");
+        input.assign(value.getBuffer(),value.getBuffer()+value.length());
+    }
+    return utf8(input);
 }
 }

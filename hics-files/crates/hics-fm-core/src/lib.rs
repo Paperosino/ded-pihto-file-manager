@@ -106,3 +106,6 @@ pub struct EntryIndex(pub u32);
 
 mod selection_context;
 pub use selection_context::{SelectionContext, SelectionObservation, SelectionRename};
+
+mod batch_rename;
+pub use batch_rename::*;

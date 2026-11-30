@@ -2,6 +2,7 @@
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let out = std::path::PathBuf::from(std::env::var_os("OUT_DIR").ok_or("OUT_DIR missing")?);
     let icu = pkg_config::Config::new().atleast_version("70").probe("icu-uc")?;
+    let _i18n = pkg_config::Config::new().atleast_version("70").probe("icu-i18n")?;
     let source = std::fs::read_to_string("src/lib.rs")?;
     let generated = cxx_gen::generate_header_and_cc(source.parse()?, &cxx_gen::Opt::default())?;
     std::fs::create_dir_all(out.join("rust"))?;

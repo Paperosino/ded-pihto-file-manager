@@ -8,6 +8,7 @@ mod ffi {
     }
     unsafe extern "C++" {
         include!("unicode_key.h");
+        fn rename_transform(text: &str, locale: &str, mode: u8, translit: bool) -> Result<String>;
         fn prepare_search_key(text: &str) -> Result<PreparedSearchKey>;
         fn prepare_report_search_key(text: &str) -> Result<PreparedSearchKey>;
     }
@@ -31,4 +32,16 @@ pub fn prepare(text: &str) -> Result<SearchText, cxx::Exception> {
 pub fn prepare_report_field(text: &str) -> Result<SearchText, cxx::Exception> {
     let key = ffi::prepare_report_search_key(text)?;
     Ok(SearchText { original: key.original, folded: key.folded })
+}
+
+/// Locale-aware ICU filename case mapping (0 unchanged, 1 upper, 2 lower,
+/// 3 title, 4 sentence), optionally followed by Any-Latin; Latin-ASCII.
+/// The caller must supply valid UTF-8; errors and expansion limits are explicit.
+pub fn rename_transform(
+    text: &str,
+    locale: &str,
+    mode: u8,
+    translit: bool,
+) -> Result<String, cxx::Exception> {
+    ffi::rename_transform(text, locale, mode, translit)
 }
