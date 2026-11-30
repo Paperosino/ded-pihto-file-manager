@@ -317,8 +317,14 @@ try:
                 assert first['inputRevision'] == admission['inputRevision'], evidence
                 assert not evidence['editorOpen'], evidence
                 assert evidence['selected'][0]['identity'] == evidence['sourceReceipt'][0]['identity'], evidence
-                destination = 'selection menu' if scenario == 'enter-latest-menu' else 'filter'
+                destination = 'filter mode menu' if scenario == 'enter-latest-menu' else 'filter'
                 assert f'CONTROLLED ORDER: real Enter admitted creating=true then actual {destination} click in same dispatch' in log, log
+                if scenario == 'enter-latest-menu':
+                    assert first['menuVisible'] and first['menuFocus'], evidence
+                    closed = json.loads((case / 'frame.menu-closed.json').read_text())
+                    assert not closed['menuVisible'] and closed['comboFocus'], closed
+                    assert closed['currentUri'] == uri(target) and closed['selected'] == evidence['selected'], closed
+                    assert 'CONTROLLED LIFECYCLE: real Escape closed newer filter mode menu after completion with combo focus' in log, log
             if scenario == 'rapid-input':
                 assert evidence['rapidInputSameDispatch'], evidence
                 assert typed.isascii(), typed

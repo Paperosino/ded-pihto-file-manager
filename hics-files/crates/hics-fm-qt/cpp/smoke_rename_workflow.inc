@@ -229,7 +229,11 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
     const auto typed = qEnvironmentVariable("HICS_FM_TEST_RENAME_TYPED");
     const bool enterLatestMenu = scenario == "enter-latest-menu";
     const bool enterLatest = scenario == "enter-latest-pointer" || enterLatestMenu;
-    auto* completionMenu = root->findChild<QObject*>("selectionMenu");
+    // FilterBar keeps this ordinary control enabled during namespace work.
+    // Its popup belongs to the filter, so closing the rename editor cannot
+    // legitimately dismiss the user's newer choice menu.
+    auto* completionCombo = root->findChild<QQuickItem*>("filterMode");
+    auto* completionMenu = completionCombo ? object(completionCombo->property("popup")) : nullptr;
     auto completionOwnsFocus = [&] {
         return enterLatestMenu ? completionMenu && completionMenu->property("visible").toBool()
             && completionMenu->property("activeFocus").toBool() : filter && filter->hasActiveFocus();
@@ -790,13 +794,13 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         else if (enterLatest) {
             key(Qt::Key_Return);
             if (!owner->property("creatingDirectory").toBool()) { fail("Enter must admit worker before newer pointer intent"); return; }
-            auto* targetControl = enterLatestMenu ? root->findChild<QQuickItem*>("selectionButton") : filter;
+            auto* targetControl = enterLatestMenu ? completionCombo : filter;
             if (!click(targetControl)) { fail("Enter newer actual pointer target unavailable"); return; }
             if (!enterLatestMenu && !completionOwnsFocus()) { fail("Enter newer filter focus unavailable"); return; }
             p.completionAdmission = QJsonObject{{"creatingDirectory", true}, {"filterFocus", filter->hasActiveFocus()}, {"menuVisible", completionMenu && completionMenu->property("visible").toBool()},
                 {"sourceReceipt", p.receipt}, {"editorSourceReceipt", QJsonDocument::fromJson(view->property("entryEditSourceSnapshot").toString().toUtf8()).array()},
                 {"uri", view->property("renameTargetUri").toString()}, {"inputRevision", view->property("externalInputRevision").toDouble()}};
-            std::fprintf(stderr, "CONTROLLED ORDER: real Enter admitted creating=true then actual %s click in same dispatch\n", enterLatestMenu ? "selection menu" : "filter");
+            std::fprintf(stderr, "CONTROLLED ORDER: real Enter admitted creating=true then actual %s click in same dispatch\n", enterLatestMenu ? "filter mode menu" : "filter");
         }
         else if (scenario == "rapid-input") key(Qt::Key_Return);
         else if (scenario.startsWith("focus-")) {
@@ -858,6 +862,9 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         if (enterLatest && p.firstCompletionFrame.isEmpty()) {
             p.firstCompletionFrame = QJsonObject{{"frame", qint64(p.frame)}, {"filterFocus", filter && filter->hasActiveFocus()},
                 {"newOwnerFocus", completionOwnsFocus()}, {"completionBarrier", qint64(p.completionBarrier)},
+                {"menuOpened", completionMenu && completionMenu->property("opened").toBool()},
+                {"menuVisible", completionMenu && completionMenu->property("visible").toBool()},
+                {"menuFocus", completionMenu && completionMenu->property("activeFocus").toBool()},
                 {"editorOpen", view->property("newFolderEditing").toBool()}, {"ownerUnchanged", owner == p.owner},
                 {"inputRevision", view->property("externalInputRevision").toDouble()}};
             if (!completionOwnsFocus()) { fail("Enter completion first fresh frame stole newer input focus"); return; }
@@ -1020,6 +1027,14 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         QFile output(qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT") + ".json");
         if (!output.open(QIODevice::WriteOnly) || output.write(QJsonDocument(evidence).toJson()) < 0) { fail("evidence write failed"); return; }
         output.close();
+        if (enterLatestMenu) {
+            if (!completionOwnsFocus() || !completionMenu->property("opened").toBool()) {
+                fail("newer filter choice popup did not retain focus through completed result capture"); return;
+            }
+            p.stage = 41;
+            key(Qt::Key_Escape);
+            return;
+        }
         if (scenario == "next-chain") {
             if (!field || !field->hasActiveFocus() || view->property("renameTargetUri").toString() != p.neighbor) { fail("chain second input not on frozen neighbor editor"); return; }
             key(Qt::Key_A, Qt::ControlModifier);
@@ -1035,6 +1050,25 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         }
         if (view->property("newFolderEditing").toBool()) key(Qt::Key_Escape);
         p.stage = 9; return;
+    }
+    if (p.stage == 41) {
+        if (!ready()) return;
+        if (!completionMenu || completionMenu->property("visible").toBool()
+            || !completionCombo || !completionCombo->hasActiveFocus()
+            || owner != p.owner || view->property("newFolderEditing").toBool()
+            || currentUri() != target || selection().size() != 1
+            || selection()[0].toObject().value("identity") != p.receipt[0].toObject().value("identity")) {
+            fail("real Escape from newer filter choice popup lost committed identity or combo focus"); return;
+        }
+        QJsonObject evidence{{"menuVisible", false}, {"comboFocus", completionCombo->hasActiveFocus()},
+            {"frame", qint64(p.frame)}, {"selected", selection()}, {"currentUri", currentUri()}};
+        QFile output(qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT") + ".menu-closed.json");
+        if (!output.open(QIODevice::WriteOnly) || output.write(QJsonDocument(evidence).toJson()) < 0) {
+            fail("filter popup lifecycle evidence write failed"); return;
+        }
+        output.close();
+        std::fprintf(stderr, "CONTROLLED LIFECYCLE: real Escape closed newer filter mode menu after completion with combo focus\n");
+        capture(".menu-closed.png", 9); return;
     }
     if (p.stage == 10) {
         if (!ready()) return;
