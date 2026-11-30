@@ -22,7 +22,9 @@ Rectangle {
     property real viewportHeight: 0
     property real viewportTop: 0
     property real viewportWidth: width
-    readonly property bool detachedActions: renameMode && !actionsInline
+    property rect reservedActionRect: Qt.rect(0, 0, 0, 0)
+    readonly property bool reservedActions: renameMode && reservedActionRect.width > 0 && reservedActionRect.height > 0
+    readonly property bool detachedActions: renameMode && (reservedActions || !actionsInline)
     readonly property point inlineActionPosition: {
         actionSlot.x; actionSlot.y; nameRow.x; nameRow.y; contents.x; contents.y
         return actionSlot.mapToItem(editor, 0, 0)
@@ -32,12 +34,14 @@ Rectangle {
     readonly property real entryBottom: sourceEntryRect.width > 0
         ? sourceEntryRect.y + sourceEntryRect.height - y : fieldBottom
     readonly property real actionBlockHeight: actionPurpose.implicitHeight + Theme.spaceXS + actionRow.height
-    readonly property bool actionsAbove: detachedActions
+    readonly property bool actionsAbove: detachedActions && !reservedActions
         && y + entryTop - viewportTop >= actionBlockHeight + Theme.small
-    readonly property bool actionsBelow: detachedActions && !actionsAbove
+    readonly property bool actionsBelow: detachedActions && !reservedActions && !actionsAbove
         && viewportHeight - y - entryBottom >= actionBlockHeight + Theme.small
-    readonly property bool actionsBeside: detachedActions && !actionsAbove && !actionsBelow
-    readonly property real actionBlockY: actionsAbove ? entryTop - Theme.small - actionBlockHeight
+    readonly property bool actionsBeside: detachedActions && !reservedActions && !actionsAbove && !actionsBelow
+    readonly property real actionBlockY: reservedActions
+        ? reservedActionRect.y - y + (reservedActionRect.height - actionBlockHeight) / 2
+        : actionsAbove ? entryTop - Theme.small - actionBlockHeight
         : actionsBelow ? entryBottom + Theme.small
         : Math.max(viewportTop - y, Math.min(entryTop, viewportHeight - y - actionBlockHeight))
     readonly property real occupiedTop: detachedActions ? Math.min(0, entryTop, actionBlockY) : 0
@@ -63,7 +67,7 @@ Rectangle {
         Math.max(Theme.spaceL * 10, nameMeasure.advanceWidth + Theme.spaceL * 2))
         + actionRow.implicitWidth + Theme.small
     readonly property bool actionsInline: !renameMode
-        || width >= Theme.spaceL * 10 + actionRow.implicitWidth + Theme.small
+        || (!reservedActions && width >= Theme.spaceL * 10 + actionRow.implicitWidth + Theme.small)
     TextMetrics { id: nameMeasure; font: nameField.font; text: nameField.text }
     signal cancelRequested()
     signal synchronousRenameRejected()
@@ -295,7 +299,11 @@ Rectangle {
     RowLayout {
         id: actionRow
         // Actions may be wider than an icon caption. They never size the field.
-        x: editor.detachedActions
+        x: editor.reservedActions
+            ? Math.max(editor.reservedActionRect.x - editor.x,
+                Math.min(editor.fieldCenter.x - width / 2,
+                    editor.reservedActionRect.x + editor.reservedActionRect.width - editor.x - width))
+            : editor.detachedActions
             ? editor.actionsBeside && editor.sourceEntryRect.width > 0
                 ? editor.sourceEntryRect.x + editor.sourceEntryRect.width + Theme.small + width <= editor.viewportWidth
                     ? editor.sourceEntryRect.x + editor.sourceEntryRect.width + Theme.small - editor.x

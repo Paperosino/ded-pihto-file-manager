@@ -156,6 +156,18 @@ FocusScope {
         if (loader.item.renameViewport !== undefined) return loader.item.renameViewport
         return loader.item.viewport !== undefined ? loader.item.viewport : loader.item
     }
+    readonly property rect renameActionRect: {
+        if (!galleryActive || !loader.item || !loader.item.renameActionSlot)
+            return Qt.rect(0, 0, 0, 0)
+        const slot = loader.item.renameActionSlot
+        let ancestor = slot
+        while (ancestor && ancestor !== root) {
+            ancestor.x; ancestor.y; ancestor.width; ancestor.height
+            ancestor = ancestor.parent
+        }
+        const point = slot.mapToItem(root, 0, 0)
+        return Qt.rect(point.x, point.y, slot.width, slot.height)
+    }
     function renameNameSlot(uri) {
         const view = renameViewport
         if (!view || !view.contentItem) return null
@@ -552,6 +564,7 @@ FocusScope {
         viewportHeight: root.height
         viewportWidth: root.width
         sourceEntryRect: root.renameTargetEntryRect
+        reservedActionRect: root.renameActionRect
         viewportTop: loader.y
         visible: root.newFolderEditing
         directoryModel: root.entryEditOwner || root.activeDirectoryModel
@@ -1529,6 +1542,8 @@ FocusScope {
         GalleryView {
             interactionEnabled: !root.newFolderEditing && !root.externalModalOpen
             renameEditingUri: root.inlineRenameUri
+            renameActionHeight: creationEditor.actionBlockHeight
+            renameActionsActive: root.newFolderEditing && root.renamingEntry
             pasteReadPending: root.pasteReadPending
             directoryModel: root.directoryModel
             onInteracted: { root.activated(); root.cancelRepresentationCursor() }

@@ -11,6 +11,9 @@ FocusScope {
     property string renameEditingUri: ""
     property bool interactionEnabled: true
     readonly property Item renameViewport: ribbon
+    readonly property Item renameActionSlot: renameActions
+    property real renameActionHeight: 0
+    property bool renameActionsActive: false
     objectName: "galleryView"
     required property var directoryModel
     readonly property bool entryCutPending: { const revision = cutLifecycle.revision; return cutLifecycle.isCut(entryUri) }
@@ -310,13 +313,23 @@ FocusScope {
             color: Theme.mOnSurfaceVariant
             Accessible.name: qsTr("File metadata")
         }
-        RowLayout {
+        Item {
+            id: renameActions
+            objectName: "galleryRenameActionSlot"
             Layout.fillWidth: true
-            ToolbarButton { objectName: "galleryOpen"; text: qsTr("Open"); enabled: gallery.interactionEnabled && !!gallery.entryUri; onClicked: gallery.activationRequested(gallery.currentIndex) }
-            ToolbarButton { text: qsTr("Quick preview"); compact: gallery.width < 500; symbol: "visibility"; enabled: gallery.interactionEnabled && !!gallery.entryUri; onClicked: gallery.quickViewRequested(gallery.currentIndex) }
-            ToolbarButton { objectName: "galleryProperties"; text: qsTr("Properties"); compact: gallery.width < 500; symbol: "info"; enabled: gallery.interactionEnabled && !!gallery.entryUri; onClicked: gallery.propertiesRequested(gallery.currentIndex) }
-            Item { Layout.fillWidth: true }
-            Label { text: gallery.currentIndex >= 0 ? qsTr("%1 of %2").arg(gallery.currentIndex + 1).arg(gallery.directoryModel.count) : ""; color: Theme.mOnSurfaceVariant }
+            // The same useful toolbar space hosts rename controls. Reserve the
+            // measured label + buttons even before editing, keeping captions still.
+            implicitHeight: Math.max(galleryToolbar.implicitHeight, gallery.renameActionHeight)
+            RowLayout {
+                id: galleryToolbar
+                anchors.fill: parent
+                visible: !gallery.renameActionsActive
+                ToolbarButton { objectName: "galleryOpen"; text: qsTr("Open"); enabled: gallery.interactionEnabled && !!gallery.entryUri; onClicked: gallery.activationRequested(gallery.currentIndex) }
+                ToolbarButton { text: qsTr("Quick preview"); compact: gallery.width < 500; symbol: "visibility"; enabled: gallery.interactionEnabled && !!gallery.entryUri; onClicked: gallery.quickViewRequested(gallery.currentIndex) }
+                ToolbarButton { objectName: "galleryProperties"; text: qsTr("Properties"); compact: gallery.width < 500; symbol: "info"; enabled: gallery.interactionEnabled && !!gallery.entryUri; onClicked: gallery.propertiesRequested(gallery.currentIndex) }
+                Item { Layout.fillWidth: true }
+                Label { text: gallery.currentIndex >= 0 ? qsTr("%1 of %2").arg(gallery.currentIndex + 1).arg(gallery.directoryModel.count) : ""; color: Theme.mOnSurfaceVariant }
+            }
         }
         ListView {
             id: ribbon
