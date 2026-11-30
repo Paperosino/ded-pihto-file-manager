@@ -159,8 +159,6 @@ try:
     assert ready['nativeV2'], ready
     if 'primary' in modes:
         assert ready['supportsSelection'] and peer_ready['supportsSelection'], 'PRIMARY requested but compositor does not expose selection support: '+repr(ready)
-    show('peer')
-    show('probe')
     for mode in modes:
         for label,payload,expected in (('utf8','новое\r\nимя','новое имя'),('oversize','a'*20000,'a'*251)):
             # Preserve .txt and exercise actual byte limit through foreign bounded-prefix transport.

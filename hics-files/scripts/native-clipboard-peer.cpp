@@ -75,7 +75,7 @@ int main(int argc, char** argv) {
             if (mode == QClipboard::Selection && !app.clipboard()->supportsSelection()) {
                 reply({{"error", "primary unavailable"}}); continue;
             }
-            if (op == "show") { window.show(); window.requestUpdate(); window.requestActivate(); reply({{"shown", true}, {"frame", window.frameSequence}}); }
+            if (op == "show") { window.show(); window.requestActivate(); reply({{"shown", true}, {"frame", window.frameSequence}}); window.update(); window.requestUpdate(); }
             else if (op == "sync") {
                 // Fixture control only: acknowledge compositor processing of all
                 // earlier requests on Qt's own display after painting/unmapping.
