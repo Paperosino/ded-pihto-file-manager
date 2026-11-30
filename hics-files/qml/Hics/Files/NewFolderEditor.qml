@@ -177,15 +177,15 @@ Rectangle {
                     objectName: "renameTextContextMenu"
                     popupType: Popup.Item
                     exitFocusTarget: nameField
-                    HicsMenuItem { objectName: "renameTextUndo"; text: qsTr("Undo"); symbol: "undo"; enabled: !nameField.readOnly && nameField.canUndo; onTriggered: nameField.undo() }
-                    HicsMenuItem { objectName: "renameTextRedo"; text: qsTr("Redo"); symbol: "redo"; enabled: !nameField.readOnly && nameField.canRedo; onTriggered: nameField.redo() }
+                    HicsMenuItem { objectName: "renameTextUndoAction"; text: qsTr("Undo"); symbol: "undo"; enabled: !nameField.readOnly && nameField.canUndo; onTriggered: nameField.undo() }
+                    HicsMenuItem { objectName: "renameTextRedoAction"; text: qsTr("Redo"); symbol: "redo"; enabled: !nameField.readOnly && nameField.canRedo; onTriggered: nameField.redo() }
                     MenuSeparator {}
-                    HicsMenuItem { objectName: "renameTextCut"; text: qsTr("Cut"); symbol: "content_cut"; enabled: !nameField.readOnly && nameField.selectedText.length > 0; onTriggered: nameField.cut() }
-                    HicsMenuItem { objectName: "renameTextCopy"; text: qsTr("Copy"); symbol: "content_copy"; enabled: nameField.selectedText.length > 0; onTriggered: nameField.copy() }
-                    HicsMenuItem { objectName: "renameTextPaste"; text: qsTr("Paste"); symbol: "content_paste"; enabled: !nameField.readOnly && nameField.canPaste; onTriggered: nameField.paste() }
-                    HicsMenuItem { objectName: "renameTextDelete"; text: qsTr("Delete"); symbol: "delete"; enabled: !nameField.readOnly && nameField.selectedText.length > 0; onTriggered: nameField.remove(nameField.selectionStart, nameField.selectionEnd) }
+                    HicsMenuItem { objectName: "renameTextCutAction"; text: qsTr("Cut"); symbol: "content_cut"; enabled: !nameField.readOnly && nameField.selectedText.length > 0; onTriggered: nameField.cut() }
+                    HicsMenuItem { objectName: "renameTextCopyAction"; text: qsTr("Copy"); symbol: "content_copy"; enabled: nameField.selectedText.length > 0; onTriggered: nameField.copy() }
+                    HicsMenuItem { objectName: "renameTextPasteAction"; text: qsTr("Paste"); symbol: "content_paste"; enabled: !nameField.readOnly && nameField.canPaste; onTriggered: nameField.paste() }
+                    HicsMenuItem { objectName: "renameTextDeleteAction"; text: qsTr("Delete"); symbol: "delete"; enabled: !nameField.readOnly && nameField.selectedText.length > 0; onTriggered: nameField.remove(nameField.selectionStart, nameField.selectionEnd) }
                     MenuSeparator {}
-                    HicsMenuItem { objectName: "renameTextSelectAll"; text: qsTr("Select all"); symbol: "select_all"; enabled: nameField.length > 0; onTriggered: nameField.selectAll() }
+                    HicsMenuItem { objectName: "renameTextSelectAllAction"; text: qsTr("Select all"); symbol: "select_all"; enabled: nameField.length > 0; onTriggered: nameField.selectAll() }
                 }
                 onTextEdited: editor.discardSubmittedSelection()
                 color: Theme.mOnSurface
