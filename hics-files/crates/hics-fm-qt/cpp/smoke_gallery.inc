@@ -126,6 +126,22 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_GALLERY") == 1 && !m_galleryDone
         if (!mainReady(Qt::red)) { tick(); return; }
         auto* surface=gallery->findChild<QQuickItem*>("galleryPreviewSurface");
         if(!surface || surface->height()<180 || surface->width()<240 || image->property("paintedHeight").toDouble()<135 || image->property("paintedWidth").toDouble()<180) { fail("main preview collapsed geometry"); return; }
+        auto* composition=gallery->findChild<QQuickItem*>("galleryPreviewComposition");
+        auto* pane=gallery->findChild<QQuickItem*>("galleryMetadataPane");
+        auto* size=gallery->findChild<QObject*>("galleryMetadataSize");
+        auto* name=pane ? pane->findChild<QObject*>("cutVisualName") : nullptr;
+        if (!composition || !pane || !size || !name || !pane->isVisible()
+                || name->property("text").toString()!=gallery->property("entryName").toString()
+                || size->property("value").toString().isEmpty()) { fail("metadata pane absent or stale"); return; }
+        const auto previewRect=surface->mapRectToScene(surface->boundingRect());
+        const auto paneRect=pane->mapRectToScene(pane->boundingRect());
+        const auto compositionRect=composition->mapRectToScene(composition->boundingRect());
+        const bool beside=gallery->property("metadataBesidePreview").toBool();
+        if (paneRect.width()<=0 || paneRect.height()<=0 || paneRect.right()>compositionRect.right()+1
+                || (beside ? paneRect.left()<previewRect.right()+1 : paneRect.top()<previewRect.bottom()+1)) {
+            fail("metadata pane does not adapt beside/below preview"); return;
+        }
+        qInfo()<<"PASS gallery metadata supporting pane"<<(beside ? "beside" : "below")<<previewRect<<paneRect;
         cursorUri=gallery->property("currentUri").toString();
         oldThumbnail=thumbnailReady(cursorUri,Qt::red);
         if(oldThumbnail.isEmpty()) { tick(); return; }

@@ -835,6 +835,22 @@
             <source>Retry thumbnail</source>
             <translation>Повторить создание миниатюры</translation>
         </message>
+        <message>
+            <source>Name</source>
+            <translation>Имя</translation>
+        </message>
+        <message>
+            <source>Type</source>
+            <translation>Тип</translation>
+        </message>
+        <message>
+            <source>Size</source>
+            <translation>Размер</translation>
+        </message>
+        <message>
+            <source>Modified</source>
+            <translation>Изменён</translation>
+        </message>
     </context>
     <context>
         <name>HicsFileManager</name>

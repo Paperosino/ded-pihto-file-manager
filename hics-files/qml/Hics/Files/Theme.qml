@@ -69,6 +69,9 @@ QtObject {
     readonly property int blobMaxShapes: 16
     readonly property list<int> iconSizes: [16, 24, 32, 48, 64]
     readonly property list<int> rowHeights: [22, 26, 32, 40, 48]
+    // Gallery supporting pane policy shared by adaptive composition.
+    readonly property int galleryMetadataBreakpoint: 760
+    readonly property int galleryMetadataWidth: 280
     readonly property int defaultZoom: 2
     readonly property int radiusLarge: 16
     readonly property int radiusMedium: 12

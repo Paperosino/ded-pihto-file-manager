@@ -2,6 +2,15 @@
 
 Цель: полная реализация всего входного ТЗ на Rust + QML и соответствие оформлению/анимациям HICS. Цель не заменяется готовностью одного среза. Дата начала: 27.11.2026.
 
+## Метаданные и локализованные отчёты, 30.11.2026
+
+Галерея получила отдельную панель имени/типа/размера/даты справа и узкий reflow
+без перехвата внешнего колеса. Счётчики CopyReport/Gallery локализованы.
+Реальный narrow RU report и Gallery navigation/rename regression PASS; общие
+778 тестов и strict Clippy PASS, локальные исправления проверены целевым прогоном.
+Columns получил только regression test существующей функции. Реестр не повышался.
+Подробности: `docs/implementation/VIEWS_REPORT_BATCH_2026_11_30.md`.
+
 ## Внешний pending clipboard и Gallery anchors, 30.11.2026
 
 12 native component cases PASS: Clipboard/PRIMARY, stopped producer, liveness,

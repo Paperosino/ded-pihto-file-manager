@@ -4166,7 +4166,7 @@
    "implementation_evidence": [
     "cpp/format.cpp QLocale number/date helpers",
     "PropertiesDialog.qml:88–89,123–124,134–135 uses Date.toLocaleString(Qt.locale()), correcting the initial suspicion that epoch strings are rendered directly",
-    "CopyReportDialog.qml:66,167 and GalleryView.qml:261 insert numeric values with arg() without Format.number/toLocaleString"
+    "2026-11-30: CopyReportDialog summary/pagination/completed-step counters and Gallery position use Format.number; data-size decimal strings remain lossless."
    ],
    "verification_evidence": [
     "Read-only complete Rust→QML data-flow review; current root logs do not assert localized digit/group separators in report counters"

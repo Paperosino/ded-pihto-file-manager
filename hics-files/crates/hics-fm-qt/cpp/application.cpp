@@ -5811,7 +5811,37 @@ void SmokeProbe::check() {
             };
             return find(window->contentItem());
         };
-        auto click=[&](const char* name){auto* item=findVisible(name);if(!item || !item->isVisible() || !item->isEnabled())return false;const auto point=item->mapToScene(QPointF(item->width()/2,item->height()/2));QMouseEvent press(QEvent::MouseButtonPress,point,point,Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);QMouseEvent release(QEvent::MouseButtonRelease,point,point,Qt::LeftButton,Qt::NoButton,Qt::NoModifier);QCoreApplication::sendEvent(window,&press);QCoreApplication::sendEvent(window,&release);return true;};
+        static QString detailSource;
+        auto click=[&](const char* name){
+            QQuickItem* target=nullptr;
+            std::function<void(QQuickItem*)> visit=[&](QQuickItem* item){
+                if(target || !item->isVisible()) return;
+                if(item->objectName()==QString::fromLatin1(name) && item->isEnabled()) {
+                    const auto point=item->mapToScene(QPointF(item->width()/2,item->height()/2));
+                    QRectF clip(0,0,window->width(),window->height());
+                    for(auto* parent=item->parentItem();parent;parent=parent->parentItem())
+                        if(parent->clip()) clip=clip.intersected(parent->mapRectToScene(parent->boundingRect()));
+                    if(clip.contains(point)) target=item;
+                }
+                for(auto* child:item->childItems()) visit(child);
+            };
+            visit(window->contentItem());
+            if(!target) return false;
+            if(qstrcmp(name,"copyReportDetails")==0) {
+                detailSource.clear();
+                for(auto* parent=target->parentItem();parent;parent=parent->parentItem()) {
+                    auto value=parent->property("modelData");
+                    if(value.canConvert<QJSValue>()) value=value.value<QJSValue>().toVariant();
+                    const auto uri=value.toMap().value("uri").toString();
+                    if(!uri.isEmpty()) { detailSource=uri;break; }
+                }
+                if(detailSource.isEmpty()) return false;
+            }
+            const auto point=target->mapToScene(QPointF(target->width()/2,target->height()/2));
+            QMouseEvent press(QEvent::MouseButtonPress,point,point,Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);
+            QMouseEvent release(QEvent::MouseButtonRelease,point,point,Qt::LeftButton,Qt::NoButton,Qt::NoModifier);
+            QCoreApplication::sendEvent(window,&press);QCoreApplication::sendEvent(window,&release);return true;
+        };
         auto enterSearch=[&](const QString& query){
             if(!click("copyReportSearch"))return false;
             QKeyEvent select(QEvent::KeyPress,Qt::Key_A,Qt::ControlModifier);QKeyEvent selectRelease(QEvent::KeyRelease,Qt::Key_A,Qt::ControlModifier);QCoreApplication::sendEvent(window,&select);QCoreApplication::sendEvent(window,&selectRelease);
@@ -5852,6 +5882,11 @@ void SmokeProbe::check() {
         if(m_copyReportStage==23) {
             if(m_copyJobGrab)return;
             if(auto* list=root->findChild<QQuickItem*>("copyReportResults")) { list->setProperty("contentY",qMax(0.0,list->property("contentHeight").toDouble()-list->height())); }
+            m_copyReportStage=230;
+            m_copyJobGrab=window->contentItem()->grabToImage();connect(m_copyJobGrab.data(),&QQuickItemGrabResult::ready,this,[this]{m_copyJobGrab.clear();check();});return;
+        }
+        if(m_copyReportStage==230) {
+            if(m_copyJobGrab)return;
             m_copyReportStage=24;if(!click("copyReportDetails")){QCoreApplication::exit(399);return;}
             m_copyJobGrab=window->contentItem()->grabToImage();connect(m_copyJobGrab.data(),&QQuickItemGrabResult::ready,this,[this]{m_copyJobGrab.clear();check();});return;
         }
@@ -5859,7 +5894,7 @@ void SmokeProbe::check() {
             if(m_copyJobGrab)return;
             auto* list=root->findChild<QQuickItem*>("copyReportResults");auto* detail=findVisible("copyReportFullDetail");
             const auto page=QJsonDocument::fromJson(job->property("reportPage").toString().toUtf8()).object();
-            if(!list || !detail || !detail->isVisible() || !detail->property("text").toString().contains(page["rows"].toArray().at(0).toObject()["uri"].toString())){QCoreApplication::exit(400);return;}
+            if(!list || !detail || !detail->isVisible() || !detail->property("text").toString().contains(detailSource)){QCoreApplication::exit(400);return;}
             list->setProperty("contentY",qMax(0.0,list->property("contentHeight").toDouble()-list->height()));
             m_copyReportStage=25;m_copyJobGrab=window->contentItem()->grabToImage();connect(m_copyJobGrab.data(),&QQuickItemGrabResult::ready,this,[this]{m_copyJobGrab->saveToFile(m_output+".report-details.png");m_copyJobGrab.clear();check();});return;
         }

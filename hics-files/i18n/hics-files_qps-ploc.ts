@@ -1438,4 +1438,23 @@
             <translation>[!! Save !!]</translation>
         </message>
     </context>
+    <context>
+        <name>GalleryView</name>
+        <message>
+            <source>Name</source>
+            <translation>Ĥíĉš: Ńáḿé··</translation>
+        </message>
+        <message>
+            <source>Type</source>
+            <translation>Ĥíĉš: Ţýṕé··</translation>
+        </message>
+        <message>
+            <source>Size</source>
+            <translation>Ĥíĉš: Šíźé··</translation>
+        </message>
+        <message>
+            <source>Modified</source>
+            <translation>Ĥíĉš: Ḿóđíƒíéđ··</translation>
+        </message>
+    </context>
 </TS>

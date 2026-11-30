@@ -834,6 +834,22 @@
             <source>Retry thumbnail</source>
             <translation>Retry thumbnail</translation>
         </message>
+        <message>
+            <source>Name</source>
+            <translation>Name</translation>
+        </message>
+        <message>
+            <source>Type</source>
+            <translation>Type</translation>
+        </message>
+        <message>
+            <source>Size</source>
+            <translation>Size</translation>
+        </message>
+        <message>
+            <source>Modified</source>
+            <translation>Modified</translation>
+        </message>
     </context>
     <context>
         <name>HicsFileManager</name>

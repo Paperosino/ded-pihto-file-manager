@@ -77,7 +77,7 @@ FocusScope {
     property bool directory: false
     property bool imageFailed: false
     readonly property var metadataCard: !publishing && entryUri.length && ribbon.currentItem && ribbon.currentItem.entryUri === entryUri ? ribbon.currentItem : null
-    readonly property bool metadataBesidePreview: galleryScroll.availableWidth >= 760
+    readonly property bool metadataBesidePreview: galleryScroll.availableWidth >= Theme.galleryMetadataBreakpoint
     property bool panMode: false
     property real zoom: 1
     readonly property bool imageReady: preview.kind === "image" && picture.status === Image.Ready && !imageFailed
@@ -309,9 +309,9 @@ FocusScope {
                 objectName: "galleryMetadataPane"
                 Layout.fillWidth: !gallery.metadataBesidePreview
                 Layout.fillHeight: gallery.metadataBesidePreview
-                Layout.preferredWidth: gallery.metadataBesidePreview ? 280 : -1
+                Layout.preferredWidth: gallery.metadataBesidePreview ? Theme.galleryMetadataWidth : -1
                 Layout.minimumWidth: 0
-                Layout.preferredHeight: gallery.metadataBesidePreview ? 180 : Math.min(320, metadataFields.implicitHeight + Theme.spaceL * 2)
+                Layout.preferredHeight: gallery.metadataBesidePreview ? 180 : metadataFields.implicitHeight + Theme.spaceL * 2
                 color: Theme.surfaceContainer
                 radius: Theme.radiusMedium
                 clip: true
@@ -320,6 +320,9 @@ FocusScope {
                 ScrollView {
                     id: metadataScroll
                     objectName: "galleryMetadataScroll"
+                    // Narrow layout has one outer scroll owner; Control otherwise
+                    // consumes wheel input even when its content already fits.
+                    wheelEnabled: gallery.metadataBesidePreview
                     anchors.fill: parent
                     anchors.margins: Theme.spaceL
                     contentWidth: availableWidth
