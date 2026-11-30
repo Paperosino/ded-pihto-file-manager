@@ -17,7 +17,7 @@ from fixture_inventory import inventory
 VIEWS = ('icons', 'details', 'columns', 'tree', 'gallery')
 CASES = ('next', 'next-chain', 'repeat-submit', 'repeat-submit-late', 'cancel-after-worker', 'rapid-input', 'previous', 'same-name', 'last-boundary', 'first-boundary',
          'focus-valid', 'focus-conflict', 'focus-conflict-late-type', 'focus-conflict-late-retain', 'focus-conflict-late-retain-clear', 'focus-invalid', 'focus-invalid-repeat', 'tab-invalid-repeat', 'focus-own-cancel', 'focus-inside', 'focus-context-menu', 'focus-menu-actions', 'focus-keyboard-select-all-after-undo', 'focus-drag', 'focus-support', 'cancel',
-         'tab-conflict', 'tab-invalid', 'latest-pointer', 'enter-latest-pointer', 'programmatic-focus', 'tree-parent-next', 'gallery-scroll')
+         'tab-conflict', 'tab-invalid', 'latest-pointer', 'enter-latest-pointer', 'enter-latest-menu', 'programmatic-focus', 'tree-parent-next', 'gallery-scroll')
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--binary', type=Path, required=True)
 parser.add_argument('--output', type=Path, required=True)
@@ -304,17 +304,21 @@ try:
                 assert f'CONTROLLED REPEAT: second actual {marker} with unchanged invalid draft and identical prior validation error' in log, log
             continuation = scenario in ('next', 'next-chain', 'repeat-submit', 'repeat-submit-late', 'previous', 'same-name', 'tree-parent-next')
             mutated = scenario in ('next', 'next-chain', 'repeat-submit', 'repeat-submit-late', 'cancel-after-worker', 'rapid-input', 'previous', 'first-boundary', 'last-boundary',
-                                   'focus-valid', 'latest-pointer', 'enter-latest-pointer', 'tree-parent-next')
+                                   'focus-valid', 'latest-pointer', 'enter-latest-pointer', 'enter-latest-menu', 'tree-parent-next')
             expected = dict(before)
-            if scenario == 'enter-latest-pointer':
+            if scenario in ('enter-latest-pointer', 'enter-latest-menu'):
                 admission, first = evidence['completionAdmission'], evidence['firstCompletionFrame']
-                assert admission['creatingDirectory'] and admission['filterFocus'], evidence
+                assert admission['creatingDirectory'], evidence
+                assert admission['menuVisible'] if scenario == 'enter-latest-menu' else admission['filterFocus'], evidence
                 assert admission['sourceReceipt'] == admission['editorSourceReceipt'] == evidence['sourceReceipt'], evidence
                 assert admission['uri'] == uri(source), evidence
-                assert first['filterFocus'] and first['ownerUnchanged'] and not first['editorOpen'], evidence
+                assert first['newOwnerFocus'] and first['ownerUnchanged'] and not first['editorOpen'], evidence
+                assert first['frame'] > first['completionBarrier'], evidence
                 assert first['inputRevision'] == admission['inputRevision'], evidence
-                assert evidence['filterFocus'] and not evidence['editorOpen'], evidence
-                assert 'CONTROLLED ORDER: real Enter admitted creating=true then actual filter click in same dispatch' in log, log
+                assert not evidence['editorOpen'], evidence
+                assert evidence['selected'][0]['identity'] == evidence['sourceReceipt'][0]['identity'], evidence
+                destination = 'selection menu' if scenario == 'enter-latest-menu' else 'filter'
+                assert f'CONTROLLED ORDER: real Enter admitted creating=true then actual {destination} click in same dispatch' in log, log
             if scenario == 'rapid-input':
                 assert evidence['rapidInputSameDispatch'], evidence
                 assert typed.isascii(), typed

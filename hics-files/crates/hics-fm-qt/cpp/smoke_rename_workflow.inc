@@ -22,6 +22,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         QJsonObject lateWindow;
         QJsonObject lateTypeAdmission, lateTypeFirstError;
         QJsonObject completionAdmission, firstCompletionFrame;
+        bool completionFrameArmed = false;
+        quint64 completionBarrier = 0;
         QJsonArray pointerEvents;
         QPointer<QObject> contextMenu;
         bool contextMenuObserved = false;
@@ -225,6 +227,13 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
     const auto source = qEnvironmentVariable("HICS_FM_TEST_RENAME_SOURCE");
     const auto target = qEnvironmentVariable("HICS_FM_TEST_RENAME_TARGET");
     const auto typed = qEnvironmentVariable("HICS_FM_TEST_RENAME_TYPED");
+    const bool enterLatestMenu = scenario == "enter-latest-menu";
+    const bool enterLatest = scenario == "enter-latest-pointer" || enterLatestMenu;
+    auto* completionMenu = root->findChild<QObject*>("selectionMenu");
+    auto completionOwnsFocus = [&] {
+        return enterLatestMenu ? completionMenu && completionMenu->property("visible").toBool()
+            && completionMenu->property("activeFocus").toBool() : filter && filter->hasActiveFocus();
+    };
     const bool backward = scenario == "previous" || scenario == "first-boundary";
     const bool continuation = scenario == "next" || scenario == "next-chain" || scenario == "repeat-submit"
         || scenario == "repeat-submit-late" || scenario == "previous" || scenario == "same-name" || scenario == "tree-parent-next";
@@ -778,14 +787,16 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
             if (!click(field, scenario == "focus-context-menu" ? Qt::RightButton : Qt::LeftButton)) { fail("actual editor pointer target unavailable"); return; }
             if (scenario == "focus-context-menu") p.stage = 15;
         } else if (scenario == "cancel") key(Qt::Key_Escape);
-        else if (scenario == "enter-latest-pointer") {
+        else if (enterLatest) {
             key(Qt::Key_Return);
             if (!owner->property("creatingDirectory").toBool()) { fail("Enter must admit worker before newer pointer intent"); return; }
-            if (!click(filter) || !filter->hasActiveFocus()) { fail("Enter newer actual filter pointer unavailable"); return; }
-            p.completionAdmission = QJsonObject{{"creatingDirectory", true}, {"filterFocus", filter->hasActiveFocus()},
+            auto* targetControl = enterLatestMenu ? root->findChild<QQuickItem*>("selectionButton") : filter;
+            if (!click(targetControl)) { fail("Enter newer actual pointer target unavailable"); return; }
+            if (!enterLatestMenu && !completionOwnsFocus()) { fail("Enter newer filter focus unavailable"); return; }
+            p.completionAdmission = QJsonObject{{"creatingDirectory", true}, {"filterFocus", filter->hasActiveFocus()}, {"menuVisible", completionMenu && completionMenu->property("visible").toBool()},
                 {"sourceReceipt", p.receipt}, {"editorSourceReceipt", QJsonDocument::fromJson(view->property("entryEditSourceSnapshot").toString().toUtf8()).array()},
                 {"uri", view->property("renameTargetUri").toString()}, {"inputRevision", view->property("externalInputRevision").toDouble()}};
-            std::fprintf(stderr, "CONTROLLED ORDER: real Enter admitted creating=true then actual filter click in same dispatch\n");
+            std::fprintf(stderr, "CONTROLLED ORDER: real Enter admitted creating=true then actual %s click in same dispatch\n", enterLatestMenu ? "selection menu" : "filter");
         }
         else if (scenario == "rapid-input") key(Qt::Key_Return);
         else if (scenario.startsWith("focus-")) {
@@ -837,12 +848,19 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
             }
         }
         if (editor && editor->property("continuationPending").toBool()) { p.barrierStage = -1; return; }
-        if (!ready() || owner->property("creatingDirectory").toBool()) return;
-        if (scenario == "enter-latest-pointer" && p.firstCompletionFrame.isEmpty()) {
+        if (enterLatest && !owner->property("creatingDirectory").toBool() && !p.completionFrameArmed) {
+            p.completionFrameArmed = true;
+            p.completionBarrier = p.frame;
+            window->update(); return;
+        }
+        if (!ready() || owner->property("creatingDirectory").toBool()
+            || (enterLatest && p.frame <= p.completionBarrier)) return;
+        if (enterLatest && p.firstCompletionFrame.isEmpty()) {
             p.firstCompletionFrame = QJsonObject{{"frame", qint64(p.frame)}, {"filterFocus", filter && filter->hasActiveFocus()},
+                {"newOwnerFocus", completionOwnsFocus()}, {"completionBarrier", qint64(p.completionBarrier)},
                 {"editorOpen", view->property("newFolderEditing").toBool()}, {"ownerUnchanged", owner == p.owner},
                 {"inputRevision", view->property("externalInputRevision").toDouble()}};
-            if (!filter || !filter->hasActiveFocus()) { fail("Enter completion first fresh frame stole newer filter focus"); return; }
+            if (!completionOwnsFocus()) { fail("Enter completion first fresh frame stole newer input focus"); return; }
         }
         if (owner != p.owner) { fail("operation changed pane owner"); return; }
         if (lateInput) {
@@ -952,6 +970,14 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         if (scenario == "cancel-after-worker" && (!p.cancelLateInjected
             || selected[0].toObject().value("identity") != p.receipt[0].toObject().value("identity"))) { fail("late cancellation lost committed source identity or missed actual post-worker window"); return; }
         if ((scenario == "focus-valid" || scenario == "latest-pointer") && !filter->hasActiveFocus()) { fail("older completion stole latest outside pointer focus"); return; }
+        if (enterLatest && selected[0].toObject().value("identity") != p.receipt[0].toObject().value("identity")) {
+            fail("Enter completion changed frozen source identity"); return;
+        }
+        if (scenario == "rapid-input") {
+            auto* focus = window->activeFocusItem();
+            while (focus && focus != view) focus = focus->parentItem();
+            if (focus != view || filter->hasActiveFocus() || field->hasActiveFocus()) { fail("normal Enter must return focus to content"); return; }
+        }
         capture(".result.png", 8); return;
     }
     if (p.stage == 8) {
