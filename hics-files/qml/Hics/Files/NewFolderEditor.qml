@@ -77,6 +77,23 @@ Rectangle {
     onTargetUriChanged: discardSubmittedSelection()
     onRenameModeChanged: discardSubmittedSelection()
     onVisibleChanged: if (!visible) discardSubmittedSelection()
+    readonly property bool nameOwnsFocus: nameField.activeFocus
+    readonly property bool nativeMenuVisible: nameField.ContextMenu.menu !== null
+        && nameField.ContextMenu.menu.visible
+    property var outsideFocusAdmission: null
+    function containsEditingPoint(scenePosition) {
+        // Detached actions and support are separate surfaces; gaps remain outside.
+        for (const item of [nameField, fieldPurpose, actionRow, actionSurface, supportScroll]) {
+            if (!item.visible) continue
+            const p = item.mapFromItem(null, scenePosition.x, scenePosition.y)
+            if (p.x >= 0 && p.y >= 0 && p.x < item.width && p.y < item.height) return true
+        }
+        return false
+    }
+    function selectionSnapshot() {
+        return { owner: directoryModel, target: targetUri, text: nameField.text,
+            cursor: nameField.cursorPosition, start: nameField.selectionStart, end: nameField.selectionEnd }
+    }
     function focusExisting() { nameField.forceActiveFocus() }
     function restoreRenameSelection() {
         const saved = submittedSelection
@@ -87,7 +104,7 @@ Rectangle {
                 || saved.text !== nameField.text) return
         let focusOwner = editor.Window.window ? editor.Window.window.activeFocusItem : null
         while (focusOwner && focusOwner !== editor) focusOwner = focusOwner.parent
-        if (focusOwner !== editor) return
+        if (focusOwner !== editor && (!outsideFocusAdmission || !outsideFocusAdmission())) return
         nameField.forceActiveFocus()
         // Qt 6.12 emits readOnlyChanged after its cursor reset. Restore here,
         // before the first error frame, including the selection's active edge.
@@ -116,14 +133,13 @@ Rectangle {
         if (end > 0) nameField.select(0, end)
         else nameField.selectAll()
     }
-    function submit(direction = 0) {
+    function submit(direction = 0, savedSelection = null) {
         if (directoryModel.creatingDirectory || continuationPending || nameField.inputMethodComposing) return
         if (renameMode) {
             // Admission can synchronously make the field read-only. Capture the
             // active selection edge before Qt resets its cursor for that change.
-            const selection = { owner: directoryModel, target: targetUri, text: nameField.text,
-                cursor: nameField.cursorPosition, start: nameField.selectionStart, end: nameField.selectionEnd }
-            if (renameSubmissionAdmission && !renameSubmissionAdmission(direction)) return
+            const selection = savedSelection || selectionSnapshot()
+            if (renameSubmissionAdmission && !renameSubmissionAdmission(direction, savedSelection !== null)) return
             errorFocus.stop()
             submittedSelection = selection
             directoryModel.renameEntry(nameField.text)
@@ -170,6 +186,7 @@ Rectangle {
                     border.width: nameField.activeFocus ? 2 : 1
                     border.color: editor.directoryModel.creationError.length ? Theme.error : nameField.activeFocus ? Theme.primary : Theme.mOutline
                     Label {
+                        id: fieldPurpose
                         visible: editor.renameMode && !editor.detachedActions
                         x: Theme.small
                         y: -implicitHeight / 2
@@ -208,6 +225,7 @@ Rectangle {
         }
     }
     Rectangle {
+        id: actionSurface
         objectName: "renameActionSurface"
         x: actionRow.x
         y: editor.actionBlockY

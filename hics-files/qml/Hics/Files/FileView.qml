@@ -140,7 +140,12 @@ FocusScope {
     readonly property string inlineRenameUri: newFolderEditing && creationEditor.anchored ? renameTargetUri : ""
     property var entryEditOwner: null
     property int entryEditGeneration: 0
-    onNewFolderEditingChanged: if (!newFolderEditing) ++entryEditGeneration
+    onNewFolderEditingChanged: if (!newFolderEditing) {
+        ++entryEditGeneration
+        outsideRenamePress = null
+        outsideRenameAttempt = null
+        outsideRenameSubmitted = false
+    }
     // The editor belongs to the pane, never to a recycled delegate. Only placement
     // follows the live name slot; losing that slot preserves the field and IME draft.
     readonly property var renameViewport: {
@@ -268,12 +273,79 @@ FocusScope {
         next.phase = "awaitingProjection"
         renameContinuation.restart()
     }
+    property bool paneActive: true
+    onPaneActiveChanged: if (!paneActive) outsideRenameAttempt = null
+    onExternalModalOpenChanged: if (externalModalOpen) outsideRenameAttempt = null
+    onContextMenuVisibleChanged: if (contextMenuVisible) outsideRenameAttempt = null
+    property bool outsideRenameSubmitted: false
+    property var outsideRenamePress: null
+    property var outsideRenameAttempt: null
+    function outsideRenameCurrent(intent) {
+        return intent && newFolderEditing && renamingEntry && visible && enabled
+            && !externalModalOpen && !contextMenuVisible && !creationEditor.nativeMenuVisible
+            && entryEditOwner === intent.owner && activeDirectoryModel === intent.owner
+            && intent.location === intent.owner.location && intent.mode === mode && intent.tree === treeActive
+            && intent.generation === entryEditGeneration && intent.uri === renameTargetUri
+            && intent.source === entryEditSourceSnapshot && root.Window.window && root.Window.window.active
+    }
+    function outsideRenameMayRestore() {
+        const intent = outsideRenameAttempt
+        return paneActive && outsideRenameCurrent(intent) && intent.focus === root.Window.window.activeFocusItem
+    }
+    // Passive observation preserves the clicked control's normal press/release.
+    // Focus changes alone (including programmatic changes) never submit a rename.
+    TapHandler {
+        parent: root.Window.window ? root.Window.window.contentItem : null
+        acceptedButtons: Qt.AllButtons
+        gesturePolicy: TapHandler.DragThreshold
+        onPressedChanged: {
+            if (!pressed) return
+            root.outsideRenameAttempt = null
+            root.outsideRenamePress = null
+            if (point.pressedButtons !== Qt.LeftButton || !root.newFolderEditing || !root.renamingEntry || !creationEditor.nameOwnsFocus
+                    || creationEditor.inputMethodComposing || creationEditor.nativeMenuVisible
+                    || creationEditor.containsEditingPoint(point.scenePosition)) return
+            const owner = root.entryEditOwner
+            if (!owner || owner.creatingDirectory || root.renameAdvance) return
+            const intent = { owner: owner, location: owner.location, mode: root.mode, tree: root.treeActive,
+                generation: root.entryEditGeneration, uri: root.renameTargetUri,
+                source: root.entryEditSourceSnapshot, selection: creationEditor.selectionSnapshot() }
+            if (root.outsideRenameCurrent(intent)) root.outsideRenamePress = intent
+        }
+        onTapped: {
+            const intent = root.outsideRenamePress
+            root.outsideRenamePress = null
+            if (!root.outsideRenameCurrent(intent) || creationEditor.inputMethodComposing
+                    || intent.selection.text !== creationEditor.text
+                    || creationEditor.containsEditingPoint(point.scenePosition)) return
+            intent.focus = root.Window.window.activeFocusItem
+            root.outsideRenameAttempt = intent
+            creationEditor.submit(0, intent.selection)
+        }
+    }
+    Connections {
+        target: root.Window.window
+        function onActiveFocusItemChanged() {
+            const intent = root.outsideRenameAttempt
+            if (intent && intent.focus !== root.Window.window.activeFocusItem)
+                root.outsideRenameAttempt = null
+        }
+        function onActiveChanged() {
+            root.outsideRenameAttempt = null
+            root.outsideRenamePress = null
+        }
+    }
     function finishEntryEdit(noop = false) {
         const next = renameAdvance
         if (!next) {
+            const outside = outsideRenameSubmitted
+            let focusOwner = root.Window.window ? root.Window.window.activeFocusItem : null
+            while (focusOwner && focusOwner !== creationEditor) focusOwner = focusOwner.parent
+            const editorOwnsFocus = focusOwner === creationEditor
+            outsideRenameAttempt = null
             newFolderEditing = false
             renamingEntry = false
-            focusContent()
+            if (!outside || (editorOwnsFocus && paneActive && !externalModalOpen && !contextMenuVisible)) focusContent()
             return
         }
         next.finished = true
@@ -458,7 +530,12 @@ FocusScope {
         renameMode: root.renamingEntry
         continuationPending: root.renameAdvance !== null
         onCancelRequested: root.cancelNewFolder()
-        renameSubmissionAdmission: direction => root.armRenameAdvance(direction)
+        outsideFocusAdmission: () => root.outsideRenameMayRestore()
+        renameSubmissionAdmission: (direction, outside) => {
+            if (!root.armRenameAdvance(direction)) return false
+            root.outsideRenameSubmitted = outside
+            return true
+        }
     }
     /// Remembered column widths for this folder (REQ-VIEW-031): [name, size, modified,
     /// type]. A zero means "use the default". The header writes it and the rows read it.
@@ -1125,7 +1202,12 @@ FocusScope {
         function onBusyChanged() { renameContinuation.restart() }
         function onRefreshingChanged() { renameContinuation.restart() }
         function onSortingChanged() { renameContinuation.restart() }
-        function onCreationErrorChanged() { if (root.entryEditOwner && root.entryEditOwner.creationError.length) root.renameAdvance = null }
+        function onCreationErrorChanged() {
+            if (root.entryEditOwner && root.entryEditOwner.creationError.length) {
+                root.renameAdvance = null
+                creationEditor.focusAfterError()
+            }
+        }
         function onDirectoryCreated(row) {
             if (root.renameAdvance) return
             if (root.entryEditOwner !== root.activeDirectoryModel) return

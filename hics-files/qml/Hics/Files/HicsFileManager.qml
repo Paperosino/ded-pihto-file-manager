@@ -1026,6 +1026,7 @@ ApplicationWindow {
             Layout.fillHeight: true
             spacing: 0
         FileView {
+            paneActive: !window.secondaryActive
             id: view
             paneFrameRadius: window.splitOpen ? Theme.radiusMedium : 0
             objectName: "folderView"
@@ -1084,6 +1085,7 @@ ApplicationWindow {
                 property alias fileView: secondaryView
                 FileView {
                     id: secondaryView
+                    paneActive: window.secondaryActive
                     paneFrameRadius: window.splitOpen ? Theme.radiusMedium : 0
                     visible: secondaryLoader.visible
                     enabled: visible
