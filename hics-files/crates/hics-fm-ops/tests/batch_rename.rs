@@ -229,6 +229,11 @@ fn incomplete_plan_is_visible_and_cannot_be_ready_or_committed() -> TestResult {
     let op = OpId::new()?;
     log.append(Event::new(op, EventKind::BatchBegin { count: 2, undo_of: None })?)?;
     assert!(log.append(Event::new(op, EventKind::BatchReady)?).is_err());
+    assert!(log.append(Event::new(op, EventKind::BatchRolledBack)?).is_err());
+    assert!(
+        log.append(Event::new(op, EventKind::Abort { reason: "not a verified rollback".into() })?)
+            .is_err()
+    );
     let mut commit = Event::new(op, EventKind::Commit { items: 2, bytes: 0, warnings: None })?;
     commit.v = 3;
     assert!(log.append(commit).is_err());
