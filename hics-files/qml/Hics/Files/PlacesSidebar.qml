@@ -18,6 +18,9 @@ Rectangle {
     property string filterText: ""
     property var sourceRows: []
     property var contextRow: null
+    // Drawer must not steal the initiating press before DragHandler activates.
+    property Item pressedBookmark: null
+    readonly property bool bookmarkPointerDown: pressedBookmark !== null
     readonly property bool reorderActive: draggedId.length > 0
     property int reorderGeneration: 0
     property string draggedId: ""
@@ -277,6 +280,15 @@ Rectangle {
                 }
                 ToolbarButton {
                     id: button
+                    readonly property bool bookmarkPress: pressed && destination.model.kind === "bookmark"
+                        && sidebar.visible && sidebar.enabled && !sidebar.places.busy
+                    onBookmarkPressChanged: {
+                        if (bookmarkPress) sidebar.pressedBookmark = button
+                        else if (sidebar.pressedBookmark === button) sidebar.pressedBookmark = null
+                    }
+                    Component.onDestruction: {
+                        if (sidebar.pressedBookmark === button) sidebar.pressedBookmark = null
+                    }
                     objectName: "place-" + destination.model.id
                     anchors.fill: parent
                     text: sidebar.labelFor(destination.record)
