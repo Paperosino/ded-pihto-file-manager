@@ -57,6 +57,13 @@ Dialog {
             enabled: !dialog.places.busy
             Accessible.name: qsTr("Bookmark name")
             color: Theme.mOnSurface
+            placeholderTextColor: Theme.mOnSurfaceVariant
+            font.family: Theme.fontFamily
+            font.pointSize: Theme.bodySmallPointSize
+            padding: Theme.spaceS
+            leftPadding: Theme.spaceM
+            rightPadding: Theme.spaceM
+            selectByMouse: true
             selectionColor: Theme.primaryContainer
             selectedTextColor: Theme.mOnPrimaryContainer
             background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusSmall; border.width: name.activeFocus ? 2 : 1; border.color: name.activeFocus ? Theme.primary : Theme.outlineVariant }
@@ -72,6 +79,13 @@ Dialog {
             enabled: !dialog.places.busy
             Accessible.name: qsTr("Bookmark location")
             color: Theme.mOnSurface
+            placeholderTextColor: Theme.mOnSurfaceVariant
+            font.family: Theme.fontFamily
+            font.pointSize: Theme.bodySmallPointSize
+            padding: Theme.spaceS
+            leftPadding: Theme.spaceM
+            rightPadding: Theme.spaceM
+            selectByMouse: true
             selectionColor: Theme.primaryContainer
             selectedTextColor: Theme.mOnPrimaryContainer
             LayoutMirroring.enabled: false

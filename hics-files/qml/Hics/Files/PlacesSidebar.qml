@@ -99,6 +99,13 @@ Rectangle {
             placeholderText: qsTr("Find a place")
             Accessible.name: placeholderText
             color: Theme.mOnSurface
+            placeholderTextColor: Theme.mOnSurfaceVariant
+            font.family: Theme.fontFamily
+            font.pointSize: Theme.bodySmallPointSize
+            padding: Theme.spaceS
+            leftPadding: Theme.spaceM
+            rightPadding: Theme.spaceM
+            selectByMouse: true
             selectionColor: Theme.primaryContainer
             selectedTextColor: Theme.mOnPrimaryContainer
             background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusFull; border.width: search.activeFocus ? 2 : 1; border.color: search.activeFocus ? Theme.primary : Theme.outlineVariant }
@@ -120,7 +127,10 @@ Rectangle {
             section.delegate: Label {
                 required property string section
                 width: ListView.view.width
-                text: section === "bookmarks" ? qsTr("Bookmarks") : qsTr("Places")
+                // The pane header already names the primary Places group.
+                visible: section === "bookmarks"
+                height: visible ? implicitHeight : 0
+                text: qsTr("Bookmarks")
                 color: Theme.mOnSurfaceVariant
                 font.pointSize: Theme.bodySmallPointSize
                 padding: Theme.spaceS
