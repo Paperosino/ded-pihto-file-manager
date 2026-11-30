@@ -169,6 +169,7 @@ try:
                 if scenario == 'focus-menu-actions':
                     actions = ['SelectAll', 'Copy', 'Cut', 'Paste', 'Undo', 'Redo', 'SelectAll', 'Delete', 'Undo', 'SelectAll', 'Copy']
                     assert evidence['contextMenuObserved'] and len(evidence['menuActions']) == len(actions), evidence
+                    assert evidence['emptyRangeDisabledSeen'] and evidence['nonEmptyRangeEnabledSeen'], evidence
                     assert evidence['clipboardText'] == typed and evidence['fieldText'] == typed, evidence
                     assert evidence['fieldSelectionStart'] == 0 and evidence['fieldSelectionEnd'] == len(typed), evidence
                     assert evidence['editorOpen'] and evidence['fieldFocus'] and evidence['error'] == '', evidence
@@ -176,6 +177,16 @@ try:
                     for index, receipt in enumerate(evidence['menuActions']):
                         assert receipt['step'] == index and receipt['action'] == actions[index], evidence
                         assert receipt['enabled'][actions[index]] and receipt['focusAfter']['field'], receipt
+                        before_field = receipt['fieldBefore']
+                        has_range = before_field['selectionStart'] < before_field['selectionEnd']
+                        writable = not before_field['readOnly']
+                        assert receipt['selectionRangeNonEmpty'] == has_range, receipt
+                        assert receipt['enabled'] == dict(Undo=writable and before_field['canUndo'],
+                            Redo=writable and before_field['canRedo'], Cut=writable and has_range,
+                            Copy=has_range, Paste=writable and before_field['canPaste'],
+                            Delete=writable and has_range, SelectAll=bool(before_field['text'])), receipt
+                        if index == 10:
+                            assert has_range and receipt['enabled']['Copy'], receipt
                         assert receipt['sourceReceipt'] == evidence['sourceReceipt'], receipt
                         assert receipt['textAfter'] == ('' if index in (2, 4, 7) else typed), receipt
                         assert receipt['clipboardAfter'] == ('rename-menu-seed' if index == 0 else typed), receipt

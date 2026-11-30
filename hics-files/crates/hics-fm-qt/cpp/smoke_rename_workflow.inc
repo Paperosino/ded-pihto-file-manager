@@ -28,6 +28,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         bool filterPublicationConnected = false, filterPublicationObserved = false;
         quint64 filterPublicationFrame = 0;
         QJsonObject filterPublication, retainedVisibleRow, contextMenuClosing;
+        bool emptyRangeDisabledSeen = false, nonEmptyRangeEnabledSeen = false;
         QString neighbor;
     };
     static RenameWorkflowProbe p;
@@ -703,6 +704,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
             {"rapidInputSameDispatch", p.rapidInputSameDispatch},
             {"pointerEvents", p.pointerEvents}, {"finalFocus", focusSnapshot()},
             {"contextMenuObserved", p.contextMenuObserved}, {"contextMenuClosing", p.contextMenuClosing}, {"menuActions", p.menuActions},
+            {"emptyRangeDisabledSeen", p.emptyRangeDisabledSeen}, {"nonEmptyRangeEnabledSeen", p.nonEmptyRangeEnabledSeen},
             {"clipboardText", QGuiApplication::clipboard()->text()},
             {"invalidRepeatFirst", p.invalidRepeatFirst}, {"invalidRepeatInjected", p.invalidRepeatInjected},
             {"fieldReadOnly", field && field->property("readOnly").toBool()},
@@ -869,7 +871,9 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
             QStringLiteral("Delete"), QStringLiteral("Undo"), QStringLiteral("SelectAll"), QStringLiteral("Copy")};
         if (p.menuStep < 0 || p.menuStep >= actions.size()) { fail("menu action sequence index invalid"); return; }
         const bool writable = !field->property("readOnly").toBool();
-        const bool selected = !field->property("selectedText").toString().isEmpty();
+        // Qt 6.12 can expose stale selectedText after Delete/Undo while the
+        // authoritative selection range is empty. Commands act on the range.
+        const bool selected = field->property("selectionStart").toInt() < field->property("selectionEnd").toInt();
         const QList<QPair<QString, bool>> expectedEnabled{
             {QStringLiteral("Undo"), writable && field->property("canUndo").toBool()},
             {QStringLiteral("Redo"), writable && field->property("canRedo").toBool()},
@@ -923,9 +927,16 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
             qWarning().noquote() << "rename-menu exact enabled diagnostic" << QJsonDocument(diagnostic).toJson(QJsonDocument::Compact);
             fail("actual live text menu action enabled state disagrees with exact field semantics"); return;
         }
+        const bool rangeCommandsEnabled = enabledReceipt.value("Cut").toBool()
+            && enabledReceipt.value("Copy").toBool() && enabledReceipt.value("Delete").toBool();
+        const bool rangeCommandsDisabled = !enabledReceipt.value("Cut").toBool()
+            && !enabledReceipt.value("Copy").toBool() && !enabledReceipt.value("Delete").toBool();
+        p.emptyRangeDisabledSeen = p.emptyRangeDisabledSeen || (!selected && rangeCommandsDisabled);
+        p.nonEmptyRangeEnabledSeen = p.nonEmptyRangeEnabledSeen || (selected && writable && rangeCommandsEnabled);
         auto* action = liveMenuItem(QStringLiteral("renameText")+actions[p.menuStep]+QStringLiteral("Action"));
         QJsonObject receipt{{"step", p.menuStep}, {"action", actions[p.menuStep]}, {"enabled", enabledReceipt},
             {"fieldBefore", fieldBefore}, {"lookup", lookupReceipt},
+            {"selectionRangeNonEmpty", selected},
             {"textBefore", field->property("text").toString()}, {"clipboardBefore", QGuiApplication::clipboard()->text()},
             {"sourceReceipt", p.receipt}};
         if (!click(action)) { fail("real enabled text menu action frame unavailable"); return; }
@@ -959,6 +970,9 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         receipt.insert("selectionEnd", field->property("selectionEnd").toInt());
         p.menuActions.replace(p.menuActions.size()-1, receipt);
         if (++p.menuStep == 11) {
+            if (!p.emptyRangeDisabledSeen || !p.nonEmptyRangeEnabledSeen) {
+                fail("text menu sequence must prove disabled empty range and enabled nonempty range commands"); return;
+            }
             std::fprintf(stderr, "CONTROLLED MENU: real SelectAll Copy Cut Paste Undo Redo SelectAll Delete Undo SelectAll Copy preserved frozen rename source\n");
             p.stage = 7;
         } else p.stage = 17;
