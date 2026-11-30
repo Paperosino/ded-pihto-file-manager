@@ -298,6 +298,22 @@ FocusScope {
         return paneActive && outsideRenameCurrent(intent)
             && intent.inputRevision === externalInputRevision && intent.focus === root.Window.window.activeFocusItem
     }
+    // Called by the native window observer before Qt delivers the press to
+    // the target control, which may synchronously take the field's focus.
+    function armOutsideRenamePress(scenePosition, buttons) {
+        outsideRenameAttempt = null
+        outsideRenamePress = null
+        if (buttons !== Qt.LeftButton || !newFolderEditing || !renamingEntry || !creationEditor.nameOwnsFocus
+                || creationEditor.inputMethodComposing || creationEditor.nativeMenuVisible
+                || creationEditor.containsEditingPoint(scenePosition)) return
+        const owner = entryEditOwner
+        if (!owner || owner.creatingDirectory || renameAdvance) return
+        const intent = { owner: owner, location: owner.location, mode: mode, tree: treeActive,
+            generation: entryEditGeneration, uri: renameTargetUri,
+            source: entryEditSourceSnapshot, selection: creationEditor.selectionSnapshot(),
+            inputRevision: externalInputRevision }
+        if (outsideRenameCurrent(intent)) outsideRenamePress = intent
+    }
     // Passive observation preserves the clicked control's normal press/release.
     // Focus changes alone (including programmatic changes) never submit a rename.
     TapHandler {
@@ -305,21 +321,6 @@ FocusScope {
         enabled: root.newFolderEditing && root.renamingEntry
         acceptedButtons: Qt.AllButtons
         gesturePolicy: TapHandler.DragThreshold
-        onPressedChanged: {
-            if (!pressed) return
-            root.outsideRenameAttempt = null
-            root.outsideRenamePress = null
-            if (point.pressedButtons !== Qt.LeftButton || !root.newFolderEditing || !root.renamingEntry || !creationEditor.nameOwnsFocus
-                    || creationEditor.inputMethodComposing || creationEditor.nativeMenuVisible
-                    || creationEditor.containsEditingPoint(point.scenePosition)) return
-            const owner = root.entryEditOwner
-            if (!owner || owner.creatingDirectory || root.renameAdvance) return
-            const intent = { owner: owner, location: owner.location, mode: root.mode, tree: root.treeActive,
-                generation: root.entryEditGeneration, uri: root.renameTargetUri,
-                source: root.entryEditSourceSnapshot, selection: creationEditor.selectionSnapshot(),
-                inputRevision: root.externalInputRevision }
-            if (root.outsideRenameCurrent(intent)) root.outsideRenamePress = intent
-        }
         onCanceled: root.outsideRenamePress = null
         onTapped: (eventPoint, button) => {
             const intent = root.outsideRenamePress
