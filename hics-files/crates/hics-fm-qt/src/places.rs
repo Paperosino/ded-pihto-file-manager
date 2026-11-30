@@ -54,6 +54,7 @@ pub struct PlacesModelRust {
     busy: bool,
     ready: bool,
     dirty: bool,
+    mutation_error: bool,
     cancellation: Option<CancellationToken>,
 }
 impl Drop for PlacesModelRust {
@@ -256,6 +257,7 @@ impl qobject::PlacesModel {
         };
         self.as_mut().set_busy(true);
         let qt = self.qt_thread();
+        let mutating = change.is_some();
         let token = self.rust().cancellation.clone().unwrap_or_default();
         runtime.spawn(async move {
             let result = tokio::task::spawn_blocking(move || {
@@ -275,11 +277,17 @@ impl qobject::PlacesModel {
                 match result {
                     Ok(entries) => {
                         model.as_mut().set_entries(QString::from(&entries));
-                        model.as_mut().set_error(QString::default());
+                        if mutating || !model.rust().mutation_error {
+                            model.as_mut().rust_mut().mutation_error = false;
+                            model.as_mut().set_error(QString::default());
+                        }
                     },
                     Err(error) => {
                         // Technical diagnostic excludes URI/labels from untrusted configuration.
                         eprintln!("hics places request failed: {:?}", error.kind());
+                        if mutating {
+                            model.as_mut().rust_mut().mutation_error = true;
+                        }
                         model.as_mut().set_error(QString::from("request"));
                     },
                 }
