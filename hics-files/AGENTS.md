@@ -607,3 +607,20 @@ git diff --check
   reduced motion с мгновенным закрытием не доказывает overlap. Проверять оба
   режима по их контракту; не объявлять отсутствие анимации дефектом и не
   менять product motion ради теста.
+
+
+### Уроки checked publication и QML proxies (30.11.2026)
+
+- Writable proxy вида `property int currentIndex: viewport.currentIndex` теряет
+  binding после первого imperative assignment. Для двустороннего контракта нужны
+  alias либо явные guarded сигналы в обе стороны, включая replacement/null.
+  Проверять также contentY после программного восстановления и следующей прокрутки.
+- Проверенный URI/identity result ещё не означает, что Qt view завершил pending
+  remove/insert. Перед cursor publication использовать публичный forceLayout,
+  если native модель откладывает layout; не заменять это sleep/Timer или повторным
+  снятием identity по пути. Обязательный adversarial case: hardlink source,
+  remove/insert и target на том же numeric row. Сверять pane, native viewport и URI.
+- Native undo/focus contracts сначала измерять на untouched Qt. Popup может штатно
+  оставлять focus в ComboBox; getter parity не равна придуманному invariant.
+  Setup не должен случайно активировать файл двойным кликом: проверять отсутствие
+  activation/error/chooser side effects, а не только итоговый текст поля.

@@ -318,8 +318,9 @@ Rectangle {
         id: actionRow
         // Actions may be wider than an icon caption. They never size the field.
         x: editor.reservedActions
-            ? editor.reservedActionRect.x - editor.x
-                + Math.max(0, (editor.reservedActionRect.width - width) / 2)
+            ? Math.max(editor.reservedActionRect.x - editor.x,
+                Math.min(editor.fieldCenter.x - width / 2,
+                    editor.reservedActionRect.x + editor.reservedActionRect.width - editor.x - width))
             : editor.detachedActions
             ? editor.actionsBeside && editor.sourceEntryRect.width > 0
                 ? editor.sourceEntryRect.x + editor.sourceEntryRect.width + Theme.small + width <= editor.viewportWidth

@@ -159,13 +159,13 @@ try:
                 ax, ay, aw, ah = geometry['actions']
                 gx, gy, gw, gh = geometry['effective'] if geometry['slotPresent'] else geometry['gallery']
                 assert geometry['actionsVisible'] and aw > 0 and ah > 0, geometry
-                # The shared Gallery action strip has its own center; choosing a
-                # different thumbnail must not drag its controls sideways.
-                expected_center = gx + gw / 2
+                # Actions belong to the edited name, not the center of a shared
+                # toolbar. Clamp only when its available bounds require it.
+                expected_center = max(gx + aw / 2, min(fx + fw / 2, gx + gw - aw / 2))
                 assert abs(ax + aw / 2 - expected_center) <= 1, geometry
                 assert geometry['slotPresent'], geometry
                 sx, sy, sw, sh = geometry['effective']
-                expected_center = sx + sw / 2
+                expected_center = max(sx + aw / 2, min(fx + fw / 2, sx + sw - aw / 2))
                 assert abs(ax + aw / 2 - expected_center) <= 1, geometry
                 assert sw >= aw and sh >= ah and sx - 1 <= ax and sy - 1 <= ay, geometry
                 assert ax + aw <= sx + sw + 1 and ay + ah <= sy + sh + 1, geometry

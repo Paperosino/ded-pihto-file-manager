@@ -279,7 +279,9 @@ mod tests {
             Change::Remove { id: "old".into() },
             Change::Move { id: "old".into(), delta: i32::MAX },
         ] {
-            assert_eq!(change(&path, mutation).unwrap_err().kind(), io::ErrorKind::WouldBlock);
+            assert!(
+                matches!(change(&path, mutation), Err(error) if error.kind() == io::ErrorKind::WouldBlock)
+            );
             assert_eq!(fs::read(&path)?, bytes);
         }
         drop(lock);
@@ -303,13 +305,13 @@ mod tests {
             oversized,
         ] {
             fs::write(&path, &bytes)?;
-            assert_eq!(load(&path).unwrap_err().kind(), io::ErrorKind::InvalidData);
-            assert_eq!(
-                change(&path, Change::Add { uri: "/new".into(), label: "New".into() })
-                    .unwrap_err()
-                    .kind(),
-                io::ErrorKind::InvalidData,
+            assert!(
+                matches!(load(&path), Err(error) if error.kind() == io::ErrorKind::InvalidData)
             );
+            assert!(matches!(
+                change(&path, Change::Add { uri: "/new".into(), label: "New".into() }),
+                Err(error) if error.kind() == io::ErrorKind::InvalidData
+            ));
             assert_eq!(fs::read(&path)?, bytes);
         }
         Ok(())

@@ -15277,18 +15277,26 @@
    "source": "docs/spec/13-interaction.md",
    "line": 1177,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "docs/implementation/ENTRY_PASTE_PLACES_2026_11_30.md: connected implementation and explicit remaining scope; not full requirement acceptance"
+   ],
+   "verification_evidence": [
+    "Qt 6.12 native baseline/policy/lazy-callback differential probes; six actual-app Details/Icons paste/Undo/Redo/Enter cases with independent precommit and final byte inventory/journal. PRIMARY/native/other-view matrix and async bounded acquisition remain open. See ENTRY_PASTE_PLACES_2026_11_30.md."
+   ]
   },
   {
    "id": "REQ-SEL-944",
    "source": "docs/spec/13-interaction.md",
    "line": 1178,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "docs/implementation/ENTRY_PASTE_PLACES_2026_11_30.md: connected implementation and explicit remaining scope; not full requirement acceptance"
+   ],
+   "verification_evidence": [
+    "Qt 6.12 native baseline/policy/lazy-callback differential probes; six actual-app Details/Icons paste/Undo/Redo/Enter cases with independent precommit and final byte inventory/journal. PRIMARY/native/other-view matrix and async bounded acquisition remain open. See ENTRY_PASTE_PLACES_2026_11_30.md."
+   ]
   },
   {
    "id": "REQ-SEL-945",
@@ -15718,45 +15726,65 @@
    "source": "docs/spec/15-places-bookmarks-tags.md",
    "line": 105,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "docs/implementation/ENTRY_PASTE_PLACES_2026_11_30.md: connected implementation and explicit remaining scope; not full requirement acceptance"
+   ],
+   "verification_evidence": [
+    "Places en and ru narrow/reduced actual-root write/restart/outside-atomic-watch acceptance, raw unavailable URI retention, non-destructive bookmark Delete, storage bounds/lock/overflow tests. Pointer DnD, multi-instance/canonicalize/full XDG/native coverage remain open. See ENTRY_PASTE_PLACES_2026_11_30.md."
+   ]
   },
   {
    "id": "REQ-SRC-002",
    "source": "docs/spec/15-places-bookmarks-tags.md",
    "line": 106,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "docs/implementation/ENTRY_PASTE_PLACES_2026_11_30.md: connected implementation and explicit remaining scope; not full requirement acceptance"
+   ],
+   "verification_evidence": [
+    "Places en and ru narrow/reduced actual-root write/restart/outside-atomic-watch acceptance, raw unavailable URI retention, non-destructive bookmark Delete, storage bounds/lock/overflow tests. Pointer DnD, multi-instance/canonicalize/full XDG/native coverage remain open. See ENTRY_PASTE_PLACES_2026_11_30.md."
+   ]
   },
   {
    "id": "REQ-SRC-003",
    "source": "docs/spec/15-places-bookmarks-tags.md",
    "line": 107,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "docs/implementation/ENTRY_PASTE_PLACES_2026_11_30.md: connected implementation and explicit remaining scope; not full requirement acceptance"
+   ],
+   "verification_evidence": [
+    "Places en and ru narrow/reduced actual-root write/restart/outside-atomic-watch acceptance, raw unavailable URI retention, non-destructive bookmark Delete, storage bounds/lock/overflow tests. Pointer DnD, multi-instance/canonicalize/full XDG/native coverage remain open. See ENTRY_PASTE_PLACES_2026_11_30.md."
+   ]
   },
   {
    "id": "REQ-SRC-004",
    "source": "docs/spec/15-places-bookmarks-tags.md",
    "line": 108,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "docs/implementation/ENTRY_PASTE_PLACES_2026_11_30.md: connected implementation and explicit remaining scope; not full requirement acceptance"
+   ],
+   "verification_evidence": [
+    "Places en and ru narrow/reduced actual-root write/restart/outside-atomic-watch acceptance, raw unavailable URI retention, non-destructive bookmark Delete, storage bounds/lock/overflow tests. Pointer DnD, multi-instance/canonicalize/full XDG/native coverage remain open. See ENTRY_PASTE_PLACES_2026_11_30.md."
+   ]
   },
   {
    "id": "REQ-SRC-005",
    "source": "docs/spec/15-places-bookmarks-tags.md",
    "line": 109,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "docs/implementation/ENTRY_PASTE_PLACES_2026_11_30.md: connected implementation and explicit remaining scope; not full requirement acceptance"
+   ],
+   "verification_evidence": [
+    "Places en and ru narrow/reduced actual-root write/restart/outside-atomic-watch acceptance, raw unavailable URI retention, non-destructive bookmark Delete, storage bounds/lock/overflow tests. Pointer DnD, multi-instance/canonicalize/full XDG/native coverage remain open. See ENTRY_PASTE_PLACES_2026_11_30.md."
+   ]
   },
   {
    "id": "REQ-SRC-020",
@@ -15826,36 +15854,52 @@
    "source": "docs/spec/15-places-bookmarks-tags.md",
    "line": 127,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "docs/implementation/ENTRY_PASTE_PLACES_2026_11_30.md: connected implementation and explicit remaining scope; not full requirement acceptance"
+   ],
+   "verification_evidence": [
+    "Places en and ru narrow/reduced actual-root write/restart/outside-atomic-watch acceptance, raw unavailable URI retention, non-destructive bookmark Delete, storage bounds/lock/overflow tests. Pointer DnD, multi-instance/canonicalize/full XDG/native coverage remain open. See ENTRY_PASTE_PLACES_2026_11_30.md."
+   ]
   },
   {
    "id": "REQ-SRC-041",
    "source": "docs/spec/15-places-bookmarks-tags.md",
    "line": 128,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "docs/implementation/ENTRY_PASTE_PLACES_2026_11_30.md: connected implementation and explicit remaining scope; not full requirement acceptance"
+   ],
+   "verification_evidence": [
+    "Places en and ru narrow/reduced actual-root write/restart/outside-atomic-watch acceptance, raw unavailable URI retention, non-destructive bookmark Delete, storage bounds/lock/overflow tests. Pointer DnD, multi-instance/canonicalize/full XDG/native coverage remain open. See ENTRY_PASTE_PLACES_2026_11_30.md."
+   ]
   },
   {
    "id": "REQ-SRC-042",
    "source": "docs/spec/15-places-bookmarks-tags.md",
    "line": 129,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "docs/implementation/ENTRY_PASTE_PLACES_2026_11_30.md: connected implementation and explicit remaining scope; not full requirement acceptance"
+   ],
+   "verification_evidence": [
+    "Places en and ru narrow/reduced actual-root write/restart/outside-atomic-watch acceptance, raw unavailable URI retention, non-destructive bookmark Delete, storage bounds/lock/overflow tests. Pointer DnD, multi-instance/canonicalize/full XDG/native coverage remain open. See ENTRY_PASTE_PLACES_2026_11_30.md."
+   ]
   },
   {
    "id": "REQ-SRC-043",
    "source": "docs/spec/15-places-bookmarks-tags.md",
    "line": 130,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "docs/implementation/ENTRY_PASTE_PLACES_2026_11_30.md: connected implementation and explicit remaining scope; not full requirement acceptance"
+   ],
+   "verification_evidence": [
+    "Places en and ru narrow/reduced actual-root write/restart/outside-atomic-watch acceptance, raw unavailable URI retention, non-destructive bookmark Delete, storage bounds/lock/overflow tests. Pointer DnD, multi-instance/canonicalize/full XDG/native coverage remain open. See ENTRY_PASTE_PLACES_2026_11_30.md."
+   ]
   },
   {
    "id": "REQ-SRC-044",
