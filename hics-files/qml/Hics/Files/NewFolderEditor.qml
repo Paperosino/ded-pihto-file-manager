@@ -82,6 +82,7 @@ Rectangle {
         if (textMenuInstance && textMenuInstance.visible) textMenuInstance.close()
     }
     readonly property bool nameOwnsFocus: nameField.activeFocus
+    readonly property bool hasNameSelection: nameField.selectionStart < nameField.selectionEnd
     // ContextMenu.menu is deferred: inspecting it during component construction
     // would instantiate the menu before the field has completed construction.
     property var textMenuInstance: null
@@ -196,10 +197,10 @@ Rectangle {
                     HicsMenuItem { objectName: "renameTextUndoAction"; text: qsTr("Undo"); symbol: "undo"; enabled: !nameField.readOnly && nameField.canUndo; onTriggered: nameField.undo() }
                     HicsMenuItem { objectName: "renameTextRedoAction"; text: qsTr("Redo"); symbol: "redo"; enabled: !nameField.readOnly && nameField.canRedo; onTriggered: nameField.redo() }
                     MenuSeparator {}
-                    HicsMenuItem { objectName: "renameTextCutAction"; text: qsTr("Cut"); symbol: "content_cut"; enabled: !nameField.readOnly && nameField.selectedText.length > 0; onTriggered: nameField.cut() }
-                    HicsMenuItem { objectName: "renameTextCopyAction"; text: qsTr("Copy"); symbol: "content_copy"; enabled: nameField.selectedText.length > 0; onTriggered: nameField.copy() }
+                    HicsMenuItem { objectName: "renameTextCutAction"; text: qsTr("Cut"); symbol: "content_cut"; enabled: !nameField.readOnly && editor.hasNameSelection; onTriggered: nameField.cut() }
+                    HicsMenuItem { objectName: "renameTextCopyAction"; text: qsTr("Copy"); symbol: "content_copy"; enabled: editor.hasNameSelection; onTriggered: nameField.copy() }
                     HicsMenuItem { objectName: "renameTextPasteAction"; text: qsTr("Paste"); symbol: "content_paste"; enabled: !nameField.readOnly && nameField.canPaste; onTriggered: nameField.paste() }
-                    HicsMenuItem { objectName: "renameTextDeleteAction"; text: qsTr("Delete"); symbol: "delete"; enabled: !nameField.readOnly && nameField.selectedText.length > 0; onTriggered: nameField.remove(nameField.selectionStart, nameField.selectionEnd) }
+                    HicsMenuItem { objectName: "renameTextDeleteAction"; text: qsTr("Delete"); symbol: "delete"; enabled: !nameField.readOnly && editor.hasNameSelection; onTriggered: nameField.remove(nameField.selectionStart, nameField.selectionEnd) }
                     MenuSeparator {}
                     HicsMenuItem { objectName: "renameTextSelectAllAction"; text: qsTr("Select all"); symbol: "select_all"; enabled: nameField.length > 0; onTriggered: nameField.selectAll() }
                 }
