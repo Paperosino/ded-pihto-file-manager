@@ -142,7 +142,14 @@ Rectangle {
             if (renameSubmissionAdmission && !renameSubmissionAdmission(direction, savedSelection !== null)) return
             errorFocus.stop()
             submittedSelection = selection
-            directoryModel.renameEntry(nameField.text)
+            const owner = directoryModel
+            owner.renameEntry(nameField.text)
+            // Repeating the same validation error emits no changed signal.
+            // Only the still-current submission may recover its field state.
+            if (submittedSelection === selection && renameMode && visible
+                    && directoryModel === owner && targetUri === selection.target
+                    && !owner.creatingDirectory && owner.creationError.length)
+                focusAfterError()
         }
         else directoryModel.createDirectory(nameField.text)
     }
