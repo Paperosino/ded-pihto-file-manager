@@ -414,6 +414,7 @@ FocusScope {
         }
     }
     function finishEntryEdit(noop = false) {
+        console.info("HICS_CURSOR_TRACE finish", noop, currentIndex, !!entryEditOwner, newFolderEditing, !!renameAdvance)
         const next = renameAdvance
         if (!next) {
             let focusOwner = root.Window.window ? root.Window.window.activeFocusItem : null
@@ -1301,6 +1302,7 @@ FocusScope {
             }
         }
         function onDirectoryCreated(row) {
+            console.info("HICS_CURSOR_TRACE directoryCreated", row, root.currentIndex, !!root.renameAdvance, root.entryEditOwner === root.activeDirectoryModel)
             if (root.renameAdvance) return
             if (root.entryEditOwner !== root.activeDirectoryModel) return
             ++root.zoomGeneration
@@ -1373,6 +1375,7 @@ FocusScope {
     }
     property var refreshAnchor: null
     function captureRefreshAnchor() {
+        console.info("HICS_CURSOR_TRACE captureRefresh", currentIndex, zoomGeneration)
         // Tree and Columns own their identity-based cursor/scroll restoration.
         if (treeActive || columnsActive || galleryActive) { refreshAnchor = null; return }
         const viewport = loader.item
@@ -1391,8 +1394,10 @@ FocusScope {
         if (!anchor || treeActive || columnsActive || galleryActive) return
         const generation = ++zoomGeneration
         const row = activeDirectoryModel.rowForIdentity(anchor.cursor)
+        console.info("HICS_CURSOR_TRACE restoreRefresh", currentIndex, row, anchor.oldCursor, generation)
         currentIndex = row >= 0 ? row : Math.min(anchor.oldCursor, activeDirectoryModel.count - 1)
         Qt.callLater(() => {
+            console.info("HICS_CURSOR_TRACE deferredRefresh", currentIndex, generation, zoomGeneration)
             if (generation !== zoomGeneration || anchor.mode !== viewGeneration || treeActive || columnsActive || galleryActive || !loader.item) return
             const viewport = loader.item
             viewport.currentIndex = currentIndex
@@ -1778,7 +1783,10 @@ FocusScope {
             ScrollBar.horizontal: ScrollBar { id: listHorizontalScrollBar; objectName: "detailsHorizontalScrollBar" }
             BackgroundTap { viewport: listViewport; scrollBar: listScrollBar; horizontalScrollBar: listHorizontalScrollBar }
             delegate: FileDelegate { controller: root }
-            onCurrentIndexChanged: if (!root.switching) root.currentIndex = currentIndex
+            onCurrentIndexChanged: {
+                console.info("HICS_CURSOR_TRACE nativeCurrent", objectName, currentIndex, root.currentIndex, root.activeDirectoryModel.refreshing)
+                if (!root.switching) root.currentIndex = currentIndex
+            }
         }
         }
     }
@@ -1817,7 +1825,10 @@ FocusScope {
             ScrollBar.vertical: ScrollBar { id: gridScrollBar }
             BackgroundTap { viewport: gridViewport; scrollBar: gridScrollBar }
             delegate: FileDelegate { controller: root }
-            onCurrentIndexChanged: if (!root.switching) root.currentIndex = currentIndex
+            onCurrentIndexChanged: {
+                console.info("HICS_CURSOR_TRACE nativeCurrent", objectName, currentIndex, root.currentIndex, root.activeDirectoryModel.refreshing)
+                if (!root.switching) root.currentIndex = currentIndex
+            }
         }
         }
     }

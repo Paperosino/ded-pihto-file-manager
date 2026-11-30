@@ -1165,6 +1165,8 @@ impl qobject::FolderModel {
     }
 
     fn publish_pending_created(mut self: Pin<&mut Self>, generation: u64) {
+        eprintln!("HICS_CURSOR_TRACE pending generation={} pending={:?}", generation,
+            self.rust().pending_created.as_ref().map(|p| (p.after_generation, p.create, p.target.as_str())));
         let Some(pending) = self
             .as_mut()
             .rust_mut()
@@ -1180,13 +1182,15 @@ impl qobject::FolderModel {
         }
         {
             let context = pending.owner.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-            if !publication_selection_admitted(
+            let admitted = publication_selection_admitted(
                 &context,
                 &pending.target,
                 &pending.identity,
                 pending.create,
                 pending.revision,
-            ) {
+            );
+            eprintln!("HICS_CURSOR_TRACE admission={} lead={:?}", admitted, context.lead());
+            if !admitted {
                 return;
             }
         }
@@ -1205,6 +1209,7 @@ impl qobject::FolderModel {
                     )
             })
             .and_then(|row| i32::try_from(row).ok());
+        eprintln!("HICS_CURSOR_TRACE publication row={:?} generation={} current={}", row, generation, self.rust().generation);
         if let Some(row) = row {
             if pending.create {
                 self.as_mut().select_row(row, 0);
