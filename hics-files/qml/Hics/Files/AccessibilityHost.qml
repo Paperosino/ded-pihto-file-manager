@@ -37,7 +37,7 @@ Item {
     function itemAtIndex(index) { return viewport ? viewport.itemAtIndex(index) : null }
     function positionViewAtIndex(index, mode) { if (viewport) viewport.positionViewAtIndex(index, mode) }
     function forceLayout() { if (viewport) viewport.forceLayout() }
-    property real contentY: viewport ? viewport.contentY : 0
+    property real contentY: 0
     onContentYChanged: if (viewport && viewport.contentY !== contentY) viewport.contentY = contentY
     readonly property real contentX: viewport ? viewport.contentX : 0
     readonly property real contentHeight: viewport ? viewport.contentHeight : 0
@@ -51,9 +51,16 @@ Item {
     // a binding here would be removed by its first cursor write.
     property int currentIndex: -1
     onCurrentIndexChanged: if (viewport && viewport.currentIndex !== currentIndex) viewport.currentIndex = currentIndex
-    onViewportChanged: currentIndex = viewport ? viewport.currentIndex : -1
+    onViewportChanged: {
+        currentIndex = viewport ? viewport.currentIndex : -1
+        contentY = viewport ? viewport.contentY : 0
+    }
     Connections {
         target: host.viewport
+        function onContentYChanged() {
+            if (host.contentY !== host.viewport.contentY)
+                host.contentY = host.viewport.contentY
+        }
         function onCurrentIndexChanged() {
             if (host.currentIndex !== host.viewport.currentIndex)
                 host.currentIndex = host.viewport.currentIndex
