@@ -100,6 +100,15 @@ try:
             HICS_FM_TEST_FILENAME_PASTE_TARGET=uri(target), HICS_FM_TEST_FILENAME_PASTE_PAYLOAD=payload,
             HICS_FM_TEST_FILENAME_PASTE_EXPECTED=expected_text, HICS_FM_SMOKE_OUTPUT=str(case / 'frame'))
         journal = case / 'state/hics-fm/undo.jsonl'
+
+        def app_failure(reason, status=None):
+            log = (case / 'app.log').read_text(errors='replace')
+            lines = log.splitlines()
+            first = next((index for index, line in enumerate(lines) if 'filename-paste stage' in line), None)
+            first_failure = '\n'.join(lines[max(0, first - 2):first + 5]) if first is not None else '(no fixture failure marker)'
+            return AssertionError(f'{reason}; app status={status}; log={case / "app.log"}\n'
+                                  f'FIRST APP FAILURE:\n{first_failure}\nLOG TAIL:\n{log[-6000:]}')
+
         process = None
         with (case / 'app.log').open('w') as log_file:
             try:
@@ -109,13 +118,14 @@ try:
                 precommit = None
                 while time.monotonic() < deadline:
                     if process.poll() is not None:
-                        raise AssertionError(('application exited before external confirmation', process.returncode))
+                        raise app_failure('application exited before external confirmation', process.returncode)
                     try:
                         precommit = json.loads((case / 'frame.precommit.json').read_text())
                         break
                     except (FileNotFoundError, json.JSONDecodeError):
                         time.sleep(0.02)  # Bounded fixture gate observation, never production synchronization.
-                assert precommit is not None, 'external precommit gate deadline'
+                if precommit is None:
+                    raise app_failure('external precommit gate deadline', process.poll())
                 assert inventory(home) == before, 'namespace changed before actual Enter confirmation'
                 assert not journal.exists() or not journal.read_text().strip(), 'journal mutation before actual confirmation'
                 receipt = precommit['sourceReceipt']
@@ -139,8 +149,12 @@ try:
                 # Only this completed independent oracle releases the application's
                 # real Enter key; the driver never performs the rename itself.
                 (case / 'frame.confirm').write_text('external namespace/journal oracle passed\n')
-                process.wait(timeout=max(1, deadline - time.monotonic()))
-                assert process.returncode == 0, ('application result', process.returncode)
+                try:
+                    process.wait(timeout=max(1, deadline - time.monotonic()))
+                except subprocess.TimeoutExpired:
+                    raise app_failure('application deadline after actual confirmation', process.poll())
+                if process.returncode != 0:
+                    raise app_failure('application failed after actual confirmation', process.returncode)
             finally:
                 if process is not None and process.poll() is None:
                     os.killpg(process.pid, signal.SIGTERM)

@@ -27,6 +27,57 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FILENAME_PASTE") == 1) {
     QScopedValueRollback<bool> dispatch(p.dispatching, true);
     auto fail = [&](const char* why) {
         qWarning() << "filename-paste stage" << p.stage << why << "focus" << window->activeFocusItem();
+        // Read-only fail-only state. Never inspect ContextMenu.menu's deferred
+        // getter here: diagnostics must not instantiate or open a menu.
+        auto objectValue = [](const QVariant& value) -> QObject* {
+            if (auto* node = value.value<QObject*>()) return node;
+            return value.canConvert<QJSValue>() ? value.value<QJSValue>().toQObject() : nullptr;
+        };
+        auto* pane = root->findChild<QQuickItem*>("folderView");
+        auto* liveOwner = pane ? objectValue(pane->property("activeDirectoryModel")) : nullptr;
+        auto* liveViewport = pane ? qobject_cast<QQuickItem*>(objectValue(pane->property("renameViewport"))) : nullptr;
+        auto* liveField = pane ? pane->findChild<QQuickItem*>("newFolderName") : nullptr;
+        auto* liveEditor = pane ? pane->findChild<QObject*>("newFolderEditor") : nullptr;
+        auto* focus = window->activeFocusItem();
+        QJsonObject detail{{"stage", p.stage}, {"reason", QString::fromLatin1(why)},
+            {"elapsedMs", qint64(p.deadline.elapsed())}, {"frame", qint64(p.frame)},
+            {"case", qEnvironmentVariable("HICS_FM_TEST_FILENAME_PASTE_CASE")},
+            {"expectedSource", qEnvironmentVariable("HICS_FM_TEST_FILENAME_PASTE_SOURCE")},
+            {"expectedTarget", qEnvironmentVariable("HICS_FM_TEST_FILENAME_PASTE_TARGET")},
+            {"fontsReady", root->property("fontsReady").toBool()}, {"windowActive", window->isActive()},
+            {"ownerIsFrozen", liveOwner == p.owner}, {"fieldIsFrozen", liveField == p.field},
+            {"frozenSourceReceipt", p.receipt}, {"steps", p.steps},
+            {"focusName", focus ? focus->objectName() : QString()},
+            {"focusClass", focus ? QString::fromLatin1(focus->metaObject()->className()) : QString()},
+            {"viewportClass", liveViewport ? QString::fromLatin1(liveViewport->metaObject()->className()) : QString()},
+            {"viewportName", liveViewport ? liveViewport->objectName() : QString()},
+            {"viewportVisible", liveViewport && liveViewport->isVisible()},
+            {"viewportSize", liveViewport ? QJsonArray{liveViewport->width(), liveViewport->height()} : QJsonArray()}};
+        for (const auto* property : {"mode", "switching", "currentIndex", "newFolderEditing", "renamingEntry", "renameTargetUri", "entryEditSourceSnapshot", "externalInputRevision"})
+            detail.insert(QStringLiteral("pane.") + QString::fromLatin1(property), pane ? QJsonValue::fromVariant(pane->property(property)) : QJsonValue());
+        for (const auto* property : {"count", "busy", "refreshing", "sorting", "creatingDirectory", "creationError", "renameEscaped", "location", "error"})
+            detail.insert(QStringLiteral("owner.") + QString::fromLatin1(property), liveOwner ? QJsonValue::fromVariant(liveOwner->property(property)) : QJsonValue());
+        for (const auto* property : {"text", "cursorPosition", "selectionStart", "selectionEnd", "selectedText", "canUndo", "canRedo", "readOnly", "inputMethodComposing"})
+            detail.insert(QStringLiteral("field.") + QString::fromLatin1(property), liveField ? QJsonValue::fromVariant(liveField->property(property)) : QJsonValue());
+        for (const auto* property : {"pasteRejected", "nativeMenuVisible", "continuationPending", "inputRevision"})
+            detail.insert(QStringLiteral("editor.") + QString::fromLatin1(property), liveEditor ? QJsonValue::fromVariant(liveEditor->property(property)) : QJsonValue());
+        QVariant selected;
+        if (pane) QMetaObject::invokeMethod(pane, "selectionSourcesJson", Q_RETURN_ARG(QVariant, selected));
+        detail.insert("selected", QJsonDocument::fromJson(selected.toString().toUtf8()).array());
+        QJsonArray rows;
+        if (liveOwner) for (int row = 0; row < qMin(64, liveOwner->property("count").toInt()); ++row) {
+            QString receipt;
+            QMetaObject::invokeMethod(liveOwner, "rowSourceSnapshot", Q_RETURN_ARG(QString, receipt), Q_ARG(int, row));
+            rows.append(QJsonObject{{"row", row}, {"receipt", QJsonDocument::fromJson(receipt.toUtf8()).array()}});
+        }
+        detail.insert("rows", rows);
+        const auto bytes = QJsonDocument(detail).toJson(QJsonDocument::Compact);
+        qWarning().noquote() << "filename-paste failure detail" << bytes;
+        const auto output = qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT");
+        if (!output.isEmpty()) {
+            QFile file(output + ".failure.json");
+            if (file.open(QIODevice::WriteOnly)) file.write(QJsonDocument(detail).toJson());
+        }
         p.stage = -1; QCoreApplication::exit(917);
     };
     if (p.deadline.elapsed() > 30000) { fail("deadline (including external precommit oracle)"); return; }
