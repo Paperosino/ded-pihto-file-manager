@@ -298,8 +298,8 @@ FocusScope {
         return paneActive && outsideRenameCurrent(intent)
             && intent.inputRevision === externalInputRevision && intent.focus === root.Window.window.activeFocusItem
     }
-    // Called by the native window observer before Qt delivers the press to
-    // the target control, which may synchronously take the field's focus.
+    // The top-level passive handler observes the press before its target can
+    // synchronously take the field's focus.
     function armOutsideRenamePress(scenePosition, buttons) {
         outsideRenameAttempt = null
         outsideRenamePress = null
@@ -314,24 +314,32 @@ FocusScope {
             inputRevision: externalInputRevision }
         if (outsideRenameCurrent(intent)) outsideRenamePress = intent
     }
-    // Passive observation preserves the clicked control's normal press/release.
-    // Focus changes alone (including programmatic changes) never submit a rename.
-    TapHandler {
+    // A transparent surface above ordinary controls receives a passive grab
+    // before those controls accept the press. Popup overlays remain above it.
+    Item {
+        objectName: "renameOutsideInputLayer"
         parent: root.Window.window ? root.Window.window.contentItem : null
-        enabled: root.newFolderEditing && root.renamingEntry
-        acceptedButtons: Qt.AllButtons
-        gesturePolicy: TapHandler.DragThreshold
-        onCanceled: root.outsideRenamePress = null
-        onTapped: (eventPoint, button) => {
-            const intent = root.outsideRenamePress
-            root.outsideRenamePress = null
-            if (button !== Qt.LeftButton || !root.outsideRenameCurrent(intent)
-                    || intent.inputRevision !== root.externalInputRevision || creationEditor.inputMethodComposing
-                    || intent.selection.text !== creationEditor.text
-                    || creationEditor.containsEditingPoint(point.scenePosition)) return
-            intent.focus = root.Window.window.activeFocusItem
-            root.outsideRenameAttempt = intent
-            creationEditor.submit(0, intent.selection)
+        anchors.fill: parent
+        z: root.Overlay.overlay ? root.Overlay.overlay.z - 1 : 1
+        visible: root.newFolderEditing && root.renamingEntry && root.visible && root.enabled
+        enabled: visible
+        TapHandler {
+            objectName: "renameOutsideTapHandler"
+            acceptedButtons: Qt.AllButtons
+            gesturePolicy: TapHandler.DragThreshold
+            onPressedChanged: if (pressed) root.armOutsideRenamePress(point.scenePosition, point.pressedButtons)
+            onCanceled: root.outsideRenamePress = null
+            onTapped: (eventPoint, button) => {
+                const intent = root.outsideRenamePress
+                root.outsideRenamePress = null
+                if (button !== Qt.LeftButton || !root.outsideRenameCurrent(intent)
+                        || intent.inputRevision !== root.externalInputRevision || creationEditor.inputMethodComposing
+                        || intent.selection.text !== creationEditor.text
+                        || creationEditor.containsEditingPoint(point.scenePosition)) return
+                intent.focus = root.Window.window.activeFocusItem
+                root.outsideRenameAttempt = intent
+                creationEditor.submit(0, intent.selection)
+            }
         }
     }
     Connections {

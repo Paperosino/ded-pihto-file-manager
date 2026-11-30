@@ -8,12 +8,6 @@ ApplicationWindow {
     id: window
     property real inputIntentRevision: 0
     function observeUserInput() { ++inputIntentRevision }
-    function observePointerPress(x, y, buttons) {
-        const position = Qt.point(x, y)
-        view.armOutsideRenamePress(position, buttons)
-        if (secondaryLoader.item)
-            secondaryLoader.item.fileView.armOutsideRenamePress(position, buttons)
-    }
     /// Whether a second panel is open (REQ-VIEW-060).
     property bool splitOpen: false
     property bool secondaryCreated: false
