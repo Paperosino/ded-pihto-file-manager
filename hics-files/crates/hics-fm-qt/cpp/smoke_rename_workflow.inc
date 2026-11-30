@@ -32,6 +32,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         bool filterPublicationConnected = false, filterPublicationObserved = false;
         quint64 filterPublicationFrame = 0;
         QJsonObject filterPublication, retainedVisibleRow, contextMenuClosing;
+        bool filterClearInjected = false;
+        QJsonObject clearPublication, clearedVisibleRow;
         bool emptyRangeDisabledSeen = false, nonEmptyRangeEnabledSeen = false;
         bool keyboardSelectionSameDispatch = false;
         QJsonObject keyboardAfterUndo;
@@ -153,17 +155,22 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
     auto* field = view->findChild<QQuickItem*>("newFolderName");
     auto* filter = root->findChild<QQuickItem*>("filterNeedle");
     const auto scenario = qEnvironmentVariable("HICS_FM_TEST_RENAME_WORKFLOW_CASE");
-    const bool lateRetain = scenario == "focus-conflict-late-retain";
+    const bool clearRetained = scenario == "focus-conflict-late-retain-clear";
+    const bool lateRetain = scenario == "focus-conflict-late-retain" || clearRetained;
     const bool lateInput = scenario == "focus-conflict-late-type" || lateRetain;
     const auto lateText = lateRetain ? QStringLiteral("b") : QStringLiteral("q");
-    if (lateRetain && !p.filterPublicationObserved && p.filterPublicationConnected && sender() == owner
+    if (lateRetain && (!p.filterPublicationObserved || (p.filterClearInjected && p.clearPublication.isEmpty())) && p.filterPublicationConnected && sender() == owner
         && senderSignalIndex() == owner->metaObject()->indexOfSignal("filterStateChanged()")) {
         QString stateJson;
         if (!QMetaObject::invokeMethod(owner, "filterStateJson", Q_RETURN_ARG(QString, stateJson))) {
             fail("queued filter publication public getter unavailable"); return;
         }
         const auto state = QJsonDocument::fromJson(stateJson.toUtf8()).object();
-        if (state.value("text").toString() == lateText) {
+        if (p.filterClearInjected && state.value("text").toString().isEmpty()) {
+            p.clearPublication = QJsonObject{{"state", state}, {"frame", qint64(p.frame)},
+                {"senderIsOwner", sender() == owner}, {"signalIndex", senderSignalIndex()}};
+            p.barrierStage = -1;
+        } else if (!p.filterPublicationObserved && state.value("text").toString() == lateText) {
             p.filterPublicationObserved = true;
             p.filterPublicationFrame = p.frame;
             p.filterPublication = QJsonObject{{"state", state}, {"frame", qint64(p.frame)},
@@ -391,6 +398,29 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
             p.stage = nextStage;
         });
     };
+    if (p.stage == 24) {
+        if (p.clearPublication.isEmpty() || p.frame <= quint64(p.clearPublication.value("frame").toInteger())) {
+            window->update(); return;
+        }
+        if (!ready()) return;
+        const auto frozen = QJsonDocument::fromJson(view->property("entryEditSourceSnapshot").toString().toUtf8()).array();
+        auto* sourceRow = rowFor(source);
+        QQuickItem* indexedRow = nullptr;
+        QMetaObject::invokeMethod(viewport, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, indexedRow), Q_ARG(int, 1));
+        if ((mode != "icons" && mode != "details") || owner != p.owner || rows() != p.before || selection() != p.receipt
+            || frozen != p.receipt || currentUri() != source || view->property("currentIndex").toInt() != 1
+            || viewport->property("currentIndex").toInt() != 1 || !sourceRow || sourceRow != indexedRow
+            || !filter || !filter->hasActiveFocus() || !filter->property("text").toString().isEmpty()
+            || !field || field != p.field || field->hasActiveFocus() || field->property("text").toString() != typed
+            || !view->property("newFolderEditing").toBool() || view->property("renameTargetUri").toString() != source
+            || owner->property("creationError").toString() != p.lateTypeFirstError.value("error").toString()) {
+            fail("real filter Escape must restore exact full projection and source cursor without cancelling conflict draft"); return;
+        }
+        p.clearedVisibleRow = QJsonObject{{"index", 1}, {"uri", sourceRow->property("renameAnchorUri").toString()},
+            {"frame", rectJson(frameRect(sourceRow))}, {"visibleFrame", rectJson(visibleRect(sourceRow))},
+            {"sourceReceipt", selection()}, {"frameNumber", qint64(p.frame)}};
+        capture(".result.png", 8); return;
+    }
     auto galleryWheel = [&](int angle) {
         auto* scroll = view->findChild<QQuickItem*>("galleryScroll");
         const auto outer = visibleRect(scroll);
@@ -791,7 +821,14 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
                 }
                 p.retainedVisibleRow = QJsonObject{{"index", 0}, {"uri", rowZero->property("renameAnchorUri").toString()},
                     {"frame", rectJson(frameRect(rowZero))}, {"visibleFrame", rectJson(visibleRect(rowZero))},
-                    {"sourceReceipt", retainedRows}};
+                    {"sourceReceipt", retainedRows}, {"frameNumber", qint64(p.frame)}};
+                if (clearRetained) {
+                    p.filterClearInjected = true;
+                    p.stage = 24;
+                    std::fprintf(stderr, "CONTROLLED FILTER CLEAR: one real Escape on focused nonempty filter after exact retained-row fresh frame\n");
+                    key(Qt::Key_Escape);
+                    return;
+                }
             }
             capture(".result.png", 8); return;
         }
@@ -858,6 +895,9 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
             {"filterText", filter ? filter->property("text").toString() : QString()},
             {"filterPublication", p.filterPublication}, {"filterPublicationObserved", p.filterPublicationObserved},
             {"retainedVisibleRow", p.retainedVisibleRow},
+            {"clearPublication", p.clearPublication}, {"clearedVisibleRow", p.clearedVisibleRow},
+            {"rootCurrentIndex", view->property("currentIndex").toInt()},
+            {"viewportCurrentIndex", viewport->property("currentIndex").toInt()},
             {"resultFrame", qint64(p.frame)},
             {"galleryCurrentIndex", view->findChild<QQuickItem*>("galleryView")
                 ? view->findChild<QQuickItem*>("galleryView")->property("currentIndex").toInt() : -1},

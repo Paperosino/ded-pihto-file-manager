@@ -16,7 +16,7 @@ from fixture_inventory import inventory
 
 VIEWS = ('icons', 'details', 'columns', 'tree', 'gallery')
 CASES = ('next', 'next-chain', 'repeat-submit', 'repeat-submit-late', 'cancel-after-worker', 'rapid-input', 'previous', 'same-name', 'last-boundary', 'first-boundary',
-         'focus-valid', 'focus-conflict', 'focus-conflict-late-type', 'focus-conflict-late-retain', 'focus-invalid', 'focus-invalid-repeat', 'tab-invalid-repeat', 'focus-own-cancel', 'focus-inside', 'focus-context-menu', 'focus-menu-actions', 'focus-keyboard-select-all-after-undo', 'focus-drag', 'focus-support', 'cancel',
+         'focus-valid', 'focus-conflict', 'focus-conflict-late-type', 'focus-conflict-late-retain', 'focus-conflict-late-retain-clear', 'focus-invalid', 'focus-invalid-repeat', 'tab-invalid-repeat', 'focus-own-cancel', 'focus-inside', 'focus-context-menu', 'focus-menu-actions', 'focus-keyboard-select-all-after-undo', 'focus-drag', 'focus-support', 'cancel',
          'tab-conflict', 'tab-invalid', 'latest-pointer', 'programmatic-focus', 'tree-parent-next', 'gallery-scroll')
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--binary', type=Path, required=True)
@@ -35,6 +35,8 @@ if a.case == 'gallery-scroll' and (a.view != 'gallery' or not a.narrow):
     parser.error('gallery-scroll requires --view gallery --narrow')
 if a.case == 'tree-parent-next' and a.view and a.view != 'tree':
     parser.error('tree-parent-next requires --view tree')
+if a.case == 'focus-conflict-late-retain-clear' and a.view and a.view not in ('icons', 'details'):
+    parser.error('focus-conflict-late-retain-clear requires --view icons or details')
 
 
 def disk_path(path):
@@ -65,6 +67,8 @@ try:
     for view in (a.view,) if a.view else VIEWS:
         for scenario in (a.case,) if a.case else CASES:
             if scenario == 'gallery-scroll' and (view != 'gallery' or not a.narrow):
+                continue
+            if scenario == 'focus-conflict-late-retain-clear' and view not in ('icons', 'details'):
                 continue
             if scenario == 'tree-parent-next' and view != 'tree':
                 continue
@@ -99,7 +103,7 @@ try:
             if scenario == 'same-name':
                 # Valid UTF-8 is needed to type exactly the original bytes.
                 source, target, neighbor = names[2], names[2], names[3]
-            if scenario in ('focus-conflict', 'focus-conflict-late-type', 'focus-conflict-late-retain', 'tab-conflict'):
+            if scenario in ('focus-conflict', 'focus-conflict-late-type', 'focus-conflict-late-retain', 'focus-conflict-late-retain-clear', 'tab-conflict'):
                 target = names[2]
             if scenario == 'tree-parent-next':
                 source, target, neighbor = b'b-parent', b'z-parent', b'b-parent/a-child.txt'
@@ -327,14 +331,14 @@ try:
             if mutated:
                 expected = {(target + name[len(source):] if name == source or name.startswith(source + b'/') else name): value
                             for name, value in before.items()}
-            if scenario in ('focus-conflict-late-type', 'focus-conflict-late-retain'):
-                late_text = 'b' if scenario == 'focus-conflict-late-retain' else 'q'
+            if scenario in ('focus-conflict-late-type', 'focus-conflict-late-retain', 'focus-conflict-late-retain-clear'):
+                late_text = 'b' if scenario in ('focus-conflict-late-retain', 'focus-conflict-late-retain-clear') else 'q'
                 admission, first = evidence['lateTypeAdmission'], evidence['lateTypeFirstError']
                 assert admission['creatingDirectory'] and admission['filterFocus'] and admission['filterTextAfterKey'] == late_text, evidence
                 assert admission['sourceReceipt'] == evidence['sourceReceipt'], evidence
                 assert first['filterFocus'] and not first['fieldFocus'] and first['filterText'] == late_text and first['error'], evidence
                 assert first['fieldText'] == typed and first['sourceReceipt'] == evidence['sourceReceipt'], evidence
-                assert evidence['filterFocus'] and not evidence['fieldFocus'] and evidence['filterText'] == late_text, evidence
+                assert evidence['filterFocus'] and not evidence['fieldFocus'] and evidence['filterText'] == ('' if scenario == 'focus-conflict-late-retain-clear' else late_text), evidence
                 assert evidence['fieldText'] == typed and evidence['editorOpen'] and evidence['error'], evidence
                 assert evidence['editorTarget'] == uri(source) and evidence['editorSourceReceipt'] == evidence['sourceReceipt'], evidence
                 assert f'CONTROLLED ORDER: rename outside conflict admitted creating=true then real filter {late_text} in same dispatch' in log, log
@@ -353,6 +357,20 @@ try:
                     assert 'CONTROLLED FILTER: queued owner filterStateChanged text=b observed before fresh-frame retained-row assertion' in log, log
                     if view == 'gallery':
                         assert evidence['galleryCurrentIndex'] == 0, evidence
+                elif scenario == 'focus-conflict-late-retain-clear':
+                    assert 'CONTROLLED FILTER CLEAR: one real Escape on focused nonempty filter after exact retained-row fresh frame' in log, log
+                    publication, cleared = evidence['filterPublication'], evidence['clearPublication']
+                    retained, row = evidence['retainedVisibleRow'], evidence['clearedVisibleRow']
+                    assert evidence['filterPublicationObserved'] and publication['senderIsOwner'] and publication['state']['text'] == 'b', evidence
+                    assert retained['frameNumber'] > publication['frame'] and retained['index'] == 0, evidence
+                    assert retained['uri'] == uri(source) and retained['sourceReceipt'] == evidence['sourceReceipt'], evidence
+                    assert retained['visibleFrame'][2] > 0 and retained['visibleFrame'][3] > 0, evidence
+                    assert cleared['senderIsOwner'] and cleared['signalIndex'] >= 0 and cleared['state']['text'] == '', evidence
+                    assert cleared['frame'] >= retained['frameNumber'] and row['frameNumber'] > cleared['frame'], evidence
+                    assert evidence['rowsAfter'] == evidence['rowsBefore'] and evidence['selected'] == evidence['sourceReceipt'], evidence
+                    assert evidence['rootCurrentIndex'] == evidence['viewportCurrentIndex'] == row['index'] == 1, evidence
+                    assert evidence['currentUri'] == row['uri'] == uri(source) and row['sourceReceipt'] == evidence['sourceReceipt'], evidence
+                    assert row['visibleFrame'][2] > 0 and row['visibleFrame'][3] > 0, evidence
                 elif evidence['rowsAfter']:
                     assert evidence['rowsAfter'] == evidence['rowsBefore'], evidence
                     assert evidence['selected'] == evidence['sourceReceipt'] and evidence['currentUri'] == uri(source), evidence
@@ -387,7 +405,7 @@ try:
                     assert selected == [original], evidence
             journal = case / 'state/hics-fm/undo.jsonl'
             records = [json.loads(line) for line in journal.read_text().splitlines()] if journal.exists() else []
-            conflict = scenario in ('focus-conflict', 'focus-conflict-late-type', 'focus-conflict-late-retain', 'tab-conflict')
+            conflict = scenario in ('focus-conflict', 'focus-conflict-late-type', 'focus-conflict-late-retain', 'focus-conflict-late-retain-clear', 'tab-conflict')
             if scenario == 'next-chain':
                 assert [r['k'] for r in records] == ['op.begin', 'step.done', 'op.commit'] * 2, records
                 assert len({r['op'] for r in records}) == 2, records
