@@ -187,3 +187,38 @@ then compares policy Undo getters (including selectedText) directly against that
 native result, while still requiring exact restored text. A difference remains
 a failure with both snapshots, rather than being hidden by dropping selection
 checks. Root owns the SDK execution and diagnosis of any parity failure.
+
+## Actual application integration fixture
+
+Root integration must include `smoke_filename_paste.inc` beside the existing
+smoke includes inside SmokeCapture::check(), and add
+`HICS_FM_SMOKE_FILENAME_PASTE` to the existing smoke startup/allowance condition.
+The include owns its bounded deadline, frame barriers and QTimer wakeups. Build
+tracking for the new .inc must follow the existing automatic .inc tracking.
+No common application.cpp/build.rs edits are part of this slice.
+
+Run under the existing root-owned shared lease, with an actual rebuilt app:
+
+```sh
+flock -n /var/tmp/dpfm/qa.lock python3 scripts/filename-paste-smoke.py \
+  --binary /var/tmp/dpfm/ACTUAL-BUILD/hics-files \
+  --output /var/tmp/dpfm/FRESH-filename-paste-application
+```
+
+Three Details-view cases cover real F2, Ctrl+V, Shift+Insert, actual text-menu
+Paste, byte clipping with combining marks, retained extension, malformed raw
+escape inline error, explicit raw bytes/newline/backslash, real Undo/Redo and
+confirmation by Enter. Before Enter, Python independently checks the complete
+no-follow byte namespace and empty journal, then releases an external .confirm
+gate. Afterward it checks the exact rename, identity, unchanged unrelated/hidden/
+hardlink/dangling-symlink entries and one committed rename journal transaction.
+These are controlled app input tests, not physical compositor/PRIMARY coverage.
+Author has not built or run the app fixture; root owns compilation and runtime.
+
+Remaining limitation: QClipboard::text() is synchronous GUI-thread access to an
+external/lazy provider and Qt's original returned QString is not size-bounded.
+Bounding subsequent decoding does **not** make acquisition asynchronous, bounded
+or cancellable. REQ-SEL-943/944 must not be declared fully complete on the strength
+of this policy/fixture alone. A later slice can reuse existing ClipboardReader /
+ClipboardBarrier transport for size/time/cancel limits without a competing
+Wayland data device; that transport change is outside the current integration.
