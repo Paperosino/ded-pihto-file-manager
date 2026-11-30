@@ -16,7 +16,7 @@ from fixture_inventory import inventory
 
 VIEWS = ('icons', 'details', 'columns', 'tree', 'gallery')
 CASES = ('next', 'next-chain', 'repeat-submit', 'repeat-submit-late', 'cancel-after-worker', 'rapid-input', 'previous', 'same-name', 'last-boundary', 'first-boundary',
-         'focus-valid', 'focus-conflict', 'focus-conflict-late-type', 'focus-invalid', 'focus-own-cancel', 'focus-inside', 'focus-context-menu', 'focus-menu-actions', 'focus-drag', 'focus-support', 'cancel',
+         'focus-valid', 'focus-conflict', 'focus-conflict-late-type', 'focus-invalid', 'focus-invalid-repeat', 'tab-invalid-repeat', 'focus-own-cancel', 'focus-inside', 'focus-context-menu', 'focus-menu-actions', 'focus-drag', 'focus-support', 'cancel',
          'tab-conflict', 'tab-invalid', 'latest-pointer', 'programmatic-focus', 'tree-parent-next')
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--binary', type=Path, required=True)
@@ -95,7 +95,7 @@ try:
                 target = names[2]
             if scenario == 'tree-parent-next':
                 source, target, neighbor = b'b-parent', b'z-parent', b'b-parent/a-child.txt'
-            typed = 'bad/name' if scenario in ('focus-invalid', 'tab-invalid') else os.fsdecode(target)
+            typed = 'bad/name' if scenario in ('focus-invalid', 'tab-invalid', 'focus-invalid-repeat', 'tab-invalid-repeat') else os.fsdecode(target)
             before = inventory(home)
 
             def save_inventory(name, entries):
@@ -132,7 +132,7 @@ try:
             assert f'PASS: rename workflow view={view} case={scenario} ' in log, log
             assert not any(error in log for error in ('hics-fm-qml:', 'ReferenceError:', 'TypeError:')), log
             evidence = json.loads((case / 'frame.json').read_text())
-            for suffix in ('editor', 'result') + (('chain-editor', 'chain-result') if scenario == 'next-chain' else ()):
+            for suffix in ('editor', 'result') + (('chain-editor', 'chain-result') if scenario == 'next-chain' else ()) + (('repeat-first-error',) if scenario in ('focus-invalid-repeat', 'tab-invalid-repeat') else ()):
                 png = (case / f'frame.{suffix}.png').read_bytes()
                 assert png.startswith(b'\x89PNG\r\n\x1a\n') and len(png) > 8
             assert evidence['fieldWidth'] > 0 and evidence['fieldHeight'] > 0, evidence
@@ -183,7 +183,7 @@ try:
                     assert evidence['editorOpen'] and evidence['fieldFocus'] and evidence['error'] == '', evidence
                     assert evidence['editorTarget'] == uri(source) and evidence['currentUri'] == uri(source), evidence
                     assert evidence['selected'] == evidence['sourceReceipt'], evidence
-                if scenario in ('focus-conflict', 'focus-invalid'):
+                if scenario in ('focus-conflict', 'focus-invalid', 'focus-invalid-repeat'):
                     assert evidence['fieldText'] == typed and evidence['editorOpen'] and evidence['fieldFocus'] and evidence['error'], evidence
                     assert evidence['editorTarget'] == uri(source) and evidence['currentUri'] == uri(source), evidence
                     assert evidence['selected'] == evidence['sourceReceipt'], evidence
@@ -193,6 +193,19 @@ try:
                 elif scenario == 'focus-own-cancel':
                     assert not evidence['editorOpen'] and evidence['error'] == '' and evidence['currentUri'] == uri(source), evidence
                     assert evidence['selected'] == evidence['sourceReceipt'], evidence
+            if scenario in ('focus-invalid-repeat', 'tab-invalid-repeat'):
+                first = evidence['invalidRepeatFirst']
+                assert evidence['invalidRepeatInjected'] and evidence['editorOpen'] and evidence['fieldFocus'], evidence
+                assert not evidence['fieldReadOnly'] and not evidence['continuationPending'], evidence
+                assert evidence['error'] == first['error'] and first['error'], evidence
+                assert first['fieldFocus'] and not first['readOnly'], evidence
+                assert first['sourceReceipt'] == evidence['sourceReceipt'] == evidence['selected'], evidence
+                assert first['uri'] == evidence['editorTarget'] == evidence['currentUri'] == uri(source), evidence
+                for result_name, first_name, pre_name in (('fieldText', 'text', 'text'), ('fieldCursor', 'cursor', 'cursor'),
+                        ('fieldSelectionStart', 'selectionStart', 'selectionStart'), ('fieldSelectionEnd', 'selectionEnd', 'selectionEnd')):
+                    assert evidence[result_name] == first[first_name] == evidence['preArmSnapshot'][pre_name], evidence
+                marker = 'filter click' if scenario == 'focus-invalid-repeat' else 'Tab'
+                assert f'CONTROLLED REPEAT: second actual {marker} with unchanged invalid draft and identical prior validation error' in log, log
             continuation = scenario in ('next', 'next-chain', 'repeat-submit', 'repeat-submit-late', 'previous', 'same-name', 'tree-parent-next')
             mutated = scenario in ('next', 'next-chain', 'repeat-submit', 'repeat-submit-late', 'cancel-after-worker', 'rapid-input', 'previous', 'first-boundary', 'last-boundary',
                                    'focus-valid', 'latest-pointer', 'tree-parent-next')

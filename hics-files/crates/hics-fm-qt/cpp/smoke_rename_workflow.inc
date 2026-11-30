@@ -22,6 +22,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         bool contextMenuObserved = false;
         int menuStep = 0;
         QJsonArray menuActions;
+        QJsonObject invalidRepeatFirst;
+        bool invalidRepeatInjected = false;
         QString neighbor;
     };
     static RenameWorkflowProbe p;
@@ -111,7 +113,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
     const bool backward = scenario == "previous" || scenario == "first-boundary";
     const bool continuation = scenario == "next" || scenario == "next-chain" || scenario == "repeat-submit"
         || scenario == "repeat-submit-late" || scenario == "previous" || scenario == "same-name" || scenario == "tree-parent-next";
-    const bool invalid = scenario == "focus-conflict" || scenario == "focus-invalid"
+    const bool invalid = scenario == "focus-conflict" || scenario == "focus-invalid" || scenario == "focus-invalid-repeat" || scenario == "tab-invalid-repeat"
         || scenario == "tab-conflict" || scenario == "tab-invalid";
     auto ready = [&] {
         if (p.barrierStage != p.stage) { p.barrierStage = p.stage; p.barrier = p.frame; window->update(); return false; }
@@ -475,6 +477,12 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
     }
     if (p.stage == 7) {
         auto* editor = view->findChild<QQuickItem*>("newFolderEditor");
+        if (p.invalidRepeatInjected) {
+            if (!ready()) return;
+            if (!field || field->property("readOnly").toBool() || (editor && editor->property("continuationPending").toBool())) {
+                fail("second identical invalid submission left editor read-only or continuation pending at next fresh frame"); return;
+            }
+        }
         if (editor && editor->property("continuationPending").toBool()) { p.barrierStage = -1; return; }
         if (!ready() || owner->property("creatingDirectory").toBool()) return;
         if (owner != p.owner) { fail("operation changed pane owner"); return; }
@@ -500,6 +508,25 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
                 && (!field->hasActiveFocus() || !owner->property("creationError").toString().isEmpty())) { fail("editor interaction committed/refocused away from intact draft"); return; }
             if (invalid && (owner->property("creationError").toString().isEmpty() || !field->hasActiveFocus())) { fail("invalid outside click must retain inline error and refocus editor"); return; }
             if (scenario == "programmatic-focus" && (!filter->hasActiveFocus() || !owner->property("creationError").toString().isEmpty())) { fail("programmatic focus incorrectly committed/refocused"); return; }
+            if (scenario == "focus-invalid-repeat" || scenario == "tab-invalid-repeat") {
+                if (!field->hasActiveFocus() || field->property("readOnly").toBool()
+                    || field->property("cursorPosition").toInt() != p.preArmSnapshot.value("cursor").toInt()
+                    || field->property("selectionStart").toInt() != p.preArmSnapshot.value("selectionStart").toInt()
+                    || field->property("selectionEnd").toInt() != p.preArmSnapshot.value("selectionEnd").toInt()) {
+                    fail("identical invalid submission lost exact first-error draft selection or writable focus"); return;
+                }
+                if (!p.invalidRepeatInjected) {
+                    p.invalidRepeatFirst = QJsonObject{{"text", field->property("text").toString()},
+                        {"cursor", field->property("cursorPosition").toInt()}, {"selectionStart", field->property("selectionStart").toInt()},
+                        {"selectionEnd", field->property("selectionEnd").toInt()}, {"fieldFocus", field->hasActiveFocus()},
+                        {"readOnly", field->property("readOnly").toBool()}, {"sourceReceipt", selection()},
+                        {"uri", view->property("renameTargetUri").toString()}, {"error", owner->property("creationError").toString()}};
+                    capture(".repeat-first-error.png", 20); return;
+                }
+                if (owner->property("creationError").toString() != p.invalidRepeatFirst.value("error").toString()) {
+                    fail("second unchanged invalid draft changed exact validation error"); return;
+                }
+            }
             capture(".result.png", 8); return;
         }
         const auto expectedNeighbor = scenario == "tree-parent-next" ? target + p.neighbor.mid(source.size()) : p.neighbor;
@@ -533,6 +560,10 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
             {"pointerEvents", p.pointerEvents}, {"finalFocus", focusSnapshot()},
             {"contextMenuObserved", p.contextMenuObserved}, {"menuActions", p.menuActions},
             {"clipboardText", QGuiApplication::clipboard()->text()},
+            {"invalidRepeatFirst", p.invalidRepeatFirst}, {"invalidRepeatInjected", p.invalidRepeatInjected},
+            {"fieldReadOnly", field && field->property("readOnly").toBool()},
+            {"continuationPending", view->findChild<QObject*>("newFolderEditor")
+                && view->findChild<QObject*>("newFolderEditor")->property("continuationPending").toBool()},
             {"fieldText", field ? field->property("text").toString() : QString()},
             {"fieldCursor", field ? field->property("cursorPosition").toInt() : -1},
             {"fieldSelectionStart", field ? field->property("selectionStart").toInt() : -1},
@@ -624,6 +655,22 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         if (!ready()) return;
         if (p.contextMenu && p.contextMenu->property("visible").toBool()) { fail("Escape did not close field context menu"); return; }
         p.stage = 7; return;
+    }
+    if (p.stage == 20) {
+        if (!ready()) return;
+        if (!field || field != p.field || !field->hasActiveFocus() || field->property("text").toString() != typed
+            || selection() != p.receipt || currentUri() != source || owner != p.owner
+            || owner->property("creationError").toString() != p.invalidRepeatFirst.value("error").toString()) {
+            fail("first invalid error changed before second actual unchanged submission"); return;
+        }
+        p.invalidRepeatInjected = true;
+        p.stage = 7;
+        if (scenario == "focus-invalid-repeat") {
+            if (!click(filter)) { fail("second actual invalid outside filter click unavailable"); return; }
+        } else key(Qt::Key_Tab);
+        std::fprintf(stderr, "CONTROLLED REPEAT: second actual %s with unchanged invalid draft and identical prior validation error\n",
+            scenario == "focus-invalid-repeat" ? "filter click" : "Tab");
+        return;
     }
     if (p.stage == 17) {
         if (!ready()) return;
