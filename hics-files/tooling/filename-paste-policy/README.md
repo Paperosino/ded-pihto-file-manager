@@ -335,7 +335,7 @@ retain literal text/cursor/selection/Undo; distinct local and renewed foreign
 publications recover with exact text and Undo. Cleanup resumes owned stopped
 children before termination. No sleep or RAM fixture is used.
 
-`/var/tmp/dpfm/native-delayed-first/result.json`: 12 cases pass (four existing
+`/var/tmp/dpfm/evidence-native-anchor-20261130/native-delayed-first/result.json`: 12 cases pass (four existing
 positive cases plus eight pending-read cases across Clipboard/PRIMARY). This
 proves pending foreign acquisition and consumer command responsiveness. Admission
 and observe do not establish that the stream had already reached receiveOffer.
