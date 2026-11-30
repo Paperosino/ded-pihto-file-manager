@@ -317,10 +317,11 @@ try:
                 assert first['inputRevision'] == admission['inputRevision'], evidence
                 assert not evidence['editorOpen'], evidence
                 assert evidence['selected'][0]['identity'] == evidence['sourceReceipt'][0]['identity'], evidence
-                destination = 'filter mode menu' if scenario == 'enter-latest-menu' else 'filter'
+                destination = 'filter mode menu with real Down' if scenario == 'enter-latest-menu' else 'filter'
                 assert f'CONTROLLED ORDER: real Enter admitted creating=true then actual {destination} click in same dispatch' in log, log
                 if scenario == 'enter-latest-menu':
-                    assert first['menuVisible'] and first['menuFocus'], evidence
+                    assert admission['comboFocus'] and admission['menuHighlightAfter'] == admission['menuHighlightBefore'] + 1, evidence
+                    assert first['menuVisible'] and first['comboFocus'], evidence
                     closed = json.loads((case / 'frame.menu-closed.json').read_text())
                     assert not closed['menuVisible'] and closed['comboFocus'], closed
                     assert closed['currentUri'] == uri(target) and closed['selected'] == evidence['selected'], closed

@@ -236,7 +236,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
     auto* completionMenu = completionCombo ? object(completionCombo->property("popup")) : nullptr;
     auto completionOwnsFocus = [&] {
         return enterLatestMenu ? completionMenu && completionMenu->property("visible").toBool()
-            && completionMenu->property("activeFocus").toBool() : filter && filter->hasActiveFocus();
+            && completionCombo && completionCombo->hasActiveFocus() : filter && filter->hasActiveFocus();
     };
     const bool backward = scenario == "previous" || scenario == "first-boundary";
     const bool continuation = scenario == "next" || scenario == "next-chain" || scenario == "repeat-submit"
@@ -796,11 +796,24 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
             if (!owner->property("creatingDirectory").toBool()) { fail("Enter must admit worker before newer pointer intent"); return; }
             auto* targetControl = enterLatestMenu ? completionCombo : filter;
             if (!click(targetControl)) { fail("Enter newer actual pointer target unavailable"); return; }
-            if (!enterLatestMenu && !completionOwnsFocus()) { fail("Enter newer filter focus unavailable"); return; }
+            if (!completionOwnsFocus()) { fail("Enter newer filter control focus/open popup unavailable"); return; }
+            const int menuHighlightBefore = completionCombo ? completionCombo->property("highlightedIndex").toInt() : -1;
+            if (enterLatestMenu) {
+                // Basic ComboBox intentionally keeps keyboard focus on the
+                // control while its non-focusing popup displays choices.
+                key(Qt::Key_Down);
+                if (!completionOwnsFocus() || completionCombo->property("highlightedIndex").toInt() != menuHighlightBefore + 1
+                    || !owner->property("creatingDirectory").toBool()) {
+                    fail("real Down did not route through focused ComboBox to its open pending-operation choices"); return;
+                }
+            }
             p.completionAdmission = QJsonObject{{"creatingDirectory", true}, {"filterFocus", filter->hasActiveFocus()}, {"menuVisible", completionMenu && completionMenu->property("visible").toBool()},
+                {"comboFocus", completionCombo && completionCombo->hasActiveFocus()},
+                {"menuHighlightBefore", menuHighlightBefore},
+                {"menuHighlightAfter", completionCombo ? completionCombo->property("highlightedIndex").toInt() : -1},
                 {"sourceReceipt", p.receipt}, {"editorSourceReceipt", QJsonDocument::fromJson(view->property("entryEditSourceSnapshot").toString().toUtf8()).array()},
                 {"uri", view->property("renameTargetUri").toString()}, {"inputRevision", view->property("externalInputRevision").toDouble()}};
-            std::fprintf(stderr, "CONTROLLED ORDER: real Enter admitted creating=true then actual %s click in same dispatch\n", enterLatestMenu ? "filter mode menu" : "filter");
+            std::fprintf(stderr, "CONTROLLED ORDER: real Enter admitted creating=true then actual %s click in same dispatch\n", enterLatestMenu ? "filter mode menu with real Down" : "filter");
         }
         else if (scenario == "rapid-input") key(Qt::Key_Return);
         else if (scenario.startsWith("focus-")) {
@@ -865,6 +878,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
                 {"menuOpened", completionMenu && completionMenu->property("opened").toBool()},
                 {"menuVisible", completionMenu && completionMenu->property("visible").toBool()},
                 {"menuFocus", completionMenu && completionMenu->property("activeFocus").toBool()},
+                {"comboFocus", completionCombo && completionCombo->hasActiveFocus()},
                 {"editorOpen", view->property("newFolderEditing").toBool()}, {"ownerUnchanged", owner == p.owner},
                 {"inputRevision", view->property("externalInputRevision").toDouble()}};
             if (!completionOwnsFocus()) { fail("Enter completion first fresh frame stole newer input focus"); return; }
