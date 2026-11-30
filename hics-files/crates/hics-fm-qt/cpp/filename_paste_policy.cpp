@@ -127,6 +127,30 @@ void FilenamePastePolicy::paste(bool primary) {
     const QString current = field->text();
     const int start = !primary && field->selectionStart() < field->selectionEnd() ? field->selectionStart() : field->cursorPosition();
     const int end = !primary && field->selectionStart() < field->selectionEnd() ? field->selectionEnd() : start;
+    auto apply = [&](const QString& value, bool truncated, bool normalized) {
+        // Qt's own paste undo transaction; no post-edit setText normalization.
+        if (primary) field->deselect();
+        if (!self || !field) return;
+        auto* control = QQuickTextInputPrivate::get(field);
+        control->separate();
+        control->insert(value);
+        if (!self || !field) return;
+        QQuickTextInputPrivate::get(field)->separate();
+        if (truncated) field->select(start, start + value.size());
+        if (self && (truncated || normalized)) emit adjusted(truncated);
+    };
+    // Editing a hex nibble inside an existing escape is valid when the complete
+    // proposed spelling decodes and fits. The fragments need not decode alone.
+    // Bound this fast path by the maximum possible 255-byte escaped spelling.
+    constexpr int sourceProbeLimit = (nameByteLimit + 8) * 10 + 2;
+    if (original.size() <= sourceProbeLimit) {
+        const QString normalized = oneLine(original);
+        const auto proposal = decode(current.left(start) + normalized + current.mid(end), m_escaped);
+        if (proposal && proposal->bytes.size() <= nameByteLimit) {
+            apply(normalized, false, normalized != original);
+            return;
+        }
+    }
     const auto whole = decode(current, m_escaped);
     if (!whole || !whole->sourceAtByte.contains(start) || !whole->sourceAtByte.contains(end)) { emit rejected(); return; }
     const auto before = decode(current.left(start), m_escaped);
@@ -159,16 +183,7 @@ void FilenamePastePolicy::paste(bool primary) {
         if (U_FAILURE(error)) { emit rejected(); return; }
     }
     if (sourceEnd == 0) { emit adjusted(truncated); return; }
-    // Exactly Qt 6.12 TextInputPrivate::paste's transaction, using matching SDK
-    // methods, never setText, a second undo stack or a global clipboard rewrite.
-    if (primary) field->deselect();
-    if (!self || !field) return;
-    auto* control = QQuickTextInputPrivate::get(field);
-    control->separate();
-    control->insert(inserted.left(sourceEnd));
-    if (!self || !field) return;
-    QQuickTextInputPrivate::get(field)->separate();
-    if (truncated) field->select(start, start + sourceEnd);
-    if (self && (truncated || original != inserted)) emit adjusted(truncated);
+    // Oversize insertion can only be clipped at complete original tokens.
+    apply(inserted.left(sourceEnd), truncated, original != inserted);
 }
 }

@@ -43,12 +43,14 @@ int main(int argc, char** argv) {
     paste("a.txt", 0, 1, QString(260, u'я'), QString(125, u'я') + ".txt");
     paste("\\xFF.txt", 0, 4, QString(252, u'a') + "\\xFE", QString(251, u'a') + ".txt", true);
     paste("\\xFF.txt", 0, 4, "\\n\\\\\\xFE", "\\n\\\\\\xFE.txt", true);
+    paste("\\xFF.txt", 2, 4, "01", "\\x01.txt", true);
+    paste("\\xFF.txt", 2, 3, "0", "\\x0F.txt", true);
     paste("\\xFF.txt", 1, 4, "a", "\\xFF.txt", true);
-    paste("\\xFF.txt", 0, 1, "a", "\\xFF.txt", true);
+    paste("\\xFF.txt", 0, 1, "a", "axFF.txt", true);
     paste("\\xFF.txt", 0, 4, "\\xF", "\\xFF.txt", true);
     paste(".txt", 0, 0, QString(250, u'a') + "\\u{301}", QString(249, u'a') + ".txt", true);
-    field.setText("\\xFF.txt"); field.select(0, 1); clip->setText("a"); policy.paste();
-    check(field.text() == "\\xFF.txt" && field.selectionStart() == 0 && field.selectionEnd() == 1,
+    field.setText("\\xFF.txt"); field.select(1, 2); clip->setText("a"); policy.paste();
+    check(field.text() == "\\xFF.txt" && field.selectionStart() == 1 && field.selectionEnd() == 2,
         "invalid partial escape selection remains intact");
     policy.setProperty("escaped", false);
     field.setText("old"); field.selectAll(); clip->setText("new\nname");

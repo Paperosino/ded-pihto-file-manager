@@ -55,9 +55,14 @@ line break; CR, LF, NEL and Unicode line/paragraph separators become spaces.
 Printable escapes remain explicit: `\n` in the labelled byte editor still means
 one newline byte. The ordinary editor treats backslashes literally.
 
-Raw-mode paste requires a valid current draft, complete escape boundaries at
-both selection edges, and a valid inserted spelling. Invalid escapes are refused
-with an inline error; they are never repaired or half-inserted. The parser matches
+Raw-mode paste first validates the complete proposed spelling. Valid byte edits
+inside existing escapes work (`\xFF` with `FF` selected and `01` pasted becomes
+`\x01`; a single hex nibble can also be edited). This can repair an invalid draft.
+Only oversize pastes require a valid current draft, complete escape boundaries at
+both selection edges, and a valid inserted prefix: safely clipping across a token
+that straddles the selection is ambiguous and is explicitly refused. Invalid
+proposals are refused with an inline error; they are never silently repaired or
+half-inserted. The parser matches
 EntryName::from_escaped_text's escape grammar. It deliberately leaves slash/NUL
 and other name validity to existing backend validation. ICU UText segments the
 decoded UTF-8 bytes; this reuses mature segmentation and directly yields byte
