@@ -318,7 +318,7 @@ FocusScope {
     // before those controls accept the press. Popup overlays remain above it.
     Item {
         objectName: "renameOutsideInputLayer"
-        parent: root.Window.window ? root.Window.window.contentItem : null
+        parent: root.Window.contentItem
         anchors.fill: parent
         z: root.Overlay.overlay ? root.Overlay.overlay.z - 1 : 1
         visible: root.newFolderEditing && root.renamingEntry && root.visible && root.enabled
