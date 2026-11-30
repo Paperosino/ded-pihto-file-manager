@@ -1,5 +1,6 @@
 //! Rust/Qt projection bridge. Filesystem work stays on the Rust runtime and blocking pool.
 mod activation;
+mod batch_rename;
 mod bookmarks;
 #[cfg(test)]
 mod catalog;

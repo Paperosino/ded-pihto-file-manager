@@ -134,10 +134,20 @@ impl MutationKind {
 pub enum EventKind {
     /// Bounded group header. Individual plan records follow before Ready.
     #[serde(rename = "batch.begin")]
-    BatchBegin { count: u64, undo_of: Option<OpId> },
+    BatchBegin {
+        /// Exact number of ordered plan records required before Ready.
+        count: u64,
+        /// Original committed group for an inverse operation.
+        undo_of: Option<OpId>,
+    },
     /// One ordered pair, preserving raw URI bytes without oversized records.
     #[serde(rename = "batch.plan")]
-    BatchPlan { index: u64, entry: crate::engine::batch::PersistedEntry },
+    BatchPlan {
+        /// Contiguous zero-based plan position.
+        index: u64,
+        /// Frozen pair and its namespace/identity preconditions.
+        entry: crate::engine::batch::PersistedEntry,
+    },
     /// All plan records are durable; mutations may start.
     #[serde(rename = "batch.ready")]
     BatchReady,

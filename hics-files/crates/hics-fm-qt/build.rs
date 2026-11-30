@@ -205,6 +205,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             rust_files: &[
                 "src/model.rs",
                 "src/preferences.rs",
+                "src/batch_rename.rs",
                 "src/places.rs",
                 "src/properties.rs",
                 "src/preview.rs",
