@@ -20,7 +20,8 @@ add_executable(filename-paste-stream stream_probe.cpp ${adapter}/filename_clipbo
 target_include_directories(filename-paste-stream PRIVATE ${adapter})
 target_link_libraries(filename-paste-stream PRIVATE Threads::Threads)
 add_executable(filename-paste-native native_probe.cpp)
-foreach(probe filename-paste-probe filename-paste-lazy-red filename-paste-native)
+add_executable(filename-paste-native-peer native_peer_probe.cpp ${policy_sources})
+foreach(probe filename-paste-probe filename-paste-lazy-red filename-paste-native filename-paste-native-peer)
     target_include_directories(${probe} PRIVATE ${adapter})
     # Reuse qt-passive-tap's validated matching-header setup: this SDK need not
     # export a Qt6::QuickPrivate CMake target.

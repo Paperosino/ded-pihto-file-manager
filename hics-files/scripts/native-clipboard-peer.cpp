@@ -63,23 +63,43 @@ int main(int argc, char** argv) {
             const auto command = document.object();
             const auto op = command.value("op").toString();
             reply({{"command", op}});
+            const auto modeName = command.value("mode").toString("clipboard");
+            const auto mode = modeName == "primary" ? QClipboard::Selection : QClipboard::Clipboard;
+            if (modeName != "clipboard" && modeName != "primary") {
+                reply({{"error", "invalid mode"}}); continue;
+            }
+            if (mode == QClipboard::Selection && !app.clipboard()->supportsSelection()) {
+                reply({{"error", "primary unavailable"}}); continue;
+            }
             if (op == "show") { window.show(); window.requestUpdate(); window.requestActivate(); reply({{"shown", true}}); }
             else if (op == "hide") { window.hide(); reply({{"hidden", true}}); }
+            else if (op == "publishText") {
+                const auto text = command.value("text");
+                if (!text.isString() || text.toString().toUtf8().size() > 256 * 1024) {
+                    reply({{"error", "text must be a string of at most 256 KiB UTF-8"}}); continue;
+                }
+                auto* mime = new QMimeData;
+                mime->setData("text/plain;charset=utf-8", text.toString().toUtf8());
+                mime->setData("text/plain", text.toString().toUtf8());
+                app.clipboard()->setMimeData(mime, mode);
+                reply({{"published", true}, {"mode", modeName}, {"utf8Bytes", text.toString().toUtf8().size()},
+                    {"owns", mode == QClipboard::Selection ? app.clipboard()->ownsSelection() : app.clipboard()->ownsClipboard()}});
+            }
             else if (op == "publish") {
                 auto* mime = new QMimeData;
                 const auto formats = command.value("formats").toObject();
                 for (auto it = formats.begin(); it != formats.end(); ++it)
                     mime->setData(it.key(), QByteArray::fromBase64(it.value().toString().toLatin1()));
-                app.clipboard()->setMimeData(mime);
-                reply({{"published", true}, {"owns", app.clipboard()->ownsClipboard()}});
+                app.clipboard()->setMimeData(mime, mode);
+                reply({{"published", true}, {"mode", modeName}, {"owns", mode == QClipboard::Selection ? app.clipboard()->ownsSelection() : app.clipboard()->ownsClipboard()}});
             } else if (op == "read") {
                 QJsonObject formats;
-                const auto* mime = app.clipboard()->mimeData();
+                const auto* mime = app.clipboard()->mimeData(mode);
                 for (const auto& format : {"text/uri-list", "x-special/gnome-copied-files", "application/x-kde-cutselection", "text/plain"})
                     if (mime && mime->hasFormat(QString::fromLatin1(format)))
                         formats.insert(QString::fromLatin1(format), QString::fromLatin1(mime->data(QString::fromLatin1(format)).toBase64()));
                 reply({{"formats", formats}});
-            } else if (op == "clear") { app.clipboard()->clear(); reply({{"cleared", true}}); }
+            } else if (op == "clear") { app.clipboard()->clear(mode); reply({{"cleared", true}}); }
             else if (op == "quit") { reply({{"quitting", true}}); app.quit(); }
             else reply({{"error", "unknown command"}});
         }
@@ -87,9 +107,12 @@ int main(int argc, char** argv) {
     QObject::connect(app.clipboard(), &QClipboard::dataChanged, &app, [&] {
         reply({{"changed", true}, {"owns", app.clipboard()->ownsClipboard()}});
     });
+    QObject::connect(app.clipboard(), &QClipboard::selectionChanged, &app, [&] {
+        reply({{"selectionChanged", true}, {"owns", app.clipboard()->ownsSelection()}});
+    });
     QObject::connect(&window, &QWindow::activeChanged, &app, [&] { reply({{"active", window.isActive()}}); });
     reply({{"ready", true}, {"pid", static_cast<qint64>(::getpid())}, {"platform", app.platformName()},
-        {"nativePointerEnterEvents", true},
+        {"nativePointerEnterEvents", true}, {"supportsSelection", app.clipboard()->supportsSelection()},
         {"hicsClipboardExtension", QGuiApplication::platformFunction("hics_wayland_clipboard_receive_v1") != nullptr}});
     return app.exec();
 }

@@ -1,0 +1,105 @@
+// Component acceptance endpoint: real foreign offer -> actual async policy.
+// The driver supplies native pointer focus; commands are not GUI reachability proof.
+#include "filename_paste_policy.h"
+#include <QGuiApplication>
+#include <QClipboard>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QQuickWindow>
+#include <QSocketNotifier>
+#include <QTimer>
+#include <cstdio>
+#include <unistd.h>
+
+static void reply(QJsonObject object) {
+    const auto bytes = QJsonDocument(object).toJson(QJsonDocument::Compact);
+    std::fwrite(bytes.constData(), 1, bytes.size(), stdout);
+    std::fputc('\n', stdout); std::fflush(stdout);
+}
+class Window : public QQuickWindow {
+    bool event(QEvent* e) override {
+        if (e->type() == QEvent::Enter) reply({{"pointerEntered", true}});
+        return QQuickWindow::event(e);
+    }
+};
+int main(int argc, char** argv) {
+    QGuiApplication app(argc, argv);
+    if (app.platformName() != "wayland") return 2;
+    app.setQuitOnLastWindowClosed(false);
+    Window window;
+    window.setTitle("hics filename policy native probe");
+    window.resize(480, 200); window.setColor(QColor(36,42,54));
+    QQuickTextInput field(window.contentItem());
+    field.setWidth(450); field.setHeight(100); field.setColor(Qt::white);
+    hics::FilenamePastePolicy policy;
+    policy.setTarget(&field);
+    QString before, expected, error;
+    bool awaiting = false, adjusted = false, rejected = false;
+    auto snapshot = [&] {
+        return QJsonObject{{"text", field.text()}, {"cursor", field.cursorPosition()},
+            {"start", field.selectionStart()}, {"end", field.selectionEnd()},
+            {"undo", field.canUndo()}, {"busy", policy.busy()}, {"error", error},
+            {"adjusted", adjusted}, {"rejected", rejected}, {"active", window.isActive()}};
+    };
+    QTimer settle, deadline;
+    settle.setSingleShot(true); deadline.setSingleShot(true); deadline.setInterval(7000);
+    QObject::connect(&policy, &hics::FilenamePastePolicy::readFailed, &app, [&](const QString& value) { error=value; });
+    QObject::connect(&policy, &hics::FilenamePastePolicy::adjusted, &app, [&](bool) { adjusted=true; });
+    QObject::connect(&policy, &hics::FilenamePastePolicy::rejected, &app, [&] { rejected=true; });
+    QObject::connect(&policy, &hics::FilenamePastePolicy::busyChanged, &app, [&] {
+        if (awaiting && !policy.busy()) settle.start(0); // callback applies after busyChanged
+    });
+    QObject::connect(&settle, &QTimer::timeout, &app, [&] {
+        if (!awaiting || policy.busy()) return;
+        awaiting=false; deadline.stop();
+        auto result=snapshot(); result.insert("completed", true);
+        result.insert("exact", field.text()==expected); reply(result);
+    });
+    QObject::connect(&deadline, &QTimer::timeout, &app, [&] {
+        reply({{"fatal", "policy did not settle within fixture deadline"}}); app.exit(5);
+    });
+    QObject::connect(&window, &QQuickWindow::frameSwapped, &app, [] { reply({{"painted", true}}); });
+    QObject::connect(&window, &QWindow::activeChanged, &app, [&] { reply({{"active", window.isActive()}}); });
+    QByteArray pending;
+    QSocketNotifier input(STDIN_FILENO, QSocketNotifier::Read);
+    QObject::connect(&input, &QSocketNotifier::activated, &app, [&] {
+        char bytes[4096]; const auto n=::read(STDIN_FILENO, bytes, sizeof(bytes));
+        if (n<=0) { app.quit(); return; }
+        pending.append(bytes,n);
+        if (pending.size()>1024*1024) { app.exit(4); return; }
+        while (pending.contains('\n')) {
+            const auto end=pending.indexOf('\n'); QJsonParseError parse;
+            const auto doc=QJsonDocument::fromJson(pending.left(end), &parse); pending.remove(0,end+1);
+            if (parse.error!=QJsonParseError::NoError || !doc.isObject()) { reply({{"error","invalid command"}}); continue; }
+            const auto c=doc.object(); const auto op=c.value("op").toString();
+            if (op=="show") { window.show(); window.requestActivate(); window.update(); }
+            else if (op=="prepare") {
+                if (awaiting) { reply({{"error","request pending"}}); continue; }
+                policy.invalidateScope(); before=c.value("text").toString(); field.setText(before);
+                policy.setEscaped(c.value("escaped").toBool());
+                field.setCursorPosition(c.value("cursor").toInt(before.size()));
+                if(c.contains("start")) field.select(c.value("start").toInt(), c.value("end").toInt());
+                field.forceActiveFocus(); error.clear(); adjusted=false; rejected=false;
+                auto state=snapshot(); state.insert("prepared",true); reply(state);
+            } else if(op=="paste") {
+                if(awaiting || !c.value("expected").isString()) { reply({{"error","pending or missing expected text"}}); continue; }
+                const auto mode=c.value("mode").toString("clipboard");
+                if(mode!="clipboard" && mode!="primary") { reply({{"error","invalid mode"}}); continue; }
+                expected=c.value("expected").toString(); awaiting=true; error.clear(); deadline.start();
+                policy.paste(mode=="primary");
+                reply({{"admitted",true},{"busy",policy.busy()}});
+                if(!policy.busy()) settle.start(0);
+            } else if(op=="undo") {
+                field.undo(); auto state=snapshot(); state.insert("undone",true);
+                state.insert("exact",field.text()==before); reply(state);
+            } else if(op=="observe") { auto state=snapshot(); state.insert("observed",true); reply(state); }
+            else if(op=="invalidate") { policy.invalidateScope(); reply({{"invalidated",true}}); }
+            else if(op=="quit") { reply({{"quitting",true}}); app.quit(); }
+            else reply({{"error","unknown command"}});
+        }
+    });
+    reply({{"ready",true},{"pid",qint64(::getpid())},{"sdk",QT_VERSION_STR},{"runtime",qVersion()},
+        {"supportsSelection",app.clipboard()->supportsSelection()},
+        {"nativeV2",QGuiApplication::platformFunction("hics_wayland_clipboard_receive_v2")!=nullptr}});
+    return app.exec();
+}

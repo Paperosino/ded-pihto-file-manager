@@ -254,3 +254,43 @@ before and after setReadOnly. It then establishes the actual selected range
 policy clipboard payloads, and pastes the trusted publication through the real
 async policy. It does not assume that Qt retains a prior selection across a
 read-only transition or remove the native parity requirement.
+
+## Private compositor foreign-text component fixture
+
+`filename-paste-native-peer` links the actual reader/policy and a real mapped
+QQuickTextInput. The independent `scripts/native-clipboard-peer.cpp` remains a
+stock Qt producer: `publishText` accepts at most 256 KiB UTF-8, with explicit
+`mode: "clipboard" | "primary"`; existing MIME commands default to Clipboard.
+It never calls the hics publication helper. `published/owns` is only local Qt
+ownership, so the gate also requires successful exact text in the other process.
+
+The root-owned QA lease must cover compilation and execution. No compilation or
+native run was performed by the author. Example driver (paths supplied by root):
+
+```sh
+TMPDIR=/var/tmp/dpfm/tmp python3 scripts/native-filename-clipboard-smoke.py \
+  --probe /var/tmp/dpfm/BUILD/filename-paste-native-peer \
+  --peer /var/tmp/dpfm/BUILD/native-clipboard-peer \
+  --module /var/tmp/dpfm/BUILD/native-input-weston-module.so \
+  --weston-prefix /var/tmp/dpfm/native-clipboard-v2-deps/weston/usr \
+  --qt-wayland-runtime /var/tmp/dpfm/VERIFIED-V2-RUNTIME \
+  --stock-platform-plugins /usr/lib/qt6/plugins/platforms \
+  --output /var/tmp/dpfm/FRESH-short-native-filename
+```
+
+The driver reuses the existing Weston15 input module's `move PID x y` and
+`button 1/0` API. It waits for actual mapped frames, pointer enter and activation;
+no client serial is invented. The probe pointer click lands below its editor,
+so it cannot change the prepared insertion range or publish a replacement
+PRIMARY selection. Processes use private HOME/XDG/socket paths and absent D-Bus
+addresses. Stock peer readiness must report no v1 hics extension; receiver must
+report v2. Exact Unicode line normalization, retained extension, 20,000-byte
+foreign offer clipping, and single Undo are asserted for Clipboard and PRIMARY.
+Per-process hashes, JSON events and terminal statuses go to result.json.
+
+This is public `policy.paste(mode)` component transport acceptance, not real
+Ctrl+V/menu/middle-button GUI reachability. It does not prove XWayland peers,
+owner replacement, a stalled foreign provider, timeout or editor destruction.
+Those remain separate required native acceptance cases; stock QMimeData does not
+provide a safe asynchronous delayed writer and this fixture does not fake one.
+The command endpoint exposes `invalidate` for future controlled cancellation.
