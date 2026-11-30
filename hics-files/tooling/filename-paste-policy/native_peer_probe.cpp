@@ -73,6 +73,7 @@ int main(int argc, char** argv) {
             if (parse.error!=QJsonParseError::NoError || !doc.isObject()) { reply({{"error","invalid command"}}); continue; }
             const auto c=doc.object(); const auto op=c.value("op").toString();
             if (op=="show") { window.show(); window.requestActivate(); window.update(); }
+            else if (op=="hide") { window.hide(); reply({{"hidden",true}}); }
             else if (op=="prepare") {
                 if (awaiting) { reply({{"error","request pending"}}); continue; }
                 policy.invalidateScope(); before=c.value("text").toString(); field.setText(before);

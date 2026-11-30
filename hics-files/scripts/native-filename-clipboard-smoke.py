@@ -86,6 +86,9 @@ def input_command(text):
 def focus(name,pid):
     # Existing module resolves exactly one genuinely mapped surface by client PID.
     endpoints[name]['queued'] = [e for e in endpoints[name]['queued'] if 'active' not in e and 'pointerEntered' not in e]
+    other = 'peer' if name == 'probe' else 'probe'
+    send(other,op='hide'); wait(other,lambda e:e.get('hidden'))
+    send(name,op='show'); wait(name,lambda e:e.get('painted'))
     input_command(f'move {pid} 20 {150 if name == "probe" else 20}')
     wait(name,lambda e:e.get('pointerEntered'))
     input_command('button 1'); input_command('button 0')
