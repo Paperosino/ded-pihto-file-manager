@@ -145,7 +145,6 @@ FocusScope {
         ++entryEditGeneration
         outsideRenamePress = null
         outsideRenameAttempt = null
-        outsideRenameSubmitted = false
     }
     // The editor belongs to the pane, never to a recycled delegate. Only placement
     // follows the live name slot; losing that slot preserves the field and IME draft.
@@ -323,6 +322,9 @@ FocusScope {
         next.phase = "awaitingProjection"
         renameContinuation.restart()
     }
+    // Completion may return focus only while the admitted input still owns it.
+    // Capture mkdir here too: it shares the model busy/completion signal below.
+    property real entryCompletionInputRevision: -1
     property real externalInputRevision: 0
     onExternalInputRevisionChanged: {
         outsideRenamePress = null
@@ -332,7 +334,6 @@ FocusScope {
     onPaneActiveChanged: if (!paneActive) outsideRenameAttempt = null
     onExternalModalOpenChanged: if (externalModalOpen) outsideRenameAttempt = null
     onContextMenuShowingChanged: if (contextMenuShowing) outsideRenameAttempt = null
-    property bool outsideRenameSubmitted: false
     property var outsideRenamePress: null
     property var outsideRenameAttempt: null
     function outsideRenameCurrent(intent) {
@@ -415,14 +416,17 @@ FocusScope {
     function finishEntryEdit(noop = false) {
         const next = renameAdvance
         if (!next) {
-            const outside = outsideRenameSubmitted
             let focusOwner = root.Window.window ? root.Window.window.activeFocusItem : null
             while (focusOwner && focusOwner !== creationEditor) focusOwner = focusOwner.parent
             const editorOwnsFocus = focusOwner === creationEditor
+            const mayFocusContent = editorOwnsFocus && paneActive && visible && enabled
+                && !externalModalOpen && !contextMenuShowing && !creationEditor.nativeMenuVisible
+                && root.Window.window && root.Window.window.active
+                && entryCompletionInputRevision === externalInputRevision
             outsideRenameAttempt = null
             newFolderEditing = false
             renamingEntry = false
-            if (!outside || (editorOwnsFocus && paneActive && !externalModalOpen && !contextMenuShowing)) focusContent()
+            if (mayFocusContent) focusContent()
             return
         }
         next.finished = true
@@ -618,7 +622,7 @@ FocusScope {
         outsideFocusAdmission: () => root.outsideRenameMayRestore()
         renameSubmissionAdmission: (direction, outside) => {
             if (!root.armRenameAdvance(direction)) return false
-            root.outsideRenameSubmitted = outside
+            root.entryCompletionInputRevision = root.externalInputRevision
             return true
         }
     }
@@ -1272,6 +1276,7 @@ FocusScope {
         function onCreatingDirectoryChanged() {
             const owner = root.entryEditOwner
             if (!owner) return
+            if (owner.creatingDirectory) root.entryCompletionInputRevision = root.externalInputRevision
             if (!owner.creatingDirectory) Qt.callLater(() => { if (owner) owner.flushRefresh() })
             if (!root.entryEditOwner.creatingDirectory && !root.entryEditOwner.creationError.length) {
                 root.finishEntryEdit()
