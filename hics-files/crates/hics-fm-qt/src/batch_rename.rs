@@ -113,7 +113,7 @@ impl qobject::BatchRenameModel {
         rust.error = QString::default();
     }
     fn reset(mut self: Pin<&mut Self>) {
-        if self.applying {
+        if self.rust().applying {
             return;
         }
         self.as_mut().invalidate();
@@ -128,13 +128,13 @@ impl qobject::BatchRenameModel {
         self.publish();
     }
     fn cancel(mut self: Pin<&mut Self>) {
-        self.cancellation.cancel();
-        if !self.applying {
+        self.rust().cancellation.cancel();
+        if !self.rust().applying {
             self.as_mut().reset();
         }
     }
     fn begin(mut self: Pin<&mut Self>, sources: QString) {
-        if self.applying {
+        if self.rust().applying {
             return;
         }
         self.as_mut().reset();
@@ -149,8 +149,8 @@ impl qobject::BatchRenameModel {
         let Some(runtime) = crate::RUNTIME.get() else {
             return;
         };
-        let revision = self.revision;
-        let cancellation = self.cancellation.clone();
+        let revision = self.rust().revision;
+        let cancellation = self.rust().cancellation.clone();
         let qt = self.qt_thread();
         {
             let mut rust = self.as_mut().rust_mut();
@@ -161,7 +161,7 @@ impl qobject::BatchRenameModel {
         runtime.spawn(async move {
             let result = prepare(sources, cancellation).await;
             let _ = qt.queue(move |mut model| {
-                if model.revision != revision {
+                if model.rust().revision != revision {
                     return;
                 }
                 {
@@ -176,7 +176,7 @@ impl qobject::BatchRenameModel {
                 let pending = model.as_mut().rust_mut().pending.take();
                 model.as_mut().publish();
                 if let Some(spec) = pending {
-                    if model.error.to_string().is_empty() {
+                    if model.rust().error.to_string().is_empty() {
                         model.preview(QString::from(&spec));
                     }
                 }
@@ -184,16 +184,16 @@ impl qobject::BatchRenameModel {
         });
     }
     fn preview(mut self: Pin<&mut Self>, spec: QString) {
-        if self.applying {
+        if self.rust().applying {
             return;
         }
         let text = spec.to_string();
-        if self.preparing {
+        if self.rust().preparing {
             self.as_mut().rust_mut().pending = Some(text);
             return;
         }
         self.as_mut().invalidate();
-        if self.frozen.is_empty() {
+        if self.rust().frozen.is_empty() {
             self.as_mut().publish();
             return;
         }
@@ -209,9 +209,9 @@ impl qobject::BatchRenameModel {
         let Some(runtime) = crate::RUNTIME.get() else {
             return;
         };
-        let revision = self.revision;
-        let cancellation = self.cancellation.clone();
-        let frozen = self.frozen.clone();
+        let revision = self.rust().revision;
+        let cancellation = self.rust().cancellation.clone();
+        let frozen = self.rust().frozen.clone();
         let qt = self.qt_thread();
         self.as_mut().rust_mut().busy = true;
         self.as_mut().publish();
@@ -219,7 +219,7 @@ impl qobject::BatchRenameModel {
             let permit=tokio::select! { value=PREVIEW_WORKERS.acquire()=>value.ok(), _=cancellation.cancelled()=>None };
             if permit.is_none() { return; }
             let result=tokio::task::spawn_blocking(move || plan(&frozen,&spec,&cancellation)).await.map_err(|error|error.to_string()).and_then(|value|value);
-            let _=qt.queue(move |mut model| {if model.revision!=revision{return;}
+            let _=qt.queue(move |mut model| {if model.rust().revision!=revision{return;}
                 {let mut rust=model.as_mut().rust_mut();rust.busy=false;
                  match result {Ok((snapshot,entries))=>{rust.can_apply=!entries.is_empty();rust.preview_json=QString::from(&snapshot);rust.entries=entries;},Err(error)=>rust.error=QString::from(&error)} }
                 model.publish();
@@ -227,13 +227,13 @@ impl qobject::BatchRenameModel {
         });
     }
     fn apply(mut self: Pin<&mut Self>) {
-        if self.busy || !self.can_apply {
+        if self.rust().busy || !self.rust().can_apply {
             return;
         }
         self.as_mut().run(false);
     }
     fn undo(mut self: Pin<&mut Self>) {
-        if self.busy || !self.can_undo {
+        if self.rust().busy || !self.rust().can_undo {
             return;
         }
         self.as_mut().run(true);
@@ -242,8 +242,8 @@ impl qobject::BatchRenameModel {
         let Some(runtime) = crate::RUNTIME.get() else {
             return;
         };
-        let entries = self.entries.clone();
-        let op = self.undo_id;
+        let entries = self.rust().entries.clone();
+        let op = self.rust().undo_id;
         let context = OpContext::new(DirGeneration(0));
         {
             let mut rust = self.as_mut().rust_mut();
