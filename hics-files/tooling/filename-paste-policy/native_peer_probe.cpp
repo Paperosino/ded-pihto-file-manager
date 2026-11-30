@@ -1,6 +1,7 @@
 // Component acceptance endpoint: real foreign offer -> actual async policy.
 // The driver supplies native pointer focus; commands are not GUI reachability proof.
 #include "filename_paste_policy.h"
+#include "filename_clipboard_reader.h"
 #include <QGuiApplication>
 #include <QtGui/qguiapplication_platform.h>
 #include <wayland-client-core.h>
@@ -42,7 +43,8 @@ int main(int argc, char** argv) {
     auto snapshot = [&] {
         return QJsonObject{{"text", field.text()}, {"cursor", field.cursorPosition()},
             {"start", field.selectionStart()}, {"end", field.selectionEnd()},
-            {"undo", field.canUndo()}, {"busy", policy.busy()}, {"error", error},
+            {"undo", field.canUndo()}, {"busy", policy.busy()},
+            {"confirmationBlocked", policy.confirmationBlocked()}, {"error", error},
             {"adjusted", adjusted}, {"rejected", rejected}, {"active", window.isActive()}};
     };
     QTimer settle, deadline;
@@ -99,6 +101,23 @@ int main(int argc, char** argv) {
                 if(c.contains("start")) field.select(c.value("start").toInt(), c.value("end").toInt());
                 field.forceActiveFocus(); error.clear(); adjusted=false; rejected=false;
                 auto state=snapshot(); state.insert("prepared",true); reply(state);
+            } else if(op=="publishText") {
+                const auto mode=c.value("mode");
+                if (!c.value("text").isString() || !mode.isString()
+                        || (mode.toString()!="clipboard" && mode.toString()!="primary")) {
+                    reply({{"error","publishText requires string text and clipboard or primary mode"}}); continue;
+                }
+                const bool primary=mode.toString()=="primary";
+                auto* clipboard=app.clipboard();
+                if (primary && !clipboard->supportsSelection()) {
+                    reply({{"error","PRIMARY unsupported"}}); continue;
+                }
+                // Fixture control deliberately remains available during a read:
+                // replace its foreign owner without changing editor focus/state.
+                hics::FilenameClipboardReader::publishText(c.value("text").toString(), primary);
+                auto state=snapshot(); state.insert("localPublished",true);
+                state.insert("owns",primary ? clipboard->ownsSelection() : clipboard->ownsClipboard());
+                reply(state);
             } else if(op=="paste") {
                 if(awaiting || !c.value("expected").isString()) { reply({{"error","pending or missing expected text"}}); continue; }
                 const auto mode=c.value("mode").toString("clipboard");
