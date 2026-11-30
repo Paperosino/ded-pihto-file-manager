@@ -395,9 +395,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         auto* scroll = view->findChild<QQuickItem*>("galleryScroll");
         const auto outer = visibleRect(scroll);
         if (outer.isEmpty()) return false;
-        // Right-side background avoids the source's detached action block and
-        // the nested preview scroller; use the outer scroll surface itself.
-        const auto point = QPointF(outer.right() - 24, outer.bottom() - 8);
+        // Left background avoids the source action block and byte-name hint.
+        const auto point = QPointF(outer.left() + 4, outer.top() + 16);
         auto* flick = scroll ? qobject_cast<QQuickItem*>(object(scroll->property("contentItem"))) : nullptr;
         const auto beforeY = flick ? flick->property("contentY") : QVariant();
         auto* editor = view->findChild<QQuickItem*>("newFolderEditor");
