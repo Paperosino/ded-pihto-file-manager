@@ -101,7 +101,7 @@ pub fn recovery_entries(journal: &Journal) -> Vec<RecoveryEntry> {
                 let (count, target_observed) = steps.get(&event.op).copied().unwrap_or_default();
                 return Some(RecoveryEntry {
                     op: event.op,
-                    kind: MutationKind::Rename,
+                    kind: MutationKind::BatchRename,
                     retirement: None,
                     restore_of: None,
                     restore_claim: None,

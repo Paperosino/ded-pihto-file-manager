@@ -877,7 +877,9 @@ impl OperationEngine {
         let observed = after.as_ref().ok().copied();
         let changed_identity = before.is_some()
             && match kind {
-                MutationKind::Rename | MutationKind::Hardlink => observed != before,
+                MutationKind::Rename | MutationKind::Hardlink | MutationKind::BatchRename => {
+                    observed != before
+                },
                 MutationKind::CopyFile
                 | MutationKind::CopyFileUnsafe
                 | MutationKind::CopySymlink => {

@@ -75,6 +75,8 @@ impl OpId {
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum MutationKind {
+    /// Grouped two-phase rename, valid only with the version-three streamed header.
+    BatchRename,
     /// Copy literal symbolic-link bytes without following the referent.
     CopySymlink,
     /// Apply final directory metadata after child population.
@@ -114,6 +116,7 @@ impl MutationKind {
     #[must_use]
     pub fn report_name(self) -> &'static str {
         match self {
+            MutationKind::BatchRename => "batch-rename",
             MutationKind::CopySymlink => "copy-symlink",
             MutationKind::DirectoryMetadata => "directory-metadata",
             MutationKind::Hardlink => "hardlink",
@@ -887,6 +890,11 @@ impl Journal {
                 directory_metadata,
                 symlink,
             } => {
+                if *kind == MutationKind::BatchRename {
+                    return Err(JournalError::Invalid(
+                        "batch requires streamed version-three header",
+                    ));
+                }
                 if self.states.contains_key(&event.op) {
                     return Err(JournalError::Invalid("duplicate begin"));
                 }

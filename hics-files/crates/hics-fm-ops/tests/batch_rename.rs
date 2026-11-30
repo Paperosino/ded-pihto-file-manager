@@ -211,6 +211,7 @@ async fn occupied_rollback_target_retains_foreign_and_original_and_requires_revi
     assert_eq!(std::fs::read(&a)?, b"foreign");
     let review = engine.recovery_entries().await?;
     assert_eq!(review[0].op, op);
+    assert_eq!(review[0].kind, hics_fm_ops::MutationKind::BatchRename);
     assert_eq!(review[0].batch.len(), 1);
     let staging = Uri::parse(&review[0].batch[0].staging)?;
     assert_eq!(std::fs::read(std::ffi::OsStr::from_bytes(staging.local_bytes()))?, b"original");
