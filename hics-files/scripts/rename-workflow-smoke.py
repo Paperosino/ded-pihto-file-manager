@@ -16,7 +16,7 @@ from fixture_inventory import inventory
 
 VIEWS = ('icons', 'details', 'columns', 'tree', 'gallery')
 CASES = ('next', 'next-chain', 'repeat-submit', 'repeat-submit-late', 'cancel-after-worker', 'rapid-input', 'previous', 'same-name', 'last-boundary', 'first-boundary',
-         'focus-valid', 'focus-conflict', 'focus-conflict-late-type', 'focus-conflict-late-retain', 'focus-invalid', 'focus-invalid-repeat', 'tab-invalid-repeat', 'focus-own-cancel', 'focus-inside', 'focus-context-menu', 'focus-menu-actions', 'focus-drag', 'focus-support', 'cancel',
+         'focus-valid', 'focus-conflict', 'focus-conflict-late-type', 'focus-conflict-late-retain', 'focus-invalid', 'focus-invalid-repeat', 'tab-invalid-repeat', 'focus-own-cancel', 'focus-inside', 'focus-context-menu', 'focus-menu-actions', 'focus-keyboard-select-all-after-undo', 'focus-drag', 'focus-support', 'cancel',
          'tab-conflict', 'tab-invalid', 'latest-pointer', 'programmatic-focus', 'tree-parent-next')
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--binary', type=Path, required=True)
@@ -157,7 +157,7 @@ try:
                 x, y = pointer['point']
                 left, top, width, height = pointer['visibleFrame']
                 assert width > 0 and height > 0 and left <= x <= left + width and top <= y <= top + height, pointer
-            if scenario.startswith('focus-'):
+            if scenario.startswith('focus-') and scenario != 'focus-keyboard-select-all-after-undo':
                 pointer = evidence['pointerEvents'][-1]
                 expected_target = ('createFolderCancel' if scenario == 'focus-own-cancel'
                                    else 'newFolderName' if scenario in ('focus-inside', 'focus-context-menu')
@@ -216,6 +216,16 @@ try:
                 elif scenario == 'focus-own-cancel':
                     assert not evidence['editorOpen'] and evidence['error'] == '' and evidence['currentUri'] == uri(source), evidence
                     assert evidence['selected'] == evidence['sourceReceipt'], evidence
+            if scenario == 'focus-keyboard-select-all-after-undo':
+                assert evidence['keyboardSelectionSameDispatch'], evidence
+                after_undo = evidence['keyboardAfterUndo']
+                assert after_undo['textAfterDelete'] == '' and after_undo['text'] == typed and after_undo['sourceReceipt'] == evidence['sourceReceipt'], evidence
+                assert evidence['fieldText'] == typed and evidence['clipboardText'] == typed, evidence
+                assert evidence['fieldSelectionStart'] == 0 and evidence['fieldSelectionEnd'] == len(typed), evidence
+                assert evidence['editorOpen'] and evidence['fieldFocus'] and evidence['error'] == '', evidence
+                assert evidence['editorTarget'] == evidence['currentUri'] == uri(source), evidence
+                assert evidence['selected'] == evidence['editorSourceReceipt'] == evidence['sourceReceipt'], evidence
+                assert 'CONTROLLED KEYS: real CtrlA Delete CtrlZ CtrlA CtrlC in same dispatch after rename input; no selection method invokes' in log, log
             if scenario in ('focus-invalid-repeat', 'tab-invalid-repeat'):
                 first = evidence['invalidRepeatFirst']
                 assert evidence['invalidRepeatInjected'] and evidence['editorOpen'] and evidence['fieldFocus'], evidence

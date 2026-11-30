@@ -29,6 +29,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         quint64 filterPublicationFrame = 0;
         QJsonObject filterPublication, retainedVisibleRow, contextMenuClosing;
         bool emptyRangeDisabledSeen = false, nonEmptyRangeEnabledSeen = false;
+        bool keyboardSelectionSameDispatch = false;
+        QJsonObject keyboardAfterUndo;
         QString neighbor;
     };
     static RenameWorkflowProbe p;
@@ -535,7 +537,23 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
     if (p.stage == 6) {
         if (!ready()) return;
         p.stage = 7;
-        if (scenario == "focus-menu-actions") {
+        if (scenario == "focus-keyboard-select-all-after-undo") {
+            // Controlled clipboard seed; Ctrl+C must copy through the actual
+            // TextInput key path, without any field/private method invocation.
+            QGuiApplication::clipboard()->setText(QStringLiteral("rename-keyboard-seed"));
+            key(Qt::Key_A, Qt::ControlModifier);
+            key(Qt::Key_Delete);
+            const auto textAfterDelete = field->property("text").toString();
+            key(Qt::Key_Z, Qt::ControlModifier);
+            for (const auto* property : {"text", "selectedText", "cursorPosition", "selectionStart", "selectionEnd", "canUndo", "canRedo"})
+                p.keyboardAfterUndo.insert(QString::fromLatin1(property), QJsonValue::fromVariant(field->property(property)));
+            p.keyboardAfterUndo.insert("sourceReceipt", selection());
+            p.keyboardAfterUndo.insert("textAfterDelete", textAfterDelete);
+            key(Qt::Key_A, Qt::ControlModifier);
+            key(Qt::Key_C, Qt::ControlModifier);
+            p.keyboardSelectionSameDispatch = true;
+            std::fprintf(stderr, "CONTROLLED KEYS: real CtrlA Delete CtrlZ CtrlA CtrlC in same dispatch after rename input; no selection method invokes\n");
+        } else if (scenario == "focus-menu-actions") {
             // Controlled fixture clipboard setup; all subsequent clipboard changes
             // must come from real menu commands on this frozen editor.
             QGuiApplication::clipboard()->setText(QStringLiteral("rename-menu-seed"));
@@ -640,14 +658,24 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
             }
             capture(".result.png", 8); return;
         }
-        if (invalid || scenario == "programmatic-focus" || scenario == "focus-inside" || scenario == "focus-context-menu" || scenario == "focus-drag" || scenario == "focus-support" || scenario == "focus-menu-actions") {
+        if (invalid || scenario == "programmatic-focus" || scenario == "focus-inside" || scenario == "focus-context-menu" || scenario == "focus-drag" || scenario == "focus-support" || scenario == "focus-menu-actions" || scenario == "focus-keyboard-select-all-after-undo") {
             if (!view->property("newFolderEditing").toBool() || field != p.field
                 || field->property("text").toString() != typed || view->property("renameTargetUri").toString() != source
                 || currentUri() != source || selection() != p.receipt) { fail("failed/excluded input discarded frozen draft/current/selection"); return; }
-            if ((scenario == "focus-inside" || scenario == "focus-context-menu" || scenario == "focus-menu-actions")
+            if ((scenario == "focus-inside" || scenario == "focus-context-menu" || scenario == "focus-menu-actions" || scenario == "focus-keyboard-select-all-after-undo")
                 && (!field->hasActiveFocus() || !owner->property("creationError").toString().isEmpty())) { fail("editor interaction committed/refocused away from intact draft"); return; }
             if (invalid && (owner->property("creationError").toString().isEmpty() || !field->hasActiveFocus())) { fail("invalid outside click must retain inline error and refocus editor"); return; }
             if (scenario == "programmatic-focus" && (!filter->hasActiveFocus() || !owner->property("creationError").toString().isEmpty())) { fail("programmatic focus incorrectly committed/refocused"); return; }
+            if (scenario == "focus-keyboard-select-all-after-undo") {
+                if (!p.keyboardSelectionSameDispatch || field->property("selectionStart").toInt() != 0
+                    || field->property("selectionEnd").toInt() != typed.size() || QGuiApplication::clipboard()->text() != typed
+                    || !p.keyboardAfterUndo.value("textAfterDelete").toString().isEmpty()
+                    || p.keyboardAfterUndo.value("text").toString() != typed
+                    || p.keyboardAfterUndo.value("sourceReceipt").toArray() != p.receipt || !rowFor(source)
+                    || QJsonDocument::fromJson(view->property("entryEditSourceSnapshot").toString().toUtf8()).array() != p.receipt) {
+                    fail("actual keyboard SelectAll after Delete Undo must restore full valid range and copy exact frozen draft"); return;
+                }
+            }
             if (scenario == "focus-invalid-repeat" || scenario == "tab-invalid-repeat") {
                 if (!field->hasActiveFocus() || field->property("readOnly").toBool()
                     || field->property("cursorPosition").toInt() != p.preArmSnapshot.value("cursor").toInt()
@@ -705,6 +733,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
             {"pointerEvents", p.pointerEvents}, {"finalFocus", focusSnapshot()},
             {"contextMenuObserved", p.contextMenuObserved}, {"contextMenuClosing", p.contextMenuClosing}, {"menuActions", p.menuActions},
             {"emptyRangeDisabledSeen", p.emptyRangeDisabledSeen}, {"nonEmptyRangeEnabledSeen", p.nonEmptyRangeEnabledSeen},
+            {"keyboardAfterUndo", p.keyboardAfterUndo}, {"keyboardSelectionSameDispatch", p.keyboardSelectionSameDispatch},
             {"clipboardText", QGuiApplication::clipboard()->text()},
             {"invalidRepeatFirst", p.invalidRepeatFirst}, {"invalidRepeatInjected", p.invalidRepeatInjected},
             {"fieldReadOnly", field && field->property("readOnly").toBool()},
