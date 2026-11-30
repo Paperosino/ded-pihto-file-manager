@@ -16,6 +16,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         QJsonObject neighborReceipt;
         QJsonObject preArmSnapshot;
         QJsonObject galleryRenameGeometry;
+        QJsonArray galleryScrollStates;
+        int galleryScrollWheels = 0;
         QRectF galleryOriginalNameRect;
         QJsonObject lateWindow;
         QJsonObject lateTypeAdmission, lateTypeFirstError;
@@ -389,6 +391,56 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
             p.stage = nextStage;
         });
     };
+    auto galleryWheel = [&](int angle) {
+        auto* scroll = view->findChild<QQuickItem*>("galleryScroll");
+        const auto outer = visibleRect(scroll);
+        if (outer.isEmpty()) return false;
+        const auto point = QPointF(outer.center().x(), outer.top() + 16);
+        const auto global = window->mapToGlobal(point);
+        QMouseEvent hover(QEvent::MouseMove, point, global, Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+        hover.setTimestamp(++p.timestamp); QCoreApplication::sendEvent(window, &hover);
+        QWheelEvent wheel(point, global, QPoint(), QPoint(0, angle), Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+        wheel.setTimestamp(++p.timestamp); QCoreApplication::sendEvent(window, &wheel);
+        p.barrierStage = -1;
+        return true;
+    };
+    if (p.stage == 30 || p.stage == 32) {
+        if (!ready()) return;
+        auto* scroll = view->findChild<QQuickItem*>("galleryScroll");
+        auto* flick = scroll ? qobject_cast<QQuickItem*>(object(scroll->property("contentItem"))) : nullptr;
+        auto* editor = view->findChild<QQuickItem*>("newFolderEditor");
+        if (!flick || !editor) { fail("gallery scroll editor unavailable"); return; }
+        if (flick->property("moving").toBool()) { p.barrierStage = -1; return; }
+        const bool returning = p.stage == 32;
+        const bool anchored = editor->property("anchoredPlacement").toBool();
+        if (anchored != returning) {
+            if (++p.galleryScrollWheels > 16 || !galleryWheel(returning ? -12000 : 12000)) {
+                fail("real Gallery wheel failed to reach requested inline/fallback geometry"); return;
+            }
+            return;
+        }
+        if (field != p.field || owner != p.owner || !field->hasActiveFocus()
+            || field->property("text").toString() != typed || selection() != p.receipt
+            || !view->property("newFolderEditing").toBool() || view->property("renameTargetUri").toString() != source
+            || owner->property("creatingDirectory").toBool() || !owner->property("creationError").toString().isEmpty()) {
+            fail("Gallery wheel discarded frozen editor/draft/identity or started mutation"); return;
+        }
+        auto* actions = view->findChild<QQuickItem*>("renameActionSurface");
+        p.galleryScrollStates.append(QJsonObject{{"anchored", anchored}, {"field", rectJson(frameRect(field))},
+            {"actions", rectJson(frameRect(actions))}, {"gallery", rectJson(visibleRect(view->findChild<QQuickItem*>("galleryView")))},
+            {"filter", rectJson(frameRect(filter))}, {"contentY", flick->property("contentY").toDouble()},
+            {"frame", qint64(p.frame)}, {"text", field->property("text").toString()},
+            {"uri", view->property("renameTargetUri").toString()}, {"receipt", selection()}});
+        if (!returning) { capture(".scrolled.png", 31); return; }
+        if (!click(field)) { fail("returned Gallery field not clickable"); return; }
+        p.stage = 7; return;
+    }
+    if (p.stage == 31) {
+        if (!ready()) return;
+        p.stage = 32; p.galleryScrollWheels = 0;
+        if (!galleryWheel(-12000)) { fail("Gallery return wheel unavailable"); return; }
+        return;
+    }
     if (p.stage == 0) {
         if (!QDir::homePath().startsWith("/var/tmp/dpfm/")
             || !QFile::exists(QDir::homePath() + "/../rename-workflow-fixture")) { fail("not owned fixture"); return; }
@@ -535,7 +587,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
             fail("immediate input after F2 must reach the active frozen-source field"); return;
         }
         if (field != p.field || field->property("text").toString() != typed || visibleRect(field).isEmpty()) { fail("real text input/frame mismatch"); return; }
-        if (mode == "gallery" && (scenario == "focus-inside" || scenario == "focus-own-cancel")) {
+        if (mode == "gallery" && (scenario == "focus-inside" || scenario == "focus-own-cancel" || scenario == "gallery-scroll")) {
             auto* gallery = view->findChild<QQuickItem*>("galleryView");
             auto* actions = view->findChild<QQuickItem*>("renameActionSurface");
             auto* slot = view->findChild<QQuickItem*>("galleryRenameActionSlot");
@@ -582,7 +634,10 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
     if (p.stage == 6) {
         if (!ready()) return;
         p.stage = 7;
-        if (scenario == "focus-keyboard-select-all-after-undo") {
+        if (scenario == "gallery-scroll") {
+            p.stage = 30;
+            if (!galleryWheel(12000)) { fail("Gallery scroll wheel unavailable"); return; }
+        } else if (scenario == "focus-keyboard-select-all-after-undo") {
             // Controlled clipboard seed; Ctrl+C must copy through the actual
             // TextInput key path, without any field/private method invocation.
             QGuiApplication::clipboard()->setText(QStringLiteral("rename-keyboard-seed"));
@@ -703,7 +758,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
             }
             capture(".result.png", 8); return;
         }
-        if (invalid || scenario == "programmatic-focus" || scenario == "focus-inside" || scenario == "focus-context-menu" || scenario == "focus-drag" || scenario == "focus-support" || scenario == "focus-menu-actions" || scenario == "focus-keyboard-select-all-after-undo") {
+        if (invalid || scenario == "gallery-scroll" || scenario == "programmatic-focus" || scenario == "focus-inside" || scenario == "focus-context-menu" || scenario == "focus-drag" || scenario == "focus-support" || scenario == "focus-menu-actions" || scenario == "focus-keyboard-select-all-after-undo") {
             if (!view->property("newFolderEditing").toBool() || field != p.field
                 || field->property("text").toString() != typed || view->property("renameTargetUri").toString() != source
                 || currentUri() != source || selection() != p.receipt) { fail("failed/excluded input discarded frozen draft/current/selection"); return; }
@@ -761,7 +816,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         if (!ready()) return;
         QJsonObject evidence{{"view", mode}, {"case", scenario}, {"rowsBefore", p.before}, {"rowsAfter", rows()},
             {"sourceReceipt", p.receipt}, {"frozenNeighbor", p.neighbor}, {"currentUri", currentUri()},
-            {"preArmSnapshot", p.preArmSnapshot}, {"galleryRenameGeometry", p.galleryRenameGeometry},
+            {"preArmSnapshot", p.preArmSnapshot}, {"galleryRenameGeometry", p.galleryRenameGeometry}, {"galleryScrollStates", p.galleryScrollStates},
             {"lateTypeAdmission", p.lateTypeAdmission}, {"lateTypeFirstError", p.lateTypeFirstError},
             {"filterText", filter ? filter->property("text").toString() : QString()},
             {"filterPublication", p.filterPublication}, {"filterPublicationObserved", p.filterPublicationObserved},

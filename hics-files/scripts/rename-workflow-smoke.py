@@ -17,7 +17,7 @@ from fixture_inventory import inventory
 VIEWS = ('icons', 'details', 'columns', 'tree', 'gallery')
 CASES = ('next', 'next-chain', 'repeat-submit', 'repeat-submit-late', 'cancel-after-worker', 'rapid-input', 'previous', 'same-name', 'last-boundary', 'first-boundary',
          'focus-valid', 'focus-conflict', 'focus-conflict-late-type', 'focus-conflict-late-retain', 'focus-invalid', 'focus-invalid-repeat', 'tab-invalid-repeat', 'focus-own-cancel', 'focus-inside', 'focus-context-menu', 'focus-menu-actions', 'focus-keyboard-select-all-after-undo', 'focus-drag', 'focus-support', 'cancel',
-         'tab-conflict', 'tab-invalid', 'latest-pointer', 'programmatic-focus', 'tree-parent-next')
+         'tab-conflict', 'tab-invalid', 'latest-pointer', 'programmatic-focus', 'tree-parent-next', 'gallery-scroll')
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--binary', type=Path, required=True)
 parser.add_argument('--output', type=Path, required=True)
@@ -31,6 +31,8 @@ parser.add_argument('--disable-rename-observer', action='store_true',
 a = parser.parse_args()
 if a.disable_rename_observer and a.case != 'focus-context-menu':
     parser.error('--disable-rename-observer requires --case focus-context-menu')
+if a.case == 'gallery-scroll' and (a.view != 'gallery' or not a.narrow):
+    parser.error('gallery-scroll requires --view gallery --narrow')
 if a.case == 'tree-parent-next' and a.view and a.view != 'tree':
     parser.error('tree-parent-next requires --view tree')
 
@@ -62,6 +64,8 @@ base = {k: v for k, v in os.environ.items() if not k.startswith('HICS_FM_')}
 try:
     for view in (a.view,) if a.view else VIEWS:
         for scenario in (a.case,) if a.case else CASES:
+            if scenario == 'gallery-scroll' and (view != 'gallery' or not a.narrow):
+                continue
             if scenario == 'tree-parent-next' and view != 'tree':
                 continue
             case = output / (view + '-' + scenario)
@@ -144,7 +148,7 @@ try:
                 png = (case / f'frame.{suffix}.png').read_bytes()
                 assert png.startswith(b'\x89PNG\r\n\x1a\n') and len(png) > 8
             assert evidence['fieldWidth'] > 0 and evidence['fieldHeight'] > 0, evidence
-            if view == 'gallery' and scenario in ('focus-inside', 'focus-own-cancel'):
+            if view == 'gallery' and scenario in ('focus-inside', 'focus-own-cancel', 'gallery-scroll'):
                 geometry = evidence['galleryRenameGeometry']
                 (case / 'gallery-rename-geometry.json').write_text(json.dumps(geometry, indent=2) + '\n')
                 fx, fy, fw, fh = geometry['field']
@@ -180,6 +184,25 @@ try:
                     overlaps = min(ax + aw, ox + ow) - max(ax, ox) > 0.5 and min(ay + ah, oy + oh) - max(ay, oy) > 0.5
                     if overlaps:
                         assert obstacle['kind'] == 'card' and obstacle['sourceCard'] and geometry['anchored'] and geometry['ownVisualsHidden'], (geometry, obstacle)
+            if scenario == 'gallery-scroll':
+                png = (case / 'frame.scrolled.png').read_bytes()
+                assert png.startswith(b'\x89PNG\r\n\x1a\n') and len(png) > 8
+                states = evidence['galleryScrollStates']
+                assert len(states) == 2 and not states[0]['anchored'] and states[1]['anchored'], evidence
+                assert states[0]['contentY'] != states[1]['contentY'] and states[0]['frame'] < states[1]['frame'], evidence
+                for state in states:
+                    assert state['text'] == typed and state['uri'] == uri(source) and state['receipt'] == evidence['sourceReceipt'], state
+                    gx, gy, gw, gh = state['gallery']
+                    for rect in (state['field'], state['actions']):
+                        x, y, w, h = rect
+                        assert w > 0 and h > 0 and gx - 1 <= x and gy - 1 <= y and x + w <= gx + gw + 1 and y + h <= gy + gh + 1, state
+                    ax, ay, aw, ah = state['actions']
+                    tx, ty, tw, th = state['filter']
+                    assert ay >= ty + th, state
+                nx, ny, nw, nh = evidence['galleryRenameGeometry']['originalName']
+                fx, fy, fw, fh = states[1]['field']
+                assert abs(fy + fh / 2 - ny - nh / 2) <= 1, evidence
+                assert evidence['editorOpen'] and evidence['fieldFocus'] and evidence['error'] == '' and evidence['fieldText'] == typed, evidence
             original_uris = [uri(name) for name in sorted(before)]
             assert [row['uri'] for row in evidence['rowsBefore']] == original_uris, evidence
             assert evidence['sourceReceipt'][0]['uri'] == uri(source), evidence
