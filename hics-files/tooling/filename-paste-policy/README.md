@@ -33,7 +33,7 @@ rendered text must not be mistaken for storage normalization.
 * Include `filename_paste_policy.h` in `application.cpp`; register
   `qmlRegisterType<hics::FilenamePastePolicy>("Hics.Native", QT_VERSION_MAJOR,
   QT_VERSION_MINOR, "FilenamePastePolicy")` before creating QML.
-* `NewFolderEditor.qml` imports `Hics.Native 6.12`; policy target is the existing
+* `NewFolderEditor.qml` imports unversioned `Hics.Native`; policy target is the existing
   TextField, `escaped` follows renameEscaped and `blocked` follows pending work.
   Its text-menu Paste calls `filenamePaste.paste()`; native event filter handles
   StandardKey.Paste, including Ctrl+V and Shift+Insert, plus PRIMARY release.
@@ -69,6 +69,12 @@ decoded UTF-8 bytes; this reuses mature segmentation and directly yields byte
 offsets for the existing raw-byte/source-token map. Qt QTextBoundaryFinder
 would require a second UTF-16/scalar-to-byte mapping and explicit handling of
 invalid bytes; no custom grapheme algorithm or new Cargo dependency is added.
+Retained prefix and suffix are included in ICU segmentation, so a leading ZWJ
+cannot be separated from an existing emoji and regional-indicator parity includes
+preceding text. The standalone negative/positive cases cover both directions.
+When truncation is possible, retained decoded context is at most 255 bytes and
+its combination with bounded payload is at most 521 bytes (the final complete
+four-byte scalar can overshoot the byte lookahead by three).
 Only a bounded clipboard prefix is normalized/decoded: at most
 `(remainingBudget + 8) * 10 + 2` UTF-16 units (remainingBudget is clamped to zero),
 with decoding stopped after `remainingBudget + 8` bytes and a complete token.
@@ -79,3 +85,7 @@ beyond the retained prefix is neither inserted nor validated. Valid multi-token 
 are grouped before clipping. A cutoff must also be a full source-token endpoint,
 so `\xHH`, `\\`, `\n`, `\r`, `\t`, `\u{...}` cannot be split. Retained prefix
 and suffix are never trimmed. A truncated nonempty insertion is selected.
+
+The unversioned QML import permits the declared Qt >=6.9 project range; this
+slice has not been runtime-tested on Qt 6.9. Private headers must always match
+the actual SDK/runtime.

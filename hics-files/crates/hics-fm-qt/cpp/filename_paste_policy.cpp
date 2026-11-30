@@ -157,6 +157,7 @@ void FilenamePastePolicy::paste(bool primary) {
     const auto after = decode(current.mid(end), m_escaped);
     if (!before || !after) { emit rejected(); return; }
     const int available = nameByteLimit - before->bytes.size() - after->bytes.size();
+    if (available < 0) { emit adjusted(true); return; }
     // Qt owns the clipboard QString. Never make an additional unbounded UTF-8
     // copy. A source escape consumes at most ten UTF-16 units per decoded byte;
     // eight extra bytes cover a full UTF-8 scalar beyond the candidate cutoff.
@@ -173,11 +174,20 @@ void FilenamePastePolicy::paste(bool primary) {
         sourceEnd = 0;
         UErrorCode error = U_ZERO_ERROR;
         std::unique_ptr<UBreakIterator, decltype(&ubrk_close)> breaks(ubrk_open(UBRK_CHARACTER, "root", nullptr, 0, &error), ubrk_close);
+        // Grapheme boundaries depend on retained context: leading ZWJ can
+        // extend a preceding emoji, and regional-indicator pairing depends on
+        // the preceding run's parity. Available >= 0 bounds retained context
+        // to 255 bytes; payload has only the bounded lookahead above.
+        const QByteArray context = before->bytes + payload->bytes + after->bytes;
+        const int insertionOffset = before->bytes.size();
         UText text = UTEXT_INITIALIZER;
-        utext_openUTF8(&text, payload->bytes.constData(), payload->bytes.size(), &error);
+        utext_openUTF8(&text, context.constData(), context.size(), &error);
         if (U_SUCCESS(error)) ubrk_setUText(breaks.get(), &text, &error);
-        if (U_SUCCESS(error)) for (int boundary = ubrk_first(breaks.get()); boundary != UBRK_DONE && boundary <= available; boundary = ubrk_next(breaks.get())) {
-            if (payload->sourceAtByte.at(boundary) >= 0) sourceEnd = payload->sourceAtByte.at(boundary);
+        if (U_SUCCESS(error)) for (int boundary = ubrk_first(breaks.get()); boundary != UBRK_DONE && boundary <= insertionOffset + available; boundary = ubrk_next(breaks.get())) {
+            const int payloadBoundary = boundary - insertionOffset;
+            if (payloadBoundary >= 0 && payloadBoundary < payload->sourceAtByte.size()
+                    && payload->sourceAtByte.at(payloadBoundary) >= 0)
+                sourceEnd = payload->sourceAtByte.at(payloadBoundary);
         }
         utext_close(&text);
         if (U_FAILURE(error)) { emit rejected(); return; }

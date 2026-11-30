@@ -2,7 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import Hics.Native 6.12
+import Hics.Native
 Rectangle {
     id: editor
     required property var directoryModel

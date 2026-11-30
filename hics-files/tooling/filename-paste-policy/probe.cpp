@@ -40,6 +40,18 @@ int main(int argc, char** argv) {
     paste(".txt", 0, 0, QString(1000000, u'a'), QString(251, u'a') + ".txt");
     paste(".txt", 0, 0, QString(249, u'a') + QString::fromUtf8("é"), QString(249, u'a') + ".txt");
     paste(".txt", 0, 0, QString(240, u'a') + QString::fromUtf8("👨‍👩‍👧"), QString(240, u'a') + ".txt");
+    const QString woman = QString::fromUtf8("👩");
+    const QString girl = QString::fromUtf8("👧");
+    const QString regionalU = QString::fromUtf8("🇺");
+    const QString regionalS = QString::fromUtf8("🇸");
+    const QString regionalC = QString::fromUtf8("🇨");
+    // Negative: payload-only segmentation would insert a dangling ZWJ here.
+    paste(woman + QString(248, u'a'), 2, 2, QString(QChar(0x200d)) + girl,
+        woman + QString(248, u'a'));
+    // Positive: payload-only segmentation would reject the first incoming RI,
+    // although retained U + incoming S forms one complete flag cluster.
+    paste(regionalU + QString(247, u'a'), 2, 2, regionalS + regionalC,
+        regionalU + regionalS + QString(247, u'a'));
     paste("a.txt", 0, 1, QString(260, u'я'), QString(125, u'я') + ".txt");
     paste("\\xFF.txt", 0, 4, QString(252, u'a') + "\\xFE", QString(251, u'a') + ".txt", true);
     paste("\\xFF.txt", 0, 4, "\\n\\\\\\xFE", "\\n\\\\\\xFE.txt", true);
