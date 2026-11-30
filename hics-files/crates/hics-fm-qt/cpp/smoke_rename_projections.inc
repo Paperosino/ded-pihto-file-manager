@@ -12,6 +12,9 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
     static QString supersessionDraft;
     static QJsonValue savedIdentity;
     static qreal initialY = 0;
+    static bool anchorPositioned = false;
+    static QRectF beforeNameSlot;
+    static qreal beforeNameBaseline = 0;
     static int savedCursor = -1, savedSelectionStart = -1, savedSelectionEnd = -1;
     if (!deadline.isValid()) deadline.start();
     if (!connected) {
@@ -144,6 +147,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
         || owner->property("sorting").toBool()) return;
     const auto mode = qEnvironmentVariable("HICS_FM_TEST_RENAME_PROJECTION");
     auto* viewport = qobject_cast<QQuickItem*>(objectValue(view->property("renameViewport")));
+    const bool adversarialAnchor = !qEnvironmentVariable("HICS_FM_TEST_GALLERY_ANCHOR").isEmpty();
+    const int sourceIndex = adversarialAnchor ? 8 : 0;
     const bool horizontal = mode == "gallery";
     const char* axis = horizontal ? "contentX" : "contentY";
     const auto extent = viewport ? (horizontal ? viewport->width() : viewport->height()) : 0;
@@ -164,22 +169,37 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
     auto centeredActions = [&] {
         auto* surface = view->findChild<QQuickItem*>("renameActionSurface");
         QQuickItem* row = nullptr;
-        QMetaObject::invokeMethod(viewport,"itemAtIndex",Q_RETURN_ARG(QQuickItem*,row),Q_ARG(int,0));
+        QMetaObject::invokeMethod(viewport,"itemAtIndex",Q_RETURN_ARG(QQuickItem*,row),Q_ARG(int,sourceIndex));
         if (!surface || !field || !row) { fail("action centering oracle missing actual surface/field/source row"); return false; }
         const auto actionFrame = surface->mapRectToScene(QRectF(0,0,surface->width(),surface->height()));
         const auto rowFrame = row->mapRectToScene(QRectF(0,0,row->width(),row->height()));
         // Identify above/below placement from independent actual frames. Beside
         // and inline arrangements do not share the vertical-stack centering rule.
-        if (actionFrame.bottom() > rowFrame.top()+1 && actionFrame.top() < rowFrame.bottom()-1) return true;
+        if (!adversarialAnchor && actionFrame.bottom() > rowFrame.top()+1 && actionFrame.top() < rowFrame.bottom()-1) return true;
         const auto fieldFrame = field->mapRectToScene(QRectF(0,0,field->width(),field->height()));
         const auto pane = view->mapRectToScene(QRectF(0,0,view->width(),view->height()))
             .intersected(QRectF(0,0,window->width(),window->height()));
-        const auto minimum = pane.left()+actionFrame.width()/2;
-        const auto maximum = pane.right()-actionFrame.width()/2;
+        auto bounds = pane;
+        if (adversarialAnchor) {
+            auto* gallery = view->findChild<QQuickItem*>("galleryView");
+            auto* slot = gallery ? qobject_cast<QQuickItem*>(objectValue(gallery->property("renameActionSlot"))) : nullptr;
+            if (!slot) { fail("Gallery actual toolbar slot unavailable"); return false; }
+            bounds = bounds.intersected(slot->mapRectToScene(QRectF(0,0,slot->width(),slot->height())));
+            for (auto* parent = slot->parentItem(); parent; parent = parent->parentItem())
+                if (parent->clip()) bounds = bounds.intersected(parent->mapRectToScene(QRectF(0,0,parent->width(),parent->height())));
+            // Short Gallery uses only the source card's icon region.
+            if (bounds.isEmpty() || bounds.bottom() > fieldFrame.top()) {
+                bounds = pane.intersected(rowFrame).intersected(viewport->mapRectToScene(QRectF(0,0,viewport->width(),viewport->height())));
+                for (auto* parent = viewport->parentItem(); parent; parent = parent->parentItem())
+                    if (parent->clip()) bounds = bounds.intersected(parent->mapRectToScene(QRectF(0,0,parent->width(),parent->height())));
+            }
+        }
+        const auto minimum = bounds.left()+actionFrame.width()/2;
+        const auto maximum = bounds.right()-actionFrame.width()/2;
         if (minimum > maximum) { fail("action surface wider than actual pane"); return false; }
         const auto expectedCenter = qBound(minimum,fieldFrame.center().x(),maximum);
         qWarning() << "rename-projections stacked action centering" << "action" << actionFrame
-            << "field" << fieldFrame << "sourceRow" << rowFrame << "pane" << pane << "expectedCenterX" << expectedCenter;
+            << "field" << fieldFrame << "sourceRow" << rowFrame << "pane" << pane << "actualClampBounds" << bounds << "expectedCenterX" << expectedCenter;
         if (qAbs(actionFrame.center().x()-expectedCenter) > 1) {
             fail("above/below action surface is not centered on actual field within pane clamp"); return false;
         }
@@ -198,7 +218,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
         }
         auto* actionSurface = view->findChild<QQuickItem*>("renameActionSurface");
         QQuickItem* row = nullptr;
-        QMetaObject::invokeMethod(viewport,"itemAtIndex",Q_RETURN_ARG(QQuickItem*,row),Q_ARG(int,0));
+        QMetaObject::invokeMethod(viewport,"itemAtIndex",Q_RETURN_ARG(QQuickItem*,row),Q_ARG(int,sourceIndex));
         if (!content || !label || !actionSurface || !row) { fail("support oracle missing actual content/label/action surface/source row"); return false; }
         const auto supportFrame = support->mapRectToScene(QRectF(0,0,support->width(),support->height()));
         const auto rowFrame = row->mapRectToScene(QRectF(0,0,row->width(),row->height()));
@@ -400,8 +420,19 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
                 barrierStage = -1; return;
             }
         }
+        if (adversarialAnchor && !anchorPositioned) {
+            if (!ready()) return;
+            // Controlled geometry setup, not a claim of a physical scroll repro.
+            QMetaObject::invokeMethod(viewport, "positionViewAtIndex", Q_ARG(int, sourceIndex), Q_ARG(int, 2));
+            QQuickItem* target = nullptr;
+            QMetaObject::invokeMethod(viewport,"itemAtIndex",Q_RETURN_ARG(QQuickItem*,target),Q_ARG(int,sourceIndex));
+            if (!target) return;
+            const qreal inset = qEnvironmentVariable("HICS_FM_TEST_GALLERY_ANCHOR") == "partial-card" ? -4 : 2;
+            viewport->setProperty("contentX", target->x()+target->width()-viewport->width()+inset);
+            anchorPositioned = true; barrierStage = -1; return;
+        }
         QQuickItem* row = nullptr;
-        if (!ready() || !QMetaObject::invokeMethod(viewport, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, row), Q_ARG(int, 0)) || !row) return;
+        if (!ready() || !QMetaObject::invokeMethod(viewport, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, row), Q_ARG(int, sourceIndex)) || !row) return;
         if (row->property("renameAnchorUri").toString() != source) { fail("first live row is not frozen raw source"); return; }
         if (mode == "columns" && owner == model) { fail("Columns did not use private active model"); return; }
         capture(".before.png", 10); return;
@@ -409,7 +440,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
     if (stage == 10) {
         if (!ready()) return;
         QQuickItem* row = nullptr;
-        QMetaObject::invokeMethod(viewport, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, row), Q_ARG(int, 0));
+        QMetaObject::invokeMethod(viewport, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, row), Q_ARG(int, sourceIndex));
         if (!click(row)) { fail("selected row unavailable"); return; }
         stage = 11; return;
     }
@@ -428,12 +459,32 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
             || !selection[0].toObject().value("identity").isObject()) {
             fail("initial source selection lacks exact raw URI and local identity"); return;
         }
+        if (adversarialAnchor) {
+            QVariant value;
+            QMetaObject::invokeMethod(view,"renameNameSlot",Q_RETURN_ARG(QVariant,value),Q_ARG(QVariant,QVariant(source)));
+            auto* slot = qobject_cast<QQuickItem*>(objectValue(value));
+            QQuickItem* row = nullptr;
+            QMetaObject::invokeMethod(viewport,"itemAtIndex",Q_RETURN_ARG(QQuickItem*,row),Q_ARG(int,sourceIndex));
+            auto* label = row ? row->findChild<QQuickItem*>("cutVisualName") : nullptr;
+            if (!slot || !label || !label->property("baselineOffset").isValid()) { fail("adversarial pre-F2 slot/baseline unavailable"); return; }
+            beforeNameSlot = slot->mapRectToScene(QRectF(0,0,slot->width(),slot->height()));
+            beforeNameBaseline = label->mapToScene(QPointF(0,label->property("baselineOffset").toReal())).y();
+            auto clip = viewport->mapRectToScene(QRectF(0,0,viewport->width(),viewport->height()));
+            for (auto* parent = viewport->parentItem(); parent; parent = parent->parentItem())
+                if (parent->clip()) clip = clip.intersected(parent->mapRectToScene(QRectF(0,0,parent->width(),parent->height())));
+            clip = clip.intersected(QRectF(0,0,window->width(),window->height()));
+            const auto card = row->mapRectToScene(QRectF(0,0,row->width(),row->height()));
+            const bool partial = qEnvironmentVariable("HICS_FM_TEST_GALLERY_ANCHOR") == "partial-card";
+            qWarning() << "Gallery adversarial pre-F2" << "card" << card << "slot" << beforeNameSlot << "baseline" << beforeNameBaseline << "clip" << clip;
+            if (!clip.contains(beforeNameSlot) || qAbs(card.right()-clip.right()-(partial ? 4 : -2)) > 1
+                || viewport->property("contentX").toReal() <= 0) { fail("adversarial right-edge/partial-card geometry not established"); return; }
+        }
         savedOwner = owner; savedIdentity = selection[0].toObject().value("identity");
         stage = qEnvironmentVariable("HICS_FM_TEST_RENAME_START") == "menu" ? 13 : 2;
         if (stage == 2) key(Qt::Key_F2);
         else {
             QQuickItem* row = nullptr;
-            QMetaObject::invokeMethod(viewport, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, row), Q_ARG(int, 0));
+            QMetaObject::invokeMethod(viewport, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, row), Q_ARG(int, sourceIndex));
             if (!row) { fail("menu source row missing"); return; }
             const auto point = row->mapToScene(QPointF(row->width()/2,row->height()/2));
             for (auto type : {QEvent::MouseButtonPress,QEvent::MouseButtonRelease}) {
@@ -558,13 +609,16 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
         if (!slotObject && slotValue.canConvert<QJSValue>()) slotObject = slotValue.value<QJSValue>().toQObject();
         auto* slot = qobject_cast<QQuickItem*>(slotObject);
         QQuickItem* row = nullptr;
-        QMetaObject::invokeMethod(viewport, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, row), Q_ARG(int, 0));
+        QMetaObject::invokeMethod(viewport, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, row), Q_ARG(int, sourceIndex));
         if (!slot || !row) { fail("settled real name slot/row unavailable"); return; }
         const auto fieldRect = field->mapRectToScene(QRectF(0, 0, field->width(), field->height()));
         const auto slotRect = slot->mapRectToScene(QRectF(0, 0, slot->width(), slot->height()));
         const auto rowRect = row->mapRectToScene(row->boundingRect());
-        const auto viewportRect = viewport->mapRectToScene(QRectF(0, 0, viewport->width(), viewport->height()))
+        auto viewportRect = viewport->mapRectToScene(QRectF(0, 0, viewport->width(), viewport->height()))
             .intersected(QRectF(0, 0, window->width(), window->height()));
+        if (adversarialAnchor)
+            for (auto* parent = viewport->parentItem(); parent; parent = parent->parentItem())
+                if (parent->clip()) viewportRect = viewportRect.intersected(parent->mapRectToScene(QRectF(0,0,parent->width(),parent->height())));
         const auto minimumCenter = viewportRect.top() + fieldRect.height() / 2;
         const auto maximumCenter = viewportRect.bottom() - fieldRect.height() / 2;
         if (minimumCenter > maximumCenter) { fail("field taller than real viewport"); return; }
@@ -633,6 +687,14 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
                     > fieldRect.right() - field->property("rightPadding").toReal() + 1) {
                 fail("Gallery filename label does not align/fit the actual input text area"); return;
             }
+        }
+        if (adversarialAnchor) {
+            const auto baseline = field->mapToScene(QPointF(0,field->property("baselineOffset").toReal())).y();
+            qWarning() << "Gallery adversarial baseline" << "before" << beforeNameBaseline << "field" << baseline;
+            if (qAbs(slotRect.left()-beforeNameSlot.left()) > 1 || qAbs(slotRect.top()-beforeNameSlot.top()) > 1
+                || qAbs(fieldRect.center().y()-beforeNameSlot.center().y()) > 1
+                || qAbs(baseline-beforeNameBaseline) > 2) { fail("adversarial field moved from pre-F2 name slot/baseline"); return; }
+            std::fprintf(stderr,"PASS: Gallery adversarial nonfirst anchor geometry before F2 and settled draft\n");
         }
         capture(".editor.png", 21); return;
     }

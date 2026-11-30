@@ -25,7 +25,11 @@ parser.add_argument('--skip-gallery-focus-seam', action='store_true',
                     help='additional natural menu path; omit only deliberate Gallery focus/Right seam')
 parser.add_argument('--focus-supersession', action='store_true',
                     help='cancel-only: real filter click supersedes deferred rename/menu focus')
+parser.add_argument('--gallery-anchor', choices=('right-edge', 'partial-card'),
+                    help='Gallery cancel/F2 short a.txt on ninth card; controlled horizontal placement')
 a = parser.parse_args()
+if a.gallery_anchor and (a.view != 'gallery' or a.case != 'cancel' or a.focus_supersession):
+    parser.error('--gallery-anchor requires --view gallery --case cancel without --focus-supersession')
 if a.focus_supersession and a.case != 'cancel':
     parser.error('--focus-supersession requires --case cancel')
 
@@ -49,7 +53,7 @@ disk_path(Path('/var/tmp/dpfm/tmp')).mkdir(exist_ok=True)
 if output.exists():
     parser.error('output must be fresh')
 output.mkdir(mode=0o700)
-result = dict(status='running', focusSupersession=a.focus_supersession,
+result = dict(status='running', galleryAnchor=a.gallery_anchor, focusSupersession=a.focus_supersession,
               supersessionSetup='controlled FilterBar.open; empty text; later real filter click' if a.focus_supersession else None, skipGalleryFocusSeam=a.skip_gallery_focus_seam, language=a.language, narrow=a.narrow, reduced=a.reduced, appSha256=hashlib.sha256(binary.read_bytes()).hexdigest(), cases=[],
               unproved=['filter persistence', 'focus-loss policy', 'native IME/accessibility',
                         'structured conflict error classification: journal exposes textual reason only'])
@@ -69,6 +73,13 @@ try:
         # The first source is invalid UTF-8; a display-name roundtrip must not retarget it.
         source, target = b'entry-0000-\xff.txt', b'renamed.txt'
         (home / 'entry-0000.txt').rename(os.fsdecode(os.fsencode(home) + b'/' + source))
+        if a.gallery_anchor:
+            # Eight names sort before a.txt: the source is deliberately not first.
+            for index in range(8):
+                old = source if index == 0 else f'entry-{index:04d}.txt'.encode()
+                os.rename(os.fsencode(home) + b'/' + old, os.fsencode(home) + f'/00-before-{index}.txt'.encode())
+            source = b'a.txt'
+            (home / 'entry-0008.txt').rename(home / 'a.txt')
         if scenario == 'conflict':
             (home / 'renamed.txt').write_bytes(b'occupied destination\n')
         before = inventory(home)
@@ -89,6 +100,9 @@ try:
             HICS_FM_TEST_RENAME_ROUTE='mouse' if scenario == 'commit' else 'Enter',
             HICS_FM_TEST_RENAME_TYPED='renamed.txt', HICS_FM_SMOKE_OUTPUT=str(case / 'frame'))
         env['LC_ALL'] = env['LANG']
+        if a.gallery_anchor:
+            env['HICS_FM_TEST_GALLERY_ANCHOR'] = a.gallery_anchor
+            env['HICS_FM_TEST_RENAME_START'] = 'F2'
         if a.focus_supersession:
             env['HICS_FM_TEST_FOCUS_SUPERSESSION'] = '1'
         if a.skip_gallery_focus_seam:
@@ -104,6 +118,8 @@ try:
         assert 'PASS: persistent projection rename view=' + mode in log, log
         assert 'PASS: physical wheel hides source while same editor retains draft' in log, log
         assert 'PASS: projection rename result selection/local identity/cursor/visible delegate/focus' in log, log
+        if a.gallery_anchor:
+            assert 'PASS: Gallery adversarial nonfirst anchor geometry before F2 and settled draft' in log, log
         if a.focus_supersession:
             assert 'PASS: newer real filter-field click supersedes deferred rename/menu focus; controlled return to rename field follows' in log, log
         if scenario == 'conflict':
