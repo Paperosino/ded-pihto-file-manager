@@ -149,22 +149,37 @@ try:
                 (case / 'gallery-rename-geometry.json').write_text(json.dumps(geometry, indent=2) + '\n')
                 fx, fy, fw, fh = geometry['field']
                 ax, ay, aw, ah = geometry['actions']
-                gx, gy, gw, gh = geometry['slot'] if geometry['slotPresent'] else geometry['gallery']
+                gx, gy, gw, gh = geometry['effective'] if geometry['slotPresent'] else geometry['gallery']
                 assert geometry['actionsVisible'] and aw > 0 and ah > 0, geometry
                 # Check field centering before requiring the new slot: baseline side
                 # placement must fail on its measured geometry, not a missing name.
                 expected_center = max(gx + aw / 2, min(fx + fw / 2, gx + gw - aw / 2))
                 assert abs(ax + aw / 2 - expected_center) <= 1, geometry
                 assert geometry['slotPresent'], geometry
-                sx, sy, sw, sh = geometry['slot']
+                sx, sy, sw, sh = geometry['effective']
                 expected_center = max(sx + aw / 2, min(fx + fw / 2, sx + sw - aw / 2))
                 assert abs(ax + aw / 2 - expected_center) <= 1, geometry
                 assert sw >= aw and sh >= ah and sx - 1 <= ax and sy - 1 <= ay, geometry
                 assert ax + aw <= sx + sw + 1 and ay + ah <= sy + sh + 1, geometry
+                gx, gy, gw, gh = geometry['gallery']
+                assert gx - 1 <= ax and gy - 1 <= ay and ax + aw <= gx + gw + 1 and ay + ah <= gy + gh + 1, geometry
+                nx, ny, nw, nh = geometry['originalName']
+                cx, cy, cw, ch = geometry['scrollClip']
+                card_x, card_y, card_w, card_h = geometry['sourceCard']
+                # Theme.small is the existing 8px clearance. A source-card fit
+                # must retain the pre-F2 name position rather than use fallback.
+                fits_above = (card_w >= aw and ny + nh / 2 - fh / 2 - 8 - ah >= cy
+                              and ny + nh / 2 + fh / 2 <= cy + ch)
+                if fits_above:
+                    assert geometry['anchored'], geometry
+                if geometry['anchored']:
+                    assert nw > 0 and nh > 0 and abs(fy + fh / 2 - ny - nh / 2) <= 1, geometry
                 assert geometry['obstacles'], geometry
                 for obstacle in geometry['obstacles']:
                     ox, oy, ow, oh = obstacle['rect']
-                    assert min(ax + aw, ox + ow) - max(ax, ox) <= 0.5 or min(ay + ah, oy + oh) - max(ay, oy) <= 0.5, (geometry, obstacle)
+                    overlaps = min(ax + aw, ox + ow) - max(ax, ox) > 0.5 and min(ay + ah, oy + oh) - max(ay, oy) > 0.5
+                    if overlaps:
+                        assert obstacle['kind'] == 'card' and obstacle['sourceCard'] and geometry['anchored'] and geometry['ownVisualsHidden'], (geometry, obstacle)
             original_uris = [uri(name) for name in sorted(before)]
             assert [row['uri'] for row in evidence['rowsBefore']] == original_uris, evidence
             assert evidence['sourceReceipt'][0]['uri'] == uri(source), evidence

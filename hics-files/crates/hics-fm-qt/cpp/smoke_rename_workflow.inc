@@ -16,6 +16,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         QJsonObject neighborReceipt;
         QJsonObject preArmSnapshot;
         QJsonObject galleryRenameGeometry;
+        QRectF galleryOriginalNameRect;
         QJsonObject lateWindow;
         QJsonObject lateTypeAdmission, lateTypeFirstError;
         QJsonArray pointerEvents;
@@ -497,6 +498,11 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
             diagnoseGallery("stage3 mismatch", rowFor(source));
             fail("source selection/current receipt mismatch"); return;
         }
+        if (mode == "gallery") {
+            auto* sourceCard = rowFor(source);
+            auto* sourceName = sourceCard ? qobject_cast<QQuickItem*>(object(sourceCard->property("renameNameSlot"))) : nullptr;
+            p.galleryOriginalNameRect = frameRect(sourceName);
+        }
         key(Qt::Key_F2);
         if (scenario == "rapid-input") {
             // Intentionally no frame, timer, focus check or callback between F2 and typing.
@@ -533,6 +539,15 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
             auto* gallery = view->findChild<QQuickItem*>("galleryView");
             auto* actions = view->findChild<QQuickItem*>("renameActionSurface");
             auto* slot = view->findChild<QQuickItem*>("galleryRenameActionSlot");
+            auto* editor = view->findChild<QQuickItem*>("newFolderEditor");
+            const auto reserved = editor ? editor->property("reservedActionRect").toRectF() : QRectF();
+            const auto effective = view->mapRectToScene(reserved);
+            auto* sourceCard = rowFor(source);
+            auto hidden = [&](const char* name) {
+                auto* item = sourceCard ? sourceCard->findChild<QQuickItem*>(name) : nullptr;
+                return item && (!item->isVisible() || item->opacity() == 0);
+            };
+            const bool ownVisualsHidden = hidden("galleryRibbonIcon") && hidden("galleryRibbonThumbnail") && hidden("cutVisualName");
             QJsonArray obstacles;
             // Actual visible scene rectangles, independent of editor placement properties.
             QList<QQuickItem*> pending{gallery};
@@ -546,11 +561,16 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
                 const bool toolbar = qobject_cast<QQuickAbstractButton*>(item) != nullptr;
                 if ((card || label || toolbar) && item->isVisible() && !visibleRect(item).isEmpty())
                     obstacles.append(QJsonObject{{"kind", card ? "card" : label ? "name" : "toolbar"},
-                        {"objectName", name}, {"rect", rectJson(visibleRect(item))}});
+                        {"objectName", name}, {"sourceCard", card && item->property("renameAnchorUri").toString() == source},
+                        {"rect", rectJson(visibleRect(item))}});
             }
             p.galleryRenameGeometry = QJsonObject{{"field", rectJson(frameRect(field))},
                 {"actions", rectJson(frameRect(actions))}, {"actionsVisible", actions && actions->isVisible()},
                 {"gallery", rectJson(visibleRect(gallery))}, {"slotPresent", slot != nullptr},
+                {"scrollClip", rectJson(visibleRect(view->findChild<QQuickItem*>("galleryScroll")))},
+                {"sourceCard", rectJson(visibleRect(sourceCard))},
+                {"effective", rectJson(effective)}, {"anchored", editor && editor->property("anchoredPlacement").toBool()},
+                {"ownVisualsHidden", ownVisualsHidden}, {"originalName", rectJson(p.galleryOriginalNameRect)},
                 {"slot", rectJson(visibleRect(slot))}, {"obstacles", obstacles}, {"frame", qint64(p.frame)}};
         }
         p.preArmSnapshot = QJsonObject{{"text", field->property("text").toString()},
