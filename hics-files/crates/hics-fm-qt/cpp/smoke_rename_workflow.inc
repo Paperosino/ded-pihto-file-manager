@@ -16,6 +16,9 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         QJsonObject neighborReceipt;
         QJsonObject preArmSnapshot;
         QJsonObject lateWindow;
+        QJsonArray pointerEvents;
+        QPointer<QObject> contextMenu;
+        bool contextMenuObserved = false;
         QString neighbor;
     };
     static RenameWorkflowProbe p;
@@ -111,15 +114,32 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         QKeyEvent press(QEvent::KeyPress, code, modifiers, text), release(QEvent::KeyRelease, code, modifiers, text);
         QCoreApplication::sendEvent(window, &press); QCoreApplication::sendEvent(window, &release);
     };
-    auto click = [&](QQuickItem* item) {
+    auto focusSnapshot = [&] {
+        auto* focus = window->activeFocusItem();
+        return QJsonObject{{"objectName", focus ? focus->objectName() : QString()},
+            {"class", focus ? QString::fromLatin1(focus->metaObject()->className()) : QString()},
+            {"field", field && field->hasActiveFocus()}, {"filter", filter && filter->hasActiveFocus()},
+            {"reason", focus ? QJsonValue::fromVariant(focus->property("focusReason")) : QJsonValue()}};
+    };
+    auto rectJson = [](const QRectF& rect) {
+        return QJsonArray{rect.x(), rect.y(), rect.width(), rect.height()};
+    };
+    auto click = [&](QQuickItem* item, Qt::MouseButton button = Qt::LeftButton) {
         if (!item || !item->isVisible() || !item->isEnabled() || visibleRect(item).isEmpty()) return false;
         const auto point = visibleRect(item).center();
         const auto global = window->mapToGlobal(point);
+        QJsonObject eventReceipt{{"stage", p.stage}, {"target", item->objectName()},
+            {"class", QString::fromLatin1(item->metaObject()->className())},
+            {"frame", rectJson(frameRect(item))}, {"visibleFrame", rectJson(visibleRect(item))},
+            {"point", QJsonArray{point.x(), point.y()}}, {"button", int(button)},
+            {"focusBefore", focusSnapshot()}, {"sourceReceipt", p.receipt}};
         for (auto type : {QEvent::MouseMove, QEvent::MouseButtonPress, QEvent::MouseButtonRelease}) {
-            QMouseEvent event(type, point, global, type == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton,
-                type == QEvent::MouseButtonPress ? Qt::LeftButton : Qt::NoButton, Qt::NoModifier);
+            QMouseEvent event(type, point, global, type == QEvent::MouseMove ? Qt::NoButton : button,
+                type == QEvent::MouseButtonPress ? button : Qt::NoButton, Qt::NoModifier);
             event.setTimestamp(++p.timestamp); QCoreApplication::sendEvent(window, &event);
         }
+        eventReceipt.insert("focusAfter", focusSnapshot());
+        p.pointerEvents.append(eventReceipt);
         return true;
     };
     auto rows = [&] {
@@ -381,7 +401,12 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
     if (p.stage == 6) {
         if (!ready()) return;
         p.stage = 7;
-        if (scenario == "cancel") key(Qt::Key_Escape);
+        if (scenario == "focus-own-cancel") {
+            if (!click(view->findChild<QQuickItem*>("createFolderCancel"))) { fail("own cancel button unavailable"); return; }
+        } else if (scenario == "focus-inside" || scenario == "focus-context-menu") {
+            if (!click(field, scenario == "focus-context-menu" ? Qt::RightButton : Qt::LeftButton)) { fail("actual editor pointer target unavailable"); return; }
+            if (scenario == "focus-context-menu") p.stage = 15;
+        } else if (scenario == "cancel") key(Qt::Key_Escape);
         else if (scenario == "rapid-input") key(Qt::Key_Return);
         else if (scenario.startsWith("focus-")) {
             if (!click(filter)) { fail("actual outside filter click unavailable"); return; }
@@ -409,16 +434,18 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         if (editor && editor->property("continuationPending").toBool()) { p.barrierStage = -1; return; }
         if (!ready() || owner->property("creatingDirectory").toBool()) return;
         if (owner != p.owner) { fail("operation changed pane owner"); return; }
-        if (invalid || scenario == "programmatic-focus") {
+        if (invalid || scenario == "programmatic-focus" || scenario == "focus-inside" || scenario == "focus-context-menu") {
             if (!view->property("newFolderEditing").toBool() || field != p.field
                 || field->property("text").toString() != typed || view->property("renameTargetUri").toString() != source
                 || currentUri() != source || selection() != p.receipt) { fail("failed/excluded input discarded frozen draft/current/selection"); return; }
+            if ((scenario == "focus-inside" || scenario == "focus-context-menu")
+                && (!field->hasActiveFocus() || !owner->property("creationError").toString().isEmpty())) { fail("editor interaction committed/refocused away from intact draft"); return; }
             if (invalid && (owner->property("creationError").toString().isEmpty() || !field->hasActiveFocus())) { fail("invalid outside click must retain inline error and refocus editor"); return; }
             if (scenario == "programmatic-focus" && (!filter->hasActiveFocus() || !owner->property("creationError").toString().isEmpty())) { fail("programmatic focus incorrectly committed/refocused"); return; }
             capture(".result.png", 8); return;
         }
         const auto expectedNeighbor = scenario == "tree-parent-next" ? target + p.neighbor.mid(source.size()) : p.neighbor;
-        const auto expected = continuation ? expectedNeighbor : scenario == "cancel" ? source : target;
+        const auto expected = continuation ? expectedNeighbor : (scenario == "cancel" || scenario == "focus-own-cancel") ? source : target;
         const auto selected = selection();
         if (continuation) {
             if (p.neighbor.isEmpty() || !view->property("newFolderEditing").toBool()
@@ -442,6 +469,12 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
             {"repeatPendingSeen", p.repeatPendingSeen}, {"repeatLateInjected", p.repeatLateInjected},
             {"cancelLateInjected", p.cancelLateInjected}, {"lateWindow", p.lateWindow},
             {"rapidInputSameDispatch", p.rapidInputSameDispatch},
+            {"pointerEvents", p.pointerEvents}, {"finalFocus", focusSnapshot()},
+            {"contextMenuObserved", p.contextMenuObserved},
+            {"fieldText", field ? field->property("text").toString() : QString()},
+            {"fieldCursor", field ? field->property("cursorPosition").toInt() : -1},
+            {"fieldSelectionStart", field ? field->property("selectionStart").toInt() : -1},
+            {"fieldSelectionEnd", field ? field->property("selectionEnd").toInt() : -1},
             {"fieldWidth", field ? field->width() : 0}, {"fieldHeight", field ? field->height() : 0},
             {"fieldFocus", field && field->hasActiveFocus()}, {"filterFocus", filter && filter->hasActiveFocus()}};
         QFile output(qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT") + ".json");
@@ -500,6 +533,34 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
             || owner != p.owner || selection() != p.receipt) { fail("post-evidence cleanup lost frozen editor before Escape"); return; }
         std::fprintf(stderr, "CLEANUP AFTER EVIDENCE: actual editor click restores focus before editor Escape\n");
         key(Qt::Key_Escape); p.stage = 9; return;
+    }
+    if (p.stage == 15) {
+        if (!ready()) return;
+        // Observe Qt's actual field context menu, never invoke its open/close API.
+        // Offscreen Qt mouse injection does not establish native Wayland/IME coverage.
+        for (auto* popup : window->contentItem()->findChildren<QObject*>()) {
+            if (popup->inherits("QQuickMenu") && popup->property("visible").toBool()) p.contextMenu = popup;
+        }
+        if (!p.contextMenu) {
+            for (auto* popup : root->findChildren<QObject*>())
+                if (popup->inherits("QQuickMenu") && popup->property("visible").toBool()) p.contextMenu = popup;
+        }
+        if (!p.contextMenu) { fail("real field right click did not expose an observable Qt context menu; native menu coverage unproved"); return; }
+        if (field != p.field || !view->property("newFolderEditing").toBool()
+            || field->property("text").toString() != typed || selection() != p.receipt
+            || view->property("renameTargetUri").toString() != source
+            || owner->property("creatingDirectory").toBool()) { fail("opening field context menu discarded or committed frozen draft"); return; }
+        p.contextMenuObserved = true;
+        auto* menuWindow = QGuiApplication::focusWindow();
+        if (!menuWindow) { fail("observable context menu has no focused window for real Escape"); return; }
+        QKeyEvent press(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier), release(QEvent::KeyRelease, Qt::Key_Escape, Qt::NoModifier);
+        QCoreApplication::sendEvent(menuWindow, &press); QCoreApplication::sendEvent(menuWindow, &release);
+        p.stage = 16; return;
+    }
+    if (p.stage == 16) {
+        if (!ready()) return;
+        if (p.contextMenu && p.contextMenu->property("visible").toBool()) { fail("Escape did not close field context menu"); return; }
+        p.stage = 7; return;
     }
     if (p.stage == 9) {
         if (!ready() || view->property("newFolderEditing").toBool() || owner->property("creatingDirectory").toBool()) return;

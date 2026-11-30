@@ -16,7 +16,7 @@ from fixture_inventory import inventory
 
 VIEWS = ('icons', 'details', 'columns', 'tree', 'gallery')
 CASES = ('next', 'next-chain', 'repeat-submit', 'repeat-submit-late', 'cancel-after-worker', 'rapid-input', 'previous', 'same-name', 'last-boundary', 'first-boundary',
-         'focus-valid', 'focus-conflict', 'focus-invalid', 'cancel',
+         'focus-valid', 'focus-conflict', 'focus-invalid', 'focus-own-cancel', 'focus-inside', 'focus-context-menu', 'cancel',
          'tab-conflict', 'tab-invalid', 'latest-pointer', 'programmatic-focus', 'tree-parent-next')
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--binary', type=Path, required=True)
@@ -142,6 +142,36 @@ try:
             assert 'identity' in evidence['sourceReceipt'][0], evidence
             assert evidence['preArmSnapshot']['text'] == typed and evidence['preArmSnapshot']['uri'] == uri(source), evidence
             assert evidence['preArmSnapshot']['receipt'] == evidence['sourceReceipt'], evidence
+            assert evidence['pointerEvents'], evidence
+            assert evidence['finalFocus']['field'] == evidence['fieldFocus'], evidence
+            assert evidence['finalFocus']['filter'] == evidence['filterFocus'], evidence
+            for pointer in evidence['pointerEvents']:
+                x, y = pointer['point']
+                left, top, width, height = pointer['visibleFrame']
+                assert width > 0 and height > 0 and left <= x <= left + width and top <= y <= top + height, pointer
+            if scenario.startswith('focus-'):
+                pointer = evidence['pointerEvents'][-1]
+                expected_target = ('createFolderCancel' if scenario == 'focus-own-cancel'
+                                   else 'newFolderName' if scenario in ('focus-inside', 'focus-context-menu')
+                                   else 'filterNeedle')
+                assert pointer['target'] == expected_target and pointer['sourceReceipt'] == evidence['sourceReceipt'], evidence
+                assert pointer['focusBefore']['field'], evidence
+                if scenario == 'focus-context-menu':
+                    assert pointer['button'] == 2 and evidence['contextMenuObserved'], evidence
+                if scenario in ('focus-inside', 'focus-context-menu'):
+                    assert evidence['editorOpen'] and evidence['fieldFocus'] and evidence['error'] == '', evidence
+                    assert evidence['editorTarget'] == uri(source) and evidence['currentUri'] == uri(source), evidence
+                    assert evidence['selected'] == evidence['sourceReceipt'], evidence
+                if scenario in ('focus-conflict', 'focus-invalid'):
+                    assert evidence['fieldText'] == typed and evidence['editorOpen'] and evidence['fieldFocus'] and evidence['error'], evidence
+                    assert evidence['editorTarget'] == uri(source) and evidence['currentUri'] == uri(source), evidence
+                    assert evidence['selected'] == evidence['sourceReceipt'], evidence
+                    assert evidence['fieldCursor'] == evidence['preArmSnapshot']['cursor'], evidence
+                    assert evidence['fieldSelectionStart'] == evidence['preArmSnapshot']['selectionStart'], evidence
+                    assert evidence['fieldSelectionEnd'] == evidence['preArmSnapshot']['selectionEnd'], evidence
+                elif scenario == 'focus-own-cancel':
+                    assert not evidence['editorOpen'] and evidence['error'] == '' and evidence['currentUri'] == uri(source), evidence
+                    assert evidence['selected'] == evidence['sourceReceipt'], evidence
             continuation = scenario in ('next', 'next-chain', 'repeat-submit', 'repeat-submit-late', 'previous', 'same-name', 'tree-parent-next')
             mutated = scenario in ('next', 'next-chain', 'repeat-submit', 'repeat-submit-late', 'cancel-after-worker', 'rapid-input', 'previous', 'first-boundary', 'last-boundary',
                                    'focus-valid', 'latest-pointer', 'tree-parent-next')
