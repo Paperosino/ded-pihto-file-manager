@@ -6,7 +6,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         ulong timestamp = 2100000;
         bool connected = false, dispatching = false, wakePending = false;
         bool repeatConnected = false, repeatPendingSeen = false, repeatLateInjected = false;
-        bool cancelLateInjected = false;
+        bool cancelLateInjected = false, sourceEndSent = false;
         bool rapidInputSameDispatch = false;
         QElapsedTimer deadline;
         QPointer<QObject> owner;
@@ -531,6 +531,26 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
             QWheelEvent wheel(point, global, QPoint(), QPoint(0, -12000), Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
             wheel.setTimestamp(++p.timestamp); QCoreApplication::sendEvent(window, &wheel);
             p.barrierStage = -1; return;
+        }
+        if (scenario == "last-boundary") {
+            const auto entries = rows();
+            if (entries.isEmpty() || entries.last().toObject().value("uri").toString() != source) {
+                fail("last-boundary source is not the exact last projection URI"); return;
+            }
+            if (!p.sourceEndSent) {
+                // Wait for the normal projection-switch focus handoff; End must
+                // traverse the real key route, never the toolbar/filter editor.
+                auto* focus = window->activeFocusItem();
+                while (focus && focus != view) focus = focus->parentItem();
+                if (!window->isActive() || focus != view) { p.barrierStage = -1; return; }
+                key(Qt::Key_End);
+                p.sourceEndSent = true;
+                p.barrierStage = -1;
+                return;
+            }
+            // ready() and moving=false above require a fresh settled frame after
+            // End. Keep the ordinary source click/F2 and all rename oracles.
+            if (currentUri() != source) { fail("real End did not select the exact last source URI"); return; }
         }
         auto* item = rowFor(source);
         if (!item) { fail("source has no actual visible delegate"); return; }
