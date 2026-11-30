@@ -624,3 +624,41 @@ git diff --check
   оставлять focus в ComboBox; getter parity не равна придуманному invariant.
   Setup не должен случайно активировать файл двойным кликом: проверять отсутствие
   activation/error/chooser side effects, а не только итоговый текст поля.
+
+### Асинхронное поле и глобальный ввод
+
+- SDK-проба локального eventFilter не доказывает порядок событий в приложении:
+  глобальный observer может раньше изменить revision и отменить pending работу.
+  После такого исправления проверять same-stack paste → Enter/Tab и отдельный
+  modifier press в настоящем root, до обработки очереди. Старое имя не должно
+  отправляться. Нельзя ради прохода отключать глобальную защиту revisions:
+  исключение ограничено текущим focused filename и отклоняемыми confirmation keys;
+  внешний клик, IME, другая цель/панель и новый ввод сохраняют отмену.
+- Родительский Drawer может забрать drag до active=true дочернего DragHandler.
+  При конфликте записывать grab/focus/Drawer.position ДО Escape. Защиту от swipe
+  включать от существующего native press владельца, с очисткой при cancel/reuse/
+  destruction; одного reorderActive после порога недостаточно. Не добавлять
+  конкурирующий MouseArea и не ослаблять Escape oracle ради зелёной пробы.
+
+- Для native fixture client paint и wl_display.sync не означают готовность сцены
+  compositor. Сверять реальный repaint/presentation и native focus; не лечить
+  недостающую готовность задержкой. Signal changed не обязан повторяться для уже
+  true состояния: проверять getter и actual protocol, включая wl_keyboard capability.
+- Запрет /tmp действует и на compositor XWayland sockets, D-Bus launcher и keymap
+  fixtures. Lazy Xwayland или WLR_XWAYLAND=/bin/false не запрещает создание X11
+  sockets. До запуска проверять исходники/feature flags; private labwc fixture
+  требует сборки xwayland=disabled и проверенного manifest. Не подменять отсутствующий
+  PRIMARY в Weston успешным PASS: выбирать подходящий зрелый приватный compositor.
+- Визуальный кадр после menu action снимать после visible=false и нового frame;
+  ранний ввод во время exit проверять отдельным сценарием, не ждать away его дефект.
+- libtest ok не означает исполнение conditional helper ветвей. При SKIPPED сохранять
+  raw cargo stdout/stderr, перечислять реальные неисполненные сценарии отдельно от
+  self-test счётчика и не объявлять их доказанными по суммарному числу зелёных тестов.
+
+- Снятие pending во время window-level press может включить кнопку ещё до Qt
+  target admission. Проверять raw press/release по изначально disabled Confirm,
+  а не helper, который отказывается нажимать disabled. Отменять freshness/worker
+  синхронно; запрет подтверждения удерживать до завершения доставки. Не задерживать
+  весь busy ради этого: Ctrl+X и другой допустимый ввод должны сохранять поведение.
+  Отложенный callback не снимает блокировку нового чтения; проверять повторную
+  вставку в том же стеке и уничтожение context. Не выдавать mouse-пробу за touch/pen.

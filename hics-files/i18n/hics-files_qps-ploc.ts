@@ -686,6 +686,10 @@
             <source>Places</source>
             <translation>[!! Places !!]</translation>
         </message>
+        <message>
+            <source>Select only the name when renaming files</source>
+            <translation>[!! Select only the name when renaming files !!]</translation>
+        </message>
     </context>
     <context>
         <name>MoveDialog</name>
@@ -780,7 +784,19 @@
             <source>Paste needs complete byte escapes. Select the complete escape sequence or correct the byte name first.</source>
             <translation>[!! Paste needs complete byte escapes. Select the complete escape sequence or correct the byte name first. !!]</translation>
         </message>
-    </context>
+        <message>
+      <source>Reading clipboard…</source>
+      <translation>Ĥíĉš Fíĺéš: Ŕéáđíńĝ ĉĺíṕƀóáŕđ…······</translation>
+    </message>
+    <message>
+      <source>Could not read clipboard. Try copying the text again.</source>
+      <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ ŕéáđ ĉĺíṕƀóáŕđ. Ţŕý ĉóṕýíńĝ ţĥé ţéẋţ áĝáíń.··················</translation>
+    </message>
+    <message>
+      <source>Name</source>
+      <translation>Ĥíĉš Fíĺéš: Ńámé·</translation>
+    </message>
+</context>
     <context>
         <name>PermanentDeleteDialog</name>
         <message>
@@ -1373,6 +1389,10 @@
         <message>
             <source>Updating places…</source>
             <translation>[!! Updating places… !!]</translation>
+        </message>
+        <message>
+            <source>Move %1 to %2</source>
+            <translation>[!! Move %1 to %2 !!]</translation>
         </message>
     </context>
     <context>

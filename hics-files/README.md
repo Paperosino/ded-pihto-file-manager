@@ -28,11 +28,11 @@ Qt 6.9, ядро Linux 6.18. Лицензия — GPL-3.0-or-later, постав
 ## Ключевые технические ставки
 
 1. Копирование — `reflink` → `copy_file_range` → `sendfile` → `read/write`,
-   но главное — **батчинг**: на мелких файлах разница в 20× объясняется числом
-   syscall, а не их типом.
-2. `io_uring` — только для массовых `statx`/`openat`; buffered-копирование он
-   не ускоряет.
-3. Модель каталога — плоский `Vec<RowSnapshot>` (32 байта) в Rust; Qt-модель —
+   батчинг и выбор стратегии проверяются на реальных рабочих наборах, без
+   обещания универсального ускорения.
+2. `io_uring` для metadata/IO рассматривается по измерениям; его наличие
+   само по себе не считается ускорением buffered-копирования.
+3. Модель каталога — плоские snapshots в Rust; Qt-модель —
    тонкая проекция с батчированными сигналами.
 4. Декодеры и распаковщики — в изолированных процессах (bwrap + seccomp +
    landlock + rlimits по классам).
@@ -66,12 +66,21 @@ QuickTemplates2. `build.rs` получает версию и пути через
 
 Для предпросмотра сборка создаёт отдельный `hics-fm-preview` рядом с приложением. `bubblewrap` используется при доступности; фактическая изоляция и ограничения описаны в [описании среза](docs/implementation/VIEWS_AND_PREVIEW.md).
 
-Для проверенного асинхронного чтения внешнего файлового clipboard на Qt 6.12.0
-есть отдельная приватная сборка Wayland runtime; системный Qt не заменяется:
+Для асинхронного чтения внешнего файлового буфера и текста в имени
+(Clipboard/PRIMARY) на Qt 6.12.0 используется приватный Wayland runtime v2;
+системный Qt не заменяется. Обычный `cargo run` использует системный Qt и не
+подтверждает доступность этого транспорта. Встраивание runtime в штатную поставку
+и поддержка минимальной Qt 6.9 пока не завершены.
+
+Перед созданием каталогов проверить дисковую ФС через `findmnt -T /var/tmp`;
+`/tmp`, tmpfs и ramfs запрещены для рабочих файлов и тестов.
 
 ```sh
-python3 tooling/qt-wayland-runtime/build.py --work /tmp/hics-qt-wayland --jobs 2
-python3 tooling/qt-wayland-runtime/run.py --runtime /tmp/hics-qt-wayland/runtime --binary target/debug/hics-fm-app
+export TMPDIR=/var/tmp/dpfm/tmp
+export CARGO_TARGET_DIR=/var/tmp/dpfm/target-base
+cargo build --offline --locked -p hics-fm-app
+python3 tooling/qt-wayland-runtime/build.py --work /var/tmp/dpfm/hics-qt-wayland-v2 --jobs 2
+python3 tooling/qt-wayland-runtime/run.py --runtime /var/tmp/dpfm/hics-qt-wayland-v2/runtime --binary "$CARGO_TARGET_DIR/debug/hics-fm-app"
 ```
 
 [Контракт, зависимости и ограничения](tooling/qt-wayland-runtime/README.md).

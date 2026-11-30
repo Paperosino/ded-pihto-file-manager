@@ -21,6 +21,7 @@ parser.add_argument('--binary', type=Path, required=True)
 parser.add_argument('--output', type=Path, required=True)
 parser.add_argument('--view', choices=('icons', 'details'), default='details')
 parser.add_argument('--case', choices=('newline-ctrlv', 'cap-shift-insert', 'raw-menu'))
+parser.add_argument('--pending-pointer', action='store_true', help='same-stack raw click on disabled confirmation during clipboard read')
 a = parser.parse_args()
 
 
@@ -47,7 +48,7 @@ output = disk_path(a.output)
 if output.exists():
     parser.error('output must be fresh')
 output.mkdir(mode=0o700)
-result = dict(status='running', view=a.view, appSha256=hashlib.sha256(binary.read_bytes()).hexdigest(), cases=[],
+result = dict(status='running', view=a.view, pendingPointer=a.pending_pointer, appSha256=hashlib.sha256(binary.read_bytes()).hexdigest(), cases=[],
               unproved=['physical Wayland/X11 input', 'PRIMARY', 'IME/platform clipboard manager',
                         'screen-reader behavior', 'Tree/Columns/Gallery and other locales', 'bounded asynchronous foreign clipboard acquisition'])
 base = {key: value for key, value in os.environ.items() if not key.startswith('HICS_FM_')}
@@ -90,7 +91,7 @@ try:
         def uri(name):
             return 'file://' + quote_from_bytes(os.fsencode(home) + b'/' + name, safe='/')
 
-        env = base | dict(HOME=str(home), XDG_RUNTIME_DIR=str(runtime), TMPDIR=str(temporary),
+        env = base | dict(HICS_FM_TEST_FILENAME_PENDING_POINTER='1' if a.pending_pointer else '0', HOME=str(home), XDG_RUNTIME_DIR=str(runtime), TMPDIR=str(temporary),
             XDG_CONFIG_HOME=str(case / 'config'), XDG_DATA_HOME=str(case / 'data'),
             XDG_STATE_HOME=str(case / 'state'), XDG_CACHE_HOME=str(case / 'cache'),
             DBUS_SESSION_BUS_ADDRESS='unix:path=' + str(case / 'absent-bus'),
@@ -138,7 +139,7 @@ try:
                 assert not snap['error'] and not snap['pasteRejected'] and not snap['readOnly'], precommit
                 steps = precommit['steps']
                 assert [step['label'] for step in steps] == (['initial F2', 'malformed menu paste refused'] if scenario == 'raw-menu'
-                                                           else ['initial F2']) + ['paste result', 'Undo', 'Redo'], steps
+                                                           else ['initial F2', 'pending paste confirmations refused']) + ['paste result', 'Undo', 'Redo'], steps
                 for step in steps:
                     assert step['paneCurrentIndex'] == step['viewportCurrentIndex'] >= 0, step
                     assert step['mode'] == ('icons' if a.view == 'icons' else 'list'), step

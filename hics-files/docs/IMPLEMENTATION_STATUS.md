@@ -2,6 +2,32 @@
 
 Цель: полная реализация всего входного ТЗ на Rust + QML и соответствие оформлению/анимациям HICS. Цель не заменяется готовностью одного среза. Дата начала: 27.11.2026.
 
+## Disabled confirmation и pending paste, 30.11.2026
+
+Actual-app adversarial mouse-проба воспроизвела закрытие rename со старым draft
+при клике по изначально disabled Confirm. Чтение теперь отменяется синхронно,
+confirmation admission удерживается до завершения доставки; busy/Cut не задержаны.
+Четыре pointer-case списка/значков + два menu-case PASS; новый same-stack read
+защищён от старого callback. 778 тестов и строгий Clippy PASS, native component
+Clipboard/PRIMARY 4/4, свежий RU narrow Gallery кадр проверен. Touch/pen, mkdir
+и обе split-панели этим не доказаны. Реестр не повышался. Подробности:
+`docs/implementation/ASYNC_CLIPBOARD_INTEGRATION_2026_11_30.md`.
+
+## Async clipboard, rename preference и bookmark drag, 30.11.2026
+
+Подключены ограниченный worker-backed Clipboard/PRIMARY transport, сохраняемая
+политика выделения имени и pointer reorder закладок. Исправлены конфликты modal
+с фоновым band, centroid reset, повторный Ctrl+H и ранний Enter/Tab при paste.
+В Gallery короткая подпись находится у поля; сохранено field-centered placement.
+
+778 Rust ok, strict Clippy/fmt/static/helper gates и targeted GUI проходят.
+Четыре условных Rust-сценария (full disk, nearly-full, trashless, absent btime)
+не исполнены; это явно отделено от PASS. Native external text transport проходит
+4 Clipboard/PRIMARY cases в приватном no-Xwayland labwc; native file URI regression
+на private Qt v2 также проходит. GUI/IME/AT, XWayland и packaging остаются открыты.
+Реестр: 56 met / 265 partial / 1557 unassessed; процента общей готовности это не задаёт.
+[Доказательства, пропуски и следующий проход](implementation/ASYNC_CLIPBOARD_INTEGRATION_2026_11_30.md).
+
 ## Entry completion, paste и Places, 30.11.2026
 
 Подключены места/закладки с worker IO и atomic TOML, политика вставки имени,

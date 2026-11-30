@@ -14,10 +14,12 @@ class FilenamePastePolicy : public QObject {
     Q_PROPERTY(bool blocked READ blocked WRITE setBlocked)
     Q_PROPERTY(double inputRevision READ inputRevision WRITE setInputRevision)
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
+    Q_PROPERTY(bool confirmationBlocked READ confirmationBlocked NOTIFY busyChanged)
 public:
     explicit FilenamePastePolicy(QObject* parent = nullptr);
     ~FilenamePastePolicy() override;
     bool busy() const { return m_busy; }
+    bool confirmationBlocked() const { return m_busy || m_confirmationHold; }
     QQuickTextInput* target() const { return m_target; }
     void setTarget(QQuickTextInput* target);
     bool escaped() const { return m_escaped; }
@@ -47,5 +49,7 @@ private:
     double m_inputRevision = 0;
     quint64 m_scopeEpoch = 0;
     quint64 m_editEpoch = 0;
+    bool m_confirmationHold = false;
+    quint64 m_confirmationGeneration = 0;
 };
 }

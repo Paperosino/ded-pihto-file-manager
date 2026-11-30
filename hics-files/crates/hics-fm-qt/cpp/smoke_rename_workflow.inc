@@ -757,7 +757,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         } else if (scenario == "focus-keyboard-select-all-after-undo") {
             // Controlled clipboard seed; Ctrl+C must copy through the actual
             // TextInput key path, without any field/private method invocation.
-            QGuiApplication::clipboard()->setText(QStringLiteral("rename-keyboard-seed"));
+            hics::FilenameClipboardReader::publishText(QStringLiteral("rename-keyboard-seed"));
             key(Qt::Key_A, Qt::ControlModifier);
             key(Qt::Key_Delete);
             const auto textAfterDelete = field->property("text").toString();
@@ -773,7 +773,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         } else if (scenario == "focus-menu-actions") {
             // Controlled fixture clipboard setup; all subsequent clipboard changes
             // must come from real menu commands on this frozen editor.
-            QGuiApplication::clipboard()->setText(QStringLiteral("rename-menu-seed"));
+            hics::FilenameClipboardReader::publishText(QStringLiteral("rename-menu-seed"));
             p.stage = 17;
         } else if (scenario == "focus-drag") {
             if (!click(filter, Qt::LeftButton, true)) { fail("outside drag target unavailable"); return; }

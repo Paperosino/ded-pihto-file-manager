@@ -332,7 +332,10 @@ FocusScope {
     }
     property bool paneActive: true
     onPaneActiveChanged: if (!paneActive) outsideRenameAttempt = null
-    onExternalModalOpenChanged: if (externalModalOpen) outsideRenameAttempt = null
+    onExternalModalOpenChanged: if (externalModalOpen) {
+        outsideRenameAttempt = null
+        if (band) cancelBand()
+    }
     onContextMenuShowingChanged: if (contextMenuShowing) outsideRenameAttempt = null
     property var outsideRenamePress: null
     property var outsideRenameAttempt: null
@@ -619,6 +622,7 @@ FocusScope {
         visible: root.newFolderEditing
         directoryModel: root.entryEditOwner || root.activeDirectoryModel
         renameMode: root.renamingEntry
+        galleryPlacement: root.galleryActive
         continuationPending: root.renameAdvance !== null
         onCancelRequested: root.cancelNewFolder()
         onSynchronousRenameRejected: root.renameAdvance = null
@@ -1838,7 +1842,7 @@ FocusScope {
         // reach the row's own TapHandler before this surface's handlers consider it, and a
         // surface declared after the Loader would otherwise sit on top of every row.
         z: -1
-        enabled: !root.newFolderEditing && !root.columnsActive && !root.treeActive && !root.galleryActive
+        enabled: !root.newFolderEditing && !root.columnsActive && !root.treeActive && !root.galleryActive && !root.externalModalOpen
         // Admission must exclude the header before a handler can steal a grab.
         // Checking bandMayStartAt after activeChanged is too late for its controls.
         Item {
@@ -1857,7 +1861,7 @@ FocusScope {
                 dragThreshold: Qt.styleHints.startDragDistance
                 // Allow takeover once background movement exceeds the system threshold.
                 grabPermissions: PointerHandler.CanTakeOverFromAnything
-                enabled: root.bandAvailable && !root.contextMenuShowing
+                enabled: root.bandAvailable && !root.contextMenuShowing && !root.externalModalOpen
                 // Qt 6.12 sets active=false before emitting grabChanged. Finish here,
                 // never from onActiveChanged, which can also run during grab arbitration.
                 onGrabChanged: (transition, point) => {

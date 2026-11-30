@@ -127,12 +127,23 @@ FilenamePastePolicy::~FilenamePastePolicy() = default;
 void FilenamePastePolicy::invalidateScope() {
     ++m_scopeEpoch;
     m_reader->cancel();
+    if (m_busy || m_confirmationHold) {
+        // Cancel the read immediately without enabling confirmation midway
+        // through the press that cancelled it, before Qt target admission.
+        m_confirmationHold = true;
+        const auto generation = ++m_confirmationGeneration;
+        QMetaObject::invokeMethod(this, [this, generation] {
+            if (m_confirmationGeneration != generation) return;
+            m_confirmationHold = false;
+            if (!m_busy) emit busyChanged();
+        }, Qt::QueuedConnection);
+    }
     if (m_busy) { m_busy = false;emit busyChanged(); }
 }
 void FilenamePastePolicy::copy() {
     QPointer<QQuickTextInput> field = m_target;
     if (!field || !field->isEnabled() || field->echoMode() != QQuickTextInput::Normal
-            || field->selectedText().isEmpty()) return;
+            || field->selectionStart() >= field->selectionEnd() || field->selectedText().isEmpty()) return;
     FilenameClipboardReader::publishText(field->selectedText());
 }
 void FilenamePastePolicy::cut() {
@@ -140,7 +151,7 @@ void FilenamePastePolicy::cut() {
     QPointer<QQuickTextInput> field = m_target;
     if (!field || m_blocked || m_busy || !field->isEnabled() || field->isReadOnly()
             || field->echoMode() != QQuickTextInput::Normal
-            || field->isInputMethodComposing() || field->selectedText().isEmpty()) return;
+            || field->isInputMethodComposing() || field->selectionStart() >= field->selectionEnd() || field->selectedText().isEmpty()) return;
     const auto scope = m_scopeEpoch;
     const auto edit = m_editEpoch;
     copy();
@@ -187,7 +198,9 @@ bool FilenamePastePolicy::eventFilter(QObject* watched, QEvent* event) {
         paste();
         return true;
     }
-    if (m_busy && (event->type() == QEvent::KeyPress || event->type() == QEvent::MouseButtonPress
+    // Actual edits/cursor changes cancel through input signals. Modifiers and
+    // confirmation keys must leave a pending read visible to QML admission.
+    if (m_busy && (event->type() == QEvent::MouseButtonPress
             || event->type() == QEvent::FocusOut)) {
         QPointer<FilenamePastePolicy> self(this);
         invalidateScope();
@@ -208,7 +221,7 @@ bool FilenamePastePolicy::eventFilter(QObject* watched, QEvent* event) {
         const auto scope = m_scopeEpoch;
         QCoreApplication::sendEvent(field, &cleanup);
         if (self && field && m_target == field && m_scopeEpoch == scope && field->echoMode() == QQuickTextInput::Normal
-                && !field->selectedText().isEmpty())
+                && field->selectionStart() < field->selectionEnd() && !field->selectedText().isEmpty())
             FilenameClipboardReader::publishText(field->selectedText(), true);
         return true;
     }

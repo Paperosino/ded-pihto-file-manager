@@ -276,6 +276,54 @@ int main(int argc, char** argv) {
     const auto typed = field.text();
     settle();
     check(field.text() == typed && field.text() != "spendingble", "typing cancels pending read and remains editable");
+    for (const bool cut : {false, true}) {
+        field.setReadOnly(false);field.setText("old.txt");field.selectAll();
+        field.remove(0, field.text().size());field.undo();
+        reportField("empty-range after undo", field);
+        check(field.text() == "old.txt" && field.selectionStart() == field.selectionEnd(), "undo restores name with empty real range");
+        hics::FilenameClipboardReader::publishText("clipboard sentinel");
+        QTest::keyClick(&window, cut ? Qt::Key_X : Qt::Key_C, Qt::ControlModifier);
+        check(clip->text() == "clipboard sentinel" && field.text() == "old.txt", "empty real range cannot copy/cut stale selectedText");
+        field.deselect();field.selectAll();
+        QTest::keyClick(&window, Qt::Key_C, Qt::ControlModifier);
+        check(clip->text() == "old.txt", "explicit reselect copies complete restored name");
+    }
+    resetLazy();
+    hics::FilenameClipboardReader::publishText("pending");
+    policy.paste();
+    policy.invalidateScope();
+    check(!policy.busy() && policy.confirmationBlocked(), "cancel stops read but holds confirmation through current input delivery");
+    QCoreApplication::sendPostedEvents(&policy, QEvent::MetaCall);
+    check(!policy.busy() && !policy.confirmationBlocked(), "cancel clears admission on next event-loop turn");
+    settle();
+    check(field.text() == "stable" && !field.canUndo(), "cancelled read never inserts stale text");
+    policy.paste();
+    policy.invalidateScope();
+    policy.paste();
+    QCoreApplication::sendPostedEvents(&policy, QEvent::MetaCall);
+    check(policy.busy(), "older deferred cancellation cannot clear newer read");
+    settle();
+    check(field.text() == "spendingble", "new read survives old deferred cancellation");
+    resetLazy();
+    hics::FilenameClipboardReader::publishText("pending");
+    policy.paste();
+    policy.setInputRevision(policy.inputRevision() + 1);
+    policy.cut();
+    check(field.text() == "sble" && clip->text() == "ta",
+        "input cancellation holds confirmation without blocking Cut");
+    settle();
+    check(field.text() == "sble", "cancelled paste cannot overwrite Cut");
+    for (const auto key : {Qt::Key_Return, Qt::Key_Enter, Qt::Key_Shift, Qt::Key_Control}) {
+        resetLazy();
+        hics::FilenameClipboardReader::publishText("pending");
+        policy.paste();
+        check(policy.busy(), "confirmation fixture starts with pending read");
+        QKeyEvent press(QEvent::KeyPress, key, Qt::NoModifier);
+        QCoreApplication::sendEvent(&field, &press);
+        check(policy.busy() && field.text() == "stable", "confirmation/modifier does not cancel pending read");
+        settle();
+        check(field.text() == "spendingble", "pending paste survives confirmation/modifier");
+    }
     resetLazy();
     QQuickTextInput nativeReadonly(window.contentItem());
     nativeReadonly.setText("stable");nativeReadonly.select(1, 3);

@@ -253,13 +253,55 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FILENAME_PASTE") == 1) {
         if (p.initialStart != 0 || p.initialEnd != p.initial.lastIndexOf('.')
             || owner->property("renameEscaped").toBool() != raw) { fail("initial basename/extension or byte-mode precondition"); return; }
         p.steps.append(snapshot("initial F2"));
-        QGuiApplication::clipboard()->setText(raw ? QStringLiteral("\\xF") : payload);
+        hics::FilenameClipboardReader::publishText(raw ? QStringLiteral("\\xF") : payload);
         if (raw) {
             if (!click(field, Qt::RightButton)) { fail("raw actual context menu request unavailable"); return; }
             p.stage = 4;
         } else {
             key(scenario == "newline-ctrlv" ? Qt::Key_V : Qt::Key_Insert,
                 scenario == "newline-ctrlv" ? Qt::ControlModifier : Qt::ShiftModifier);
+            if (qEnvironmentVariableIntValue("HICS_FM_TEST_FILENAME_PENDING_POINTER") == 1) {
+                auto* confirm = editor->findChild<QQuickItem*>("createFolderConfirm");
+                if (!field->property("filenameClipboardPending").toBool() || !confirm
+                    || !confirm->isVisible() || confirm->isEnabled()) {
+                    fail("pending pointer precondition: visible disabled confirmation required"); return;
+                }
+                // Bypass the ordinary click helper: disabled targets still receive
+                // window-level pointer input before Qt resolves item admission.
+                const auto point = visibleRect(confirm).center();
+                for (const auto type : {QEvent::MouseMove, QEvent::MouseButtonPress, QEvent::MouseButtonRelease}) {
+                    QMouseEvent event(type, point, window->mapToGlobal(point),
+                        type == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton,
+                        type == QEvent::MouseButtonPress ? Qt::LeftButton : Qt::NoButton, Qt::NoModifier);
+                    event.setTimestamp(++p.timestamp); QCoreApplication::sendEvent(window, &event);
+                }
+                if (!intact() || !field->property("filenameClipboardPending").toBool()
+                    || !field->hasActiveFocus() || field->property("text").toString() != p.initial) {
+                    fail("disabled confirmation pointer cancelled paste or admitted stale draft"); return;
+                }
+            }
+            if (qEnvironmentVariableIntValue("HICS_FM_TEST_FILENAME_PENDING_POINTER") == 1) {
+                // Supersede the cancelled read in the same stack; its deferred
+                // busy-clear must not enable confirmation for this newer read.
+                key(scenario == "newline-ctrlv" ? Qt::Key_V : Qt::Key_Insert,
+                    scenario == "newline-ctrlv" ? Qt::ControlModifier : Qt::ShiftModifier);
+                auto* policy = editor->findChild<hics::FilenamePastePolicy*>();
+                if (!policy) { fail("actual filename policy unavailable"); return; }
+                QCoreApplication::sendPostedEvents(policy, QEvent::MetaCall);
+                if (!field->property("filenameClipboardPending").toBool()) {
+                    fail("old cancellation cleared newer pending paste admission"); return;
+                }
+            }
+            // Same-stack input before the queued reader can finish: neither
+            // confirmation nor a modifier may commit the previous draft.
+            for (const auto pendingKey : {Qt::Key_Return, Qt::Key_Enter, Qt::Key_Tab, Qt::Key_Backtab}) {
+                key(pendingKey, pendingKey == Qt::Key_Backtab ? Qt::ShiftModifier : Qt::NoModifier);
+                if (!intact() || owner->property("creatingDirectory").toBool()
+                    || !field->hasActiveFocus() || field->property("text").toString() != p.initial) {
+                    fail("pending paste confirmation changed source/draft/focus"); return;
+                }
+            }
+            p.steps.append(snapshot("pending paste confirmations refused"));
             p.stage = 8;
         }
         return;
@@ -291,7 +333,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FILENAME_PASTE") == 1) {
         p.steps.append(snapshot("malformed menu paste refused")); capture(".invalid.png", 6); return;
     }
     if (p.stage == 6) {
-        QGuiApplication::clipboard()->setText(payload);
+        hics::FilenameClipboardReader::publishText(payload);
         if (!click(field, Qt::RightButton)) { fail("second actual menu request unavailable"); return; }
         p.stage = 7; return;
     }

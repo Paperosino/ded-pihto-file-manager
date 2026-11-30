@@ -249,6 +249,12 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_SELECTION") == 1) {
         if (failedField) qWarning() << "rename-selection field" << failedField->property("text")
             << failedField->property("selectionStart") << failedField->property("selectionEnd")
             << failedField->property("cursorPosition") << failedField->hasActiveFocus();
+        auto* prefs = m_engine.rootContext()->contextProperty("hicsPreferences").value<QObject*>();
+        qWarning() << "rename-selection readiness" << model->property("count") << model->property("showHidden")
+            << model->property("busy") << model->property("refreshing") << model->property("sorting")
+            << root->property("fontsReady") << "frame/barrier" << p.frame << p.barrier << p.barrierStage
+            << "preferences" << (prefs ? prefs->property("ready") : QVariant())
+            << (prefs ? prefs->property("busy") : QVariant());
         QCoreApplication::exit(865);
     };
     if (p.deadline.elapsed() > 14000) { fail("deadline"); return; }
@@ -310,7 +316,10 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_SELECTION") == 1) {
             || !QFile::exists(QDir::homePath() + "/../rename-selection-fixture")) { fail("not owned fixture"); return; }
         if (!ready() || !preferences->property("ready").toBool() || preferences->property("busy").toBool()) return;
         if (expectedText.startsWith('.') && !model->property("showHidden").toBool()) {
-            key(Qt::Key_H, Qt::ControlModifier); p.barrierStage = -1; return;
+            // Direct Qt key delivery needs its declared content focus setup.
+            view->forceActiveFocus();
+            key(Qt::Key_H, Qt::ControlModifier);
+            p.barrierStage = -1; return;
         }
         if (model->property("count").toInt() != (scenario == "continuation" ? 2 : 1)) return;
         if (preferences->property("renameSelectBasenameOnly").toBool() != initial) { fail("wrong committed preference"); return; }

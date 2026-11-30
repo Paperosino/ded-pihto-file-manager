@@ -15165,23 +15165,30 @@
     "FolderModel.prepareRename/renameEntry/start_namespace_change: selected raw-name URI snapshot, atomic NoReplace, inline errors, post-listing selection",
     "FileView.beginRename and NewFolderEditor.renameMode: F2/toolbar/context menu, basename selection, IME guard and cancel",
     "2026-11-27: committed mkdir/rename use incremental refresh; result selection waits for a read generation started after commit. Older read cannot consume pending result. Known unrelated EntryIds persist.",
-    "2026-11-27: immutable UI rename snapshot carries LocalIdentity through Mutation::Rename.expected_source; fresh admission predicate precedes Begin. Backend NoReplaceChecked pins O_PATH/no-follow source, checks descriptor and current name before no-clobber syscall; post-target observation verifies full known identity. See RENAME_PRECONDITIONS.md."
+    "2026-11-27: immutable UI rename snapshot carries LocalIdentity through Mutation::Rename.expected_source; fresh admission predicate precedes Begin. Backend NoReplaceChecked pins O_PATH/no-follow source, checks descriptor and current name before no-clobber syscall; post-target observation verifies full known identity. See RENAME_PRECONDITIONS.md.",
+    "2026-11-30: PreferencesModel persists interaction.rename_select_basename_only (default true) through its shared atomic-save queue; FileView captures committed policy for each new editor. Directories/new folders keep full selection; active drafts retain their captured policy."
    ],
    "verification_evidence": [
     "Standalone HICS_FM_SMOKE_RENAME PASS: basename cases, Escape/no-op, multi-selection guard, synthetic IME, too-long UTF-8, conflict contents preserved, real rename and reveal",
     "Final full combined normal and narrow/reduced-motion with all 12 GUI probes PASS; rename draft and success frames visually inspected",
-    "141 workspace tests/build/strict Clippy PASS; captured optional-field predicate, real distinct-inode replacement and symlink-object guards, stale pre-Begin empty journal and controlled post-Begin Begin+Abort gate. GUI normal/narrow with watcher stopped refuses stale source and preserves draft/focus/both data/no mutation records. Not an atomic compare-inode guarantee."
+    "141 workspace tests/build/strict Clippy PASS; captured optional-field predicate, real distinct-inode replacement and symlink-object guards, stale pre-Begin empty journal and controlled post-Begin Begin+Abort gate. GUI normal/narrow with watcher stopped refuses stale source and preserves draft/focus/both data/no mutation records. Not an atomic compare-inode guarantee.",
+    "2026-11-30: /var/tmp/dpfm/rename-pref-five-ru/result.json: 170 selection cases across five views and both policies plus four actual menu/restart phases, ru/narrow; exact raw-byte namespace/inode/payload inventory and empty journal. Earlier en/List matrix: 38 cases. See ASYNC_CLIPBOARD_INTEGRATION_2026_11_30.md; controlled Qt window input, not physical compositor/IME/AT acceptance."
    ],
-   "remaining": "Full file-delegate inline editing, user basename preference, Tab/focus-loss workflow, grapheme paste handling, filesystem-specific/case-only rename, source inode revalidation, journal/undo/crash recovery and native input/accessibility acceptance remain absent/unverified."
+   "remaining": "Native application input/IME/accessibility, cross-window live settings and configuration write-failure UI remain unproved. Controlled local five-view selection and restart persistence do not establish these scenarios."
   },
   {
    "id": "REQ-SEL-936",
    "source": "docs/spec/13-interaction.md",
    "line": 1113,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "2026-11-30: PreferencesModel persists interaction.rename_select_basename_only (default true) through its shared atomic-save queue; FileView captures committed policy for each new editor. Directories/new folders keep full selection; active drafts retain their captured policy."
+   ],
+   "verification_evidence": [
+    "2026-11-30: /var/tmp/dpfm/rename-pref-five-ru/result.json: 170 selection cases across five views and both policies plus four actual menu/restart phases, ru/narrow; exact raw-byte namespace/inode/payload inventory and empty journal. Earlier en/List matrix: 38 cases. See ASYNC_CLIPBOARD_INTEGRATION_2026_11_30.md; controlled Qt window input, not physical compositor/IME/AT acceptance."
+   ],
+   "remaining": "Native application input/IME/accessibility, cross-window live settings and configuration write-failure UI remain unproved. Controlled local five-view selection and restart persistence do not establish these scenarios."
   },
   {
    "id": "REQ-SEL-937",
@@ -15279,11 +15286,14 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "docs/implementation/ENTRY_PASTE_PLACES_2026_11_30.md: connected implementation and explicit remaining scope; not full requirement acceptance"
+    "docs/implementation/ENTRY_PASTE_PLACES_2026_11_30.md: connected implementation and explicit remaining scope; not full requirement acceptance",
+    "2026-11-30: bounded async FilenameClipboardReader uses Qt-owned Wayland v2 offers for Clipboard and PRIMARY; immutable owned text publisher, cancel/source/lifetime guards and worker-owned stream. Versioned private Qt runtime builder/validator is provided without system installation."
    ],
    "verification_evidence": [
-    "Qt 6.12 native baseline/policy/lazy-callback differential probes; six actual-app Details/Icons paste/Undo/Redo/Enter cases with independent precommit and final byte inventory/journal. PRIMARY/native/other-view matrix and async bounded acquisition remain open. See ENTRY_PASTE_PLACES_2026_11_30.md."
-   ]
+    "Qt 6.12 native baseline/policy/lazy-callback differential probes; six actual-app Details/Icons paste/Undo/Redo/Enter cases with independent precommit and final byte inventory/journal. PRIMARY/native/other-view matrix and async bounded acquisition remain open. See ENTRY_PASTE_PLACES_2026_11_30.md.",
+    "2026-11-30: /var/tmp/dpfm/nf-v2-labwc-keyboard/result.json: four external stock-Qt Clipboard/PRIMARY UTF-8 and 20k offer cases, exact byte cap and Undo, real private compositor pointer and keyboard.enter. Weston Clipboard pair separately passes. Component transport only; actual app Details/Icons paste fixtures separately pass. See ASYNC_CLIPBOARD_INTEGRATION_2026_11_30.md."
+   ],
+   "remaining": "Native application paste gesture/IME/AT, delayed writer and timeout/replacement matrix, XWayland peers through compositor, and production/runtime packaging across the supported Qt minimum remain open. Positive component transport is not full GUI acceptance."
   },
   {
    "id": "REQ-SEL-944",
@@ -15292,11 +15302,14 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "docs/implementation/ENTRY_PASTE_PLACES_2026_11_30.md: connected implementation and explicit remaining scope; not full requirement acceptance"
+    "docs/implementation/ENTRY_PASTE_PLACES_2026_11_30.md: connected implementation and explicit remaining scope; not full requirement acceptance",
+    "2026-11-30: bounded async FilenameClipboardReader uses Qt-owned Wayland v2 offers for Clipboard and PRIMARY; immutable owned text publisher, cancel/source/lifetime guards and worker-owned stream. Versioned private Qt runtime builder/validator is provided without system installation."
    ],
    "verification_evidence": [
-    "Qt 6.12 native baseline/policy/lazy-callback differential probes; six actual-app Details/Icons paste/Undo/Redo/Enter cases with independent precommit and final byte inventory/journal. PRIMARY/native/other-view matrix and async bounded acquisition remain open. See ENTRY_PASTE_PLACES_2026_11_30.md."
-   ]
+    "Qt 6.12 native baseline/policy/lazy-callback differential probes; six actual-app Details/Icons paste/Undo/Redo/Enter cases with independent precommit and final byte inventory/journal. PRIMARY/native/other-view matrix and async bounded acquisition remain open. See ENTRY_PASTE_PLACES_2026_11_30.md.",
+    "2026-11-30: /var/tmp/dpfm/nf-v2-labwc-keyboard/result.json: four external stock-Qt Clipboard/PRIMARY UTF-8 and 20k offer cases, exact byte cap and Undo, real private compositor pointer and keyboard.enter. Weston Clipboard pair separately passes. Component transport only; actual app Details/Icons paste fixtures separately pass. See ASYNC_CLIPBOARD_INTEGRATION_2026_11_30.md."
+   ],
+   "remaining": "Native application paste gesture/IME/AT, delayed writer and timeout/replacement matrix, XWayland peers through compositor, and production/runtime packaging across the supported Qt minimum remain open. Positive component transport is not full GUI acceptance."
   },
   {
    "id": "REQ-SEL-945",

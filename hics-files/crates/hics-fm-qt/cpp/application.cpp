@@ -39,6 +39,7 @@
 #include "menu_control.h"
 #include "passive_tap_observer.h"
 #include "filename_paste_policy.h"
+#include "filename_clipboard_reader.h"
 #include <QGuiApplication>
 #include "palette.h"
 #include "format.h"
@@ -113,7 +114,20 @@ public:
         const auto* input = type == QEvent::InputMethod ? static_cast<QInputMethodEvent*>(event) : nullptr;
         const bool imeInput = input && (!input->commitString().isEmpty() || !input->preeditString().isEmpty()
             || input->replacementLength() != 0);
-        if (windowInput || imeInput || type == QEvent::Shortcut) {
+        bool pendingFilenameAdmission = false;
+        if (type == QEvent::KeyPress) {
+            auto* quickWindow = qobject_cast<QQuickWindow*>(watched);
+            const auto* focus = quickWindow ? quickWindow->activeFocusItem() : nullptr;
+            const int key = static_cast<QKeyEvent*>(event)->key();
+            // These keys admit no edit while this focused filename is reading.
+            // Let QML reject confirmation / perform ordinary focus traversal;
+            // all external input, actual edits and other focus retain revisions.
+            pendingFilenameAdmission = focus && focus->property("filenameClipboardPending").toBool()
+                && (key == Qt::Key_Return || key == Qt::Key_Enter || key == Qt::Key_Tab
+                    || key == Qt::Key_Backtab || key == Qt::Key_Shift || key == Qt::Key_Control
+                    || key == Qt::Key_Alt || key == Qt::Key_Meta);
+        }
+        if ((windowInput && !pendingFilenameAdmission) || imeInput || type == QEvent::Shortcut) {
             QPointer<WatchInputObserver> self(this);
             QPointer<QObject> receiver(watched);
             if (m_root) QMetaObject::invokeMethod(m_root, "observeUserInput", Qt::DirectConnection);
@@ -702,6 +716,7 @@ void SmokeProbe::check() {
 #include "smoke_split_retention.inc"
 #include "smoke_split_job.inc"
 #include "smoke_preferences.inc"
+#include "smoke_rename_selection_preference.inc"
     if (qEnvironmentVariableIsSet("HICS_FM_PANEL_DEBUG")) {
         static int gate_trace = 0;
         if (gate_trace++ < 60) std::fprintf(stderr, "gate: watching=%d watchErr=%s refreshing=%d busy=%d err=%s\n",
@@ -6610,6 +6625,8 @@ int run_gui_test(QQmlApplicationEngine& engine, const QString& output, int expec
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_FILENAME_PASTE") == 1
+        || qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_SELECTION") == 1
+        || qEnvironmentVariableIsSet("HICS_FM_SMOKE_RENAME_SELECTION_MENU")
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_ENTRY_COMPLETION") == 1
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_SPLIT_RETENTION") == 1
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_SPLIT_JOB") == 1

@@ -1324,6 +1324,10 @@
             <source>Places</source>
             <translation>Места</translation>
         </message>
+        <message>
+            <source>Select only the name when renaming files</source>
+            <translation>Выделять только имя при переименовании файлов</translation>
+        </message>
     </context>
     <context>
         <name>NewFolderEditor</name>
@@ -1399,7 +1403,19 @@
             <source>Paste needs complete byte escapes. Select the complete escape sequence or correct the byte name first.</source>
             <translation>Для вставки нужны полные escape-последовательности байтов. Выделите последовательность целиком или сначала исправьте байтовое имя.</translation>
         </message>
-    </context>
+        <message>
+      <source>Reading clipboard…</source>
+      <translation>Чтение буфера обмена…</translation>
+    </message>
+    <message>
+      <source>Could not read clipboard. Try copying the text again.</source>
+      <translation>Не удалось прочитать буфер обмена. Скопируйте текст ещё раз.</translation>
+    </message>
+    <message>
+      <source>Name</source>
+      <translation>Имя</translation>
+    </message>
+</context>
     <context>
         <name>PermanentDeleteDialog</name>
         <message>
@@ -2465,6 +2481,10 @@ Details: %2</source>
         <message>
             <source>Updating places…</source>
             <translation>Обновление мест…</translation>
+        </message>
+        <message>
+            <source>Move %1 to %2</source>
+            <translation>Переместить «%1» к «%2»</translation>
         </message>
     </context>
     <context>

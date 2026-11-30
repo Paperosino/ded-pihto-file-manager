@@ -20,6 +20,7 @@ parser.add_argument('--output', type=Path, required=True)
 parser.add_argument('--view', choices=('icons', 'list', 'columns', 'tree', 'gallery'))
 parser.add_argument('--language', choices=('en', 'ru'), default='en')
 parser.add_argument('--narrow', action='store_true')
+parser.add_argument('--case', help='Run one named selection case (menu checks still run)')
 a = parser.parse_args()
 
 def disk_path(path):
@@ -132,6 +133,11 @@ try:
         ('reload', b'Report.txt', 'Report.txt', False),
         ('continuation', b'a-first.txt', 'a-first.txt', False),
     ]
+    if a.case:
+        selected = [item for item in cases if item[0] == a.case]
+        if not selected:
+            parser.error('unknown selection case: '+a.case)
+        cases = selected
     for view in (a.view,) if a.view else ('icons', 'list', 'columns', 'tree', 'gallery'):
         for enabled in (False, True):
             for scenario, raw, text, directory in cases:

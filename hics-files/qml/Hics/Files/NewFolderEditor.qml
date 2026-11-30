@@ -8,6 +8,7 @@ Rectangle {
     required property var directoryModel
     property alias text: nameField.text
     property bool pasteRejected: false
+    property bool clipboardReadFailed: false
     property real inputRevision: 0
     FilenamePastePolicy {
         id: filenamePaste
@@ -15,6 +16,8 @@ Rectangle {
         inputRevision: editor.inputRevision
         escaped: editor.renameMode && editor.directoryModel.renameEscaped
         blocked: editor.directoryModel.creatingDirectory || editor.continuationPending
+        onReadFailed: editor.clipboardReadFailed = true
+        onBusyChanged: if (busy) editor.clipboardReadFailed = false
         onRejected: editor.pasteRejected = true
         onAdjusted: editor.pasteRejected = false
     }
@@ -30,6 +33,7 @@ Rectangle {
     readonly property real fieldTop: fieldCenter.y - nameField.height / 2
     readonly property real fieldBottom: fieldCenter.y + nameField.height / 2
     property bool renameMode: false
+    property bool galleryPlacement: false
     // Captured by beginRename; preference changes never disturb an active draft.
     property bool renameSelectBasenameOnly: true
     property bool continuationPending: false
@@ -49,7 +53,8 @@ Rectangle {
     readonly property real entryBottom: sourceEntryRect.width > 0
         ? sourceEntryRect.y + sourceEntryRect.height - y : fieldBottom
     readonly property real actionBlockWidth: actionRow.width
-    readonly property real actionBlockHeight: actionPurpose.implicitHeight + Theme.spaceXS + actionRow.height
+    readonly property real actionBlockHeight: actionRow.height
+        + (galleryPlacement ? 0 : actionPurpose.implicitHeight + Theme.spaceXS)
     readonly property bool actionsAbove: detachedActions && !reservedActions
         && y + entryTop - viewportTop >= actionBlockHeight + Theme.small
     readonly property bool actionsBelow: detachedActions && !reservedActions && !actionsAbove
@@ -94,9 +99,9 @@ Rectangle {
         submittedSelection = null
         if (errorFocus) errorFocus.stop()
     }
-    onDirectoryModelChanged: { if (filenamePaste) filenamePaste.invalidateScope(); discardSubmittedSelection(); pasteRejected = false }
-    onTargetUriChanged: { if (filenamePaste) filenamePaste.invalidateScope(); discardSubmittedSelection(); pasteRejected = false }
-    onRenameModeChanged: { if (filenamePaste) filenamePaste.invalidateScope(); discardSubmittedSelection(); pasteRejected = false }
+    onDirectoryModelChanged: { if (filenamePaste) filenamePaste.invalidateScope(); discardSubmittedSelection(); pasteRejected = false; clipboardReadFailed = false }
+    onTargetUriChanged: { if (filenamePaste) filenamePaste.invalidateScope(); discardSubmittedSelection(); pasteRejected = false; clipboardReadFailed = false }
+    onRenameModeChanged: { if (filenamePaste) filenamePaste.invalidateScope(); discardSubmittedSelection(); pasteRejected = false; clipboardReadFailed = false }
     onVisibleChanged: {
         if (filenamePaste) filenamePaste.invalidateScope()
         if (!visible) {
@@ -173,7 +178,7 @@ Rectangle {
         } else selectNameAll()
     }
     function submit(direction = 0, savedSelection = null) {
-        if (directoryModel.creatingDirectory || continuationPending || nameField.inputMethodComposing) return
+        if (filenamePaste.confirmationBlocked || directoryModel.creatingDirectory || continuationPending || nameField.inputMethodComposing) return
         if (renameMode) {
             // Admission can synchronously make the field read-only. Capture the
             // active selection edge before Qt resets its cursor for that change.
@@ -215,6 +220,7 @@ Rectangle {
             TextField {
                 id: nameField
                 objectName: "newFolderName"
+                readonly property bool filenameClipboardPending: filenamePaste.confirmationBlocked
                 Layout.fillWidth: true
                 Layout.minimumWidth: editor.renameMode ? 0 : 100
                 enabled: editor.renameMode || !editor.directoryModel.creatingDirectory
@@ -229,14 +235,14 @@ Rectangle {
                     HicsMenuItem { objectName: "renameTextUndoAction"; text: qsTr("Undo"); symbol: "undo"; enabled: !nameField.readOnly && nameField.canUndo; onTriggered: nameField.undo() }
                     HicsMenuItem { objectName: "renameTextRedoAction"; text: qsTr("Redo"); symbol: "redo"; enabled: !nameField.readOnly && nameField.canRedo; onTriggered: nameField.redo() }
                     MenuSeparator {}
-                    HicsMenuItem { objectName: "renameTextCutAction"; text: qsTr("Cut"); symbol: "content_cut"; enabled: !nameField.readOnly && editor.hasNameSelection; onTriggered: nameField.cut() }
-                    HicsMenuItem { objectName: "renameTextCopyAction"; text: qsTr("Copy"); symbol: "content_copy"; enabled: editor.hasNameSelection; onTriggered: nameField.copy() }
+                    HicsMenuItem { objectName: "renameTextCutAction"; text: qsTr("Cut"); symbol: "content_cut"; enabled: !nameField.readOnly && editor.hasNameSelection; onTriggered: filenamePaste.cut() }
+                    HicsMenuItem { objectName: "renameTextCopyAction"; text: qsTr("Copy"); symbol: "content_copy"; enabled: editor.hasNameSelection; onTriggered: filenamePaste.copy() }
                     HicsMenuItem { objectName: "renameTextPasteAction"; text: qsTr("Paste"); symbol: "content_paste"; enabled: !nameField.readOnly && nameField.canPaste; onTriggered: filenamePaste.paste() }
                     HicsMenuItem { objectName: "renameTextDeleteAction"; text: qsTr("Delete"); symbol: "delete"; enabled: !nameField.readOnly && editor.hasNameSelection; onTriggered: nameField.remove(nameField.selectionStart, nameField.selectionEnd) }
                     MenuSeparator {}
                     HicsMenuItem { objectName: "renameTextSelectAllAction"; text: qsTr("Select all"); symbol: "select_all"; enabled: nameField.length > 0; onTriggered: editor.selectNameAll() }
                 }
-                onTextEdited: { editor.discardSubmittedSelection(); editor.pasteRejected = false }
+                onTextEdited: { editor.discardSubmittedSelection(); editor.pasteRejected = false; editor.clipboardReadFailed = false }
                 color: Theme.mOnSurface
                 selectionColor: Theme.primaryContainer
                 selectedTextColor: Theme.mOnPrimaryContainer
@@ -250,10 +256,11 @@ Rectangle {
                     border.color: editor.directoryModel.creationError.length ? Theme.error : nameField.activeFocus ? Theme.primary : Theme.mOutline
                     Label {
                         id: fieldPurpose
-                        visible: editor.renameMode && !editor.detachedActions
-                        x: Theme.small
+                        objectName: "renameFieldPurpose"
+                        visible: editor.renameMode && (!editor.detachedActions || editor.galleryPlacement)
+                        x: editor.galleryPlacement ? nameField.leftPadding - leftPadding : Theme.small
                         y: -implicitHeight / 2
-                        text: qsTr("Object name")
+                        text: editor.galleryPlacement ? qsTr("Name") : qsTr("Object name")
                         color: editor.directoryModel.creationError.length ? Theme.error : nameField.activeFocus ? Theme.primary : Theme.mOnSurfaceVariant
                         font.pixelSize: Theme.fontSmall
                         leftPadding: Theme.small
@@ -306,7 +313,7 @@ Rectangle {
     }
     Label {
         id: actionPurpose
-        visible: editor.detachedActions
+        visible: editor.detachedActions && !editor.galleryPlacement
         x: actionRow.x
         y: editor.actionBlockY
         width: actionRow.width
@@ -331,19 +338,19 @@ Rectangle {
                 : Math.max(-editor.x, Math.min(editor.fieldCenter.x - width / 2, editor.viewportWidth - editor.x - width))
             : editor.inlineActionPosition.x
         y: editor.detachedActions
-            ? editor.actionBlockY + actionPurpose.implicitHeight + Theme.spaceXS
+            ? editor.actionBlockY + (editor.galleryPlacement ? 0 : actionPurpose.implicitHeight + Theme.spaceXS)
             : editor.inlineActionPosition.y
         width: implicitWidth
         height: implicitHeight
         spacing: Theme.spaceXS
-        ToolbarButton { objectName: "createFolderConfirm"; text: editor.renameMode ? qsTr("Rename") : qsTr("Create folder"); symbol: "check"; compact: true; enabled: !editor.directoryModel.creatingDirectory && !editor.continuationPending && nameField.text.length > 0; onClicked: editor.submit() }
+        ToolbarButton { objectName: "createFolderConfirm"; text: editor.renameMode ? qsTr("Rename") : qsTr("Create folder"); symbol: "check"; compact: true; enabled: !filenamePaste.confirmationBlocked && !editor.directoryModel.creatingDirectory && !editor.continuationPending && nameField.text.length > 0; onClicked: editor.submit() }
         ToolbarButton { objectName: "createFolderCancel"; text: editor.renameMode ? qsTr("Discard rename") : qsTr("Discard folder creation"); symbol: "close"; compact: true; enabled: !editor.directoryModel.creatingDirectory; onClicked: editor.cancelRequested() }
     }
     ScrollView {
         id: supportScroll
         objectName: "renameSupportScroll"
         visible: (editor.renameMode && editor.directoryModel.renameEscaped)
-            || editor.pasteRejected || editor.directoryModel.creatingDirectory || editor.continuationPending || editor.directoryModel.creationError.length > 0
+            || filenamePaste.busy || editor.clipboardReadFailed || editor.pasteRejected || editor.directoryModel.creatingDirectory || editor.continuationPending || editor.directoryModel.creationError.length > 0
         x: editor.supportBeside
             ? editor.supportOnRight ? editor.supportGroupRight + Theme.small - editor.x
                 : editor.supportGroupLeft - Theme.small - width - editor.x
@@ -381,6 +388,8 @@ Rectangle {
             id: supportContents
             width: supportScroll.availableWidth
             spacing: Theme.small
+            Label { objectName: "filenameClipboardBusy"; Layout.fillWidth: true; visible: filenamePaste.busy; text: qsTr("Reading clipboard…"); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
+            Label { objectName: "filenameClipboardReadError"; Layout.fillWidth: true; visible: editor.clipboardReadFailed; text: qsTr("Could not read clipboard. Try copying the text again."); color: Theme.error; wrapMode: Text.Wrap; Accessible.role: Accessible.AlertMessage }
             Label { objectName: "filenamePasteError"; Layout.fillWidth: true; visible: editor.pasteRejected; text: qsTr("Paste needs complete byte escapes. Select the complete escape sequence or correct the byte name first."); textFormat: Text.PlainText; color: Theme.error; wrapMode: Text.Wrap; Accessible.role: Accessible.AlertMessage }
             Label { objectName: "byteRenameHint"; Layout.fillWidth: true; visible: editor.renameMode && editor.directoryModel.renameEscaped && !editor.directoryModel.creatingDirectory && !editor.directoryModel.creationError.length; text: qsTr("Byte name: \\xHH — one byte, \\n — newline, \\\\ — backslash. Escape sequences keep the original bytes."); textFormat: Text.PlainText; color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
             Label { wrapMode: Text.Wrap; Layout.fillWidth: true; visible: (editor.directoryModel.creatingDirectory || editor.continuationPending) && !editor.directoryModel.creationError.length; text: editor.renameMode ? qsTr("Renaming…") : qsTr("Creating folder…"); color: Theme.mOnSurfaceVariant }

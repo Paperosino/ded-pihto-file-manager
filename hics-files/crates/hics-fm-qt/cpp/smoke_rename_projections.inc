@@ -545,6 +545,9 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
         stage = 20; return;
     }
     if (stage == 20) {
+        // Capture a settled editor, not the fading menu that launched it.
+        // Earlier input/focus checks above keep their original overlap timing.
+        if (view->property("contextMenuShowing").toBool()) { barrierStage = -1; return; }
         if (!ready()) return;
         if (!stable()) { fail("settled editor lost draft before capture"); return; }
         QVariant slotValue;
@@ -617,6 +620,20 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
             }
         }
         if (!centeredActions() || !readableSupport()) return;
+        if (mode == "gallery") {
+            auto* label = editor->findChild<QQuickItem*>("renameFieldPurpose");
+            if (!label || !label->isVisible() || label->property("lineCount").toInt() != 1
+                || label->property("truncated").toBool()) {
+                fail("Gallery filename label must remain visible on one untruncated line"); return;
+            }
+            const auto labelFrame = label->mapRectToScene(QRectF(0, 0, label->width(), label->height()));
+            const auto textLeft = fieldRect.left() + field->property("leftPadding").toReal();
+            if (qAbs(labelFrame.left() + label->property("leftPadding").toReal() - textLeft) > 1
+                || labelFrame.right() - label->property("rightPadding").toReal()
+                    > fieldRect.right() - field->property("rightPadding").toReal() + 1) {
+                fail("Gallery filename label does not align/fit the actual input text area"); return;
+            }
+        }
         capture(".editor.png", 21); return;
     }
     if (stage == 21) {

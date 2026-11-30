@@ -43,8 +43,9 @@ home.mkdir(mode=0o700)
 (home / "file10.txt").write_bytes(b"tenth file")
 runtime = output / "run"
 runtime.mkdir(mode=0o700)
+(output / "tmp").mkdir(mode=0o700)
 environment = dict(
-    PATH="/usr/bin:/bin", LANG="C.UTF-8", HOME=str(home),
+    PATH="/usr/bin:/bin", LANG="C.UTF-8", HOME=str(home), TMPDIR=str(output / "tmp"),
     XDG_RUNTIME_DIR=str(runtime), XDG_CONFIG_HOME=str(output / "config"),
     XDG_DATA_HOME=str(output / "data"), XDG_CACHE_HOME=str(output / "cache"),
     XDG_STATE_HOME=str(output / "state"), WAYLAND_DISPLAY="hics-fm-private-clipboard",

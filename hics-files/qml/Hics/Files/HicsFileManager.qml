@@ -39,7 +39,9 @@ ApplicationWindow {
         height: window.height
         modal: true
         interactive: window.narrowPlaces && !window.activeFileView.newFolderEditing
-        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+            && !narrowPlacesSidebar.bookmarkPointerDown && !narrowPlacesSidebar.reorderActive
+        closePolicy: narrowPlacesSidebar.reorderActive ? Popup.NoAutoClose
+            : Popup.CloseOnEscape | Popup.CloseOnPressOutside
         onOpened: narrowPlacesSidebar.focusSidebar()
         background: Rectangle { color: Theme.surfaceContainerLow; radius: Theme.radiusLarge }
         enter: Transition { NumberAnimation { property: "position"; from: 0; to: 1; duration: Motion.inspectorDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.inspectorCurve } }
@@ -1427,7 +1429,7 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+-"; enabled: !activeFileView.newFolderEditing && !activeFileView.activeFocus && !window.anyModalOpen; onActivated: activeFileView.changeZoom(-1) }
     Shortcut { sequence: "Ctrl+0"; enabled: !activeFileView.newFolderEditing && !activeFileView.activeFocus && !window.anyModalOpen; onActivated: activeFileView.resetZoom() }
     Shortcut { sequence: "Ctrl+Shift+E"; enabled: !activeFileView.newFolderEditing && !window.anyModalOpen; onActivated: window.toggleSplit() }
-    Shortcut { sequence: "Ctrl+H"; enabled: !activeFileView.newFolderEditing && !window.anyModalOpen && !folder.sorting && !folder.refreshing; onActivated: window.toggleHidden() }
+    Shortcut { sequence: "Ctrl+H"; enabled: !activeFileView.newFolderEditing && !activeFileView.activeFocus && !window.anyModalOpen && !folder.sorting && !folder.refreshing; onActivated: window.toggleHidden() }
     Shortcut { sequence: "Ctrl+Shift+L"; enabled: !activeFileView.newFolderEditing && activeFileView.activeFocus && !window.anyModalOpen && !folder.busy && !folder.sorting && !folder.refreshing; onActivated: sortMenu.popup() }
     Shortcut { sequence: "Ctrl+1"; enabled: !activeFileView.newFolderEditing && activeFileView.activeFocus && !window.anyModalOpen; onActivated: activeFileView.setIcons(true) }
     Shortcut { sequence: "Ctrl+3"; enabled: !activeFileView.newFolderEditing && activeFileView.activeFocus && !window.anyModalOpen; onActivated: activeFileView.setMode("columns") }

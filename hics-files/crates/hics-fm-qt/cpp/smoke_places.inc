@@ -113,6 +113,7 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PLACES")) {
         if (entry("fixture-missing").isEmpty() || entry("fixture-missing").value("available").toBool()) { fail("missing bookmark was removed or marked available"); return; }
         if (phase == "pointer-read") {
             if (entry("fixture-b").value("bookmarkIndex").toInt() != 0 || entry("fixture-a").value("bookmarkIndex").toInt() != 1) { fail("pointer restart order/id lost"); return; }
+            if (narrow) key(Qt::Key_F9);
             p.stage = 30; return;
         }
         if (phase == "pointer-write") {
