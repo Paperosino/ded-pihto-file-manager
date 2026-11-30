@@ -2,10 +2,20 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import Hics.Native 6.12
 Rectangle {
     id: editor
     required property var directoryModel
     property alias text: nameField.text
+    property bool pasteRejected: false
+    FilenamePastePolicy {
+        id: filenamePaste
+        target: nameField
+        escaped: editor.renameMode && editor.directoryModel.renameEscaped
+        blocked: editor.directoryModel.creatingDirectory || editor.continuationPending
+        onRejected: editor.pasteRejected = true
+        onAdjusted: editor.pasteRejected = false
+    }
     readonly property bool inputMethodComposing: nameField.inputMethodComposing
     readonly property point fieldCenter: {
         // Observe the local layout explicitly; supporting text changes the outer
@@ -80,10 +90,11 @@ Rectangle {
         submittedSelection = null
         if (errorFocus) errorFocus.stop()
     }
-    onDirectoryModelChanged: discardSubmittedSelection()
-    onTargetUriChanged: discardSubmittedSelection()
-    onRenameModeChanged: discardSubmittedSelection()
+    onDirectoryModelChanged: { discardSubmittedSelection(); pasteRejected = false }
+    onTargetUriChanged: { discardSubmittedSelection(); pasteRejected = false }
+    onRenameModeChanged: { discardSubmittedSelection(); pasteRejected = false }
     onVisibleChanged: if (!visible) {
+        pasteRejected = false
         discardSubmittedSelection()
         if (textMenuInstance && textMenuInstance.visible) textMenuInstance.close()
     }
@@ -213,12 +224,12 @@ Rectangle {
                     MenuSeparator {}
                     HicsMenuItem { objectName: "renameTextCutAction"; text: qsTr("Cut"); symbol: "content_cut"; enabled: !nameField.readOnly && editor.hasNameSelection; onTriggered: nameField.cut() }
                     HicsMenuItem { objectName: "renameTextCopyAction"; text: qsTr("Copy"); symbol: "content_copy"; enabled: editor.hasNameSelection; onTriggered: nameField.copy() }
-                    HicsMenuItem { objectName: "renameTextPasteAction"; text: qsTr("Paste"); symbol: "content_paste"; enabled: !nameField.readOnly && nameField.canPaste; onTriggered: nameField.paste() }
+                    HicsMenuItem { objectName: "renameTextPasteAction"; text: qsTr("Paste"); symbol: "content_paste"; enabled: !nameField.readOnly && nameField.canPaste; onTriggered: filenamePaste.paste() }
                     HicsMenuItem { objectName: "renameTextDeleteAction"; text: qsTr("Delete"); symbol: "delete"; enabled: !nameField.readOnly && editor.hasNameSelection; onTriggered: nameField.remove(nameField.selectionStart, nameField.selectionEnd) }
                     MenuSeparator {}
                     HicsMenuItem { objectName: "renameTextSelectAllAction"; text: qsTr("Select all"); symbol: "select_all"; enabled: nameField.length > 0; onTriggered: editor.selectNameAll() }
                 }
-                onTextEdited: editor.discardSubmittedSelection()
+                onTextEdited: { editor.discardSubmittedSelection(); editor.pasteRejected = false }
                 color: Theme.mOnSurface
                 selectionColor: Theme.primaryContainer
                 selectedTextColor: Theme.mOnPrimaryContainer
@@ -324,7 +335,7 @@ Rectangle {
         id: supportScroll
         objectName: "renameSupportScroll"
         visible: (editor.renameMode && editor.directoryModel.renameEscaped)
-            || editor.directoryModel.creatingDirectory || editor.continuationPending || editor.directoryModel.creationError.length > 0
+            || editor.pasteRejected || editor.directoryModel.creatingDirectory || editor.continuationPending || editor.directoryModel.creationError.length > 0
         x: editor.supportBeside
             ? editor.supportOnRight ? editor.supportGroupRight + Theme.small - editor.x
                 : editor.supportGroupLeft - Theme.small - width - editor.x
@@ -362,6 +373,7 @@ Rectangle {
             id: supportContents
             width: supportScroll.availableWidth
             spacing: Theme.small
+            Label { objectName: "filenamePasteError"; Layout.fillWidth: true; visible: editor.pasteRejected; text: qsTr("Paste needs complete byte escapes. Select the complete escape sequence or correct the byte name first."); textFormat: Text.PlainText; color: Theme.error; wrapMode: Text.Wrap; Accessible.role: Accessible.AlertMessage }
             Label { objectName: "byteRenameHint"; Layout.fillWidth: true; visible: editor.renameMode && editor.directoryModel.renameEscaped && !editor.directoryModel.creatingDirectory && !editor.directoryModel.creationError.length; text: qsTr("Byte name: \\xHH — one byte, \\n — newline, \\\\ — backslash. Escape sequences keep the original bytes."); textFormat: Text.PlainText; color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
             Label { wrapMode: Text.Wrap; Layout.fillWidth: true; visible: (editor.directoryModel.creatingDirectory || editor.continuationPending) && !editor.directoryModel.creationError.length; text: editor.renameMode ? qsTr("Renaming…") : qsTr("Creating folder…"); color: Theme.mOnSurfaceVariant }
             Label { Layout.fillWidth: true; visible: editor.directoryModel.creationError.length > 0; text: editor.directoryModel.creationError; textFormat: Text.PlainText; color: Theme.error; wrapMode: Text.Wrap; Accessible.role: Accessible.AlertMessage }
