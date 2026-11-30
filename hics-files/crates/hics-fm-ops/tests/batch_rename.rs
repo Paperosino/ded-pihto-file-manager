@@ -274,3 +274,41 @@ async fn thousand_entries_use_bounded_records_and_single_commit() -> TestResult 
     );
     Ok(())
 }
+
+#[tokio::test]
+async fn ancestor_overlap_is_refused_before_intent_and_preserves_namespace() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let p = dir.path();
+    let ancestor = p.join(std::ffi::OsString::from_vec(vec![b'a', 0xff]));
+    let renamed = p.join("renamed-parent");
+    std::fs::create_dir(&ancestor)?;
+    let child = ancestor.join("child");
+    let child_target = ancestor.join("renamed-child");
+    std::fs::write(&child, b"untouched")?;
+    let parent_before = identity(&ancestor).await;
+    let child_before = identity(&child).await;
+    let journal = p.join("state/journal");
+    let engine =
+        OperationEngine::open(journal.clone(), Arc::new(LocalBackend), Limits::default()).await?;
+    // Reverse order also refuses: detection follows canonical raw path components,
+    // independently of display order or lossy Unicode presentation.
+    for reversed in [false, true] {
+        let mut plan = vec![pair(&ancestor, &renamed).await, pair(&child, &child_target).await];
+        if reversed {
+            plan.reverse();
+        }
+        assert!(matches!(
+            engine.rename_batch(plan, context()).await,
+            Err(OperationError::Backend(VfsError::InvalidInput(_)))
+        ));
+        assert_eq!(identity(&ancestor).await, parent_before);
+        assert_eq!(identity(&child).await, child_before);
+        assert_eq!(std::fs::read(&child)?, b"untouched");
+        assert!(!renamed.exists());
+        assert!(!child_target.exists());
+        assert!(std::fs::read(&journal)?.is_empty());
+        assert_eq!(std::fs::read_dir(&ancestor)?.count(), 1);
+    }
+    close(engine).await;
+    Ok(())
+}

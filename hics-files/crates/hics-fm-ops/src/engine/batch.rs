@@ -184,6 +184,20 @@ impl OperationEngine {
         if entries.is_empty() || entries.len() > 10_000 {
             return Err(invalid("batch requires 1..10000 changed pairs"));
         }
+        // ponytail: URI-based backend calls cannot keep a renamed ancestor pinned for
+        // descendant steps. Refuse before intent/mutation until stable parent handles
+        // support nested groups; independent parents remain supported.
+        let raw_sources: BTreeSet<Vec<u8>> =
+            entries.iter().map(|entry| entry.source.local_bytes().to_vec()).collect();
+        if raw_sources.iter().any(|path| {
+            path.iter()
+                .enumerate()
+                .any(|(i, byte)| *byte == b'/' && i > 0 && raw_sources.contains(&path[..i]))
+        }) {
+            return Err(invalid(
+                "batch contains an ancestor and its descendant; stable parent handles are required",
+            ));
+        }
         let mut sources = BTreeSet::new();
         let mut targets = BTreeSet::new();
         for entry in &entries {
