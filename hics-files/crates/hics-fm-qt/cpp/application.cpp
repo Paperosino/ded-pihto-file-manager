@@ -696,6 +696,7 @@ void SmokeProbe::check() {
 #include "smoke_inline_rename.inc"
 #include "smoke_rename_projections.inc"
 #include "smoke_rename_workflow.inc"
+#include "smoke_filename_paste.inc"
 #include "smoke_entry_completion.inc"
 #include "smoke_places.inc"
 #include "smoke_split_retention.inc"
@@ -6608,6 +6609,8 @@ int run_gui_test(QQmlApplicationEngine& engine, const QString& output, int expec
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_INLINE_RENAME") == 1
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1
+        || qEnvironmentVariableIntValue("HICS_FM_SMOKE_FILENAME_PASTE") == 1
+        || qEnvironmentVariableIntValue("HICS_FM_SMOKE_ENTRY_COMPLETION") == 1
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_SPLIT_RETENTION") == 1
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_SPLIT_JOB") == 1
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_RETAINED_HISTORY")

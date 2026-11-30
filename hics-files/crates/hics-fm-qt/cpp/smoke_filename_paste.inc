@@ -127,7 +127,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FILENAME_PASTE") == 1) {
         key(Qt::Key_2, Qt::ControlModifier); p.stage = 1; return;
     }
     if (p.stage == 1) {
-        if (!viewport || view->property("mode").toString() != "details") return;
+        if (!viewport || view->property("mode").toString() != "list") return;
         QQuickItem* item = nullptr;
         for (int row = 0; row < owner->property("count").toInt(); ++row) {
             QString receipt;

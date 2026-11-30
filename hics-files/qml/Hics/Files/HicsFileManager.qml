@@ -42,11 +42,20 @@ ApplicationWindow {
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
         onOpened: narrowPlacesSidebar.focusSidebar()
         background: Rectangle { color: Theme.surfaceContainerLow; radius: Theme.radiusLarge }
-        enter: Transition { NumberAnimation { property: "position"; from: 0; to: 1; duration: Motion.inspectorDuration; easing.type: Motion.inspectorCurve } }
-        exit: Transition { NumberAnimation { property: "position"; to: 0; duration: Motion.inspectorDuration; easing.type: Motion.inspectorCurve } }
+        enter: Transition { NumberAnimation { property: "position"; from: 0; to: 1; duration: Motion.inspectorDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.inspectorCurve } }
+        exit: Transition { NumberAnimation { property: "position"; to: 0; duration: Motion.inspectorDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.inspectorCurve } }
         PlacesSidebar {
             id: narrowPlacesSidebar
             objectName: "narrowPlacesSidebar"
+            // The modal Drawer owns its key route; window shortcuts outside a
+            // modal popup are suppressed by Qt, including the opening F9.
+            Keys.onPressed: event => {
+                if (event.key === Qt.Key_F9 && !window.otherModalOpen
+                        && !window.activeFileView.newFolderEditing) {
+                    window.togglePlaces()
+                    event.accepted = true
+                }
+            }
             anchors.fill: parent
             places: placesModel
             currentUri: window.activeFolder.canonicalLocation(window.activeFileView.activeLocation)
@@ -1422,7 +1431,7 @@ ApplicationWindow {
     Shortcut { sequence: "Shift+F6"; enabled: !activeFileView.newFolderEditing && window.focusNavigationAllowed; onActivated: window.cycleFocus(true) }
     Shortcut { sequence: "F2"; autoRepeat: false; enabled: !activeFileView.newFolderEditing && activeFileView.activeFocus && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && activeFileView.selectionCount === 1 && !activeFileView.typeAheadComposing; onActivated: activeFileView.beginRename() }
     Shortcut { sequences: ["Ctrl+Shift+N", "F7"]; autoRepeat: false; enabled: !activeFileView.newFolderEditing && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.typeAheadComposing && !address.inputMethodComposing; onActivated: activeFileView.beginNewFolder() }
-    Shortcut { sequence: "F9"; enabled: !activeFileView.newFolderEditing && !window.otherModalOpen; onActivated: window.togglePlaces() }
+    Shortcut { sequence: "F9"; enabled: !activeFileView.newFolderEditing && !window.anyModalOpen; onActivated: window.togglePlaces() }
     Shortcut { sequence: "Ctrl+D"; enabled: !activeFileView.newFolderEditing && !window.anyModalOpen && placesModel.ready && !placesModel.busy; onActivated: { if (window.narrowPlaces) { placesDrawer.open(); narrowPlacesSidebar.addCurrent() } else { window.placesVisible = true; widePlaces.addCurrent() } } }
     Shortcut { sequence: "F5"; enabled: !activeFileView.newFolderEditing && !window.anyModalOpen; onActivated: folder.refresh() }
 }
