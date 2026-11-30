@@ -123,6 +123,8 @@ impl OperationEngine {
         self.ready()?;
         context.check()?;
         let queued = self.0.queue.clone().try_acquire_owned().map_err(|_| OperationError::Busy)?;
+        // ponytail: one exclusive lease serializes groups with ordinary operations;
+        // add ordered directory leases only if measured batch contention needs it.
         let running = wait(&context, self.0.running.clone().acquire_many_owned(RUNNING))
             .await?
             .map_err(|e| OperationError::Worker(e.to_string()))?;

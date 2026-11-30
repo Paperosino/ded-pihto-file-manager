@@ -593,7 +593,8 @@ impl Journal {
         Ok(())
     }
     /// Append a checked event. Begin/commit/abort sync all prior writes before returning.
-    /// StepDone writes are intentionally synced by the next boundary, not per step.
+    /// StepDone and streamed BatchPlan writes are synced by the next boundary.
+    /// BatchReady therefore flushes the whole checked plan before any mutation.
     pub fn append(&mut self, event: Event) -> Result<(), JournalError> {
         self.writable()?;
         self.validate(&event)?;
@@ -616,7 +617,8 @@ impl Journal {
             bytes.len(),
             matches!(event.kind, EventKind::Begin { .. } | EventKind::BatchBegin { .. }),
         )?;
-        let boundary = !matches!(event.kind, EventKind::StepDone { .. });
+        let boundary =
+            !matches!(event.kind, EventKind::StepDone { .. } | EventKind::BatchPlan { .. });
         if let Err(error) = self
             .file
             .write_all(&bytes)
