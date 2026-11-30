@@ -1,0 +1,212 @@
+[
+  {
+    "context": "PlacesSidebar",
+    "source": "Add bookmark",
+    "en": "Add bookmark",
+    "ru": "Добавить закладку",
+    "qps": "[!! Add bookmark !!]"
+  },
+  {
+    "context": "PlacesSidebar",
+    "source": "Automatic updates are unavailable. Use Refresh places.",
+    "en": "Automatic updates are unavailable. Use Refresh places.",
+    "ru": "Автоматическое обновление недоступно. Нажмите «Обновить места».",
+    "qps": "[!! Automatic updates are unavailable. Use Refresh places. !!]"
+  },
+  {
+    "context": "PlacesSidebar",
+    "source": "Bookmark",
+    "en": "Bookmark",
+    "ru": "Закладка",
+    "qps": "[!! Bookmark !!]"
+  },
+  {
+    "context": "PlacesSidebar",
+    "source": "Bookmarks",
+    "en": "Bookmarks",
+    "ru": "Закладки",
+    "qps": "[!! Bookmarks !!]"
+  },
+  {
+    "context": "PlacesSidebar",
+    "source": "Could not update places. Check bookmarks.toml and retry. Your saved bookmarks were not removed.",
+    "en": "Could not update places. Check bookmarks.toml and retry. Your saved bookmarks were not removed.",
+    "ru": "Не удалось обновить места. Проверьте bookmarks.toml и повторите попытку. Сохранённые закладки не удалены.",
+    "qps": "[!! Could not update places. Check bookmarks.toml and retry. Your saved bookmarks were not removed. !!]"
+  },
+  {
+    "context": "PlacesSidebar",
+    "source": "File system",
+    "en": "File system",
+    "ru": "Файловая система",
+    "qps": "[!! File system !!]"
+  },
+  {
+    "context": "PlacesSidebar",
+    "source": "Find a place",
+    "en": "Find a place",
+    "ru": "Найти место",
+    "qps": "[!! Find a place !!]"
+  },
+  {
+    "context": "PlacesSidebar",
+    "source": "Home",
+    "en": "Home",
+    "ru": "Домашняя папка",
+    "qps": "[!! Home !!]"
+  },
+  {
+    "context": "PlacesSidebar",
+    "source": "Move down",
+    "en": "Move down",
+    "ru": "Переместить вниз",
+    "qps": "[!! Move down !!]"
+  },
+  {
+    "context": "PlacesSidebar",
+    "source": "Move up",
+    "en": "Move up",
+    "ru": "Переместить вверх",
+    "qps": "[!! Move up !!]"
+  },
+  {
+    "context": "PlacesSidebar",
+    "source": "Open",
+    "en": "Open",
+    "ru": "Открыть",
+    "qps": "[!! Open !!]"
+  },
+  {
+    "context": "PlacesSidebar",
+    "source": "Places",
+    "en": "Places",
+    "ru": "Места",
+    "qps": "[!! Places !!]"
+  },
+  {
+    "context": "PlacesSidebar",
+    "source": "Refresh places",
+    "en": "Refresh places",
+    "ru": "Обновить места",
+    "qps": "[!! Refresh places !!]"
+  },
+  {
+    "context": "PlacesSidebar",
+    "source": "Remove bookmark",
+    "en": "Remove bookmark",
+    "ru": "Удалить закладку",
+    "qps": "[!! Remove bookmark !!]"
+  },
+  {
+    "context": "PlacesSidebar",
+    "source": "Rename bookmark",
+    "en": "Rename bookmark",
+    "ru": "Переименовать закладку",
+    "qps": "[!! Rename bookmark !!]"
+  },
+  {
+    "context": "PlacesSidebar",
+    "source": "The backend for this location is unavailable.",
+    "en": "The backend for this location is unavailable.",
+    "ru": "Модуль доступа к этому расположению недоступен.",
+    "qps": "[!! The backend for this location is unavailable. !!]"
+  },
+  {
+    "context": "PlacesSidebar",
+    "source": "This folder is unavailable. The bookmark has been kept.",
+    "en": "This folder is unavailable. The bookmark has been kept.",
+    "ru": "Эта папка недоступна. Закладка сохранена.",
+    "qps": "[!! This folder is unavailable. The bookmark has been kept. !!]"
+  },
+  {
+    "context": "PlacesSidebar",
+    "source": "Unavailable",
+    "en": "Unavailable",
+    "ru": "Недоступно",
+    "qps": "[!! Unavailable !!]"
+  },
+  {
+    "context": "PlacesSidebar",
+    "source": "Updating places…",
+    "en": "Updating places…",
+    "ru": "Обновление мест…",
+    "qps": "[!! Updating places… !!]"
+  },
+  {
+    "context": "BookmarkEditor",
+    "source": "Add bookmark",
+    "en": "Add bookmark",
+    "ru": "Добавить закладку",
+    "qps": "[!! Add bookmark !!]"
+  },
+  {
+    "context": "BookmarkEditor",
+    "source": "Bookmark",
+    "en": "Bookmark",
+    "ru": "Закладка",
+    "qps": "[!! Bookmark !!]"
+  },
+  {
+    "context": "BookmarkEditor",
+    "source": "Bookmark location",
+    "en": "Bookmark location",
+    "ru": "Расположение закладки",
+    "qps": "[!! Bookmark location !!]"
+  },
+  {
+    "context": "BookmarkEditor",
+    "source": "Bookmark name",
+    "en": "Bookmark name",
+    "ru": "Имя закладки",
+    "qps": "[!! Bookmark name !!]"
+  },
+  {
+    "context": "BookmarkEditor",
+    "source": "Cancel",
+    "en": "Cancel",
+    "ru": "Отмена",
+    "qps": "[!! Cancel !!]"
+  },
+  {
+    "context": "BookmarkEditor",
+    "source": "Could not save the bookmark. Check its name and location, or retry after checking bookmarks.toml. The previous bookmarks are kept.",
+    "en": "Could not save the bookmark. Check its name and location, or retry after checking bookmarks.toml. The previous bookmarks are kept.",
+    "ru": "Не удалось сохранить закладку. Проверьте имя и расположение или файл bookmarks.toml и повторите попытку. Прежние закладки сохранены.",
+    "qps": "[!! Could not save the bookmark. Check its name and location, or retry after checking bookmarks.toml. The previous bookmarks are kept. !!]"
+  },
+  {
+    "context": "BookmarkEditor",
+    "source": "Location",
+    "en": "Location",
+    "ru": "Расположение",
+    "qps": "[!! Location !!]"
+  },
+  {
+    "context": "BookmarkEditor",
+    "source": "Name",
+    "en": "Name",
+    "ru": "Имя",
+    "qps": "[!! Name !!]"
+  },
+  {
+    "context": "BookmarkEditor",
+    "source": "Rename bookmark",
+    "en": "Rename bookmark",
+    "ru": "Переименовать закладку",
+    "qps": "[!! Rename bookmark !!]"
+  },
+  {
+    "context": "BookmarkEditor",
+    "source": "Save",
+    "en": "Save",
+    "ru": "Сохранить",
+    "qps": "[!! Save !!]"
+  },
+  {
+    "context": "HicsFileManager",
+    "source": "Places",
+    "en": "Places",
+    "ru": "Места",
+    "qps": "[!! Places !!]"
+  }
+]

@@ -1,0 +1,195 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import Hics.Files 1.0
+
+// M3 standard/modal navigation drawer, composed from HICS destination buttons.
+// A single shared PlacesModel owns IO. This view reconciles ids rather than reset,
+// preserving scrolling, selection and an open editor across external file updates.
+Rectangle {
+    id: sidebar
+    objectName: "placesSidebar"
+    required property var places
+    property string currentUri: ""
+    property string currentLocation: ""
+    property Item returnFocusItem
+    property string filterText: ""
+    property var sourceRows: []
+    property var contextRow: null
+    signal navigateRequested(string uri)
+    readonly property alias navigationItem: destinations
+    function focusSidebar() { if (destinations.currentIndex < 0 && rows.count) destinations.currentIndex = 0; destinations.forceActiveFocus(Qt.ShortcutFocusReason) }
+    readonly property bool editorOpen: editor.visible
+    readonly property bool menuOpen: placeMenu.visible
+    color: Theme.surfaceContainerLow
+    implicitWidth: Theme.space2XL * 8
+    Accessible.role: Accessible.Pane
+    Accessible.name: qsTr("Places")
+    function labelFor(row) {
+        if (row.bookmarkId.length) return row.label
+        if (row.id === "home") return qsTr("Home")
+        if (row.id === "root") return qsTr("File system")
+        return row.label
+    }
+    function iconFor(row) {
+        // Stored freedesktop icon names are data, never passed as font ligatures.
+        if (row.kind === "bookmark") return "folder"
+        return row.icon
+    }
+    function reconcile() {
+        const focusedId = destinations.currentIndex >= 0 && destinations.currentIndex < rows.count ? rows.get(destinations.currentIndex).id : ""
+        const y = destinations.contentY
+        const query = filterText.trim().toLocaleLowerCase()
+        const desired = sourceRows.filter(row => !query.length || labelFor(row).toLocaleLowerCase().indexOf(query) >= 0 || row.uri.toLocaleLowerCase().indexOf(query) >= 0)
+        for (let i = 0; i < desired.length; ++i) {
+            let at = i
+            while (at < rows.count && rows.get(at).id !== desired[i].id) ++at
+            if (at === rows.count) rows.insert(i, desired[i])
+            else { if (at !== i) rows.move(at, i, 1); rows.set(i, desired[i]) }
+        }
+        while (rows.count > desired.length) rows.remove(rows.count - 1)
+        let focused = -1
+        for (let i = 0; i < rows.count; ++i) if (rows.get(i).id === focusedId) focused = i
+        destinations.currentIndex = focused >= 0 ? focused : Math.min(destinations.currentIndex, rows.count - 1)
+        destinations.contentY = Math.max(destinations.originY, Math.min(y, destinations.originY + Math.max(0, destinations.contentHeight - destinations.height)))
+    }
+    function updateRows() {
+        sourceRows = places.entries.length ? JSON.parse(places.entries) : []
+        reconcile()
+    }
+    function addCurrent() { editor.returnFocusItem = returnFocusItem; editor.showFor(currentLocation, qsTr("Bookmark"), "") }
+    function rename(row) {
+        if (row && row.bookmarkId.length) { editor.returnFocusItem = destinations; editor.showFor(row.uri, row.label, row.bookmarkId) }
+    }
+    function choose(row) {
+        if (!row) return
+        if (row.available) navigateRequested(row.uri)
+        else unavailable.text = row.badge === "backend" ? qsTr("The backend for this location is unavailable.") : qsTr("This folder is unavailable. The bookmark has been kept.")
+    }
+    function currentRow() { return destinations.currentIndex >= 0 && destinations.currentIndex < rows.count ? rows.get(destinations.currentIndex) : null }
+    onFilterTextChanged: reconcile()
+    Component.onCompleted: updateRows()
+    Connections { target: sidebar.places; function onEntriesChanged() { sidebar.updateRows() } }
+    ListModel { id: rows; dynamicRoles: true }
+    BookmarkEditor { id: editor; places: sidebar.places }
+    HicsMenu {
+        id: placeMenu
+        objectName: "placeMenu"
+        HicsMenuItem { text: qsTr("Open"); symbol: "folder_open"; enabled: sidebar.contextRow !== null && sidebar.contextRow.available; onTriggered: sidebar.choose(sidebar.contextRow) }
+        HicsMenuItem { text: qsTr("Rename bookmark"); symbol: "edit"; enabled: sidebar.contextRow !== null && sidebar.contextRow.bookmarkId.length > 0 && !sidebar.places.busy; onTriggered: sidebar.rename(sidebar.contextRow) }
+        HicsMenuItem { text: qsTr("Move up"); symbol: "arrow_upward"; enabled: sidebar.contextRow !== null && sidebar.contextRow.bookmarkIndex > 0 && !sidebar.places.busy; onTriggered: sidebar.places.moveBookmark(sidebar.contextRow.bookmarkId, -1) }
+        HicsMenuItem { text: qsTr("Move down"); symbol: "arrow_downward"; enabled: sidebar.contextRow !== null && sidebar.contextRow.bookmarkId.length > 0 && !sidebar.places.busy; onTriggered: sidebar.places.moveBookmark(sidebar.contextRow.bookmarkId, 1) }
+        HicsMenuItem { objectName: "removeBookmarkAction"; text: qsTr("Remove bookmark"); symbol: "bookmark_remove"; enabled: sidebar.contextRow !== null && sidebar.contextRow.bookmarkId.length > 0 && !sidebar.places.busy; onTriggered: sidebar.places.removeBookmark(sidebar.contextRow.bookmarkId) }
+    }
+    ColumnLayout {
+        anchors.fill: parent
+        anchors.margins: Theme.spaceS
+        spacing: Theme.spaceS
+        RowLayout {
+            Layout.fillWidth: true
+            Label { Layout.fillWidth: true; text: qsTr("Places"); color: Theme.mOnSurface; font.bold: true; elide: Text.ElideRight }
+            ToolbarButton { objectName: "addBookmarkButton"; text: qsTr("Add bookmark"); symbol: "bookmark_add"; compact: true; enabled: sidebar.places.ready && !sidebar.places.busy && sidebar.currentLocation.length > 0; onClicked: sidebar.addCurrent() }
+            ToolbarButton { objectName: "refreshPlacesButton"; text: qsTr("Refresh places"); symbol: "refresh"; compact: true; enabled: !sidebar.places.busy; onClicked: sidebar.places.refresh() }
+        }
+        TextField {
+            id: search
+            objectName: "placesSearch"
+            Layout.fillWidth: true
+            placeholderText: qsTr("Find a place")
+            Accessible.name: placeholderText
+            color: Theme.mOnSurface
+            selectionColor: Theme.primaryContainer
+            selectedTextColor: Theme.mOnPrimaryContainer
+            background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusFull; border.width: search.activeFocus ? 2 : 1; border.color: search.activeFocus ? Theme.primary : Theme.outlineVariant }
+            onTextChanged: sidebar.filterText = text
+            Keys.onDownPressed: { destinations.currentIndex = Math.min(rows.count - 1, Math.max(0, destinations.currentIndex)); destinations.forceActiveFocus() }
+        }
+        Label { Layout.fillWidth: true; visible: sidebar.places.busy; text: qsTr("Updating places…"); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
+        Label { Layout.fillWidth: true; visible: sidebar.places.error.length > 0; text: qsTr("Could not update places. Check bookmarks.toml and retry. Your saved bookmarks were not removed."); color: Theme.error; wrapMode: Text.Wrap; Accessible.role: Accessible.AlertMessage }
+        Label { Layout.fillWidth: true; visible: sidebar.places.watchError.length > 0; text: qsTr("Automatic updates are unavailable. Use Refresh places."); color: Theme.error; wrapMode: Text.Wrap }
+        Label { id: unavailable; Layout.fillWidth: true; visible: text.length > 0; color: Theme.error; wrapMode: Text.Wrap; Accessible.role: Accessible.AlertMessage }
+        ListView {
+            id: destinations
+            objectName: "placesList"
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            clip: true
+            model: rows
+            section.property: "group"
+            section.delegate: Label {
+                required property string section
+                width: ListView.view.width
+                text: section === "bookmarks" ? qsTr("Bookmarks") : qsTr("Places")
+                color: Theme.mOnSurfaceVariant
+                font.pointSize: Theme.bodySmallPointSize
+                padding: Theme.spaceS
+            }
+            spacing: Theme.spaceXS
+            keyNavigationEnabled: true
+            activeFocusOnTab: true
+            Accessible.role: Accessible.List
+            Accessible.name: qsTr("Places")
+            ScrollBar.vertical: ScrollBar {}
+            Keys.onReturnPressed: sidebar.choose(sidebar.currentRow())
+            Keys.onEnterPressed: sidebar.choose(sidebar.currentRow())
+            Keys.onPressed: event => {
+                const row = sidebar.currentRow()
+                if (event.key === Qt.Key_F2 && row && row.bookmarkId.length) { sidebar.rename(row); event.accepted = true }
+                else if (event.key === Qt.Key_Delete && row && row.bookmarkId.length && !sidebar.places.busy) { sidebar.places.removeBookmark(row.bookmarkId); event.accepted = true }
+                else if ((event.key === Qt.Key_Up || event.key === Qt.Key_Down) && (event.modifiers & Qt.AltModifier) && row && row.bookmarkId.length && !sidebar.places.busy) { sidebar.places.moveBookmark(row.bookmarkId, event.key === Qt.Key_Up ? -1 : 1); event.accepted = true }
+                else if (event.key === Qt.Key_Menu && row) { sidebar.contextRow = row; placeMenu.popup(); event.accepted = true }
+            }
+            delegate: Item {
+                id: destination
+                required property int index
+                required property var model
+                width: ListView.view.width
+                height: button.implicitHeight
+                readonly property var record: ({id:model.id, uri:model.uri, label:model.label, icon:model.icon, group:model.group, kind:model.kind, badge:model.badge, available:model.available, bookmarkId:model.bookmarkId, bookmarkIndex:model.bookmarkIndex})
+                Drag.active: reorder.active
+                Drag.source: destination
+                Drag.keys: ["hics-bookmark"]
+                Drag.supportedActions: Qt.MoveAction
+                DragHandler {
+                    id: reorder
+                    target: null
+                    enabled: destination.model.bookmarkId.length > 0 && !sidebar.places.busy
+                    onActiveChanged: if (!active) destination.Drag.drop()
+                }
+                DropArea {
+                    anchors.fill: parent
+                    keys: ["hics-bookmark"]
+                    enabled: destination.model.bookmarkId.length > 0 && !sidebar.places.busy
+                    onDropped: drop => {
+                        if (drop.source && drop.source.record.bookmarkId.length) {
+                            sidebar.places.moveBookmark(drop.source.record.bookmarkId, destination.model.bookmarkIndex - drop.source.record.bookmarkIndex)
+                            drop.acceptProposedAction()
+                        }
+                    }
+                }
+                ToolbarButton {
+                    id: button
+                    objectName: "place-" + destination.model.id
+                    anchors.fill: parent
+                    text: sidebar.labelFor(destination.record)
+                    toolTipText: destination.model.uri + (destination.model.available ? "" : " — " + qsTr("Unavailable"))
+                    symbol: sidebar.iconFor(destination.record)
+                    trailingSymbol: destination.model.available ? "" : "warning"
+                    checked: sidebar.currentUri === destination.model.uri
+                    contentItem: RowLayout {
+                        spacing: Theme.spaceS
+                        MaterialIcon { symbol: button.symbol; color: button.contentColor }
+                        Text { Layout.fillWidth: true; Layout.minimumWidth: 0; text: button.text; textFormat: Text.PlainText; elide: Text.ElideRight; color: button.contentColor; font: button.font; verticalAlignment: Text.AlignVCenter }
+                        MaterialIcon { visible: !destination.model.available; symbol: "warning"; color: Theme.mOnSurfaceVariant }
+                    }
+                    Accessible.role: Accessible.ListItem
+                    Accessible.name: text + (destination.model.available ? "" : ", " + qsTr("Unavailable"))
+                    onClicked: { destinations.currentIndex = destination.index; destinations.forceActiveFocus(); sidebar.choose(destination.record) }
+                    TapHandler { acceptedButtons: Qt.RightButton; onTapped: { destinations.currentIndex = destination.index; sidebar.contextRow = destination.record; placeMenu.popup(button) } }
+                    Rectangle { anchors.fill: parent; color: "transparent"; radius: Theme.radiusLarge; border.width: destinations.activeFocus && destinations.currentIndex === destination.index ? Theme.focusStrokeWidth : 0; border.color: Theme.primary }
+                }
+            }
+        }
+    }
+}

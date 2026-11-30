@@ -265,7 +265,7 @@ fn save(path: &Path, enabled: bool) -> Result<(), Failure> {
     write_atomic(path, encoded.as_bytes()).map_err(|error| Failure::new("write", error))
 }
 
-fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
+pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
     let parent = path.parent().ok_or_else(|| io::Error::other("no configuration parent"))?;
     let mut temporary = tempfile::NamedTempFile::new_in(parent)?;
     temporary.write_all(bytes)?;

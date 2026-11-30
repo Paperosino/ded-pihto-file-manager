@@ -10,6 +10,50 @@ ApplicationWindow {
     function observeUserInput() { ++inputIntentRevision }
     /// Whether a second panel is open (REQ-VIEW-060).
     property bool splitOpen: false
+    property bool placesVisible: true
+    readonly property bool narrowPlaces: width < 700
+    function togglePlaces() {
+        if (narrowPlaces) { if (placesDrawer.opened) placesDrawer.close(); else placesDrawer.open() }
+        else {
+            placesVisible = !placesVisible
+            if (placesVisible) widePlaces.focusSidebar()
+            else activeFileView.forceActiveFocus(Qt.ShortcutFocusReason)
+        }
+    }
+    function navigatePlace(uri) {
+        if (activeFileView.navigateTo(uri)) {
+            if (placesDrawer.visible) {
+                placesDrawer.close()
+                activeFileView.forceActiveFocus(Qt.ShortcutFocusReason)
+            }
+        }
+    }
+    onNarrowPlacesChanged: if (!narrowPlaces) placesDrawer.close()
+    PlacesModel { id: placesModel; objectName: "placesModel"; Component.onCompleted: initialize() }
+    Drawer {
+        id: placesDrawer
+        objectName: "placesDrawer"
+        edge: window.mirrored ? Qt.RightEdge : Qt.LeftEdge
+        width: Math.min(Theme.space2XL * 10, window.width - Theme.space3XL)
+        height: window.height
+        modal: true
+        interactive: window.narrowPlaces && !window.activeFileView.newFolderEditing
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        onOpened: narrowPlacesSidebar.focusSidebar()
+        background: Rectangle { color: Theme.surfaceContainerLow; radius: Theme.radiusLarge }
+        enter: Transition { NumberAnimation { property: "position"; from: 0; to: 1; duration: Motion.inspectorDuration; easing.type: Motion.inspectorCurve } }
+        exit: Transition { NumberAnimation { property: "position"; to: 0; duration: Motion.inspectorDuration; easing.type: Motion.inspectorCurve } }
+        PlacesSidebar {
+            id: narrowPlacesSidebar
+            objectName: "narrowPlacesSidebar"
+            anchors.fill: parent
+            places: placesModel
+            currentUri: window.activeFolder.canonicalLocation(window.activeFileView.activeLocation)
+            currentLocation: window.activeFileView.activeLocation
+            returnFocusItem: window.activeFileView
+            onNavigateRequested: uri => window.navigatePlace(uri)
+        }
+    }
     property bool secondaryCreated: false
     property int splitFocusGeneration: 0
     readonly property var activeFileView: secondaryActive && secondaryLoader.item
@@ -28,7 +72,7 @@ ApplicationWindow {
     readonly property bool anyModalOpen: properties.visible || riskDialog.visible
         || recoveryDialog.visible || copyDialog.visible || copyReport.visible
         || permanentDelete.visible || trashPanel.visible || moveDialog.visible
-        || quickView.visible
+        || quickView.visible || widePlaces.editorOpen || narrowPlacesSidebar.editorOpen || placesDrawer.visible
     readonly property bool fontsReady: Theme.bodyFont.status === FontLoader.Ready && Theme.symbolFont.status === FontLoader.Ready
     readonly property int motionDuration: Theme.effectsDuration
     visible: true
@@ -466,7 +510,7 @@ ApplicationWindow {
         activeFileView.forceActiveFocus(Qt.ShortcutFocusReason)
     }
     function cycleFocus(reverse) {
-        const regions = [view, secondaryLoader.item ? secondaryLoader.item.fileView : null, address].filter(item => item && item.visible && item.enabled)
+        const regions = [view, secondaryLoader.item ? secondaryLoader.item.fileView : null, widePlaces.visible ? widePlaces.navigationItem : null, address].filter(item => item && item.visible && item.enabled)
         if (!regions.length) return
         let index = regions.findIndex(item => item.activeFocus)
         if (index < 0) index = reverse ? 0 : -1
@@ -606,6 +650,7 @@ ApplicationWindow {
                 objectName: "navigationToolbar"
                 Layout.fillWidth: true
                 spacing: Theme.small
+                ToolbarButton { objectName: "placesButton"; text: qsTr("Places"); symbol: "folder_special"; compact: true; checked: window.narrowPlaces ? placesDrawer.visible : window.placesVisible; onClicked: window.togglePlaces() }
                 ToolbarButton { objectName: "backButton"; text: qsTr("Back"); symbol: "arrow_back"; compact: true; enabled: activeFileView.canNavigateBack; onClicked: activeFileView.navigateBack() }
                 ToolbarButton { objectName: "forwardButton"; text: qsTr("Forward"); symbol: "arrow_forward"; compact: true; enabled: activeFileView.canNavigateForward; onClicked: activeFileView.navigateForward() }
                 ToolbarButton { objectName: "homeButton"; text: qsTr("Home"); symbol: "home"; compact: true; onClicked: activeFileView.navigateHome() }
@@ -1027,6 +1072,21 @@ ApplicationWindow {
             Layout.fillWidth: true
             Layout.fillHeight: true
             spacing: 0
+        PlacesSidebar {
+            id: widePlaces
+            objectName: "widePlacesSidebar"
+            visible: !window.narrowPlaces && window.placesVisible
+            enabled: visible && !window.activeFileView.newFolderEditing
+            Layout.preferredWidth: Theme.space2XL * 8
+            Layout.minimumWidth: Theme.spaceL * 10
+            Layout.maximumWidth: Theme.spaceL * 20
+            Layout.fillHeight: true
+            places: placesModel
+            currentUri: window.activeFolder.canonicalLocation(window.activeFileView.activeLocation)
+            currentLocation: window.activeFileView.activeLocation
+            returnFocusItem: window.activeFileView
+            onNavigateRequested: uri => window.navigatePlace(uri)
+        }
         FileView {
             paneActive: !window.secondaryActive
             externalInputRevision: window.inputIntentRevision
@@ -1040,7 +1100,7 @@ ApplicationWindow {
             Layout.fillHeight: true
             directoryModel: primaryFolder
             onActivated: window.secondaryActive = false
-            externalModalOpen: properties.visible || riskDialog.visible || recoveryDialog.visible || copyDialog.visible || copyReport.visible || permanentDelete.visible || trashPanel.visible || moveDialog.visible || quickView.visible
+            externalModalOpen: window.anyModalOpen
             onTreeActivationRequested: (uri, name) => window.activateUri(view.activeDirectoryModel, uri, name, false)
             onTreeQuickViewRequested: (uri, name, directory) => quickView.showFor(name, uri, directory)
             onTreeOpenWithRequested: (uri, name) => window.activateUri(view.activeDirectoryModel, uri, name, true)
@@ -1354,11 +1414,13 @@ ApplicationWindow {
     Shortcut { sequence: "Alt+Return"; enabled: !activeFileView.newFolderEditing && activeFileView.activeFocus && !window.anyModalOpen; onActivated: window.showProperties() }
     Shortcut { sequence: "Alt+Left"; enabled: !activeFileView.newFolderEditing && !window.anyModalOpen; onActivated: activeFileView.navigateBack() }
     Shortcut { sequence: "Alt+Right"; enabled: !activeFileView.newFolderEditing && !window.anyModalOpen; onActivated: activeFileView.navigateForward() }
-    Shortcut { sequence: "Alt+Up"; enabled: !activeFileView.newFolderEditing && !window.anyModalOpen; onActivated: activeFileView.navigateUp() }
+    Shortcut { sequence: "Alt+Up"; enabled: !activeFileView.newFolderEditing && !window.anyModalOpen && !widePlaces.navigationItem.activeFocus && !narrowPlacesSidebar.navigationItem.activeFocus; onActivated: activeFileView.navigateUp() }
     Shortcut { sequence: "Ctrl+L"; enabled: !activeFileView.newFolderEditing && !window.anyModalOpen; onActivated: window.focusAddress() }
     Shortcut { sequence: "F6"; enabled: !activeFileView.newFolderEditing && window.focusNavigationAllowed; onActivated: window.cycleFocus(false) }
     Shortcut { sequence: "Shift+F6"; enabled: !activeFileView.newFolderEditing && window.focusNavigationAllowed; onActivated: window.cycleFocus(true) }
     Shortcut { sequence: "F2"; autoRepeat: false; enabled: !activeFileView.newFolderEditing && activeFileView.activeFocus && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && activeFileView.selectionCount === 1 && !activeFileView.typeAheadComposing; onActivated: activeFileView.beginRename() }
     Shortcut { sequences: ["Ctrl+Shift+N", "F7"]; autoRepeat: false; enabled: !activeFileView.newFolderEditing && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.typeAheadComposing && !address.inputMethodComposing; onActivated: activeFileView.beginNewFolder() }
+    Shortcut { sequence: "F9"; enabled: !activeFileView.newFolderEditing && !widePlaces.editorOpen && !narrowPlacesSidebar.editorOpen; onActivated: window.togglePlaces() }
+    Shortcut { sequence: "Ctrl+D"; enabled: !activeFileView.newFolderEditing && !window.anyModalOpen && placesModel.ready && !placesModel.busy; onActivated: { if (window.narrowPlaces) { placesDrawer.open(); narrowPlacesSidebar.addCurrent() } else { window.placesVisible = true; widePlaces.addCurrent() } } }
     Shortcut { sequence: "F5"; enabled: !activeFileView.newFolderEditing && !window.anyModalOpen; onActivated: folder.refresh() }
 }

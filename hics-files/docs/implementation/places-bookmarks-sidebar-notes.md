@@ -1,0 +1,45 @@
+# Places/bookmarks vertical slice
+
+This is an implementation note, not a status promotion or GUI acceptance report.
+
+## Contract and scope
+
+- REQ-SRC-001: read `$XDG_CONFIG_HOME/user-dirs.dirs`, use `XDG_*_DIR` rather than translated folder guesses.
+- REQ-SRC-002: absent user-dirs configuration uses HOME/default English suffixes without writing the file.
+- REQ-SRC-003: never create XDG directories implicitly.
+- REQ-SRC-004: observe external replacement of user-dirs and locale without restarting.
+- REQ-SRC-005: configured directory basenames are displayed when user-dirs.locale exists; absence uses the English role name. This is the existing xdg-user-dirs path parser, not shell execution or `xdg-user-dir` subprocesses. Full locale-specific default-name generation remains outside this slice.
+- REQ-SRC-040: store bookmarks in `$XDG_CONFIG_HOME/hics-fm/bookmarks.toml`, version 1 readable TOML.
+- REQ-SRC-041: preserve URI, label, optional icon, order and stable identity. New ids use the existing OS-random ULID generator `OpId::new()` (it creates only an identity, no journal operation).
+- REQ-SRC-042: internal bookmark drag/drop and Alt+Up/Down/context actions dispatch immediate atomic writes. Actual pointer DnD still needs runtime evidence.
+- REQ-SRC-043: missing local/unsupported-backend targets remain stored, visible and marked unavailable.
+
+Mouse or keys → PlacesSidebar / BookmarkEditor → application-owned PlacesModel → serialized blocking worker → latest TOML read under nonblocking advisory lock → atomic publish → weak Qt callback → stable-id ListModel reconciliation. Navigation emits the existing root command to the current active FileView (including split/columns). The sidebar never opens an external application.
+
+Storage reuses `preferences::write_atomic`, `view_store::read_bounded`, existing byte-safe Uri/parser policy and the existing ancestor-aware inotify observer. Configuration writes preserve unknown fields and comments via toml_edit, reject malformed/unsupported versions without overwriting them, and limit input to 1 MiB/500 bookmarks, URI 16 KiB, label 256 bytes. Application locks serialize cooperating instances; unrelated editors do not obey that lock. All reads, parsing, availability checks, locks and writes run on blocking workers. A busy model admits no second mutation; watcher bursts set one dirty bit and reread after completion. QObject destruction cancels observation/publication; queued callbacks have weak ownership. Already-dispatched bounded blocking operations may finish after UI destruction.
+
+Three ancestor-aware observations watch user-dirs.dirs, user-dirs.locale and bookmarks.toml. Registration precedes an unconditional fresh read, including re-registration after atomic replacement. No polling timer runs in the product. The sidebar's Refresh action also rechecks directory availability; unrelated removal/recreation of bookmark target paths is not itself watched.
+
+## UI
+
+Pattern selected before implementation: [Material 3 navigation drawer](https://m3.material.io/components/navigation-drawer/overview), standard in a wide window and modal below 700 px; selected destination, explicit keyboard focus, separate groups and search. Reference read: HICS `shell/components/filedialog/Sidebar.qml`; existing HicsMenu/ToolbarButton/Theme/Motion supply controls and palette. Default width is 224 px (inside the specified 160–320 range). M04 controls drawer motion; reduced motion reaches final state immediately. F9 and toolbar toggle the sidebar/drawer; F6 includes the wide sidebar. Ctrl+D adds the active pane directory; F2 renames, Delete removes only a bookmark, Alt+Up/Down reorders. Mouse alternatives are the add button and context menu. Missing destinations expose an error rather than pretending navigation succeeded.
+
+Stable-id reconciliation updates and moves rows without ListModel.clear/reset and retains current selection/contentY. Search filters locally. An open editor keeps its draft during outside updates; its save uses the latest document and stable bookmark id. Unknown icon names are retained as data and are never rendered as font ligatures.
+
+## Root-owned integration
+
+1. lib.rs: `mod bookmarks; mod places;`.
+2. build.rs: add `src/places.rs` to the QML module's Rust bridge files.
+3. ui.qrc and qmldir: add PlacesSidebar.qml and BookmarkEditor.qml.
+4. application.cpp: include smoke_places.inc in the early independent-probe section of SmokeProbe::check; include HICS_FM_SMOKE_PLACES in long_flow. The existing directory discovery tracks the new include.
+5. Merge exact translation inputs from places-bookmarks-translations.json and regenerate the existing QM catalogs.
+
+No application-global model/lifecycle binding is needed: the QML root owns one PlacesModel, both width presentations share it, QObject Drop cancels its observer.
+
+## Verification and boundaries
+
+Authored pure storage tests cover CRUD/order/reload, stable generated ids, unknown fields/comments, malformed version refusing overwrite, invalid local URI and label rejection, and non-UTF-8 unavailable path preservation. XDG tests cover byte-safe configured paths and English defaults. These tests require root's authorized Cargo pass, with TMPDIR on verified disk.
+
+The dedicated `scripts/places-bookmarks-smoke.py` requires a fresh `/var/tmp/dpfm` output and disk-backed binary. It drives actual root controls in two fresh processes and independently inspects TOML/files, snapshots and PNGs. It supports en/ru, narrow and reduced motion. Offscreen Qt input is controlled synthetic input, not physical Wayland evidence. Review each PNG using view_image after functional fixes. No runtime or visual PASS is claimed by this implementation note.
+
+Still partial: spec 15's UDisks, Trash/Recent destinations, imported GTK/KDE bookmarks, tags, smart folders, new-tab/new-window modifiers, folder-source DnD, group hiding and target-path watchers are absent. No placeholders advertise them. Spec 12's adjustable/persisted sidebar width, collapsed/group persistence remain open. Spec 15 §5.2 asks for VFS canonicalize, but the existing VFS has no such API: this slice uses canonical local URI encoding/trailing-slash normalization and does not resolve symlink aliases. These omissions must remain explicit in requirement statuses.

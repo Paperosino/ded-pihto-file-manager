@@ -11,7 +11,7 @@ use std::{
 
 use hics_fm_core::{EntryId, ViewMode, ViewState};
 #[path = "important_places_watch.rs"]
-mod important_places_watch;
+pub(crate) mod important_places_watch;
 pub use important_places_watch::ImportantPlacesWatch;
 
 /// Start the application-owned, event-driven XDG user-directory observer.
@@ -328,7 +328,7 @@ fn mode_name(mode: ViewMode) -> &'static str {
     }
 }
 
-const USER_DIRS: [(&str, &[u8]); 8] = [
+pub(crate) const USER_DIRS: [(&str, &[u8]); 8] = [
     ("XDG_DESKTOP_DIR", b"Desktop"),
     ("XDG_DOCUMENTS_DIR", b"Documents"),
     ("XDG_DOWNLOAD_DIR", b"Downloads"),
@@ -341,7 +341,7 @@ const USER_DIRS: [(&str, &[u8]); 8] = [
 const USER_DIRS_BUDGET: usize = 64 * 1024;
 const VIEWS_BUDGET: usize = 64 * 1024 * 1024;
 
-fn path_uri(bytes: &[u8]) -> Option<String> {
+pub(crate) fn path_uri(bytes: &[u8]) -> Option<String> {
     if !bytes.starts_with(b"/") {
         return None;
     }
@@ -354,7 +354,7 @@ fn path_uri(bytes: &[u8]) -> Option<String> {
 
 // Deliberately not a shell: only an absolute double-quoted path or a leading
 // $HOME expansion is supported. Commands, other variables and substitutions never run.
-fn user_dir_value(text: &[u8], home: Option<&[u8]>) -> Option<Vec<u8>> {
+pub(crate) fn user_dir_value(text: &[u8], home: Option<&[u8]>) -> Option<Vec<u8>> {
     let text = text.trim_ascii();
     let mut rest = text.strip_prefix(b"\"")?;
     let mut value = Vec::new();
@@ -420,12 +420,12 @@ fn important_places(home: Option<&[u8]>, body: &[u8]) -> std::collections::BTree
         .collect()
 }
 
-fn home_bytes() -> Option<Vec<u8>> {
+pub(crate) fn home_bytes() -> Option<Vec<u8>> {
     use std::os::unix::ffi::OsStrExt;
     std::env::var_os("HOME").map(|home| home.as_bytes().to_vec())
 }
 
-fn read_bounded(path: &std::path::Path, limit: usize) -> io::Result<Option<Vec<u8>>> {
+pub(crate) fn read_bounded(path: &std::path::Path, limit: usize) -> io::Result<Option<Vec<u8>>> {
     use std::io::Read;
     use std::os::unix::fs::OpenOptionsExt;
     let file = match fs::OpenOptions::new().read(true).custom_flags(libc::O_NONBLOCK).open(path) {

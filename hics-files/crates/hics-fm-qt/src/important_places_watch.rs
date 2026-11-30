@@ -42,14 +42,14 @@ impl Source {
         Ok(super::important_places(self.home.as_deref(), &body))
     }
 }
-struct Observation {
+pub(crate) struct Observation {
     fd: AsyncFd<OwnedFd>,
     names: BTreeMap<i32, Vec<Vec<u8>>>,
 }
 impl Observation {
     // Runs on the blocking pool. Every existing ancestor observes the next path
     // component, including the nearest existing parent when .config is absent.
-    fn open(path: &Path) -> io::Result<Self> {
+    pub(crate) fn open(path: &Path) -> io::Result<Self> {
         if !path.is_absolute()
             || path.as_os_str().as_bytes().len() > 4096
             || path.components().count() > 128
@@ -100,7 +100,7 @@ impl Observation {
         }
         Ok(true)
     }
-    async fn changed(&self) -> io::Result<()> {
+    pub(crate) async fn changed(&self) -> io::Result<()> {
         loop {
             let mut ready = self.fd.readable().await?;
             let dirty = self.drain()?;

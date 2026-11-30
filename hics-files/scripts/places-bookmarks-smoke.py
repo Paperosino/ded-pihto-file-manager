@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+"""Private-fixture Places CRUD/restart/watch oracle; controlled offscreen root input."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import tomllib
+from urllib.parse import quote_from_bytes
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--binary', type=Path, required=True)
+parser.add_argument('--output', type=Path, required=True)
+parser.add_argument('--language', choices=('en', 'ru'), default='en')
+parser.add_argument('--narrow', action='store_true')
+parser.add_argument('--reduced', action='store_true')
+a = parser.parse_args()
+
+
+def disk(path):
+    path = path.resolve()
+    if not path.is_relative_to('/var/tmp/dpfm'):
+        parser.error('binary and fixtures must be below /var/tmp/dpfm')
+    parent = path
+    while not parent.exists():
+        parent = parent.parent
+    fs = subprocess.check_output(['findmnt', '-n', '-o', 'FSTYPE', '-T', str(parent)], text=True).strip()
+    if not fs or fs in ('tmpfs', 'ramfs'):
+        parser.error('disk-backed fixtures required')
+    return path
+
+
+binary = disk(a.binary).resolve(strict=True)
+output = disk(a.output)
+if output.exists():
+    parser.error('output must be fresh')
+output.mkdir(mode=0o700)
+home = output / 'home'
+home.mkdir()
+(home / 'Documents').mkdir()
+(home / 'untouched.txt').write_bytes(b'unchanged fixture payload\n')
+config = output / 'config'
+store = config / 'hics-fm'
+store.mkdir(parents=True)
+(config / 'user-dirs.dirs').write_text('XDG_DOCUMENTS_DIR="$HOME/Documents"\n')
+(config / 'user-dirs.locale').write_text('en_US\n')
+(output / 'places-fixture').write_text('owned Places fixture\n')
+runtime = output / 'run'
+runtime.mkdir(mode=0o700)
+disk(Path('/var/tmp/dpfm/tmp')).mkdir(exist_ok=True)
+uri = lambda path: 'file://' + quote_from_bytes(os.fsencode(path), safe='/')
+bookmark_path = store / 'bookmarks.toml'
+bookmark_path.write_text('version = 1\nfuture = "preserved"\n\n'
+    '[[bookmark]]\nid = "fixture-missing"\nuri = ' + json.dumps('file://' + quote_from_bytes(os.fsencode(home) + b'/missing-\xff', safe='/')) + '\n'
+    'label = "Missing fixture"\nicon = "folder"\norder = 10\nunknown = 42\n\n'
+    '[[bookmark]]\nid = "fixture-docs"\nuri = ' + json.dumps(uri(home / 'Documents')) + '\n'
+    'label = "Documents fixture"\nicon = "folder"\norder = 20\n')
+base = {key: value for key, value in os.environ.items() if not key.startswith('HICS_FM_')}
+env = base | dict(HOME=str(home), XDG_RUNTIME_DIR=str(runtime), XDG_CONFIG_HOME=str(config),
+    XDG_DATA_HOME=str(output / 'data'), XDG_STATE_HOME=str(output / 'state'), XDG_CACHE_HOME=str(output / 'cache'),
+    TMPDIR='/var/tmp/dpfm/tmp', DBUS_SESSION_BUS_ADDRESS='unix:path=' + str(output / 'absent-bus'),
+    QT_QPA_PLATFORM='offscreen', QT_QUICK_BACKEND='software', QT_FORCE_STDERR_LOGGING='1',
+    LANGUAGE=a.language, LANG='ru_RU.UTF-8' if a.language == 'ru' else 'en_US.UTF-8',
+    HICS_FM_EXPECTED_ROWS='2')
+env['LC_ALL'] = env['LANG']
+if a.narrow:
+    env['HICS_FM_SMOKE_NARROW'] = '1'
+if a.reduced:
+    env['HICS_FM_REDUCED_MOTION'] = '1'
+result = dict(status='running', appSha256=hashlib.sha256(binary.read_bytes()).hexdigest(),
+    language=a.language, narrow=a.narrow, reduced=a.reduced,
+    unproved=['physical compositor input', 'DnD pointer gesture', 'multiple windows', 'sidebar config persistence', 'VFS symlink canonicalization'])
+try:
+    saved_id = None
+    for phase in ('write', 'read'):
+        completed = subprocess.run([str(binary), '--smoke-test'], env=env | dict(HICS_FM_SMOKE_PLACES=phase,
+            HICS_FM_SMOKE_OUTPUT=str(output / phase)), capture_output=True, text=True, timeout=25)
+        log = completed.stdout + completed.stderr
+        (output / (phase + '.log')).write_text(log)
+        assert completed.returncode == 0, (phase, completed.returncode, log[-8000:])
+        assert f'PASS: places {phase} real-root input and committed state' in log, log
+        assert not any(error in log for error in ('hics-fm-qml:', 'ReferenceError:', 'TypeError:')), log
+        assert (output / (phase + '.png')).read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
+        doc = tomllib.loads(bookmark_path.read_text())
+        assert doc['version'] == 1 and doc['future'] == 'preserved'
+        rows = sorted(doc['bookmark'], key=lambda row: (row['order'], row['id']))
+        assert len(rows) == 2 and rows[0]['id'] == 'fixture-missing', rows
+        assert rows[0]['unknown'] == 42
+        assert rows[0]['label'] == ('Missing fixture' if phase == 'write' else 'Externally changed')
+        assert rows[1]['uri'] == uri(home) and rows[1]['label'] == 'Renamed home', rows
+        assert len(rows[1]['id']) == 26
+        if saved_id is not None:
+            assert rows[1]['id'] == saved_id
+        saved_id = rows[1]['id']
+        assert (home / 'Documents').is_dir() and (home / 'untouched.txt').read_bytes() == b'unchanged fixture payload\n'
+        snapshot = json.loads((output / (phase + '.json')).read_text())
+        missing = next(row for row in snapshot if row['id'] == 'fixture-missing')
+        assert not missing['available'] and missing['badge'] == 'unavailable'
+    result['status'] = 'pass'
+finally:
+    (output / 'result.json').write_text(json.dumps(result, indent=2) + '\n')
+print(json.dumps(result, indent=2))
