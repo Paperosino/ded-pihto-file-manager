@@ -399,8 +399,20 @@ fn plan(
     }
     let mut entries = Vec::new();
     let mut rows = Vec::new();
+    let mut changed = 0;
     for (index, row) in preview.rows.iter().enumerate() {
-        rows.push(json!({"old":row.old.display(),"new":row.new.as_ref().map(|name|name.display()),"verdict":format!("{:?}",row.verdict),"error":row.error,"sourceUri":frozen[index].source.to_string()}));
+        let target = row.new.as_ref().and_then(|name| {
+            let mut bytes = frozen[index].parent.local_bytes().to_vec();
+            if !bytes.ends_with(b"/") {
+                bytes.push(b'/');
+            }
+            bytes.extend_from_slice(name.as_bytes());
+            Uri::from_absolute_bytes(&bytes).ok()
+        });
+        if row.verdict == BatchVerdict::Changed {
+            changed += 1;
+        }
+        rows.push(json!({"old":row.old.display(),"new":row.new.as_ref().map(|name|name.display()),"verdict":format!("{:?}",row.verdict),"error":row.error,"sourceUri":frozen[index].source.to_string(),"targetUri":target.as_ref().map(Uri::as_str)}));
         if preview.can_apply && row.verdict == BatchVerdict::Changed {
             let source = &frozen[index];
             let mut bytes = source.parent.local_bytes().to_vec();
@@ -416,7 +428,7 @@ fn plan(
             });
         }
     }
-    Ok((json!({"rows":rows,"total":frozen.len(),"changed":entries.len(),"unchanged":preview.unchanged,"conflicts":preview.conflicts.len()}).to_string(),entries))
+    Ok((json!({"rows":rows,"total":frozen.len(),"changed":changed,"unchanged":preview.unchanged,"conflicts":preview.conflicts.len()}).to_string(),entries))
 }
 fn parse_spec(text: &str) -> Result<BatchRenameSpec, String> {
     if text.len() > 65536 {

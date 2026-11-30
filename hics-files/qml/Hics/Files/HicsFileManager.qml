@@ -1458,7 +1458,7 @@ ApplicationWindow {
         target: window.activeFileView
         function onBatchRenameRequested(sources, owner) { batchRenameDialog.showFor(sources, owner) }
     }
-    Shortcut { sequence: "Ctrl+Z"; autoRepeat: false; enabled: batchRenameModel.canUndo && !batchRenameModel.busy && !window.anyModalOpen && activeFileView.activeFocus && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing; onActivated: batchRenameModel.undo() }
+    Shortcut { sequence: "Ctrl+Z"; autoRepeat: false; enabled: batchRenameModel.canUndo && !batchRenameModel.busy && !window.anyModalOpen && activeFileView.activeFocus && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length; onActivated: batchRenameModel.undo() }
     Shortcut { sequence: "F2"; autoRepeat: false; enabled: !activeFileView.newFolderEditing && activeFileView.activeFocus && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && activeFileView.selectionCount > 0 && !activeFileView.typeAheadComposing; onActivated: activeFileView.beginRename() }
     Shortcut { sequence: "Ctrl+Shift+M"; autoRepeat: false; enabled: activeFileView.paneActive && activeFileView.activeFocus && !activeFileView.newFolderEditing && !activeFileView.contextMenuShowing && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.typeAheadComposing && !address.inputMethodComposing; onActivated: activeFileView.beginNewFile() }
     Shortcut { sequences: ["Ctrl+Shift+N", "F7"]; autoRepeat: false; enabled: !activeFileView.newFolderEditing && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.typeAheadComposing && !address.inputMethodComposing; onActivated: activeFileView.beginNewFolder() }

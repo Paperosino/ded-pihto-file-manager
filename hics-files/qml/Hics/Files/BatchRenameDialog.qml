@@ -105,16 +105,16 @@ Dialog {
                     ComboBox { id: scope; objectName: "batchRenameScope"; Layout.fillWidth: true; model: [qsTr("Name"), qsTr("Extension"), qsTr("Name and extension")]; onActivated: dialog.updatePreview() }
                 }
                 Label { visible: mode.currentIndex === 0; text: qsTr("Pattern"); color: Theme.mOnSurfaceVariant }
-                TextField { id: pattern; objectName: "batchRenamePattern"; Layout.fillWidth: true; visible: mode.currentIndex === 0; text: "{name}-#"; selectByMouse: true; Accessible.name: qsTr("Pattern"); onTextEdited: dialog.updatePreview() }
+                TextField { id: pattern; objectName: "batchRenamePattern"; Layout.fillWidth: true; visible: mode.currentIndex === 0; text: "{name}-#"; selectByMouse: true; Accessible.name: qsTr("Pattern"); onTextChanged: dialog.updatePreview() }
                 Label { visible: mode.currentIndex === 0; Layout.fillWidth: true; text: qsTr("Tokens: {name}, {ext}, #, ##, {n}, {nn}, {date}, {parent}. Use {{ and }} for braces."); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
                 GridLayout {
                     visible: mode.currentIndex === 1
                     Layout.fillWidth: true
                     columns: dialog.width > 620 ? 4 : 2
                     Label { text: qsTr("Find"); color: Theme.mOnSurfaceVariant }
-                    TextField { id: find; objectName: "batchRenameFind"; Layout.fillWidth: true; selectByMouse: true; Accessible.name: qsTr("Find"); onTextEdited: dialog.updatePreview() }
+                    TextField { id: find; objectName: "batchRenameFind"; Layout.fillWidth: true; selectByMouse: true; Accessible.name: qsTr("Find"); onTextChanged: dialog.updatePreview() }
                     Label { text: qsTr("Replace with"); color: Theme.mOnSurfaceVariant }
-                    TextField { id: replacement; objectName: "batchRenameReplacement"; Layout.fillWidth: true; selectByMouse: true; Accessible.name: qsTr("Replace with"); onTextEdited: dialog.updatePreview() }
+                    TextField { id: replacement; objectName: "batchRenameReplacement"; Layout.fillWidth: true; selectByMouse: true; Accessible.name: qsTr("Replace with"); onTextChanged: dialog.updatePreview() }
                     CheckBox { id: regex; text: qsTr("Regular expression"); onToggled: dialog.updatePreview() }
                 }
                 GridLayout {
