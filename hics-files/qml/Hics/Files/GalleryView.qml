@@ -76,6 +76,8 @@ FocusScope {
     property string entryName: ""
     property bool directory: false
     property bool imageFailed: false
+    readonly property var metadataCard: !publishing && entryUri.length && ribbon.currentItem && ribbon.currentItem.entryUri === entryUri ? ribbon.currentItem : null
+    readonly property bool metadataBesidePreview: galleryScroll.availableWidth >= 760
     property bool panMode: false
     property real zoom: 1
     readonly property bool imageReady: preview.kind === "image" && picture.status === Image.Ready && !imageFailed
@@ -242,77 +244,144 @@ FocusScope {
             ToolbarButton { text: qsTr("Zoom in"); symbol: "add"; compact: true; enabled: gallery.imageReady && gallery.zoom < 8; onClicked: gallery.changeZoom(1.25) }
             ToolbarButton { text: qsTr("Fit"); enabled: gallery.imageReady; onClicked: { gallery.zoom = 1; canvas.contentX = 0; canvas.contentY = 0 } }
         }
-        Rectangle {
-            id: previewSurface
-            objectName: "galleryPreviewSurface"
+        GridLayout {
+            id: previewComposition
+            objectName: "galleryPreviewComposition"
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.minimumHeight: 180
-            Layout.preferredHeight: Math.max(180, gallery.height - 250)
-            color: Theme.surfaceContainer
-            radius: Theme.radiusMedium
-            clip: true
-            Flickable {
-                id: canvas
-                anchors.fill: parent
-                contentWidth: width * gallery.zoom
-                contentHeight: height * gallery.zoom
-                interactive: gallery.panMode && gallery.zoom > 1 && gallery.imageReady
-                boundsBehavior: Flickable.StopAtBounds
-                Image {
-                    id: picture
-                    objectName: "galleryImage"
-                    width: canvas.contentWidth
-                    height: canvas.contentHeight
-                    visible: gallery.imageReady
-                    fillMode: Image.PreserveAspectFit
-                    asynchronous: true
-                    cache: false
-                    sourceSize.width: 1600
-                    sourceSize.height: 1200
-                    Accessible.role: Accessible.Graphic
-                    Accessible.name: gallery.entryName
-                    onStatusChanged: if (status === Image.Error) { gallery.imageFailed = true; source = "" }
-                }
-                WheelHandler {
-                    enabled: gallery.panMode && gallery.imageReady
-                    onWheel: event => { gallery.changeZoom(event.angleDelta.y > 0 ? 1.25 : 0.8); event.accepted = true }
-                }
-            }
-            ScrollView {
-                anchors.fill: parent
-                visible: !preview.busy && preview.kind === "text"
+            columns: gallery.metadataBesidePreview ? 2 : 1
+            columnSpacing: Theme.spaceM
+            rowSpacing: Theme.spaceM
+            Rectangle {
+                id: previewSurface
+                objectName: "galleryPreviewSurface"
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.minimumHeight: 180
+                Layout.preferredHeight: Math.max(180, gallery.height - 250)
+                color: Theme.surfaceContainer
+                radius: Theme.radiusMedium
                 clip: true
-                TextArea { objectName: "galleryText"; text: preview.text; readOnly: true; selectByMouse: true; wrapMode: TextEdit.Wrap; textFormat: TextEdit.PlainText; color: Theme.mOnSurface; font.family: Theme.fontFamily; selectionColor: Theme.primaryContainer; selectedTextColor: Theme.mOnPrimaryContainer; Accessible.name: qsTr("File text preview"); background: Item {} }
+                Flickable {
+                    id: canvas
+                    anchors.fill: parent
+                    contentWidth: width * gallery.zoom
+                    contentHeight: height * gallery.zoom
+                    interactive: gallery.panMode && gallery.zoom > 1 && gallery.imageReady
+                    boundsBehavior: Flickable.StopAtBounds
+                    Image {
+                        id: picture
+                        objectName: "galleryImage"
+                        width: canvas.contentWidth
+                        height: canvas.contentHeight
+                        visible: gallery.imageReady
+                        fillMode: Image.PreserveAspectFit
+                        asynchronous: true
+                        cache: false
+                        sourceSize.width: 1600
+                        sourceSize.height: 1200
+                        Accessible.role: Accessible.Graphic
+                        Accessible.name: gallery.entryName
+                        onStatusChanged: if (status === Image.Error) { gallery.imageFailed = true; source = "" }
+                    }
+                    WheelHandler {
+                        enabled: gallery.panMode && gallery.imageReady
+                        onWheel: event => { gallery.changeZoom(event.angleDelta.y > 0 ? 1.25 : 0.8); event.accepted = true }
+                    }
+                }
+                ScrollView {
+                    anchors.fill: parent
+                    visible: !preview.busy && preview.kind === "text"
+                    clip: true
+                    TextArea { objectName: "galleryText"; text: preview.text; readOnly: true; selectByMouse: true; wrapMode: TextEdit.Wrap; textFormat: TextEdit.PlainText; color: Theme.mOnSurface; font.family: Theme.fontFamily; selectionColor: Theme.primaryContainer; selectedTextColor: Theme.mOnPrimaryContainer; Accessible.name: qsTr("File text preview"); background: Item {} }
+                }
+                ColumnLayout {
+                    anchors.centerIn: parent
+                    width: Math.max(0, parent.width - Theme.space2XL * 2)
+                    visible: preview.busy || picture.status === Image.Loading || (preview.kind !== "text" && !gallery.imageReady)
+                    BusyIndicator { Layout.alignment: Qt.AlignHCenter; visible: preview.busy || picture.status === Image.Loading; running: visible && !Motion.reduced; Accessible.name: qsTr("Preparing preview") }
+                    Label { Layout.fillWidth: true; text: gallery.errorText(); textFormat: Text.PlainText; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter; color: Theme.mOnSurfaceVariant }
+                    ToolbarButton { Layout.alignment: Qt.AlignHCenter; text: qsTr("Retry"); visible: !preview.busy && (preview.kind === "error" || gallery.imageFailed); onClicked: gallery.syncPreview() }
+                }
             }
-            ColumnLayout {
-                anchors.centerIn: parent
-                width: Math.max(0, parent.width - Theme.space2XL * 2)
-                visible: preview.busy || picture.status === Image.Loading || (preview.kind !== "text" && !gallery.imageReady)
-                BusyIndicator { Layout.alignment: Qt.AlignHCenter; visible: preview.busy || picture.status === Image.Loading; running: visible && !Motion.reduced; Accessible.name: qsTr("Preparing preview") }
-                Label { Layout.fillWidth: true; text: gallery.errorText(); textFormat: Text.PlainText; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter; color: Theme.mOnSurfaceVariant }
-                ToolbarButton { Layout.alignment: Qt.AlignHCenter; text: qsTr("Retry"); visible: !preview.busy && (preview.kind === "error" || gallery.imageFailed); onClicked: gallery.syncPreview() }
+            Rectangle {
+                id: metadataPane
+                objectName: "galleryMetadataPane"
+                Layout.fillWidth: !gallery.metadataBesidePreview
+                Layout.fillHeight: gallery.metadataBesidePreview
+                Layout.preferredWidth: gallery.metadataBesidePreview ? 280 : -1
+                Layout.minimumWidth: 0
+                Layout.preferredHeight: gallery.metadataBesidePreview ? 180 : Math.min(320, metadataFields.implicitHeight + Theme.spaceL * 2)
+                color: Theme.surfaceContainer
+                radius: Theme.radiusMedium
+                clip: true
+                Accessible.role: Accessible.Grouping
+                Accessible.name: qsTr("File metadata")
+                ScrollView {
+                    id: metadataScroll
+                    objectName: "galleryMetadataScroll"
+                    anchors.fill: parent
+                    anchors.margins: Theme.spaceL
+                    contentWidth: availableWidth
+                    clip: true
+                    ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+                    ColumnLayout {
+                        id: metadataFields
+                        width: metadataScroll.availableWidth
+                        spacing: Theme.spaceM
+                        Label {
+                            Layout.fillWidth: true
+                            visible: !gallery.metadataBesidePreview
+                            text: gallery.currentIndex >= 0 ? qsTr("%1 of %2").arg(Format.number(gallery.currentIndex + 1)).arg(Format.number(gallery.directoryModel.count)) : ""
+                            wrapMode: Text.Wrap
+                            color: Theme.mOnSurfaceVariant
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: Theme.spaceXS
+                            Label { text: qsTr("Name"); color: Theme.mOnSurfaceVariant }
+                            Label {
+                                objectName: "cutVisualName"
+                                Layout.fillWidth: true
+                                text: gallery.entryName
+                                textFormat: Text.PlainText
+                                wrapMode: Text.WrapAnywhere
+                                opacity: gallery.entryCutPending ? 0.55 : 1
+                                color: Theme.mOnSurface
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontLarger
+                                Accessible.name: qsTr("Name")
+                            }
+                        }
+                        Label { objectName: "cutVisualBadge"; visible: gallery.entryCutPending; text: qsTr("Cut"); textFormat: Text.PlainText; color: Theme.mOnSurfaceVariant; font.pixelSize: Theme.fontSmall }
+                        PropertyField {
+                            objectName: "galleryMetadataType"
+                            Layout.fillWidth: true
+                            label: qsTr("Type")
+                            value: gallery.metadataCard ? (gallery.metadataCard.typeDescription || qsTr("File")) : ""
+                        }
+                        PropertyField {
+                            objectName: "galleryMetadataSize"
+                            Layout.fillWidth: true
+                            label: qsTr("Size")
+                            value: gallery.metadataCard ? Format.dataSizeText(gallery.metadataCard.sizeBytes) : ""
+                        }
+                        PropertyField {
+                            objectName: "galleryMetadataModified"
+                            Layout.fillWidth: true
+                            label: qsTr("Modified")
+                            value: gallery.metadataCard && gallery.metadataCard.modifiedAvailable ? Format.exactTimeText(gallery.metadataCard.modifiedText, gallery.metadataCard.modifiedNsec) : ""
+                        }
+                        Label {
+                            Layout.fillWidth: true
+                            visible: preview.kind === "text" && preview.truncated
+                            text: qsTr("Only the first 256 KiB or 5,000 lines are shown.")
+                            wrapMode: Text.Wrap
+                            color: Theme.mOnSurfaceVariant
+                        }
+                    }
+                }
             }
-        }
-        Label { objectName: "cutVisualName"; Layout.fillWidth: true; opacity: gallery.entryCutPending ? 0.55 : 1; text: gallery.entryName; textFormat: Text.PlainText; elide: Text.ElideMiddle; color: Theme.mOnSurface; font.family: Theme.fontFamily; font.pixelSize: Theme.fontLarger }
-        Label { objectName: "cutVisualBadge"; visible: gallery.entryCutPending; text: qsTr("Cut"); textFormat: Text.PlainText; color: Theme.mOnSurfaceVariant; font.pixelSize: Theme.fontSmall }
-        Label { Layout.fillWidth: true; visible: preview.kind === "text" && preview.truncated; text: qsTr("Only the first 256 KiB or 5,000 lines are shown."); wrapMode: Text.Wrap; color: Theme.mOnSurfaceVariant }
-        Label {
-            Layout.fillWidth: true
-            visible: ribbon.currentItem !== null
-            text: {
-                const card = ribbon.currentItem
-                if (!card) return ""
-                const parts = []
-                parts.push(card.typeDescription.length ? card.typeDescription : qsTr("File"))
-                if (card.sizeBytes.length) parts.push(Format.dataSizeText(card.sizeBytes))
-                if (card.modifiedAvailable) parts.push(Format.exactTimeText(card.modifiedText, card.modifiedNsec))
-                return parts.join(" · ")
-            }
-            textFormat: Text.PlainText
-            elide: Text.ElideMiddle
-            color: Theme.mOnSurfaceVariant
-            Accessible.name: qsTr("File metadata")
         }
         Item {
             id: renameActions
@@ -323,13 +392,23 @@ FocusScope {
             implicitHeight: Math.max(galleryToolbar.implicitHeight, gallery.renameActionHeight)
             RowLayout {
                 id: galleryToolbar
-                anchors.fill: parent
+                anchors.left: parent.left
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+                width: previewSurface.width
                 visible: !gallery.renameActionsActive
+                Item { Layout.fillWidth: true }
                 ToolbarButton { objectName: "galleryOpen"; text: qsTr("Open"); enabled: gallery.interactionEnabled && !!gallery.entryUri; onClicked: gallery.activationRequested(gallery.currentIndex) }
                 ToolbarButton { text: qsTr("Quick preview"); compact: gallery.width < 500; symbol: "visibility"; enabled: gallery.interactionEnabled && !!gallery.entryUri; onClicked: gallery.quickViewRequested(gallery.currentIndex) }
                 ToolbarButton { objectName: "galleryProperties"; text: qsTr("Properties"); compact: gallery.width < 500; symbol: "info"; enabled: gallery.interactionEnabled && !!gallery.entryUri; onClicked: gallery.propertiesRequested(gallery.currentIndex) }
                 Item { Layout.fillWidth: true }
-                Label { text: gallery.currentIndex >= 0 ? qsTr("%1 of %2").arg(gallery.currentIndex + 1).arg(gallery.directoryModel.count) : ""; color: Theme.mOnSurfaceVariant }
+            }
+            Label {
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                visible: gallery.metadataBesidePreview && !gallery.renameActionsActive
+                text: gallery.currentIndex >= 0 ? qsTr("%1 of %2").arg(Format.number(gallery.currentIndex + 1)).arg(Format.number(gallery.directoryModel.count)) : ""
+                color: Theme.mOnSurfaceVariant
             }
         }
         ListView {
