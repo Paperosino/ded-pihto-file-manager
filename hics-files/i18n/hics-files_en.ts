@@ -653,6 +653,14 @@
             <source>Delete permanently…</source>
             <translation>Delete permanently…</translation>
         </message>
+        <message>
+            <source>New file.txt</source>
+            <translation>New file.txt</translation>
+        </message>
+        <message>
+            <source>Create file</source>
+            <translation>Create file</translation>
+        </message>
     </context>
     <context>
         <name>FilterBar</name>
@@ -1338,6 +1346,10 @@
             <source>Select only the name when renaming files</source>
             <translation>Select only the name when renaming files</translation>
         </message>
+        <message>
+            <source>Create file</source>
+            <translation>Create file</translation>
+        </message>
     </context>
     <context>
         <name>NewFolderEditor</name>
@@ -1462,6 +1474,22 @@
         <message>
             <source>Delete forever</source>
             <translation>Delete forever</translation>
+        </message>
+        <message>
+            <source>New file name</source>
+            <translation>New file name</translation>
+        </message>
+        <message>
+            <source>Create file</source>
+            <translation>Create file</translation>
+        </message>
+        <message>
+            <source>Discard file creation</source>
+            <translation>Discard file creation</translation>
+        </message>
+        <message>
+            <source>Creating file…</source>
+            <translation>Creating file…</translation>
         </message>
     </context>
     <context>
@@ -2488,6 +2516,14 @@ Details: %2</translation>
         <message>
             <source>Move %1 to %2</source>
             <translation>Move %1 to %2</translation>
+        </message>
+        <message>
+            <source>You do not have permission to create a file here.</source>
+            <translation>You do not have permission to create a file here.</translation>
+        </message>
+        <message>
+            <source>Could not create the file: %1</source>
+            <translation>Could not create the file: %1</translation>
         </message>
     </context>
     <context>

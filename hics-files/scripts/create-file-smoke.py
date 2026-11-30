@@ -70,7 +70,7 @@ try:
             DBUS_SYSTEM_BUS_ADDRESS='unix:path=' + str(case / 'absent-system-bus'),
             QT_QPA_PLATFORM='offscreen', QT_QUICK_BACKEND='software', QT_FORCE_STDERR_LOGGING='1',
             LANGUAGE=a.locale, LANG=a.locale + '_RU.UTF-8' if a.locale == 'ru' else 'en_US.UTF-8',
-            LC_ALL='C.UTF-8', HICS_FM_SMOKE_CREATE_FILE='1', HICS_FM_EXPECTED_ROWS='4',
+            LC_ALL='ru_RU.UTF-8' if a.locale == 'ru' else 'en_US.UTF-8', HICS_FM_UI_LANGUAGE=a.locale, HICS_FM_SMOKE_CREATE_FILE='1', HICS_FM_EXPECTED_ROWS='4',
             HICS_FM_TEST_CREATE_FILE_CASE=scenario, HICS_FM_TEST_CREATE_FILE_NARROW=str(int(a.narrow)),
             HICS_FM_TEST_CREATE_FILE_TARGET=target.as_uri(), HICS_FM_SMOKE_OUTPUT=str(case / 'frame'))
         # File-backed logs avoid a full output pipe blocking the cancellation barrier.

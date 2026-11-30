@@ -479,6 +479,14 @@
             <source>Properties</source>
             <translation>Ĥíĉš Fíĺéš: Ṕŕóṕéŕţíéš···</translation>
         </message>
+        <message>
+            <source>New file.txt</source>
+            <translation>Ĥíĉš: New file.txt··</translation>
+        </message>
+        <message>
+            <source>Create file</source>
+            <translation>Ĥíĉš: Create file··</translation>
+        </message>
     </context>
     <context>
         <name>HicsFileManager</name>
@@ -690,6 +698,10 @@
             <source>Select only the name when renaming files</source>
             <translation>[!! Select only the name when renaming files !!]</translation>
         </message>
+        <message>
+            <source>Create file</source>
+            <translation>Ĥíĉš: Create file··</translation>
+        </message>
     </context>
     <context>
         <name>MoveDialog</name>
@@ -835,6 +847,22 @@
         <message>
             <source>Delete forever</source>
             <translation>Ĥíĉš Fíĺéš: Đéĺéţé ƒóŕéṽéŕ····</translation>
+        </message>
+        <message>
+            <source>New file name</source>
+            <translation>Ĥíĉš: New file name··</translation>
+        </message>
+        <message>
+            <source>Create file</source>
+            <translation>Ĥíĉš: Create file··</translation>
+        </message>
+        <message>
+            <source>Discard file creation</source>
+            <translation>Ĥíĉš: Discard file creation··</translation>
+        </message>
+        <message>
+            <source>Creating file…</source>
+            <translation>Ĥíĉš: Creating file…··</translation>
         </message>
     </context>
     <context>
@@ -1310,6 +1338,14 @@
             <source>An unexpected problem occurred (%1). Please report it.</source>
             <extracomment>%1 is the untranslated message code, kept for bug reports.</extracomment>
             <translation>Ĥíĉš Fíĺéš: Áń úńéẋṕéĉţéđ ṕŕóƀĺém óĉĉúŕŕéđ (%1). Ṕĺéášé ŕéṕóŕţ íţ.··················</translation>
+        </message>
+        <message>
+            <source>You do not have permission to create a file here.</source>
+            <translation>Ĥíĉš: You do not have permission to create a file here.··</translation>
+        </message>
+        <message>
+            <source>Could not create the file: %1</source>
+            <translation>Ĥíĉš: Could not create the file: %1··</translation>
         </message>
     </context>
     <context>

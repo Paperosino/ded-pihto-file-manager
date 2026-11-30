@@ -132,9 +132,8 @@ pub(crate) async fn create_file(
     context.check()?;
     let engine = engine().await?;
     let parent = destination_parent(&target)?;
-    let observed = LocalBackend
-        .stat(&parent, Follow::Follow, StatSync::Refresh, context.child())
-        .await?;
+    let observed =
+        LocalBackend.stat(&parent, Follow::Follow, StatSync::Refresh, context.child()).await?;
     if observed.kind != EntryKind::Directory {
         return Err(VfsError::DestinationChanged { uri: parent }.into());
     }

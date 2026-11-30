@@ -654,6 +654,14 @@
             <source>Delete permanently…</source>
             <translation>Удалить безвозвратно…</translation>
         </message>
+        <message>
+            <source>New file.txt</source>
+            <translation>Новый файл.txt</translation>
+        </message>
+        <message>
+            <source>Create file</source>
+            <translation>Создать файл</translation>
+        </message>
     </context>
     <context>
         <name>FilterBar</name>
@@ -1344,6 +1352,10 @@
             <source>Select only the name when renaming files</source>
             <translation>Выделять только имя при переименовании файлов</translation>
         </message>
+        <message>
+            <source>Create file</source>
+            <translation>Создать файл</translation>
+        </message>
     </context>
     <context>
         <name>NewFolderEditor</name>
@@ -1470,6 +1482,22 @@
         <message>
             <source>Delete forever</source>
             <translation>Удалить навсегда</translation>
+        </message>
+        <message>
+            <source>New file name</source>
+            <translation>Имя нового файла</translation>
+        </message>
+        <message>
+            <source>Create file</source>
+            <translation>Создать файл</translation>
+        </message>
+        <message>
+            <source>Discard file creation</source>
+            <translation>Отменить создание файла</translation>
+        </message>
+        <message>
+            <source>Creating file…</source>
+            <translation>Создание файла…</translation>
         </message>
     </context>
     <context>
@@ -2501,6 +2529,14 @@ Details: %2</source>
         <message>
             <source>Move %1 to %2</source>
             <translation>Переместить «%1» к «%2»</translation>
+        </message>
+        <message>
+            <source>You do not have permission to create a file here.</source>
+            <translation>Нет прав на создание файла в этой папке.</translation>
+        </message>
+        <message>
+            <source>Could not create the file: %1</source>
+            <translation>Не удалось создать файл: %1</translation>
         </message>
     </context>
     <context>

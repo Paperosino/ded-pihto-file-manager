@@ -80,3 +80,18 @@ CopyPolicy дополнена отдельным preserve_acl (serde default fal
 
 
 Commit copy может содержать до трёх deduplicated metadata warning flags. Они допустимы только при explicit copy policy allow_metadata_warnings + preserve_xattrs и nonempty flags. Completed warning entries доступны отдельным списком report.warnings в CLI/GUI; состояние остаётся Committed, Reviewed к нему не применяется. Старые records без flags читаются без деградации. Limits/reservation включают fixed-size warning object в существующий terminal budget, дополнительных events на каждый атрибут нет.
+
+## Создание пустого файла
+
+`create_file` — отдельный kind, source=null, policy `create_file` хранит mode,
+expected_parent/expected_mount и strict_durability. Begin записывается до
+O_EXCL, затем StepDone и Commit(items=1,bytes=0). Policy обязательна только для
+этого kind; прежние записи без поля читаются как раньше. В Rust optional policy
+упакована в Box для ограничения размера enum, JSON от этого не меняется.
+
+Backend возвращает identity созданного FD; поздний stat target должен совпасть
+по type/size=0/identity. Ошибка после публикации — Published/Uncertain, а не
+обещание отсутствия файла. Begin-only и step-durable crash windows требуют
+review без удаления, автоматического повтора или присвоения чужого объекта.
+Receipt.created_file — наблюдение для UI, не разрешение удаления/Undo.
+Undo этой операции пока не реализован. См. [CREATE_FILE_2026_11_30.md](CREATE_FILE_2026_11_30.md).
