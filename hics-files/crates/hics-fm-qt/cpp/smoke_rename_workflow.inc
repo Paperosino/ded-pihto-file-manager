@@ -395,12 +395,31 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         auto* scroll = view->findChild<QQuickItem*>("galleryScroll");
         const auto outer = visibleRect(scroll);
         if (outer.isEmpty()) return false;
-        const auto point = QPointF(outer.center().x(), outer.top() + 16);
+        // Right-side background avoids the source's detached action block and
+        // the nested preview scroller; use the outer scroll surface itself.
+        const auto point = QPointF(outer.right() - 24, outer.bottom() - 8);
+        auto* flick = scroll ? qobject_cast<QQuickItem*>(object(scroll->property("contentItem"))) : nullptr;
+        const auto beforeY = flick ? flick->property("contentY") : QVariant();
+        auto* editor = view->findChild<QQuickItem*>("newFolderEditor");
         const auto global = window->mapToGlobal(point);
         QMouseEvent hover(QEvent::MouseMove, point, global, Qt::NoButton, Qt::NoButton, Qt::NoModifier);
         hover.setTimestamp(++p.timestamp); QCoreApplication::sendEvent(window, &hover);
         QWheelEvent wheel(point, global, QPoint(), QPoint(0, angle), Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
         wheel.setTimestamp(++p.timestamp); QCoreApplication::sendEvent(window, &wheel);
+        QString chain;
+        QQuickItem* hit = window->contentItem();
+        for (int depth = 0; hit && depth < 32; ++depth) {
+            chain += QStringLiteral("%1(%2) -> ").arg(hit->objectName(), QString::fromLatin1(hit->metaObject()->className()));
+            auto* next = hit->childAt(hit->mapFromScene(point).x(), hit->mapFromScene(point).y());
+            if (!next) break;
+            hit = next;
+        }
+        qWarning() << "rename-workflow Gallery wheel dispatch" << "stage" << p.stage << "attempt" << p.galleryScrollWheels
+            << "angle" << angle << "point" << point << "outer" << outer << "accepted" << wheel.isAccepted()
+            << "beforeY" << beforeY << "afterY" << (flick ? flick->property("contentY") : QVariant())
+            << "anchored" << (editor ? editor->property("anchoredPlacement") : QVariant())
+            << "enabled" << (flick && flick->isEnabled()) << "interactive" << (flick ? flick->property("interactive") : QVariant())
+            << "hitChain" << chain;
         p.barrierStage = -1;
         return true;
     };
@@ -411,6 +430,9 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         auto* editor = view->findChild<QQuickItem*>("newFolderEditor");
         if (!flick || !editor) { fail("gallery scroll editor unavailable"); return; }
         if (flick->property("moving").toBool()) { p.barrierStage = -1; return; }
+        qWarning() << "rename-workflow Gallery wheel settled" << "stage" << p.stage << "attempt" << p.galleryScrollWheels
+            << "outerY" << flick->property("contentY") << "anchored" << editor->property("anchoredPlacement")
+            << "contentHeight" << flick->property("contentHeight") << "height" << flick->height();
         const bool returning = p.stage == 32;
         const bool anchored = editor->property("anchoredPlacement").toBool();
         if (anchored != returning) {
