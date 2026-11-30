@@ -750,6 +750,22 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
                 if (retainedRows != p.receipt || selected != p.receipt || currentUri() != source
                     || !rowZero || rowZero->property("renameAnchorUri").toString() != source || visibleRect(rowZero).isEmpty()
                     || rowFor(source) != rowZero || (mode == "gallery" && (!gallery || gallery->property("currentIndex").toInt() != 0))) {
+                    auto describeRow = [&](QQuickItem* item) {
+                        return QJsonObject{{"address", QString::number(quintptr(item), 16)}, {"present", item != nullptr},
+                            {"uri", item ? item->property("renameAnchorUri").toString() : QString()},
+                            {"frame", item ? rectJson(frameRect(item)) : QJsonArray()},
+                            {"visibleFrame", item ? rectJson(visibleRect(item)) : QJsonArray()}};
+                    };
+                    auto* sourceRow = rowFor(source);
+                    const QJsonObject retainedFailure{{"mode", mode}, {"source", source}, {"expectedReceipt", p.receipt},
+                        {"visible", visible}, {"retainedRows", retainedRows}, {"selected", selected}, {"frozenReceipt", frozen},
+                        {"currentUri", currentUri()}, {"rootCurrentIndex", view->property("currentIndex").toInt()},
+                        {"viewportCurrentIndex", viewport->property("currentIndex").toInt()},
+                        {"galleryCurrentIndex", gallery ? gallery->property("currentIndex").toInt() : -1},
+                        {"rowZero", describeRow(rowZero)}, {"rowForSource", describeRow(sourceRow)},
+                        {"rowForSourceIsRowZero", sourceRow == rowZero}};
+                    std::fprintf(stderr, "rename-workflow retained-filter failure values %s\n",
+                        QJsonDocument(retainedFailure).toJson(QJsonDocument::Compact).constData());
                     fail("terminal retained filter must publish exact source receipt, visible row zero and current index zero"); return;
                 }
                 p.retainedVisibleRow = QJsonObject{{"index", 0}, {"uri", rowZero->property("renameAnchorUri").toString()},
