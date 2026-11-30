@@ -1,8 +1,10 @@
 #pragma once
 #include <QObject>
 #include <QPointer>
+#include <memory>
 #include <QtQuick/private/qquicktextinput_p.h>
 namespace hics {
+class FilenameClipboardReader;
 // Opt-in policy for filename fields only. Ordinary typing remains owned by Qt.
 class FilenamePastePolicy : public QObject {
     Q_OBJECT
@@ -10,8 +12,11 @@ class FilenamePastePolicy : public QObject {
     Q_PROPERTY(bool escaped READ escaped WRITE setEscaped)
     Q_PROPERTY(bool blocked READ blocked WRITE setBlocked)
     Q_PROPERTY(double inputRevision READ inputRevision WRITE setInputRevision)
+    Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
 public:
-    using QObject::QObject;
+    explicit FilenamePastePolicy(QObject* parent = nullptr);
+    ~FilenamePastePolicy() override;
+    bool busy() const { return m_busy; }
     QQuickTextInput* target() const { return m_target; }
     void setTarget(QQuickTextInput* target);
     bool escaped() const { return m_escaped; }
@@ -20,15 +25,21 @@ public:
     void setBlocked(bool value) { if (m_blocked != value) { m_blocked = value; invalidateScope(); } }
     double inputRevision() const { return m_inputRevision; }
     void setInputRevision(double value) { if (m_inputRevision != value) { m_inputRevision = value; invalidateScope(); } }
-    Q_INVOKABLE void invalidateScope() { ++m_scopeEpoch; }
+    Q_INVOKABLE void invalidateScope();
+    Q_INVOKABLE void copy();
+    Q_INVOKABLE void cut();
     Q_INVOKABLE void paste(bool primary = false);
 Q_SIGNALS:
     void targetChanged();
+    void busyChanged();
+    void readFailed(const QString& errorCode);
     void adjusted(bool truncated);
     void rejected();
 protected:
     bool eventFilter(QObject*, QEvent*) override;
 private:
+    std::unique_ptr<FilenameClipboardReader> m_reader;
+    bool m_busy = false;
     QPointer<QQuickTextInput> m_target;
     bool m_escaped = false;
     bool m_blocked = false;

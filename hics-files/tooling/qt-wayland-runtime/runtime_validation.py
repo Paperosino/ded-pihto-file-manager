@@ -8,7 +8,7 @@ import stat
 import subprocess
 
 QT_VERSION = '6.12.0'
-API = 'hics_wayland_clipboard_receive_v1'
+API = 'hics_wayland_clipboard_receive_v2'
 LIBRARY = f'libQt6WaylandClient.so.{QT_VERSION}'
 
 

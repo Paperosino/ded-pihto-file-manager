@@ -16,7 +16,7 @@ import urllib.request
 VERSION = '6.12.0'
 COMMIT = '025bdad181de241e81bf853c8a2d7bf3d19261a9'
 ARCHIVE_SHA256 = '5045b90abc04c9403aedb2e44e1c696bf047930a6a6ca49d7242a0c139453978'
-PATCH = Path(__file__).resolve().with_name('qtbase-6.12.0-hics-clipboard-v1.patch')
+PATCH = Path(__file__).resolve().with_name('qtbase-6.12.0-hics-clipboard-v2.patch')
 
 def run(*args, **kwargs):
     subprocess.run(list(map(str, args)), check=True, **kwargs)
@@ -131,7 +131,7 @@ def main():
                 'host_libraries': {path.name: hashlib.sha256(path.read_bytes()).hexdigest()
                                    for path in host_paths.values()},
                 'host_library_paths': {name: str(path) for name, path in host_paths.items()},
-                'api': 'hics_wayland_clipboard_receive_v1'}
+                'api': 'hics_wayland_clipboard_receive_v2'}
     # Publish the manifest last. An interrupted library/plugin pair update fails
     # validation for new launches; already mapped inodes remain intact.
     atomic_publish(runtime / 'manifest.json', io.BytesIO((json.dumps(manifest, indent=2) + '\n').encode()))

@@ -1,4 +1,5 @@
 #include "filename_paste_policy.h"
+#include "filename_clipboard_reader.h"
 #include <QClipboard>
 #include <QGuiApplication>
 #include <QKeyEvent>
@@ -120,17 +121,46 @@ QString oneLine(QString text) {
 }
 }
 namespace hics {
+FilenamePastePolicy::FilenamePastePolicy(QObject* parent)
+    : QObject(parent), m_reader(std::make_unique<FilenameClipboardReader>()) {}
+FilenamePastePolicy::~FilenamePastePolicy() = default;
+void FilenamePastePolicy::invalidateScope() {
+    ++m_scopeEpoch;
+    m_reader->cancel();
+    if (m_busy) { m_busy = false;emit busyChanged(); }
+}
+void FilenamePastePolicy::copy() {
+    QPointer<QQuickTextInput> field = m_target;
+    if (!field || !field->isEnabled() || field->selectedText().isEmpty()) return;
+    FilenameClipboardReader::publishText(field->selectedText());
+}
+void FilenamePastePolicy::cut() {
+    QPointer<FilenamePastePolicy> self(this);
+    QPointer<QQuickTextInput> field = m_target;
+    if (!field || m_blocked || m_busy || !field->isEnabled() || field->isReadOnly()
+            || field->isInputMethodComposing() || field->selectedText().isEmpty()) return;
+    const auto scope = m_scopeEpoch;
+    const auto edit = m_editEpoch;
+    copy();
+    if (self && field && m_target == field && m_scopeEpoch == scope && m_editEpoch == edit
+            && !m_blocked && !m_busy && field->isEnabled() && !field->isReadOnly()
+            && !field->isInputMethodComposing()) field->remove(field->selectionStart(), field->selectionEnd());
+}
 void FilenamePastePolicy::setTarget(QQuickTextInput* target) {
     if (m_target == target) return;
+    QPointer<FilenamePastePolicy> self(this);
+    QPointer<QQuickTextInput> desiredTarget(target);
+    const auto requestEpoch = m_scopeEpoch + 1;
     invalidateScope();
+    if (!self || m_scopeEpoch != requestEpoch || (target && !desiredTarget)) return;
     if (m_target) {
         m_target->removeEventFilter(this);
         disconnect(m_target, nullptr, this, nullptr);
     }
-    m_target = target;
+    m_target = desiredTarget;
     if (m_target) {
         m_target->installEventFilter(this);
-        auto edited = [this] { ++m_editEpoch; };
+        auto edited = [this] { ++m_editEpoch; if (m_busy) invalidateScope(); };
         auto scopeChanged = [this] { invalidateScope(); };
         connect(m_target, &QQuickTextInput::textChanged, this, edited);
         connect(m_target, &QQuickTextInput::cursorPositionChanged, this, edited);
@@ -144,8 +174,38 @@ void FilenamePastePolicy::setTarget(QQuickTextInput* target) {
 }
 bool FilenamePastePolicy::eventFilter(QObject* watched, QEvent* event) {
     if (watched != m_target) return false;
+    if (event->type() == QEvent::KeyPress && static_cast<QKeyEvent*>(event)->matches(QKeySequence::Copy)) {
+        copy();return true;
+    }
+    if (event->type() == QEvent::KeyPress && static_cast<QKeyEvent*>(event)->matches(QKeySequence::Cut)) {
+        cut();return true;
+    }
     if (event->type() == QEvent::KeyPress && static_cast<QKeyEvent*>(event)->matches(QKeySequence::Paste)) {
         paste();
+        return true;
+    }
+    if (m_busy && (event->type() == QEvent::KeyPress || event->type() == QEvent::MouseButtonPress
+            || event->type() == QEvent::FocusOut)) {
+        QPointer<FilenamePastePolicy> self(this);
+        invalidateScope();
+        if (!self) return false;
+    }
+    if (event->type() == QEvent::MouseButtonRelease
+            && static_cast<QMouseEvent*>(event)->button() == Qt::LeftButton
+            && static_cast<QMouseEvent*>(event)->pointingDevice()->type() == QInputDevice::DeviceType::Mouse
+            && QGuiApplication::clipboard()->supportsSelection()) {
+        // Keep Qt's release/grab cleanup, replacing only its untracked PRIMARY
+        // publication with the same selected text plus immutable provenance.
+        auto* mouse = static_cast<QMouseEvent*>(event);
+        QMouseEvent cleanup(QEvent::MouseButtonRelease, mouse->position(),
+            mouse->scenePosition(), mouse->globalPosition(), Qt::NoButton,
+            mouse->buttons(), mouse->modifiers(), mouse->pointingDevice());
+        QPointer<FilenamePastePolicy> self(this);
+        QPointer<QQuickTextInput> field = m_target;
+        const auto scope = m_scopeEpoch;
+        QCoreApplication::sendEvent(field, &cleanup);
+        if (self && field && m_target == field && m_scopeEpoch == scope && !field->selectedText().isEmpty())
+            FilenameClipboardReader::publishText(field->selectedText(), true);
         return true;
     }
     if (event->type() == QEvent::MouseButtonRelease
@@ -175,8 +235,10 @@ bool FilenamePastePolicy::eventFilter(QObject* watched, QEvent* event) {
     return false;
 }
 void FilenamePastePolicy::paste(bool primary) {
-    invalidateScope(); // A newer reentrant paste supersedes this request.
     QPointer<FilenamePastePolicy> self(this);
+    const auto requestEpoch = m_scopeEpoch + 1;
+    invalidateScope(); // A newer reentrant paste supersedes this request.
+    if (!self || m_scopeEpoch != requestEpoch) return;
     QPointer<QQuickTextInput> field = m_target;
     if (!field || m_blocked || !field->isEnabled() || field->isReadOnly()
             || field->isInputMethodComposing()) return;
@@ -190,7 +252,7 @@ void FilenamePastePolicy::paste(bool primary) {
     const int savedCursor = field->cursorPosition();
     const int savedStart = field->selectionStart();
     const int savedEnd = field->selectionEnd();
-    auto valid = [&](quint64 expectedEditEpoch, bool deselected = false) {
+    auto valid = [=](quint64 expectedEditEpoch, bool deselected = false) {
         if (!self || !field) return false;
         return self->m_target == field && self->m_scopeEpoch == scopeEpoch
             && self->m_editEpoch == expectedEditEpoch && self->m_inputRevision == inputRevision
@@ -202,94 +264,103 @@ void FilenamePastePolicy::paste(bool primary) {
     };
     auto* clipboard = QGuiApplication::clipboard();
     if (primary && !clipboard->supportsSelection()) return;
-    const QString original = clipboard->text(primary ? QClipboard::Selection : QClipboard::Clipboard);
-    if (!valid(editEpoch) || original.isEmpty()) return;
-    const int start = !primary && field->selectionStart() < field->selectionEnd() ? field->selectionStart() : field->cursorPosition();
-    const int end = !primary && field->selectionStart() < field->selectionEnd() ? field->selectionEnd() : start;
-    auto apply = [&](const QString& value, bool truncated, bool normalized) {
-        // Recheck at the mutation boundary, including callbacks from intentional
-        // PRIMARY deselection. Matching Qt emits one selectedTextChanged when a
-        // nonempty selection is cleared; any extra input signal invalidates it.
+    m_busy = true;
+    emit busyChanged();
+    if (!self || !valid(editEpoch)) return;
+    m_reader->read(primary, [=](const QString& original, bool sourceTruncated, const QString& error) {
+        if (!self || self->m_scopeEpoch != scopeEpoch) return;
+        self->m_busy = false;
+        emit self->busyChanged();
         if (!valid(editEpoch)) return;
-        if (primary) {
-            const quint64 expected = editEpoch + (savedStart < savedEnd ? 1 : 0);
-            field->deselect();
-            if (!valid(expected, true)) return;
-        }
-        const quint64 insertionEditEpoch = m_editEpoch;
-        auto scopeCurrent = [&](quint64 expectedEditEpoch) {
-            return self && field && self->m_target == field && self->m_scopeEpoch == scopeEpoch
-                && self->m_editEpoch == expectedEditEpoch && self->m_inputRevision == inputRevision
-                && self->m_escaped == escaped && !self->m_blocked;
+        if (!error.isEmpty()) { emit self->readFailed(error);return; }
+        if (original.isEmpty()) return;
+        const int start = !primary && field->selectionStart() < field->selectionEnd() ? field->selectionStart() : field->cursorPosition();
+        const int end = !primary && field->selectionStart() < field->selectionEnd() ? field->selectionEnd() : start;
+        auto apply = [&](const QString& value, bool truncated, bool normalized) {
+            // Recheck at the mutation boundary, including callbacks from intentional
+            // PRIMARY deselection. Matching Qt emits one selectedTextChanged when a
+            // nonempty selection is cleared; any extra input signal invalidates it.
+            if (!valid(editEpoch)) return;
+            if (primary) {
+                const quint64 expected = editEpoch + (savedStart < savedEnd ? 1 : 0);
+                field->deselect();
+                if (!valid(expected, true)) return;
+            }
+            const quint64 insertionEditEpoch = m_editEpoch;
+            auto scopeCurrent = [&](quint64 expectedEditEpoch) {
+                return self && field && self->m_target == field && self->m_scopeEpoch == scopeEpoch
+                    && self->m_editEpoch == expectedEditEpoch && self->m_inputRevision == inputRevision
+                    && self->m_escaped == escaped && !self->m_blocked;
+            };
+            if (!undoBoundary(field, [&] { return scopeCurrent(insertionEditEpoch); })) return;
+            if (!valid(insertionEditEpoch, primary)) return;
+            // insert(QString) is C++ public in the version-matched SDK; separate()
+            // is private and is never called by this adapter.
+            const QString expectedText = current.left(start) + value + current.mid(end);
+            QQuickTextInputPrivate::get(field)->insert(value);
+            if (!self || !field || !scopeCurrent(m_editEpoch) || field->text() != expectedText
+                    || field->cursorPosition() != start + value.size()) return;
+            const quint64 completedEditEpoch = m_editEpoch;
+            if (!undoBoundary(field, [&] { return scopeCurrent(completedEditEpoch); })) return;
+            if (truncated) field->select(start, start + value.size());
+            if (self && (truncated || normalized)) emit adjusted(truncated);
         };
-        if (!undoBoundary(field, [&] { return scopeCurrent(insertionEditEpoch); })) return;
-        if (!valid(insertionEditEpoch, primary)) return;
-        // insert(QString) is C++ public in the version-matched SDK; separate()
-        // is private and is never called by this adapter.
-        const QString expectedText = current.left(start) + value + current.mid(end);
-        QQuickTextInputPrivate::get(field)->insert(value);
-        if (!self || !field || !scopeCurrent(m_editEpoch) || field->text() != expectedText
-                || field->cursorPosition() != start + value.size()) return;
-        const quint64 completedEditEpoch = m_editEpoch;
-        if (!undoBoundary(field, [&] { return scopeCurrent(completedEditEpoch); })) return;
-        if (truncated) field->select(start, start + value.size());
-        if (self && (truncated || normalized)) emit adjusted(truncated);
-    };
-    // Editing a hex nibble inside an existing escape is valid when the complete
-    // proposed spelling decodes and fits. The fragments need not decode alone.
-    // Bound this fast path by the maximum possible 255-byte escaped spelling.
-    constexpr int sourceProbeLimit = (nameByteLimit + 8) * 10 + 2;
-    if (original.size() <= sourceProbeLimit) {
-        const QString normalized = oneLine(original);
-        const auto proposal = decode(current.left(start) + normalized + current.mid(end), escaped);
-        if (proposal && proposal->bytes.size() <= nameByteLimit) {
-            apply(normalized, false, normalized != original);
-            return;
+        // Editing a hex nibble inside an existing escape is valid when the complete
+        // proposed spelling decodes and fits. The fragments need not decode alone.
+        // Bound this fast path by the maximum possible 255-byte escaped spelling.
+        constexpr int sourceProbeLimit = (nameByteLimit + 8) * 10 + 2;
+        if (!sourceTruncated && original.size() <= sourceProbeLimit) {
+            const QString normalized = oneLine(original);
+            const auto proposal = decode(current.left(start) + normalized + current.mid(end), escaped);
+            if (proposal && proposal->bytes.size() <= nameByteLimit) {
+                apply(normalized, false, normalized != original);
+                return;
+            }
         }
-    }
-    const auto whole = decode(current, escaped);
-    if (!whole || !whole->sourceAtByte.contains(start) || !whole->sourceAtByte.contains(end)) { emit rejected(); return; }
-    const auto before = decode(current.left(start), escaped);
-    const auto after = decode(current.mid(end), escaped);
-    if (!before || !after) { emit rejected(); return; }
-    const int available = nameByteLimit - before->bytes.size() - after->bytes.size();
-    if (available < 0) { emit adjusted(true); return; }
-    // Qt owns the clipboard QString. Never make an additional unbounded UTF-8
-    // copy. A source escape consumes at most ten UTF-16 units per decoded byte;
-    // eight extra bytes cover a full UTF-8 scalar beyond the candidate cutoff.
-    // Grapheme boundaries before that scalar do not depend on later clipboard
-    // text, even for arbitrarily long combining/ZWJ clusters.
-    const int lookahead = std::max(0, available) + 8;
-    const QString prefix = original.left(lookahead * 10 + 2);
-    const QString inserted = oneLine(prefix);
-    const auto payload = decode(inserted, escaped, lookahead);
-    if (!payload) { emit rejected(); return; }
-    int sourceEnd = payload->sourceAtByte.last();
-    const bool truncated = payload->bytes.size() > available || prefix.size() < original.size();
-    if (truncated) {
-        sourceEnd = 0;
-        UErrorCode error = U_ZERO_ERROR;
-        std::unique_ptr<UBreakIterator, decltype(&ubrk_close)> breaks(ubrk_open(UBRK_CHARACTER, "root", nullptr, 0, &error), ubrk_close);
-        // Grapheme boundaries depend on retained context: leading ZWJ can
-        // extend a preceding emoji, and regional-indicator pairing depends on
-        // the preceding run's parity. Available >= 0 bounds retained context
-        // to 255 bytes; payload has only the bounded lookahead above.
-        const QByteArray context = before->bytes + payload->bytes + after->bytes;
-        const int insertionOffset = before->bytes.size();
-        UText text = UTEXT_INITIALIZER;
-        utext_openUTF8(&text, context.constData(), context.size(), &error);
-        if (U_SUCCESS(error)) ubrk_setUText(breaks.get(), &text, &error);
-        if (U_SUCCESS(error)) for (int boundary = ubrk_first(breaks.get()); boundary != UBRK_DONE && boundary <= insertionOffset + available; boundary = ubrk_next(breaks.get())) {
-            const int payloadBoundary = boundary - insertionOffset;
-            if (payloadBoundary >= 0 && payloadBoundary < payload->sourceAtByte.size()
-                    && payload->sourceAtByte.at(payloadBoundary) >= 0)
-                sourceEnd = payload->sourceAtByte.at(payloadBoundary);
+        const auto whole = decode(current, escaped);
+        if (!whole || !whole->sourceAtByte.contains(start) || !whole->sourceAtByte.contains(end)) { emit rejected(); return; }
+        const auto before = decode(current.left(start), escaped);
+        const auto after = decode(current.mid(end), escaped);
+        if (!before || !after) { emit rejected(); return; }
+        const int available = nameByteLimit - before->bytes.size() - after->bytes.size();
+        if (available < 0) { emit adjusted(true); return; }
+        // The transport supplies only a bounded prefix. A source escape consumes
+        // at most ten UTF-16 units per decoded byte;
+        // eight extra bytes cover a full UTF-8 scalar beyond the candidate cutoff.
+        // Grapheme boundaries before that scalar do not depend on later clipboard
+        // text, even for arbitrarily long combining/ZWJ clusters.
+        const int lookahead = std::max(0, available) + 8;
+        const QString prefix = original.left(lookahead * 10 + 2);
+        const QString inserted = oneLine(prefix);
+        const auto payload = decode(inserted, escaped, lookahead);
+        if (!payload) { emit rejected(); return; }
+        int sourceEnd = payload->sourceAtByte.last();
+        const bool truncated = payload->bytes.size() > available || prefix.size() < original.size() || sourceTruncated;
+        if (truncated) {
+            sourceEnd = 0;
+            UErrorCode error = U_ZERO_ERROR;
+            std::unique_ptr<UBreakIterator, decltype(&ubrk_close)> breaks(ubrk_open(UBRK_CHARACTER, "root", nullptr, 0, &error), ubrk_close);
+            // Grapheme boundaries depend on retained context: leading ZWJ can
+            // extend a preceding emoji, and regional-indicator pairing depends on
+            // the preceding run's parity. Available >= 0 bounds retained context
+            // to 255 bytes; payload has only the bounded lookahead above.
+            const QByteArray context = before->bytes + payload->bytes + after->bytes;
+            const int insertionOffset = before->bytes.size();
+            UText text = UTEXT_INITIALIZER;
+            utext_openUTF8(&text, context.constData(), context.size(), &error);
+            if (U_SUCCESS(error)) ubrk_setUText(breaks.get(), &text, &error);
+            if (U_SUCCESS(error)) for (int boundary = ubrk_first(breaks.get()); boundary != UBRK_DONE && boundary <= insertionOffset + available; boundary = ubrk_next(breaks.get())) {
+                const int payloadBoundary = boundary - insertionOffset;
+                if (payloadBoundary >= 0 && payloadBoundary < payload->sourceAtByte.size()
+                        && payload->sourceAtByte.at(payloadBoundary) >= 0)
+                    sourceEnd = payload->sourceAtByte.at(payloadBoundary);
+            }
+            utext_close(&text);
+            if (U_FAILURE(error)) { emit rejected(); return; }
         }
-        utext_close(&text);
-        if (U_FAILURE(error)) { emit rejected(); return; }
-    }
-    if (sourceEnd == 0) { emit adjusted(truncated); return; }
-    // Oversize insertion can only be clipped at complete original tokens.
-    apply(inserted.left(sourceEnd), truncated, original != inserted);
+        if (sourceEnd == 0) { emit adjusted(truncated); return; }
+        // Oversize insertion can only be clipped at complete original tokens.
+        apply(inserted.left(sourceEnd), truncated, original != inserted);
+    });
 }
 }

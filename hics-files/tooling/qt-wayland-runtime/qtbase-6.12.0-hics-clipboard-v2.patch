@@ -1,0 +1,110 @@
+--- a/src/plugins/platforms/wayland/qwaylandnativeinterface.cpp
++++ b/src/plugins/platforms/wayland/qwaylandnativeinterface.cpp
+@@ -15,6 +15,14 @@
+ #include <QtCore/private/qnativeinterface_p.h>
+ #include <QtGui/private/qguiapplication_p.h>
+ #include <QtGui/QScreen>
++#include <QtGui/QClipboard>
++#include <QtCore/QThread>
++#include "qwaylanddatadevice_p.h"
++#include "qwaylanddatacontrolv1_p.h"
++#include "qwaylanddataoffer_p.h"
++#if QT_CONFIG(wayland_client_primary_selection)
++#include "qwaylandprimaryselectionv1_p.h"
++#endif
+ #include <QtWaylandClient/private/qwaylandclientbufferintegration_p.h>
+ #if QT_CONFIG(vulkan)
+ #include <QtWaylandClient/private/qwaylandvulkanwindow_p.h>
+@@ -27,6 +35,82 @@
+ QWaylandNativeInterface::QWaylandNativeInterface(QWaylandIntegration *integration)
+     : m_integration(integration)
+ {
++}
++
++// HICS private runtime extension v2. No offer pointer escapes Qt. The caller
++// owns fd, must call on the GUI thread and drain its read end concurrently.
++// Only queues receive; never reads a payload or dispatches an event loop.
++static bool hicsClipboardReceiveV2(const QMimeData *expected, const char *mime, int fd, int mode)
++{
++#if QT_CONFIG(clipboard) && QT_CONFIG(wayland_datadevice)
++    if (!qGuiApp || QThread::currentThread() != qGuiApp->thread()
++        || !QGuiApplication::focusWindow() || !expected || !mime || fd < 0
++        || (mode != QClipboard::Clipboard && mode != QClipboard::Selection))
++        return false;
++    auto *integration = static_cast<QWaylandIntegration *>(QGuiApplicationPrivate::platformIntegration());
++    auto *seat = integration->display()->currentInputDevice();
++    if (!seat)
++        return false;
++    // Mirror QWaylandClipboard::mimeData(mode), using only Qt-owned devices.
++    QWaylandAbstractDataOffer *offer = nullptr;
++    if (mode == QClipboard::Clipboard) {
++        if (auto *device = seat->dataControlDevice()) {
++            if (device->selectionSource())
++                return false;
++            offer = device->selectionOffer();
++        }
++        if (!offer) {
++            if (auto *device = seat->dataDevice()) {
++                if (device->selectionSource())
++                    return false;
++                offer = device->selectionOffer();
++            }
++        }
++    } else {
++        if (auto *device = seat->dataControlDevice()) {
++            if (device->primarySelectionSource())
++                return false;
++            offer = device->primarySelectionOffer();
++        }
++#if QT_CONFIG(wayland_client_primary_selection)
++        if (!offer) {
++            if (auto *device = seat->primarySelectionDevice()) {
++                if (device->selectionSource())
++                    return false;
++                offer = device->selectionOffer();
++            }
++        }
++#endif
++    }
++    const auto type = QString::fromUtf8(mime);
++    if (!offer || offer->mimeData() != expected
++        || QGuiApplication::clipboard()->mimeData(static_cast<QClipboard::Mode>(mode)) != expected
++        || !expected->hasFormat(type))
++        return false;
++    offer->startReceiving(type, fd);
++    return true;
++#else
++    Q_UNUSED(expected);
++    Q_UNUSED(mime);
++    Q_UNUSED(fd);
++    Q_UNUSED(mode);
++    return false;
++#endif
++}
++
++// Preserve the file-clipboard ABI; v1 always reads Clipboard, never PRIMARY.
++static bool hicsClipboardReceiveV1(const QMimeData *expected, const char *mime, int fd)
++{
++    return hicsClipboardReceiveV2(expected, mime, fd, QClipboard::Clipboard);
++}
++
++QFunctionPointer QWaylandNativeInterface::platformFunction(const QByteArray &function) const
++{
++    if (function == "hics_wayland_clipboard_receive_v2")
++        return reinterpret_cast<QFunctionPointer>(hicsClipboardReceiveV2);
++    if (function == "hics_wayland_clipboard_receive_v1")
++        return reinterpret_cast<QFunctionPointer>(hicsClipboardReceiveV1);
++    return QPlatformNativeInterface::platformFunction(function);
+ }
+ 
+ void *QWaylandNativeInterface::nativeResourceForIntegration(const QByteArray &resourceString)
+--- a/src/plugins/platforms/wayland/qwaylandnativeinterface_p.h
++++ b/src/plugins/platforms/wayland/qwaylandnativeinterface_p.h
+@@ -38,6 +38,7 @@
+ {
+ public:
+     QWaylandNativeInterface(QWaylandIntegration *integration);
++    QFunctionPointer platformFunction(const QByteArray &function) const override;
+     void *nativeResourceForIntegration(const QByteArray &resource) override;
+     void *nativeResourceForWindow(const QByteArray &resourceString,
+                                   QWindow *window) override;
