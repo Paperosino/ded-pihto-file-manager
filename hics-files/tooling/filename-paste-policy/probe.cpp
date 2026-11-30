@@ -29,6 +29,12 @@ private:
     std::function<void()> hook;
 };
 
+static void reportField(const char* stage, const QQuickTextInput& field) {
+    std::printf("OBSERVED %s: textUtf8=%s cursor=%d range=%d..%d selectedUtf8=%s undo=%d redo=%d\n",
+        stage, field.text().toUtf8().toHex().constData(), field.cursorPosition(),
+        field.selectionStart(), field.selectionEnd(), field.selectedText().toUtf8().toHex().constData(),
+        field.canUndo(), field.canRedo());
+}
 static QList<int> accessibilityCursors;
 static void recordAccessibility(QAccessibleEvent* event) {
     if (event->type() == QAccessible::TextCaretMoved)
@@ -137,11 +143,25 @@ int main(int argc, char** argv) {
     field.setText(QString(255, u'a')); field.setCursorPosition(255);
     QTest::keyClick(&window, Qt::Key_B);
     check(field.text() == QString(255, u'a') + "b", "ordinary typing is not silently truncated");
-    field.setText("old.txt"); field.select(3, 0); clip->setText("new"); policy.paste();
-    field.undo();
-    check(field.text() == "old.txt" && field.cursorPosition() == 0
-        && field.selectionStart() == 0 && field.selectionEnd() == 3,
-        "native undo restores backward selection and its active edge");
+    // Compare the same backward-selection case to an untouched native input,
+    // not an invented requirement that Undo restore a particular active edge.
+    QQuickTextInput nativeBackward(window.contentItem());
+    nativeBackward.setText("old.txt"); nativeBackward.select(3, 0); clip->setText("new");
+    reportField("untouched native backward selection before paste", nativeBackward);
+    nativeBackward.paste(); nativeBackward.undo();
+    reportField("untouched native backward paste undo", nativeBackward);
+    field.setText("old.txt"); field.select(3, 0); clip->setText("new");
+    reportField("policy backward selection before paste", field);
+    check(field.cursorPosition() == 0 && field.selectionStart() == 0 && field.selectionEnd() == 3,
+        "policy backward selection precondition");
+    policy.paste(); field.undo();
+    reportField("policy backward paste undo", field);
+    check(field.text() == "old.txt", "policy backward paste undo restores exact text");
+    check(field.cursorPosition() == nativeBackward.cursorPosition()
+        && field.selectionStart() == nativeBackward.selectionStart()
+        && field.selectionEnd() == nativeBackward.selectionEnd()
+        && field.selectedText() == nativeBackward.selectedText(),
+        "policy backward paste undo getters match untouched native Qt");
     // Empty-field boundary must retain the earlier cut command separately.
     field.setText("old"); field.selectAll(); field.cut(); clip->setText("new"); policy.paste();
     field.undo(); check(field.text().isEmpty(), "empty-field paste undo preserves prior cut command");

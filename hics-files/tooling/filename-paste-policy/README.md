@@ -172,3 +172,18 @@ bindings; actual platform behavior still requires root's SDK run.
 
 `run-probe.sh ... --native-only` now builds and executes only the independent
 `filename-paste-native` target. It does not compile the policy or full probe.
+
+## Backward-selection Undo contract
+
+The earlier fixture incorrectly required a specific restored backward-selection
+range and active edge without first proving that untouched Qt guarantees them.
+The independent native-only target now records text, cursor, selectionStart,
+selectionEnd, selectedText, undo and redo getters before paste and after native
+paste/undo/redo. It asserts exact text restoration, and reports selection data
+without promising an unsupported edge invariant.
+
+The full policy probe runs an untouched native input first for the same fixture,
+then compares policy Undo getters (including selectedText) directly against that
+native result, while still requiring exact restored text. A difference remains
+a failure with both snapshots, rather than being hidden by dropping selection
+checks. Root owns the SDK execution and diagnosis of any parity failure.
