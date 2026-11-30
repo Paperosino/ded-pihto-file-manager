@@ -88,7 +88,7 @@ int main(int argc, char** argv) {
                 // Driver's bounded wait kills this process if the server stalls.
                 auto* native = app.nativeInterface<QNativeInterface::QWaylandApplication>();
                 const int status = native && native->display() ? wl_display_roundtrip(native->display()) : -1;
-                reply({{"synchronized", status >= 0}, {"syncStatus", status}, {"width", window.width()}, {"height", window.height()}, {"fullscreen", window.visibility() == QWindow::FullScreen}});
+                reply({{"synchronized", status >= 0}, {"syncStatus", status}, {"active", window.isActive()}, {"width", window.width()}, {"height", window.height()}, {"fullscreen", window.visibility() == QWindow::FullScreen}});
             }
             else if (op=="hide") { window.hide(); reply({{"hidden",true}}); }
             else if (op=="prepare") {

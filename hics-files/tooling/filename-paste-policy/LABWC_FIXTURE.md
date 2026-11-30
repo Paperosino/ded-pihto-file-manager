@@ -59,15 +59,25 @@ Add these arguments to the existing driver invocation:
 
 ```sh
 --backend labwc --labwc "$build/labwc" --labwc-manifest "$manifest" \
---labwc-library-path "$private_root/usr/lib" --virtual-pointer "$pointer"
+--labwc-library-path "$private_root/usr/lib" --virtual-pointer "$pointer" \
+--virtual-keyboard "$keyboard"
 ```
 
 Build the pointer using the adjacent `virtual-pointer/README.md`. The driver keeps
-one pointer connection alive throughout the matrix. Both endpoints are shown
+one pointer connection alive throughout the matrix. Build the persistent keyboard
+using `virtual-keyboard/README.md`; `--virtual-keyboard` is required for labwc.
+The driver starts both devices and waits for their `ready` roundtrip before
+launching either Qt peer, then retains both connections through all cases.
+The keyboard keymap uses only verified disk-backed TMPDIR, never memfd.
+A headless pointer alone does not provide a seat keyboard capability. Both endpoints are shown
 fullscreen, paint sequence must advance after show acknowledgment, then Qt's own
 Wayland display roundtrip is acknowledged. Geometry must be 1280x720. Pointer
 motion/click at (20,640) focuses blank space outside the probe's 100px-high text
-input, preserving prepared selection. Native `wl_keyboard.enter` is required in
+input, preserving prepared selection. After the click, both endpoints report the current
+`QWindow::isActive()` in the sync response: an already active Qt window need
+not emit another `activeChanged(true)`. A false state still requires a native
+activation event and a true synchronized state before admission. The prepared
+range and active admission assertions remain mandatory. Native `wl_keyboard.enter` is required in
 both protocol traces; stock peer must report `hicsClipboardExtension=false` and
 probe must report native v2. Each mode checks exact UTF-8 normalization, the 255
 byte basename bound with preserved `.txt`, and exact Undo.

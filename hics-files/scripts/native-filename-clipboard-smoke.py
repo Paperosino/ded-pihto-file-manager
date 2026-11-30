@@ -24,11 +24,11 @@ for flag in ('probe', 'peer', 'qt-wayland-runtime', 'stock-platform-plugins', 'o
 p.add_argument('--mode', choices=('all', 'clipboard', 'primary'), default='all',
     help='all requires PRIMARY support; clipboard is a separately scoped component gate')
 p.add_argument('--backend', choices=('weston', 'labwc'), default='weston')
-for flag in ('module', 'weston-prefix', 'labwc', 'labwc-manifest', 'virtual-pointer'):
+for flag in ('module', 'weston-prefix', 'labwc', 'labwc-manifest', 'virtual-pointer', 'virtual-keyboard'):
     p.add_argument('--'+flag, type=Path)
 p.add_argument('--labwc-library-path', type=Path, help='private extracted shared-library directory')
 a = p.parse_args()
-required = ('module', 'weston_prefix') if a.backend == 'weston' else ('labwc', 'labwc_manifest', 'virtual_pointer')
+required = ('module', 'weston_prefix') if a.backend == 'weston' else ('labwc', 'labwc_manifest', 'virtual_pointer', 'virtual_keyboard')
 if any(getattr(a, key) is None for key in required):
     p.error('backend requires: '+', '.join('--'+key.replace('_', '-') for key in required))
 modes = ('clipboard', 'primary') if a.mode == 'all' else (a.mode,)
@@ -49,6 +49,7 @@ sha=lambda x:hashlib.sha256(x.read_bytes()).hexdigest()
 if a.backend == 'labwc':
     labwc = a.labwc.resolve(strict=True)
     pointer_binary = a.virtual_pointer.resolve(strict=True)
+    keyboard_binary = a.virtual_keyboard.resolve(strict=True)
     manifest = json.loads(a.labwc_manifest.read_text())
     assert manifest.get('schema') == 1 and manifest.get('features', {}).get('xwayland') is False, 'unproved no-Xwayland build'
     assert manifest.get('mesonOptions', {}).get('xwayland') == 'disabled', 'Xwayland must be disabled at build time'
@@ -86,7 +87,7 @@ readiness_watch = None
 weston_pidfd = None
 result=dict(status='running', scope=__doc__, requestedMode=a.mode, testedModes=list(modes), filesystem=fs, cases=[], events=[], inputCommands=[])
 result['backend']=a.backend
-result['sha256']={str(x):sha(x) for x in ((probe,peer,module,prefix/'bin/weston') if a.backend=='weston' else (probe,peer,labwc,pointer_binary))}
+result['sha256']={str(x):sha(x) for x in ((probe,peer,module,prefix/'bin/weston') if a.backend=='weston' else (probe,peer,labwc,pointer_binary,keyboard_binary))}
 if a.backend == 'labwc': result['labwcManifest']=manifest
 
 def launch(name, argv, environment, pipe=False):
@@ -118,13 +119,29 @@ def wait(name, predicate, timeout=8):
             assert 'fatal' not in event, event
             endpoint['queued'].append(event)
 
+def fixture_reply(name, expected, timeout=3):
+    # Same bounded byte parser as JSON endpoints, with plaintext input helpers.
+    endpoint=endpoints[name]; deadline=time.monotonic()+timeout
+    while b'\n' not in endpoint['buffer']:
+        remaining=deadline-time.monotonic()
+        assert remaining > 0, name+' acknowledgement deadline'
+        readable,_,_=select.select([endpoint['proc'].stdout],[],[],remaining)
+        assert readable, name+' acknowledgement deadline'
+        data=os.read(endpoint['proc'].stdout.fileno(),4096)
+        assert data, name+' exited '+str(endpoint['proc'].poll())
+        endpoint['buffer']+=data
+        assert len(endpoint['buffer']) <= 4096, name+' oversized reply'
+    line,endpoint['buffer']=endpoint['buffer'].split(b'\n',1)
+    reply=line.decode('ascii')
+    result['events'].append(dict(endpoint=name,event=dict(reply=reply)))
+    assert reply == expected, (name,reply)
+    return reply
+
 def input_command(text):
     if a.backend == 'labwc':
         proc=endpoints['pointer']['proc']
         proc.stdin.write((text+'\n').encode()); proc.stdin.flush()
-        ready,_,_=select.select([proc.stdout],[],[],2)
-        assert ready, 'virtual pointer acknowledgement deadline'
-        reply=proc.stdout.readline().decode().strip()
+        reply=fixture_reply('pointer', 'ok', 2)
         result['inputCommands'].append(dict(command=text,reply=reply))
         assert reply == 'ok', reply
         return
@@ -160,7 +177,11 @@ def focus(name,pid):
     input_command('move 20 640' if a.backend=='labwc' else f'move {pid} 20 {150 if name == "probe" else 20}')
     wait(name,lambda e:e.get('pointerEntered'))
     input_command('button 272 1' if a.backend=='labwc' else 'button 1'); input_command('button 272 0' if a.backend=='labwc' else 'button 0')
-    wait(name,lambda e:e.get('active') is True)
+    # A previously active Qt window need not emit activeChanged again.
+    # Check its current native state after the compositor processed the click.
+    if not synchronize(name)['active']:
+        wait(name,lambda e:e.get('active') is True)
+    assert synchronize(name)['active'], name+' did not acquire native focus'
 
 try:
     sock.bind(str(client)); sock.settimeout(2)
@@ -201,8 +222,11 @@ try:
     if a.backend == 'labwc':
         env['WAYLAND_DISPLAY']=next(x.name for x in run.glob('wayland-*') if x.is_socket())
         pointer=launch('pointer',[str(pointer_binary)],env,True)
-        ready,_,_=select.select([pointer.stdout],[],[],3)
-        assert ready and pointer.stdout.readline().strip()==b'ready', 'virtual pointer unavailable'
+        fixture_reply('pointer', 'ready')
+        # Advertise an actual keyboard capability before either Qt client binds
+        # the seat; keep this device alive for the entire focus/PRIMARY matrix.
+        keyboard=launch('keyboard',[str(keyboard_binary)],env,True)
+        fixture_reply('keyboard', 'ready')
     stock_env=dict(env,QT_QPA_PLATFORM_PLUGIN_PATH=str(stock))
     launch('peer',[str(peer)],stock_env,True)
     peer_ready=wait('peer',lambda e:e.get('ready'))
@@ -230,6 +254,7 @@ try:
             send('probe',op='observe')
             admission=wait('probe',lambda e:e.get('observed'))
             result.setdefault('admissions',[]).append(dict(mode=mode,case=label,state=admission))
+            assert admission['active'], ('paste admission lacks native focus',admission)
             wanted=(0,0) if mode=='primary' else (0,3)
             assert (admission['start'],admission['end'])==wanted, ('native focus changed prepared selection',admission)
             send('probe',op='paste',mode=mode,expected=expected+'.txt')
