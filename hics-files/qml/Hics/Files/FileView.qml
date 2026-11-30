@@ -318,15 +318,23 @@ FocusScope {
     // A transparent surface above ordinary controls receives a passive grab
     // before those controls accept the press. Popup overlays remain above it.
     Item {
+        id: outsideInputLayer
         objectName: "renameOutsideInputLayer"
         parent: root.Window.contentItem
         anchors.fill: parent
         z: root.Overlay.overlay ? root.Overlay.overlay.z - 1 : 1
         visible: root.newFolderEditing && root.renamingEntry && root.visible && root.enabled
-        enabled: visible
+        enabled: visible && !creationEditor.nativeMenuVisible
+            && !root.contextMenuShowing && !root.externalModalOpen
+        containmentMask: QtObject {
+            function contains(point: point): bool {
+                return !creationEditor.containsEditingPoint(
+                    outsideInputLayer.mapToItem(null, point.x, point.y))
+            }
+        }
         PassiveTapObserver {
             objectName: "renameOutsideTapHandler"
-            acceptedButtons: Qt.AllButtons
+            acceptedButtons: Qt.LeftButton
             gesturePolicy: TapHandler.DragThreshold
             onPressedChanged: if (pressed) root.armOutsideRenamePress(point.scenePosition, point.pressedButtons)
             onCanceled: root.outsideRenamePress = null
