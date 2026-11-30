@@ -27,7 +27,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         bool invalidRepeatInjected = false;
         bool filterPublicationConnected = false, filterPublicationObserved = false;
         quint64 filterPublicationFrame = 0;
-        QJsonObject filterPublication, retainedVisibleRow;
+        QJsonObject filterPublication, retainedVisibleRow, contextMenuClosing;
         QString neighbor;
     };
     static RenameWorkflowProbe p;
@@ -702,7 +702,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
             {"cancelLateInjected", p.cancelLateInjected}, {"lateWindow", p.lateWindow},
             {"rapidInputSameDispatch", p.rapidInputSameDispatch},
             {"pointerEvents", p.pointerEvents}, {"finalFocus", focusSnapshot()},
-            {"contextMenuObserved", p.contextMenuObserved}, {"menuActions", p.menuActions},
+            {"contextMenuObserved", p.contextMenuObserved}, {"contextMenuClosing", p.contextMenuClosing}, {"menuActions", p.menuActions},
             {"clipboardText", QGuiApplication::clipboard()->text()},
             {"invalidRepeatFirst", p.invalidRepeatFirst}, {"invalidRepeatInjected", p.invalidRepeatInjected},
             {"fieldReadOnly", field && field->property("readOnly").toBool()},
@@ -797,7 +797,23 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
     }
     if (p.stage == 16) {
         if (!ready()) return;
-        if (p.contextMenu && p.contextMenu->property("visible").toBool()) { fail("Escape did not close field context menu"); return; }
+        if (p.contextMenuClosing.isEmpty()) {
+            p.contextMenuClosing = QJsonObject{{"frame", qint64(p.frame)},
+                {"visible", p.contextMenu && p.contextMenu->property("visible").toBool()},
+                {"opened", p.contextMenu && p.contextMenu->property("opened").toBool()},
+                {"fieldFocus", field && field->hasActiveFocus()}, {"fieldText", field ? field->property("text").toString() : QString()},
+                {"editorOpen", view->property("newFolderEditing").toBool()},
+                {"editorTarget", view->property("renameTargetUri").toString()}, {"sourceReceipt", selection()}};
+            if (!field || field != p.field || !field->hasActiveFocus() || field->property("text").toString() != typed
+                || !view->property("newFolderEditing").toBool() || view->property("renameTargetUri").toString() != source
+                || selection() != p.receipt || owner != p.owner
+                || (p.contextMenu && p.contextMenu->property("opened").toBool())) {
+                fail("Escape first closing frame must return intact source editor focus with menu opened=false"); return;
+            }
+        }
+        // Popup.visible remains true through its M3 exit. The input/focus verdict
+        // above belongs to the first closing frame; only lifecycle completion waits.
+        if (p.contextMenu && p.contextMenu->property("visible").toBool()) return;
         p.stage = 7; return;
     }
     if (p.stage == 22) {
@@ -861,17 +877,55 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
             {QStringLiteral("Paste"), writable && field->property("canPaste").toBool()},
             {QStringLiteral("Delete"), writable && selected},
             {QStringLiteral("SelectAll"), !field->property("text").toString().isEmpty()}};
-        QJsonObject enabledReceipt;
-        for (const auto& entry : expectedEnabled) {
-            auto* action = p.contextMenu->findChild<QQuickItem*>(QStringLiteral("renameText")+entry.first+QStringLiteral("Action"));
-            if (!action || action->isEnabled() != entry.second) {
-                qWarning() << "rename-menu enabled mismatch" << entry.first << "expected" << entry.second << "action" << action;
-                fail("actual text menu action enabled state disagrees with field semantics"); return;
+        auto liveMenuItem = [&](const QString& name) -> QQuickItem* {
+            const int count = p.contextMenu->property("count").toInt();
+            if (count < 0 || count > 100) return nullptr;
+            QQuickItem* found = nullptr;
+            for (int index = 0; index < count; ++index) {
+                QQuickItem* item = nullptr;
+                if (!QMetaObject::invokeMethod(p.contextMenu.data(), "itemAt", Q_RETURN_ARG(QQuickItem*, item), Q_ARG(int, index))) return nullptr;
+                if (item && item->objectName() == name) {
+                    if (found) return nullptr; // Ambiguous identities never choose a stale duplicate.
+                    found = item;
+                }
             }
-            enabledReceipt.insert(entry.first, action->isEnabled());
+            return found;
+        };
+        auto parentChain = [&](QQuickItem* item) {
+            QJsonArray chain;
+            for (auto* node = item; node && chain.size() < 32; node = node->parentItem()) {
+                chain.append(QJsonObject{{"objectName", node->objectName()},
+                    {"class", QString::fromLatin1(node->metaObject()->className())},
+                    {"enabled", node->isEnabled()}, {"visible", node->isVisible()}, {"frame", rectJson(frameRect(node))}});
+            }
+            return chain;
+        };
+        QJsonObject enabledReceipt, lookupReceipt, fieldBefore;
+        for (const auto* property : {"text", "selectedText", "cursorPosition", "selectionStart", "selectionEnd", "readOnly", "canUndo", "canRedo", "canPaste"})
+            fieldBefore.insert(QString::fromLatin1(property), QJsonValue::fromVariant(field->property(property)));
+        bool enabledMismatch = false;
+        for (const auto& entry : expectedEnabled) {
+            const auto name = QStringLiteral("renameText")+entry.first+QStringLiteral("Action");
+            auto* action = liveMenuItem(name);
+            auto* oldLookup = p.contextMenu->findChild<QQuickItem*>(name);
+            if (action != oldLookup)
+                qWarning() << "rename-menu live itemAt differs from findChild" << "step" << p.menuStep << name
+                    << "live" << action << "findChild" << oldLookup;
+            enabledReceipt.insert(entry.first, action ? QJsonValue(action->isEnabled()) : QJsonValue());
+            lookupReceipt.insert(entry.first, QJsonObject{{"sameObject", action == oldLookup},
+                {"liveAddress", QString::number(quintptr(action), 16)}, {"findChildAddress", QString::number(quintptr(oldLookup), 16)},
+                {"expectedEnabled", entry.second}, {"liveParentChain", parentChain(action)}, {"findChildParentChain", parentChain(oldLookup)}});
+            if (!action || action->isEnabled() != entry.second) enabledMismatch = true;
         }
-        auto* action = p.contextMenu->findChild<QQuickItem*>(QStringLiteral("renameText")+actions[p.menuStep]+QStringLiteral("Action"));
+        if (enabledMismatch) {
+            const QJsonObject diagnostic{{"step", p.menuStep}, {"requestedAction", actions[p.menuStep]},
+                {"field", fieldBefore}, {"actualEnabled", enabledReceipt}, {"lookup", lookupReceipt}};
+            qWarning().noquote() << "rename-menu exact enabled diagnostic" << QJsonDocument(diagnostic).toJson(QJsonDocument::Compact);
+            fail("actual live text menu action enabled state disagrees with exact field semantics"); return;
+        }
+        auto* action = liveMenuItem(QStringLiteral("renameText")+actions[p.menuStep]+QStringLiteral("Action"));
         QJsonObject receipt{{"step", p.menuStep}, {"action", actions[p.menuStep]}, {"enabled", enabledReceipt},
+            {"fieldBefore", fieldBefore}, {"lookup", lookupReceipt},
             {"textBefore", field->property("text").toString()}, {"clipboardBefore", QGuiApplication::clipboard()->text()},
             {"sourceReceipt", p.receipt}};
         if (!click(action)) { fail("real enabled text menu action frame unavailable"); return; }

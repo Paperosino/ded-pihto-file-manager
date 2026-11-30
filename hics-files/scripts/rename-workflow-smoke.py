@@ -187,6 +187,10 @@ try:
                     assert evidence['selected'] == evidence['sourceReceipt'] and evidence['editorTarget'] == uri(source), evidence
                 if scenario == 'focus-context-menu':
                     assert pointer['button'] == 2 and evidence['contextMenuObserved'], evidence
+                    closing = evidence['contextMenuClosing']
+                    assert not closing['opened'] and closing['fieldFocus'] and closing['editorOpen'], evidence
+                    assert closing['fieldText'] == typed and closing['editorTarget'] == uri(source), evidence
+                    assert closing['sourceReceipt'] == evidence['sourceReceipt'], evidence
                 if scenario in ('focus-inside', 'focus-context-menu'):
                     assert evidence['editorOpen'] and evidence['fieldFocus'] and evidence['error'] == '', evidence
                     assert evidence['editorTarget'] == uri(source) and evidence['currentUri'] == uri(source), evidence
