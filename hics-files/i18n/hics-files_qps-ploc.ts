@@ -744,6 +744,34 @@
             <source>Creating folder…</source>
             <translation>Ĥíĉš Fíĺéš: Ĉŕéáţíńĝ ƒóĺđéŕ…·····</translation>
         </message>
+        <message>
+            <source>Undo</source>
+            <translation>Ĥíĉš Fíĺéš: Úńđó··</translation>
+        </message>
+        <message>
+            <source>Redo</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéđó··</translation>
+        </message>
+        <message>
+            <source>Cut</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉúţ·</translation>
+        </message>
+        <message>
+            <source>Copy</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóṕý··</translation>
+        </message>
+        <message>
+            <source>Paste</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕášţé··</translation>
+        </message>
+        <message>
+            <source>Delete</source>
+            <translation>Ĥíĉš Fíĺéš: Đéĺéţé··</translation>
+        </message>
+        <message>
+            <source>Select all</source>
+            <translation>Ĥíĉš Fíĺéš: Šéĺéĉţ áĺĺ···</translation>
+        </message>
     </context>
     <context>
         <name>PermanentDeleteDialog</name>
