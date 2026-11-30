@@ -77,7 +77,7 @@ def fixture(case, names, enabled=True, missing=False):
         env['HICS_FM_SMOKE_NARROW'] = '1'
     return home, config, env
 
-def run(case, env, label, marker, suffix='.png'):
+def run(case, env, label, marker):
     frame = case/label
     environment = env | {'HICS_FM_SMOKE_OUTPUT': str(frame)}
     with (case/(label+'.log')).open('w') as log:
@@ -85,7 +85,7 @@ def run(case, env, label, marker, suffix='.png'):
     text = (case/(label+'.log')).read_text()
     assert completed.returncode == 0 and marker in text, (case, label, completed.returncode, text[-5000:])
     assert all(error not in text for error in ('hics-fm-qml:', 'ReferenceError:', 'TypeError:', 'Binding loop')), text
-    assert Path(str(frame)+suffix).read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
+    assert Path(str(frame)+'.png').read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
     # An activation during setup is an error even if the final field happens to match.
     assert all(error not in text for error in ('Failed to open', 'No application is registered', 'chooser')), text
     return frame
@@ -103,7 +103,7 @@ try:
                                     ('keyboard', False, 'keyboard-enable'), ('read', True, 'restart-enabled')]:
         run(menu, env | dict(HICS_FM_SMOKE_RENAME_SELECTION_MENU=phase,
                             HICS_FM_RENAME_SELECTION_EXPECTED=str(int(expected))), label,
-            'PASS: rename-selection-menu '+phase+' through real menu', suffix='')
+            'PASS: rename-selection-menu '+phase+' through real menu')
         document = tomllib.loads(config.read_text())
         wanted = not expected if phase in ('write', 'keyboard') else expected
         assert document['interaction']['rename_select_basename_only'] is wanted

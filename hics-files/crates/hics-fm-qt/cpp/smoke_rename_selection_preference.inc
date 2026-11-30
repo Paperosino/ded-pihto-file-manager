@@ -16,11 +16,31 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_RENAME_SELECTION_MENU")) {
     if (!lifetime.isValid()) lifetime.start();
     if (lifetime.elapsed() > 12000) { QCoreApplication::exit(860); return; }
     QTimer::singleShot(25, this, &SmokeProbe::check);
-    if (dispatching) return;
+    if (dispatching || stage < 0) return;
     QScopedValueRollback<bool> dispatchGuard(dispatching, true);
     auto fail = [&](const char* message) {
         std::fprintf(stderr, "rename-selection-menu stage %d: %s\n", stage, message);
-        QCoreApplication::exit(861);
+        const int failedStage = stage;
+        stage = -1;
+        const auto prefix = qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT") + ".failure";
+        QFile evidence(prefix + ".json");
+        const QJsonObject state{{"stage", failedStage}, {"reason", QString::fromUtf8(message)},
+            {"phase", qEnvironmentVariable("HICS_FM_SMOKE_RENAME_SELECTION_MENU")},
+            {"activeFocus", window->activeFocusItem() ? window->activeFocusItem()->objectName() : QString()}};
+        if (!evidence.open(QIODevice::WriteOnly) || evidence.write(QJsonDocument(state).toJson()) < 0)
+            qWarning() << "rename-selection-menu failure JSON unavailable" << evidence.fileName() << evidence.errorString();
+        evidence.close();
+        m_copyJobGrab = window->contentItem()->grabToImage();
+        if (!m_copyJobGrab) { qWarning() << "rename-selection-menu failure capture unavailable" << prefix; QCoreApplication::exit(861); return; }
+        connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this, prefix] {
+            const auto path = prefix + ".png";
+            qWarning() << "rename-selection-menu failure PNG" << path << "saved" << m_copyJobGrab->saveToFile(path);
+            m_copyJobGrab.clear(); QCoreApplication::exit(861);
+        });
+        // Bounds failure diagnostics only, never readiness or event synchronization.
+        QTimer::singleShot(1000, this, [this] {
+            if (m_copyJobGrab) { qWarning() << "rename-selection-menu failure PNG capture deadline"; QCoreApplication::exit(861); }
+        });
     };
     const QString phase = qEnvironmentVariable("HICS_FM_SMOKE_RENAME_SELECTION_MENU");
     const bool initial = qEnvironmentVariableIntValue("HICS_FM_RENAME_SELECTION_EXPECTED") == 1;
@@ -175,9 +195,22 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_RENAME_SELECTION_MENU")) {
         m_copyJobGrab = window->contentItem()->grabToImage();
         if (!m_copyJobGrab) { fail("cannot grab actual preferences UI"); return; }
         connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this, phase] {
-            const bool saved = m_copyJobGrab->saveToFile(qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT"));
+            const auto path = qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT") + ".png";
+            const bool saved = m_copyJobGrab->saveToFile(path);
+            if (!saved) {
+                const auto failurePath = qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT") + ".failure.png";
+                const bool failureSaved = m_copyJobGrab->saveToFile(failurePath);
+                qWarning() << "rename-selection-menu PNG save failed" << path
+                    << "fallback" << failurePath << "saved" << failureSaved;
+                QFile evidence(qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT") + ".failure.json");
+                const QJsonObject state{{"reason", "menu PNG save failed"}, {"phase", phase},
+                    {"path", path}, {"fallbackPath", failurePath}, {"fallbackSaved", failureSaved}};
+                if (!evidence.open(QIODevice::WriteOnly) || evidence.write(QJsonDocument(state).toJson()) < 0)
+                    qWarning() << "rename-selection-menu failure JSON unavailable" << evidence.fileName() << evidence.errorString();
+                m_copyJobGrab.clear(); QCoreApplication::exit(862); return;
+            }
+            qInfo() << "rename-selection-menu PNG saved" << path;
             m_copyJobGrab.clear();
-            if (!saved) { QCoreApplication::exit(862); return; }
             std::fprintf(stderr, "PASS: rename-selection-menu %s through real menu\n", qPrintable(phase));
             QCoreApplication::exit(0);
         });
