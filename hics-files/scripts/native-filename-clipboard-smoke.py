@@ -154,6 +154,9 @@ def focus(name,pid):
     send(other,op='hide'); wait(other,lambda e:e.get('hidden'))
     synchronize(other)
     show(name)
+    if a.backend == 'weston':
+        # Client paint/sync precede Weston's scene rebuild; await its real repaint.
+        input_command('frame')
     input_command('move 20 640' if a.backend=='labwc' else f'move {pid} 20 {150 if name == "probe" else 20}')
     wait(name,lambda e:e.get('pointerEntered'))
     input_command('button 272 1' if a.backend=='labwc' else 'button 1'); input_command('button 272 0' if a.backend=='labwc' else 'button 0')
@@ -214,16 +217,21 @@ try:
     for mode in modes:
         for label,payload,expected in (('utf8','новое\r\nимя','новое имя'),('oversize','a'*20000,'a'*251)):
             # Preserve .txt and exercise actual byte limit through foreign bounded-prefix transport.
-            if mode=='primary':
-                send('probe',op='prepare',text='.txt',cursor=0)
-            else:
-                send('probe',op='prepare',text='old.txt',start=0,end=3,cursor=3)
-            wait('probe',lambda e:e.get('prepared'))
             focus('peer',peer_ready['pid'])
             send('peer',op='publishText',mode=mode,text=payload)
             publication=wait('peer',lambda e:e.get('published'))
             assert publication['owns'], publication
             focus('probe',ready['pid'])
+            if mode=='primary':
+                send('probe',op='prepare',text='.txt',cursor=0)
+            else:
+                send('probe',op='prepare',text='old.txt',start=0,end=3,cursor=3)
+            wait('probe',lambda e:e.get('prepared'))
+            send('probe',op='observe')
+            admission=wait('probe',lambda e:e.get('observed'))
+            result.setdefault('admissions',[]).append(dict(mode=mode,case=label,state=admission))
+            wanted=(0,0) if mode=='primary' else (0,3)
+            assert (admission['start'],admission['end'])==wanted, ('native focus changed prepared selection',admission)
             send('probe',op='paste',mode=mode,expected=expected+'.txt')
             wait('probe',lambda e:e.get('admitted'))
             completed=wait('probe',lambda e:e.get('completed'))

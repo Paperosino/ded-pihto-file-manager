@@ -93,7 +93,7 @@ int main(int argc, char** argv) {
             else if (op=="hide") { window.hide(); reply({{"hidden",true}}); }
             else if (op=="prepare") {
                 if (awaiting) { reply({{"error","request pending"}}); continue; }
-                policy.invalidateScope(); before=c.value("text").toString(); field.setText(before);
+                policy.invalidateScope(); field.deselect(); before=c.value("text").toString(); field.setText(before);
                 policy.setEscaped(c.value("escaped").toBool());
                 field.setCursorPosition(c.value("cursor").toInt(before.size()));
                 if(c.contains("start")) field.select(c.value("start").toInt(), c.value("end").toInt());

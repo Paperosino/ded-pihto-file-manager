@@ -309,3 +309,17 @@ other client, the driver requires that sync acknowledgement before module input.
 This blocking operation belongs only to fixture control, never clipboard
 acquisition or production. The driver's bounded event wait and owned process
 cleanup bound a stalled sync. `inputCommands` preserves raw module replies.
+
+### Native checkpoint, 2026-11-30
+
+`/var/tmp/dpfm/nf-v2-clipboard-prepared-focus/result.json` passes foreign stock-Qt
+Clipboard UTF-8/newline normalization and a 20,000-character offer, exact filename
+byte cap and one Undo. The producer has no HICS receive extension; the consumer
+loads the verified private v2 runtime. This proves component Clipboard transport,
+not native application GUI reachability, PRIMARY, delayed writer/timeout or XWayland.
+
+The Weston fixture's `frame` command waits for actual pixman repaint: client paint
+and wl_display.sync precede global scene-list rebuilding. Native field preparation
+occurs after consumer focus, with deselect before reselect and explicit admission
+range checks. Earlier setup lost selection after focus/Undo and is retained as
+failed evidence, not treated as a policy data-corruption reproduction.

@@ -98,7 +98,7 @@ static int command(int fd, uint32_t mask, void *data) {
                  * post_latch_signal occurs before that rebuild. */
                 wl_signal_add(&selected->frame_signal, &f->frame);
                 wl_signal_add(&selected->destroy_signal, &f->output_destroy);
-                weston_output_damage(selected);
+                weston_compositor_damage_all(f->compositor);
                 return 0;
             }
         }
