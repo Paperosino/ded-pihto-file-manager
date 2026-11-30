@@ -77,10 +77,15 @@ Rectangle {
     onDirectoryModelChanged: discardSubmittedSelection()
     onTargetUriChanged: discardSubmittedSelection()
     onRenameModeChanged: discardSubmittedSelection()
-    onVisibleChanged: if (!visible) discardSubmittedSelection()
+    onVisibleChanged: if (!visible) {
+        discardSubmittedSelection()
+        if (textMenuInstance && textMenuInstance.visible) textMenuInstance.close()
+    }
     readonly property bool nameOwnsFocus: nameField.activeFocus
-    readonly property bool nativeMenuVisible: nameField.ContextMenu.menu !== null
-        && nameField.ContextMenu.menu.visible
+    // ContextMenu.menu is deferred: inspecting it during component construction
+    // would instantiate the menu before the field has completed construction.
+    property var textMenuInstance: null
+    readonly property bool nativeMenuVisible: textMenuInstance !== null && textMenuInstance.visible
     property var outsideFocusAdmission: null
     function containsEditingPoint(scenePosition) {
         // Detached actions and support are separate surfaces; gaps remain outside.
@@ -183,6 +188,7 @@ Rectangle {
                 readOnly: editor.renameMode && (editor.directoryModel.creatingDirectory || editor.continuationPending)
                 onReadOnlyChanged: if (!readOnly) editor.restoreRenameSelection()
                 selectByMouse: true
+                ContextMenu.onRequested: editor.textMenuInstance = nameField.ContextMenu.menu
                 ContextMenu.menu: HicsMenu {
                     objectName: "renameTextContextMenu"
                     popupType: Popup.Item
