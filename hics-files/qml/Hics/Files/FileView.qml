@@ -163,7 +163,7 @@ FocusScope {
         const name = renameNameSlot(renameTargetUri)
         if (!name) return Qt.rect(0, 0, 0, 0)
         const point = slot.mapToItem(root, 0, 0)
-        const fieldHeight = creationEditor.fieldBottom - creationEditor.fieldTop
+        const fieldHeight = creationEditor.fieldHeight
         const fieldTop = renameTargetRect.y + (renameTargetRect.height - fieldHeight) / 2
         const fieldBottom = fieldTop + fieldHeight
         // The pane-owned editor does not inherit the ribbon's clip. Intersect
