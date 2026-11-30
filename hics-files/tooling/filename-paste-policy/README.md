@@ -323,3 +323,21 @@ and wl_display.sync precede global scene-list rebuilding. Native field preparati
 occurs after consumer focus, with deselect before reselect and explicit admission
 range checks. Earlier setup lost selection after focus/Undo and is retained as
 failed evidence, not treated as a policy data-corruption reproduction.
+
+### Stopped foreign owner matrix
+
+Add `--adversarial` to `scripts/native-filename-clipboard-smoke.py` with the
+private no-Xwayland labwc backend and `--mode all`. The root-owned gate confirms
+SIGSTOP of its stock-Qt producer via SIGCHLD/waitpid, then observes the consumer
+while busy. Cases cover resume, the real reader deadline, scope invalidation and
+replacement by a local immutable owner without refocusing. Failed/cancelled reads
+retain literal text/cursor/selection/Undo; distinct local and renewed foreign
+publications recover with exact text and Undo. Cleanup resumes owned stopped
+children before termination. No sleep or RAM fixture is used.
+
+`/var/tmp/dpfm/native-delayed-first/result.json`: 12 cases pass (four existing
+positive cases plus eight pending-read cases across Clipboard/PRIMARY). This
+proves pending foreign acquisition and consumer command responsiveness. Admission
+and observe do not establish that the stream had already reached receiveOffer.
+It does not prove actual-app gestures, IME/AT, foreign-to-foreign replacement, or
+XWayland peers. The native fixture publishText command is control only, not GUI.

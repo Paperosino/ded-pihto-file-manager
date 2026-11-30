@@ -2,6 +2,16 @@
 
 Цель: полная реализация всего входного ТЗ на Rust + QML и соответствие оформлению/анимациям HICS. Цель не заменяется готовностью одного среза. Дата начала: 27.11.2026.
 
+## Внешний pending clipboard и Gallery anchors, 30.11.2026
+
+12 native component cases PASS: Clipboard/PRIMARY, stopped producer, liveness,
+timeout/cancel/local-owner replacement, поздний ответ и local/foreign recovery.
+Четыре новых nonfirst/right-edge/partial Gallery случая, три projection cancel
+regression и финальный ru narrow/reduced повтор PASS; кадры просмотрены.
+778 тестов и strict Clippy PASS. Ни source-stage cancellation, ни IME/AT,
+XWayland и полная визуальная матрица этим не доказаны. Реестр без повышения.
+Подробности: `docs/implementation/NATIVE_CLIPBOARD_GALLERY_ANCHORS_2026_11_30.md`.
+
 ## Disabled confirmation и pending paste, 30.11.2026
 
 Actual-app adversarial mouse-проба воспроизвела закрытие rename со старым draft
