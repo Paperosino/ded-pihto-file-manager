@@ -41,6 +41,10 @@ QString hics_message(const QString& code, const QString& arguments)
     const QStringList parts =
         arguments.isEmpty() ? QStringList() : arguments.split(QLatin1String(kArgSeparator));
 
+    //: %1 is a technical diagnostic; the user-facing explanation is translated.
+    if (key == QLatin1String("batch_rename_preview_failed")) return tr("Could not preview the selected renames: %1").arg(parts.value(0));
+    if (key == QLatin1String("batch_rename_failed")) return tr("Could not complete the batch rename: %1").arg(parts.value(0));
+    if (key == QLatin1String("batch_rename_undo_failed")) return tr("Could not undo the batch rename: %1").arg(parts.value(0));
     if (key == QLatin1String("invalid_entry_name")) return tr("A name cannot be empty, be “.” or “..”, or contain / or NUL.");
     if (key == QLatin1String("entry_name_too_long")) return tr("The name exceeds 255 bytes: %1 bytes, %2 characters.").arg(parts.value(0), parts.value(1));
     if (key == QLatin1String("rename_permission")) return tr("You do not have permission to rename items in this folder.");

@@ -34,6 +34,7 @@ mod qobject {
     }
     impl cxx_qt::Threading for BatchRenameModel {}
 }
+use crate::model::{codes, message};
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 use hics_fm_backend_local::LocalBackend;
@@ -141,7 +142,8 @@ impl qobject::BatchRenameModel {
         let sources = match crate::copy_sources::decode(&sources.to_string()) {
             Ok(value) => value,
             Err(error) => {
-                self.as_mut().rust_mut().error = QString::from(&error);
+                self.as_mut().rust_mut().error =
+                    message(codes::BATCH_RENAME_PREVIEW_FAILED, &[&error]);
                 self.publish();
                 return;
             },
@@ -170,7 +172,9 @@ impl qobject::BatchRenameModel {
                     rust.busy = false;
                     match result {
                         Ok(rows) => rust.frozen = Arc::new(rows),
-                        Err(error) => rust.error = QString::from(&error),
+                        Err(error) => {
+                            rust.error = message(codes::BATCH_RENAME_PREVIEW_FAILED, &[&error])
+                        },
                     }
                 }
                 let pending = model.as_mut().rust_mut().pending.take();
@@ -200,7 +204,8 @@ impl qobject::BatchRenameModel {
         let spec = match parse_spec(&text) {
             Ok(spec) => spec,
             Err(error) => {
-                self.as_mut().rust_mut().error = QString::from(&error);
+                self.as_mut().rust_mut().error =
+                    message(codes::BATCH_RENAME_PREVIEW_FAILED, &[&error]);
                 self.as_mut().rust_mut().busy = false;
                 self.publish();
                 return;
@@ -221,7 +226,7 @@ impl qobject::BatchRenameModel {
             let result=tokio::task::spawn_blocking(move || plan(&frozen,&spec,&cancellation)).await.map_err(|error|error.to_string()).and_then(|value|value);
             let _=qt.queue(move |mut model| {if model.rust().revision!=revision{return;}
                 {let mut rust=model.as_mut().rust_mut();rust.busy=false;
-                 match result {Ok((snapshot,entries))=>{rust.can_apply=!entries.is_empty();rust.preview_json=QString::from(&snapshot);rust.entries=entries;},Err(error)=>rust.error=QString::from(&error)} }
+                 match result {Ok((snapshot,entries))=>{rust.can_apply=!entries.is_empty();rust.preview_json=QString::from(&snapshot);rust.entries=entries;},Err(error)=>rust.error=message(codes::BATCH_RENAME_PREVIEW_FAILED, &[&error])} }
                 model.publish();
             });
         });
@@ -297,7 +302,14 @@ impl qobject::BatchRenameModel {
                         }
                     },
                     Err(error) => {
-                        model.as_mut().rust_mut().error = QString::from(&error);
+                        model.as_mut().rust_mut().error = message(
+                            if undo {
+                                codes::BATCH_RENAME_UNDO_FAILED
+                            } else {
+                                codes::BATCH_RENAME_FAILED
+                            },
+                            &[&error],
+                        );
                     },
                 }
                 model.publish();

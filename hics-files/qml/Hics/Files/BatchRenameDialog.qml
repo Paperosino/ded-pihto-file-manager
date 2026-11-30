@@ -18,8 +18,8 @@ Dialog {
     title: qsTr("Rename selected items")
     parent: Overlay.overlay
     anchors.centerIn: parent
-    width: Math.min(900, parent ? parent.width - 32 : 900)
-    height: Math.min(800, parent ? parent.height - 32 : 800)
+    width: Math.min(900, parent ? parent.width - Theme.space3XL : 900)
+    height: Math.min(800, parent ? parent.height - Theme.space3XL : 800)
     padding: Theme.padXL
     modal: true
     closePolicy: renameModel.busy ? Popup.NoAutoClose : Popup.CloseOnEscape | Popup.CloseOnPressOutside
@@ -74,7 +74,7 @@ Dialog {
     onClosed: { if (!renameModel.busy) renameModel.reset(); sourceOwner = null }
     onComposingChanged: updatePreview()
     background: Rectangle { color: Theme.surfaceContainerHigh; radius: Theme.radiusLarge; border.color: Theme.outlineVariant }
-    header: Label { text: dialog.title; font.family: Theme.fontFamily; font.pixelSize: 24; color: Theme.mOnSurface; padding: Theme.padXL; wrapMode: Text.Wrap }
+    header: Label { text: dialog.title; font.family: Theme.fontFamily; font.pixelSize: Theme.fontExtraLarge; color: Theme.mOnSurface; padding: Theme.padXL; wrapMode: Text.Wrap }
     contentItem: ColumnLayout {
         spacing: Theme.spaceM
         ScrollView {
@@ -95,7 +95,7 @@ Dialog {
                     ToolbarButton { text: qsTr("Save preset"); enabled: presetName.text.trim().length > 0 && !hicsPreferences.busy && !dialog.composing; onClicked: hicsPreferences.saveRenamePreset(presetName.text, JSON.stringify(dialog.settings())) }
                     ToolbarButton { text: qsTr("Delete preset"); enabled: presetPicker.currentIndex >= 0 && !hicsPreferences.busy; onClicked: hicsPreferences.removeRenamePreset(dialog.presets[presetPicker.currentIndex].name) }
                 }
-                Label { Layout.fillWidth: true; visible: hicsPreferences.error.length > 0; text: hicsPreferences.details; color: Theme.error; wrapMode: Text.Wrap; textFormat: Text.PlainText }
+                Label { Layout.fillWidth: true; visible: hicsPreferences.error.length > 0; text: qsTr("Could not save or load rename presets: %1").arg(hicsPreferences.details); color: Theme.error; wrapMode: Text.Wrap; textFormat: Text.PlainText }
                 GridLayout {
                     Layout.fillWidth: true
                     columns: dialog.width > 620 ? 4 : 2
@@ -143,7 +143,7 @@ Dialog {
                 }
             }
         }
-        Label { Layout.fillWidth: true; text: qsTr("%1 items · %2 unchanged · %3 conflicts").arg(dialog.report.total || 0).arg(dialog.report.unchanged || 0).arg(dialog.report.conflicts || 0); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
+        Label { Layout.fillWidth: true; text: qsTr("%1 items · %2 unchanged · %3 conflicts").arg(Format.number(dialog.report.total || 0)).arg(Format.number(dialog.report.unchanged || 0)).arg(Format.number(dialog.report.conflicts || 0)); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
         Label { Layout.fillWidth: true; visible: dialog.renameModel.error.length > 0; text: dialog.renameModel.error; color: Theme.error; wrapMode: Text.Wrap; textFormat: Text.PlainText }
         Label { Layout.fillWidth: true; visible: !!dialog.report.outcome; text: dialog.report.outcome === "undone" ? qsTr("All renames were undone.") : qsTr("All items were renamed. You can undo the entire operation."); color: Theme.mOnSurface; wrapMode: Text.Wrap }
         ListView {
@@ -165,9 +165,9 @@ Dialog {
                 ColumnLayout {
                     id: row
                     anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: Theme.spaceM }
-                    spacing: 3
+                    spacing: Theme.spaceXS
                     Label { Layout.fillWidth: true; text: modelData.old + " → " + (modelData.new === null ? "—" : modelData.new); color: modelData.verdict === "Unchanged" || modelData.verdict === "Excluded" ? Theme.mOnSurfaceVariant : Theme.mOnSurface; wrapMode: Text.Wrap; textFormat: Text.PlainText }
-                    Label { Layout.fillWidth: true; visible: !!modelData.error; text: modelData.error || ""; color: Theme.error; wrapMode: Text.Wrap; textFormat: Text.PlainText }
+                    Label { Layout.fillWidth: true; visible: !!modelData.error; text: qsTr("Cannot rename this item: %1").arg(modelData.error || ""); color: Theme.error; wrapMode: Text.Wrap; textFormat: Text.PlainText }
                     Label { visible: modelData.verdict === "Excluded"; text: qsTr("Excluded"); color: Theme.mOnSurfaceVariant }
                 }
             }
@@ -176,10 +176,15 @@ Dialog {
             visible: dialog.rows.length > 200
             Layout.fillWidth: true
             ToolbarButton { text: qsTr("Previous"); enabled: dialog.page > 0; onClicked: { --dialog.page; preview.positionViewAtBeginning() } }
-            Label { text: qsTr("Page %1 of %2").arg(dialog.page + 1).arg(Math.ceil(dialog.rows.length / 200)); color: Theme.mOnSurfaceVariant; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter }
+            Label { text: qsTr("Page %1 of %2").arg(Format.number(dialog.page + 1)).arg(Format.number(Math.ceil(dialog.rows.length / 200))); color: Theme.mOnSurfaceVariant; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter }
             ToolbarButton { text: qsTr("Next"); enabled: (dialog.page + 1) * 200 < dialog.rows.length; onClicked: { ++dialog.page; preview.positionViewAtBeginning() } }
         }
-        BusyIndicator { running: dialog.renameModel.busy; visible: running; Layout.alignment: Qt.AlignHCenter; implicitHeight: 32; implicitWidth: 32 }
+        RowLayout {
+            visible: dialog.renameModel.busy
+            Layout.alignment: Qt.AlignHCenter
+            BusyIndicator { running: dialog.renameModel.busy && !Motion.reduced; visible: !Motion.reduced; implicitHeight: Theme.space3XL; implicitWidth: Theme.space3XL }
+            Label { text: qsTr("Processing…"); color: Theme.mOnSurfaceVariant }
+        }
     }
     footer: Flow {
         spacing: Theme.spaceS
