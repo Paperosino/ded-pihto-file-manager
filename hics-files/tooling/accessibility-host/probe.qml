@@ -1,10 +1,11 @@
 import QtQuick
-import "../../qml/Hics/Files" as Files
+import QtQuick.Window
 
-// Standalone QQmlEngine fixture: observe finished/passed/error (no Hics.Native).
+// Standalone qml fixture; optional --host=file:///absolute/baseline/AccessibilityHost.qml.
 // forceLayout applies ListModel mutations; no wall-clock readiness delay is used.
-Item {
+Window {
     id: probe
+    visible: true
     width: 320
     height: 240
     property bool finished: false
@@ -12,16 +13,12 @@ Item {
     property string error: ""
     property string stage: "initialization"
     ListModel { id: rows }
-    Files.AccessibilityHost {
-        id: host
+    property var host: null
+    ListView {
+        id: first
         width: 160; height: 80
-        viewport: first
-        ListView {
-            id: first
-            width: 160; height: 80
-            model: rows
-            delegate: Item { width: 160; height: 20 }
-        }
+        model: rows
+        delegate: Item { width: 160; height: 20 }
     }
     ListView {
         id: second
@@ -36,6 +33,13 @@ Item {
     }
     function run() {
         try {
+            const argument = Qt.application.arguments.find(value => value.startsWith("--host="))
+            const source = argument ? argument.slice(7) : Qt.resolvedUrl("../../qml/Hics/Files/AccessibilityHost.qml")
+            const component = Qt.createComponent(source)
+            require(component.status === Component.Ready, component.errorString())
+            host = component.createObject(probe.contentItem, {width: 160, height: 80, viewport: first})
+            require(host !== null, component.errorString())
+            first.parent = host
             for (let i = 0; i < 30; ++i) rows.append({label: "row-" + i})
             first.forceLayout(); second.forceLayout()
             stage = "imperative host writes remove old bindings"
@@ -82,6 +86,7 @@ Item {
         } catch (failure) { error = String(failure) }
         finished = true
         console.log("ACCESSIBILITY_HOST_PROBE", passed ? "PASS" : "FAIL", stage, error)
+        Qt.exit(passed ? 0 : 1)
     }
     Component.onCompleted: Qt.callLater(run)
 }
