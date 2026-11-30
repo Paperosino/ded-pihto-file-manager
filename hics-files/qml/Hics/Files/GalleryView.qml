@@ -19,34 +19,39 @@ FocusScope {
     property int publicationEpoch: 0
     property int thumbnailRevision: 0
     property bool publishing: false
+    property string currentSourceSnapshot: ""
     property string pendingCursorSnapshot: ""
     property int pendingEpoch: -1
     property bool restoringCursor: false
     function forceLayout() { ribbon.forceLayout() }
     function positionViewAtIndex(index, mode) { ribbon.positionViewAtIndex(index, mode) }
-    function beginPublication() {
-        // Capture before role publication, never infer identity from a later row index.
-        if (!publishing) pendingCursorSnapshot = currentIndex >= 0 ? directoryModel.rowSourceSnapshot(currentIndex) : ""
+    function beginPublication(preservePreview) {
+        // Filtering publishes its row map before reset; only the last valid
+        // preview snapshot can identify the source across every publication.
+        if (!publishing) pendingCursorSnapshot = currentSourceSnapshot
         pendingEpoch = ++publicationEpoch
         publishing = true
-        preview.cancel()
-        picture.source = ""
-        entryUri = ""
-        entryName = ""
+        if (!preservePreview || directoryModel.busy || directoryModel.refreshing) {
+            preview.cancel()
+            picture.source = ""
+            entryUri = ""
+            entryName = ""
+        }
     }
     function finishPublication() {
         if (!publishing || pendingEpoch !== publicationEpoch) return
         if (directoryModel.busy || directoryModel.refreshing) return
         const cursor = pendingCursorSnapshot.length ? directoryModel.rowForSourceSnapshot(pendingCursorSnapshot) : -2
         if (cursor === -1) return
+        const keepPreview = cursor >= 0 && entryUri.length > 0 && currentSourceSnapshot === pendingCursorSnapshot
         restoringCursor = true
         currentIndex = cursor >= 0 ? cursor : -1
         restoringCursor = false
         pendingCursorSnapshot = ""
         pendingEpoch = -1
-        ++thumbnailRevision
+        if (!keepPreview) ++thumbnailRevision
         publishing = false
-        syncPreview()
+        if (!keepPreview) syncPreview()
     }
     function completeEntryEdit(owner, row) {
         if (!owner || owner !== directoryModel) return
@@ -87,6 +92,7 @@ FocusScope {
         canvas.contentX = 0
         canvas.contentY = 0
         const valid = !publishing && !directoryModel.busy && !directoryModel.refreshing && currentIndex >= 0 && currentIndex < directoryModel.count
+        currentSourceSnapshot = valid ? directoryModel.rowSourceSnapshot(currentIndex) : ""
         entryUri = valid ? directoryModel.rowUri(currentIndex) : ""
         entryName = valid ? directoryModel.rowName(currentIndex) : ""
         directory = valid && directoryModel.isDirectoryRow(currentIndex)
@@ -181,6 +187,10 @@ FocusScope {
         function onSortAboutToApply() { gallery.beginPublication() }
         function onRefreshApplied() { gallery.finishPublication() }
         function onSortApplied() { gallery.finishPublication() }
+        function onFilterStateChanged() {
+            if (!gallery.publishing) gallery.beginPublication(true)
+            gallery.finishPublication()
+        }
         function onBusyChanged() { gallery.finishPublication() }
         function onRefreshingChanged() { gallery.finishPublication() }
         function onSortingChanged() { gallery.finishPublication() }
