@@ -8,9 +8,9 @@ pub use journal::{
 
 mod engine;
 pub use engine::{
-    Mutation, OperationEngine, OperationError, Receipt, RetainedSourceAnchor, RetainedSourcePage,
-    RetainedSourceRestore, RetainedSourceRestoreRequest, RetainedSourceReview,
-    RetirementExecutionError, RetirementReview, inspect_retained_source_file,
+    BatchRenameEntry, BatchRenameReceipt, Mutation, OperationEngine, OperationError, Receipt,
+    RetainedSourceAnchor, RetainedSourcePage, RetainedSourceRestore, RetainedSourceRestoreRequest,
+    RetainedSourceReview, RetirementExecutionError, RetirementReview, inspect_retained_source_file,
 };
 
 mod recovery;
@@ -44,3 +44,6 @@ pub use tree_execute::TreeCopyError;
 
 mod retirement_coverage;
 pub use retirement_coverage::{RetirementCoverage, retirement_coverage};
+
+// Public wire rows allow recovery consumers to display every exact group name.
+pub use engine::batch::{BatchIdentity, PersistedEntry};

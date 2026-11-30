@@ -6,6 +6,9 @@ use std::collections::{BTreeMap, BTreeSet};
 /// Bounded journal-derived review row. Paths/identities are evidence, not authorization.
 #[derive(Clone, Debug, Serialize)]
 pub struct RecoveryEntry {
+    /// Full ordered streamed batch plan; incomplete plans remain review-only.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub batch: Vec<crate::PersistedEntry>,
     /// Original operation ID.
     pub op: OpId,
     /// Explicit retirement marker from Begin; absent for all legacy/ordinary records.
@@ -82,6 +85,43 @@ pub fn recovery_entries(journal: &Journal) -> Vec<RecoveryEntry> {
             if !pending.contains(&event.op) {
                 return None;
             }
+            if let EventKind::BatchBegin { .. } = &event.kind {
+                let batch: Vec<_> = journal
+                    .events()
+                    .iter()
+                    .filter_map(|e| {
+                        if e.op == event.op {
+                            if let EventKind::BatchPlan { entry, .. } = &e.kind {
+                                return Some(entry.clone());
+                            }
+                        }
+                        None
+                    })
+                    .collect();
+                let (count, target_observed) = steps.get(&event.op).copied().unwrap_or_default();
+                return Some(RecoveryEntry {
+                    op: event.op,
+                    kind: MutationKind::Rename,
+                    retirement: None,
+                    restore_of: None,
+                    restore_claim: None,
+                    restore_result: None,
+                    source: batch.first().map(|e| e.source.clone()),
+                    target: batch.first().map_or_else(|| "file:///".into(), |e| e.target.clone()),
+                    started: event.ts.clone(),
+                    state: journal.state(event.op)?,
+                    source_observed: None,
+                    target_observed,
+                    completed_steps: count,
+                    copy: None,
+                    mkdir: None,
+                    create_file: None,
+                    hardlink: None,
+                    directory_metadata: None,
+                    symlink: None,
+                    batch,
+                });
+            }
             let EventKind::Begin {
                 copy,
                 mkdir,
@@ -99,6 +139,7 @@ pub fn recovery_entries(journal: &Journal) -> Vec<RecoveryEntry> {
             };
             let (count, target_observed) = steps.get(&event.op).copied().unwrap_or_default();
             Some(RecoveryEntry {
+                batch: Vec::new(),
                 op: event.op,
                 kind: *kind,
                 retirement: event.retirement,

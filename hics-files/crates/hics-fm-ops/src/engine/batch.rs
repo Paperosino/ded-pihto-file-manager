@@ -1,0 +1,460 @@
+//! One admitted, durable two-phase namespace operation, including its inverse.
+use super::*;
+use hics_fm_vfs::LocalIdentity;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
+
+/// Ordered checked rename pair. Both names must have the same parent.
+#[derive(Clone, Debug)]
+pub struct BatchRenameEntry {
+    /// Current exact name.
+    pub source: Uri,
+    /// Intended exact name.
+    pub target: Uri,
+    /// Captured leaf identity (no symlink following).
+    pub expected_source: LocalIdentity,
+    /// Captured common parent identity.
+    pub expected_parent: LocalIdentity,
+}
+/// One journal operation and one ordered group for Undo.
+#[derive(Clone, Debug)]
+pub struct BatchRenameReceipt {
+    /// Durable group identity.
+    pub op: OpId,
+    /// Pairs in caller order.
+    pub entries: Vec<BatchRenameEntry>,
+}
+/// Durable identity including mount observation; not a filesystem capability.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub struct BatchIdentity {
+    object: ObjectIdentity,
+    mount_id: Option<u64>,
+}
+impl From<LocalIdentity> for BatchIdentity {
+    fn from(id: LocalIdentity) -> Self {
+        Self { object: id.into(), mount_id: id.mount_id }
+    }
+}
+impl BatchIdentity {
+    fn local(&self) -> LocalIdentity {
+        LocalIdentity {
+            device_major: self.object.device_major,
+            device_minor: self.object.device_minor,
+            inode: self.object.inode,
+            birth: self.object.birth,
+            mount_id: self.mount_id,
+        }
+    }
+}
+/// Bounded durable plan row; names are evidence, never permission to delete.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub struct PersistedEntry {
+    /// Exact source URI.
+    pub source: String,
+    /// Exact target URI.
+    pub target: String,
+    /// Reserved staging URI.
+    pub staging: String,
+    /// Expected source object.
+    pub identity: BatchIdentity,
+    /// Expected common directory.
+    pub parent: BatchIdentity,
+}
+impl PersistedEntry {
+    pub(crate) fn valid(&self, op: OpId, index: u64) -> bool {
+        let Ok(entry) = self.entry() else {
+            return false;
+        };
+        entry.source != entry.target
+            && parent_key(&entry.source).ok() == parent_key(&entry.target).ok()
+            && stage(&entry.source, op, index).is_ok_and(|uri| uri.to_string() == self.staging)
+            && [self.identity.object, self.parent.object]
+                .iter()
+                .all(|id| id.birth.is_none_or(|(_, n)| n < 1_000_000_000))
+    }
+    fn entry(&self) -> Result<BatchRenameEntry, VfsError> {
+        let parse = |s: &str| Uri::parse(s).map_err(|e| VfsError::InvalidInput(e.to_string()));
+        Ok(BatchRenameEntry {
+            source: parse(&self.source)?,
+            target: parse(&self.target)?,
+            expected_source: self.identity.local(),
+            expected_parent: self.parent.local(),
+        })
+    }
+}
+fn stage(source: &Uri, op: OpId, index: u64) -> Result<Uri, VfsError> {
+    let parent =
+        Uri::parse(&parent_key(source)?).map_err(|e| VfsError::InvalidInput(e.to_string()))?;
+    let mut bytes = parent.local_bytes().to_vec();
+    if !bytes.ends_with(b"/") {
+        bytes.push(b'/');
+    }
+    bytes.extend_from_slice(format!(".hics-rn-{op}-{index}").as_bytes());
+    Uri::from_absolute_bytes(&bytes).map_err(|e| VfsError::InvalidInput(e.to_string()))
+}
+fn invalid(message: &str) -> OperationError {
+    VfsError::InvalidInput(message.into()).into()
+}
+impl OperationEngine {
+    /// Execute all pairs as one no-clobber two-phase operation.
+    pub async fn rename_batch(
+        &self,
+        entries: Vec<BatchRenameEntry>,
+        context: OpContext,
+    ) -> Result<BatchRenameReceipt, OperationError> {
+        self.admit_batch(Some(entries), None, context).await
+    }
+    /// Undo a committed group, refusing replaced objects and repeated Undo.
+    pub async fn undo_batch(
+        &self,
+        op: OpId,
+        context: OpContext,
+    ) -> Result<BatchRenameReceipt, OperationError> {
+        self.admit_batch(None, Some(op), context).await
+    }
+    async fn admit_batch(
+        &self,
+        entries: Option<Vec<BatchRenameEntry>>,
+        undo: Option<OpId>,
+        context: OpContext,
+    ) -> Result<BatchRenameReceipt, OperationError> {
+        let context = context.child();
+        let guard = CancelOnDrop(context.clone());
+        self.ready()?;
+        context.check()?;
+        let queued = self.0.queue.clone().try_acquire_owned().map_err(|_| OperationError::Busy)?;
+        let running = wait(&context, self.0.running.clone().acquire_many_owned(RUNNING))
+            .await?
+            .map_err(|e| OperationError::Worker(e.to_string()))?;
+        self.ready()?;
+        let engine = self.clone();
+        let (sender, receiver) = tokio::sync::oneshot::channel();
+        tokio::spawn(async move {
+            let mut result = engine.run_batch(entries, undo, context).await;
+            if let Err(OperationError::Uncertain { op, .. }) = &result {
+                let op = *op;
+                if let Err(error) = engine
+                    .journal(|journal| {
+                        journal.sync_for_recovery()?;
+                        Ok(())
+                    })
+                    .await
+                {
+                    result = Err(engine.uncertain(op, error.to_string()));
+                }
+            }
+            drop(engine);
+            drop((queued, running));
+            let _ = sender.send(result);
+        });
+        let result = receiver.await.map_err(|e| OperationError::Worker(e.to_string()))?;
+        drop(guard);
+        result
+    }
+    async fn run_batch(
+        &self,
+        supplied: Option<Vec<BatchRenameEntry>>,
+        undo: Option<OpId>,
+        context: OpContext,
+    ) -> Result<BatchRenameReceipt, OperationError> {
+        self.ready()?;
+        let entries = if let Some(entries) = supplied {
+            entries
+        } else {
+            let original = undo.ok_or_else(|| invalid("missing undo operation"))?;
+            self.journal(move |journal| {
+                if journal.state(original) != Some(crate::State::Committed)
+                    || journal.events().iter().any(|e| matches!(e.kind, EventKind::BatchBegin { undo_of: Some(id), .. } if id == original) && journal.state(e.op) != Some(crate::State::RolledBack)) {
+                    return Err(invalid("batch undo already used or unavailable"));
+                }
+                let mut entries = Vec::new();
+                for event in journal.events().iter().filter(|e| e.op == original) {
+                    if let EventKind::BatchPlan { entry, .. } = &event.kind {
+                        let mut inverse = entry.entry()?;
+                        std::mem::swap(&mut inverse.source, &mut inverse.target);
+                        entries.push(inverse);
+                    }
+                }
+                if entries.is_empty() { return Err(invalid("not a committed batch")); }
+                Ok(entries)
+            }).await?
+        };
+        if entries.is_empty() || entries.len() > 10_000 {
+            return Err(invalid("batch requires 1..10000 changed pairs"));
+        }
+        let mut sources = BTreeSet::new();
+        let mut targets = BTreeSet::new();
+        for entry in &entries {
+            if entry.source == entry.target
+                || parent_key(&entry.source)? != parent_key(&entry.target)?
+                || !sources.insert(entry.source.to_string())
+                || !targets.insert(entry.target.to_string())
+            {
+                return Err(invalid("unchanged, duplicate, or cross-parent batch pair"));
+            }
+            self.batch_observe(&entry.source, entry.expected_source, &context).await?;
+            let parent =
+                Uri::parse(&parent_key(&entry.source)?).map_err(|e| invalid(&e.to_string()))?;
+            self.batch_observe(&parent, entry.expected_parent, &context).await?;
+        }
+        let op = OpId::new()?;
+        let plan: Vec<_> = entries
+            .iter()
+            .enumerate()
+            .map(|(i, entry)| {
+                Ok(PersistedEntry {
+                    source: entry.source.to_string(),
+                    target: entry.target.to_string(),
+                    staging: stage(&entry.source, op, i as u64)?.to_string(),
+                    identity: entry.expected_source.into(),
+                    parent: entry.expected_parent.into(),
+                })
+            })
+            .collect::<Result<_, VfsError>>()?;
+        if plan.iter().enumerate().any(|(i, entry)| !entry.valid(op, i as u64)) {
+            return Err(invalid("invalid batch identity or plan"));
+        }
+        let stages: BTreeSet<_> = plan.iter().map(|e| e.staging.clone()).collect();
+        if stages.iter().any(|name| sources.contains(name) || targets.contains(name)) {
+            return Err(invalid("batch names overlap reserved staging"));
+        }
+        let durable = plan;
+        self.journal(move |journal| {
+            let mut records = vec![Event::new(
+                op,
+                EventKind::BatchBegin { count: durable.len() as u64, undo_of: undo },
+            )?];
+            for (i, entry) in durable.into_iter().enumerate() {
+                records.push(Event::new(op, EventKind::BatchPlan { index: i as u64, entry })?);
+            }
+            records.push(Event::new(op, EventKind::BatchReady)?);
+            let encoded = records
+                .iter()
+                .map(|e| {
+                    serde_json::to_vec(e)
+                        .map(|v| v.len() + 1)
+                        .map_err(|_| JournalError::Invalid("batch encoding"))
+                })
+                .collect::<Result<Vec<_>, _>>()?;
+            // Forward + full rollback steps plus terminal. URI length dominates each step.
+            let extra: usize = records
+                .iter()
+                .filter_map(|e| {
+                    if let EventKind::BatchPlan { entry, .. } = &e.kind {
+                        Some(
+                            4 * (entry.source.len()
+                                + entry.target.len()
+                                + entry.staging.len()
+                                + 1024),
+                        )
+                    } else {
+                        None
+                    }
+                })
+                .sum();
+            journal.check_records(&records)?;
+            journal.reserve(
+                op,
+                records.len() + 4 * plan_count(&records) + 1,
+                encoded.iter().sum::<usize>() + extra + 4096,
+            )?;
+            for record in records {
+                if let Err(e) = journal.append(record) {
+                    journal.release_reservation(op);
+                    return Err(e.into());
+                }
+            }
+            Ok(())
+        })
+        .await?;
+        let mut locations = vec![0u8; entries.len()]; // 0 original, 1 staging, 2 final
+        let mut step = 0;
+        let mut failure = None;
+        'forward: for phase in [1u8, 2] {
+            for (i, entry) in entries.iter().enumerate() {
+                let staging = stage(&entry.source, op, i as u64)?;
+                let (from, to) =
+                    if phase == 1 { (&entry.source, &staging) } else { (&staging, &entry.target) };
+                if let Err(e) = self.batch_move(from, to, entry, &context).await {
+                    if ambiguous_backend_error(&e) {
+                        return Err(self.uncertain(op, e.to_string()));
+                    }
+                    failure = Some(e);
+                    break 'forward;
+                }
+                locations[i] = phase;
+                if let Err(e) = self.batch_step(op, step, to, entry.expected_source).await {
+                    return Err(self.uncertain(op, e.to_string()));
+                }
+                step += 1;
+            }
+        }
+        if let Some(error) = failure {
+            let mut rollback = OpContext::new(context.generation);
+            rollback.deadline = Some(Instant::now() + Duration::from_secs(30));
+            // Vacate all published targets before restoring original names (cycles).
+            for phase in [2u8, 1] {
+                for (i, entry) in entries.iter().enumerate().rev() {
+                    if locations[i] != phase {
+                        continue;
+                    }
+                    let staging = stage(&entry.source, op, i as u64)?;
+                    let (from, to) = if phase == 2 {
+                        (&entry.target, &staging)
+                    } else {
+                        (&staging, &entry.source)
+                    };
+                    if let Err(e) = self.batch_move(from, to, entry, &rollback).await {
+                        return Err(self.uncertain(op, format!("{error}; rollback: {e}")));
+                    }
+                    locations[i] = phase - 1;
+                    if let Err(e) = self.batch_step(op, step, to, entry.expected_source).await {
+                        return Err(self.uncertain(op, e.to_string()));
+                    }
+                    step += 1;
+                }
+            }
+            if let Err(e) = self.batch_verify_namespace(op, &entries, false, &rollback).await {
+                return Err(self.uncertain(op, e.to_string()));
+            }
+            if let Err(e) = self
+                .journal(move |journal| {
+                    journal.append(Event::new(op, EventKind::BatchRolledBack)?)?;
+                    Ok(())
+                })
+                .await
+            {
+                return Err(self.uncertain(op, e.to_string()));
+            }
+            return Err(error.into());
+        }
+        let mut observation = OpContext::new(context.generation);
+        observation.deadline = Some(Instant::now() + Duration::from_secs(10));
+        if let Err(e) = self.batch_verify_namespace(op, &entries, true, &observation).await {
+            return Err(self.uncertain(op, e.to_string()));
+        }
+        let count = entries.len() as u64;
+        if let Err(e) = self
+            .journal(move |journal| {
+                let mut event =
+                    Event::new(op, EventKind::Commit { items: count, bytes: 0, warnings: None })?;
+                event.v = 3;
+                journal.append(event)?;
+                Ok(())
+            })
+            .await
+        {
+            return Err(self.uncertain(op, e.to_string()));
+        }
+        Ok(BatchRenameReceipt { op, entries })
+    }
+    async fn batch_verify_namespace(
+        &self,
+        op: OpId,
+        entries: &[BatchRenameEntry],
+        committed: bool,
+        context: &OpContext,
+    ) -> Result<(), VfsError> {
+        for (index, entry) in entries.iter().enumerate() {
+            self.batch_observe(
+                if committed { &entry.target } else { &entry.source },
+                entry.expected_source,
+                context,
+            )
+            .await?;
+            let parent = Uri::parse(&parent_key(&entry.source)?)
+                .map_err(|e| VfsError::InvalidInput(e.to_string()))?;
+            self.batch_observe(&parent, entry.expected_parent, context).await?;
+            let staging = stage(&entry.source, op, index as u64)?;
+            match self
+                .0
+                .backend
+                .stat(&staging, Follow::NoFollow, StatSync::Refresh, context.child())
+                .await
+            {
+                Err(VfsError::NotFound { .. }) => {},
+                Err(VfsError::Io { source, .. })
+                    if source.kind() == std::io::ErrorKind::NotFound => {},
+                Err(e) => return Err(e),
+                Ok(_) => {
+                    return Err(VfsError::InvalidInput(
+                        "batch staging name remains occupied; review required".into(),
+                    ));
+                },
+            }
+        }
+        Ok(())
+    }
+    async fn batch_observe(
+        &self,
+        uri: &Uri,
+        expected: LocalIdentity,
+        context: &OpContext,
+    ) -> Result<(), VfsError> {
+        let observed =
+            self.0.backend.stat(uri, Follow::NoFollow, StatSync::Refresh, context.child()).await?;
+        if !observed.local_identity.is_some_and(|id| expected.matches_observation(id)) {
+            return Err(VfsError::SourceChanged { uri: uri.clone() });
+        }
+        Ok(())
+    }
+    async fn batch_move(
+        &self,
+        from: &Uri,
+        to: &Uri,
+        entry: &BatchRenameEntry,
+        context: &OpContext,
+    ) -> Result<(), VfsError> {
+        let mut checked = context.child();
+        checked.destination_guard = Some((
+            Uri::parse(&parent_key(to)?).map_err(|e| VfsError::InvalidInput(e.to_string()))?,
+            entry.expected_parent,
+        ));
+        self.0
+            .backend
+            .rename(
+                from,
+                to,
+                RenameFlags::NoReplaceChecked { expected_source: entry.expected_source },
+                checked,
+            )
+            .await?;
+        // Cancellation cannot hide a successful syscall's observation.
+        let mut observation = OpContext::new(context.generation);
+        observation.deadline = Some(Instant::now() + Duration::from_secs(5));
+        self.batch_observe(to, entry.expected_source, &observation).await.map_err(|e| {
+            VfsError::Io {
+                uri: Some(to.clone()),
+                source: std::io::Error::other(format!("rename observation uncertain: {e}")),
+            }
+        })
+    }
+    async fn batch_step(
+        &self,
+        op: OpId,
+        step: u64,
+        target: &Uri,
+        expected: LocalIdentity,
+    ) -> Result<(), OperationError> {
+        let target = target.to_string();
+        self.journal(move |journal| {
+            let mut event = Event::new(
+                op,
+                EventKind::StepDone {
+                    observed: Some(expected.into()),
+                    step,
+                    created: Some(target),
+                    tmp: None,
+                    unsafe_direct: false,
+                },
+            )?;
+            event.v = 3;
+            journal.append(event)?;
+            Ok(())
+        })
+        .await
+    }
+}
+fn plan_count(records: &[Event]) -> usize {
+    records.iter().filter(|e| matches!(e.kind, EventKind::BatchPlan { .. })).count()
+}

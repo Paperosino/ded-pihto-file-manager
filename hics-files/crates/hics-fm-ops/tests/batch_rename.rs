@@ -1,0 +1,270 @@
+//! Real namespace oracles for grouped rename, rollback and conservative replay.
+use hics_fm_backend_local::LocalBackend;
+use hics_fm_core::{DirGeneration, Uri};
+use hics_fm_ops::{
+    BatchRenameEntry, Event, EventKind, Journal, Limits, OpId, OperationEngine, OperationError,
+    State, recovery_entries,
+};
+use hics_fm_vfs::{
+    DirStream, Follow, ListOptions, LocalIdentity, OpContext, RenameFlags, StatSync, StatxLike,
+    VfsBackend, VfsError,
+};
+use std::{
+    future::Future,
+    os::unix::ffi::{OsStrExt, OsStringExt},
+    path::{Path, PathBuf},
+    pin::Pin,
+    sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    },
+    time::Duration,
+};
+type TestResult = Result<(), Box<dyn std::error::Error>>;
+type ResultFuture<T> = Pin<Box<dyn Future<Output = Result<T, VfsError>> + Send>>;
+fn context() -> OpContext {
+    OpContext::new(DirGeneration(1))
+}
+fn uri(path: &Path) -> Uri {
+    Uri::from_absolute_bytes(path.as_os_str().as_bytes()).expect("absolute fixture")
+}
+async fn identity(path: &Path) -> LocalIdentity {
+    LocalBackend
+        .stat(&uri(path), Follow::NoFollow, StatSync::Refresh, context())
+        .await
+        .expect("fixture stat")
+        .local_identity
+        .expect("local identity")
+}
+async fn pair(source: &Path, target: &Path) -> BatchRenameEntry {
+    BatchRenameEntry {
+        source: uri(source),
+        target: uri(target),
+        expected_source: identity(source).await,
+        expected_parent: identity(source.parent().expect("parent")).await,
+    }
+}
+async fn close(engine: OperationEngine) {
+    assert!(engine.drain(Duration::from_secs(5)).await);
+    drop(engine);
+}
+
+#[tokio::test]
+async fn real_three_cycle_mixed_parents_raw_names_and_one_grouped_undo() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let p = dir.path();
+    let names = [p.join("a"), p.join("b"), p.join("c")];
+    for (i, name) in names.iter().enumerate() {
+        std::fs::write(name, [i as u8])?;
+    }
+    let sub = p.join("sub");
+    std::fs::create_dir(&sub)?;
+    let raw = sub.join(std::ffi::OsString::from_vec(vec![b'x', 0xff]));
+    let raw_target = sub.join(std::ffi::OsString::from_vec(vec![b'y', 0xfe]));
+    std::fs::write(&raw, b"raw")?;
+    let plan = vec![
+        pair(&names[0], &names[1]).await,
+        pair(&names[1], &names[2]).await,
+        pair(&names[2], &names[0]).await,
+        pair(&raw, &raw_target).await,
+    ];
+    let journal = p.join("state/journal");
+    let engine =
+        OperationEngine::open(journal.clone(), Arc::new(LocalBackend), Limits::default()).await?;
+    let receipt = engine.rename_batch(plan, context()).await?;
+    assert_eq!(receipt.entries[0].source, uri(&names[0]));
+    assert_eq!(std::fs::read(&names[0])?, [2]);
+    assert_eq!(std::fs::read(&names[1])?, [0]);
+    assert_eq!(std::fs::read(&raw_target)?, b"raw");
+    let undo = engine.undo_batch(receipt.op, context()).await?;
+    assert_ne!(undo.op, receipt.op);
+    for (i, name) in names.iter().enumerate() {
+        assert_eq!(std::fs::read(name)?, [i as u8]);
+    }
+    assert_eq!(std::fs::read(&raw)?, b"raw");
+    assert!(engine.undo_batch(receipt.op, context()).await.is_err());
+    close(engine).await;
+    let replay = Journal::open(&journal, Limits::default())?;
+    assert_eq!(
+        replay.events().iter().filter(|e| matches!(e.kind, EventKind::Commit { .. })).count(),
+        2
+    );
+    assert!(replay.unresolved().next().is_none());
+    Ok(())
+}
+
+#[tokio::test]
+async fn occupied_destination_rolls_back_without_clobber_and_stale_undo_refuses() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let p = dir.path();
+    let a = p.join("a");
+    let b = p.join("b");
+    let c = p.join("c");
+    std::fs::write(&a, b"a")?;
+    std::fs::write(&b, b"foreign")?;
+    let engine =
+        OperationEngine::open(p.join("state/journal"), Arc::new(LocalBackend), Limits::default())
+            .await?;
+    assert!(engine.rename_batch(vec![pair(&a, &b).await], context()).await.is_err());
+    assert_eq!(std::fs::read(&a)?, b"a");
+    assert_eq!(std::fs::read(&b)?, b"foreign");
+    assert!(engine.recovery_entries().await?.is_empty());
+    let receipt = engine.rename_batch(vec![pair(&a, &c).await], context()).await?;
+    std::fs::rename(&c, p.join("saved"))?;
+    std::fs::write(&c, b"replacement")?;
+    assert!(engine.undo_batch(receipt.op, context()).await.is_err());
+    assert_eq!(std::fs::read(&c)?, b"replacement");
+    assert!(!a.exists());
+    close(engine).await;
+    Ok(())
+}
+
+struct Fault {
+    calls: AtomicUsize,
+    fail_at: usize,
+    foreign: Option<PathBuf>,
+    cancel_after_first: Option<OpContext>,
+}
+impl VfsBackend for Fault {
+    fn list(&self, u: &Uri, o: ListOptions, c: OpContext) -> Result<DirStream, VfsError> {
+        LocalBackend.list(u, o, c)
+    }
+    fn stat(&self, u: &Uri, f: Follow, s: StatSync, c: OpContext) -> ResultFuture<StatxLike> {
+        LocalBackend.stat(u, f, s, c)
+    }
+    fn rename(&self, from: &Uri, to: &Uri, flags: RenameFlags, c: OpContext) -> ResultFuture<()> {
+        assert!(matches!(flags, RenameFlags::NoReplaceChecked { .. }));
+        assert!(c.destination_guard.is_some());
+        let index = self.calls.fetch_add(1, Ordering::SeqCst);
+        if index == self.fail_at {
+            if let Some(path) = &self.foreign {
+                std::fs::write(path, b"foreign").expect("inject conflict");
+            }
+            return Box::pin(async { Err(VfsError::InvalidInput("injected failure".into())) });
+        }
+        let future = LocalBackend.rename(from, to, flags, c.clone());
+        let cancel = self.cancel_after_first.clone().filter(|_| index == 0);
+        Box::pin(async move {
+            future.await?;
+            if let Some(scope) = cancel {
+                scope.cancellation.cancel();
+            }
+            Ok(())
+        })
+    }
+}
+#[tokio::test]
+async fn phase_two_failure_and_cancellation_restore_entire_group() -> TestResult {
+    for cancel in [false, true] {
+        let dir = tempfile::tempdir()?;
+        let p = dir.path();
+        let a = p.join("a");
+        let b = p.join("b");
+        std::fs::write(&a, b"a")?;
+        std::fs::write(&b, b"b")?;
+        let caller = context();
+        let backend = Fault {
+            calls: AtomicUsize::new(0),
+            fail_at: if cancel { usize::MAX } else { 3 },
+            foreign: None,
+            cancel_after_first: cancel.then(|| caller.clone()),
+        };
+        let journal = p.join("state/journal");
+        let engine =
+            OperationEngine::open(journal.clone(), Arc::new(backend), Limits::default()).await?;
+        assert!(
+            engine
+                .rename_batch(vec![pair(&a, &b).await, pair(&b, &a).await], caller)
+                .await
+                .is_err()
+        );
+        assert_eq!(std::fs::read(&a)?, b"a");
+        assert_eq!(std::fs::read(&b)?, b"b");
+        assert!(engine.recovery_entries().await?.is_empty());
+        close(engine).await;
+        let replay = Journal::open(&journal, Limits::default())?;
+        assert!(replay.events().iter().any(|e| matches!(e.kind, EventKind::BatchRolledBack)));
+    }
+    Ok(())
+}
+#[tokio::test]
+async fn occupied_rollback_target_retains_foreign_and_original_and_requires_review() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let p = dir.path();
+    let a = p.join("a");
+    let b = p.join("b");
+    std::fs::write(&a, b"original")?;
+    let backend = Fault {
+        calls: AtomicUsize::new(0),
+        fail_at: 1,
+        foreign: Some(a.clone()),
+        cancel_after_first: None,
+    };
+    let journal = p.join("state/journal");
+    let engine =
+        OperationEngine::open(journal.clone(), Arc::new(backend), Limits::default()).await?;
+    let result = engine.rename_batch(vec![pair(&a, &b).await], context()).await;
+    let op = match result {
+        Err(OperationError::Uncertain { op, .. }) => op,
+        other => panic!("expected uncertain, got {other:?}"),
+    };
+    assert_eq!(std::fs::read(&a)?, b"foreign");
+    let review = engine.recovery_entries().await?;
+    assert_eq!(review[0].op, op);
+    assert_eq!(review[0].batch.len(), 1);
+    let staging = Uri::parse(&review[0].batch[0].staging)?;
+    assert_eq!(std::fs::read(std::ffi::OsStr::from_bytes(staging.local_bytes()))?, b"original");
+    assert!(!b.exists());
+    close(engine).await;
+    let replay = Journal::open(&journal, Limits::default())?;
+    assert_eq!(replay.state(op), Some(State::Pending));
+    Ok(())
+}
+#[test]
+fn incomplete_plan_is_visible_and_cannot_be_ready_or_committed() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let journal = dir.path().join("journal");
+    let mut log = Journal::open(&journal, Limits::default())?;
+    let op = OpId::new()?;
+    log.append(Event::new(op, EventKind::BatchBegin { count: 2, undo_of: None })?)?;
+    assert!(log.append(Event::new(op, EventKind::BatchReady)?).is_err());
+    let mut commit = Event::new(op, EventKind::Commit { items: 2, bytes: 0, warnings: None })?;
+    commit.v = 3;
+    assert!(log.append(commit).is_err());
+    assert_eq!(recovery_entries(&log).len(), 1);
+    assert!(recovery_entries(&log)[0].batch.is_empty());
+    drop(log);
+    let replay = Journal::open(&journal, Limits::default())?;
+    assert_eq!(recovery_entries(&replay)[0].op, op);
+    Ok(())
+}
+#[tokio::test]
+async fn thousand_entries_use_bounded_records_and_single_commit() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let p = dir.path();
+    let mut entries = Vec::new();
+    for i in 0..1000 {
+        let a = p.join(format!("old-{i}"));
+        let b = p.join(format!("new-{i}"));
+        std::fs::write(&a, b"x")?;
+        entries.push(pair(&a, &b).await);
+    }
+    let journal = p.join("state/journal");
+    let engine =
+        OperationEngine::open(journal.clone(), Arc::new(LocalBackend), Limits::default()).await?;
+    let receipt = engine.rename_batch(entries, context()).await?;
+    assert_eq!(receipt.entries.len(), 1000);
+    close(engine).await;
+    let bytes = std::fs::read(&journal)?;
+    assert!(bytes.split_inclusive(|b| *b == b'\n').all(|line| line.len() <= 64 * 1024));
+    let replay = Journal::open(&journal, Limits::default())?;
+    assert_eq!(
+        replay
+            .events()
+            .iter()
+            .filter(|e| matches!(e.kind, EventKind::Commit { items: 1000, .. }))
+            .count(),
+        1
+    );
+    Ok(())
+}

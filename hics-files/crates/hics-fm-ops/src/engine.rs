@@ -23,6 +23,8 @@ pub use retirement::{
     RetainedSourceAnchor, RetainedSourcePage, RetainedSourceRestore, RetainedSourceRestoreRequest,
     RetainedSourceReview, RetirementExecutionError, RetirementReview, inspect_retained_source_file,
 };
+pub(crate) mod batch;
+pub use batch::{BatchRenameEntry, BatchRenameReceipt};
 const RUNNING: u32 = 4;
 
 /// Single-object namespace intent. No replacement, recursive mkdir, or implicit shell.

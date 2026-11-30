@@ -129,6 +129,19 @@ impl MutationKind {
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "k")]
 pub enum EventKind {
+    /// Bounded group header. Individual plan records follow before Ready.
+    #[serde(rename = "batch.begin")]
+    BatchBegin { count: u64, undo_of: Option<OpId> },
+    /// One ordered pair, preserving raw URI bytes without oversized records.
+    #[serde(rename = "batch.plan")]
+    BatchPlan { index: u64, entry: crate::engine::batch::PersistedEntry },
+    /// All plan records are durable; mutations may start.
+    #[serde(rename = "batch.ready")]
+    BatchReady,
+    /// Every original name/identity has been restored and verified.
+    #[serde(rename = "batch.rolled_back")]
+    BatchRolledBack,
+
     /// Durable intent, written before a filesystem mutation.
     #[serde(rename = "op.begin")]
     Begin {
@@ -244,7 +257,17 @@ impl Event {
     /// Construct an ordinary version-one record, using wall time for diagnostics only.
     pub fn new(op: OpId, kind: EventKind) -> Result<Self, JournalError> {
         Ok(Self {
-            v: 1,
+            v: if matches!(
+                kind,
+                EventKind::BatchBegin { .. }
+                    | EventKind::BatchPlan { .. }
+                    | EventKind::BatchReady
+                    | EventKind::BatchRolledBack
+            ) {
+                3
+            } else {
+                1
+            },
             retirement: None,
             retained_anchor: None,
             restore_of: None,
@@ -260,6 +283,8 @@ impl Event {
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum State {
+    /// Fully verified group rollback, never an undo entry.
+    RolledBack,
     /// Begin without a terminal event; requires reconciliation, not automatic undo.
     Pending,
     /// Successful terminal event.
@@ -490,6 +515,17 @@ impl Journal {
             .then_some(*id)
         })
     }
+    /// Check per-record capacity for a complete streamed intent before writing its header.
+    pub(crate) fn check_records(&self, records: &[Event]) -> Result<(), JournalError> {
+        for record in records {
+            let bytes =
+                serde_json::to_vec(record).map_err(|_| JournalError::Invalid("serialization"))?;
+            if bytes.len() + 1 > self.limits.record_bytes {
+                return Err(JournalError::Capacity);
+            }
+        }
+        Ok(())
+    }
     /// Reserve terminal-event capacity before mutation. The writer protects this budget
     /// from all other appends until commit/abort. This is not a retention policy.
     pub fn reserve(&mut self, op: OpId, events: usize, bytes: usize) -> Result<(), JournalError> {
@@ -574,7 +610,12 @@ impl Journal {
         {
             return Err(JournalError::Capacity);
         }
-        self.space(event.op, 1, bytes.len(), matches!(event.kind, EventKind::Begin { .. }))?;
+        self.space(
+            event.op,
+            1,
+            bytes.len(),
+            matches!(event.kind, EventKind::Begin { .. } | EventKind::BatchBegin { .. }),
+        )?;
         let boundary = !matches!(event.kind, EventKind::StepDone { .. });
         if let Err(error) = self
             .file
@@ -591,7 +632,10 @@ impl Journal {
         }
         if matches!(
             event.kind,
-            EventKind::Commit { .. } | EventKind::Abort { .. } | EventKind::Reviewed
+            EventKind::Commit { .. }
+                | EventKind::Abort { .. }
+                | EventKind::Reviewed
+                | EventKind::BatchRolledBack
         ) {
             self.reservations.remove(&event.op);
         }
@@ -600,6 +644,10 @@ impl Journal {
     }
     fn validate(&self, event: &Event) -> Result<(), JournalError> {
         let text_fields = match &event.kind {
+            EventKind::BatchBegin { .. }
+            | EventKind::BatchPlan { .. }
+            | EventKind::BatchReady
+            | EventKind::BatchRolledBack => [event.ts.as_str(), "", ""],
             EventKind::Begin { source, target, .. } => {
                 [event.ts.as_str(), source.as_deref().unwrap_or(""), target.as_str()]
             },
@@ -618,14 +666,55 @@ impl Journal {
         }
         let supported = matches!(
             (event.v, event.retirement, &event.kind),
-            (1, None, _)
-                | (2, None, EventKind::StepDone { .. })
+            (
+                1,
+                None,
+                EventKind::Begin { .. }
+                    | EventKind::StepDone { .. }
+                    | EventKind::Commit { .. }
+                    | EventKind::Abort { .. }
+                    | EventKind::Reviewed
+            ) | (
+                3,
+                None,
+                EventKind::BatchBegin { .. }
+                    | EventKind::BatchPlan { .. }
+                    | EventKind::BatchReady
+                    | EventKind::BatchRolledBack
+                    | EventKind::StepDone { .. }
+                    | EventKind::Commit { .. }
+            ) | (2, None, EventKind::StepDone { .. })
                 | (
                     2,
                     Some(RetirementIntent::RetainedSource | RetirementIntent::RestoreSource),
                     EventKind::Begin { kind: MutationKind::Rename, .. },
                 )
         );
+        let batch = self
+            .events
+            .iter()
+            .find(|e| e.op == event.op && matches!(e.kind, EventKind::BatchBegin { .. }));
+        let ready =
+            self.events.iter().any(|e| e.op == event.op && matches!(e.kind, EventKind::BatchReady));
+        if (event.v == 3 && !matches!(event.kind, EventKind::BatchBegin { .. }) && batch.is_none())
+            || (batch.is_some()
+                && matches!(event.kind, EventKind::StepDone { .. } | EventKind::Commit { .. })
+                && (event.v != 3 || !ready))
+        {
+            return Err(JournalError::Invalid("batch not ready or wrong version"));
+        }
+        if let (Some(begin), EventKind::Commit { items, .. }) = (batch, &event.kind) {
+            if let EventKind::BatchBegin { count, .. } = begin.kind {
+                let steps = self
+                    .events
+                    .iter()
+                    .filter(|e| e.op == event.op && matches!(e.kind, EventKind::StepDone { .. }))
+                    .count() as u64;
+                if *items != count || steps != count * 2 {
+                    return Err(JournalError::Invalid("incomplete batch commit"));
+                }
+            }
+        }
         let anchor_valid = event.retained_anchor.is_none_or(|anchor| anchor.valid())
             && (event.retained_anchor.is_none()
                 || (event.v == 2 && matches!(event.kind, EventKind::StepDone { .. })));
@@ -697,6 +786,93 @@ impl Journal {
             Uri::parse(text).map(|_| ()).map_err(|_| JournalError::Invalid("invalid local URI"))
         };
         match &event.kind {
+            EventKind::BatchBegin { count, undo_of } => {
+                if *count == 0 || *count > 10_000 || self.states.contains_key(&event.op) {
+                    return Err(JournalError::Invalid("invalid batch begin"));
+                }
+                if self.states.len() >= self.limits.operations {
+                    return Err(JournalError::Capacity);
+                }
+                if let Some(original) = undo_of {
+                    if self.state(*original) != Some(State::Committed)
+                        || !self.events.iter().any(|e| e.op == *original && matches!(e.kind, EventKind::BatchBegin { .. }))
+                        || self.events.iter().any(|e| matches!(e.kind, EventKind::BatchBegin { undo_of: Some(id), .. } if id == *original) && self.state(e.op) != Some(State::RolledBack)) {
+                        return Err(JournalError::Invalid("batch undo unavailable"));
+                    }
+                }
+            },
+            EventKind::BatchPlan { index, entry } => {
+                let count = self.events.iter().find_map(|e| {
+                    if e.op == event.op {
+                        if let EventKind::BatchBegin { count, .. } = e.kind {
+                            Some(count)
+                        } else {
+                            None
+                        }
+                    } else {
+                        None
+                    }
+                });
+                let planned = self
+                    .events
+                    .iter()
+                    .filter(|e| e.op == event.op && matches!(e.kind, EventKind::BatchPlan { .. }))
+                    .count() as u64;
+                if self.events.iter().any(|e| e.op == event.op && matches!(&e.kind, EventKind::BatchPlan { entry: previous, .. } if previous.source == entry.source || previous.target == entry.target || previous.staging == entry.source || previous.staging == entry.target || entry.staging == previous.source || entry.staging == previous.target)) {
+                    return Err(JournalError::Invalid("duplicate or overlapping batch names"));
+                }
+                if self.state(event.op) != Some(State::Pending)
+                    || count.is_none_or(|n| *index >= n)
+                    || *index != planned
+                    || self
+                        .events
+                        .iter()
+                        .any(|e| e.op == event.op && matches!(e.kind, EventKind::BatchReady))
+                    || !entry.valid(event.op, *index)
+                {
+                    return Err(JournalError::Invalid("invalid batch plan"));
+                }
+            },
+            EventKind::BatchReady => {
+                let count = self.events.iter().find_map(|e| {
+                    if e.op == event.op {
+                        if let EventKind::BatchBegin { count, .. } = e.kind {
+                            Some(count)
+                        } else {
+                            None
+                        }
+                    } else {
+                        None
+                    }
+                });
+                if count
+                    != Some(
+                        self.events
+                            .iter()
+                            .filter(|e| {
+                                e.op == event.op && matches!(e.kind, EventKind::BatchPlan { .. })
+                            })
+                            .count() as u64,
+                    )
+                    || self.state(event.op) != Some(State::Pending)
+                    || self
+                        .events
+                        .iter()
+                        .any(|e| e.op == event.op && matches!(e.kind, EventKind::BatchReady))
+                {
+                    return Err(JournalError::Invalid("incomplete batch plan"));
+                }
+            },
+            EventKind::BatchRolledBack => {
+                if self.state(event.op) != Some(State::Pending)
+                    || !self
+                        .events
+                        .iter()
+                        .any(|e| e.op == event.op && matches!(e.kind, EventKind::BatchBegin { .. }))
+                {
+                    return Err(JournalError::Invalid("rollback outside batch"));
+                }
+            },
             EventKind::Begin {
                 kind,
                 source,
@@ -854,7 +1030,9 @@ impl Journal {
     }
     fn accept(&mut self, event: Event) {
         let state = match event.kind {
-            EventKind::Begin { .. } => Some(State::Pending),
+            EventKind::Begin { .. } | EventKind::BatchBegin { .. } => Some(State::Pending),
+            EventKind::BatchRolledBack => Some(State::RolledBack),
+            EventKind::BatchPlan { .. } | EventKind::BatchReady => None,
             EventKind::Commit { .. } => Some(State::Committed),
             EventKind::Abort { .. } => Some(State::Aborted),
             EventKind::Reviewed => Some(State::Reviewed),
