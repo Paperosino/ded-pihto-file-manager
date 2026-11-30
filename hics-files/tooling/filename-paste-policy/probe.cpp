@@ -286,6 +286,21 @@ int main(int argc, char** argv) {
     policy.cut();
     check(field.text() == "stable", "Cut while pending cannot mutate editor");
     policy.invalidateScope();settle();
+    QQuickTextInput nativeCut(window.contentItem());
+    nativeCut.setText("old.txt");nativeCut.select(3, 0);nativeCut.cut();
+    field.setText("old.txt");field.select(3, 0);policy.cut();
+    check(field.text() == nativeCut.text() && field.cursorPosition() == nativeCut.cursorPosition(),
+        "policy Cut matches native selected deletion");
+    nativeCut.undo();field.undo();
+    check(field.text() == nativeCut.text() && field.cursorPosition() == nativeCut.cursorPosition()
+        && field.selectionStart() == nativeCut.selectionStart() && field.selectionEnd() == nativeCut.selectionEnd()
+        && field.selectedText() == nativeCut.selectedText() && field.canUndo() == nativeCut.canUndo()
+        && field.canRedo() == nativeCut.canRedo(), "policy Cut Undo matches untouched native Qt");
+    nativeCut.redo();field.redo();
+    check(field.text() == nativeCut.text(), "policy Cut Redo matches untouched native Qt");
+    field.setText("\\xFF");field.selectAll();policy.copy();
+    field.setText("");policy.setEscaped(true);policy.paste();settle();
+    check(field.text() == "\\xFF", "owned Copy and paste preserve printable byte escape exactly");
     resetLazy();
     if (clip->supportsSelection()) {
         field.setText(""); hics::FilenameClipboardReader::publishText("primary\nname", true);

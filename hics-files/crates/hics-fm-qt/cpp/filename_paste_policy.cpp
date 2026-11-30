@@ -131,20 +131,23 @@ void FilenamePastePolicy::invalidateScope() {
 }
 void FilenamePastePolicy::copy() {
     QPointer<QQuickTextInput> field = m_target;
-    if (!field || !field->isEnabled() || field->selectedText().isEmpty()) return;
+    if (!field || !field->isEnabled() || field->echoMode() != QQuickTextInput::Normal
+            || field->selectedText().isEmpty()) return;
     FilenameClipboardReader::publishText(field->selectedText());
 }
 void FilenamePastePolicy::cut() {
     QPointer<FilenamePastePolicy> self(this);
     QPointer<QQuickTextInput> field = m_target;
     if (!field || m_blocked || m_busy || !field->isEnabled() || field->isReadOnly()
+            || field->echoMode() != QQuickTextInput::Normal
             || field->isInputMethodComposing() || field->selectedText().isEmpty()) return;
     const auto scope = m_scopeEpoch;
     const auto edit = m_editEpoch;
     copy();
     if (self && field && m_target == field && m_scopeEpoch == scope && m_editEpoch == edit
             && !m_blocked && !m_busy && field->isEnabled() && !field->isReadOnly()
-            && !field->isInputMethodComposing()) field->remove(field->selectionStart(), field->selectionEnd());
+            && !field->isInputMethodComposing() && field->echoMode() == QQuickTextInput::Normal)
+        QQuickTextInputPrivate::get(field)->del();
 }
 void FilenamePastePolicy::setTarget(QQuickTextInput* target) {
     if (m_target == target) return;
@@ -204,7 +207,8 @@ bool FilenamePastePolicy::eventFilter(QObject* watched, QEvent* event) {
         QPointer<QQuickTextInput> field = m_target;
         const auto scope = m_scopeEpoch;
         QCoreApplication::sendEvent(field, &cleanup);
-        if (self && field && m_target == field && m_scopeEpoch == scope && !field->selectedText().isEmpty())
+        if (self && field && m_target == field && m_scopeEpoch == scope && field->echoMode() == QQuickTextInput::Normal
+                && !field->selectedText().isEmpty())
             FilenameClipboardReader::publishText(field->selectedText(), true);
         return true;
     }
