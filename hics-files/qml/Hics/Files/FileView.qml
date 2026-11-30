@@ -540,6 +540,7 @@ FocusScope {
         renameMode: root.renamingEntry
         continuationPending: root.renameAdvance !== null
         onCancelRequested: root.cancelNewFolder()
+        onSynchronousRenameRejected: root.renameAdvance = null
         outsideFocusAdmission: () => root.outsideRenameMayRestore()
         renameSubmissionAdmission: (direction, outside) => {
             if (!root.armRenameAdvance(direction)) return false

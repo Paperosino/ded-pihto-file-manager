@@ -66,6 +66,7 @@ Rectangle {
         || width >= Theme.spaceL * 10 + actionRow.implicitWidth + Theme.small
     TextMetrics { id: nameMeasure; font: nameField.font; text: nameField.text }
     signal cancelRequested()
+    signal synchronousRenameRejected()
     property var renameSubmissionAdmission: null
     property string targetUri: ""
     property var submittedSelection: null
@@ -148,8 +149,10 @@ Rectangle {
             // Only the still-current submission may recover its field state.
             if (submittedSelection === selection && renameMode && visible
                     && directoryModel === owner && targetUri === selection.target
-                    && !owner.creatingDirectory && owner.creationError.length)
+                    && !owner.creatingDirectory && owner.creationError.length) {
+                synchronousRenameRejected()
                 focusAfterError()
+            }
         }
         else directoryModel.createDirectory(nameField.text)
     }
