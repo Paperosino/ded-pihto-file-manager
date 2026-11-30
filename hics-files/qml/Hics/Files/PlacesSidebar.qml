@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Window
 import QtQuick.Controls
 import QtQuick.Layouts
 import Hics.Files 1.0
@@ -17,6 +18,8 @@ Rectangle {
     property string filterText: ""
     property var sourceRows: []
     property var contextRow: null
+    readonly property bool reorderActive: draggedId.length > 0
+    property int reorderGeneration: 0
     property string draggedId: ""
     property int draggedIndex: -1
     property string draggedLabel: ""
@@ -24,11 +27,20 @@ Rectangle {
     property string dropId: ""
     property Item dragPosition: null
     function cancelReorder() {
-        if (dragPosition) dragPosition.Drag.cancel()
+        ++reorderGeneration
         draggedId = ""
+        const point = dragPosition
+        dragPosition = null
+        if (point) point.Drag.cancel()
         dropLabel = ""
         dropId = ""
-        dragPosition = null
+    }
+    onVisibleChanged: if (!visible) cancelReorder()
+    onEnabledChanged: if (!enabled) cancelReorder()
+    Component.onDestruction: cancelReorder()
+    Connections {
+        target: sidebar.Window.window
+        function onActiveChanged() { if (!sidebar.Window.window.active) sidebar.cancelReorder() }
     }
     signal navigateRequested(string uri)
     readonly property alias navigationItem: destinations
@@ -83,7 +95,11 @@ Rectangle {
     function currentRow() { return destinations.currentIndex >= 0 && destinations.currentIndex < rows.count ? rows.get(destinations.currentIndex) : null }
     onFilterTextChanged: { cancelReorder(); reconcile() }
     Component.onCompleted: updateRows()
-    Connections { target: sidebar.places; function onEntriesChanged() { sidebar.cancelReorder(); sidebar.updateRows() } }
+    Connections {
+        target: sidebar.places
+        function onEntriesChanged() { sidebar.cancelReorder(); sidebar.updateRows() }
+        function onBusyChanged() { if (sidebar.places.busy) sidebar.cancelReorder() }
+    }
     ListModel { id: rows; dynamicRoles: true }
     BookmarkEditor { id: editor; places: sidebar.places }
     HicsMenu {
@@ -213,6 +229,7 @@ Rectangle {
                     enabled: destination.model.kind === "bookmark" && !sidebar.places.busy
                     onActiveChanged: {
                         if (active) {
+                            ++sidebar.reorderGeneration
                             sidebar.draggedId = destination.model.bookmarkId
                             sidebar.draggedIndex = destination.model.bookmarkIndex
                             sidebar.draggedLabel = sidebar.labelFor(destination.record)
@@ -220,12 +237,19 @@ Rectangle {
                             destinations.forceActiveFocus()
                             dragPoint.Drag.active = true
                         } else {
-                            if (sidebar.draggedId.length) dragPoint.Drag.drop()
-                            else dragPoint.Drag.cancel()
-                            dragPoint.Drag.active = false
-                            sidebar.cancelReorder()
+                            // Qt 6.12 deactivates before emitting canceled(). Finish
+                            // after that dispatch so a canceled grab cannot commit.
+                            const generation = sidebar.reorderGeneration
+                            Qt.callLater(() => {
+                                if (generation !== sidebar.reorderGeneration) return
+                                if (sidebar.reorderActive && sidebar.visible && sidebar.enabled && !sidebar.places.busy) dragPoint.Drag.drop()
+                                else dragPoint.Drag.cancel()
+                                dragPoint.Drag.active = false
+                                sidebar.cancelReorder()
+                            })
                         }
                     }
+                    onCanceled: sidebar.cancelReorder()
                 }
                 DropArea {
                     anchors.fill: parent
