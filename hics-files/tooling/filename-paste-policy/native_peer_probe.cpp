@@ -2,6 +2,8 @@
 // The driver supplies native pointer focus; commands are not GUI reachability proof.
 #include "filename_paste_policy.h"
 #include <QGuiApplication>
+#include <QtGui/qguiapplication_platform.h>
+#include <wayland-client-core.h>
 #include <QClipboard>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -80,6 +82,14 @@ int main(int argc, char** argv) {
             if (parse.error!=QJsonParseError::NoError || !doc.isObject()) { reply({{"error","invalid command"}}); continue; }
             const auto c=doc.object(); const auto op=c.value("op").toString();
             if (op=="show") { window.show(); window.requestActivate(); window.update(); reply({{"shown",true},{"frame",frameSequence.load()}}); }
+            else if (op == "sync") {
+                // Fixture control only: acknowledge compositor processing of all
+                // earlier requests on Qt's own display after painting/unmapping.
+                // Driver's bounded wait kills this process if the server stalls.
+                auto* native = app.nativeInterface<QNativeInterface::QWaylandApplication>();
+                const int status = native && native->display() ? wl_display_roundtrip(native->display()) : -1;
+                reply({{"synchronized", status >= 0}, {"syncStatus", status}});
+            }
             else if (op=="hide") { window.hide(); reply({{"hidden",true}}); }
             else if (op=="prepare") {
                 if (awaiting) { reply({{"error","request pending"}}); continue; }

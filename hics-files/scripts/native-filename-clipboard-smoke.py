@@ -53,7 +53,7 @@ env['LD_LIBRARY_PATH']=str(prefix/'lib')+':'+str(prefix/'lib/weston')
 processes=[]; logs=[]; endpoints={}; sock=socket.socket(socket.AF_UNIX,socket.SOCK_DGRAM)
 readiness_watch = None
 weston_pidfd = None
-result=dict(status='running', scope=__doc__, requestedMode=a.mode, testedModes=list(modes), filesystem=fs, cases=[], events=[])
+result=dict(status='running', scope=__doc__, requestedMode=a.mode, testedModes=list(modes), filesystem=fs, cases=[], events=[], inputCommands=[])
 sha=lambda x:hashlib.sha256(x.read_bytes()).hexdigest()
 result['sha256']={str(x):sha(x) for x in (probe,peer,module,prefix/'bin/weston')}
 
@@ -87,18 +87,28 @@ def wait(name, predicate, timeout=8):
             endpoint['queued'].append(event)
 
 def input_command(text):
-    sock.sendto(text.encode(),str(control)); assert sock.recv(128).startswith(b'OK ')
+    sock.sendto(text.encode(),str(control))
+    raw = sock.recv(128)
+    result['inputCommands'].append(dict(command=text, reply=raw.decode('utf-8', errors='backslashreplace')))
+    assert raw.startswith(b'OK '), f'input command {text!r} failed: {raw!r}'
+
+def synchronize(name):
+    send(name,op='sync')
+    acknowledgement = wait(name,lambda e:'synchronized' in e)
+    assert acknowledgement['synchronized'], acknowledgement
 
 def show(name):
     send(name,op='show')
     acknowledgement = wait(name,lambda e:e.get('shown'))
     wait(name,lambda e:e.get('painted') and e['seq'] > acknowledgement['frame'])
+    synchronize(name)
 
 def focus(name,pid):
     # Existing module resolves exactly one genuinely mapped surface by client PID.
     endpoints[name]['queued'] = [e for e in endpoints[name]['queued'] if 'active' not in e and 'pointerEntered' not in e]
     other = 'peer' if name == 'probe' else 'probe'
     send(other,op='hide'); wait(other,lambda e:e.get('hidden'))
+    synchronize(other)
     show(name)
     input_command(f'move {pid} 20 {150 if name == "probe" else 20}')
     wait(name,lambda e:e.get('pointerEntered'))

@@ -1,6 +1,8 @@
 // Independent Qt Wayland process used only by the native interoperability gate.
 // Public QClipboard reads here are a test oracle, never the application's async reader.
 #include <QGuiApplication>
+#include <QtGui/qguiapplication_platform.h>
+#include <wayland-client-core.h>
 #include <QClipboard>
 #include <QFile>
 #include <QJsonDocument>
@@ -74,6 +76,14 @@ int main(int argc, char** argv) {
                 reply({{"error", "primary unavailable"}}); continue;
             }
             if (op == "show") { window.show(); window.requestUpdate(); window.requestActivate(); reply({{"shown", true}, {"frame", window.frameSequence}}); }
+            else if (op == "sync") {
+                // Fixture control only: acknowledge compositor processing of all
+                // earlier requests on Qt's own display after painting/unmapping.
+                // Driver's bounded wait kills this process if the server stalls.
+                auto* native = app.nativeInterface<QNativeInterface::QWaylandApplication>();
+                const int status = native && native->display() ? wl_display_roundtrip(native->display()) : -1;
+                reply({{"synchronized", status >= 0}, {"syncStatus", status}});
+            }
             else if (op == "hide") { window.hide(); reply({{"hidden", true}}); }
             else if (op == "publishText") {
                 const auto text = command.value("text");

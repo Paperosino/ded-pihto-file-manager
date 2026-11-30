@@ -300,3 +300,12 @@ Weston15 kiosk without a PRIMARY global fails this full gate at readiness.
 `--mode clipboard` explicitly scopes the run to Clipboard; `--mode primary`
 requires PRIMARY alone. result.json records requestedMode/testedModes and every
 case records its mode. A Clipboard-only PASS never proves PRIMARY.
+
+The stock peer now also links `wayland-client` (add its pkg-config cflags/libs
+when compiling the existing peer source). Both endpoints expose fixture-only
+`sync`: standard `wl_display_roundtrip` on the display obtained from public
+`QNativeInterface::QWaylandApplication`. After a fresh frame and after hiding the
+other client, the driver requires that sync acknowledgement before module input.
+This blocking operation belongs only to fixture control, never clipboard
+acquisition or production. The driver's bounded event wait and owned process
+cleanup bound a stalled sync. `inputCommands` preserves raw module replies.
