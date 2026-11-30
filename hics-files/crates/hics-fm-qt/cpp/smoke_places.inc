@@ -4,6 +4,7 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PLACES")) {
         int stage = 0, barrierStage = -1;
         quint64 frames = 0, barrier = 0;
         bool connected = false, dispatching = false;
+        bool modalDrawerVisible = false, modalPlacesVisible = false;
         ulong timestamp = 2900000;
         QElapsedTimer deadline;
     };
@@ -19,7 +20,15 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PLACES")) {
     QScopedValueRollback<bool> guard(p.dispatching, true);
     auto fail = [&](const char* text) {
         std::fprintf(stderr, "places stage=%d: %s\n", p.stage, text);
-        p.stage = -1; QCoreApplication::exit(892);
+        p.stage = -1;
+        m_copyJobGrab = window->contentItem()->grabToImage();
+        if (!m_copyJobGrab) { QCoreApplication::exit(892); return; }
+        connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this] {
+            const bool saved = m_copyJobGrab->saveToFile(qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT") + ".failure.png");
+            std::fprintf(stderr, "places failure screenshot saved=%d\n", saved);
+            m_copyJobGrab.clear(); QCoreApplication::exit(892);
+        });
+        QTimer::singleShot(1000, this, [] { QCoreApplication::exit(892); });
     };
     if (p.deadline.elapsed() > 14000) { fail("deadline"); return; }
     const QString phase = qEnvironmentVariable("HICS_FM_SMOKE_PLACES");
@@ -50,16 +59,45 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PLACES")) {
         QKeyEvent press(QEvent::KeyPress, code, modifiers, text), release(QEvent::KeyRelease, code, modifiers, text);
         QCoreApplication::sendEvent(window, &press); QCoreApplication::sendEvent(window, &release);
     };
+    // ListView delegates have visual parents that need not be QObject parents.
+    auto visualChild = [](QQuickItem* parent, const QString& objectName) -> QQuickItem* {
+        QList<QQuickItem*> pending;
+        if (parent) pending.append(parent);
+        for (int visited = 0; !pending.isEmpty() && visited < 4096; ++visited) {
+            auto* item = pending.takeLast();
+            if (item->objectName() == objectName) return item;
+            for (auto* child : item->childItems()) if (pending.size() < 4096) pending.append(child);
+        }
+        return nullptr;
+    };
     auto pointer = [&](QQuickItem* target) {
-        if (!target || !target->isVisible() || !target->isEnabled() || !target->window()) return false;
+        if (!target || !target->isVisible() || !target->isEnabled() || target->window() != window) {
+            std::fprintf(stderr, "places pointer invalid target=%s visible=%d enabled=%d\n", target ? qPrintable(target->objectName()) : "<missing>", target && target->isVisible(), target && target->isEnabled());
+            return false;
+        }
         const auto point = target->mapToScene(QPointF(target->width()/2, target->height()/2));
+        bool clipped = !window->contentItem()->contains(window->contentItem()->mapFromScene(point));
+        for (auto* ancestor = target->parentItem(); ancestor; ancestor = ancestor->parentItem())
+            if (ancestor->clip() && !ancestor->contains(ancestor->mapFromScene(point))) clipped = true;
+        auto* hit = window->contentItem();
+        for (int depth = 0; depth < 128; ++depth) {
+            auto* child = hit->childAt(hit->mapFromScene(point).x(), hit->mapFromScene(point).y());
+            if (!child) break;
+            hit = child;
+        }
+        if (clipped) {
+            std::fprintf(stderr, "places pointer clipped target=%s point=%.1f,%.1f hit=%s down=0\n", qPrintable(target->objectName()), point.x(), point.y(), qPrintable(hit->objectName()));
+            return false;
+        }
         QMouseEvent move(QEvent::MouseMove, point, point, Qt::NoButton, Qt::NoButton, Qt::NoModifier);
         QMouseEvent press(QEvent::MouseButtonPress, point, point, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
         QMouseEvent release(QEvent::MouseButtonRelease, point, point, Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
         move.setTimestamp(++p.timestamp); press.setTimestamp(++p.timestamp); release.setTimestamp(++p.timestamp);
         QCoreApplication::sendEvent(target->window(), &move); QCoreApplication::sendEvent(target->window(), &press);
         const bool delivered = target->property("down").toBool();
-        QCoreApplication::sendEvent(target->window(), &release); return delivered;
+        QCoreApplication::sendEvent(target->window(), &release);
+        if (!delivered) std::fprintf(stderr, "places pointer rejected target=%s point=%.1f,%.1f size=%.1f,%.1f hit=%s(%s) down=%d\n", qPrintable(target->objectName()), point.x(), point.y(), target->width(), target->height(), qPrintable(hit->objectName()), hit->metaObject()->className(), delivered);
+        return delivered;
     };
     auto frameReady = [&] {
         if (p.barrierStage != p.stage) { p.barrierStage = p.stage; p.barrier = p.frames; window->update(); return false; }
@@ -89,7 +127,7 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PLACES")) {
     if (p.stage == 10) { if (!drawer->property("opened").toBool() || !frameReady()) return; p.stage = 1; }
     if (p.stage == 1) {
         if (!frameReady()) return;
-        if (!pointer(sidebar->findChild<QQuickItem*>("place-root"))) { fail("cannot click root destination"); return; }
+        if (!pointer(visualChild(sidebar, "place-root"))) { fail("cannot click root destination"); return; }
         p.stage = 2; return;
     }
     if (p.stage == 2) {
@@ -104,10 +142,18 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PLACES")) {
     }
     if (p.stage == 4 || p.stage == 6) {
         if (!editor->property("opened").toBool() || !frameReady()) return;
+        p.modalDrawerVisible = drawer->property("visible").toBool();
+        p.modalPlacesVisible = root->property("placesVisible").toBool();
+        key(Qt::Key_F9); p.stage = p.stage == 4 ? 40 : 60; return;
+    }
+    if (p.stage == 40 || p.stage == 60) {
+        if (!frameReady()) return;
+        if (!editor->property("opened").toBool() || drawer->property("visible").toBool() != p.modalDrawerVisible
+            || root->property("placesVisible").toBool() != p.modalPlacesVisible) { fail("F9 changed Places behind modal bookmark editor"); return; }
         name->forceActiveFocus(); key(Qt::Key_A, Qt::ControlModifier);
-        key(Qt::Key_unknown, Qt::NoModifier, p.stage == 4 ? "Saved home" : "Renamed home");
+        key(Qt::Key_unknown, Qt::NoModifier, p.stage == 40 ? "Saved home" : "Renamed home");
         if (!pointer(save)) { fail("cannot click bookmark Save"); return; }
-        p.stage = p.stage == 4 ? 5 : 7; return;
+        p.stage = p.stage == 40 ? 5 : 7; return;
     }
     if (p.stage == 5) {
         if (!ready() || editor->property("visible").toBool()) return;

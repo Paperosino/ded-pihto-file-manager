@@ -98,6 +98,15 @@ try:
         missing = next(row for row in snapshot if row['id'] == 'fixture-missing')
         assert not missing['available'] and missing['badge'] == 'unavailable'
     result['status'] = 'pass'
+except Exception as error:
+    result['status'] = 'fail'
+    result['error'] = str(error)
+    result['failureScreenshots'] = [str(path) for path in sorted(output.glob('*.failure.png'))]
+    if isinstance(error, subprocess.TimeoutExpired):
+        def as_text(value):
+            return value.decode(errors='replace') if isinstance(value, bytes) else value or ''
+        (output / (phase + '.log')).write_text(as_text(error.stdout) + as_text(error.stderr))
+    raise
 finally:
     (output / 'result.json').write_text(json.dumps(result, indent=2) + '\n')
 print(json.dumps(result, indent=2))
