@@ -132,7 +132,7 @@ try:
             assert f'PASS: rename workflow view={view} case={scenario} ' in log, log
             assert not any(error in log for error in ('hics-fm-qml:', 'ReferenceError:', 'TypeError:')), log
             evidence = json.loads((case / 'frame.json').read_text())
-            for suffix in ('editor', 'result') + (('chain-editor', 'chain-result') if scenario == 'next-chain' else ()) + (('repeat-first-error',) if scenario in ('focus-invalid-repeat', 'tab-invalid-repeat') else ()):
+            for suffix in ('editor', 'result') + (('chain-editor', 'chain-result') if scenario == 'next-chain' else ()) + (('repeat-first-error',) if scenario in ('focus-invalid-repeat', 'tab-invalid-repeat') else ()) + (('text-menu',) if scenario == 'focus-menu-actions' else ()):
                 png = (case / f'frame.{suffix}.png').read_bytes()
                 assert png.startswith(b'\x89PNG\r\n\x1a\n') and len(png) > 8
             assert evidence['fieldWidth'] > 0 and evidence['fieldHeight'] > 0, evidence

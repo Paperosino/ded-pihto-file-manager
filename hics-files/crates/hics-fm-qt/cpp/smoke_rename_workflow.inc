@@ -20,6 +20,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         QJsonArray pointerEvents;
         QPointer<QObject> contextMenu;
         bool contextMenuObserved = false;
+        bool textMenuCaptured = false;
         int menuStep = 0;
         QJsonArray menuActions;
         QJsonObject invalidRepeatFirst;
@@ -656,6 +657,11 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         if (p.contextMenu && p.contextMenu->property("visible").toBool()) { fail("Escape did not close field context menu"); return; }
         p.stage = 7; return;
     }
+    if (p.stage == 22) {
+        // Diagnostic capture of the actual first menu; action readiness and all
+        // functional assertions resume unchanged, without an animation wait.
+        p.stage = 18; return;
+    }
     if (p.stage == 20) {
         if (!ready()) return;
         if (!field || field != p.field || !field->hasActiveFocus() || field->property("text").toString() != typed
@@ -695,6 +701,10 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         if (!p.contextMenu) { fail("actual field right click did not expose action menu"); return; }
         if (!p.contextMenu->property("opened").toBool()) return;
         p.contextMenuObserved = true;
+        if (p.menuStep == 0 && !p.textMenuCaptured) {
+            p.textMenuCaptured = true;
+            capture(".text-menu.png", 22); return;
+        }
         const QStringList actions{QStringLiteral("SelectAll"), QStringLiteral("Copy"), QStringLiteral("Cut"),
             QStringLiteral("Paste"), QStringLiteral("Undo"), QStringLiteral("Redo"), QStringLiteral("SelectAll"),
             QStringLiteral("Delete"), QStringLiteral("Undo"), QStringLiteral("SelectAll"), QStringLiteral("Copy")};
