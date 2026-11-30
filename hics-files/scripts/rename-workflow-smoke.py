@@ -26,7 +26,11 @@ parser.add_argument('--case', choices=CASES)
 parser.add_argument('--language', choices=('en', 'ru'), default='en')
 parser.add_argument('--narrow', action='store_true')
 parser.add_argument('--reduced', action='store_true')
+parser.add_argument('--disable-rename-observer', action='store_true',
+                    help='diagnostic only: disable outside observer before focus-context-menu right click; never acceptance evidence')
 a = parser.parse_args()
+if a.disable_rename_observer and a.case != 'focus-context-menu':
+    parser.error('--disable-rename-observer requires --case focus-context-menu')
 if a.case == 'tree-parent-next' and a.view and a.view != 'tree':
     parser.error('tree-parent-next requires --view tree')
 
@@ -51,7 +55,7 @@ if output.exists():
     parser.error('output must be fresh')
 output.mkdir(mode=0o700)
 result = dict(status='running', appSha256=hashlib.sha256(binary.read_bytes()).hexdigest(),
-              language=a.language, narrow=a.narrow, reduced=a.reduced, cases=[],
+              language=a.language, narrow=a.narrow, reduced=a.reduced, diagnosticOnly=a.disable_rename_observer, cases=[],
               unproved=['native Wayland/IME/AT', 'window deactivate',
                         'split-pane supersession', 'physical compositor input'])
 base = {k: v for k, v in os.environ.items() if not k.startswith('HICS_FM_')}
@@ -120,6 +124,8 @@ try:
                 HICS_FM_TEST_RENAME_CHAIN_TARGET=uri(chain_target), HICS_FM_TEST_RENAME_CHAIN_TYPED=os.fsdecode(chain_target),
                 HICS_FM_EXPECTED_ROWS=str(3 if scenario == 'tree-parent-next' else len(before)), HICS_FM_SMOKE_OUTPUT=str(case / 'frame'))
             env['LC_ALL'] = env['LANG']
+            if a.disable_rename_observer:
+                env['HICS_FM_TEST_DISABLE_RENAME_OBSERVER'] = '1'
             if a.narrow:
                 env['HICS_FM_SMOKE_NARROW'] = '1'
             if a.reduced:
@@ -128,6 +134,8 @@ try:
                                        capture_output=True, text=True, timeout=36)
             log = completed.stdout + completed.stderr
             (case / 'app.log').write_text(log)
+            if a.disable_rename_observer:
+                assert 'CONTROLLED DIAGNOSTIC ONLY: rename observer layer disabled before actual right click; not acceptance evidence' in log, log
             assert completed.returncode == 0, (view, scenario, completed.returncode, log[-6000:])
             assert f'PASS: rename workflow view={view} case={scenario} ' in log, log
             assert not any(error in log for error in ('hics-fm-qml:', 'ReferenceError:', 'TypeError:')), log
@@ -316,9 +324,9 @@ try:
             else:
                 assert records == [], records
             result['cases'].append(dict(view=view, case=scenario, passed=True,
-                independentFullNamespaceInodePayloadJournal=True, exitCode=completed.returncode))
-            print('PASS independent rename workflow:', view, scenario, flush=True)
-    result['status'] = 'passed'
+                independentFullNamespaceInodePayloadJournal=True, acceptanceEligible=not a.disable_rename_observer, exitCode=completed.returncode))
+            print('DIAGNOSTIC ONLY rename workflow:' if a.disable_rename_observer else 'PASS independent rename workflow:', view, scenario, flush=True)
+    result['status'] = 'diagnostic-only' if a.disable_rename_observer else 'passed'
 except BaseException as error:
     result['status'] = 'failed'
     result['error'] = dict(type=type(error).__name__, message=str(error))

@@ -77,6 +77,52 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
             qWarning().noquote() << "rename-workflow last pointer event trace" << QJsonDocument(p.pointerEvents.last().toObject()).toJson(QJsonDocument::Compact);
         const auto path = qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT") + QStringLiteral(".failure-stage%1.png").arg(p.stage);
         p.stage = -1;
+        // POST-VERDICT DIAGNOSTIC ONLY: reading the attached menu can instantiate
+        // its deferred QML object. It must never affect the acceptance verdict.
+        auto* failedPane = root->findChild<QQuickItem*>("folderView");
+        auto* failedField = failedPane ? failedPane->findChild<QQuickItem*>("newFolderName") : nullptr;
+        auto* layer = root->findChild<QQuickItem*>("renameOutsideInputLayer");
+        auto* handler = root->findChild<QObject*>("renameOutsideTapHandler");
+        auto describeObject = [](QObject* node) {
+            return QJsonObject{{"present", node != nullptr}, {"objectName", node ? node->objectName() : QString()},
+                {"class", node ? QString::fromLatin1(node->metaObject()->className()) : QString()}};
+        };
+        auto describeFrame = [](QQuickItem* item) {
+            const auto rect = item ? item->mapRectToScene(QRectF(0, 0, item->width(), item->height())) : QRectF();
+            return QJsonArray{rect.x(), rect.y(), rect.width(), rect.height()};
+        };
+        const auto fieldCenter = failedField ? failedField->mapToScene(QPointF(failedField->width()/2, failedField->height()/2)) : QPointF();
+        QJsonObject layerReceipt{{"handler", describeObject(handler)},
+            {"acceptedButtons", handler ? QJsonValue::fromVariant(handler->property("acceptedButtons")) : QJsonValue()},
+            {"gesturePolicy", handler ? QJsonValue::fromVariant(handler->property("gesturePolicy")) : QJsonValue()},
+            {"handlerEnabled", handler && handler->property("enabled").toBool()},
+            {"layer", describeObject(layer)}, {"parent", describeObject(layer ? layer->parentItem() : nullptr)},
+            {"frame", describeFrame(layer)}, {"enabled", layer && layer->isEnabled()},
+            {"containmentMask", describeObject(layer ? layer->containmentMask() : nullptr)},
+            {"fieldCenter", QJsonArray{fieldCenter.x(), fieldCenter.y()}},
+            {"containsFieldCenter", layer && failedField && layer->contains(layer->mapFromScene(fieldCenter))}};
+        qWarning().noquote() << "POST-VERDICT ONLY rename observer live policy" << QJsonDocument(layerReceipt).toJson(QJsonDocument::Compact);
+        if (failedField) {
+            for (auto* attached : failedField->findChildren<QObject*>(QString(), Qt::FindDirectChildrenOnly)) {
+                if (!attached->inherits("QQuickContextMenu")) continue;
+                const auto menuValue = attached->property("menu"); // May instantiate deferred content after verdict.
+                auto toObject = [](const QVariant& value) -> QObject* {
+                    if (auto* node = value.value<QObject*>()) return node;
+                    return value.canConvert<QJSValue>() ? value.value<QJSValue>().toQObject() : nullptr;
+                };
+                auto* menu = toObject(menuValue);
+                auto* content = menu ? qobject_cast<QQuickItem*>(toObject(menu->property("contentItem"))) : nullptr;
+                QJsonObject menuReceipt{{"attached", describeObject(attached)}, {"menu", describeObject(menu)},
+                    {"objectParent", describeObject(menu ? menu->parent() : nullptr)},
+                    {"parent", describeObject(menu ? toObject(menu->property("parent")) : nullptr)},
+                    {"window", describeObject(menu ? toObject(menu->property("window")) : nullptr)},
+                    {"contentItem", describeObject(content)}, {"contentFrame", describeFrame(content)},
+                    {"contentWindow", describeObject(content ? content->window() : nullptr)}};
+                for (const auto* property : {"visible", "opened", "count", "x", "y", "width", "height", "popupType"})
+                    menuReceipt.insert(QString::fromLatin1(property), menu ? QJsonValue::fromVariant(menu->property(property)) : QJsonValue());
+                qWarning().noquote() << "POST-VERDICT ONLY rename field attached menu" << QJsonDocument(menuReceipt).toJson(QJsonDocument::Compact);
+            }
+        }
         p.failureGrab = window->contentItem()->grabToImage();
         if (!p.failureGrab) { QCoreApplication::exit(907); return; }
         connect(p.failureGrab.data(), &QQuickItemGrabResult::ready, this, [path] {
@@ -500,6 +546,12 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         } else if (scenario == "focus-own-cancel") {
             if (!click(view->findChild<QQuickItem*>("createFolderCancel"))) { fail("own cancel button unavailable"); return; }
         } else if (scenario == "focus-inside" || scenario == "focus-context-menu") {
+            if (scenario == "focus-context-menu" && qEnvironmentVariableIntValue("HICS_FM_TEST_DISABLE_RENAME_OBSERVER") == 1) {
+                auto* diagnosticLayer = root->findChild<QQuickItem*>("renameOutsideInputLayer");
+                if (!diagnosticLayer) { fail("diagnostic observer layer not found"); return; }
+                diagnosticLayer->setEnabled(false);
+                std::fprintf(stderr, "CONTROLLED DIAGNOSTIC ONLY: rename observer layer disabled before actual right click; not acceptance evidence\n");
+            }
             if (!click(field, scenario == "focus-context-menu" ? Qt::RightButton : Qt::LeftButton)) { fail("actual editor pointer target unavailable"); return; }
             if (scenario == "focus-context-menu") p.stage = 15;
         } else if (scenario == "cancel") key(Qt::Key_Escape);
