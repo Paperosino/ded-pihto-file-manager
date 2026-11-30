@@ -225,10 +225,12 @@ Rectangle {
                 }
                 DragHandler {
                     id: reorder
+                    property bool releaseObserved: false
                     target: null
                     enabled: destination.model.kind === "bookmark" && !sidebar.places.busy
                     onActiveChanged: {
                         if (active) {
+                            releaseObserved = false
                             ++sidebar.reorderGeneration
                             sidebar.draggedId = destination.model.bookmarkId
                             sidebar.draggedIndex = destination.model.bookmarkIndex
@@ -242,7 +244,7 @@ Rectangle {
                             const generation = sidebar.reorderGeneration
                             Qt.callLater(() => {
                                 if (generation !== sidebar.reorderGeneration) return
-                                if (sidebar.reorderActive && sidebar.visible && sidebar.enabled && !sidebar.places.busy) dragPoint.Drag.drop()
+                                if (reorder.releaseObserved && sidebar.reorderActive && sidebar.visible && sidebar.enabled && !sidebar.places.busy) dragPoint.Drag.drop()
                                 else dragPoint.Drag.cancel()
                                 dragPoint.Drag.active = false
                                 sidebar.cancelReorder()
@@ -250,6 +252,9 @@ Rectangle {
                         }
                     }
                     onCanceled: sidebar.cancelReorder()
+                    onGrabChanged: (transition, point) => {
+                        if (transition === PointerDevice.UngrabExclusive && point.state === EventPoint.Released) releaseObserved = true
+                    }
                 }
                 DropArea {
                     anchors.fill: parent

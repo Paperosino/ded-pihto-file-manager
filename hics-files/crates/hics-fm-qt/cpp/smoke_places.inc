@@ -188,6 +188,7 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PLACES")) {
     }
     if (p.stage == 104) {
         if (!ready() || !frameReady()) return;
+        if (model->property("location").toString() != QDir::homePath()) { fail("canceled bookmark drag navigated"); return; }
         if (entry("fixture-a").value("bookmarkIndex").toInt() != 0 || entry("fixture-b").value("bookmarkIndex").toInt() != 1) { fail("Escape drag cancellation persisted a reorder"); return; }
         auto* a = visualChild(sidebar, "place-fixture-a");
         if (!visibleCentre(a)) { fail("second drag source clipped"); return; }
@@ -204,6 +205,7 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PLACES")) {
     }
     if (p.stage == 108) {
         if (!ready() || !frameReady()) return;
+        if (model->property("location").toString() != QDir::homePath()) { fail("bookmark drop navigated instead of only reordering"); return; }
         if (entry("fixture-a").value("bookmarkIndex").toInt() != 1 || entry("fixture-b").value("bookmarkIndex").toInt() != 0) { fail("native pointer drop did not commit exactly one reorder"); return; }
         p.stage = 30; return;
     }

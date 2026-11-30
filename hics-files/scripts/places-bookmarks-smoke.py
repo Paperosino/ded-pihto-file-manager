@@ -113,6 +113,8 @@ try:
             assert rows[0]['uri'] == uri(home / 'Pointer B') and rows[1]['uri'] == uri(home / 'Pointer A')
             assert rows[2]['unknown'] == 42 and rows[2]['label'] == 'Missing fixture'
             assert inventory(home) == before_inventory, 'pointer reorder mutated filesystem leaves'
+            journal = output / 'state/hics-fm/undo.jsonl'
+            assert not journal.exists() or not journal.read_bytes().strip(), 'bookmark reorder created a filesystem undo transaction'
             snapshot = json.loads((output / (phase + '.json')).read_text())
             for key, index in (('fixture-b', 0), ('fixture-a', 1)):
                 row = next(row for row in snapshot if row['id'] == key)
