@@ -1,7 +1,7 @@
 // Real window key/pointer input. The parent Python process owns the disk/journal oracle.
 if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
     struct RenameWorkflowProbe {
-        int stage = 0, barrierStage = -1, revealWheels = 0;
+        int stage = 0, barrierStage = -1, revealWheels = 0, sourceRevealIndex = -1;
         quint64 frame = 0, barrier = 0;
         ulong timestamp = 2100000;
         bool connected = false, dispatching = false, wakePending = false;
@@ -12,7 +12,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         QPointer<QObject> owner;
         QPointer<QQuickItem> field;
         QSharedPointer<QQuickItemGrabResult> failureGrab;
-        QJsonArray before, receipt;
+        QJsonArray before, receipt, sourceRevealRows;
         QJsonObject neighborReceipt;
         QJsonObject preArmSnapshot;
         QJsonObject galleryRenameGeometry;
@@ -553,7 +553,39 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
             if (currentUri() != source) { fail("real End did not select the exact last source URI"); return; }
         }
         auto* item = rowFor(source);
-        if (!item) { fail("source has no actual visible delegate"); return; }
+        if (p.sourceRevealIndex >= 0 || !item) {
+            const auto entries = rows();
+            QJsonArray uris;
+            for (const auto& entry : entries) uris.append(entry.toObject().value("uri"));
+            if (p.sourceRevealIndex < 0) {
+                if (scenario == "last-boundary") { fail("End source has no actual visible delegate"); return; }
+                bool containsSource = false;
+                for (const auto& entry : entries)
+                    containsSource |= entry.toObject().value("uri").toString() == source;
+                if (!containsSource) { fail("reveal source missing from projection"); return; }
+                auto* focus = window->activeFocusItem();
+                while (focus && focus != view) focus = focus->parentItem();
+                if (!window->isActive() || focus != view) { p.barrierStage = -1; return; }
+                p.sourceRevealRows = uris;
+                p.sourceRevealIndex = 0;
+                key(Qt::Key_Home);
+                p.barrierStage = -1;
+                return;
+            }
+            // Observe every real navigation step after a fresh settled frame.
+            // Refuse changed topology or a lost key route rather than guessing.
+            if (uris != p.sourceRevealRows || p.sourceRevealIndex >= uris.size()
+                || currentUri() != uris[p.sourceRevealIndex].toString()) {
+                fail("source reveal changed topology or lost the real key route"); return;
+            }
+            if (currentUri() != source) {
+                if (++p.sourceRevealIndex >= entries.size()) { fail("source reveal exceeded projection row count"); return; }
+                key(mode == "icons" || mode == "gallery" ? Qt::Key_Right : Qt::Key_Down);
+                p.barrierStage = -1;
+                return;
+            }
+            if (!item) { fail("keyboard-revealed source has no actual visible delegate"); return; }
+        }
         if (scenario == "tree-parent-next") {
             const auto raw = item->property("modelData");
             const auto metadata = raw.canConvert<QJSValue>() ? raw.value<QJSValue>().toVariant().toMap() : raw.toMap();
