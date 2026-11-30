@@ -135,6 +135,7 @@ FocusScope {
     // before `opened` becomes true and after it becomes false.
     readonly property bool contextMenuShowing: contextMenu.visible || treeContext.visible || backgroundContext.visible
     property bool newFolderEditing: false
+    property bool newFileMode: false
     property bool renamingEntry: false
     property string renameTargetUri: ""
     property string entryEditSourceSnapshot: ""
@@ -142,6 +143,7 @@ FocusScope {
     property var entryEditOwner: null
     property int entryEditGeneration: 0
     onNewFolderEditingChanged: if (!newFolderEditing) {
+        newFileMode = false
         ++entryEditGeneration
         outsideRenamePress = null
         outsideRenameAttempt = null
@@ -538,6 +540,7 @@ FocusScope {
         entryEditOwner = owner
         renameTargetUri = selected[0].uri
         entryEditSourceSnapshot = sources
+        newFileMode = false
         renamingEntry = true
         newFolderEditing = true
         creationEditor.renameSelectBasenameOnly = typeof hicsPreferences === "undefined"
@@ -552,7 +555,9 @@ FocusScope {
                 && !externalModalOpen && !contextMenuVisible && root.Window.window)
             creationEditor.focusName()
     }
-    function beginNewFolder() {
+    function beginNewFolder() { beginCreation(false) }
+    function beginNewFile() { beginCreation(true) }
+    function beginCreation(file) {
         const owner = activeDirectoryModel
         const viewMode = mode
         const tree = treeActive
@@ -568,8 +573,9 @@ FocusScope {
         renameAdvance = null
         entryEditOwner = owner
         renamingEntry = false
+        newFileMode = file
         newFolderEditing = true
-        creationEditor.text = qsTr("New folder")
+        creationEditor.text = file ? qsTr("New file.txt") : qsTr("New folder")
         if (generation === entryEditGeneration && newFolderEditing && !renamingEntry
                 && entryEditOwner === owner && owner === activeDirectoryModel
                 && viewMode === mode && tree === treeActive && location === owner.location
@@ -621,6 +627,7 @@ FocusScope {
         viewportTop: loader.y
         visible: root.newFolderEditing
         directoryModel: root.entryEditOwner || root.activeDirectoryModel
+        fileMode: root.newFileMode
         renameMode: root.renamingEntry
         galleryPlacement: root.galleryActive
         continuationPending: root.renameAdvance !== null
@@ -1211,6 +1218,7 @@ FocusScope {
         exitFocusTarget: root
         MenuItem { objectName: "backgroundPasteFilesAction"; text: qsTr("Paste"); enabled: root.pasteEnabled; onTriggered: root.requestPaste() }
         MenuItem { objectName: "backgroundCreateFolderAction"; text: qsTr("Create folder"); enabled: !root.activeDirectoryModel.busy && !root.activeDirectoryModel.creatingDirectory; onTriggered: root.beginNewFolder() }
+        HicsMenuItem { objectName: "createFileAction"; text: qsTr("Create file"); symbol: "note_add"; enabled: !root.activeDirectoryModel.busy && !root.activeDirectoryModel.creatingDirectory; onTriggered: root.beginNewFile() }
     }
     TapHandler {
         acceptedButtons: Qt.RightButton

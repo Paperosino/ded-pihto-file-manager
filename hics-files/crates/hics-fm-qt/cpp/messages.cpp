@@ -44,6 +44,8 @@ QString hics_message(const QString& code, const QString& arguments)
     if (key == QLatin1String("invalid_entry_name")) return tr("A name cannot be empty, be “.” or “..”, or contain / or NUL.");
     if (key == QLatin1String("entry_name_too_long")) return tr("The name exceeds 255 bytes: %1 bytes, %2 characters.").arg(parts.value(0), parts.value(1));
     if (key == QLatin1String("rename_permission")) return tr("You do not have permission to rename items in this folder.");
+    if (key == QLatin1String("create_file_permission")) return tr("You do not have permission to create a file here.");
+    if (key == QLatin1String("create_file_failed")) return tr("Could not create the file: %1").arg(parts.value(0));
     if (key == QLatin1String("create_directory_permission")) return tr("You do not have permission to create a folder here.");
     if (key == QLatin1String("rename_source_changed")) return tr("The source changed or its identity could not be confirmed. The rename was refused. Your draft was kept; cancel editing, refresh the folder and select the object again.");
     if (key == QLatin1String("rename_source_missing")) return tr("The item no longer exists. Cancel editing and refresh the folder.");

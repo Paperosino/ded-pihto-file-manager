@@ -48,6 +48,8 @@ pub enum Command {
     Properties,
     /// Create a folder.
     NewFolder,
+    /// Create an empty file.
+    NewFile,
     /// Rename the selection.
     Rename,
     /// Show or hide hidden entries.
@@ -147,6 +149,7 @@ impl fmt::Display for Command {
             Self::QuickView => "quick-view",
             Self::Properties => "properties",
             Self::NewFolder => "new-folder",
+            Self::NewFile => "new-file",
             Self::Rename => "rename",
             Self::ToggleHidden => "toggle-hidden",
             Self::Filter => "filter",
@@ -232,6 +235,7 @@ pub const DEFAULT_BINDINGS: &[Binding] = &[
         primary: Chord::new("Ctrl+Shift+N"),
         alternative: Some(Chord::new("F7")),
     },
+    Binding { command: Command::NewFile, primary: Chord::new("Ctrl+Shift+M"), alternative: None },
     Binding { command: Command::Rename, primary: Chord::new("F2"), alternative: None },
     Binding { command: Command::ToggleHidden, primary: Chord::new("Ctrl+H"), alternative: None },
     Binding { command: Command::Filter, primary: Chord::new("Ctrl+K"), alternative: None },

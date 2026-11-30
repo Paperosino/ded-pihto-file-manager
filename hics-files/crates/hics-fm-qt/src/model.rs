@@ -142,6 +142,9 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "createDirectory"]
         fn create_directory(self: Pin<&mut FolderModel>, name: &QString);
+        #[qinvokable]
+        #[cxx_name = "createFile"]
+        fn create_file(self: Pin<&mut FolderModel>, name: &QString);
         /// Move the current selection to the freedesktop trash (REQ-OPS-060).
         #[qinvokable]
         #[cxx_name = "trashSelection"]
@@ -597,7 +600,7 @@ fn namespace_receipt_identity(
     receipt: &hics_fm_ops::Receipt,
     renamed: Option<hics_fm_vfs::LocalIdentity>,
 ) -> Option<hics_fm_vfs::LocalIdentity> {
-    let identity = renamed.or(receipt.created_directory)?;
+    let identity = renamed.or(receipt.created_directory).or(receipt.created_file)?;
     (hics_fm_ops::ObjectIdentity::from(identity) == receipt.observed).then_some(identity)
 }
 struct TypeAheadRequest {
@@ -931,9 +934,15 @@ impl qobject::FolderModel {
             self.set_creation_error(message(codes::MISSING_SOURCE_IDENTITY, &[]));
             return;
         };
-        self.start_namespace_change(desired, Some((target.source, identity)));
+        self.start_namespace_change(desired, Some((target.source, identity)), false);
     }
-    pub fn create_directory(mut self: Pin<&mut Self>, name: &QString) {
+    pub fn create_directory(self: Pin<&mut Self>, name: &QString) {
+        self.create_entry(name, false);
+    }
+    pub fn create_file(self: Pin<&mut Self>, name: &QString) {
+        self.create_entry(name, true);
+    }
+    fn create_entry(mut self: Pin<&mut Self>, name: &QString, file: bool) {
         if self.rust().creating_directory || self.rust().busy {
             return;
         }
@@ -945,12 +954,13 @@ impl qobject::FolderModel {
                 return;
             },
         };
-        self.start_namespace_change(name, None);
+        self.start_namespace_change(name, None, file);
     }
     fn start_namespace_change(
         mut self: Pin<&mut Self>,
         name: EntryName,
         source: Option<(Uri, hics_fm_vfs::LocalIdentity)>,
+        file: bool,
     ) {
         if name.contains_bidi_controls() {
             self.set_creation_error(message(codes::BIDI_CONTROLS_IN_NAME, &[]));
@@ -999,7 +1009,11 @@ impl qobject::FolderModel {
             // Preserve exactly the namespace operands passed to the worker.
             let committed_rename =
                 source.as_ref().map(|(source, _)| (source.clone(), target.clone()));
-            let result = crate::operations::execute(source, target, context).await;
+            let result = if file {
+                crate::operations::create_file(target, context).await
+            } else {
+                crate::operations::execute(source, target, context).await
+            };
             let _ = qt.queue(move |mut model| {
                 if model.rust().creation_serial != serial {
                     return;
@@ -1017,6 +1031,8 @@ impl qobject::FolderModel {
                         })) => message(
                             if renaming {
                                 codes::RENAME_PERMISSION
+                            } else if file {
+                                codes::CREATE_FILE_PERMISSION
                             } else {
                                 codes::CREATE_DIRECTORY_PERMISSION
                             },
@@ -1043,6 +1059,8 @@ impl qobject::FolderModel {
                         Err(error) => message(
                             if renaming {
                                 codes::RENAME_FAILED
+                            } else if file {
+                                codes::CREATE_FILE_FAILED
                             } else {
                                 codes::CREATE_DIRECTORY_FAILED
                             },
@@ -4571,6 +4589,8 @@ pub(crate) mod codes {
     pub(crate) const INVALID_ENTRY_NAME: &str = "invalid_entry_name";
     pub(crate) const ENTRY_NAME_TOO_LONG: &str = "entry_name_too_long";
     pub(crate) const RENAME_PERMISSION: &str = "rename_permission";
+    pub(crate) const CREATE_FILE_PERMISSION: &str = "create_file_permission";
+    pub(crate) const CREATE_FILE_FAILED: &str = "create_file_failed";
     pub(crate) const CREATE_DIRECTORY_PERMISSION: &str = "create_directory_permission";
     pub(crate) const RENAME_SOURCE_CHANGED: &str = "rename_source_changed";
     pub(crate) const RENAME_SOURCE_MISSING: &str = "rename_source_missing";

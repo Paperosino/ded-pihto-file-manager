@@ -32,6 +32,7 @@ Rectangle {
     readonly property real fieldHeight: nameField.height
     readonly property real fieldTop: fieldCenter.y - nameField.height / 2
     readonly property real fieldBottom: fieldCenter.y + nameField.height / 2
+    property bool fileMode: false
     property bool renameMode: false
     property bool galleryPlacement: false
     // Captured by beginRename; preference changes never disturb an active draft.
@@ -197,6 +198,7 @@ Rectangle {
                 focusAfterError()
             }
         }
+        else if (fileMode) directoryModel.createFile(nameField.text)
         else directoryModel.createDirectory(nameField.text)
     }
     height: renameMode ? (reservedActions && !anchoredPlacement ? occupiedBottom : contents.implicitHeight)
@@ -216,7 +218,7 @@ Rectangle {
             columnSpacing: Theme.small
             rowSpacing: Theme.spaceXS
             Layout.fillWidth: true
-            MaterialIcon { visible: !editor.renameMode; symbol: editor.renameMode ? "edit" : "create_new_folder"; color: Theme.primary }
+            MaterialIcon { visible: !editor.renameMode; symbol: editor.renameMode ? "edit" : editor.fileMode ? "note_add" : "create_new_folder"; color: Theme.primary }
             TextField {
                 id: nameField
                 objectName: "newFolderName"
@@ -247,8 +249,8 @@ Rectangle {
                 selectionColor: Theme.primaryContainer
                 selectedTextColor: Theme.mOnPrimaryContainer
                 placeholderTextColor: Theme.mOnSurfaceVariant
-                placeholderText: editor.renameMode ? qsTr("New name") : qsTr("New folder name")
-                Accessible.name: editor.renameMode ? qsTr("Object name") : qsTr("New folder name")
+                placeholderText: editor.renameMode ? qsTr("New name") : editor.fileMode ? qsTr("New file name") : qsTr("New folder name")
+                Accessible.name: editor.renameMode ? qsTr("Object name") : editor.fileMode ? qsTr("New file name") : qsTr("New folder name")
                 background: Rectangle {
                     color: Theme.surfaceContainer
                     radius: Theme.radiusSmall
@@ -343,8 +345,8 @@ Rectangle {
         width: implicitWidth
         height: implicitHeight
         spacing: Theme.spaceXS
-        ToolbarButton { objectName: "createFolderConfirm"; text: editor.renameMode ? qsTr("Rename") : qsTr("Create folder"); symbol: "check"; compact: true; enabled: !filenamePaste.confirmationBlocked && !editor.directoryModel.creatingDirectory && !editor.continuationPending && nameField.text.length > 0; onClicked: editor.submit() }
-        ToolbarButton { objectName: "createFolderCancel"; text: editor.renameMode ? qsTr("Discard rename") : qsTr("Discard folder creation"); symbol: "close"; compact: true; enabled: !editor.directoryModel.creatingDirectory; onClicked: editor.cancelRequested() }
+        ToolbarButton { objectName: "createFolderConfirm"; text: editor.renameMode ? qsTr("Rename") : editor.fileMode ? qsTr("Create file") : qsTr("Create folder"); symbol: "check"; compact: true; enabled: !filenamePaste.confirmationBlocked && !editor.directoryModel.creatingDirectory && !editor.continuationPending && nameField.text.length > 0; onClicked: editor.submit() }
+        ToolbarButton { objectName: "createFolderCancel"; text: editor.renameMode ? qsTr("Discard rename") : editor.fileMode ? qsTr("Discard file creation") : qsTr("Discard folder creation"); symbol: "close"; compact: true; enabled: !editor.directoryModel.creatingDirectory; onClicked: editor.cancelRequested() }
     }
     ScrollView {
         id: supportScroll
@@ -392,7 +394,7 @@ Rectangle {
             Label { objectName: "filenameClipboardReadError"; Layout.fillWidth: true; visible: editor.clipboardReadFailed; text: qsTr("Could not read clipboard. Try copying the text again."); color: Theme.error; wrapMode: Text.Wrap; Accessible.role: Accessible.AlertMessage }
             Label { objectName: "filenamePasteError"; Layout.fillWidth: true; visible: editor.pasteRejected; text: qsTr("Paste needs complete byte escapes. Select the complete escape sequence or correct the byte name first."); textFormat: Text.PlainText; color: Theme.error; wrapMode: Text.Wrap; Accessible.role: Accessible.AlertMessage }
             Label { objectName: "byteRenameHint"; Layout.fillWidth: true; visible: editor.renameMode && editor.directoryModel.renameEscaped && !editor.directoryModel.creatingDirectory && !editor.directoryModel.creationError.length; text: qsTr("Byte name: \\xHH — one byte, \\n — newline, \\\\ — backslash. Escape sequences keep the original bytes."); textFormat: Text.PlainText; color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
-            Label { wrapMode: Text.Wrap; Layout.fillWidth: true; visible: (editor.directoryModel.creatingDirectory || editor.continuationPending) && !editor.directoryModel.creationError.length; text: editor.renameMode ? qsTr("Renaming…") : qsTr("Creating folder…"); color: Theme.mOnSurfaceVariant }
+            Label { wrapMode: Text.Wrap; Layout.fillWidth: true; visible: (editor.directoryModel.creatingDirectory || editor.continuationPending) && !editor.directoryModel.creationError.length; text: editor.renameMode ? qsTr("Renaming…") : editor.fileMode ? qsTr("Creating file…") : qsTr("Creating folder…"); color: Theme.mOnSurfaceVariant }
             Label { Layout.fillWidth: true; visible: editor.directoryModel.creationError.length > 0; text: editor.directoryModel.creationError; textFormat: Text.PlainText; color: Theme.error; wrapMode: Text.Wrap; Accessible.role: Accessible.AlertMessage }
         }
     }

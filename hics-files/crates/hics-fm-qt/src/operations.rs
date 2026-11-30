@@ -123,6 +123,29 @@ pub(crate) async fn execute(
     engine.execute(mutation, context).await
 }
 
+/// Create an empty file through the same durable journal as other namespace changes.
+pub(crate) async fn create_file(
+    target: Uri,
+    context: OpContext,
+) -> Result<Receipt, OperationError> {
+    use hics_fm_vfs::{EntryKind, Follow, StatSync, VfsBackend as _, VfsError};
+    context.check()?;
+    let engine = engine().await?;
+    let parent = destination_parent(&target)?;
+    let observed = LocalBackend
+        .stat(&parent, Follow::Follow, StatSync::Refresh, context.child())
+        .await?;
+    if observed.kind != EntryKind::Directory {
+        return Err(VfsError::DestinationChanged { uri: parent }.into());
+    }
+    let expected_parent = observed.local_identity.ok_or_else(|| {
+        VfsError::InvalidInput("destination directory identity unavailable".into())
+    })?;
+    engine
+        .execute(Mutation::CreateFileChecked { target, mode: 0o666, expected_parent }, context)
+        .await
+}
+
 /// Journaled GUI move outcome. A copied source is never reported as a completed move.
 pub(crate) enum MoveResult {
     Renamed,
