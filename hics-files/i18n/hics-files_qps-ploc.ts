@@ -1347,6 +1347,18 @@
             <source>Could not create the file: %1</source>
             <translation>Ĥíĉš: Could not create the file: %1··</translation>
         </message>
+        <message>
+            <source>Could not preview the selected renames: %1</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ ṕŕéṽíéŵ ţĥé šéĺéĉţéđ ŕéńáméš: %1··············</translation>
+        </message>
+        <message>
+            <source>Could not complete the batch rename: %1</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ ĉómṕĺéţé ţĥé ƀáţĉĥ ŕéńámé: %1·············</translation>
+        </message>
+        <message>
+            <source>Could not undo the batch rename: %1</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ úńđó ţĥé ƀáţĉĥ ŕéńámé: %1············</translation>
+        </message>
     </context>
     <context>
         <name>PlacesSidebar</name>
@@ -1491,6 +1503,193 @@
         <message>
             <source>Modified</source>
             <translation>Ĥíĉš: Ḿóđíƒíéđ··</translation>
+        </message>
+    </context>
+    <context>
+        <name>BatchRenameDialog</name>
+        <message>
+            <source>Rename selected items</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéńámé šéĺéĉţéđ íţémš·······</translation>
+        </message>
+        <message>
+            <source>Rename presets</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéńámé ṕŕéšéţš····</translation>
+        </message>
+        <message>
+            <source>Preset name</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕŕéšéţ ńámé···</translation>
+        </message>
+        <message>
+            <source>Save preset</source>
+            <translation>Ĥíĉš Fíĺéš: Šáṽé ṕŕéšéţ···</translation>
+        </message>
+        <message>
+            <source>Delete preset</source>
+            <translation>Ĥíĉš Fíĺéš: Đéĺéţé ṕŕéšéţ····</translation>
+        </message>
+        <message>
+            <source>Could not save or load rename presets: %1</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ šáṽé óŕ ĺóáđ ŕéńámé ṕŕéšéţš: %1··············</translation>
+        </message>
+        <message>
+            <source>Mode</source>
+            <translation>Ĥíĉš Fíĺéš: Móđé·</translation>
+        </message>
+        <message>
+            <source>Pattern</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕáţţéŕń··</translation>
+        </message>
+        <message>
+            <source>Find and replace</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíńđ áńđ ŕéṕĺáĉé·····</translation>
+        </message>
+        <message>
+            <source>Numbering</source>
+            <translation>Ĥíĉš Fíĺéš: Ńúmƀéŕíńĝ···</translation>
+        </message>
+        <message>
+            <source>Letter case</source>
+            <translation>Ĥíĉš Fíĺéš: Ĺéţţéŕ ĉášé···</translation>
+        </message>
+        <message>
+            <source>Apply to</source>
+            <translation>Ĥíĉš Fíĺéš: Áṕṕĺý ţó··</translation>
+        </message>
+        <message>
+            <source>Name</source>
+            <translation>Ĥíĉš Fíĺéš: Ńámé·</translation>
+        </message>
+        <message>
+            <source>Extension</source>
+            <translation>Ĥíĉš Fíĺéš: Éẋţéńšíóń···</translation>
+        </message>
+        <message>
+            <source>Name and extension</source>
+            <translation>Ĥíĉš Fíĺéš: Ńámé áńđ éẋţéńšíóń······</translation>
+        </message>
+        <message>
+            <source>Tokens: {name}, {ext}, #, ##, {n}, {nn}, {date}, {parent}. Use {{ and }} for braces.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţóķéńš: {ńámé}, {éẋţ}, #, ##, {ń}, {ńń}, {đáţé}, {ṕáŕéńţ}. Úšé {{ áńđ }} ƒóŕ ƀŕáĉéš.·····························</translation>
+        </message>
+        <message>
+            <source>Find</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíńđ·</translation>
+        </message>
+        <message>
+            <source>Replace with</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéṕĺáĉé ŵíţĥ····</translation>
+        </message>
+        <message>
+            <source>Regular expression</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéĝúĺáŕ éẋṕŕéššíóń······</translation>
+        </message>
+        <message>
+            <source>Start</source>
+            <translation>Ĥíĉš Fíĺéš: Šţáŕţ·</translation>
+        </message>
+        <message>
+            <source>Step</source>
+            <translation>Ĥíĉš Fíĺéš: Šţéṕ·</translation>
+        </message>
+        <message>
+            <source>Padding</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕáđđíńĝ··</translation>
+        </message>
+        <message>
+            <source>Reverse numbering</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéṽéŕšé ńúmƀéŕíńĝ·····</translation>
+        </message>
+        <message>
+            <source>Transliterate</source>
+            <translation>Ĥíĉš Fíĺéš: Ţŕáńšĺíţéŕáţé····</translation>
+        </message>
+        <message>
+            <source>Unchanged</source>
+            <translation>Ĥíĉš Fíĺéš: Úńĉĥáńĝéđ···</translation>
+        </message>
+        <message>
+            <source>UPPERCASE</source>
+            <translation>Ĥíĉš Fíĺéš: ÚṔṔÉŔĈÁŠÉ···</translation>
+        </message>
+        <message>
+            <source>lowercase</source>
+            <translation>Ĥíĉš Fíĺéš: ĺóŵéŕĉášé···</translation>
+        </message>
+        <message>
+            <source>Title Case</source>
+            <translation>Ĥíĉš Fíĺéš: Ţíţĺé Ĉášé···</translation>
+        </message>
+        <message>
+            <source>Sentence case</source>
+            <translation>Ĥíĉš Fíĺéš: Šéńţéńĉé ĉášé····</translation>
+        </message>
+        <message>
+            <source>Conflicts</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóńƒĺíĉţš···</translation>
+        </message>
+        <message>
+            <source>Block application</source>
+            <translation>Ĥíĉš Fíĺéš: Ɓĺóĉķ áṕṕĺíĉáţíóń·····</translation>
+        </message>
+        <message>
+            <source>Add a suffix</source>
+            <translation>Ĥíĉš Fíĺéš: Áđđ á šúƒƒíẋ····</translation>
+        </message>
+        <message>
+            <source>Exclude conflicting items</source>
+            <translation>Ĥíĉš Fíĺéš: Éẋĉĺúđé ĉóńƒĺíĉţíńĝ íţémš········</translation>
+        </message>
+        <message>
+            <source>%1 items · %2 unchanged · %3 conflicts</source>
+            <translation>Ĥíĉš Fíĺéš: %1 íţémš · %2 úńĉĥáńĝéđ · %3 ĉóńƒĺíĉţš·············</translation>
+        </message>
+        <message>
+            <source>All renames were undone.</source>
+            <translation>Ĥíĉš Fíĺéš: Áĺĺ ŕéńáméš ŵéŕé úńđóńé.········</translation>
+        </message>
+        <message>
+            <source>All items were renamed. You can undo the entire operation.</source>
+            <translation>Ĥíĉš Fíĺéš: Áĺĺ íţémš ŵéŕé ŕéńáméđ. Ýóú ĉáń úńđó ţĥé éńţíŕé óṕéŕáţíóń.····················</translation>
+        </message>
+        <message>
+            <source>Cannot rename this item: %1</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńńóţ ŕéńámé ţĥíš íţém: %1·········</translation>
+        </message>
+        <message>
+            <source>Excluded</source>
+            <translation>Ĥíĉš Fíĺéš: Éẋĉĺúđéđ··</translation>
+        </message>
+        <message>
+            <source>Previous</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕŕéṽíóúš··</translation>
+        </message>
+        <message>
+            <source>Page %1 of %2</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕáĝé %1 óƒ %2····</translation>
+        </message>
+        <message>
+            <source>Next</source>
+            <translation>Ĥíĉš Fíĺéš: Ńéẋţ·</translation>
+        </message>
+        <message>
+            <source>Processing…</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕŕóĉéššíńĝ…···</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĺóšé·</translation>
+        </message>
+        <message>
+            <source>Apply</source>
+            <translation>Ĥíĉš Fíĺéš: Áṕṕĺý·</translation>
+        </message>
+        <message>
+            <source>Undo all renames</source>
+            <translation>Ĥíĉš Fíĺéš: Úńđó áĺĺ ŕéńáméš·····</translation>
+        </message>
+        <message>
+            <source>Cancel operation</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńĉéĺ óṕéŕáţíóń·····</translation>
         </message>
     </context>
 </TS>

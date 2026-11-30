@@ -2525,6 +2525,18 @@ Details: %2</translation>
             <source>Could not create the file: %1</source>
             <translation>Could not create the file: %1</translation>
         </message>
+        <message>
+            <source>Could not preview the selected renames: %1</source>
+            <translation>Could not preview the selected renames: %1</translation>
+        </message>
+        <message>
+            <source>Could not complete the batch rename: %1</source>
+            <translation>Could not complete the batch rename: %1</translation>
+        </message>
+        <message>
+            <source>Could not undo the batch rename: %1</source>
+            <translation>Could not undo the batch rename: %1</translation>
+        </message>
     </context>
     <context>
         <name>BookmarkEditor</name>
@@ -2567,6 +2579,193 @@ Details: %2</translation>
         <message>
             <source>Save</source>
             <translation>Save</translation>
+        </message>
+    </context>
+    <context>
+        <name>BatchRenameDialog</name>
+        <message>
+            <source>Rename selected items</source>
+            <translation>Rename selected items</translation>
+        </message>
+        <message>
+            <source>Rename presets</source>
+            <translation>Rename presets</translation>
+        </message>
+        <message>
+            <source>Preset name</source>
+            <translation>Preset name</translation>
+        </message>
+        <message>
+            <source>Save preset</source>
+            <translation>Save preset</translation>
+        </message>
+        <message>
+            <source>Delete preset</source>
+            <translation>Delete preset</translation>
+        </message>
+        <message>
+            <source>Could not save or load rename presets: %1</source>
+            <translation>Could not save or load rename presets: %1</translation>
+        </message>
+        <message>
+            <source>Mode</source>
+            <translation>Mode</translation>
+        </message>
+        <message>
+            <source>Pattern</source>
+            <translation>Pattern</translation>
+        </message>
+        <message>
+            <source>Find and replace</source>
+            <translation>Find and replace</translation>
+        </message>
+        <message>
+            <source>Numbering</source>
+            <translation>Numbering</translation>
+        </message>
+        <message>
+            <source>Letter case</source>
+            <translation>Letter case</translation>
+        </message>
+        <message>
+            <source>Apply to</source>
+            <translation>Apply to</translation>
+        </message>
+        <message>
+            <source>Name</source>
+            <translation>Name</translation>
+        </message>
+        <message>
+            <source>Extension</source>
+            <translation>Extension</translation>
+        </message>
+        <message>
+            <source>Name and extension</source>
+            <translation>Name and extension</translation>
+        </message>
+        <message>
+            <source>Tokens: {name}, {ext}, #, ##, {n}, {nn}, {date}, {parent}. Use {{ and }} for braces.</source>
+            <translation>Tokens: {name}, {ext}, #, ##, {n}, {nn}, {date}, {parent}. Use {{ and }} for braces.</translation>
+        </message>
+        <message>
+            <source>Find</source>
+            <translation>Find</translation>
+        </message>
+        <message>
+            <source>Replace with</source>
+            <translation>Replace with</translation>
+        </message>
+        <message>
+            <source>Regular expression</source>
+            <translation>Regular expression</translation>
+        </message>
+        <message>
+            <source>Start</source>
+            <translation>Start</translation>
+        </message>
+        <message>
+            <source>Step</source>
+            <translation>Step</translation>
+        </message>
+        <message>
+            <source>Padding</source>
+            <translation>Padding</translation>
+        </message>
+        <message>
+            <source>Reverse numbering</source>
+            <translation>Reverse numbering</translation>
+        </message>
+        <message>
+            <source>Transliterate</source>
+            <translation>Transliterate</translation>
+        </message>
+        <message>
+            <source>Unchanged</source>
+            <translation>Unchanged</translation>
+        </message>
+        <message>
+            <source>UPPERCASE</source>
+            <translation>UPPERCASE</translation>
+        </message>
+        <message>
+            <source>lowercase</source>
+            <translation>lowercase</translation>
+        </message>
+        <message>
+            <source>Title Case</source>
+            <translation>Title Case</translation>
+        </message>
+        <message>
+            <source>Sentence case</source>
+            <translation>Sentence case</translation>
+        </message>
+        <message>
+            <source>Conflicts</source>
+            <translation>Conflicts</translation>
+        </message>
+        <message>
+            <source>Block application</source>
+            <translation>Block application</translation>
+        </message>
+        <message>
+            <source>Add a suffix</source>
+            <translation>Add a suffix</translation>
+        </message>
+        <message>
+            <source>Exclude conflicting items</source>
+            <translation>Exclude conflicting items</translation>
+        </message>
+        <message>
+            <source>%1 items · %2 unchanged · %3 conflicts</source>
+            <translation>%1 items · %2 unchanged · %3 conflicts</translation>
+        </message>
+        <message>
+            <source>All renames were undone.</source>
+            <translation>All renames were undone.</translation>
+        </message>
+        <message>
+            <source>All items were renamed. You can undo the entire operation.</source>
+            <translation>All items were renamed. You can undo the entire operation.</translation>
+        </message>
+        <message>
+            <source>Cannot rename this item: %1</source>
+            <translation>Cannot rename this item: %1</translation>
+        </message>
+        <message>
+            <source>Excluded</source>
+            <translation>Excluded</translation>
+        </message>
+        <message>
+            <source>Previous</source>
+            <translation>Previous</translation>
+        </message>
+        <message>
+            <source>Page %1 of %2</source>
+            <translation>Page %1 of %2</translation>
+        </message>
+        <message>
+            <source>Next</source>
+            <translation>Next</translation>
+        </message>
+        <message>
+            <source>Processing…</source>
+            <translation>Processing…</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Close</translation>
+        </message>
+        <message>
+            <source>Apply</source>
+            <translation>Apply</translation>
+        </message>
+        <message>
+            <source>Undo all renames</source>
+            <translation>Undo all renames</translation>
+        </message>
+        <message>
+            <source>Cancel operation</source>
+            <translation>Cancel operation</translation>
         </message>
     </context>
 </TS>

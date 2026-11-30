@@ -2538,6 +2538,18 @@ Details: %2</source>
             <source>Could not create the file: %1</source>
             <translation>Не удалось создать файл: %1</translation>
         </message>
+        <message>
+            <source>Could not preview the selected renames: %1</source>
+            <translation>Не удалось подготовить предварительный просмотр переименования выбранных объектов: %1</translation>
+        </message>
+        <message>
+            <source>Could not complete the batch rename: %1</source>
+            <translation>Не удалось завершить групповое переименование: %1</translation>
+        </message>
+        <message>
+            <source>Could not undo the batch rename: %1</source>
+            <translation>Не удалось отменить групповое переименование: %1</translation>
+        </message>
     </context>
     <context>
         <name>BookmarkEditor</name>
@@ -2580,6 +2592,193 @@ Details: %2</source>
         <message>
             <source>Save</source>
             <translation>Сохранить</translation>
+        </message>
+    </context>
+    <context>
+        <name>BatchRenameDialog</name>
+        <message>
+            <source>Rename selected items</source>
+            <translation>Переименовать выбранные объекты</translation>
+        </message>
+        <message>
+            <source>Rename presets</source>
+            <translation>Наборы настроек переименования</translation>
+        </message>
+        <message>
+            <source>Preset name</source>
+            <translation>Название набора</translation>
+        </message>
+        <message>
+            <source>Save preset</source>
+            <translation>Сохранить набор</translation>
+        </message>
+        <message>
+            <source>Delete preset</source>
+            <translation>Удалить набор</translation>
+        </message>
+        <message>
+            <source>Could not save or load rename presets: %1</source>
+            <translation>Не удалось сохранить или загрузить наборы настроек переименования: %1</translation>
+        </message>
+        <message>
+            <source>Mode</source>
+            <translation>Режим</translation>
+        </message>
+        <message>
+            <source>Pattern</source>
+            <translation>Шаблон</translation>
+        </message>
+        <message>
+            <source>Find and replace</source>
+            <translation>Поиск и замена</translation>
+        </message>
+        <message>
+            <source>Numbering</source>
+            <translation>Нумерация</translation>
+        </message>
+        <message>
+            <source>Letter case</source>
+            <translation>Регистр букв</translation>
+        </message>
+        <message>
+            <source>Apply to</source>
+            <translation>Применить к</translation>
+        </message>
+        <message>
+            <source>Name</source>
+            <translation>Имя</translation>
+        </message>
+        <message>
+            <source>Extension</source>
+            <translation>Расширение</translation>
+        </message>
+        <message>
+            <source>Name and extension</source>
+            <translation>Имя и расширение</translation>
+        </message>
+        <message>
+            <source>Tokens: {name}, {ext}, #, ##, {n}, {nn}, {date}, {parent}. Use {{ and }} for braces.</source>
+            <translation>Подстановки: {name}, {ext}, #, ##, {n}, {nn}, {date}, {parent}. Для фигурных скобок используйте {{ и }}.</translation>
+        </message>
+        <message>
+            <source>Find</source>
+            <translation>Найти</translation>
+        </message>
+        <message>
+            <source>Replace with</source>
+            <translation>Заменить на</translation>
+        </message>
+        <message>
+            <source>Regular expression</source>
+            <translation>Регулярное выражение</translation>
+        </message>
+        <message>
+            <source>Start</source>
+            <translation>Начальное значение</translation>
+        </message>
+        <message>
+            <source>Step</source>
+            <translation>Шаг</translation>
+        </message>
+        <message>
+            <source>Padding</source>
+            <translation>Минимум цифр</translation>
+        </message>
+        <message>
+            <source>Reverse numbering</source>
+            <translation>Обратная нумерация</translation>
+        </message>
+        <message>
+            <source>Transliterate</source>
+            <translation>Транслитерация</translation>
+        </message>
+        <message>
+            <source>Unchanged</source>
+            <translation>Без изменений</translation>
+        </message>
+        <message>
+            <source>UPPERCASE</source>
+            <translation>ПРОПИСНЫЕ</translation>
+        </message>
+        <message>
+            <source>lowercase</source>
+            <translation>строчные</translation>
+        </message>
+        <message>
+            <source>Title Case</source>
+            <translation>Каждое Слово С Прописной</translation>
+        </message>
+        <message>
+            <source>Sentence case</source>
+            <translation>Как в предложении</translation>
+        </message>
+        <message>
+            <source>Conflicts</source>
+            <translation>Конфликты</translation>
+        </message>
+        <message>
+            <source>Block application</source>
+            <translation>Запретить применение</translation>
+        </message>
+        <message>
+            <source>Add a suffix</source>
+            <translation>Добавить суффикс</translation>
+        </message>
+        <message>
+            <source>Exclude conflicting items</source>
+            <translation>Исключить конфликтующие объекты</translation>
+        </message>
+        <message>
+            <source>%1 items · %2 unchanged · %3 conflicts</source>
+            <translation>Объектов: %1 · без изменений: %2 · конфликтов: %3</translation>
+        </message>
+        <message>
+            <source>All renames were undone.</source>
+            <translation>Все переименования отменены.</translation>
+        </message>
+        <message>
+            <source>All items were renamed. You can undo the entire operation.</source>
+            <translation>Все объекты переименованы. Можно отменить всю операцию.</translation>
+        </message>
+        <message>
+            <source>Cannot rename this item: %1</source>
+            <translation>Не удалось переименовать этот объект: %1</translation>
+        </message>
+        <message>
+            <source>Excluded</source>
+            <translation>Исключён</translation>
+        </message>
+        <message>
+            <source>Previous</source>
+            <translation>Назад</translation>
+        </message>
+        <message>
+            <source>Page %1 of %2</source>
+            <translation>Страница %1 из %2</translation>
+        </message>
+        <message>
+            <source>Next</source>
+            <translation>Далее</translation>
+        </message>
+        <message>
+            <source>Processing…</source>
+            <translation>Обработка…</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Закрыть</translation>
+        </message>
+        <message>
+            <source>Apply</source>
+            <translation>Применить</translation>
+        </message>
+        <message>
+            <source>Undo all renames</source>
+            <translation>Отменить все переименования</translation>
+        </message>
+        <message>
+            <source>Cancel operation</source>
+            <translation>Отменить операцию</translation>
         </message>
     </context>
 </TS>
