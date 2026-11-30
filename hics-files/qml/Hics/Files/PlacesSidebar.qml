@@ -253,8 +253,13 @@ Rectangle {
                             const generation = sidebar.reorderGeneration
                             Qt.callLater(() => {
                                 if (generation !== sidebar.reorderGeneration) return
-                                if (reorder.releaseObserved && sidebar.reorderActive && sidebar.visible && sidebar.enabled && !sidebar.places.busy) dragPoint.Drag.drop()
-                                else dragPoint.Drag.cancel()
+                                if (reorder.releaseObserved && sidebar.reorderActive && sidebar.visible && sidebar.enabled && !sidebar.places.busy) {
+                                    // drop() owns native finalization now. A reentrant
+                                    // model update may cancel logical state, but cannot
+                                    // call Drag.cancel() from inside the drop event.
+                                    sidebar.dragPosition = null
+                                    dragPoint.Drag.drop()
+                                } else dragPoint.Drag.cancel()
                                 dragPoint.Drag.active = false
                                 sidebar.cancelReorder()
                             })
