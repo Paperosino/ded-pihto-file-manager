@@ -33,6 +33,7 @@ Rectangle {
     readonly property real entryTop: sourceEntryRect.width > 0 ? sourceEntryRect.y - y : fieldTop
     readonly property real entryBottom: sourceEntryRect.width > 0
         ? sourceEntryRect.y + sourceEntryRect.height - y : fieldBottom
+    readonly property real actionBlockWidth: actionRow.width
     readonly property real actionBlockHeight: actionPurpose.implicitHeight + Theme.spaceXS + actionRow.height
     readonly property bool actionsAbove: detachedActions && !reservedActions
         && y + entryTop - viewportTop >= actionBlockHeight + Theme.small

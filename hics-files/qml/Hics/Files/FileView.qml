@@ -166,30 +166,38 @@ FocusScope {
         const fieldHeight = creationEditor.fieldBottom - creationEditor.fieldTop
         const fieldTop = renameTargetRect.y + (renameTargetRect.height - fieldHeight) / 2
         const fieldBottom = fieldTop + fieldHeight
-        // The editor is pane-owned, so check both projected surfaces against the
-        // real clip chain rather than inheriting the scrolling card's visibility.
+        // The pane-owned editor does not inherit the ribbon's clip. Intersect
+        // the actual ancestor clips before admitting either editing surface.
+        let left = 0, top = loader.y, right = root.width, bottom = root.height
         for (const item of [slot, name]) {
             let ancestor = item
             while (ancestor && ancestor !== root) {
                 ancestor.x; ancestor.y; ancestor.width; ancestor.height
                 if (ancestor.clip) {
                     const clip = ancestor.mapToItem(root, 0, 0)
-                    const left = item === slot ? point.x : renameTargetRect.x
-                    const top = item === slot ? point.y : fieldTop
-                    const right = left + item.width
-                    const bottom = item === slot ? point.y + slot.height : fieldBottom
-                    if (left < clip.x || right > clip.x + ancestor.width
-                            || top < clip.y || bottom > clip.y + ancestor.height)
-                        return Qt.rect(0, 0, 0, 0)
+                    left = Math.max(left, clip.x)
+                    top = Math.max(top, clip.y)
+                    right = Math.min(right, clip.x + ancestor.width)
+                    bottom = Math.min(bottom, clip.y + ancestor.height)
                 }
                 ancestor = ancestor.parent
             }
         }
-        if (point.y < loader.y || point.y + slot.height > root.height
-                || fieldTop < loader.y || fieldBottom > root.height
-                || point.y + slot.height > fieldTop)
+        if (renameTargetRect.x < left || renameTargetRect.x + name.width > right
+                || fieldTop < top || fieldBottom > bottom)
             return Qt.rect(0, 0, 0, 0)
-        return Qt.rect(point.x, point.y, slot.width, slot.height)
+        if (point.x >= left && point.x + slot.width <= right
+                && point.y >= top && point.y + slot.height <= fieldTop)
+            return Qt.rect(point.x, point.y, slot.width, slot.height)
+        // A short viewport can fit the field and controls while clipping the
+        // normal toolbar. Reuse only this card's icon area, never its neighbours.
+        const entry = renameTargetEntryRect
+        const actionLeft = Math.max(left, entry.x)
+        const actionRight = Math.min(right, entry.x + entry.width)
+        const actionTop = fieldTop - Theme.small - creationEditor.actionBlockHeight
+        if (actionTop < top || actionRight - actionLeft < creationEditor.actionBlockWidth)
+            return Qt.rect(0, 0, 0, 0)
+        return Qt.rect(actionLeft, actionTop, actionRight - actionLeft, creationEditor.actionBlockHeight)
     }
     function renameNameSlot(uri) {
         const view = renameViewport
@@ -1573,6 +1581,8 @@ FocusScope {
             renameEditingUri: root.newFolderEditing && root.renamingEntry ? root.renameTargetUri : ""
             renameActionHeight: creationEditor.actionBlockHeight
             renameActionsActive: root.newFolderEditing && root.renamingEntry
+            renameActionsCoverEntry: creationEditor.anchored
+                && root.renameActionRect.y + root.renameActionRect.height > root.renameTargetEntryRect.y
             pasteReadPending: root.pasteReadPending
             directoryModel: root.directoryModel
             onInteracted: { root.activated(); root.cancelRepresentationCursor() }

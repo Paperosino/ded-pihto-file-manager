@@ -14,6 +14,7 @@ FocusScope {
     readonly property Item renameActionSlot: renameActions
     property real renameActionHeight: 0
     property bool renameActionsActive: false
+    property bool renameActionsCoverEntry: false
     objectName: "galleryView"
     required property var directoryModel
     readonly property bool entryCutPending: { const revision = cutLifecycle.revision; return cutLifecycle.isCut(entryUri) }
@@ -375,13 +376,15 @@ FocusScope {
                 ColumnLayout {
                     anchors.fill: parent
                     anchors.margins: Theme.spaceS
-                    MaterialIcon { Layout.alignment: Qt.AlignHCenter; symbol: card.iconSymbol; color: Theme.primary; font.pixelSize: 32 }
+                    MaterialIcon { objectName: "galleryRibbonIcon"; Layout.alignment: Qt.AlignHCenter; opacity: gallery.renameActionsCoverEntry && gallery.renameEditingUri === card.entryUri ? 0 : 1; symbol: card.iconSymbol; color: Theme.primary; font.pixelSize: 32 }
                     Label { id: ribbonName; objectName: "cutVisualName"; Layout.fillWidth: true; text: card.name; opacity: gallery.renameEditingUri === card.entryUri ? 0 : card.cutPending ? 0.55 : 1; textFormat: Text.PlainText; elide: Text.ElideMiddle; horizontalAlignment: Text.AlignHCenter; color: Theme.mOnSurface }
                 }
                 TapHandler { enabled: gallery.interactionEnabled; acceptedButtons: Qt.LeftButton; onTapped: (eventPoint, button) => gallery.choose(card.index, (point.modifiers & Qt.ControlModifier ? 1 : 0) | (point.modifiers & Qt.ShiftModifier ? 2 : 0)); onDoubleTapped: gallery.activationRequested(card.index) }
                 TapHandler { enabled: gallery.interactionEnabled; acceptedButtons: Qt.RightButton; onTapped: { if (!card.isSelected) gallery.choose(card.index, 0); else { gallery.interacted(); gallery.currentIndex = card.index; gallery.directoryModel.moveSelectionCursor(card.index) } const p = card.mapToItem(null, point.position.x, point.position.y); gallery.contextMenuRequested(card.index, p.x, p.y) } }
                 Label { objectName: "cutVisualBadge"; z: 1; anchors.top: parent.top; anchors.right: parent.right; anchors.margins: Theme.spaceS; visible: card.cutPending; text: qsTr("Cut"); textFormat: Text.PlainText; color: Theme.mOnSurface; font.pixelSize: Theme.fontSmall; background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusSmall } }
                 Loader {
+                    objectName: "galleryRibbonThumbnail"
+                    opacity: gallery.renameActionsCoverEntry && gallery.renameEditingUri === card.entryUri ? 0 : 1
                     anchors.fill: parent
                     anchors.margins: Theme.spaceS
                     // Give the main preview first admission to the shared two-worker pool.
