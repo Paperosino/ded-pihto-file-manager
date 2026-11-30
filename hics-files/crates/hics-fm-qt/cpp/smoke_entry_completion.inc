@@ -84,11 +84,12 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_ENTRY_COMPLETION") == 1) {
     if (p.stage == 1) {
         if (!readyFrame() || view->property("switching").toBool()) return;
         if (view->property("mode").toString() != "list") { fail("real Ctrl2 did not select details"); return; }
-        key(Qt::Key_F, Qt::ControlModifier); p.stage = 2; return;
+        if (!click(root->findChild<QQuickItem*>("filterButton"))) { fail("actual filter button unavailable"); return; }
+        p.stage = 2; return;
     }
     if (p.stage == 2) {
         if (!readyFrame()) return;
-        if (!filter->hasActiveFocus()) { fail("real CtrlF did not open filter"); return; }
+        if (!filter->hasActiveFocus()) { fail("actual filter button did not open filter"); return; }
         key(Qt::Key_N, Qt::ControlModifier | Qt::ShiftModifier); p.stage = 3; return;
     }
     if (p.stage == 3) {
