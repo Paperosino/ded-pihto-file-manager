@@ -468,6 +468,9 @@ pub(crate) mod qobject {
         #[cxx_name = "filterFlushRequested"]
         fn filter_flush_requested(self: Pin<&mut FolderModel>);
         #[qsignal]
+        #[cxx_name = "filterAboutToApply"]
+        fn filter_about_to_apply(self: Pin<&mut FolderModel>);
+        #[qsignal]
         #[cxx_name = "filterStateChanged"]
         fn filter_state_changed(self: Pin<&mut FolderModel>);
         #[qsignal]
@@ -2748,6 +2751,9 @@ impl qobject::FolderModel {
         self.as_mut().rust_mut().filter_case_sensitive = case_sensitive;
         self.as_mut().rust_mut().filter.set_case_sensitive(case_sensitive);
         self.as_mut().rust_mut().filter.set_needle(&text);
+        // User filter edits still have a coherent old entries/visible pair here.
+        // Internal refresh/toggle-hidden rebuilds have their own cursor lifecycle.
+        self.as_mut().filter_about_to_apply();
         self.as_mut().apply_filter();
         self.as_mut().filter_state_changed();
     }
@@ -2792,6 +2798,7 @@ impl qobject::FolderModel {
     /// Clear the filter and show every entry again.
     pub fn clear_filter(mut self: Pin<&mut Self>) {
         self.as_mut().rust_mut().filter.clear();
+        self.as_mut().filter_about_to_apply();
         self.as_mut().apply_filter();
         self.as_mut().filter_state_changed();
     }

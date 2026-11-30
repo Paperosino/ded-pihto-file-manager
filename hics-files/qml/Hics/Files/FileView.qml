@@ -28,7 +28,7 @@ FocusScope {
         columnsHistoryIndex = visits.length - 1
     }
     onActiveLocationChanged: { cancelPendingOpen(false); recordColumnsLocation() }
-    onActiveDirectoryModelChanged: { cancelBand(); cancelPendingOpen(false) }
+    onActiveDirectoryModelChanged: { filterCursorAnchor = null; cancelBand(); cancelPendingOpen(false) }
     function navigateHistory(delta) {
         cancelRepresentationCursor()
         cancelBand()
@@ -927,6 +927,7 @@ FocusScope {
     }
     WheelHandler { onWheel: root.cancelPendingOpen() }
     property int currentIndex: -1
+    property var filterCursorAnchor: null
     /// The row the keyboard cursor is on. REQ-SEL-022: a cursor exists whenever there are
     /// rows, even with nothing selected, so a key pressed before any navigation still has
     /// a target.
@@ -1309,6 +1310,26 @@ FocusScope {
         target: root.activeDirectoryModel
         // dataChanged includes our own selection preview; only structural
         // about-to signals invalidate the row indices used by the gesture.
+        function onFilterAboutToApply() {
+            root.filterCursorAnchor = null
+            if (root.treeActive || root.columnsActive || root.galleryActive || !loader.item) return
+            const owner = root.activeDirectoryModel
+            if (owner.busy || owner.refreshing || owner.sorting) return
+            root.filterCursorAnchor = {owner: owner, viewport: loader.item, generation: root.viewGeneration,
+                snapshot: owner.rowSourceSnapshot(root.currentIndex)}
+        }
+        function onFilterStateChanged() {
+            const anchor = root.filterCursorAnchor
+            root.filterCursorAnchor = null
+            if (!anchor || anchor.owner !== root.activeDirectoryModel || anchor.viewport !== loader.item
+                || anchor.generation !== root.viewGeneration || root.treeActive || root.columnsActive || root.galleryActive
+                || anchor.owner.busy || anchor.owner.refreshing || anchor.owner.sorting || anchor.owner.filterError.length) return
+            // Resolve only the pre-publication receipt: a retained selection may be
+            // off projection, and a numeric fallback could target a different file.
+            const row = anchor.snapshot.length ? Math.max(-1, anchor.owner.rowForSourceSnapshot(anchor.snapshot)) : -1
+            root.currentIndex = row
+            anchor.viewport.currentIndex = row
+        }
         function onModelAboutToBeReset() { root.cancelBand() }
         function onLayoutAboutToBeChanged() { root.cancelBand() }
         function onRowsAboutToBeInserted() { root.cancelBand() }
