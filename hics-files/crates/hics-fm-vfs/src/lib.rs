@@ -430,6 +430,18 @@ pub enum RenameFlags {
 
 /// Initial VFS contract for the listing vertical slice. Further operations extend this trait.
 pub trait VfsBackend: Send + Sync + 'static {
+    /// Flush one captured directory's namespace changes to stable storage.
+    /// The backend must pin/revalidate the directory identity and refuse unsupported
+    /// durability instead of reporting success. This does not mutate child names.
+    fn sync_directory(
+        &self,
+        _directory: &Uri,
+        _expected: LocalIdentity,
+        _context: OpContext,
+    ) -> Pin<Box<dyn Future<Output = Result<(), VfsError>> + Send>> {
+        Box::pin(async { Err(VfsError::Unsupported { op: "sync_directory", scheme: "unknown" }) })
+    }
+
     /// Read-only ancestry observation for recursive-copy destination preparation.
     /// Reject any ancestor matching a captured source directory, including aliases.
     /// Success is not a lease: rename/mount changes require execution-time revalidation.

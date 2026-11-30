@@ -19,6 +19,7 @@ mod poll;
 mod prepare;
 mod rename;
 mod retirement;
+mod sync_directory;
 pub use retirement::{
     PreparedRetirement, RetainedSourceAnchor, RetainedSourceRestore, RetirementClaim,
     RetirementDisposition, RetirementNode,
@@ -53,6 +54,15 @@ use tokio::sync::mpsc;
 pub struct LocalBackend;
 
 impl VfsBackend for LocalBackend {
+    fn sync_directory(
+        &self,
+        directory: &Uri,
+        expected: hics_fm_vfs::LocalIdentity,
+        context: OpContext,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), VfsError>> + Send>> {
+        sync_directory::sync(directory.clone(), expected, context)
+    }
+
     fn check_tree_destination(
         &self,
         directory: &Uri,

@@ -126,6 +126,15 @@ struct Fault {
     cancel_after_first: Option<OpContext>,
 }
 impl VfsBackend for Fault {
+    fn sync_directory(
+        &self,
+        uri: &Uri,
+        expected: LocalIdentity,
+        context: OpContext,
+    ) -> ResultFuture<()> {
+        LocalBackend.sync_directory(uri, expected, context)
+    }
+
     fn list(&self, u: &Uri, o: ListOptions, c: OpContext) -> Result<DirStream, VfsError> {
         LocalBackend.list(u, o, c)
     }
@@ -310,5 +319,126 @@ async fn ancestor_overlap_is_refused_before_intent_and_preserves_namespace() -> 
         assert_eq!(std::fs::read_dir(&ancestor)?.count(), 1);
     }
     close(engine).await;
+    Ok(())
+}
+
+struct SyncFault {
+    inner: Fault,
+    sync_calls: AtomicUsize,
+    fail_at: usize,
+    unsupported: bool,
+}
+impl VfsBackend for SyncFault {
+    fn list(&self, u: &Uri, o: ListOptions, c: OpContext) -> Result<DirStream, VfsError> {
+        self.inner.list(u, o, c)
+    }
+    fn stat(&self, u: &Uri, f: Follow, s: StatSync, c: OpContext) -> ResultFuture<StatxLike> {
+        self.inner.stat(u, f, s, c)
+    }
+    fn rename(&self, a: &Uri, b: &Uri, flags: RenameFlags, c: OpContext) -> ResultFuture<()> {
+        self.inner.rename(a, b, flags, c)
+    }
+    fn sync_directory(&self, u: &Uri, expected: LocalIdentity, c: OpContext) -> ResultFuture<()> {
+        if self.sync_calls.fetch_add(1, Ordering::SeqCst) == self.fail_at {
+            let error = if self.unsupported {
+                VfsError::Unsupported { op: "sync_directory", scheme: "fixture" }
+            } else {
+                VfsError::Io {
+                    uri: Some(u.clone()),
+                    source: std::io::Error::from_raw_os_error(libc::EIO),
+                }
+            };
+            return Box::pin(async move { Err(error) });
+        }
+        LocalBackend.sync_directory(u, expected, c)
+    }
+}
+#[tokio::test]
+async fn unsupported_directory_sync_refuses_before_begin_or_rename() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let p = dir.path();
+    let a = p.join("a");
+    let b = p.join("b");
+    std::fs::write(&a, b"original")?;
+    let backend = Arc::new(SyncFault {
+        inner: Fault {
+            calls: AtomicUsize::new(0),
+            fail_at: usize::MAX,
+            foreign: None,
+            cancel_after_first: None,
+        },
+        sync_calls: AtomicUsize::new(0),
+        fail_at: 0,
+        unsupported: true,
+    });
+    let journal = p.join("state/journal");
+    let engine = OperationEngine::open(journal.clone(), backend.clone(), Limits::default()).await?;
+    assert!(matches!(
+        engine.rename_batch(vec![pair(&a, &b).await], context()).await,
+        Err(OperationError::Backend(VfsError::Unsupported { op: "sync_directory", .. }))
+    ));
+    assert_eq!(backend.inner.calls.load(Ordering::SeqCst), 0);
+    assert_eq!(std::fs::read(&a)?, b"original");
+    assert!(!b.exists());
+    assert!(std::fs::read(&journal)?.is_empty());
+    close(engine).await;
+    Ok(())
+}
+#[tokio::test]
+async fn directory_sync_failure_after_forward_or_rollback_never_records_a_false_terminal()
+-> TestResult {
+    for rollback in [false, true] {
+        let dir = tempfile::tempdir()?;
+        let p = dir.path();
+        let a = p.join("a");
+        let b = p.join("b");
+        std::fs::write(&a, b"original")?;
+        let backend = Arc::new(SyncFault {
+            inner: Fault {
+                calls: AtomicUsize::new(0),
+                fail_at: if rollback { 1 } else { usize::MAX },
+                foreign: None,
+                cancel_after_first: None,
+            },
+            sync_calls: AtomicUsize::new(0),
+            fail_at: 1,
+            unsupported: false,
+        });
+        let journal = p.join("state/journal");
+        let engine =
+            OperationEngine::open(journal.clone(), backend.clone(), Limits::default()).await?;
+        assert!(matches!(
+            engine.rename_batch(vec![pair(&a, &b).await], context()).await,
+            Err(OperationError::Uncertain { .. })
+        ));
+        assert_eq!(backend.sync_calls.load(Ordering::SeqCst), 2);
+        assert_eq!(std::fs::read(if rollback { &a } else { &b })?, b"original");
+        assert_eq!(engine.recovery_entries().await?.len(), 1);
+        close(engine).await;
+        let log = Journal::open(&journal, Limits::default())?;
+        assert!(!log.events().iter().any(|event| matches!(
+            event.kind,
+            EventKind::Commit { .. } | EventKind::BatchRolledBack
+        )));
+        assert_eq!(log.unresolved().count(), 1);
+    }
+    Ok(())
+}
+#[tokio::test]
+async fn local_directory_sync_checks_captured_identity_and_current_path() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let p = dir.path();
+    let original = p.join("original");
+    std::fs::create_dir(&original)?;
+    let expected = identity(&original).await;
+    LocalBackend.sync_directory(&uri(&original), expected, context()).await?;
+    std::fs::rename(&original, p.join("saved"))?;
+    std::fs::create_dir(&original)?;
+    assert!(matches!(
+        LocalBackend.sync_directory(&uri(&original), expected, context()).await,
+        Err(VfsError::DestinationChanged { .. })
+    ));
+    assert!(p.join("saved").is_dir());
+    assert!(original.is_dir());
     Ok(())
 }

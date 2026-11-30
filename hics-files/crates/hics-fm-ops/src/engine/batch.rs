@@ -213,6 +213,9 @@ impl OperationEngine {
                 Uri::parse(&parent_key(&entry.source)?).map_err(|e| invalid(&e.to_string()))?;
             self.batch_observe(&parent, entry.expected_parent, &context).await?;
         }
+        // Probe the exact durability operation before durable intent or mutations:
+        // Unsupported/read permission errors must not strand an otherwise valid batch.
+        self.batch_sync_parents(&entries, &context).await?;
         let op = OpId::new()?;
         let plan: Vec<_> = entries
             .iter()
@@ -330,6 +333,9 @@ impl OperationEngine {
                     step += 1;
                 }
             }
+            if let Err(e) = self.batch_sync_parents(&entries, &rollback).await {
+                return Err(self.uncertain(op, format!("rollback directory sync: {e}")));
+            }
             if let Err(e) = self.batch_verify_namespace(op, &entries, false, &rollback).await {
                 return Err(self.uncertain(op, e.to_string()));
             }
@@ -346,6 +352,9 @@ impl OperationEngine {
         }
         let mut observation = OpContext::new(context.generation);
         observation.deadline = Some(Instant::now() + Duration::from_secs(10));
+        if let Err(e) = self.batch_sync_parents(&entries, &observation).await {
+            return Err(self.uncertain(op, format!("batch directory sync: {e}")));
+        }
         if let Err(e) = self.batch_verify_namespace(op, &entries, true, &observation).await {
             return Err(self.uncertain(op, e.to_string()));
         }
@@ -363,6 +372,22 @@ impl OperationEngine {
             return Err(self.uncertain(op, e.to_string()));
         }
         Ok(BatchRenameReceipt { op, entries })
+    }
+    async fn batch_sync_parents(
+        &self,
+        entries: &[BatchRenameEntry],
+        context: &OpContext,
+    ) -> Result<(), VfsError> {
+        let mut synced = BTreeSet::new();
+        for entry in entries {
+            let parent = parent_key(&entry.source)?;
+            if !synced.insert(parent.clone()) {
+                continue;
+            }
+            let uri = Uri::parse(&parent).map_err(|e| VfsError::InvalidInput(e.to_string()))?;
+            self.0.backend.sync_directory(&uri, entry.expected_parent, context.child()).await?;
+        }
+        Ok(())
     }
     async fn batch_verify_namespace(
         &self,
