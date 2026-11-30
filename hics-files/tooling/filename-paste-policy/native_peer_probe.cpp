@@ -81,14 +81,14 @@ int main(int argc, char** argv) {
             const auto doc=QJsonDocument::fromJson(pending.left(end), &parse); pending.remove(0,end+1);
             if (parse.error!=QJsonParseError::NoError || !doc.isObject()) { reply({{"error","invalid command"}}); continue; }
             const auto c=doc.object(); const auto op=c.value("op").toString();
-            if (op=="show") { window.show(); window.requestActivate(); window.update(); reply({{"shown",true},{"frame",frameSequence.load()}}); }
+            if (op=="show") { if (c.value("fullscreen").toBool()) window.showFullScreen(); else window.show(); window.requestActivate(); window.update(); reply({{"shown",true},{"frame",frameSequence.load()}}); }
             else if (op == "sync") {
                 // Fixture control only: acknowledge compositor processing of all
                 // earlier requests on Qt's own display after painting/unmapping.
                 // Driver's bounded wait kills this process if the server stalls.
                 auto* native = app.nativeInterface<QNativeInterface::QWaylandApplication>();
                 const int status = native && native->display() ? wl_display_roundtrip(native->display()) : -1;
-                reply({{"synchronized", status >= 0}, {"syncStatus", status}});
+                reply({{"synchronized", status >= 0}, {"syncStatus", status}, {"width", window.width()}, {"height", window.height()}, {"fullscreen", window.visibility() == QWindow::FullScreen}});
             }
             else if (op=="hide") { window.hide(); reply({{"hidden",true}}); }
             else if (op=="prepare") {

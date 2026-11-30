@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Private Weston component gate; policy API transport, not actual application GUI acceptance."""
+"""Private compositor component gate; policy API transport, not actual application GUI acceptance."""
 import argparse
 import ctypes
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import select
 import signal
@@ -18,11 +19,18 @@ sys.path.insert(0, str(ROOT/'tooling/qt-wayland-runtime'))
 from runtime_validation import validate_runtime
 
 p = argparse.ArgumentParser(description=__doc__)
-for flag in ('probe', 'peer', 'module', 'weston-prefix', 'qt-wayland-runtime', 'stock-platform-plugins', 'output'):
+for flag in ('probe', 'peer', 'qt-wayland-runtime', 'stock-platform-plugins', 'output'):
     p.add_argument('--'+flag, type=Path, required=True)
 p.add_argument('--mode', choices=('all', 'clipboard', 'primary'), default='all',
     help='all requires PRIMARY support; clipboard is a separately scoped component gate')
+p.add_argument('--backend', choices=('weston', 'labwc'), default='weston')
+for flag in ('module', 'weston-prefix', 'labwc', 'labwc-manifest', 'virtual-pointer'):
+    p.add_argument('--'+flag, type=Path)
+p.add_argument('--labwc-library-path', type=Path, help='private extracted shared-library directory')
 a = p.parse_args()
+required = ('module', 'weston_prefix') if a.backend == 'weston' else ('labwc', 'labwc_manifest', 'virtual_pointer')
+if any(getattr(a, key) is None for key in required):
+    p.error('backend requires: '+', '.join('--'+key.replace('_', '-') for key in required))
 modes = ('clipboard', 'primary') if a.mode == 'all' else (a.mode,)
 out = a.output.resolve()
 if not out.is_relative_to(Path('/var/tmp/dpfm')) or out.exists():
@@ -34,7 +42,20 @@ if not fs or fs in ('tmpfs', 'ramfs') or os.environ.get('TMPDIR') != '/var/tmp/d
 out.mkdir(mode=0o700)
 for d in ('run', 'home', 'config', 'data', 'cache', 'state'):
     (out/d).mkdir(mode=0o700)
-probe, peer, module, prefix, stock = (x.resolve(strict=True) for x in (a.probe,a.peer,a.module,a.weston_prefix,a.stock_platform_plugins))
+probe, peer, stock = (x.resolve(strict=True) for x in (a.probe,a.peer,a.stock_platform_plugins))
+module = a.module.resolve(strict=True) if a.module else None
+prefix = a.weston_prefix.resolve(strict=True) if a.weston_prefix else None
+sha=lambda x:hashlib.sha256(x.read_bytes()).hexdigest()
+if a.backend == 'labwc':
+    labwc = a.labwc.resolve(strict=True)
+    pointer_binary = a.virtual_pointer.resolve(strict=True)
+    manifest = json.loads(a.labwc_manifest.read_text())
+    assert manifest.get('schema') == 1 and manifest.get('features', {}).get('xwayland') is False, 'unproved no-Xwayland build'
+    assert manifest.get('mesonOptions', {}).get('xwayland') == 'disabled', 'Xwayland must be disabled at build time'
+    source = manifest.get('source', {})
+    assert source.get('version') == '0.20.3' and source.get('url') == 'https://github.com/labwc/labwc', 'unexpected labwc source'
+    assert source.get('commit') == 'e0a3970b0c70e321814e8004ff7c6dbc7aeaf884', 'unexpected labwc 0.20.3 source commit'
+    assert manifest.get('binarySha256') == sha(labwc), 'labwc manifest hash mismatch'
 qt = validate_runtime(a.qt_wayland_runtime.resolve(strict=True))
 run = out/'run'; control=run/'input'; client=run/'driver'
 if max(len(str(x).encode()) for x in (control,client)) >= 108:
@@ -47,15 +68,26 @@ env = dict(PATH='/usr/bin:/bin', LANG='C.UTF-8', TMPDIR='/var/tmp/dpfm/tmp', HOM
     QT_WAYLAND_DISABLE_WINDOWDECORATION='1', WAYLAND_DEBUG='1', HICS_FM_NATIVE_INPUT_SOCKET=str(control))
 for kind in ('CONFIG','DATA','CACHE','STATE'):
     env['XDG_'+kind+'_HOME']=str(out/kind.lower())
-modules=list((prefix/'lib/libweston-15').glob('*.so'))+list((prefix/'lib/weston').glob('*.so'))
-env['WESTON_MODULE_MAP']=';'.join(x.name+'='+str(x) for x in modules)
-env['LD_LIBRARY_PATH']=str(prefix/'lib')+':'+str(prefix/'lib/weston')
+if a.backend == 'weston':
+    modules=list((prefix/'lib/libweston-15').glob('*.so'))+list((prefix/'lib/weston').glob('*.so'))
+    env['WESTON_MODULE_MAP']=';'.join(x.name+'='+str(x) for x in modules)
+    env['LD_LIBRARY_PATH']=str(prefix/'lib')+':'+str(prefix/'lib/weston')
+else:
+    env.update(WLR_BACKENDS='headless', WLR_HEADLESS_OUTPUTS='1', WLR_RENDERER='pixman',
+        LABWC_UPDATE_ACTIVATION_ENV='false', XDG_CONFIG_DIRS=str(out/'config'),
+        XDG_DATA_DIRS='/usr/share', LD_LIBRARY_PATH=str(a.labwc_library_path.resolve(strict=True) if a.labwc_library_path else labwc.parent.parent/'lib'))
+    for name in ('environment', 'autostart', 'shutdown', 'xinitrc'):
+        (out/'config'/name).write_text('')
+    (out/'config'/'rc.xml').write_text('<labwc_config><core><primarySelection>yes</primarySelection></core></labwc_config>')
+    version=subprocess.run([str(labwc), '--version'], env=env, capture_output=True, text=True, check=True, timeout=5)
+    assert 'labwc 0.20.3 (-xwayland ' in version.stdout, 'labwc does not report compiled-out Xwayland'
 processes=[]; logs=[]; endpoints={}; sock=socket.socket(socket.AF_UNIX,socket.SOCK_DGRAM)
 readiness_watch = None
 weston_pidfd = None
 result=dict(status='running', scope=__doc__, requestedMode=a.mode, testedModes=list(modes), filesystem=fs, cases=[], events=[], inputCommands=[])
-sha=lambda x:hashlib.sha256(x.read_bytes()).hexdigest()
-result['sha256']={str(x):sha(x) for x in (probe,peer,module,prefix/'bin/weston')}
+result['backend']=a.backend
+result['sha256']={str(x):sha(x) for x in ((probe,peer,module,prefix/'bin/weston') if a.backend=='weston' else (probe,peer,labwc,pointer_binary))}
+if a.backend == 'labwc': result['labwcManifest']=manifest
 
 def launch(name, argv, environment, pipe=False):
     log=(out/(name+'.log')).open('wb'); logs.append(log)
@@ -87,6 +119,15 @@ def wait(name, predicate, timeout=8):
             endpoint['queued'].append(event)
 
 def input_command(text):
+    if a.backend == 'labwc':
+        proc=endpoints['pointer']['proc']
+        proc.stdin.write((text+'\n').encode()); proc.stdin.flush()
+        ready,_,_=select.select([proc.stdout],[],[],2)
+        assert ready, 'virtual pointer acknowledgement deadline'
+        reply=proc.stdout.readline().decode().strip()
+        result['inputCommands'].append(dict(command=text,reply=reply))
+        assert reply == 'ok', reply
+        return
     sock.sendto(text.encode(),str(control))
     raw = sock.recv(128)
     result['inputCommands'].append(dict(command=text, reply=raw.decode('utf-8', errors='backslashreplace')))
@@ -96,12 +137,15 @@ def synchronize(name):
     send(name,op='sync')
     acknowledgement = wait(name,lambda e:'synchronized' in e)
     assert acknowledgement['synchronized'], acknowledgement
+    return acknowledgement
 
 def show(name):
-    send(name,op='show')
+    send(name,op='show',fullscreen=a.backend=='labwc')
     acknowledgement = wait(name,lambda e:e.get('shown'))
     wait(name,lambda e:e.get('painted') and e['seq'] > acknowledgement['frame'])
-    synchronize(name)
+    geometry=synchronize(name)
+    if a.backend == 'labwc':
+        assert geometry['width']==1280 and geometry['height']==720 and geometry['fullscreen'], geometry
 
 def focus(name,pid):
     # Existing module resolves exactly one genuinely mapped surface by client PID.
@@ -110,9 +154,9 @@ def focus(name,pid):
     send(other,op='hide'); wait(other,lambda e:e.get('hidden'))
     synchronize(other)
     show(name)
-    input_command(f'move {pid} 20 {150 if name == "probe" else 20}')
+    input_command('move 20 640' if a.backend=='labwc' else f'move {pid} 20 {150 if name == "probe" else 20}')
     wait(name,lambda e:e.get('pointerEntered'))
-    input_command('button 1'); input_command('button 0')
+    input_command('button 272 1' if a.backend=='labwc' else 'button 1'); input_command('button 272 0' if a.backend=='labwc' else 'button 0')
     wait(name,lambda e:e.get('active') is True)
 
 try:
@@ -132,12 +176,15 @@ try:
     if libc.inotify_add_watch(readiness_watch, os.fsencode(run), 0x100 | 0x80 | 0x400 | 0x800) < 0:
         code = ctypes.get_errno()
         raise OSError(code, os.strerror(code))
-    weston=launch('weston',[str(prefix/'bin/weston'),'--backend=headless','--renderer=pixman','--fake-seat',
+    if a.backend == 'weston':
+        weston=launch('weston',[str(prefix/'bin/weston'),'--backend=headless','--renderer=pixman','--fake-seat',
         '--shell=kiosk-shell.so','--width=1100','--height=760','--idle-time=0','--no-config',
         '--socket=private-filename','--modules='+str(module)],env)
+    else:
+        weston=launch('labwc',[str(labwc),'-d','-C',str(out/'config'),'-c',str(out/'config'/'rc.xml')],env)
     weston_pidfd = os.pidfd_open(weston.pid)
     deadline=time.monotonic()+8
-    while not (run/'private-filename').is_socket() or not control.is_socket():
+    while ((not (run/'private-filename').is_socket() or not control.is_socket()) if a.backend=='weston' else not any(x.is_socket() for x in run.glob('wayland-*'))):
         assert weston.poll() is None, 'Weston exited before readiness'
         remaining = deadline-time.monotonic()
         assert remaining > 0, 'Weston readiness deadline'
@@ -148,6 +195,11 @@ try:
             os.read(readiness_watch, 65536)
     os.close(readiness_watch); readiness_watch = None
     os.close(weston_pidfd); weston_pidfd = None
+    if a.backend == 'labwc':
+        env['WAYLAND_DISPLAY']=next(x.name for x in run.glob('wayland-*') if x.is_socket())
+        pointer=launch('pointer',[str(pointer_binary)],env,True)
+        ready,_,_=select.select([pointer.stdout],[],[],3)
+        assert ready and pointer.stdout.readline().strip()==b'ready', 'virtual pointer unavailable'
     stock_env=dict(env,QT_QPA_PLATFORM_PLUGIN_PATH=str(stock))
     launch('peer',[str(peer)],stock_env,True)
     peer_ready=wait('peer',lambda e:e.get('ready'))
@@ -183,6 +235,12 @@ try:
     for name in ('probe','peer'):
         send(name,op='quit');wait(name,lambda e:e.get('quitting'))
         assert endpoints[name]['proc'].wait(timeout=5)==0
+    for name in ('probe', 'peer'):
+        trace=(out/(name+'.log')).read_text(errors='replace')
+        assert not re.search(r'(?:wl_display(?:@|#)\d+\.error\(|protocol error|Error sending request|The Wayland connection experienced a fatal error)', trace, re.I), name+' Wayland protocol error'
+        assert re.search(r'wl_keyboard(?:@|#)\d+\.enter\(', trace), name+' lacks native keyboard focus evidence'
+        if 'primary' in modes:
+            assert 'zwp_primary_selection_device_manager_v1' in trace, name+' lacks PRIMARY registry evidence'
     result['status']='passed'
     print('PASS: foreign stock Qt Wayland '+ ' + '.join(modes) +' -> actual async filename policy; exact UTF8/oversize text and Undo; component transport only')
 except BaseException as error:

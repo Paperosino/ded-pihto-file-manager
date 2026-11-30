@@ -75,14 +75,14 @@ int main(int argc, char** argv) {
             if (mode == QClipboard::Selection && !app.clipboard()->supportsSelection()) {
                 reply({{"error", "primary unavailable"}}); continue;
             }
-            if (op == "show") { window.show(); window.requestActivate(); reply({{"shown", true}, {"frame", window.frameSequence}}); window.update(); window.requestUpdate(); }
+            if (op == "show") { if (command.value("fullscreen").toBool()) window.showFullScreen(); else window.show(); window.requestActivate(); reply({{"shown", true}, {"frame", window.frameSequence}}); window.update(); window.requestUpdate(); }
             else if (op == "sync") {
                 // Fixture control only: acknowledge compositor processing of all
                 // earlier requests on Qt's own display after painting/unmapping.
                 // Driver's bounded wait kills this process if the server stalls.
                 auto* native = app.nativeInterface<QNativeInterface::QWaylandApplication>();
                 const int status = native && native->display() ? wl_display_roundtrip(native->display()) : -1;
-                reply({{"synchronized", status >= 0}, {"syncStatus", status}});
+                reply({{"synchronized", status >= 0}, {"syncStatus", status}, {"width", window.width()}, {"height", window.height()}, {"fullscreen", window.visibility() == QWindow::FullScreen}});
             }
             else if (op == "hide") { window.hide(); reply({{"hidden", true}}); }
             else if (op == "publishText") {
