@@ -208,8 +208,8 @@ Rectangle {
                     id: dragPoint
                     // The row stays in its layout; only the internal drag position
                     // follows the pointer, so neighbouring targets receive move/drop.
-                    x: { const scroll = destinations.contentY; return destination.mapFromItem(null, reorder.centroid.scenePosition.x, reorder.centroid.scenePosition.y).x }
-                    y: { const scroll = destinations.contentY; return destination.mapFromItem(null, reorder.centroid.scenePosition.x, reorder.centroid.scenePosition.y).y }
+                    x: { const scroll = destinations.contentY; return destination.mapFromItem(null, reorder.dragScenePosition.x, reorder.dragScenePosition.y).x }
+                    y: { const scroll = destinations.contentY; return destination.mapFromItem(null, reorder.dragScenePosition.x, reorder.dragScenePosition.y).y }
                     Drag.source: destination
                     Drag.keys: ["hics-bookmark"]
                     Drag.supportedActions: Qt.MoveAction
@@ -229,6 +229,12 @@ Rectangle {
                 DragHandler {
                     id: reorder
                     property bool releaseObserved: false
+                    // Qt resets centroid before release grab notifications. Keep the
+                    // last pressed position until deferred drop classifies the grab.
+                    property point dragScenePosition: Qt.point(0, 0)
+                    onCentroidChanged: {
+                        if (centroid.pressedButtons & Qt.LeftButton) dragScenePosition = centroid.scenePosition
+                    }
                     target: null
                     enabled: destination.model.kind === "bookmark" && !sidebar.places.busy
                     onActiveChanged: {
@@ -256,7 +262,10 @@ Rectangle {
                     }
                     onCanceled: sidebar.cancelReorder()
                     onGrabChanged: (transition, point) => {
-                        if (transition === PointerDevice.UngrabExclusive && point.state === EventPoint.Released) releaseObserved = true
+                        if (transition === PointerDevice.UngrabExclusive && point.state === EventPoint.Released) {
+                            dragScenePosition = point.scenePosition
+                            releaseObserved = true
+                        }
                     }
                 }
                 DropArea {
