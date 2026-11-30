@@ -23,6 +23,8 @@ for flag in ('probe', 'peer', 'qt-wayland-runtime', 'stock-platform-plugins', 'o
     p.add_argument('--'+flag, type=Path, required=True)
 p.add_argument('--mode', choices=('all', 'clipboard', 'primary'), default='all',
     help='all requires PRIMARY support; clipboard is a separately scoped component gate')
+p.add_argument('--adversarial', action='store_true',
+    help='also stop the owned foreign peer during pending reads (five-second reader deadline)')
 p.add_argument('--backend', choices=('weston', 'labwc'), default='weston')
 for flag in ('module', 'weston-prefix', 'labwc', 'labwc-manifest', 'virtual-pointer', 'virtual-keyboard'):
     p.add_argument('--'+flag, type=Path)
@@ -83,9 +85,10 @@ else:
     version=subprocess.run([str(labwc), '--version'], env=env, capture_output=True, text=True, check=True, timeout=5)
     assert 'labwc 0.20.3 (-xwayland ' in version.stdout, 'labwc does not report compiled-out Xwayland'
 processes=[]; logs=[]; endpoints={}; sock=socket.socket(socket.AF_UNIX,socket.SOCK_DGRAM)
+stopped_peers = set()
 readiness_watch = None
 weston_pidfd = None
-result=dict(status='running', scope=__doc__, requestedMode=a.mode, testedModes=list(modes), filesystem=fs, cases=[], events=[], inputCommands=[])
+result=dict(status='running', scope=__doc__, requestedMode=a.mode, testedModes=list(modes), adversarial=a.adversarial, filesystem=fs, cases=[], events=[], inputCommands=[])
 result['backend']=a.backend
 result['sha256']={str(x):sha(x) for x in ((probe,peer,module,prefix/'bin/weston') if a.backend=='weston' else (probe,peer,labwc,pointer_binary,keyboard_binary))}
 if a.backend == 'labwc': result['labwcManifest']=manifest
@@ -183,6 +186,139 @@ def focus(name,pid):
         wait(name,lambda e:e.get('active') is True)
     assert synchronize(name)['active'], name+' did not acquire native focus'
 
+def stop_peer():
+    """Confirm our child's stop via SIGCHLD events, without polling sleeps."""
+    proc = endpoints['peer']['proc']
+    previous = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGCHLD})
+    try:
+        stopped_peers.add(proc.pid)  # Finally must resume even if confirmation fails.
+        os.kill(proc.pid, signal.SIGSTOP)
+        deadline = time.monotonic() + 3
+        while True:
+            pid, status = os.waitpid(proc.pid, os.WNOHANG | os.WUNTRACED)
+            if pid:
+                assert os.WIFSTOPPED(status) and os.WSTOPSIG(status) == signal.SIGSTOP, status
+                result['events'].append(dict(endpoint='peer', event=dict(stopped=True, pid=pid)))
+                return
+            remaining = deadline - time.monotonic()
+            assert remaining > 0, 'peer stop acknowledgement deadline'
+            assert signal.sigtimedwait({signal.SIGCHLD}, remaining), 'peer stop acknowledgement deadline'
+    finally:
+        signal.pthread_sigmask(signal.SIG_SETMASK, previous)
+
+def resume_peer():
+    proc = endpoints['peer']['proc']
+    os.kill(proc.pid, signal.SIGCONT)
+    stopped_peers.discard(proc.pid)
+    synchronize('peer')
+
+def observe():
+    send('probe', op='observe')
+    return wait('probe', lambda e:e.get('observed'), timeout=3)
+
+def unchanged(actual, baseline):
+    for key in ('text', 'cursor', 'start', 'end', 'undo'):
+        assert actual[key] == baseline[key], (key, actual, baseline)
+    assert not actual['busy'], actual
+
+def successful_read(mode, payload, baseline):
+    expected = payload + '.txt'
+    send('probe', op='paste', mode=mode, expected=expected)
+    wait('probe', lambda e:e.get('admitted'), timeout=3)
+    completed = wait('probe', lambda e:e.get('completed'), timeout=7)
+    assert completed['text'] == expected and completed['exact'], completed
+    assert not completed['busy'] and not completed['error'] and not completed['rejected'], completed
+    send('probe', op='undo')
+    undo = wait('probe', lambda e:e.get('undone'), timeout=3)
+    assert undo['exact'] and undo['text'] == baseline['text'] and undo['undo'] == baseline['undo'], undo
+    return dict(completed=completed, undo=undo)
+
+def adversarial_cases(mode):
+    for label in ('resume', 'timeout', 'invalidate', 'owner-replacement'):
+        foreign = 'foreign-' + mode + '-' + label
+        focus('peer', peer_ready['pid'])
+        send('peer', op='publishText', mode=mode, text=foreign)
+        publication = wait('peer', lambda e:e.get('published'))
+        assert publication['owns'], publication
+        synchronize('peer')
+        focus('probe', ready['pid'])
+        # PRIMARY insertion and clipboard replacement intentionally have different selection contracts.
+        prepare = dict(text='.txt', cursor=0) if mode == 'primary' else dict(text='old.txt', start=0, end=3, cursor=3)
+        send('probe', op='prepare', **prepare)
+        baseline = wait('probe', lambda e:e.get('prepared'))
+        assert baseline['active'] and not baseline['busy'] and not baseline['undo'], baseline
+        assert baseline['text'] == prepare['text'] and baseline['cursor'] == prepare['cursor'], baseline
+        assert (baseline['start'], baseline['end']) == ((0, 0) if mode == 'primary' else (0, 3)), baseline
+        synchronize('probe')
+        stop_peer()
+        try:
+            send('probe', op='paste', mode=mode, expected=foreign+'.txt')
+            admitted = wait('probe', lambda e:e.get('admitted'), timeout=3)
+            assert admitted['busy'], admitted
+            pending = observe()
+            assert pending['busy'] and pending['active'], pending
+            for key in ('text', 'cursor', 'start', 'end', 'undo'):
+                assert pending[key] == baseline[key], (key, pending, baseline)
+            case = dict(mode=mode, case='pending-foreign-read-'+label,
+                publication=publication, baseline=baseline, admitted=admitted, liveObservation=pending)
+            if label == 'resume':
+                resume_peer()
+                completed = wait('probe', lambda e:e.get('completed'), timeout=7)
+                assert completed['text'] == foreign+'.txt' and completed['exact'] and not completed['error'], completed
+                assert not completed['busy'] and not completed['rejected'], completed
+                send('probe', op='undo')
+                undo = wait('probe', lambda e:e.get('undone'))
+                assert undo['exact'] and undo['text'] == baseline['text'] and undo['undo'] == baseline['undo'], undo
+                case.update(completed=completed, undo=undo)
+            else:
+                if label == 'invalidate':
+                    send('probe', op='invalidate')
+                    case['invalidation'] = wait('probe', lambda e:e.get('invalidated'), timeout=3)
+                elif label == 'owner-replacement':
+                    send('probe', op='publishText', mode=mode, text='replacement-'+mode)
+                    replacement = wait('probe', lambda e:e.get('localPublished'), timeout=3)
+                    assert replacement['owns'] and replacement['active'], replacement
+                    case['replacement'] = replacement
+                completed = wait('probe', lambda e:e.get('completed'), timeout=7)
+                unchanged(completed, baseline)
+                assert completed['error'] == ('clipboard-timeout' if label == 'timeout' else 'clipboard-changed' if label == 'owner-replacement' else ''), completed
+                case['completed'] = completed
+                cancelled = observe()
+                unchanged(cancelled, baseline)
+                assert cancelled['active'], cancelled
+                case['cancelledObservation'] = cancelled
+                resume_peer()
+                synchronize('probe')
+                late = observe()
+                unchanged(late, baseline)
+                case['afterResume'] = late
+                # A fresh immutable publication avoids refocusing or resetting the field;
+                # its distinct value cannot accidentally match the old pending answer.
+                recovery = 'recovery-'+mode+'-'+label
+                send('probe', op='publishText', mode=mode, text=recovery)
+                published = wait('probe', lambda e:e.get('localPublished'), timeout=3)
+                assert published['owns'] and published['active'], published
+                case['recovery'] = successful_read(mode, recovery, baseline)
+                final = observe()
+                assert final['text'] == baseline['text'] and not final['busy'] and not final['error'], final
+                case['finalObservation'] = final
+                # Also prove that the foreign transport can serve a fresh request
+                # after cancellation. Refocus only after the late-answer oracle.
+                fresh = 'fresh-foreign-'+mode+'-'+label
+                focus('peer', peer_ready['pid'])
+                send('peer', op='publishText', mode=mode, text=fresh)
+                fresh_publication = wait('peer', lambda e:e.get('published'))
+                assert fresh_publication['owns'], fresh_publication
+                focus('probe', ready['pid'])
+                send('probe', op='prepare', **prepare)
+                fresh_baseline = wait('probe', lambda e:e.get('prepared'))
+                assert fresh_baseline['text'] == prepare['text'] and fresh_baseline['active'], fresh_baseline
+                case['foreignRecovery'] = successful_read(mode, fresh, fresh_baseline)
+            result['cases'].append(case)
+        finally:
+            if endpoints['peer']['proc'].pid in stopped_peers:
+                resume_peer()
+
 try:
     sock.bind(str(client)); sock.settimeout(2)
     # Register before launch: no create event can race the readiness check.
@@ -265,6 +401,9 @@ try:
             send('probe',op='undo'); undo=wait('probe',lambda e:e.get('undone'))
             assert undo['exact'],undo
             result['cases'].append(dict(mode=mode,case=label,completed=completed,undo=undo))
+    if a.adversarial:
+        for mode in modes:
+            adversarial_cases(mode)
     for name in ('probe','peer'):
         send(name,op='quit');wait(name,lambda e:e.get('quitting'))
         assert endpoints[name]['proc'].wait(timeout=5)==0
@@ -279,6 +418,11 @@ try:
 except BaseException as error:
     result['status']='failed';result['error']=repr(error);raise
 finally:
+    # A stopped child cannot handle TERM; always continue before normal cleanup.
+    for pid in tuple(stopped_peers):
+        try: os.kill(pid, signal.SIGCONT)
+        except ProcessLookupError: pass
+        stopped_peers.discard(pid)
     for fd in (readiness_watch, weston_pidfd):
         if fd is not None: os.close(fd)
     for proc in reversed(processes):
