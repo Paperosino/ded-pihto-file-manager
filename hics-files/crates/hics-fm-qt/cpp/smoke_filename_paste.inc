@@ -42,6 +42,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FILENAME_PASTE") == 1) {
         QJsonObject detail{{"stage", p.stage}, {"reason", QString::fromLatin1(why)},
             {"elapsedMs", qint64(p.deadline.elapsed())}, {"frame", qint64(p.frame)},
             {"case", qEnvironmentVariable("HICS_FM_TEST_FILENAME_PASTE_CASE")},
+            {"requestedView", qEnvironmentVariable("HICS_FM_TEST_FILENAME_PASTE_VIEW", "details")},
             {"expectedSource", qEnvironmentVariable("HICS_FM_TEST_FILENAME_PASTE_SOURCE")},
             {"expectedTarget", qEnvironmentVariable("HICS_FM_TEST_FILENAME_PASTE_TARGET")},
             {"fontsReady", root->property("fontsReady").toBool()}, {"windowActive", window->isActive()},
@@ -51,6 +52,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FILENAME_PASTE") == 1) {
             {"focusClass", focus ? QString::fromLatin1(focus->metaObject()->className()) : QString()},
             {"viewportClass", liveViewport ? QString::fromLatin1(liveViewport->metaObject()->className()) : QString()},
             {"viewportName", liveViewport ? liveViewport->objectName() : QString()},
+            {"viewportCurrentIndex", liveViewport ? liveViewport->property("currentIndex").toInt() : -1},
             {"viewportVisible", liveViewport && liveViewport->isVisible()},
             {"viewportSize", liveViewport ? QJsonArray{liveViewport->width(), liveViewport->height()} : QJsonArray()}};
         for (const auto* property : {"mode", "switching", "currentIndex", "newFolderEditing", "renamingEntry", "renameTargetUri", "entryEditSourceSnapshot", "externalInputRevision"})
@@ -64,6 +66,10 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FILENAME_PASTE") == 1) {
         QVariant selected;
         if (pane) QMetaObject::invokeMethod(pane, "selectionSourcesJson", Q_RETURN_ARG(QVariant, selected));
         detail.insert("selected", QJsonDocument::fromJson(selected.toString().toUtf8()).array());
+        auto* liveActivation = root->findChild<QObject*>("fileActivation");
+        detail.insert("activationOwnerPresent", objectValue(root->property("activationDirectoryModel")) != nullptr);
+        for (const auto* property : {"preparationError", "portalError", "preparing", "needsChoice", "portalBusy"})
+            detail.insert(QStringLiteral("activation.") + QString::fromLatin1(property), liveActivation ? QJsonValue::fromVariant(liveActivation->property(property)) : QJsonValue());
         QJsonArray rows;
         if (liveOwner) for (int row = 0; row < qMin(64, liveOwner->property("count").toInt()); ++row) {
             QString receipt;
@@ -99,6 +105,21 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FILENAME_PASTE") == 1) {
     const QString payload = qEnvironmentVariable("HICS_FM_TEST_FILENAME_PASTE_PAYLOAD");
     const QString output = qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT");
     const bool raw = scenario == "raw-menu";
+    const QString requestedView = qEnvironmentVariable("HICS_FM_TEST_FILENAME_PASTE_VIEW", "details");
+    const QString expectedMode = requestedView == "icons" ? QStringLiteral("icons") : QStringLiteral("list");
+    auto* activation = root->findChild<QObject*>("fileActivation");
+    if (!activation || !activation->property("preparationError").isValid() || !activation->property("portalError").isValid()) {
+        fail("real FileActivation diagnostic properties unavailable"); return;
+    }
+    // A filename-edit fixture must never activate a file. In addition to error
+    // strings, the root's retained activation owner catches an attempt even if
+    // it completed or was cancelled between frames.
+    if (object(root->property("activationDirectoryModel")) || activation->property("preparing").toBool()
+        || activation->property("needsChoice").toBool() || activation->property("portalBusy").toBool()
+        || !activation->property("preparationError").toString().isEmpty()
+        || !activation->property("portalError").toString().isEmpty()) {
+        fail("unexpected file activation during filename input fixture"); return;
+    }
     if (!root->property("fontsReady").toBool() || owner->property("busy").toBool()
         || owner->property("refreshing").toBool() || owner->property("sorting").toBool()
         || view->property("switching").toBool()) return;
@@ -121,14 +142,20 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FILENAME_PASTE") == 1) {
         return QJsonDocument::fromJson(view->property("entryEditSourceSnapshot").toString().toUtf8()).array();
     };
     auto intact = [&] {
-        return owner == p.owner && field && field == p.field && editor
+        return view->property("mode").toString() == expectedMode && owner == p.owner && field && field == p.field && editor
             && view->property("newFolderEditing").toBool()
             && view->property("renameTargetUri").toString() == source
             && selection() == p.receipt && frozen() == p.receipt && currentUri() == source
+            && viewport && view->property("currentIndex").toInt() == viewport->property("currentIndex").toInt()
             && !owner->property("creatingDirectory").toBool();
     };
     auto snapshot = [&](const char* label) {
-        QJsonObject result{{"label", QString::fromLatin1(label)}, {"sourceReceipt", selection()},
+        QJsonObject result{{"label", QString::fromLatin1(label)}, {"mode", view->property("mode").toString()},
+            {"preparationError", activation->property("preparationError").toString()},
+            {"portalError", activation->property("portalError").toString()},
+            {"paneCurrentIndex", view->property("currentIndex").toInt()},
+            {"viewportCurrentIndex", viewport ? viewport->property("currentIndex").toInt() : -1},
+            {"activationOwnerPresent", object(root->property("activationDirectoryModel")) != nullptr}, {"sourceReceipt", selection()},
             {"frozenReceipt", frozen()}, {"target", view->property("renameTargetUri").toString()},
             {"editorOpen", view->property("newFolderEditing").toBool()}, {"currentUri", currentUri()},
             {"error", owner->property("creationError").toString()},
@@ -141,12 +168,17 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FILENAME_PASTE") == 1) {
         QKeyEvent press(QEvent::KeyPress, code, modifiers), release(QEvent::KeyRelease, code, modifiers);
         QCoreApplication::sendEvent(window, &press); QCoreApplication::sendEvent(window, &release);
     };
-    auto click = [&](QQuickItem* item, Qt::MouseButton button = Qt::LeftButton) {
-        if (!item || !item->isVisible() || !item->isEnabled()) return false;
+    auto visibleRect = [&](QQuickItem* item) {
+        if (!item) return QRectF();
         QRectF rect = item->mapRectToScene(QRectF(0, 0, item->width(), item->height()))
             .intersected(QRectF(0, 0, window->width(), window->height()));
         for (auto* parent = item->parentItem(); parent; parent = parent->parentItem())
             if (parent->clip()) rect = rect.intersected(parent->mapRectToScene(QRectF(0, 0, parent->width(), parent->height())));
+        return rect;
+    };
+    auto click = [&](QQuickItem* item, Qt::MouseButton button = Qt::LeftButton) {
+        if (!item || !item->isVisible() || !item->isEnabled()) return false;
+        const auto rect = visibleRect(item);
         if (rect.isEmpty()) return false;
         const auto point = rect.center();
         for (const auto type : {QEvent::MouseMove, QEvent::MouseButtonPress, QEvent::MouseButtonRelease}) {
@@ -173,12 +205,25 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FILENAME_PASTE") == 1) {
     if (!ready()) return;
     if (p.stage == 0) {
         if (!viewport) return;
-        QQuickItem* item = nullptr;
-        if (!QMetaObject::invokeMethod(viewport, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, item), Q_ARG(int, 0)) || !click(item)) return;
-        key(Qt::Key_2, Qt::ControlModifier); p.stage = 1; return;
+        if (requestedView != "icons" && requestedView != "details") { fail("unsupported requested test view"); return; }
+        if (view->property("mode").toString() != "list" || owner->property("count").toInt() < 5) {
+            fail("fresh initial List fixture precondition"); return;
+        }
+        // Focus the semantic viewport background, never a source row. Two rapid
+        // clicks on row zero would be an unintended double-click activation.
+        const auto scenePoint = visibleRect(viewport).center();
+        const auto local = viewport->mapFromScene(scenePoint);
+        int hit = -2;
+        if (visibleRect(viewport).isEmpty() || !QMetaObject::invokeMethod(viewport, "indexAt", Q_RETURN_ARG(int, hit),
+            Q_ARG(qreal, local.x() + viewport->property("contentX").toReal()),
+            Q_ARG(qreal, local.y() + viewport->property("contentY").toReal())) || hit != -1) {
+            fail("initial viewport center must be semantic background"); return;
+        }
+        if (!click(viewport)) { fail("initial semantic background pointer input unavailable"); return; }
+        key(requestedView == "icons" ? Qt::Key_1 : Qt::Key_2, Qt::ControlModifier); p.stage = 1; return;
     }
     if (p.stage == 1) {
-        if (!viewport || view->property("mode").toString() != "list") return;
+        if (!viewport || view->property("mode").toString() != expectedMode) return;
         QQuickItem* item = nullptr;
         for (int row = 0; row < owner->property("count").toInt(); ++row) {
             QString receipt;
@@ -193,7 +238,9 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FILENAME_PASTE") == 1) {
     }
     if (p.stage == 2) {
         p.receipt = selection(); p.owner = owner;
-        if (p.receipt.size() != 1 || p.receipt[0].toObject().value("uri").toString() != source
+        if (view->property("mode").toString() != expectedMode || currentUri() != source
+            || !viewport || view->property("currentIndex").toInt() != viewport->property("currentIndex").toInt()
+            || p.receipt.size() != 1 || p.receipt[0].toObject().value("uri").toString() != source
             || !p.receipt[0].toObject().value("identity").isObject()) { fail("source identity receipt mismatch"); return; }
         key(Qt::Key_F2); p.stage = 3; return;
     }
@@ -270,7 +317,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FILENAME_PASTE") == 1) {
     if (p.stage == 11) {
         if (!intact() || field->property("text").toString() != expected) { fail("external oracle wait lost draft/source"); return; }
         if (!QFile::exists(output + ".precommit.json")) {
-            if (!write(".precommit.json", QJsonObject{{"case", scenario}, {"sourceReceipt", p.receipt}, {"steps", p.steps},
+            if (!write(".precommit.json", QJsonObject{{"case", scenario}, {"view", requestedView}, {"mode", view->property("mode").toString()}, {"sourceReceipt", p.receipt}, {"steps", p.steps},
                 {"snapshot", snapshot("before external confirmation")}})) { fail("precommit evidence write failed"); return; }
         }
         if (!QFile::exists(output + ".confirm")) return;
@@ -279,14 +326,18 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FILENAME_PASTE") == 1) {
     if (p.stage == 12) {
         if (owner->property("creatingDirectory").toBool() || view->property("newFolderEditing").toBool()) return;
         const auto selected = selection();
-        if (owner != p.owner || !owner->property("creationError").toString().isEmpty() || selected.size() != 1
+        if (owner != p.owner || !viewport
+            || view->property("currentIndex").toInt() != viewport->property("currentIndex").toInt()
+            || !owner->property("creationError").toString().isEmpty() || selected.size() != 1
             || currentUri() != target || selected[0].toObject().value("uri").toString() != target
             || selected[0].toObject().value("identity") != p.receipt[0].toObject().value("identity")) { fail("confirmed rename selection/identity/result mismatch"); return; }
         capture(".result.png", 13); return;
     }
     if (p.stage == 13) {
-        if (!write(".json", QJsonObject{{"case", scenario}, {"sourceReceipt", p.receipt}, {"steps", p.steps}, {"selected", selection()},
-            {"confirmed", QFile::exists(output + ".confirm")}, {"editorOpen", view->property("newFolderEditing").toBool()}})) { fail("result evidence write failed"); return; }
+        if (!write(".json", QJsonObject{{"case", scenario}, {"view", requestedView}, {"mode", view->property("mode").toString()}, {"sourceReceipt", p.receipt}, {"steps", p.steps}, {"selected", selection()},
+            {"confirmed", QFile::exists(output + ".confirm")}, {"editorOpen", view->property("newFolderEditing").toBool()},
+            {"currentUri", currentUri()}, {"paneCurrentIndex", view->property("currentIndex").toInt()},
+            {"viewportCurrentIndex", viewport ? viewport->property("currentIndex").toInt() : -1}})) { fail("result evidence write failed"); return; }
         std::fprintf(stderr, "PASS: filename paste case=%s actual F2/paste/Undo/Redo/Enter and frozen source\n", qPrintable(scenario));
         p.stage = -1; QCoreApplication::exit(0); return;
     }

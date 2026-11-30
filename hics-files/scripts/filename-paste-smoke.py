@@ -19,6 +19,7 @@ from fixture_inventory import inventory
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--binary', type=Path, required=True)
 parser.add_argument('--output', type=Path, required=True)
+parser.add_argument('--view', choices=('icons', 'details'), default='details')
 parser.add_argument('--case', choices=('newline-ctrlv', 'cap-shift-insert', 'raw-menu'))
 a = parser.parse_args()
 
@@ -46,9 +47,9 @@ output = disk_path(a.output)
 if output.exists():
     parser.error('output must be fresh')
 output.mkdir(mode=0o700)
-result = dict(status='running', appSha256=hashlib.sha256(binary.read_bytes()).hexdigest(), cases=[],
+result = dict(status='running', view=a.view, appSha256=hashlib.sha256(binary.read_bytes()).hexdigest(), cases=[],
               unproved=['physical Wayland/X11 input', 'PRIMARY', 'IME/platform clipboard manager',
-                        'screen-reader behavior', 'other views/locales', 'bounded asynchronous foreign clipboard acquisition'])
+                        'screen-reader behavior', 'Tree/Columns/Gallery and other locales', 'bounded asynchronous foreign clipboard acquisition'])
 base = {key: value for key, value in os.environ.items() if not key.startswith('HICS_FM_')}
 cases = ('newline-ctrlv', 'cap-shift-insert', 'raw-menu')
 try:
@@ -96,7 +97,7 @@ try:
             QT_QPA_PLATFORM='offscreen', QT_QUICK_BACKEND='software', QT_FORCE_STDERR_LOGGING='1',
             LANGUAGE='en', LANG='en_US.UTF-8', LC_ALL='en_US.UTF-8',
             HICS_FM_SMOKE_FILENAME_PASTE='1', HICS_FM_EXPECTED_ROWS='5',
-            HICS_FM_TEST_FILENAME_PASTE_CASE=scenario, HICS_FM_TEST_FILENAME_PASTE_SOURCE=uri(source),
+            HICS_FM_TEST_FILENAME_PASTE_VIEW=a.view, HICS_FM_TEST_FILENAME_PASTE_CASE=scenario, HICS_FM_TEST_FILENAME_PASTE_SOURCE=uri(source),
             HICS_FM_TEST_FILENAME_PASTE_TARGET=uri(target), HICS_FM_TEST_FILENAME_PASTE_PAYLOAD=payload,
             HICS_FM_TEST_FILENAME_PASTE_EXPECTED=expected_text, HICS_FM_SMOKE_OUTPUT=str(case / 'frame'))
         journal = case / 'state/hics-fm/undo.jsonl'
@@ -128,6 +129,7 @@ try:
                     raise app_failure('external precommit gate deadline', process.poll())
                 assert inventory(home) == before, 'namespace changed before actual Enter confirmation'
                 assert not journal.exists() or not journal.read_text().strip(), 'journal mutation before actual confirmation'
+                assert precommit['view'] == a.view and precommit['mode'] == ('icons' if a.view == 'icons' else 'list'), precommit
                 receipt = precommit['sourceReceipt']
                 assert len(receipt) == 1 and receipt[0]['uri'] == uri(source) and receipt[0]['identity'], precommit
                 snap = precommit['snapshot']
@@ -138,6 +140,9 @@ try:
                 assert [step['label'] for step in steps] == (['initial F2', 'malformed menu paste refused'] if scenario == 'raw-menu'
                                                            else ['initial F2']) + ['paste result', 'Undo', 'Redo'], steps
                 for step in steps:
+                    assert step['paneCurrentIndex'] == step['viewportCurrentIndex'] >= 0, step
+                    assert step['mode'] == ('icons' if a.view == 'icons' else 'list'), step
+                    assert not step['preparationError'] and not step['portalError'] and not step['activationOwnerPresent'], step
                     assert step['sourceReceipt'] == step['frozenReceipt'] == receipt and step['target'] == uri(source), step
                 assert steps[-2]['text'] == steps[0]['text'] and steps[-1]['text'] == expected_text, steps
                 for suffix in ('precommit', 'invalid') if scenario == 'raw-menu' else ('precommit',):
@@ -167,6 +172,8 @@ try:
         assert f'PASS: filename paste case={scenario} ' in log, log[-6000:]
         assert not any(error in log for error in ('hics-fm-qml:', 'ReferenceError:', 'TypeError:')), log
         evidence = json.loads((case / 'frame.json').read_text())
+        assert evidence['view'] == a.view and evidence['mode'] == ('icons' if a.view == 'icons' else 'list'), evidence
+        assert evidence['paneCurrentIndex'] == evidence['viewportCurrentIndex'] >= 0 and evidence['currentUri'] == uri(target), evidence
         assert evidence['confirmed'] and not evidence['editorOpen'] and evidence['sourceReceipt'] == receipt, evidence
         assert len(evidence['selected']) == 1 and evidence['selected'][0]['uri'] == uri(target), evidence
         assert evidence['selected'][0]['identity'] == receipt[0]['identity'], evidence
