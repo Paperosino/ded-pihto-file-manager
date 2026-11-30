@@ -38,6 +38,7 @@
 #include "messages.h"
 #include "menu_control.h"
 #include "passive_tap_observer.h"
+#include "filename_paste_policy.h"
 #include <QGuiApplication>
 #include "palette.h"
 #include "format.h"
@@ -281,6 +282,7 @@ void load_ui(QQmlApplicationEngine& engine) {
     qmlRegisterRevision<QQuickSinglePointHandler, QT_VERSION_MINOR>("Hics.Native", QT_VERSION_MAJOR, 0);
     qmlRegisterRevision<QQuickTapHandler, QT_VERSION_MINOR>("Hics.Native", QT_VERSION_MAJOR, 0);
     qmlRegisterType<hics::PassiveTapObserver>("Hics.Native", QT_VERSION_MAJOR, QT_VERSION_MINOR, "PassiveTapObserver");
+    qmlRegisterType<hics::FilenamePastePolicy>("Hics.Native", QT_VERSION_MAJOR, QT_VERSION_MINOR, "FilenamePastePolicy");
     install_translations(engine);
     engine.rootContext()->setContextProperty("cutLifecycle", &ClipboardIntentTracker::instance());
     engine.rootContext()->setContextProperty("fileClipboardReader", new WaylandClipboardReader(&engine));
@@ -694,6 +696,8 @@ void SmokeProbe::check() {
 #include "smoke_inline_rename.inc"
 #include "smoke_rename_projections.inc"
 #include "smoke_rename_workflow.inc"
+#include "smoke_entry_completion.inc"
+#include "smoke_places.inc"
 #include "smoke_split_retention.inc"
 #include "smoke_split_job.inc"
 #include "smoke_preferences.inc"
@@ -6552,7 +6556,8 @@ int run_gui_test(QQmlApplicationEngine& engine, const QString& output, int expec
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreated, &probe, [&probe] { probe.check(); });
     QTimer::singleShot(0, &probe, &SmokeProbe::check);
     // Long multi-step flows (trash panel) need more headroom than a single capture.
-    const bool long_flow = qEnvironmentVariableIntValue("HICS_FM_SMOKE_FOREIGN_PASTE") == 1
+    const bool long_flow = qEnvironmentVariableIsSet("HICS_FM_SMOKE_PLACES")
+        || qEnvironmentVariableIntValue("HICS_FM_SMOKE_FOREIGN_PASTE") == 1
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_CUT_VISUALS") == 1
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_TRASH") == 1
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_MOVE") == 1

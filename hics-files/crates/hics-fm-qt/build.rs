@@ -137,6 +137,9 @@ fn menu_private_includes() -> Result<Vec<std::path::PathBuf>, Box<dyn std::error
             )
             .into());
         }
+        // Private TextInput headers include qplatformdefs.h from the SDK's
+        // platform spec, supplied transitively by Qt6Platform in pkg-config.
+        includes.extend(qt.include_paths);
         includes.push(root);
         includes.push(private_root);
     }
@@ -146,6 +149,9 @@ fn menu_private_includes() -> Result<Vec<std::path::PathBuf>, Box<dyn std::error
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     track_blob_sources();
     let menu_includes = menu_private_includes()?;
+    let filename_icu = pkg_config::Config::new().atleast_version("70").probe("icu-i18n")?;
+    println!("cargo:rerun-if-changed=cpp/filename_paste_policy.h");
+    println!("cargo:rerun-if-changed=cpp/filename_paste_policy.cpp");
     println!("cargo:rerun-if-changed=cpp/menu_control.h");
     println!("cargo:rerun-if-changed=cpp/menu_control.cpp");
     println!("cargo:rerun-if-changed=cpp/passive_tap_observer.h");
@@ -199,6 +205,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             rust_files: &[
                 "src/model.rs",
                 "src/preferences.rs",
+                "src/places.rs",
                 "src/properties.rs",
                 "src/preview.rs",
                 "src/activation.rs",
@@ -223,6 +230,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 cxx_qt_build::MocArguments::default().include_paths(menu_includes.clone()),
             ),
         )
+        .qobject_header(
+            cxx_qt_build::QObjectHeaderOpts::from("cpp/filename_paste_policy.h").moc_arguments(
+                cxx_qt_build::MocArguments::default().include_paths(menu_includes.clone()),
+            ),
+        )
         .qobject_header("cpp/palette.h")
         .qobject_header("cpp/portal_client.h")
         .qobject_header("cpp/clipboard_reader.h")
@@ -236,6 +248,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             for path in &menu_includes {
                 cc.include(path);
             }
+            for path in &filename_icu.include_paths {
+                cc.include(path);
+            }
             for path in &wayland.include_paths {
                 cc.include(path);
             }
@@ -246,6 +261,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .file("cpp/application.cpp")
                 .file("cpp/menu_control.cpp")
                 .file("cpp/passive_tap_observer.cpp")
+                .file("cpp/filename_paste_policy.cpp")
                 .file("cpp/palette.cpp")
                 .file("cpp/portal_client.cpp")
                 .file("cpp/clipboard_reader.cpp")

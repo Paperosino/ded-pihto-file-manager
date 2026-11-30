@@ -1320,6 +1320,10 @@
             <source>Move here</source>
             <translation>Переместить сюда</translation>
         </message>
+        <message>
+            <source>Places</source>
+            <translation>Места</translation>
+        </message>
     </context>
     <context>
         <name>NewFolderEditor</name>
@@ -1390,6 +1394,10 @@
         <message>
             <source>Select all</source>
             <translation>Выделить всё</translation>
+        </message>
+        <message>
+            <source>Paste needs complete byte escapes. Select the complete escape sequence or correct the byte name first.</source>
+            <translation>Для вставки нужны полные escape-последовательности байтов. Выделите последовательность целиком или сначала исправьте байтовое имя.</translation>
         </message>
     </context>
     <context>
@@ -2380,4 +2388,126 @@ Details: %2</source>
             <translation>Исходный объект изменился или исчез. Черновик сохранён; отмените ввод и выберите объект заново.</translation>
         </message>
 </context>
+    <context>
+        <name>PlacesSidebar</name>
+        <message>
+            <source>Add bookmark</source>
+            <translation>Добавить закладку</translation>
+        </message>
+        <message>
+            <source>Automatic updates are unavailable. Use Refresh places.</source>
+            <translation>Автоматическое обновление недоступно. Нажмите «Обновить места».</translation>
+        </message>
+        <message>
+            <source>Bookmark</source>
+            <translation>Закладка</translation>
+        </message>
+        <message>
+            <source>Bookmarks</source>
+            <translation>Закладки</translation>
+        </message>
+        <message>
+            <source>Could not update places. Check bookmarks.toml and retry. Your saved bookmarks were not removed.</source>
+            <translation>Не удалось обновить места. Проверьте bookmarks.toml и повторите попытку. Сохранённые закладки не удалены.</translation>
+        </message>
+        <message>
+            <source>File system</source>
+            <translation>Файловая система</translation>
+        </message>
+        <message>
+            <source>Find a place</source>
+            <translation>Найти место</translation>
+        </message>
+        <message>
+            <source>Home</source>
+            <translation>Домашняя папка</translation>
+        </message>
+        <message>
+            <source>Move down</source>
+            <translation>Переместить вниз</translation>
+        </message>
+        <message>
+            <source>Move up</source>
+            <translation>Переместить вверх</translation>
+        </message>
+        <message>
+            <source>Open</source>
+            <translation>Открыть</translation>
+        </message>
+        <message>
+            <source>Places</source>
+            <translation>Места</translation>
+        </message>
+        <message>
+            <source>Refresh places</source>
+            <translation>Обновить места</translation>
+        </message>
+        <message>
+            <source>Remove bookmark</source>
+            <translation>Удалить закладку</translation>
+        </message>
+        <message>
+            <source>Rename bookmark</source>
+            <translation>Переименовать закладку</translation>
+        </message>
+        <message>
+            <source>The backend for this location is unavailable.</source>
+            <translation>Модуль доступа к этому расположению недоступен.</translation>
+        </message>
+        <message>
+            <source>This folder is unavailable. The bookmark has been kept.</source>
+            <translation>Эта папка недоступна. Закладка сохранена.</translation>
+        </message>
+        <message>
+            <source>Unavailable</source>
+            <translation>Недоступно</translation>
+        </message>
+        <message>
+            <source>Updating places…</source>
+            <translation>Обновление мест…</translation>
+        </message>
+    </context>
+    <context>
+        <name>BookmarkEditor</name>
+        <message>
+            <source>Add bookmark</source>
+            <translation>Добавить закладку</translation>
+        </message>
+        <message>
+            <source>Bookmark</source>
+            <translation>Закладка</translation>
+        </message>
+        <message>
+            <source>Bookmark location</source>
+            <translation>Расположение закладки</translation>
+        </message>
+        <message>
+            <source>Bookmark name</source>
+            <translation>Имя закладки</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Отмена</translation>
+        </message>
+        <message>
+            <source>Could not save the bookmark. Check its name and location, or retry after checking bookmarks.toml. The previous bookmarks are kept.</source>
+            <translation>Не удалось сохранить закладку. Проверьте имя и расположение или файл bookmarks.toml и повторите попытку. Прежние закладки сохранены.</translation>
+        </message>
+        <message>
+            <source>Location</source>
+            <translation>Расположение</translation>
+        </message>
+        <message>
+            <source>Name</source>
+            <translation>Имя</translation>
+        </message>
+        <message>
+            <source>Rename bookmark</source>
+            <translation>Переименовать закладку</translation>
+        </message>
+        <message>
+            <source>Save</source>
+            <translation>Сохранить</translation>
+        </message>
+    </context>
 </TS>

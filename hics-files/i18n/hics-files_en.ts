@@ -1314,6 +1314,10 @@
             <source>Move here</source>
             <translation>Move here</translation>
         </message>
+        <message>
+            <source>Places</source>
+            <translation>Places</translation>
+        </message>
     </context>
     <context>
         <name>NewFolderEditor</name>
@@ -1384,6 +1388,10 @@
         <message>
             <source>Select all</source>
             <translation>Select all</translation>
+        </message>
+        <message>
+            <source>Paste needs complete byte escapes. Select the complete escape sequence or correct the byte name first.</source>
+            <translation>Paste needs complete byte escapes. Select the complete escape sequence or correct the byte name first.</translation>
         </message>
     </context>
     <context>
@@ -2367,4 +2375,126 @@ Details: %2</translation>
             <translation>The source changed or disappeared. Your draft was kept; cancel editing and select the object again.</translation>
         </message>
 </context>
+    <context>
+        <name>PlacesSidebar</name>
+        <message>
+            <source>Add bookmark</source>
+            <translation>Add bookmark</translation>
+        </message>
+        <message>
+            <source>Automatic updates are unavailable. Use Refresh places.</source>
+            <translation>Automatic updates are unavailable. Use Refresh places.</translation>
+        </message>
+        <message>
+            <source>Bookmark</source>
+            <translation>Bookmark</translation>
+        </message>
+        <message>
+            <source>Bookmarks</source>
+            <translation>Bookmarks</translation>
+        </message>
+        <message>
+            <source>Could not update places. Check bookmarks.toml and retry. Your saved bookmarks were not removed.</source>
+            <translation>Could not update places. Check bookmarks.toml and retry. Your saved bookmarks were not removed.</translation>
+        </message>
+        <message>
+            <source>File system</source>
+            <translation>File system</translation>
+        </message>
+        <message>
+            <source>Find a place</source>
+            <translation>Find a place</translation>
+        </message>
+        <message>
+            <source>Home</source>
+            <translation>Home</translation>
+        </message>
+        <message>
+            <source>Move down</source>
+            <translation>Move down</translation>
+        </message>
+        <message>
+            <source>Move up</source>
+            <translation>Move up</translation>
+        </message>
+        <message>
+            <source>Open</source>
+            <translation>Open</translation>
+        </message>
+        <message>
+            <source>Places</source>
+            <translation>Places</translation>
+        </message>
+        <message>
+            <source>Refresh places</source>
+            <translation>Refresh places</translation>
+        </message>
+        <message>
+            <source>Remove bookmark</source>
+            <translation>Remove bookmark</translation>
+        </message>
+        <message>
+            <source>Rename bookmark</source>
+            <translation>Rename bookmark</translation>
+        </message>
+        <message>
+            <source>The backend for this location is unavailable.</source>
+            <translation>The backend for this location is unavailable.</translation>
+        </message>
+        <message>
+            <source>This folder is unavailable. The bookmark has been kept.</source>
+            <translation>This folder is unavailable. The bookmark has been kept.</translation>
+        </message>
+        <message>
+            <source>Unavailable</source>
+            <translation>Unavailable</translation>
+        </message>
+        <message>
+            <source>Updating places…</source>
+            <translation>Updating places…</translation>
+        </message>
+    </context>
+    <context>
+        <name>BookmarkEditor</name>
+        <message>
+            <source>Add bookmark</source>
+            <translation>Add bookmark</translation>
+        </message>
+        <message>
+            <source>Bookmark</source>
+            <translation>Bookmark</translation>
+        </message>
+        <message>
+            <source>Bookmark location</source>
+            <translation>Bookmark location</translation>
+        </message>
+        <message>
+            <source>Bookmark name</source>
+            <translation>Bookmark name</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <source>Could not save the bookmark. Check its name and location, or retry after checking bookmarks.toml. The previous bookmarks are kept.</source>
+            <translation>Could not save the bookmark. Check its name and location, or retry after checking bookmarks.toml. The previous bookmarks are kept.</translation>
+        </message>
+        <message>
+            <source>Location</source>
+            <translation>Location</translation>
+        </message>
+        <message>
+            <source>Name</source>
+            <translation>Name</translation>
+        </message>
+        <message>
+            <source>Rename bookmark</source>
+            <translation>Rename bookmark</translation>
+        </message>
+        <message>
+            <source>Save</source>
+            <translation>Save</translation>
+        </message>
+    </context>
 </TS>

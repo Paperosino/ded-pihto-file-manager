@@ -129,7 +129,7 @@ Rectangle {
                 width: ListView.view.width
                 // The pane header already names the primary Places group.
                 visible: section === "bookmarks"
-                height: visible ? implicitHeight : 0
+                height: section === "bookmarks" ? implicitHeight : 0
                 text: qsTr("Bookmarks")
                 color: Theme.mOnSurfaceVariant
                 font.pointSize: Theme.bodySmallPointSize

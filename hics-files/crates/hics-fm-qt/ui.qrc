@@ -37,4 +37,6 @@
 <file alias="blob/dpfm_blob.frag.qsb">dpfm_blob.frag.qsb</file>
 <file alias="i18n/hics-files_en.qm">../../i18n/hics-files_en.qm</file>
 <file alias="i18n/hics-files_ru.qm">../../i18n/hics-files_ru.qm</file>
+<file alias="PlacesSidebar.qml">../../qml/Hics/Files/PlacesSidebar.qml</file>
+<file alias="BookmarkEditor.qml">../../qml/Hics/Files/BookmarkEditor.qml</file>
 </qresource></RCC>

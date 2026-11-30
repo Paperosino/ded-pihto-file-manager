@@ -591,6 +591,7 @@ FocusScope {
         objectName: "newFolderEditor"
         z: 2
         targetUri: root.renameTargetUri
+        inputRevision: root.externalInputRevision
         readonly property rect targetRect: root.renameTargetRect
         readonly property bool anchored: renameMode && targetRect.width > 0
             && (!root.galleryActive || root.renameActionRect.width > 0)

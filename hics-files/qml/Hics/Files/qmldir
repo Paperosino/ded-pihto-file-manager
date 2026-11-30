@@ -30,3 +30,5 @@ BlobMembraneFixture 1.0 BlobMembraneFixture.qml
 
 ColumnsView 1.0 ColumnsView.qml
 GalleryView 1.0 GalleryView.qml
+PlacesSidebar 1.0 PlacesSidebar.qml
+BookmarkEditor 1.0 BookmarkEditor.qml

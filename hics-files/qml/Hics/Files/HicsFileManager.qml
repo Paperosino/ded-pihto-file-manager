@@ -13,6 +13,7 @@ ApplicationWindow {
     property bool placesVisible: true
     readonly property bool narrowPlaces: width < 700
     function togglePlaces() {
+        if (otherModalOpen || activeFileView.newFolderEditing) return
         if (narrowPlaces) { if (placesDrawer.opened) placesDrawer.close(); else placesDrawer.open() }
         else {
             placesVisible = !placesVisible
@@ -69,10 +70,11 @@ ApplicationWindow {
     /// The folder the second panel opens on.
     property string secondaryLocation: ""
     /// Any modal anywhere in the window, for the panels' popup suppression.
-    readonly property bool anyModalOpen: properties.visible || riskDialog.visible
+    readonly property bool otherModalOpen: properties.visible || riskDialog.visible
         || recoveryDialog.visible || copyDialog.visible || copyReport.visible
         || permanentDelete.visible || trashPanel.visible || moveDialog.visible
-        || quickView.visible || widePlaces.editorOpen || narrowPlacesSidebar.editorOpen || placesDrawer.visible
+        || quickView.visible || widePlaces.editorOpen || narrowPlacesSidebar.editorOpen
+    readonly property bool anyModalOpen: otherModalOpen || placesDrawer.visible
     readonly property bool fontsReady: Theme.bodyFont.status === FontLoader.Ready && Theme.symbolFont.status === FontLoader.Ready
     readonly property int motionDuration: Theme.effectsDuration
     visible: true
@@ -1420,7 +1422,7 @@ ApplicationWindow {
     Shortcut { sequence: "Shift+F6"; enabled: !activeFileView.newFolderEditing && window.focusNavigationAllowed; onActivated: window.cycleFocus(true) }
     Shortcut { sequence: "F2"; autoRepeat: false; enabled: !activeFileView.newFolderEditing && activeFileView.activeFocus && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && activeFileView.selectionCount === 1 && !activeFileView.typeAheadComposing; onActivated: activeFileView.beginRename() }
     Shortcut { sequences: ["Ctrl+Shift+N", "F7"]; autoRepeat: false; enabled: !activeFileView.newFolderEditing && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.typeAheadComposing && !address.inputMethodComposing; onActivated: activeFileView.beginNewFolder() }
-    Shortcut { sequence: "F9"; enabled: !activeFileView.newFolderEditing && !widePlaces.editorOpen && !narrowPlacesSidebar.editorOpen; onActivated: window.togglePlaces() }
+    Shortcut { sequence: "F9"; enabled: !activeFileView.newFolderEditing && !window.otherModalOpen; onActivated: window.togglePlaces() }
     Shortcut { sequence: "Ctrl+D"; enabled: !activeFileView.newFolderEditing && !window.anyModalOpen && placesModel.ready && !placesModel.busy; onActivated: { if (window.narrowPlaces) { placesDrawer.open(); narrowPlacesSidebar.addCurrent() } else { window.placesVisible = true; widePlaces.addCurrent() } } }
     Shortcut { sequence: "F5"; enabled: !activeFileView.newFolderEditing && !window.anyModalOpen; onActivated: folder.refresh() }
 }
