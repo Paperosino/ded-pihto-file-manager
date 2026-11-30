@@ -20,6 +20,8 @@ static void reply(const QJsonObject& value) {
     std::fflush(stdout);
 }
 class PeerWindow final : public QRasterWindow {
+public:
+    qint64 frameSequence = 0;
 protected:
     bool event(QEvent* event) override {
         // Delivered by Qt's native Wayland pointer-enter path. Do not fabricate
@@ -32,7 +34,7 @@ protected:
         painter.fillRect(QRect(QPoint(), size()), QColor(36, 42, 54));
         painter.setPen(Qt::white);
         painter.drawText(QRect(QPoint(), size()), Qt::AlignCenter, QStringLiteral("Native clipboard peer"));
-        reply({{"painted", true}});
+        reply({{"painted", true}, {"seq", ++frameSequence}});
     }
 };
 int main(int argc, char** argv) {
@@ -71,7 +73,7 @@ int main(int argc, char** argv) {
             if (mode == QClipboard::Selection && !app.clipboard()->supportsSelection()) {
                 reply({{"error", "primary unavailable"}}); continue;
             }
-            if (op == "show") { window.show(); window.requestUpdate(); window.requestActivate(); reply({{"shown", true}}); }
+            if (op == "show") { window.show(); window.requestUpdate(); window.requestActivate(); reply({{"shown", true}, {"frame", window.frameSequence}}); }
             else if (op == "hide") { window.hide(); reply({{"hidden", true}}); }
             else if (op == "publishText") {
                 const auto text = command.value("text");

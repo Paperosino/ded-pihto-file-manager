@@ -8,6 +8,7 @@
 #include <QQuickWindow>
 #include <QSocketNotifier>
 #include <QTimer>
+#include <atomic>
 #include <cstdio>
 #include <unistd.h>
 
@@ -26,6 +27,7 @@ int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
     if (app.platformName() != "wayland") return 2;
     app.setQuitOnLastWindowClosed(false);
+    std::atomic<qint64> frameSequence{0};
     Window window;
     window.setTitle("hics filename policy native probe");
     window.resize(480, 200); window.setColor(QColor(36,42,54));
@@ -58,7 +60,12 @@ int main(int argc, char** argv) {
     QObject::connect(&deadline, &QTimer::timeout, &app, [&] {
         reply({{"fatal", "policy did not settle within fixture deadline"}}); app.exit(5);
     });
-    QObject::connect(&window, &QQuickWindow::frameSwapped, &app, [] { reply({{"painted", true}}); });
+    QObject::connect(&window, &QQuickWindow::frameSwapped, &app, [&] {
+        // Count at emission, including threaded renderers; report on the GUI
+        // thread so queued old reports cannot cross the show acknowledgement.
+        const qint64 seq = ++frameSequence;
+        QMetaObject::invokeMethod(&app, [seq] { reply({{"painted", true}, {"seq", seq}}); }, Qt::QueuedConnection);
+    }, Qt::DirectConnection);
     QObject::connect(&window, &QWindow::activeChanged, &app, [&] { reply({{"active", window.isActive()}}); });
     QByteArray pending;
     QSocketNotifier input(STDIN_FILENO, QSocketNotifier::Read);
@@ -72,7 +79,7 @@ int main(int argc, char** argv) {
             const auto doc=QJsonDocument::fromJson(pending.left(end), &parse); pending.remove(0,end+1);
             if (parse.error!=QJsonParseError::NoError || !doc.isObject()) { reply({{"error","invalid command"}}); continue; }
             const auto c=doc.object(); const auto op=c.value("op").toString();
-            if (op=="show") { window.show(); window.requestActivate(); window.update(); }
+            if (op=="show") { window.show(); window.requestActivate(); window.update(); reply({{"shown",true},{"frame",frameSequence.load()}}); }
             else if (op=="hide") { window.hide(); reply({{"hidden",true}}); }
             else if (op=="prepare") {
                 if (awaiting) { reply({{"error","request pending"}}); continue; }

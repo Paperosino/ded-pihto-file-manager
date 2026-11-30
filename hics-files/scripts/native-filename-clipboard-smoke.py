@@ -86,12 +86,17 @@ def wait(name, predicate, timeout=8):
 def input_command(text):
     sock.sendto(text.encode(),str(control)); assert sock.recv(128).startswith(b'OK ')
 
+def show(name):
+    send(name,op='show')
+    acknowledgement = wait(name,lambda e:e.get('shown'))
+    wait(name,lambda e:e.get('painted') and e['seq'] > acknowledgement['frame'])
+
 def focus(name,pid):
     # Existing module resolves exactly one genuinely mapped surface by client PID.
     endpoints[name]['queued'] = [e for e in endpoints[name]['queued'] if 'active' not in e and 'pointerEntered' not in e]
     other = 'peer' if name == 'probe' else 'probe'
     send(other,op='hide'); wait(other,lambda e:e.get('hidden'))
-    send(name,op='show'); wait(name,lambda e:e.get('painted'))
+    show(name)
     input_command(f'move {pid} 20 {150 if name == "probe" else 20}')
     wait(name,lambda e:e.get('pointerEntered'))
     input_command('button 1'); input_command('button 0')
@@ -139,8 +144,8 @@ try:
     launch('probe',[str(probe)],native_env,True)
     ready=wait('probe',lambda e:e.get('ready'))
     assert ready['nativeV2'] and ready['supportsSelection'] and peer_ready['supportsSelection'], ready
-    send('peer',op='show'); wait('peer',lambda e:e.get('painted'))
-    send('probe',op='show'); wait('probe',lambda e:e.get('painted'))
+    show('peer')
+    show('probe')
     for mode in ('clipboard','primary'):
         for label,payload,expected in (('utf8','новое\r\nимя','новое имя'),('oversize','a'*20000,'a'*251)):
             # Preserve .txt and exercise actual byte limit through foreign bounded-prefix transport.
