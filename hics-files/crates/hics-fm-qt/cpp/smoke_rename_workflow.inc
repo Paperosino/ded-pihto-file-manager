@@ -21,6 +21,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         QRectF galleryOriginalNameRect;
         QJsonObject lateWindow;
         QJsonObject lateTypeAdmission, lateTypeFirstError;
+        QJsonObject completionAdmission, firstCompletionFrame;
         QJsonArray pointerEvents;
         QPointer<QObject> contextMenu;
         bool contextMenuObserved = false;
@@ -777,6 +778,15 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
             if (!click(field, scenario == "focus-context-menu" ? Qt::RightButton : Qt::LeftButton)) { fail("actual editor pointer target unavailable"); return; }
             if (scenario == "focus-context-menu") p.stage = 15;
         } else if (scenario == "cancel") key(Qt::Key_Escape);
+        else if (scenario == "enter-latest-pointer") {
+            key(Qt::Key_Return);
+            if (!owner->property("creatingDirectory").toBool()) { fail("Enter must admit worker before newer pointer intent"); return; }
+            if (!click(filter) || !filter->hasActiveFocus()) { fail("Enter newer actual filter pointer unavailable"); return; }
+            p.completionAdmission = QJsonObject{{"creatingDirectory", true}, {"filterFocus", filter->hasActiveFocus()},
+                {"sourceReceipt", p.receipt}, {"editorSourceReceipt", QJsonDocument::fromJson(view->property("entryEditSourceSnapshot").toString().toUtf8()).array()},
+                {"uri", view->property("renameTargetUri").toString()}, {"inputRevision", view->property("externalInputRevision").toDouble()}};
+            std::fprintf(stderr, "CONTROLLED ORDER: real Enter admitted creating=true then actual filter click in same dispatch\n");
+        }
         else if (scenario == "rapid-input") key(Qt::Key_Return);
         else if (scenario.startsWith("focus-")) {
             if (lateRetain && !p.filterPublicationConnected) {
@@ -828,6 +838,12 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         }
         if (editor && editor->property("continuationPending").toBool()) { p.barrierStage = -1; return; }
         if (!ready() || owner->property("creatingDirectory").toBool()) return;
+        if (scenario == "enter-latest-pointer" && p.firstCompletionFrame.isEmpty()) {
+            p.firstCompletionFrame = QJsonObject{{"frame", qint64(p.frame)}, {"filterFocus", filter && filter->hasActiveFocus()},
+                {"editorOpen", view->property("newFolderEditing").toBool()}, {"ownerUnchanged", owner == p.owner},
+                {"inputRevision", view->property("externalInputRevision").toDouble()}};
+            if (!filter || !filter->hasActiveFocus()) { fail("Enter completion first fresh frame stole newer filter focus"); return; }
+        }
         if (owner != p.owner) { fail("operation changed pane owner"); return; }
         if (lateInput) {
             if (lateRetain && (!p.filterPublicationObserved || p.frame <= p.filterPublicationFrame)) {
@@ -943,6 +959,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         QJsonObject evidence{{"view", mode}, {"case", scenario}, {"rowsBefore", p.before}, {"rowsAfter", rows()},
             {"sourceReceipt", p.receipt}, {"frozenNeighbor", p.neighbor}, {"currentUri", currentUri()},
             {"preArmSnapshot", p.preArmSnapshot}, {"galleryRenameGeometry", p.galleryRenameGeometry}, {"galleryScrollStates", p.galleryScrollStates},
+            {"completionAdmission", p.completionAdmission}, {"firstCompletionFrame", p.firstCompletionFrame},
             {"lateTypeAdmission", p.lateTypeAdmission}, {"lateTypeFirstError", p.lateTypeFirstError},
             {"filterText", filter ? filter->property("text").toString() : QString()},
             {"filterPublication", p.filterPublication}, {"filterPublicationObserved", p.filterPublicationObserved},
