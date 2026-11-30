@@ -1309,7 +1309,14 @@ FocusScope {
                 return
             }
             root.currentIndex = row
-            if (loader.item) loader.item.positionViewAtIndex(row, ListView.Contain)
+            if (loader.item) {
+                // The host's assigned cursor can still equal row after native
+                // row updates moved its viewport. Publish the checked result to
+                // the actual view too; an equal proxy value emits no change.
+                loader.item.currentIndex = row
+                if (loader.item.viewport) loader.item.viewport.currentIndex = row
+                loader.item.positionViewAtIndex(row, ListView.Contain)
+            }
         }
     }
     Connections {
