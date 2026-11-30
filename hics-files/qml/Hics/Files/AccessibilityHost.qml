@@ -47,6 +47,16 @@ Item {
     /// The cursor row of the view. Assigning it moves the cursor of the viewport, the way
     /// the file view and the loader already do it; reading gives `-1` while no view is
     /// loaded.
-    property int currentIndex: viewport ? viewport.currentIndex : -1
+    // Explicit synchronization survives imperative assignments from FileView;
+    // a binding here would be removed by its first cursor write.
+    property int currentIndex: -1
     onCurrentIndexChanged: if (viewport && viewport.currentIndex !== currentIndex) viewport.currentIndex = currentIndex
+    onViewportChanged: currentIndex = viewport ? viewport.currentIndex : -1
+    Connections {
+        target: host.viewport
+        function onCurrentIndexChanged() {
+            if (host.currentIndex !== host.viewport.currentIndex)
+                host.currentIndex = host.viewport.currentIndex
+        }
+    }
 }
