@@ -15,6 +15,10 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_COLUMNS_STRESS")) {
         QString cursorUri;
         QString replacedUri;
         qreal scrollY = 0;
+        QString cachedReceipt;
+        QString cachedUri;
+        QStringList cachedNames;
+        qreal cachedScrollY = 0;
         QSharedPointer<QQuickItemGrabResult> frame;
     };
     static ColumnsStressState stress;
@@ -208,14 +212,57 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_COLUMNS_STRESS")) {
                 stressWindow->close();
                 return;
             }
-            if (!activate(62)) { fail(807, "activate cached parent"); return; }
-            stress.stage = 5; tick(); return;
+            // Preserve the child selection but move the cursor and viewport well
+            // away from row zero before exercising the actual Left/Right actions.
+            columns->forceActiveFocus(); key(Qt::Key_End, Qt::ControlModifier);
+            key(Qt::Key_Up, Qt::ControlModifier);
+            stress.frame = stressWindow->contentItem()->grabToImage();
+            if (!stress.frame) { fail(807, "cached navigation frame request"); return; }
+            connect(stress.frame.data(), &QQuickItemGrabResult::ready, this, &SmokeProbe::check);
+            stress.stage = 41; return;
+        case 41: {
+            if (!stress.frame || stress.frame->image().isNull()) { tick(); return; }
+            stress.frame.clear();
+            auto* list = visualFind(stressWindow->contentItem(), "columnsList-63");
+            const int row = columns->property("currentIndex").toInt();
+            stress.cachedUri = rowUri(active, row);
+            if (!list || !stress.cachedUri.endsWith("/entry-079.txt")
+                    || !QMetaObject::invokeMethod(active, "rowSourceSnapshot", Q_RETURN_ARG(QString, stress.cachedReceipt), Q_ARG(int, row))
+                    || stress.cachedReceipt.isEmpty()) { fail(807, "cached navigation source receipt"); return; }
+            QFile source(QUrl(stress.cachedUri).toLocalFile());
+            if (!source.open(QIODevice::ReadOnly) || source.readAll() != QByteArray("columns stress 62:79")) {
+                fail(807, "cached navigation disk source"); return;
+            }
+            stress.cachedNames = QDir(QFileInfo(source).absolutePath()).entryList(QDir::AllEntries | QDir::NoDotAndDotDot, QDir::Name);
+            if (stress.cachedNames.size() != 82) { fail(807, "cached navigation namespace precondition"); return; }
+            stress.cachedScrollY = list->property("contentY").toReal();
+            if (stress.cachedScrollY <= 0) { fail(807, "cached navigation did not scroll"); return; }
+            stress.stage = 5;
+            key(Qt::Key_Left); tick(); return;
+        }
         case 5:
             if (!activeAt(62) || !settled(active)) { tick(); return; }
-            activate(63); stress.stage = 6; tick(); return;
+            stress.stage = 6;
+            columns->forceActiveFocus(); key(Qt::Key_Right); tick(); return;
         case 6:
             if (!activeAt(63) || !settled(active)) { tick(); return; }
             if (active != stress.deepest) { fail(808, "cached model was recreated"); return; }
+            {
+                auto* list = visualFind(stressWindow->contentItem(), "columnsList-63");
+                int restoredRow = -2;
+                if (!QMetaObject::invokeMethod(active, "rowForSourceSnapshot", Q_RETURN_ARG(int, restoredRow), Q_ARG(QString, stress.cachedReceipt))
+                        || restoredRow < 0 || !list
+                        || list->property("currentIndex").toInt() != restoredRow
+                        || columns->property("currentIndex").toInt() != restoredRow
+                        || columns->property("currentUri").toString() != stress.cachedUri
+                        || qAbs(list->property("contentY").toReal() - stress.cachedScrollY) > 1) {
+                    fail(808, "keyboard cached return lost receipt/cursor/scroll"); return;
+                }
+                const QDir directory(QFileInfo(QUrl(stress.cachedUri).toLocalFile()).absolutePath());
+                if (directory.entryList(QDir::AllEntries | QDir::NoDotAndDotDot, QDir::Name) != stress.cachedNames) {
+                    fail(808, "keyboard cached return changed namespace"); return;
+                }
+            }
             activate(1); stress.stage = 7; tick(); return;
         case 7: {
             if (!activeAt(1) || !settled(active)) { tick(); return; }
@@ -329,7 +376,8 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_COLUMNS_STRESS")) {
             if (!stress.frame->saveToFile(m_output + ".columns-stress.png")) { fail(820, "frame save failed"); return; }
             stress.frame.clear();
             qInfo() << "PASS columns stress: keyboard depth64/depth65 rejection, cache32/reuse,"
-                       " controller eviction cursor+scroll, replacement identity, text/image/mouse toggle/multiselect"
+                       " keyboard cached Left/Right receipt+scroll+namespace, controller eviction cursor+scroll,"
+                       " replacement identity, text/image/mouse toggle/multiselect"
                     << stress.elapsed.elapsed() << "ms";
             stress.done = true;
             tick(); return;
