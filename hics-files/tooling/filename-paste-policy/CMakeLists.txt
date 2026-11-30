@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.27)
 project(filename_paste_policy_probe LANGUAGES CXX)
-set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_AUTOMOC ON)
 find_package(Qt6 6.9 REQUIRED COMPONENTS Quick Test)
 find_package(PkgConfig REQUIRED)
