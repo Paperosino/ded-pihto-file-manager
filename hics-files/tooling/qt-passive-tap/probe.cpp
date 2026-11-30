@@ -27,8 +27,11 @@ int main(int argc, char **argv) {
     auto *source = window->findChild<QQuickItem *>("source");
     auto *lower = window->findChild<QQuickItem *>("lower");
     auto *editor = window->findChild<QQuickItem *>("editor");
-    auto *menu = window->findChild<QObject *>("fieldMenu");
-    if (!source || !lower || !editor || !menu) return 3;
+    if (!source || !lower || !editor) {
+        qCritical() << "FAIL missing initial items" << "source" << bool(source)
+                    << "lower" << bool(lower) << "editor" << bool(editor);
+        return 3;
+    }
     window->setProperty("observerEnabled", mode != "control");
     window->setProperty("baseline", args.contains("--baseline"));
     window->setProperty("consume", mode == "consume");
@@ -68,13 +71,16 @@ int main(int argc, char **argv) {
         const int taps = window->property("taps").toInt();
         const int cancels = window->property("cancels").toInt();
         const int presses = window->property("presses").toInt();
-        const bool passed = mode == "context" ? menu->property("visible").toBool() && taps == 0
+        // ContextMenu.menu is deferred until the real right-click request.
+        auto *menu = mode == "context" ? window->findChild<QObject *>("fieldMenu") : nullptr;
+        const bool menuVisible = menu && menu->property("visible").toBool();
+        const bool passed = mode == "context" ? menuVisible && taps == 0
             : mode == "consume" ? !pressFocusedLower && source->hasActiveFocus() && presses == 1 && taps == 0
             : pressFocusedLower && lower->hasActiveFocus() && presses == 0
                 && taps == (mode == "observer" ? 1 : 0) && (mode != "drag" || cancels == 1);
         qInfo() << (passed ? "PASS" : "FAIL") << mode << "pressFocus" << pressFocusedLower
                 << "taps" << taps << "cancels" << cancels << "presses" << presses
-                << "menu" << menu->property("visible");
+                << "menuFound" << bool(menu) << "menuVisible" << menuVisible;
         app.exit(passed ? 0 : 1);
     }, Qt::QueuedConnection);
     QTimer::singleShot(5000, &app, [&] { qCritical() << "FAIL readiness/frame deadline" << stage; app.exit(4); });
