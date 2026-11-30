@@ -20,7 +20,10 @@ from runtime_validation import validate_runtime
 p = argparse.ArgumentParser(description=__doc__)
 for flag in ('probe', 'peer', 'module', 'weston-prefix', 'qt-wayland-runtime', 'stock-platform-plugins', 'output'):
     p.add_argument('--'+flag, type=Path, required=True)
+p.add_argument('--mode', choices=('all', 'clipboard', 'primary'), default='all',
+    help='all requires PRIMARY support; clipboard is a separately scoped component gate')
 a = p.parse_args()
+modes = ('clipboard', 'primary') if a.mode == 'all' else (a.mode,)
 out = a.output.resolve()
 if not out.is_relative_to(Path('/var/tmp/dpfm')) or out.exists():
     p.error('output must be fresh below /var/tmp/dpfm')
@@ -50,7 +53,7 @@ env['LD_LIBRARY_PATH']=str(prefix/'lib')+':'+str(prefix/'lib/weston')
 processes=[]; logs=[]; endpoints={}; sock=socket.socket(socket.AF_UNIX,socket.SOCK_DGRAM)
 readiness_watch = None
 weston_pidfd = None
-result=dict(status='running', scope=__doc__, filesystem=fs, cases=[], events=[])
+result=dict(status='running', scope=__doc__, requestedMode=a.mode, testedModes=list(modes), filesystem=fs, cases=[], events=[])
 sha=lambda x:hashlib.sha256(x.read_bytes()).hexdigest()
 result['sha256']={str(x):sha(x) for x in (probe,peer,module,prefix/'bin/weston')}
 
@@ -143,10 +146,12 @@ try:
         QT_QPA_PLATFORM_PLUGIN_PATH=str(qt.qpa_platform_plugin_path))
     launch('probe',[str(probe)],native_env,True)
     ready=wait('probe',lambda e:e.get('ready'))
-    assert ready['nativeV2'] and ready['supportsSelection'] and peer_ready['supportsSelection'], ready
+    assert ready['nativeV2'], ready
+    if 'primary' in modes:
+        assert ready['supportsSelection'] and peer_ready['supportsSelection'], 'PRIMARY requested but compositor does not expose selection support: '+repr(ready)
     show('peer')
     show('probe')
-    for mode in ('clipboard','primary'):
+    for mode in modes:
         for label,payload,expected in (('utf8','новое\r\nимя','новое имя'),('oversize','a'*20000,'a'*251)):
             # Preserve .txt and exercise actual byte limit through foreign bounded-prefix transport.
             if mode=='primary':
@@ -171,7 +176,7 @@ try:
         send(name,op='quit');wait(name,lambda e:e.get('quitting'))
         assert endpoints[name]['proc'].wait(timeout=5)==0
     result['status']='passed'
-    print('PASS: foreign stock Qt Wayland Clipboard + PRIMARY -> actual async filename policy; exact UTF8/oversize text and Undo')
+    print('PASS: foreign stock Qt Wayland '+ ' + '.join(modes) +' -> actual async filename policy; exact UTF8/oversize text and Undo; component transport only')
 except BaseException as error:
     result['status']='failed';result['error']=repr(error);raise
 finally:

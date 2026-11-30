@@ -294,3 +294,9 @@ owner replacement, a stalled foreign provider, timeout or editor destruction.
 Those remain separate required native acceptance cases; stock QMimeData does not
 provide a safe asynchronous delayed writer and this fixture does not fake one.
 The command endpoint exposes `invalidate` for future controlled cancellation.
+
+`--mode all` is the default and still requires PRIMARY support from both Qt peers.
+Weston15 kiosk without a PRIMARY global fails this full gate at readiness.
+`--mode clipboard` explicitly scopes the run to Clipboard; `--mode primary`
+requires PRIMARY alone. result.json records requestedMode/testedModes and every
+case records its mode. A Clipboard-only PASS never proves PRIMARY.
