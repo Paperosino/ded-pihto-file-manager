@@ -114,7 +114,7 @@ pub fn recovery_entries(journal: &Journal) -> Vec<RecoveryEntry> {
                 completed_steps: count,
                 copy: *copy,
                 mkdir: *mkdir,
-                create_file: *create_file,
+                create_file: create_file.as_deref().copied(),
                 hardlink: *hardlink,
                 directory_metadata: directory_metadata.as_deref().copied(),
                 symlink: symlink.as_deref().copied(),

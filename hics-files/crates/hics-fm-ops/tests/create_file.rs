@@ -65,14 +65,14 @@ async fn create_file_commits_truthful_kind_policy_identity_and_no_directory_rece
     let rows = events(&journal)?;
     assert_eq!(rows.len(), 3);
     assert!(matches!(
-        rows[0].kind,
+        &rows[0].kind,
         EventKind::Begin {
             kind: MutationKind::CreateFile,
             source: None,
             mkdir: None,
-            create_file: Some(CreateFilePolicy { mode: 0o666, strict_durability: true, .. }),
+            create_file: Some(policy),
             ..
-        }
+        } if policy.mode == 0o666 && policy.strict_durability
     ));
     let text = std::fs::read_to_string(&journal)?;
     assert!(text.contains("\"kind\":\"create_file\""));
@@ -248,7 +248,7 @@ async fn crash_windows_require_review_and_never_replay_or_remove_a_replacement()
                 observed: None,
                 copy: None,
                 mkdir: None,
-                create_file: Some(policy),
+                create_file: Some(Box::new(policy)),
                 hardlink: None,
                 directory_metadata: None,
                 symlink: None,
@@ -334,7 +334,7 @@ async fn create_file_journal_requires_exact_valid_policy_and_no_source()
                 observed: None,
                 copy: None,
                 mkdir: None,
-                create_file: policy,
+                create_file: policy.map(Box::new),
                 hardlink: None,
                 directory_metadata: None,
                 symlink: None,

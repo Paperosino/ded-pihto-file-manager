@@ -575,7 +575,7 @@ impl OperationEngine {
                     EventKind::Begin {
                         copy: copy_policy,
                         mkdir: mkdir_policy,
-                        create_file: create_file_policy,
+                        create_file: create_file_policy.map(Box::new),
                         hardlink: hardlink_policy,
                         directory_metadata: directory_metadata_policy.map(Box::new),
                         symlink: symlink_policy.map(Box::new),

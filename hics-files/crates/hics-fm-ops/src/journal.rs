@@ -146,7 +146,7 @@ pub enum EventKind {
         mkdir: Option<crate::MkdirPolicy>,
         /// Exclusive empty-file creation policy, required only for create_file.
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        create_file: Option<crate::CreateFilePolicy>,
+        create_file: Option<Box<crate::CreateFilePolicy>>,
         /// Explicit copy policy; absent for mkdir/rename and historical records.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         copy: Option<crate::CopyPolicy>,
