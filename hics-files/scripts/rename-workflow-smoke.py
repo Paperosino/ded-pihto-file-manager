@@ -144,6 +144,27 @@ try:
                 png = (case / f'frame.{suffix}.png').read_bytes()
                 assert png.startswith(b'\x89PNG\r\n\x1a\n') and len(png) > 8
             assert evidence['fieldWidth'] > 0 and evidence['fieldHeight'] > 0, evidence
+            if view == 'gallery' and scenario in ('focus-inside', 'focus-own-cancel'):
+                geometry = evidence['galleryRenameGeometry']
+                (case / 'gallery-rename-geometry.json').write_text(json.dumps(geometry, indent=2) + '\n')
+                fx, fy, fw, fh = geometry['field']
+                ax, ay, aw, ah = geometry['actions']
+                gx, gy, gw, gh = geometry['slot'] if geometry['slotPresent'] else geometry['gallery']
+                assert geometry['actionsVisible'] and aw > 0 and ah > 0, geometry
+                # Check field centering before requiring the new slot: baseline side
+                # placement must fail on its measured geometry, not a missing name.
+                expected_center = max(gx + aw / 2, min(fx + fw / 2, gx + gw - aw / 2))
+                assert abs(ax + aw / 2 - expected_center) <= 1, geometry
+                assert geometry['slotPresent'], geometry
+                sx, sy, sw, sh = geometry['slot']
+                expected_center = max(sx + aw / 2, min(fx + fw / 2, sx + sw - aw / 2))
+                assert abs(ax + aw / 2 - expected_center) <= 1, geometry
+                assert sw >= aw and sh >= ah and sx - 1 <= ax and sy - 1 <= ay, geometry
+                assert ax + aw <= sx + sw + 1 and ay + ah <= sy + sh + 1, geometry
+                assert geometry['obstacles'], geometry
+                for obstacle in geometry['obstacles']:
+                    ox, oy, ow, oh = obstacle['rect']
+                    assert min(ax + aw, ox + ow) - max(ax, ox) <= 0.5 or min(ay + ah, oy + oh) - max(ay, oy) <= 0.5, (geometry, obstacle)
             original_uris = [uri(name) for name in sorted(before)]
             assert [row['uri'] for row in evidence['rowsBefore']] == original_uris, evidence
             assert evidence['sourceReceipt'][0]['uri'] == uri(source), evidence

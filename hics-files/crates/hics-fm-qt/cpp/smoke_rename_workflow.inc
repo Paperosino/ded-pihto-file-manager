@@ -15,6 +15,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         QJsonArray before, receipt;
         QJsonObject neighborReceipt;
         QJsonObject preArmSnapshot;
+        QJsonObject galleryRenameGeometry;
         QJsonObject lateWindow;
         QJsonObject lateTypeAdmission, lateTypeFirstError;
         QJsonArray pointerEvents;
@@ -528,6 +529,30 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
             fail("immediate input after F2 must reach the active frozen-source field"); return;
         }
         if (field != p.field || field->property("text").toString() != typed || visibleRect(field).isEmpty()) { fail("real text input/frame mismatch"); return; }
+        if (mode == "gallery" && (scenario == "focus-inside" || scenario == "focus-own-cancel")) {
+            auto* gallery = view->findChild<QQuickItem*>("galleryView");
+            auto* actions = view->findChild<QQuickItem*>("renameActionSurface");
+            auto* slot = view->findChild<QQuickItem*>("galleryRenameActionSlot");
+            QJsonArray obstacles;
+            // Actual visible scene rectangles, independent of editor placement properties.
+            QList<QQuickItem*> pending{gallery};
+            while (!pending.isEmpty()) {
+                auto* item = pending.takeLast();
+                if (!item) continue;
+                pending.append(item->childItems());
+                const auto name = item->objectName();
+                const bool card = item->property("renameAnchorUri").isValid();
+                const bool label = name == "cutVisualName" && item->opacity() > 0;
+                const bool toolbar = qobject_cast<QQuickAbstractButton*>(item) != nullptr;
+                if ((card || label || toolbar) && item->isVisible() && !visibleRect(item).isEmpty())
+                    obstacles.append(QJsonObject{{"kind", card ? "card" : label ? "name" : "toolbar"},
+                        {"objectName", name}, {"rect", rectJson(visibleRect(item))}});
+            }
+            p.galleryRenameGeometry = QJsonObject{{"field", rectJson(frameRect(field))},
+                {"actions", rectJson(frameRect(actions))}, {"actionsVisible", actions && actions->isVisible()},
+                {"gallery", rectJson(visibleRect(gallery))}, {"slotPresent", slot != nullptr},
+                {"slot", rectJson(visibleRect(slot))}, {"obstacles", obstacles}, {"frame", qint64(p.frame)}};
+        }
         p.preArmSnapshot = QJsonObject{{"text", field->property("text").toString()},
             {"cursor", field->property("cursorPosition").toInt()}, {"selectionStart", field->property("selectionStart").toInt()},
             {"selectionEnd", field->property("selectionEnd").toInt()}, {"uri", view->property("renameTargetUri").toString()},
@@ -716,7 +741,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         if (!ready()) return;
         QJsonObject evidence{{"view", mode}, {"case", scenario}, {"rowsBefore", p.before}, {"rowsAfter", rows()},
             {"sourceReceipt", p.receipt}, {"frozenNeighbor", p.neighbor}, {"currentUri", currentUri()},
-            {"preArmSnapshot", p.preArmSnapshot},
+            {"preArmSnapshot", p.preArmSnapshot}, {"galleryRenameGeometry", p.galleryRenameGeometry},
             {"lateTypeAdmission", p.lateTypeAdmission}, {"lateTypeFirstError", p.lateTypeFirstError},
             {"filterText", filter ? filter->property("text").toString() : QString()},
             {"filterPublication", p.filterPublication}, {"filterPublicationObserved", p.filterPublicationObserved},
