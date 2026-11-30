@@ -15,6 +15,7 @@ parser.add_argument('--output', type=Path, required=True)
 parser.add_argument('--language', choices=('en', 'ru'), default='en')
 parser.add_argument('--narrow', action='store_true')
 parser.add_argument('--reduced', action='store_true')
+parser.add_argument('--pointer', action='store_true', help='native pointer reorder, Escape cancellation and restart')
 a = parser.parse_args()
 
 
@@ -40,6 +41,37 @@ home = output / 'home'
 home.mkdir()
 (home / 'Documents').mkdir()
 (home / 'untouched.txt').write_bytes(b'unchanged fixture payload\n')
+if a.pointer:
+    (home / 'Pointer A').mkdir()
+    (home / 'Pointer B').mkdir()
+    os.symlink('untouched.txt', home / 'untouched-link')
+    os.symlink('missing-target', home / 'untouched-dangling')
+    raw = os.fsencode(home) + b'/raw-\xff'
+    with open(raw, 'wb') as file:
+        file.write(b'raw filename payload\n')
+
+
+def inventory(path):
+    # lstat/scandir preserve link objects and raw names; never follow a referent.
+    result = []
+    def walk(directory):
+        for item in sorted(os.scandir(directory), key=lambda item: item.name):
+            info = item.stat(follow_symlinks=False)
+            row = [os.path.relpath(item.path, os.fsencode(path)).hex(), info.st_dev,
+                   info.st_ino, info.st_mode, info.st_size, info.st_mtime_ns]
+            if item.is_symlink():
+                row.append(os.readlink(item.path).hex())
+            elif item.is_file(follow_symlinks=False):
+                with open(item.path, 'rb') as file:
+                    row.append(hashlib.sha256(file.read()).hexdigest())
+            result.append(row)
+            if item.is_dir(follow_symlinks=False):
+                walk(item.path)
+    walk(os.fsencode(path))
+    return result
+
+
+before_inventory = inventory(home)
 config = output / 'config'
 store = config / 'hics-fm'
 store.mkdir(parents=True)
@@ -56,24 +88,28 @@ bookmark_path.write_text('version = 1\nfuture = "preserved"\n\n'
     'label = "Missing fixture"\nicon = "folder"\norder = 10\nunknown = 42\n\n'
     '[[bookmark]]\nid = "fixture-docs"\nuri = ' + json.dumps(uri(home / 'Documents')) + '\n'
     'label = "Documents fixture"\nicon = "folder"\norder = 20\n')
+if a.pointer:
+    original = bookmark_path.read_text()
+    custom = ''.join('[[bookmark]]\nid = "fixture-' + key + '"\nuri = ' + json.dumps(uri(home / ('Pointer ' + key.upper()))) + '\nlabel = "Pointer ' + key.upper() + '"\nicon = "folder"\norder = ' + str(order) + '\n\n' for key, order in (('a', -20), ('b', -10)))
+    bookmark_path.write_text(original.replace('[[bookmark]]', custom + '[[bookmark]]', 1))
 base = {key: value for key, value in os.environ.items() if not key.startswith('HICS_FM_')}
 env = base | dict(HOME=str(home), XDG_RUNTIME_DIR=str(runtime), XDG_CONFIG_HOME=str(config),
     XDG_DATA_HOME=str(output / 'data'), XDG_STATE_HOME=str(output / 'state'), XDG_CACHE_HOME=str(output / 'cache'),
     TMPDIR='/var/tmp/dpfm/tmp', DBUS_SESSION_BUS_ADDRESS='unix:path=' + str(output / 'absent-bus'),
     QT_QPA_PLATFORM='offscreen', QT_QUICK_BACKEND='software', QT_FORCE_STDERR_LOGGING='1',
     LANGUAGE=a.language, LANG='ru_RU.UTF-8' if a.language == 'ru' else 'en_US.UTF-8',
-    HICS_FM_EXPECTED_ROWS='2')
+    HICS_FM_EXPECTED_ROWS=str(len(os.listdir(home))))
 env['LC_ALL'] = env['LANG']
 if a.narrow:
     env['HICS_FM_SMOKE_NARROW'] = '1'
 if a.reduced:
     env['HICS_FM_REDUCED_MOTION'] = '1'
 result = dict(status='running', appSha256=hashlib.sha256(binary.read_bytes()).hexdigest(),
-    language=a.language, narrow=a.narrow, reduced=a.reduced,
-    unproved=['physical compositor input', 'DnD pointer gesture', 'multiple windows', 'sidebar config persistence', 'VFS symlink canonicalization'])
+    language=a.language, narrow=a.narrow, reduced=a.reduced, pointer=a.pointer,
+    unproved=['physical compositor input', 'multiple windows', 'sidebar config persistence', 'VFS symlink canonicalization'])
 try:
     saved_id = None
-    for phase in ('write', 'read'):
+    for phase in (('pointer-write', 'pointer-read') if a.pointer else ('write', 'read')):
         completed = subprocess.run([str(binary), '--smoke-test'], env=env | dict(HICS_FM_SMOKE_PLACES=phase,
             HICS_FM_SMOKE_OUTPUT=str(output / phase)), capture_output=True, text=True, timeout=25)
         log = completed.stdout + completed.stderr
@@ -85,6 +121,19 @@ try:
         doc = tomllib.loads(bookmark_path.read_text())
         assert doc['version'] == 1 and doc['future'] == 'preserved'
         rows = sorted(doc['bookmark'], key=lambda row: (row['order'], row['id']))
+        if a.pointer:
+            assert [row['id'] for row in rows] == ['fixture-b', 'fixture-a', 'fixture-missing', 'fixture-docs'], rows
+            assert rows[0]['uri'] == uri(home / 'Pointer B') and rows[1]['uri'] == uri(home / 'Pointer A')
+            assert rows[2]['unknown'] == 42 and rows[2]['label'] == 'Missing fixture'
+            assert inventory(home) == before_inventory, 'pointer reorder mutated filesystem leaves'
+            snapshot = json.loads((output / (phase + '.json')).read_text())
+            for key, index in (('fixture-b', 0), ('fixture-a', 1)):
+                row = next(row for row in snapshot if row['id'] == key)
+                assert row['bookmarkId'] == key and row['bookmarkIndex'] == index and row['kind'] == 'bookmark', row
+            missing = next(row for row in snapshot if row['id'] == 'fixture-missing')
+            assert not missing['available'] and missing['badge'] == 'unavailable'
+            (output / (phase + '.toml')).write_text(bookmark_path.read_text())
+            continue
         assert len(rows) == 2 and rows[0]['id'] == 'fixture-missing', rows
         assert rows[0]['unknown'] == 42
         assert rows[0]['label'] == ('Missing fixture' if phase == 'write' else 'Externally changed')
@@ -97,6 +146,8 @@ try:
         snapshot = json.loads((output / (phase + '.json')).read_text())
         missing = next(row for row in snapshot if row['id'] == 'fixture-missing')
         assert not missing['available'] and missing['badge'] == 'unavailable'
+    if not a.pointer:
+        result['unproved'].append('DnD pointer gesture')
     result['status'] = 'pass'
 except Exception as error:
     result['status'] = 'fail'

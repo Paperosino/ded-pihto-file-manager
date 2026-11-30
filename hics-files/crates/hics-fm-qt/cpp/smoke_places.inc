@@ -5,6 +5,8 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PLACES")) {
         quint64 frames = 0, barrier = 0;
         bool connected = false, dispatching = false;
         bool modalDrawerVisible = false, modalPlacesVisible = false;
+        QPointF dragStart, dragEnd;
+        int wheels = 0;
         ulong timestamp = 2900000;
         QElapsedTimer deadline;
     };
@@ -109,6 +111,15 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PLACES")) {
         if (!ready()) return;
         if (!places->property("error").toString().isEmpty()) { fail("initial places error"); return; }
         if (entry("fixture-missing").isEmpty() || entry("fixture-missing").value("available").toBool()) { fail("missing bookmark was removed or marked available"); return; }
+        if (phase == "pointer-read") {
+            if (entry("fixture-b").value("bookmarkIndex").toInt() != 0 || entry("fixture-a").value("bookmarkIndex").toInt() != 1) { fail("pointer restart order/id lost"); return; }
+            p.stage = 30; return;
+        }
+        if (phase == "pointer-write") {
+            if (entry("fixture-a").value("bookmarkIndex").toInt() != 0 || entry("fixture-b").value("bookmarkIndex").toInt() != 1) { fail("invalid adjacent custom bookmark fixture"); return; }
+            if (narrow) key(Qt::Key_F9);
+            p.stage = 100; return;
+        }
         if (phase == "read") {
             if (entry("home").value("label").toString() != "Renamed home" || entry("home").value("bookmarkId").toString().isEmpty()) { fail("restart lost label/id"); return; }
             // Atomic outside replacement must be observed without refresh or page recreation.
@@ -123,6 +134,78 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PLACES")) {
         if (phase != "write") { fail("unknown phase"); return; }
         if (narrow) { key(Qt::Key_F9); p.stage = 10; return; }
         p.stage = 1; return;
+    }
+    // Native window input only: never invoke a reorder/drop handler as a gesture.
+    auto sendMouse = [&](QEvent::Type type, QPointF at, Qt::MouseButtons buttons) {
+        QMouseEvent event(type, at, window->mapToGlobal(at), type == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton, buttons, Qt::NoModifier);
+        event.setTimestamp(++p.timestamp);
+        QCoreApplication::sendEvent(window, &event);
+    };
+    auto visibleCentre = [&](QQuickItem* item) {
+        if (!item || !item->isVisible() || !item->isEnabled()) return false;
+        const auto at = item->mapToScene(QPointF(item->width()/2, item->height()/2));
+        for (auto* ancestor = item->parentItem(); ancestor; ancestor = ancestor->parentItem())
+            if (ancestor->clip() && !ancestor->contains(ancestor->mapFromScene(at))) return false;
+        return window->contentItem()->contains(window->contentItem()->mapFromScene(at));
+    };
+    if (p.stage == 100) {
+        if ((narrow && !drawer->property("opened").toBool()) || !frameReady() || list->property("moving").toBool()) return;
+        auto* a = visualChild(sidebar, "place-fixture-a");
+        auto* b = visualChild(sidebar, "place-fixture-b");
+        if (!visibleCentre(a) || !visibleCentre(b)) {
+            if (++p.wheels > 12) { fail("custom bookmark pair not pointer-visible after wheel"); return; }
+            const auto at = list->mapToScene(QPointF(list->width()/2, list->height()/2));
+            sendMouse(QEvent::MouseMove, at, Qt::NoButton);
+            QWheelEvent wheel(at, window->mapToGlobal(at), QPoint(), QPoint(0, -240), Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+            wheel.setTimestamp(++p.timestamp); QCoreApplication::sendEvent(window, &wheel);
+            p.barrierStage = -1; return;
+        }
+        p.dragStart = a->mapToScene(QPointF(a->width()/2, a->height()/2));
+        p.dragEnd = b->mapToScene(QPointF(b->width()/2, b->height()/2));
+        sendMouse(QEvent::MouseMove, p.dragStart, Qt::NoButton);
+        sendMouse(QEvent::MouseButtonPress, p.dragStart, Qt::LeftButton);
+        if (!a->property("down").toBool()) { fail("drag source press not delivered"); return; }
+        p.stage = 101; return;
+    }
+    if (p.stage == 101 || p.stage == 105) {
+        if (!frameReady()) return;
+        sendMouse(QEvent::MouseMove, p.dragStart + QPointF(24, 0), Qt::LeftButton);
+        p.stage = p.stage == 101 ? 102 : 106; return;
+    }
+    if (p.stage == 102 || p.stage == 106) {
+        if (!frameReady()) return;
+        auto* b = visualChild(sidebar, "place-fixture-b");
+        if (!visibleCentre(b)) { fail("drag target became clipped"); return; }
+        p.dragEnd = b->mapToScene(QPointF(b->width()/2, b->height()/2));
+        sendMouse(QEvent::MouseMove, p.dragEnd, Qt::LeftButton);
+        p.stage = p.stage == 102 ? 103 : 107; return;
+    }
+    if (p.stage == 103) {
+        if (!frameReady()) return;
+        key(Qt::Key_Escape);
+        sendMouse(QEvent::MouseButtonRelease, p.dragEnd, Qt::NoButton);
+        p.stage = 104; return;
+    }
+    if (p.stage == 104) {
+        if (!ready() || !frameReady()) return;
+        if (entry("fixture-a").value("bookmarkIndex").toInt() != 0 || entry("fixture-b").value("bookmarkIndex").toInt() != 1) { fail("Escape drag cancellation persisted a reorder"); return; }
+        auto* a = visualChild(sidebar, "place-fixture-a");
+        if (!visibleCentre(a)) { fail("second drag source clipped"); return; }
+        p.dragStart = a->mapToScene(QPointF(a->width()/2, a->height()/2));
+        sendMouse(QEvent::MouseMove, p.dragStart, Qt::NoButton);
+        sendMouse(QEvent::MouseButtonPress, p.dragStart, Qt::LeftButton);
+        if (!a->property("down").toBool()) { fail("second drag source press not delivered"); return; }
+        p.stage = 105; return;
+    }
+    if (p.stage == 107) {
+        if (!frameReady()) return;
+        sendMouse(QEvent::MouseButtonRelease, p.dragEnd, Qt::NoButton);
+        p.stage = 108; return;
+    }
+    if (p.stage == 108) {
+        if (!ready() || !frameReady()) return;
+        if (entry("fixture-a").value("bookmarkIndex").toInt() != 1 || entry("fixture-b").value("bookmarkIndex").toInt() != 0) { fail("native pointer drop did not commit exactly one reorder"); return; }
+        p.stage = 30; return;
     }
     if (p.stage == 10) { if (!drawer->property("opened").toBool() || !frameReady()) return; p.stage = 1; }
     if (p.stage == 1) {
