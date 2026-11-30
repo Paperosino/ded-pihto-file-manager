@@ -147,15 +147,24 @@ Rectangle {
                 width: ListView.view.width
                 height: button.implicitHeight
                 readonly property var record: ({id:model.id, uri:model.uri, label:model.label, icon:model.icon, group:model.group, kind:model.kind, badge:model.badge, available:model.available, bookmarkId:model.bookmarkId, bookmarkIndex:model.bookmarkIndex})
-                Drag.active: reorder.active
-                Drag.source: destination
-                Drag.keys: ["hics-bookmark"]
-                Drag.supportedActions: Qt.MoveAction
+                Item {
+                    id: dragPoint
+                    // The row stays in its layout; only the internal drag position
+                    // follows the pointer, so neighbouring targets receive move/drop.
+                    x: reorder.centroid.position.x
+                    y: reorder.centroid.position.y
+                    Drag.source: destination
+                    Drag.keys: ["hics-bookmark"]
+                    Drag.supportedActions: Qt.MoveAction
+                }
                 DragHandler {
                     id: reorder
                     target: null
                     enabled: destination.model.bookmarkId.length > 0 && !sidebar.places.busy
-                    onActiveChanged: if (!active) destination.Drag.drop()
+                    onActiveChanged: {
+                        if (active) dragPoint.Drag.active = true
+                        else { dragPoint.Drag.drop(); dragPoint.Drag.active = false }
+                    }
                 }
                 DropArea {
                     anchors.fill: parent
