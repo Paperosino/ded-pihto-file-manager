@@ -174,7 +174,7 @@ Rectangle {
         }
         else directoryModel.createDirectory(nameField.text)
     }
-    height: renameMode ? contents.implicitHeight
+    height: renameMode ? (reservedActions && !anchoredPlacement ? occupiedBottom : contents.implicitHeight)
         : contents.implicitHeight + Theme.small * 2 + (supportScroll.visible ? Theme.small + supportScroll.height : 0)
     color: renameMode && anchoredPlacement ? "transparent" : Theme.surfaceContainerHigh
     radius: Theme.radiusMedium

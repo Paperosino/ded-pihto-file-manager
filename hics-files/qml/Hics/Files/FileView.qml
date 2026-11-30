@@ -157,15 +157,38 @@ FocusScope {
         return loader.item.viewport !== undefined ? loader.item.viewport : loader.item
     }
     readonly property rect renameActionRect: {
-        if (!galleryActive || !loader.item || !loader.item.renameActionSlot)
-            return Qt.rect(0, 0, 0, 0)
+        if (!galleryActive || !loader.item || !loader.item.renameActionSlot
+                || renameTargetRect.width <= 0) return Qt.rect(0, 0, 0, 0)
         const slot = loader.item.renameActionSlot
-        let ancestor = slot
-        while (ancestor && ancestor !== root) {
-            ancestor.x; ancestor.y; ancestor.width; ancestor.height
-            ancestor = ancestor.parent
-        }
+        const name = renameNameSlot(renameTargetUri)
+        if (!name) return Qt.rect(0, 0, 0, 0)
         const point = slot.mapToItem(root, 0, 0)
+        const fieldHeight = creationEditor.fieldBottom - creationEditor.fieldTop
+        const fieldTop = renameTargetRect.y + (renameTargetRect.height - fieldHeight) / 2
+        const fieldBottom = fieldTop + fieldHeight
+        // The editor is pane-owned, so check both projected surfaces against the
+        // real clip chain rather than inheriting the scrolling card's visibility.
+        for (const item of [slot, name]) {
+            let ancestor = item
+            while (ancestor && ancestor !== root) {
+                ancestor.x; ancestor.y; ancestor.width; ancestor.height
+                if (ancestor.clip) {
+                    const clip = ancestor.mapToItem(root, 0, 0)
+                    const left = item === slot ? point.x : renameTargetRect.x
+                    const top = item === slot ? point.y : fieldTop
+                    const right = left + item.width
+                    const bottom = item === slot ? point.y + slot.height : fieldBottom
+                    if (left < clip.x || right > clip.x + ancestor.width
+                            || top < clip.y || bottom > clip.y + ancestor.height)
+                        return Qt.rect(0, 0, 0, 0)
+                }
+                ancestor = ancestor.parent
+            }
+        }
+        if (point.y < loader.y || point.y + slot.height > root.height
+                || fieldTop < loader.y || fieldBottom > root.height
+                || point.y + slot.height > fieldTop)
+            return Qt.rect(0, 0, 0, 0)
         return Qt.rect(point.x, point.y, slot.width, slot.height)
     }
     function renameNameSlot(uri) {
@@ -552,6 +575,7 @@ FocusScope {
         targetUri: root.renameTargetUri
         readonly property rect targetRect: root.renameTargetRect
         readonly property bool anchored: renameMode && targetRect.width > 0
+            && (!root.galleryActive || root.renameActionRect.width > 0)
         x: anchored ? Math.max(0, Math.min(root.width - width, targetRect.x)) : renameMode ? Theme.small : 0
         // Keep the input frame inside the viewport; the taller action row may
         // use the existing gap above the pane without displacing the name.
@@ -563,8 +587,13 @@ FocusScope {
         anchoredPlacement: anchored
         viewportHeight: root.height
         viewportWidth: root.width
-        sourceEntryRect: root.renameTargetEntryRect
-        reservedActionRect: root.renameActionRect
+        sourceEntryRect: root.galleryActive && !anchored ? Qt.rect(0, 0, 0, 0) : root.renameTargetEntryRect
+        // A clipped ribbon never exports actions into window chrome. Keep the
+        // same editor/draft in a measured, explicit pane surface until it fits.
+        reservedActionRect: !root.galleryActive || !renameMode ? Qt.rect(0, 0, 0, 0)
+            : anchored ? root.renameActionRect
+                : Qt.rect(Theme.small, y + fieldBottom + Theme.small,
+                    Math.max(0, root.width - Theme.small * 2), actionBlockHeight)
         viewportTop: loader.y
         visible: root.newFolderEditing
         directoryModel: root.entryEditOwner || root.activeDirectoryModel
@@ -1541,7 +1570,7 @@ FocusScope {
         id: galleryViewComponent
         GalleryView {
             interactionEnabled: !root.newFolderEditing && !root.externalModalOpen
-            renameEditingUri: root.inlineRenameUri
+            renameEditingUri: root.newFolderEditing && root.renamingEntry ? root.renameTargetUri : ""
             renameActionHeight: creationEditor.actionBlockHeight
             renameActionsActive: root.newFolderEditing && root.renamingEntry
             pasteReadPending: root.pasteReadPending
