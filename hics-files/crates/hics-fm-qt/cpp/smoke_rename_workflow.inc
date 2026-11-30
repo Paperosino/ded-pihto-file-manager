@@ -20,6 +20,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         QJsonArray pointerEvents;
         QPointer<QObject> contextMenu;
         bool contextMenuObserved = false;
+        int menuStep = 0;
+        QJsonArray menuActions;
         QString neighbor;
     };
     static RenameWorkflowProbe p;
@@ -422,7 +424,12 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
     if (p.stage == 6) {
         if (!ready()) return;
         p.stage = 7;
-        if (scenario == "focus-drag") {
+        if (scenario == "focus-menu-actions") {
+            // Controlled fixture clipboard setup; all subsequent clipboard changes
+            // must come from real menu commands on this frozen editor.
+            QGuiApplication::clipboard()->setText(QStringLiteral("rename-menu-seed"));
+            p.stage = 17;
+        } else if (scenario == "focus-drag") {
             if (!click(filter, Qt::LeftButton, true)) { fail("outside drag target unavailable"); return; }
         } else if (scenario == "focus-support") {
             if (!click(view->findChild<QQuickItem*>("renameSupportScroll"), Qt::LeftButton, false, true)) { fail("actual visible support padding unavailable"); return; }
@@ -485,11 +492,11 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
             }
             capture(".result.png", 8); return;
         }
-        if (invalid || scenario == "programmatic-focus" || scenario == "focus-inside" || scenario == "focus-context-menu" || scenario == "focus-drag" || scenario == "focus-support") {
+        if (invalid || scenario == "programmatic-focus" || scenario == "focus-inside" || scenario == "focus-context-menu" || scenario == "focus-drag" || scenario == "focus-support" || scenario == "focus-menu-actions") {
             if (!view->property("newFolderEditing").toBool() || field != p.field
                 || field->property("text").toString() != typed || view->property("renameTargetUri").toString() != source
                 || currentUri() != source || selection() != p.receipt) { fail("failed/excluded input discarded frozen draft/current/selection"); return; }
-            if ((scenario == "focus-inside" || scenario == "focus-context-menu")
+            if ((scenario == "focus-inside" || scenario == "focus-context-menu" || scenario == "focus-menu-actions")
                 && (!field->hasActiveFocus() || !owner->property("creationError").toString().isEmpty())) { fail("editor interaction committed/refocused away from intact draft"); return; }
             if (invalid && (owner->property("creationError").toString().isEmpty() || !field->hasActiveFocus())) { fail("invalid outside click must retain inline error and refocus editor"); return; }
             if (scenario == "programmatic-focus" && (!filter->hasActiveFocus() || !owner->property("creationError").toString().isEmpty())) { fail("programmatic focus incorrectly committed/refocused"); return; }
@@ -524,7 +531,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
             {"cancelLateInjected", p.cancelLateInjected}, {"lateWindow", p.lateWindow},
             {"rapidInputSameDispatch", p.rapidInputSameDispatch},
             {"pointerEvents", p.pointerEvents}, {"finalFocus", focusSnapshot()},
-            {"contextMenuObserved", p.contextMenuObserved},
+            {"contextMenuObserved", p.contextMenuObserved}, {"menuActions", p.menuActions},
+            {"clipboardText", QGuiApplication::clipboard()->text()},
             {"fieldText", field ? field->property("text").toString() : QString()},
             {"fieldCursor", field ? field->property("cursorPosition").toInt() : -1},
             {"fieldSelectionStart", field ? field->property("selectionStart").toInt() : -1},
@@ -616,6 +624,91 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         if (!ready()) return;
         if (p.contextMenu && p.contextMenu->property("visible").toBool()) { fail("Escape did not close field context menu"); return; }
         p.stage = 7; return;
+    }
+    if (p.stage == 17) {
+        if (!ready()) return;
+        if (!field || field != p.field || !field->hasActiveFocus() || !view->property("newFolderEditing").toBool()
+            || owner != p.owner || owner->property("creatingDirectory").toBool() || selection() != p.receipt
+            || currentUri() != source || view->property("renameTargetUri").toString() != source
+            || QJsonDocument::fromJson(view->property("entryEditSourceSnapshot").toString().toUtf8()).array() != p.receipt) {
+            fail("menu action sequence lost frozen editor/source before real right click"); return;
+        }
+        p.contextMenu.clear();
+        if (!click(field, Qt::RightButton)) { fail("menu sequence actual field right click unavailable"); return; }
+        p.stage = 18; return;
+    }
+    if (p.stage == 18) {
+        if (!ready()) return;
+        for (auto* popup : root->findChildren<QObject*>())
+            if (popup->inherits("QQuickMenu") && popup->property("visible").toBool()) p.contextMenu = popup;
+        if (!p.contextMenu) {
+            for (auto* popup : window->contentItem()->findChildren<QObject*>())
+                if (popup->inherits("QQuickMenu") && popup->property("visible").toBool()) p.contextMenu = popup;
+        }
+        if (!p.contextMenu) { fail("actual field right click did not expose action menu"); return; }
+        if (!p.contextMenu->property("opened").toBool()) return;
+        p.contextMenuObserved = true;
+        const QStringList actions{QStringLiteral("SelectAll"), QStringLiteral("Copy"), QStringLiteral("Cut"),
+            QStringLiteral("Paste"), QStringLiteral("Undo"), QStringLiteral("Redo"), QStringLiteral("SelectAll"),
+            QStringLiteral("Delete"), QStringLiteral("Undo"), QStringLiteral("SelectAll"), QStringLiteral("Copy")};
+        if (p.menuStep < 0 || p.menuStep >= actions.size()) { fail("menu action sequence index invalid"); return; }
+        const bool writable = !field->property("readOnly").toBool();
+        const bool selected = !field->property("selectedText").toString().isEmpty();
+        const QList<QPair<QString, bool>> expectedEnabled{
+            {QStringLiteral("Undo"), writable && field->property("canUndo").toBool()},
+            {QStringLiteral("Redo"), writable && field->property("canRedo").toBool()},
+            {QStringLiteral("Cut"), writable && selected}, {QStringLiteral("Copy"), selected},
+            {QStringLiteral("Paste"), writable && field->property("canPaste").toBool()},
+            {QStringLiteral("Delete"), writable && selected},
+            {QStringLiteral("SelectAll"), !field->property("text").toString().isEmpty()}};
+        QJsonObject enabledReceipt;
+        for (const auto& entry : expectedEnabled) {
+            auto* action = p.contextMenu->findChild<QQuickItem*>(QStringLiteral("renameText")+entry.first+QStringLiteral("Action"));
+            if (!action || action->isEnabled() != entry.second) {
+                qWarning() << "rename-menu enabled mismatch" << entry.first << "expected" << entry.second << "action" << action;
+                fail("actual text menu action enabled state disagrees with field semantics"); return;
+            }
+            enabledReceipt.insert(entry.first, action->isEnabled());
+        }
+        auto* action = p.contextMenu->findChild<QQuickItem*>(QStringLiteral("renameText")+actions[p.menuStep]+QStringLiteral("Action"));
+        QJsonObject receipt{{"step", p.menuStep}, {"action", actions[p.menuStep]}, {"enabled", enabledReceipt},
+            {"textBefore", field->property("text").toString()}, {"clipboardBefore", QGuiApplication::clipboard()->text()},
+            {"sourceReceipt", p.receipt}};
+        if (!click(action)) { fail("real enabled text menu action frame unavailable"); return; }
+        p.menuActions.append(receipt);
+        p.stage = 19; return;
+    }
+    if (p.stage == 19) {
+        if (!ready()) return;
+        if (p.contextMenu && p.contextMenu->property("visible").toBool()) return;
+        const bool empty = p.menuStep == 2 || p.menuStep == 4 || p.menuStep == 7;
+        const auto expectedText = empty ? QString() : typed;
+        const auto clipboard = p.menuStep == 0 ? QStringLiteral("rename-menu-seed") : typed;
+        const bool allSelected = p.menuStep == 0 || p.menuStep == 1 || p.menuStep == 6 || p.menuStep == 9 || p.menuStep == 10;
+        if (!field || field != p.field || !field->hasActiveFocus() || field->property("text").toString() != expectedText
+            || QGuiApplication::clipboard()->text() != clipboard || !view->property("newFolderEditing").toBool()
+            || owner != p.owner || owner->property("creatingDirectory").toBool() || selection() != p.receipt
+            || currentUri() != source || view->property("renameTargetUri").toString() != source
+            || QJsonDocument::fromJson(view->property("entryEditSourceSnapshot").toString().toUtf8()).array() != p.receipt
+            || !owner->property("creationError").toString().isEmpty()
+            || (allSelected && (field->property("selectionStart").toInt() != 0 || field->property("selectionEnd").toInt() != typed.size()))) {
+            qWarning() << "rename-menu result mismatch step" << p.menuStep << "expectedText" << expectedText
+                << "actualText" << (field ? field->property("text") : QVariant()) << "focus" << window->activeFocusItem()
+                << "clipboard" << QGuiApplication::clipboard()->text();
+            fail("real text menu command lost focus, expected edit/clipboard, or frozen source"); return;
+        }
+        auto receipt = p.menuActions.last().toObject();
+        receipt.insert("textAfter", field->property("text").toString());
+        receipt.insert("clipboardAfter", QGuiApplication::clipboard()->text());
+        receipt.insert("focusAfter", focusSnapshot());
+        receipt.insert("selectionStart", field->property("selectionStart").toInt());
+        receipt.insert("selectionEnd", field->property("selectionEnd").toInt());
+        p.menuActions.replace(p.menuActions.size()-1, receipt);
+        if (++p.menuStep == 11) {
+            std::fprintf(stderr, "CONTROLLED MENU: real SelectAll Copy Cut Paste Undo Redo SelectAll Delete Undo SelectAll Copy preserved frozen rename source\n");
+            p.stage = 7;
+        } else p.stage = 17;
+        return;
     }
     if (p.stage == 9) {
         if (!ready() || view->property("newFolderEditing").toBool() || owner->property("creatingDirectory").toBool()) return;

@@ -16,7 +16,7 @@ from fixture_inventory import inventory
 
 VIEWS = ('icons', 'details', 'columns', 'tree', 'gallery')
 CASES = ('next', 'next-chain', 'repeat-submit', 'repeat-submit-late', 'cancel-after-worker', 'rapid-input', 'previous', 'same-name', 'last-boundary', 'first-boundary',
-         'focus-valid', 'focus-conflict', 'focus-conflict-late-type', 'focus-invalid', 'focus-own-cancel', 'focus-inside', 'focus-context-menu', 'focus-drag', 'focus-support', 'cancel',
+         'focus-valid', 'focus-conflict', 'focus-conflict-late-type', 'focus-invalid', 'focus-own-cancel', 'focus-inside', 'focus-context-menu', 'focus-menu-actions', 'focus-drag', 'focus-support', 'cancel',
          'tab-conflict', 'tab-invalid', 'latest-pointer', 'programmatic-focus', 'tree-parent-next')
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--binary', type=Path, required=True)
@@ -153,9 +153,25 @@ try:
                 pointer = evidence['pointerEvents'][-1]
                 expected_target = ('createFolderCancel' if scenario == 'focus-own-cancel'
                                    else 'newFolderName' if scenario in ('focus-inside', 'focus-context-menu')
+                                   else 'renameTextCopyAction' if scenario == 'focus-menu-actions'
                                    else 'renameSupportScroll' if scenario == 'focus-support' else 'filterNeedle')
                 assert pointer['target'] == expected_target and pointer['sourceReceipt'] == evidence['sourceReceipt'], evidence
-                assert pointer['focusBefore']['field'], evidence
+                if scenario != 'focus-menu-actions':
+                    assert pointer['focusBefore']['field'], evidence
+                if scenario == 'focus-menu-actions':
+                    actions = ['SelectAll', 'Copy', 'Cut', 'Paste', 'Undo', 'Redo', 'SelectAll', 'Delete', 'Undo', 'SelectAll', 'Copy']
+                    assert evidence['contextMenuObserved'] and len(evidence['menuActions']) == len(actions), evidence
+                    assert evidence['clipboardText'] == typed and evidence['fieldText'] == typed, evidence
+                    assert evidence['fieldSelectionStart'] == 0 and evidence['fieldSelectionEnd'] == len(typed), evidence
+                    assert evidence['editorOpen'] and evidence['fieldFocus'] and evidence['error'] == '', evidence
+                    assert evidence['selected'] == evidence['sourceReceipt'] and evidence['editorSourceReceipt'] == evidence['sourceReceipt'], evidence
+                    for index, receipt in enumerate(evidence['menuActions']):
+                        assert receipt['step'] == index and receipt['action'] == actions[index], evidence
+                        assert receipt['enabled'][actions[index]] and receipt['focusAfter']['field'], receipt
+                        assert receipt['sourceReceipt'] == evidence['sourceReceipt'], receipt
+                        assert receipt['textAfter'] == ('' if index in (2, 4, 7) else typed), receipt
+                        assert receipt['clipboardAfter'] == ('rename-menu-seed' if index == 0 else typed), receipt
+                    assert 'CONTROLLED MENU: real SelectAll Copy Cut Paste Undo Redo SelectAll Delete Undo SelectAll Copy preserved frozen rename source' in log, log
                 if scenario == 'focus-drag':
                     assert pointer['drag'], evidence
                 if scenario in ('focus-drag', 'focus-support'):
