@@ -29,6 +29,31 @@ class CatalogGateTests(unittest.TestCase):
             gate.check_catalog(path, "", problems)
             return problems
 
+    def test_compiled_catalog_freshness_uses_lookup_contents(self):
+        with tempfile.TemporaryDirectory(dir="/var/tmp/dpfm", prefix="catalog-test-") as directory:
+            path = Path(directory) / "fixture.ts"
+            path.write_text('<TS version="2.1" language="ru_RU"><context><name>NewFolderEditor</name>'
+                            + message("Undo", "Отменить") + '</context></TS>')
+            tool = gate.shutil.which("lrelease6") or gate.shutil.which("lrelease", path="/usr/lib/qt6/bin")
+            self.assertIsNotNone(tool, "Qt 6 lrelease is required")
+            problems = []
+            gate.check_compiled_catalog(path, problems)
+            self.assertTrue(any("missing compiled" in p for p in problems))
+            gate.subprocess.run([tool, str(path), "-qm", str(path.with_suffix(".qm"))],
+                                capture_output=True, check=True)
+            problems = []
+            gate.check_compiled_catalog(path, problems)
+            self.assertEqual([], problems)
+            # Same identity with an outdated value must fail, not just missing keys.
+            path.write_text(path.read_text().replace("Отменить", "Отмена"))
+            problems = []
+            gate.check_compiled_catalog(path, problems)
+            self.assertTrue(any("stale compiled" in p for p in problems))
+            path.write_text(path.read_text().replace("<name>NewFolderEditor</name>", "<name>OtherEditor</name>"))
+            problems = []
+            gate.check_compiled_catalog(path, problems)
+            self.assertTrue(any("stale compiled" in p for p in problems))
+
     def test_plural_counts_and_empty_forms(self):
         for language, count in (("en_US", 2), ("ru_RU", 3)):
             with self.subTest(language=language):

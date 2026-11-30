@@ -15,12 +15,19 @@ Rules enforced (each names the requirement it implements):
 * REQ-I18N-003 — no source string may be built by concatenation: a message whose source
   begins or ends with a space, or contains ` ·`, is flagged for review.
 
+* All embedded QM catalogs (including pseudolocale) must match a fresh Qt 6
+  lrelease compilation semantically, checked with Qt 6 lconvert.
+
 Usage: python3 scripts/check-translations.py [i18n_dir]
 Exit: 0 ok, 1 violations, 2 bad arguments.
 """
 from __future__ import annotations
 
+import os
 import re
+import shutil
+import subprocess
+import tempfile
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -145,6 +152,54 @@ def check_catalog(path: Path, language: str, problems: list[str]) -> int:
     return checked
 
 
+def check_compiled_catalog(path: Path, problems: list[str]) -> None:
+    """Compare actual QM lookups with a fresh Qt 6 compilation, not mtimes.
+
+    Dump both QMs with the same lconvert so different Qt serialization versions
+    do not create false failures. Compare all compiled identities and values,
+    including disambiguation and plural forms; TS metadata remains checked above.
+    """
+    tools = {}
+    for name in ("lrelease", "lconvert"):
+        tools[name] = shutil.which(name + "6") or shutil.which(name, path="/usr/lib/qt6/bin")
+        if not tools[name]:
+            problems.append(f"{path}: Qt 6 {name} is required to verify compiled catalogs")
+            return
+    compiled = path.with_suffix(".qm")
+    if not compiled.is_file():
+        problems.append(f"{compiled}: missing compiled catalog; regenerate with Qt 6 lrelease")
+        return
+    # Honor an explicit scratch location, but reject RAM-backed storage before
+    # invoking Qt. /var/tmp is the portable disk-scratch fallback, never /tmp.
+    scratch = Path(os.environ.get("TMPDIR", "/var/tmp"))
+    try:
+        filesystem = subprocess.run(["findmnt", "-n", "-o", "FSTYPE", "-T", str(scratch)],
+                                    capture_output=True, text=True, timeout=10, check=True).stdout.strip()
+        if not scratch.is_dir() or not filesystem or filesystem in ("tmpfs", "ramfs"):
+            raise ValueError(f"{scratch} is not an existing disk scratch directory ({filesystem})")
+    except (OSError, subprocess.SubprocessError, ValueError) as error:
+        problems.append(f"{path}: set TMPDIR to an existing disk directory to verify catalogs: {error}")
+        return
+    with tempfile.TemporaryDirectory(dir=scratch, prefix="catalog-freshness-") as directory:
+        generated = Path(directory) / compiled.name
+        try:
+            subprocess.run([tools["lrelease"], str(path), "-qm", str(generated)],
+                           capture_output=True, text=True, timeout=30, check=True)
+            contents = []
+            for index, qm in enumerate((compiled, generated)):
+                dump = Path(directory) / f"{index}.ts"
+                subprocess.run([tools["lconvert"], "-i", str(qm), "-o", str(dump)],
+                               capture_output=True, text=True, timeout=30, check=True)
+                root = ET.parse(dump).getroot()
+                contents.append(sorted(
+                    (context.findtext("name", ""), ET.canonicalize(ET.tostring(message, encoding="unicode")))
+                    for context in root.findall("context") for message in context.findall("message")))
+            if contents[0] != contents[1]:
+                problems.append(f"{compiled}: stale compiled catalog; regenerate with Qt 6 lrelease {path} -qm {compiled}")
+        except (OSError, subprocess.SubprocessError, ET.ParseError) as error:
+            problems.append(f"{compiled}: cannot verify compiled catalog: {error}")
+
+
 def main(argv: list[str]) -> int:
     directory = Path(argv[1]) if len(argv) > 1 else Path("i18n")
     if not directory.is_dir():
@@ -161,6 +216,8 @@ def main(argv: list[str]) -> int:
     for catalog in catalogs:
         language = "ru" if catalog.stem.endswith("_ru") else "en" if catalog.stem.endswith("_en") else ""
         total += check_catalog(catalog, language, problems)
+    for catalog in sorted(directory.glob("*.ts")):
+        check_compiled_catalog(catalog, problems)
     if problems:
         print("check-translations: violations\n" + "\n".join(problems))
         return 1
