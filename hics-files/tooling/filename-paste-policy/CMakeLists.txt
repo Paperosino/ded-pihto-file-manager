@@ -8,7 +8,8 @@ find_package(ICU 70 REQUIRED COMPONENTS uc i18n)
 set(adapter ../../crates/hics-fm-qt/cpp)
 add_executable(filename-paste-probe probe.cpp ${adapter}/filename_paste_policy.cpp ${adapter}/filename_paste_policy.h)
 add_executable(filename-paste-lazy-red lazy_red_probe.cpp ${adapter}/filename_paste_policy.cpp ${adapter}/filename_paste_policy.h)
-foreach(probe filename-paste-probe filename-paste-lazy-red)
+add_executable(filename-paste-native native_probe.cpp)
+foreach(probe filename-paste-probe filename-paste-lazy-red filename-paste-native)
     target_include_directories(${probe} PRIVATE ${adapter})
     # Reuse qt-passive-tap's validated matching-header setup: this SDK need not
     # export a Qt6::QuickPrivate CMake target.
