@@ -563,11 +563,6 @@ struct PendingCreated {
     after_generation: u64,
     create: bool,
 }
-fn mkdir_publication_trace(event: impl FnOnce() -> serde_json::Value) {
-    if std::env::var("HICS_FM_SMOKE_MKDIR").as_deref() == Ok("1") {
-        eprintln!("hics-fm-mkdir-publication {}", event());
-    }
-}
 fn publication_identity_matches(
     expected: hics_fm_vfs::LocalIdentity,
     actual: Option<hics_fm_vfs::LocalIdentity>,
@@ -992,10 +987,6 @@ impl qobject::FolderModel {
         let publication_owner = self.rust().selection_context.clone();
         let publication_revision =
             publication_owner.lock().unwrap_or_else(std::sync::PoisonError::into_inner).revision();
-        mkdir_publication_trace(|| serde_json::json!({
-            "stage": "capture", "create": source.is_none(),
-            "generation": self.rust().generation, "capturedRevision": publication_revision,
-        }));
         let mut context = OpContext::new(DirGeneration(self.rust().generation));
         context.deadline = Some(std::time::Instant::now() + std::time::Duration::from_secs(30));
         self.as_mut().rust_mut().creation_serial = serial;
@@ -1097,18 +1088,6 @@ impl qobject::FolderModel {
                         receipt,
                         rename_target.as_ref().and_then(|frozen| frozen.identity),
                     );
-                    mkdir_publication_trace(|| serde_json::json!({
-                        "stage": "receipt", "create": !renaming,
-                        "createdIdentity": format!("{:?}", receipt.created_directory),
-                        "observedIdentity": format!("{:?}", receipt.observed),
-                        "frozenRenameIdentity": format!("{:?}", rename_target.as_ref().and_then(|frozen| frozen.identity)),
-                        "publicationIdentity": format!("{:?}", identity),
-                        "generation": model.rust().generation,
-                        "afterGeneration": model.rust().generation,
-                        "capturedRevision": publication_revision,
-                        "currentRevision": publication_owner.lock().unwrap_or_else(std::sync::PoisonError::into_inner).revision(),
-                        "pendingPossible": identity.is_some(),
-                    }));
                     if let Some(frozen) = rename_target.as_ref().filter(|_| identity.is_some()) {
                         {
                             let destination = receipt.target.clone();
@@ -1186,17 +1165,6 @@ impl qobject::FolderModel {
     }
 
     fn publish_pending_created(mut self: Pin<&mut Self>, generation: u64) {
-        if let Some(pending) = self.rust().pending_created.as_ref() {
-            mkdir_publication_trace(|| serde_json::json!({
-                "stage": "pending_candidate", "generation": generation,
-                "afterGeneration": pending.after_generation, "create": pending.create,
-                "capturedRevision": pending.revision,
-                "currentRevision": pending.owner.lock().unwrap_or_else(std::sync::PoisonError::into_inner).revision(),
-                "parentMatches": self.rust().uri.as_ref() == Some(&pending.parent),
-                "ownerMatches": Arc::ptr_eq(&pending.owner, &self.rust().selection_context),
-                "eligibleGeneration": generation > pending.after_generation,
-            }));
-        }
         let Some(pending) = self
             .as_mut()
             .rust_mut()
@@ -1208,17 +1176,10 @@ impl qobject::FolderModel {
         if self.rust().uri.as_ref() != Some(&pending.parent)
             || !Arc::ptr_eq(&pending.owner, &self.rust().selection_context)
         {
-            mkdir_publication_trace(|| serde_json::json!({"stage": "rejected", "reason": "parent_or_owner_changed"}));
             return;
         }
         {
             let context = pending.owner.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-            mkdir_publication_trace(|| serde_json::json!({
-                "stage": "admission", "create": pending.create,
-                "capturedRevision": pending.revision, "currentRevision": context.revision(),
-                "admitted": publication_selection_admitted(&context, &pending.target, &pending.identity, pending.create, pending.revision),
-                "reason": if pending.create && context.revision() != pending.revision { "create_revision_changed" } else if !pending.create && (!context.contains(pending.target.as_str(), &pending.identity) || context.lead() != Some(pending.target.as_str())) { "rename_receipt_or_lead_changed" } else { "admitted" },
-            }));
             if !publication_selection_admitted(
                 &context,
                 &pending.target,
@@ -1235,15 +1196,6 @@ impl qobject::FolderModel {
             .iter()
             .position(|&index| {
                 let entry = &self.rust().entries[index];
-                if entry.name.as_bytes() == pending.name.as_bytes() {
-                    mkdir_publication_trace(|| serde_json::json!({
-                        "stage": "entry_candidate",
-                        "expectedIdentity": format!("{:?}", pending.identity),
-                        "actualIdentity": format!("{:?}", entry.local_identity),
-                        "targetMatches": child_uri(&pending.parent, &entry.name).ok().as_ref() == Some(&pending.target),
-                        "identityMatches": publication_identity_matches(pending.identity, entry.local_identity),
-                    }));
-                }
                 entry.name.as_bytes() == pending.name.as_bytes()
                     && publication_entry_matches(
                         &pending.target,
@@ -1253,10 +1205,6 @@ impl qobject::FolderModel {
                     )
             })
             .and_then(|row| i32::try_from(row).ok());
-        mkdir_publication_trace(|| serde_json::json!({
-            "stage": "row_resolution", "row": row,
-            "reason": if row.is_some() { "exact_target_and_identity" } else { "no_visible_exact_target_and_identity" },
-        }));
         if let Some(row) = row {
             if pending.create {
                 self.as_mut().select_row(row, 0);
