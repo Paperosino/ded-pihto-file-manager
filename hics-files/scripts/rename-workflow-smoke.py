@@ -16,7 +16,7 @@ from fixture_inventory import inventory
 
 VIEWS = ('icons', 'details', 'columns', 'tree', 'gallery')
 CASES = ('next', 'next-chain', 'repeat-submit', 'repeat-submit-late', 'cancel-after-worker', 'rapid-input', 'previous', 'same-name', 'last-boundary', 'first-boundary',
-         'focus-valid', 'focus-conflict', 'focus-invalid', 'focus-own-cancel', 'focus-inside', 'focus-context-menu', 'cancel',
+         'focus-valid', 'focus-conflict', 'focus-invalid', 'focus-own-cancel', 'focus-inside', 'focus-context-menu', 'focus-drag', 'focus-support', 'cancel',
          'tab-conflict', 'tab-invalid', 'latest-pointer', 'programmatic-focus', 'tree-parent-next')
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--binary', type=Path, required=True)
@@ -153,9 +153,14 @@ try:
                 pointer = evidence['pointerEvents'][-1]
                 expected_target = ('createFolderCancel' if scenario == 'focus-own-cancel'
                                    else 'newFolderName' if scenario in ('focus-inside', 'focus-context-menu')
-                                   else 'filterNeedle')
+                                   else 'renameSupportScroll' if scenario == 'focus-support' else 'filterNeedle')
                 assert pointer['target'] == expected_target and pointer['sourceReceipt'] == evidence['sourceReceipt'], evidence
                 assert pointer['focusBefore']['field'], evidence
+                if scenario == 'focus-drag':
+                    assert pointer['drag'], evidence
+                if scenario in ('focus-drag', 'focus-support'):
+                    assert evidence['editorOpen'] and evidence['fieldText'] == typed and evidence['error'] == '', evidence
+                    assert evidence['selected'] == evidence['sourceReceipt'] and evidence['editorTarget'] == uri(source), evidence
                 if scenario == 'focus-context-menu':
                     assert pointer['button'] == 2 and evidence['contextMenuObserved'], evidence
                 if scenario in ('focus-inside', 'focus-context-menu'):

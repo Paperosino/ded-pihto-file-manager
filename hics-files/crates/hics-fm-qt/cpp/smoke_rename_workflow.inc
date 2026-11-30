@@ -124,19 +124,25 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
     auto rectJson = [](const QRectF& rect) {
         return QJsonArray{rect.x(), rect.y(), rect.width(), rect.height()};
     };
-    auto click = [&](QQuickItem* item, Qt::MouseButton button = Qt::LeftButton) {
+    auto click = [&](QQuickItem* item, Qt::MouseButton button = Qt::LeftButton, bool drag = false, bool padding = false) {
         if (!item || !item->isVisible() || !item->isEnabled() || visibleRect(item).isEmpty()) return false;
-        const auto point = visibleRect(item).center();
-        const auto global = window->mapToGlobal(point);
+        const auto point = padding ? visibleRect(item).topLeft()+QPointF(1, 1) : visibleRect(item).center();
         QJsonObject eventReceipt{{"stage", p.stage}, {"target", item->objectName()},
             {"class", QString::fromLatin1(item->metaObject()->className())},
             {"frame", rectJson(frameRect(item))}, {"visibleFrame", rectJson(visibleRect(item))},
-            {"point", QJsonArray{point.x(), point.y()}}, {"button", int(button)},
+            {"point", QJsonArray{point.x(), point.y()}}, {"button", int(button)}, {"drag", drag},
             {"focusBefore", focusSnapshot()}, {"sourceReceipt", p.receipt}};
-        for (auto type : {QEvent::MouseMove, QEvent::MouseButtonPress, QEvent::MouseButtonRelease}) {
-            QMouseEvent event(type, point, global, type == QEvent::MouseMove ? Qt::NoButton : button,
-                type == QEvent::MouseButtonPress ? button : Qt::NoButton, Qt::NoModifier);
+        if (drag) eventReceipt.insert("dragEnd", QJsonArray{point.x(), point.y()+QGuiApplication::styleHints()->startDragDistance()+24});
+        bool pressed = false;
+        const QList<QEvent::Type> events = drag
+            ? QList<QEvent::Type>{QEvent::MouseMove, QEvent::MouseButtonPress, QEvent::MouseMove, QEvent::MouseButtonRelease}
+            : QList<QEvent::Type>{QEvent::MouseMove, QEvent::MouseButtonPress, QEvent::MouseButtonRelease};
+        for (auto type : events) {
+            const auto eventPoint = drag && pressed ? point + QPointF(0, QGuiApplication::styleHints()->startDragDistance()+24) : point;
+            QMouseEvent event(type, eventPoint, window->mapToGlobal(eventPoint), type == QEvent::MouseMove ? Qt::NoButton : button,
+                (type == QEvent::MouseButtonPress || (type == QEvent::MouseMove && pressed)) ? button : Qt::NoButton, Qt::NoModifier);
             event.setTimestamp(++p.timestamp); QCoreApplication::sendEvent(window, &event);
+            if (type == QEvent::MouseButtonPress) pressed = true;
         }
         eventReceipt.insert("focusAfter", focusSnapshot());
         p.pointerEvents.append(eventReceipt);
@@ -401,7 +407,11 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
     if (p.stage == 6) {
         if (!ready()) return;
         p.stage = 7;
-        if (scenario == "focus-own-cancel") {
+        if (scenario == "focus-drag") {
+            if (!click(filter, Qt::LeftButton, true)) { fail("outside drag target unavailable"); return; }
+        } else if (scenario == "focus-support") {
+            if (!click(view->findChild<QQuickItem*>("renameSupportScroll"), Qt::LeftButton, false, true)) { fail("actual visible support padding unavailable"); return; }
+        } else if (scenario == "focus-own-cancel") {
             if (!click(view->findChild<QQuickItem*>("createFolderCancel"))) { fail("own cancel button unavailable"); return; }
         } else if (scenario == "focus-inside" || scenario == "focus-context-menu") {
             if (!click(field, scenario == "focus-context-menu" ? Qt::RightButton : Qt::LeftButton)) { fail("actual editor pointer target unavailable"); return; }
@@ -434,7 +444,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         if (editor && editor->property("continuationPending").toBool()) { p.barrierStage = -1; return; }
         if (!ready() || owner->property("creatingDirectory").toBool()) return;
         if (owner != p.owner) { fail("operation changed pane owner"); return; }
-        if (invalid || scenario == "programmatic-focus" || scenario == "focus-inside" || scenario == "focus-context-menu") {
+        if (invalid || scenario == "programmatic-focus" || scenario == "focus-inside" || scenario == "focus-context-menu" || scenario == "focus-drag" || scenario == "focus-support") {
             if (!view->property("newFolderEditing").toBool() || field != p.field
                 || field->property("text").toString() != typed || view->property("renameTargetUri").toString() != source
                 || currentUri() != source || selection() != p.receipt) { fail("failed/excluded input discarded frozen draft/current/selection"); return; }
@@ -486,7 +496,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
             for (const auto ch : qEnvironmentVariable("HICS_FM_TEST_RENAME_CHAIN_TYPED")) key(ch.toUpper().unicode(), Qt::NoModifier, QString(ch));
             p.stage = 10; return;
         }
-        if (scenario == "programmatic-focus") {
+        if (scenario == "programmatic-focus" || scenario == "focus-drag" || scenario == "focus-support") {
             // The immutable result above proves the negative control with filter focus.
             // Cleanup now uses actual editor input rather than sending Escape to the filter.
             p.stage = 14;
