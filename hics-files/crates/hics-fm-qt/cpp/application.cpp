@@ -6472,6 +6472,46 @@ void SmokeProbe::timed_out() {
     auto* root=m_engine.rootObjects().value(0);
     auto* model=root ? root->findChild<QObject*>("folderModel") : nullptr;
     auto* view=root ? root->findChild<QQuickItem*>("folderView") : nullptr;
+    if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_MKDIR") == 1) {
+        auto objectProperty = [](QObject* object, const char* property) -> QObject* {
+            const auto value = object ? object->property(property) : QVariant();
+            if (auto* result = value.value<QObject*>()) return result;
+            if (value.canConvert<QJSValue>()) return value.value<QJSValue>().toQObject();
+            return nullptr;
+        };
+        auto properties = [](QObject* object, std::initializer_list<const char*> names) {
+            QJsonObject snapshot{{"present", object != nullptr}};
+            for (const auto* name : names)
+                snapshot[QString::fromLatin1(name)] = object
+                    ? QJsonValue::fromVariant(object->property(name)) : QJsonValue(QJsonValue::Null);
+            return snapshot;
+        };
+        auto* name = root ? root->findChild<QQuickItem*>("newFolderName") : nullptr;
+        auto* owner = objectProperty(view, "entryEditOwner");
+        auto* active = objectProperty(view, "activeDirectoryModel");
+        auto* window = qobject_cast<QQuickWindow*>(root);
+        auto* focus = window ? window->activeFocusItem() : nullptr;
+        const QJsonObject diagnostic{
+            {"event", "hics-fm-smoke-mkdir-timeout"},
+            {"mkdirStage", m_mkdirStage},
+            {"model", properties(model, {"busy", "refreshing", "sorting", "creatingDirectory",
+                "count", "selectedCount", "creationError"})},
+            {"view", properties(view, {"currentIndex", "newFolderEditing", "renameTargetUri"})},
+            {"entryEditOwnerPresent", owner != nullptr},
+            {"activeDirectoryModelPresent", active != nullptr},
+            {"entryEditOwnerMatchesActive", owner && owner == active},
+            {"entryEditOwnerMatchesModel", owner && owner == model},
+            {"activeDirectoryModelMatchesModel", active && active == model},
+            {"newFolderName", properties(name, {"text", "selectedText", "selectionStart", "selectionEnd", "activeFocus"})},
+            {"actualFocus", QJsonObject{{"present", focus != nullptr},
+                {"objectName", focus ? focus->objectName() : QString()},
+                {"className", focus ? QString::fromLatin1(focus->metaObject()->className()) : QString()},
+                {"isNewFolderName", focus && focus == name}, {"isView", focus && focus == view}}},
+            {"namespaceResets", m_namespaceResets},
+            {"namespaceResetBaseline", m_namespaceResetBaseline},
+            {"namespaceIndexValid", m_namespaceIndex.isValid()}};
+        qWarning().noquote() << QJsonDocument(diagnostic).toJson(QJsonDocument::Compact);
+    }
     if (m_copyJobStage) {
         auto* destination=root ? root->findChild<QObject*>("copyDestinationModel") : nullptr;
         auto* job=root ? root->findChild<QObject*>("copyJob") : nullptr;
