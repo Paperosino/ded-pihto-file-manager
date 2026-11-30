@@ -6,6 +6,9 @@
 #include <functional>
 #include <QQuickWindow>
 #include <QTest>
+#include <QSignalSpy>
+#include <QAccessible>
+#include <QtQuick/private/qquickaccessibleattached_p.h>
 #include <cstdio>
 #include <cstdlib>
 
@@ -24,6 +27,12 @@ protected:
 private:
     std::function<void()> hook;
 };
+
+static QList<int> accessibilityCursors;
+static void recordAccessibility(QAccessibleEvent* event) {
+    if (event->type() == QAccessible::TextCaretMoved)
+        accessibilityCursors.append(static_cast<QAccessibleTextCursorEvent*>(event)->cursorPosition());
+}
 
 static void check(bool condition, const char* label) {
     if (!condition) { std::fprintf(stderr, "FAIL %s\n", label); std::exit(1); }
@@ -110,6 +119,39 @@ int main(int argc, char** argv) {
     field.setText(QString(255, u'a')); field.setCursorPosition(255);
     QTest::keyClick(&window, Qt::Key_B);
     check(field.text() == QString(255, u'a') + "b", "ordinary typing is not silently truncated");
+    field.setText("old.txt"); field.select(3, 0); clip->setText("new"); policy.paste();
+    field.undo();
+    check(field.text() == "old.txt" && field.cursorPosition() == 0
+        && field.selectionStart() == 0 && field.selectionEnd() == 3,
+        "native undo restores backward selection and its active edge");
+    // Empty-field boundary must retain the earlier cut command separately.
+    field.setText("old"); field.selectAll(); field.cut(); clip->setText("new"); policy.paste();
+    field.undo(); check(field.text().isEmpty(), "empty-field paste undo preserves prior cut command");
+    field.undo(); check(field.text() == "old", "prior cut remains a separate undo operation");
+    field.redo(); field.redo(); check(field.text() == "new", "empty-field cut-paste redo chain");
+    // QSignalBlocker suppresses the net-zero cursor excursion's QObject signals;
+    // Qt accessibility notifications are direct callbacks and are NOT silenced.
+    auto* accessible = qobject_cast<QQuickAccessibleAttached*>(qmlAttachedPropertiesObject<QQuickAccessibleAttached>(&field, true));
+    check(accessible != nullptr, "accessibility attached object precondition");
+    accessible->setRole(QAccessible::EditableText);
+    const bool accessibilityWasActive = QAccessible::isActive();
+    QAccessible::setActive(true);
+    const auto oldAccessibilityHandler = QAccessible::installUpdateHandler(recordAccessibility);
+    field.setText("abc"); field.setCursorPosition(3); clip->setText("d");
+    accessibilityCursors.clear();
+    QSignalSpy cursorSignals(&field, &QQuickTextInput::cursorPositionChanged);
+    policy.paste();
+    check(field.text() == "abcd" && field.cursorPosition() == 4 && cursorSignals.count() == 1,
+        "undo boundaries emit no transient QObject cursor signals");
+    if (accessibilityCursors.isEmpty()) std::puts("SKIP accessibility cursor delivery inactive on this platform; no silence claim");
+    else {
+        std::fputs("OBSERVED accessibility cursor notifications:", stdout);
+        for (int position : accessibilityCursors) std::printf(" %d", position);
+        std::puts(" (public cursor boundary compatibility behavior)");
+        check(accessibilityCursors.last() == 4, "final accessibility caret agrees with final field cursor");
+    }
+    QAccessible::installUpdateHandler(oldAccessibilityHandler);
+    QAccessible::setActive(accessibilityWasActive);
     // The clipboard provider is application-owned and deterministic. These
     // checks must run in the private offscreen/platform fixture, never a user's
     // global clipboard session. A provider that was eagerly cached is a FAIL,

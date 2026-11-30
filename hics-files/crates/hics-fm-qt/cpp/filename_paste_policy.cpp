@@ -3,6 +3,7 @@
 #include <QGuiApplication>
 #include <QKeyEvent>
 #include <QMouseEvent>
+#include <QSignalBlocker>
 #include <QtQuick/private/qquicktextinput_p_p.h>
 #include <unicode/ubrk.h>
 #include <unicode/utext.h>
@@ -68,6 +69,48 @@ std::optional<Spelling> decode(const QString& text, bool escaped, int byteLookah
     }
     return out;
 }
+// Qt has no public begin/end edit block for TextInput. Its public cursor
+// setter establishes the same native undo separator when the position changes.
+// Restore every observable field value synchronously; blocked QObject signals
+// hide only the net-zero cursor/selection excursion, never text edits.
+template<class StillCurrent>
+bool undoBoundary(QPointer<QQuickTextInput> field, StillCurrent current) {
+    if (!field || !current() || field->isInputMethodComposing()) return false;
+    const QString text = field->text();
+    const bool readOnly = field->isReadOnly();
+    const bool enabled = field->isEnabled();
+    const int cursor = field->cursorPosition();
+    const int start = field->selectionStart();
+    const int end = field->selectionEnd();
+    QSignalBlocker blocked(field);
+    auto alive = [&] {
+        if (!field) { blocked.dismiss(); return false; }
+        return current() && field->text() == text && field->isReadOnly() == readOnly
+            && field->isEnabled() == enabled && !field->isInputMethodComposing();
+    };
+    if (text.isEmpty()) {
+        // Qt clear() on an already-empty input adds no text/history command,
+        // but its native implementation still establishes an undo separator.
+        field->clear();
+        if (!alive()) return false;
+    } else {
+        int neighbor = cursor > 0 ? cursor - 1 : 1;
+        if (cursor > 0 && text.at(neighbor).isLowSurrogate()) --neighbor;
+        if (cursor == 0 && text.at(0).isHighSurrogate()) ++neighbor;
+        field->setCursorPosition(neighbor);
+        if (!alive() || field->cursorPosition() != neighbor) return false;
+        field->setCursorPosition(cursor);
+        if (!alive()) return false;
+        if (start < end) {
+            if (cursor == start) field->select(end, start);
+            else field->select(start, end);
+            if (!alive()) return false;
+        }
+    }
+    return field->cursorPosition() == cursor
+        && field->selectionStart() == start && field->selectionEnd() == end;
+}
+
 QString oneLine(QString text) {
     // A CRLF is one line break. Explicit printable byte escapes are untouched.
     text.replace(QStringLiteral("\r\n"), QStringLiteral(" "));
@@ -173,12 +216,22 @@ void FilenamePastePolicy::paste(bool primary) {
             field->deselect();
             if (!valid(expected, true)) return;
         }
-        // Qt's own paste undo transaction; no post-edit setText normalization.
-        auto* control = QQuickTextInputPrivate::get(field);
-        control->separate();
-        control->insert(value);
-        if (!self || !field) return;
-        QQuickTextInputPrivate::get(field)->separate();
+        const quint64 insertionEditEpoch = m_editEpoch;
+        auto scopeCurrent = [&](quint64 expectedEditEpoch) {
+            return self && field && self->m_target == field && self->m_scopeEpoch == scopeEpoch
+                && self->m_editEpoch == expectedEditEpoch && self->m_inputRevision == inputRevision
+                && self->m_escaped == escaped && !self->m_blocked;
+        };
+        if (!undoBoundary(field, [&] { return scopeCurrent(insertionEditEpoch); })) return;
+        if (!valid(insertionEditEpoch, primary)) return;
+        // insert(QString) is C++ public in the version-matched SDK; separate()
+        // is private and is never called by this adapter.
+        const QString expectedText = current.left(start) + value + current.mid(end);
+        QQuickTextInputPrivate::get(field)->insert(value);
+        if (!self || !field || !scopeCurrent(m_editEpoch) || field->text() != expectedText
+                || field->cursorPosition() != start + value.size()) return;
+        const quint64 completedEditEpoch = m_editEpoch;
+        if (!undoBoundary(field, [&] { return scopeCurrent(completedEditEpoch); })) return;
         if (truncated) field->select(start, start + value.size());
         if (self && (truncated || normalized)) emit adjusted(truncated);
     };

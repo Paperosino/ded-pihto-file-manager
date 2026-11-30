@@ -40,10 +40,14 @@ rendered text must not be mistaken for storage normalization.
 * New translatable NewFolderEditor text: `Paste needs complete byte escapes.
   Select the complete escape sequence or correct the byte name first.`
 
-Qt's matching private `get`, `insert`, `separate` methods reproduce its paste
-transaction without custom history or clipboard mutation. No private fields,
+Qt's matching private SDK exposes C++ public `get` and `insert` methods.
+Its `separate` method is C++ private and must never be called by the adapter.
+Undo boundaries use public `setCursorPosition` to a neighboring scalar and back,
+restoring directed selection under QSignalBlocker; an empty field uses public
+`clear()` (source-confirmed to set the separator without text/history commands).
+The adapter uses no custom history or clipboard mutation. No private fields,
 manual ABI declarations or private-public macro are used. This is an explicit
-matching-private-SDK dependency, including Qt's inline undo separator.
+matching-private-SDK dependency, with no direct call to its inaccessible undo separator.
 
 ## Byte contract
 
@@ -130,3 +134,26 @@ produce exit 1 (`FAIL ... stale paste`) before the lifetime fix; the same target
 must produce exit 0 after integration. The destructive lazy cases only live in
 the subsequent full probe and should follow this harmless baseline. Root must
 record actual results; these expectations are not author-observed PASS/RED.
+
+## Legal undo boundary compatibility
+
+The initial implementation incorrectly called C++ private `separate()` and did
+not compile on the actual SDK. It has been replaced with supported public
+cursor methods plus the C++ public SDK `insert`. `undoBoundary` guards composition,
+restores text/cursor/directed selection synchronously, checks QPointers after
+every call, and dismisses QSignalBlocker if its target was destroyed. It never
+writes private fields or injects access declarations. Scope/revision checks
+surround the boundary and insertion. Root must verify native undo/redo, reversed
+selection, empty-field cut/paste history and IME on the installed SDK.
+
+QObject signals from the net-zero boundary excursion are blocked. **Qt sends
+accessibility cursor events and input-method updates directly**, so this adapter
+cannot claim those transient notifications are suppressed. The full SDK probe
+records accessibility caret notifications explicitly (or SKIP if the platform
+cannot deliver them). No event-loop/frame delay or text mutation is introduced.
+This is a compatibility limitation for root acceptance, not a screen-reader
+invisibility claim. Active IME composition refuses paste before any excursion.
+
+The independent `filename-paste-native` CMake target builds only native_probe.cpp,
+without compiling/linking policy code, so native storage baseline can be checked
+even while policy compilation is under repair.
