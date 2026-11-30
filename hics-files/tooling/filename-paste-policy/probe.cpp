@@ -2,6 +2,7 @@
 #include <QGuiApplication>
 #include <QClipboard>
 #include <QInputMethodEvent>
+#include <QKeyEvent>
 #include <QMimeData>
 #include <functional>
 #include <QQuickWindow>
@@ -96,7 +97,24 @@ int main(int argc, char** argv) {
     QTest::keyClick(&window, Qt::Key_V, Qt::ControlModifier);
     check(field.text() == "new name", "Ctrl+V routes through policy");
     field.undo(); check(field.text() == "old", "Ctrl+V native undo");
-    field.selectAll(); QTest::keyClick(&window, Qt::Key_Insert, Qt::ShiftModifier);
+    field.selectAll();
+    // Record the SDK's known repeat-SelectAll-after-Undo cache behavior before
+    // using the same deselect/selectAll recovery as NewFolderEditor.
+    std::printf("OBSERVED after Undo then raw selectAll: cursor=%d range=%d..%d selectedUtf8=%s\n",
+        field.cursorPosition(), field.selectionStart(), field.selectionEnd(),
+        field.selectedText().toUtf8().toHex().constData());
+    QKeyEvent shiftInsert(QEvent::KeyPress, Qt::Key_Insert, Qt::ShiftModifier);
+    std::printf("OBSERVED Shift+Insert matches StandardKey.Paste=%d bindings=",
+        shiftInsert.matches(QKeySequence::Paste));
+    for (const auto& binding : QKeySequence::keyBindings(QKeySequence::Paste))
+        std::printf(" [%s]", qPrintable(binding.toString(QKeySequence::PortableText)));
+    std::puts("");
+    field.deselect(); field.selectAll();
+    check(field.selectionStart() == 0 && field.selectionEnd() == 3
+        && field.selectedText() == "old", "Shift+Insert full selection precondition uses product recovery helper");
+    QTest::keyClick(&window, Qt::Key_Insert, Qt::ShiftModifier);
+    if (field.text() != "new name") std::printf("OBSERVED Shift+Insert resultUtf8=%s range=%d..%d\n",
+        field.text().toUtf8().toHex().constData(), field.selectionStart(), field.selectionEnd());
     check(field.text() == "new name", "Shift+Insert routes through policy");
     field.setText("o"); field.setCursorPosition(1);
     QTest::keyClick(&window, Qt::Key_A);

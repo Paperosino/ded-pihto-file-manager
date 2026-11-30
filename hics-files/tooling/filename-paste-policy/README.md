@@ -157,3 +157,18 @@ invisibility claim. Active IME composition refuses paste before any excursion.
 The independent `filename-paste-native` CMake target builds only native_probe.cpp,
 without compiling/linking policy code, so native storage baseline can be checked
 even while policy compilation is under repair.
+
+## Shift+Insert fixture precondition
+
+The initial runtime probe invoked raw selectAll immediately after Undo. AGENTS.md
+already records that Qt 6.12 can make that repeated call a no-op while selectedText
+remains stale. The fixture now records those raw getters, then uses the product's
+public deselect → selectAll helper and asserts the full `old` selection before
+sending the actual Shift+Insert key. The exact expected pasted result is unchanged.
+It also prints QKeyEvent::matches(Paste) and platform Paste key bindings, so a
+platform binding failure is distinguishable from a malformed selection fixture.
+Qt's v6.12.0 primary qkeysequence.cpp documentation lists Shift+Ins among X11 Paste
+bindings; actual platform behavior still requires root's SDK run.
+
+`run-probe.sh ... --native-only` now builds and executes only the independent
+`filename-paste-native` target. It does not compile the policy or full probe.
