@@ -26,7 +26,7 @@ Dialog {
     function settings() {
         return { mode: ["Pattern", "FindReplace", "Numbering", "Case"][mode.currentIndex],
             pattern: pattern.text, find: find.text, replacement: replacement.text, regex: regex.checked,
-            start: start.value, step: step.value, padding: padding.value, reverse: reverse.checked,
+            start: start.value, step: step.value, padding: numberPadding.value, reverse: reverse.checked,
             case: ["None", "Upper", "Lower", "Title", "Sentence"][letterCase.currentIndex],
             scope: ["Name", "Ext", "Both"][scope.currentIndex], translit: translit.checked,
             conflict: ["Block", "Suffix", "Exclude"][conflicts.currentIndex], locale: Qt.locale().name }
@@ -50,7 +50,7 @@ Dialog {
         regex.checked = !!spec.regex
         start.value = spec.start === undefined ? 1 : spec.start
         step.value = spec.step === undefined ? 1 : spec.step
-        padding.value = spec.padding || 0
+        numberPadding.value = spec.padding || 0
         reverse.checked = !!spec.reverse
         letterCase.currentIndex = Math.max(0, ["None", "Upper", "Lower", "Title", "Sentence"].indexOf(spec.case))
         scope.currentIndex = Math.max(0, ["Name", "Ext", "Both"].indexOf(spec.scope))
@@ -125,7 +125,7 @@ Dialog {
                     Label { text: qsTr("Step"); color: Theme.mOnSurfaceVariant }
                     SpinBox { id: step; objectName: "batchRenameStep"; from: -1000000; to: 1000000; value: 1; editable: false; onValueModified: dialog.updatePreview() }
                     Label { text: qsTr("Padding"); color: Theme.mOnSurfaceVariant }
-                    SpinBox { id: padding; objectName: "batchRenamePadding"; from: 0; to: 32; value: 0; editable: false; onValueModified: dialog.updatePreview() }
+                    SpinBox { id: numberPadding; objectName: "batchRenamePadding"; from: 0; to: 32; value: 0; editable: false; onValueModified: dialog.updatePreview() }
                 }
                 Flow {
                     Layout.fillWidth: true
