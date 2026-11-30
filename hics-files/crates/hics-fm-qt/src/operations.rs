@@ -80,18 +80,45 @@ pub(crate) async fn restore_retained(
         .await
         .map_err(|error| error.to_string())
 }
+fn destination_parent(target: &Uri) -> Result<Uri, hics_fm_vfs::VfsError> {
+    use hics_fm_vfs::VfsError;
+    let bytes = target.local_bytes();
+    let split = bytes
+        .iter()
+        .rposition(|byte| *byte == b'/')
+        .filter(|split| split + 1 < bytes.len())
+        .ok_or_else(|| VfsError::InvalidInput("missing destination leaf".into()))?;
+    Uri::from_absolute_bytes(if split == 0 { b"/" } else { &bytes[..split] })
+        .map_err(|error| VfsError::InvalidInput(error.to_string()))
+}
+
 pub(crate) async fn execute(
     source: Option<(Uri, hics_fm_vfs::LocalIdentity)>,
     target: Uri,
     context: OpContext,
 ) -> Result<Receipt, OperationError> {
+    use hics_fm_vfs::{EntryKind, Follow, StatSync, VfsBackend as _, VfsError};
     context.check()?;
     let engine = engine().await?;
     let mutation = match source {
         Some((source, expected)) => {
             Mutation::Rename { source, target, expected_source: Some(expected) }
         },
-        None => Mutation::Mkdir { target, mode: 0o777 },
+        None => {
+            let parent = destination_parent(&target)?;
+            let observed = LocalBackend
+                .stat(&parent, Follow::Follow, StatSync::Refresh, context.child())
+                .await?;
+            if observed.kind != EntryKind::Directory {
+                return Err(VfsError::DestinationChanged { uri: parent }.into());
+            }
+            let expected_parent = observed.local_identity.ok_or_else(|| {
+                VfsError::InvalidInput("destination directory identity unavailable".into())
+            })?;
+            // Checked mkdir returns the new directory's full FD observation, required
+            // for publication. A later pathname observation is not a creation receipt.
+            Mutation::MkdirChecked { target, mode: 0o777, expected_parent }
+        },
     };
     engine.execute(mutation, context).await
 }
@@ -152,14 +179,7 @@ async fn move_entry_with_engine(
     if observed.kind != EntryKind::File {
         return Err(VfsError::Unsupported { op: "move special file", scheme: "file" }.into());
     }
-    let bytes = target.local_bytes();
-    let split = bytes
-        .iter()
-        .rposition(|byte| *byte == b'/')
-        .filter(|split| split + 1 < bytes.len())
-        .ok_or_else(|| VfsError::InvalidInput("missing destination leaf".into()))?;
-    let parent = Uri::from_absolute_bytes(if split == 0 { b"/" } else { &bytes[..split] })
-        .map_err(|error| VfsError::InvalidInput(error.to_string()))?;
+    let parent = destination_parent(&target)?;
     let space = backend.filesystem_space(&parent, context.child()).await?;
     let size =
         observed.size.ok_or_else(|| VfsError::InvalidInput("source size unavailable".into()))?;
