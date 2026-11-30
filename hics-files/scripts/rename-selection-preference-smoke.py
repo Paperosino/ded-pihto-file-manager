@@ -70,6 +70,7 @@ def fixture(case, names, enabled=True, missing=False):
                      XDG_CACHE_HOME=str(case/'cache'), TMPDIR=str(scratch),
                      DBUS_SESSION_BUS_ADDRESS='unix:path='+str(case/'absent-bus'),
                      QT_QPA_PLATFORM='offscreen', QT_QUICK_BACKEND='software', QT_FORCE_STDERR_LOGGING='1',
+                     HICS_FM_EXPECTED_ROWS=str(len(names)),
                      LANGUAGE=a.language, LANG='ru_RU.UTF-8' if a.language == 'ru' else 'en_US.UTF-8')
     env['LC_ALL'] = env['LANG']
     if a.narrow:
