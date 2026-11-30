@@ -5,10 +5,12 @@ This dependency patch supports **Qt 6.12.0 only**, pinned to QtBase commit
 It does not change the application's general Qt 6.9 minimum into a claim that
 unpatched Qt 6.9 provides asynchronous foreign clipboard receive.
 
-Build without installing or replacing a system file:
+Build without installing or replacing a system file. The builder validates the
+existing parent filesystem before creating work/cache/temp data; `/tmp`, tmpfs
+and ramfs are refused. Its subprocesses inherit a verified disk TMPDIR:
 
 ```sh
-python3 tooling/qt-wayland-runtime/build.py --work /var/tmp/dpfm/hics-qt-wayland-v2 --jobs 2
+TMPDIR=/var/tmp/dpfm/tmp python3 tooling/qt-wayland-runtime/build.py --work /var/tmp/dpfm/hics-qt-wayland-v2 --jobs 2
 ```
 
 Requires exact-version installed Qt Core/Gui private development packages,

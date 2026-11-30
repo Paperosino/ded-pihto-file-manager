@@ -21,6 +21,26 @@ PATCH = Path(__file__).resolve().with_name('qtbase-6.12.0-hics-clipboard-v2.patc
 def run(*args, **kwargs):
     subprocess.run(list(map(str, args)), check=True, **kwargs)
 
+def require_disk_path(path):
+    """Validate existing ancestry before creating anything at this path."""
+    original = Path(path).absolute()
+    resolved = original.resolve()
+    for candidate in (original, resolved):
+        if candidate == Path('/tmp') or Path('/tmp') in candidate.parents:
+            raise ValueError(f'/tmp is forbidden even for small temporary files: {path}')
+    parent = resolved
+    while not parent.exists():
+        parent = parent.parent
+    try:
+        filesystem = subprocess.check_output(
+            ['findmnt', '-n', '-o', 'FSTYPE', '-T', str(parent)], text=True).strip()
+    except (OSError, subprocess.CalledProcessError) as error:
+        raise ValueError(f'Cannot verify disk filesystem for {path}: {error}') from error
+    if not filesystem or filesystem in ('tmpfs', 'ramfs'):
+        raise ValueError(f'Path must reside on verified disk, not {filesystem or "unknown filesystem"}: {path}')
+    return resolved
+
+
 def atomic_publish(destination, source, mode=0o644):
     """Replace a staged file without truncating a currently mapped inode."""
     destination = Path(destination)
@@ -42,7 +62,15 @@ def main():
     parser.add_argument('--source-archive', type=Path, help='reuse a checksum-verified Qt source archive')
     parser.add_argument('--jobs', type=int, default=2)
     args = parser.parse_args()
-    work = args.work.resolve()
+    try:
+        work = require_disk_path(args.work)
+        for child in ('source', 'build', 'runtime'):
+            require_disk_path(work / child)
+        temporary_directory = require_disk_path(os.environ.get('TMPDIR', '/var/tmp/dpfm/tmp'))
+        archive = require_disk_path(args.source_archive if args.source_archive else work / 'qtbase.tar.gz')
+        require_disk_path(archive.with_suffix('.download'))
+    except ValueError as error:
+        parser.error(str(error))
     if args.jobs < 1 or args.jobs > 8:
         parser.error('--jobs must be between 1 and 8')
     if work == Path('/') or work == Path('/usr') or str(work).startswith('/usr/'):
@@ -51,8 +79,9 @@ def main():
     if installed != VERSION:
         parser.error(f'patch requires exact host Qt {VERSION}; found {installed}')
     work.mkdir(parents=True, exist_ok=True)
+    temporary_directory.mkdir(parents=True, exist_ok=True)
+    os.environ['TMPDIR'] = str(temporary_directory)
     source, build, runtime = (work / name for name in ('source', 'build', 'runtime'))
-    archive = args.source_archive.resolve() if args.source_archive else work / 'qtbase.tar.gz'
     if not archive.exists():
         if args.source_archive:
             parser.error('--source-archive does not exist')

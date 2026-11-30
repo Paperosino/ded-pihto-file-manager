@@ -1,6 +1,7 @@
 #pragma once
 #include <QObject>
 #include <QPointer>
+#include <QString>
 #include <memory>
 #include <QtQuick/private/qquicktextinput_p.h>
 namespace hics {

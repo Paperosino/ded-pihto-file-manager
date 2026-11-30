@@ -5,6 +5,10 @@
 #include <QClipboard>
 #include <QElapsedTimer>
 #include <QMimeData>
+#include <QObject>
+#include <QPointer>
+#include <QString>
+#include <QTimer>
 #include <functional>
 
 struct wl_seat;

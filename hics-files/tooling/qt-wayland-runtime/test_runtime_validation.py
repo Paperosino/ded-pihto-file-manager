@@ -11,7 +11,7 @@ import unittest
 from unittest.mock import patch
 
 import run
-from build import atomic_publish
+from build import atomic_publish, require_disk_path
 from runtime_validation import API, LIBRARY, QT_VERSION, RuntimeValidationError, validate_runtime
 
 
@@ -68,6 +68,21 @@ class RuntimeValidationTests(unittest.TestCase):
         self.assertEqual(environment['LD_LIBRARY_PATH'], os.pathsep.join(map(str, (self.libdir, self.base))))
         self.assertEqual(environment['QT_QPA_PLATFORM_PLUGIN_PATH'], str(self.plugin.parent))
         self.assertEqual(dict(os.environ), before)
+
+    def test_builder_rejects_ram_before_creating_work(self):
+        work = self.base / 'not-created' / 'work'
+        for filesystem in ('tmpfs', 'ramfs', ''):
+            with self.subTest(filesystem=filesystem), patch('build.subprocess.check_output', return_value=filesystem):
+                with self.assertRaisesRegex(ValueError, 'verified disk'):
+                    require_disk_path(work)
+                self.assertFalse(work.parent.exists())
+        with patch('build.subprocess.check_output', return_value='btrfs'):
+            self.assertEqual(require_disk_path(work), work)
+            self.assertFalse(work.parent.exists())
+        with patch('build.subprocess.check_output') as mount_query:
+            with self.assertRaisesRegex(ValueError, '/tmp is forbidden'):
+                require_disk_path('/tmp/hics-forbidden-small-file')
+            mount_query.assert_not_called()
 
     def test_v1_only_manifest_cannot_claim_primary_support(self):
         self.manifest['api'] = 'hics_wayland_clipboard_receive_v1'
