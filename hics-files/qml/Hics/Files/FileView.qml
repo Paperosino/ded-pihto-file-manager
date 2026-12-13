@@ -769,7 +769,20 @@ FocusScope {
         const entries = qsTr("%n entries", "", count)
         return qsTr("%1, sorted by %2").arg(entries).arg(field)
     }
+    readonly property string zoomFolder: activeLocation.length
+        ? directoryModel.canonicalLocation(activeLocation) : ""
     property int zoomLevel: Theme.defaultZoom
+    function restoreZoom(pixels) {
+        const index = Theme.iconSizes.indexOf(pixels)
+        zoomLevel = index < 0 ? Theme.defaultZoom : index
+    }
+    onZoomFolderChanged: {
+        ++zoomGeneration
+        wheelRemainder = 0
+        zoomNotice.stop()
+        restoreZoom(zoomFolder.length && typeof hicsPreferences !== "undefined"
+            ? hicsPreferences.folderZoom(zoomFolder) : 0)
+    }
     readonly property int iconSize: Theme.iconSizes[zoomLevel]
     readonly property int rowHeight: Theme.rowHeights[zoomLevel]
     /// Width of a row's type icon. The header leaves the same space empty in its Name
@@ -795,6 +808,8 @@ FocusScope {
         const generation = ++zoomGeneration
         const identity = activeDirectoryModel.rowIdentity(currentIndex)
         zoomLevel = next
+        if (zoomFolder.length && typeof hicsPreferences !== "undefined")
+            hicsPreferences.setFolderZoom(zoomFolder, Theme.iconSizes[next])
         if (loader.item) loader.item.forceLayout()
         zoomNotice.restart()
         Qt.callLater(() => {
@@ -903,6 +918,12 @@ FocusScope {
     onSingleClickOpenChanged: cancelPendingOpen(false)
     Connections {
         target: typeof hicsPreferences !== "undefined" ? hicsPreferences : null
+        function onFolderZoomChanged(uri, pixels) {
+            if (uri === root.zoomFolder && pixels !== root.iconSize) {
+                ++root.zoomGeneration
+                root.restoreZoom(pixels)
+            }
+        }
         function onBusyChanged() { if (hicsPreferences.busy) root.cancelPendingOpen(false) }
     }
     /// The row waiting out the interval, or -1. Only one click can be pending at a time.

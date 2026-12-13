@@ -3447,14 +3447,10 @@ impl qobject::FolderModel {
         let Some(uri) = self.rust().uri.clone() else { return };
         let (path, important) = folder_state_key(&uri);
         let key = hics_fm_core::FolderKey { path: &path, important };
-        let state = hics_fm_core::ViewState {
-            sort_field: self.rust().sort_field,
-            sort_descending: self.rust().sort_descending,
-            show_hidden: self.rust().show_hidden,
-            column_widths: widths,
-            ..hics_fm_core::ViewState::default()
-        };
-        let changed = crate::view_store::store(|store| store.remember_if_changed(&key, &state));
+        let changed = crate::view_store::store(|store| {
+            let state = hics_fm_core::ViewState { column_widths: widths, ..store.resolve(&key) };
+            store.remember_if_changed(&key, &state)
+        });
         if changed {
             crate::view_store::request_save();
         }
@@ -3510,13 +3506,15 @@ impl qobject::FolderModel {
         let Some(uri) = self.rust().uri.clone() else { return };
         let (path, important) = folder_state_key(&uri);
         let key = hics_fm_core::FolderKey { path: &path, important };
-        let state = hics_fm_core::ViewState {
-            sort_field: self.rust().sort_field,
-            sort_descending: self.rust().sort_descending,
-            show_hidden: self.rust().show_hidden,
-            ..hics_fm_core::ViewState::default()
-        };
-        let changed = crate::view_store::store(|store| store.remember_if_changed(&key, &state));
+        let changed = crate::view_store::store(|store| {
+            let state = hics_fm_core::ViewState {
+                sort_field: self.rust().sort_field,
+                sort_descending: self.rust().sort_descending,
+                show_hidden: self.rust().show_hidden,
+                ..store.resolve(&key)
+            };
+            store.remember_if_changed(&key, &state)
+        });
         if changed {
             crate::view_store::request_save();
         }

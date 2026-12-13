@@ -26,6 +26,15 @@ mod qobject {
         #[qproperty(QString, rename_presets_json, cxx_name = "renamePresetsJson", READ, NOTIFY)]
         type PreferencesModel = super::PreferencesModelRust;
         #[qinvokable]
+        #[cxx_name = "folderZoom"]
+        fn folder_zoom(self: &PreferencesModel, location: &QString) -> i32;
+        #[qinvokable]
+        #[cxx_name = "setFolderZoom"]
+        fn set_folder_zoom(self: Pin<&mut PreferencesModel>, location: &QString, pixels: i32);
+        #[qsignal]
+        #[cxx_name = "folderZoomChanged"]
+        fn folder_zoom_changed(self: Pin<&mut PreferencesModel>, uri: QString, pixels: i32);
+        #[qinvokable]
         #[cxx_name = "saveRenamePreset"]
         fn save_rename_preset(self: Pin<&mut PreferencesModel>, name: QString, spec: QString);
         #[qinvokable]
@@ -112,7 +121,41 @@ impl Failure {
     }
 }
 
+// Use the same URI and single locked read-modify-write as the other view fields.
+// ViewState stores icon pixels, not indices into a particular QML theme.
+fn remember_zoom(
+    store: &mut hics_fm_core::ViewStore,
+    key: &hics_fm_core::FolderKey<'_>,
+    zoom: u16,
+) -> bool {
+    let state = hics_fm_core::ViewState { zoom, ..store.resolve(key) };
+    store.remember_if_changed(key, &state)
+}
+
 impl qobject::PreferencesModel {
+    fn folder_zoom(&self, location: &QString) -> i32 {
+        let Ok(uri) = crate::model::canonical_location_uri(&location.to_string()) else {
+            return 0;
+        };
+        let key = hics_fm_core::FolderKey { path: uri.as_str(), important: false };
+        crate::view_store::store(|store| i32::from(store.resolve(&key).zoom))
+    }
+
+    fn set_folder_zoom(self: Pin<&mut Self>, location: &QString, pixels: i32) {
+        let Ok(uri) = crate::model::canonical_location_uri(&location.to_string()) else {
+            return;
+        };
+        let Ok(zoom) = u16::try_from(pixels) else { return };
+        let key = hics_fm_core::FolderKey {
+            path: uri.as_str(),
+            important: crate::view_store::is_important_uri(&uri),
+        };
+        if crate::view_store::store(|store| remember_zoom(store, &key, zoom)) {
+            crate::view_store::request_save();
+            self.folder_zoom_changed(QString::from(uri.as_str()), pixels);
+        }
+    }
+
     fn save_rename_preset(mut self: Pin<&mut Self>, name: QString, spec: QString) {
         if *self.busy() || !*self.ready() {
             return;
@@ -526,6 +569,36 @@ pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
 mod tests {
     use super::*;
     type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+    #[test]
+    fn folder_zoom_preserves_fields_and_respects_inheritance_and_capacity() {
+        use hics_fm_core::{FolderKey, ViewState, ViewStore};
+        let mut store = ViewStore::new(2);
+        let a = FolderKey { path: "file:///a", important: false };
+        let b = FolderKey { path: "file:///b", important: false };
+        let child = FolderKey { path: "file:///a/%FF", important: false };
+        store.remember(
+            &a,
+            &ViewState {
+                column_widths: [300, 0, 0, 0],
+                sort_descending: true,
+                ..ViewState::default()
+            },
+        );
+        assert!(remember_zoom(&mut store, &a, 48));
+        assert!(!remember_zoom(&mut store, &a, 48));
+        let restored = store.resolve(&a);
+        assert_eq!(restored.column_widths[0], 300);
+        assert!(restored.sort_descending);
+        assert_eq!(store.resolve(&child).zoom, 48);
+        assert_eq!(store.resolve(&b).zoom, 0);
+        assert!(remember_zoom(&mut store, &child, 32));
+        assert_eq!(store.resolve(&a).zoom, 48);
+        assert_eq!(store.resolve(&child).zoom, 32);
+        assert!(remember_zoom(&mut store, &b, 16));
+        assert_eq!(store.len(), 2);
+        assert_eq!(store.resolve(&child).zoom, 32);
+    }
 
     #[test]
     fn rename_selection_defaults_and_shared_writes_preserve_other_policy() -> TestResult {
