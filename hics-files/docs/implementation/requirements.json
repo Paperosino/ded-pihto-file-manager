@@ -15318,99 +15318,99 @@
    "source": "docs/spec/13-interaction.md",
    "line": 1233,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": ["qml/Hics/Files/BatchRenameDialog.qml"],
+   "verification_evidence": ["scripts/batch-rename-smoke.py"]
   },
   {
    "id": "REQ-SEL-946",
    "source": "docs/spec/13-interaction.md",
    "line": 1234,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": ["crates/hics-fm-core/src/batch_rename.rs"],
+   "verification_evidence": ["scripts/batch-rename-smoke.py"]
   },
   {
    "id": "REQ-SEL-947",
    "source": "docs/spec/13-interaction.md",
    "line": 1235,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": ["crates/hics-fm-core/src/batch_rename.rs"],
+   "verification_evidence": ["scripts/batch-rename-smoke.py"]
   },
   {
    "id": "REQ-SEL-948",
    "source": "docs/spec/13-interaction.md",
    "line": 1236,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": ["crates/hics-fm-core/src/batch_rename.rs"],
+   "verification_evidence": ["crates/hics-fm-core/examples/batch_preview_bench.rs"]
   },
   {
    "id": "REQ-SEL-949",
    "source": "docs/spec/13-interaction.md",
    "line": 1237,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": ["crates/hics-fm-ops/src/engine/batch.rs"],
+   "verification_evidence": ["scripts/batch-rename-smoke.py"]
   },
   {
    "id": "REQ-SEL-950",
    "source": "docs/spec/13-interaction.md",
    "line": 1271,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": ["crates/hics-fm-core/src/batch_rename.rs"],
+   "verification_evidence": ["docs/implementation/BATCH_RENAME_2026_12_13.md"]
   },
   {
    "id": "REQ-SEL-951",
    "source": "docs/spec/13-interaction.md",
    "line": 1272,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": ["crates/hics-fm-core/src/batch_rename.rs"],
+   "verification_evidence": ["docs/implementation/BATCH_RENAME_2026_12_13.md"]
   },
   {
    "id": "REQ-SEL-952",
    "source": "docs/spec/13-interaction.md",
    "line": 1273,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": ["crates/hics-fm-core/src/batch_rename.rs"],
+   "verification_evidence": ["docs/implementation/BATCH_RENAME_2026_12_13.md"]
   },
   {
    "id": "REQ-SEL-953",
    "source": "docs/spec/13-interaction.md",
    "line": 1287,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": ["crates/hics-fm-ops/src/engine/batch.rs"],
+   "verification_evidence": ["crates/hics-fm-ops/tests/batch_rename.rs"]
   },
   {
    "id": "REQ-SEL-954",
    "source": "docs/spec/13-interaction.md",
    "line": 1288,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": ["crates/hics-fm-ops/src/engine/batch.rs"],
+   "verification_evidence": ["crates/hics-fm-ops/tests/batch_rename.rs"]
   },
   {
    "id": "REQ-SEL-955",
    "source": "docs/spec/13-interaction.md",
    "line": 1289,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": ["crates/hics-fm-qt/src/preferences.rs"],
+   "verification_evidence": ["docs/implementation/BATCH_RENAME_2026_12_13.md"]
   },
   {
    "id": "REQ-SEL-956",

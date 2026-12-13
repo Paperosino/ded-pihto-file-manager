@@ -516,6 +516,7 @@ FocusScope {
         renamingEntry = false
         beginRename()
     }
+    signal batchUndoRequested()
     signal batchRenameRequested(string sources, var owner)
     function batchRenameSourcesJson() {
         const owner = activeDirectoryModel
@@ -1671,6 +1672,33 @@ FocusScope {
                 root.focusContent()
         }
     }
+    EmptyState {
+        id: emptyFolder
+        anchors.fill: loader
+        readonly property var owner: root.activeDirectoryModel
+        property bool filtered: false
+        function syncFilter() { filtered = !!owner && JSON.parse(owner.filterStateJson()).text.length > 0 }
+        onOwnerChanged: syncFilter()
+        Component.onCompleted: syncFilter()
+        Connections { target: emptyFolder.owner; function onFilterStateChanged() { emptyFolder.syncFilter() } }
+        visible: !root.columnsActive && !root.newFolderEditing && owner && !owner.busy && owner.count === 0
+        enabled: !root.externalModalOpen && !owner.creatingDirectory
+        reason: owner.error || (filtered ? qsTr("No matches") : owner.totalCount ? qsTr("All items are hidden") : qsTr("Empty folder"))
+        primaryText: owner.error ? qsTr("Retry") : filtered ? qsTr("Clear filter") : owner.totalCount ? qsTr("Show hidden files") : qsTr("Create folder")
+        primarySymbol: owner.error ? "refresh" : filtered ? "close" : owner.totalCount ? "visibility" : "create_new_folder"
+        onPrimaryRequested: {
+            root.forceActiveFocus()
+            if (owner.error) owner.refresh()
+            else if (filtered) owner.clearFilter()
+            else if (owner.totalCount) root.currentIndex = owner.toggleHidden(root.currentIndex)
+            else root.beginNewFolder()
+        }
+    }
+    LoadingSkeleton {
+        anchors.fill: loader
+        loading: !root.columnsActive && root.activeDirectoryModel.busy && root.activeDirectoryModel.count === 0
+        label: qsTr("Loading…")
+    }
     } // viewSurface: stable source, independent of Loader item lifetime
     Component {
         id: galleryViewComponent
@@ -1987,6 +2015,12 @@ FocusScope {
             return
         }
         if (typeInput.inputMethodComposing && event.key !== Qt.Key_Escape) { event.accepted = false; return }
+        if (event.key === Qt.Key_Z && event.modifiers === Qt.ControlModifier
+                && !typeInput.text.length && !root.externalModalOpen && !event.isAutoRepeat) {
+            root.batchUndoRequested()
+            event.accepted = true
+            return
+        }
         if (event.key === Qt.Key_Escape && root.pasteReadPending) {
             root.cancelPasteRequested()
             event.accepted = true

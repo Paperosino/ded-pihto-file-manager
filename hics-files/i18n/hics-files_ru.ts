@@ -662,6 +662,30 @@
             <source>Create file</source>
             <translation>Создать файл</translation>
         </message>
+        <message>
+            <source>Loading…</source>
+            <translation>Загрузка…</translation>
+        </message>
+        <message>
+            <source>Show hidden files</source>
+            <translation>Показать скрытые файлы</translation>
+        </message>
+        <message>
+            <source>Clear filter</source>
+            <translation>Сбросить фильтр</translation>
+        </message>
+        <message>
+            <source>Retry</source>
+            <translation>Повторить</translation>
+        </message>
+        <message>
+            <source>Empty folder</source>
+            <translation>Папка пуста</translation>
+        </message>
+        <message>
+            <source>All items are hidden</source>
+            <translation>Все объекты скрыты</translation>
+        </message>
     </context>
     <context>
         <name>FilterBar</name>
@@ -2779,6 +2803,21 @@ Details: %2</source>
         <message>
             <source>Cancel operation</source>
             <translation>Отменить операцию</translation>
+        </message>
+    </context>
+    <context>
+        <name>BatchUndoBar</name>
+        <message>
+            <source>Dismiss</source>
+            <translation>Скрыть</translation>
+        </message>
+        <message>
+            <source>Undo all renames</source>
+            <translation>Отменить все переименования</translation>
+        </message>
+        <message>
+            <source>Items renamed.</source>
+            <translation>Объекты переименованы.</translation>
         </message>
     </context>
 </TS>

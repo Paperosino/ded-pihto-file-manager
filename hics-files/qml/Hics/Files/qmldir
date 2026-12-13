@@ -5,6 +5,9 @@ MaterialIcon 1.0 MaterialIcon.qml
 PropertyField 1.0 PropertyField.qml
 PropertiesDialog 1.0 PropertiesDialog.qml
 FileView 1.0 FileView.qml
+EmptyState 1.0 EmptyState.qml
+LoadingSkeleton 1.0 LoadingSkeleton.qml
+BatchUndoBar 1.0 BatchUndoBar.qml
 FileDelegate 1.0 FileDelegate.qml
 RiskDialog 1.0 RiskDialog.qml
 NewFolderEditor 1.0 NewFolderEditor.qml

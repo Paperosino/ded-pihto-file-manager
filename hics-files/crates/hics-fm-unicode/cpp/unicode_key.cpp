@@ -94,9 +94,14 @@ namespace hics_unicode {
         });
     }
     if (translit) {
-        UErrorCode error=U_ZERO_ERROR;
-        std::unique_ptr<icu::Transliterator> tr(icu::Transliterator::createInstance("Any-Latin; Latin-ASCII",UTRANS_FORWARD,error));
-        if (U_FAILURE(error) || !tr) throw std::runtime_error("ICU transliteration unavailable");
+        // ICU instances are mutable. Reuse only within the current worker thread.
+        static thread_local const auto tr = [] {
+            UErrorCode error = U_ZERO_ERROR;
+            std::unique_ptr<icu::Transliterator> instance(
+                icu::Transliterator::createInstance("Any-Latin; Latin-ASCII", UTRANS_FORWARD, error));
+            if (U_FAILURE(error) || !instance) throw std::runtime_error("ICU transliteration unavailable");
+            return instance;
+        }();
         icu::UnicodeString value(input.data(),static_cast<int32_t>(input.size()));
         tr->transliterate(value);
         if (value.length()>maxOutputUnits) throw std::length_error("transliteration expansion exceeds limit");

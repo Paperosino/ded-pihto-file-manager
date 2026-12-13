@@ -9,6 +9,9 @@
 <file alias="PropertyField.qml">../../qml/Hics/Files/PropertyField.qml</file>
 <file alias="PropertiesDialog.qml">../../qml/Hics/Files/PropertiesDialog.qml</file>
 <file alias="FileView.qml">../../qml/Hics/Files/FileView.qml</file>
+<file alias="EmptyState.qml">../../qml/Hics/Files/EmptyState.qml</file>
+<file alias="LoadingSkeleton.qml">../../qml/Hics/Files/LoadingSkeleton.qml</file>
+<file alias="BatchUndoBar.qml">../../qml/Hics/Files/BatchUndoBar.qml</file>
 <file alias="FileDelegate.qml">../../qml/Hics/Files/FileDelegate.qml</file>
 <file alias="RiskDialog.qml">../../qml/Hics/Files/RiskDialog.qml</file>
 <file alias="NewFolderEditor.qml">../../qml/Hics/Files/NewFolderEditor.qml</file>

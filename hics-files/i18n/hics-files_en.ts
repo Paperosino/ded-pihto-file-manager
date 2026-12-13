@@ -661,6 +661,30 @@
             <source>Create file</source>
             <translation>Create file</translation>
         </message>
+        <message>
+            <source>Loading…</source>
+            <translation>Loading…</translation>
+        </message>
+        <message>
+            <source>Show hidden files</source>
+            <translation>Show hidden files</translation>
+        </message>
+        <message>
+            <source>Clear filter</source>
+            <translation>Clear filter</translation>
+        </message>
+        <message>
+            <source>Retry</source>
+            <translation>Retry</translation>
+        </message>
+        <message>
+            <source>Empty folder</source>
+            <translation>Empty folder</translation>
+        </message>
+        <message>
+            <source>All items are hidden</source>
+            <translation>All items are hidden</translation>
+        </message>
     </context>
     <context>
         <name>FilterBar</name>
@@ -2766,6 +2790,21 @@ Details: %2</translation>
         <message>
             <source>Cancel operation</source>
             <translation>Cancel operation</translation>
+        </message>
+    </context>
+    <context>
+        <name>BatchUndoBar</name>
+        <message>
+            <source>Dismiss</source>
+            <translation>Dismiss</translation>
+        </message>
+        <message>
+            <source>Undo all renames</source>
+            <translation>Undo all renames</translation>
+        </message>
+        <message>
+            <source>Items renamed.</source>
+            <translation>Items renamed.</translation>
         </message>
     </context>
 </TS>

@@ -14,6 +14,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--binary', type=Path, required=True)
 parser.add_argument('--output', type=Path, required=True)
 parser.add_argument('--locale', choices=('en', 'ru'), default='en')
+parser.add_argument('--key-undo', action='store_true')
 a = parser.parse_args()
 
 
@@ -69,7 +70,7 @@ try:
     renamed = {f'doc-{i:02}.txt'.encode(): before[name.encode()] for i, name in enumerate(names, 1)}
     renamed[b'.hidden'] = before[b'.hidden']
     journal = private['state'] / 'hics-fm/undo.jsonl'
-    env = base | dict(HOME=str(home), XDG_CONFIG_HOME=str(private['config']),
+    env = base | dict(HICS_FM_TEST_BATCH_KEY_UNDO=str(int(a.key_undo)), HOME=str(home), XDG_CONFIG_HOME=str(private['config']),
         XDG_DATA_HOME=str(private['data']), XDG_STATE_HOME=str(private['state']),
         XDG_CACHE_HOME=str(private['cache']), XDG_RUNTIME_DIR=str(private['run']), TMPDIR=str(scratch),
         DBUS_SESSION_BUS_ADDRESS='unix:path=' + str(case / 'absent-session-bus'),

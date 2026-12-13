@@ -1468,6 +1468,7 @@ ApplicationWindow {
     }
     Connections {
         target: window.activeFileView
+        function onBatchUndoRequested() { batchUndoBar.undo() }
         function onBatchRenameRequested(sources, owner) { batchRenameDialog.showFor(sources, owner) }
     }
     Shortcut { sequence: "Ctrl+Z"; autoRepeat: false; enabled: batchRenameModel.canUndo && !batchRenameModel.busy && !batchUndoBar.blocked && (activeFileView.activeFocus || batchUndoBar.actionFocused) && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length; onActivated: batchUndoBar.undo() }

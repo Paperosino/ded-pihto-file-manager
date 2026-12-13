@@ -22,7 +22,174 @@ Dialog {
     height: Math.min(800, parent ? parent.height - Theme.space3XL : 800)
     padding: Theme.padXL
     modal: true
+    palette.base: Theme.surfaceContainerHigh
+    palette.button: Theme.surfaceContainerHigh
+    palette.buttonText: Theme.mOnSurface
+    palette.text: Theme.mOnSurface
+    palette.windowText: Theme.mOnSurface
+    palette.placeholderText: Theme.mOnSurfaceVariant
     closePolicy: renameModel.busy ? Popup.NoAutoClose : Popup.CloseOnEscape | Popup.CloseOnPressOutside
+    font.family: Theme.fontFamily
+    font.pixelSize: Theme.fontLarger
+    palette.highlight: Theme.primary
+    palette.highlightedText: Theme.onPrimary
+
+    component FieldSurface: Rectangle {
+        required property var owner
+        implicitHeight: Theme.rowHeights[3]
+        radius: Theme.radiusMedium
+        color: owner.hovered ? Theme.surfaceContainerHighest : Theme.surfaceContainerLow
+        border.width: owner.activeFocus ? Theme.focusStrokeWidth : 1
+        border.color: owner.activeFocus ? Theme.primary : owner.hovered ? Theme.outline : Theme.outlineVariant
+        Behavior on color {
+            enabled: Motion.effectsEnabled
+            ColorAnimation { duration: Motion.hoverDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.hoverCurve }
+        }
+    }
+    component Field: TextField {
+        id: field
+        leftPadding: Theme.padM
+        rightPadding: Theme.padM
+        color: Theme.onSurface
+        placeholderTextColor: Theme.onSurfaceVariant
+        background: FieldSurface { owner: field }
+    }
+    component Choice: ComboBox {
+        id: choice
+        leftPadding: Theme.padM
+        rightPadding: Theme.rowHeights[3]
+        background: FieldSurface { owner: choice }
+        indicator: MaterialIcon {
+            x: choice.width - width - Theme.padS
+            anchors.verticalCenter: parent.verticalCenter
+            symbol: "expand_more"
+            color: Theme.primary
+        }
+        contentItem: Text {
+            text: choice.displayText
+            textFormat: Text.PlainText
+            font: choice.font
+            color: choice.currentIndex < 0 ? Theme.onSurfaceVariant : Theme.onSurface
+            elide: Text.ElideRight
+            verticalAlignment: Text.AlignVCenter
+        }
+        delegate: ItemDelegate {
+            id: option
+            required property int index
+            width: ListView.view.width
+            highlighted: choice.highlightedIndex === index
+            contentItem: Text {
+                text: choice.textAt(option.index)
+                textFormat: Text.PlainText
+                font: choice.font
+                color: option.highlighted ? Theme.onPrimaryContainer : Theme.onSurface
+                wrapMode: Text.Wrap
+            }
+            background: Rectangle {
+                implicitHeight: Theme.rowHeights[3]
+                radius: Theme.radiusSmall
+                color: option.highlighted ? Theme.primaryContainer : "transparent"
+            }
+        }
+        popup: Popup {
+            y: choice.height + Theme.spaceXS
+            width: choice.width
+            margins: Theme.spaceS
+            padding: Theme.padXS
+            implicitHeight: Math.min(contentItem.implicitHeight + 2 * padding, dialog.height / 2)
+            background: Rectangle {
+                radius: Theme.radiusLarge
+                color: Theme.surfaceContainerHighest
+                border.color: Theme.outlineVariant
+            }
+            contentItem: ListView {
+                clip: true
+                implicitHeight: contentHeight
+                model: choice.delegateModel
+                currentIndex: choice.highlightedIndex
+                ScrollBar.vertical: ScrollBar {}
+            }
+        }
+    }
+    component StepIndicator: Rectangle {
+        required property string glyph
+        required property bool pressed
+        width: Theme.rowHeights[2]
+        height: width
+        anchors.verticalCenter: parent.verticalCenter
+        radius: width / 2
+        color: pressed ? Theme.primary : Theme.primaryContainer
+        opacity: enabled ? 1 : 0.38
+        MaterialIcon {
+            anchors.centerIn: parent
+            symbol: parent.glyph
+            color: parent.pressed ? Theme.onPrimary : Theme.onPrimaryContainer
+        }
+    }
+    component Counter: SpinBox {
+        id: counter
+        Layout.fillWidth: true
+        leftPadding: Theme.rowHeights[3]
+        rightPadding: Theme.rowHeights[3]
+        background: FieldSurface { owner: counter }
+        down.indicator: StepIndicator { glyph: "remove"; pressed: counter.down.pressed; x: Theme.spaceXS }
+        up.indicator: StepIndicator { glyph: "add"; pressed: counter.up.pressed; x: counter.width - width - Theme.spaceXS }
+        contentItem: Text {
+            text: counter.displayText
+            color: Theme.onSurface
+            font: counter.font
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            fontSizeMode: Text.HorizontalFit
+            minimumPixelSize: Theme.fontSmall
+            elide: Text.ElideRight
+        }
+    }
+    component Toggle: CheckBox {
+        id: toggle
+        spacing: Theme.spaceS
+        indicator: Rectangle {
+            x: toggle.leftPadding
+            anchors.verticalCenter: parent.verticalCenter
+            implicitWidth: Theme.spaceXL
+            implicitHeight: Theme.spaceXL
+            radius: Theme.radiusXS
+            color: toggle.checked ? Theme.primary : Theme.surfaceContainerLow
+            border.color: toggle.checked || toggle.activeFocus || toggle.hovered ? Theme.primary : Theme.outline
+            MaterialIcon {
+                visible: toggle.checked
+                anchors.centerIn: parent
+                font.pixelSize: Theme.spaceXL
+                symbol: "check"
+                color: Theme.onPrimary
+            }
+        }
+        contentItem: Text {
+            leftPadding: toggle.indicator.width + toggle.spacing
+            text: toggle.text
+            font: toggle.font
+            color: toggle.activeFocus || toggle.hovered ? Theme.primary : Theme.onSurface
+            verticalAlignment: Text.AlignVCenter
+            wrapMode: Text.Wrap
+        }
+    }
+    component ActionButton: ToolbarButton {
+        id: batchButton
+        property bool prominent: false
+        width: Math.min(implicitWidth, dialog.availableWidth)
+        wrapText: true
+        contentColor: prominent && enabled ? Theme.onPrimary : Theme.onSurface
+        background: Rectangle {
+            radius: batchButton.down ? Theme.radiusMedium : height / 2
+            color: batchButton.prominent && batchButton.enabled ? Theme.primary : batchButton.hovered && batchButton.enabled ? Theme.surfaceContainerHighest : Theme.surfaceContainer
+            border.color: batchButton.activeFocus ? batchButton.contentColor : "transparent"
+            border.width: Theme.focusStrokeWidth
+            Behavior on radius {
+                enabled: Motion.effectsEnabled
+                NumberAnimation { duration: Motion.pressDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.pressCurve }
+            }
+        }
+    }
     function settings() {
         return { mode: ["Pattern", "FindReplace", "Numbering", "Case"][mode.currentIndex],
             pattern: pattern.text, find: find.text, replacement: replacement.text, regex: regex.checked,
@@ -80,7 +247,7 @@ Dialog {
         ScrollView {
             id: settingsScroll
             Layout.fillWidth: true
-            Layout.preferredHeight: Math.min(300, settingsColumn.implicitHeight)
+            Layout.preferredHeight: Math.min(dialog.height * 0.52, settingsColumn.implicitHeight)
             contentWidth: availableWidth
             clip: true
             ColumnLayout {
@@ -90,56 +257,56 @@ Dialog {
                 Flow {
                     Layout.fillWidth: true
                     spacing: Theme.spaceS
-                    ComboBox { id: presetPicker; objectName: "batchRenamePresets"; width: Math.min(220, settingsColumn.width); model: dialog.presets.map(preset => preset.name); Accessible.name: qsTr("Rename presets"); onActivated: index => dialog.loadPreset(index) }
-                    TextField { id: presetName; objectName: "batchRenamePresetName"; width: Math.min(180, settingsColumn.width); placeholderText: qsTr("Preset name"); Accessible.name: placeholderText; selectByMouse: true }
-                    ToolbarButton { text: qsTr("Save preset"); enabled: presetName.text.trim().length > 0 && !hicsPreferences.busy && !dialog.composing; onClicked: hicsPreferences.saveRenamePreset(presetName.text, JSON.stringify(dialog.settings())) }
-                    ToolbarButton { text: qsTr("Delete preset"); enabled: presetPicker.currentIndex >= 0 && !hicsPreferences.busy; onClicked: hicsPreferences.removeRenamePreset(dialog.presets[presetPicker.currentIndex].name) }
+                    Choice { id: presetPicker; displayText: currentIndex < 0 ? Accessible.name : currentText; objectName: "batchRenamePresets"; width: Math.min(220, settingsColumn.width); model: dialog.presets.map(preset => preset.name); Accessible.name: qsTr("Rename presets"); onActivated: index => dialog.loadPreset(index) }
+                    Field { id: presetName; objectName: "batchRenamePresetName"; width: Math.min(180, settingsColumn.width); placeholderText: qsTr("Preset name"); Accessible.name: placeholderText; selectByMouse: true }
+                    ActionButton { text: qsTr("Save preset"); enabled: presetName.text.trim().length > 0 && !hicsPreferences.busy && !dialog.composing; onClicked: hicsPreferences.saveRenamePreset(presetName.text, JSON.stringify(dialog.settings())) }
+                    ActionButton { symbol: "delete"; text: qsTr("Delete preset"); enabled: presetPicker.currentIndex >= 0 && !hicsPreferences.busy; onClicked: hicsPreferences.removeRenamePreset(dialog.presets[presetPicker.currentIndex].name) }
                 }
                 Label { Layout.fillWidth: true; visible: hicsPreferences.error.length > 0; text: qsTr("Could not save or load rename presets: %1").arg(hicsPreferences.details); color: Theme.error; wrapMode: Text.Wrap; textFormat: Text.PlainText }
                 GridLayout {
                     Layout.fillWidth: true
-                    columns: dialog.width > 620 ? 4 : 2
+                    columns: dialog.width > 720 ? 4 : dialog.width > 450 ? 2 : 1
                     Label { text: qsTr("Mode"); color: Theme.mOnSurfaceVariant }
-                    ComboBox { id: mode; objectName: "batchRenameMode"; Layout.fillWidth: true; model: [qsTr("Pattern"), qsTr("Find and replace"), qsTr("Numbering"), qsTr("Letter case")]; enabled: !dialog.renameModel.busy || dialog.renameModel.canApply; onActivated: dialog.updatePreview() }
+                    Choice { id: mode; objectName: "batchRenameMode"; Layout.fillWidth: true; model: [qsTr("Pattern"), qsTr("Find and replace"), qsTr("Numbering"), qsTr("Letter case")]; enabled: !dialog.renameModel.busy || dialog.renameModel.canApply; onActivated: dialog.updatePreview() }
                     Label { text: qsTr("Apply to"); color: Theme.mOnSurfaceVariant }
-                    ComboBox { id: scope; objectName: "batchRenameScope"; Layout.fillWidth: true; model: [qsTr("Name"), qsTr("Extension"), qsTr("Name and extension")]; onActivated: dialog.updatePreview() }
+                    Choice { id: scope; objectName: "batchRenameScope"; Layout.fillWidth: true; model: [qsTr("Name"), qsTr("Extension"), qsTr("Name and extension")]; onActivated: dialog.updatePreview() }
                 }
                 Label { visible: mode.currentIndex === 0; text: qsTr("Pattern"); color: Theme.mOnSurfaceVariant }
-                TextField { id: pattern; objectName: "batchRenamePattern"; Layout.fillWidth: true; visible: mode.currentIndex === 0; text: "{name}-#"; selectByMouse: true; Accessible.name: qsTr("Pattern"); onTextChanged: dialog.updatePreview() }
+                Field { id: pattern; objectName: "batchRenamePattern"; Layout.fillWidth: true; visible: mode.currentIndex === 0; text: "{name}-#"; selectByMouse: true; Accessible.name: qsTr("Pattern"); onTextChanged: dialog.updatePreview() }
                 Label { visible: mode.currentIndex === 0; Layout.fillWidth: true; text: qsTr("Tokens: {name}, {ext}, #, ##, {n}, {nn}, {date}, {parent}. Use {{ and }} for braces."); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
                 GridLayout {
                     visible: mode.currentIndex === 1
                     Layout.fillWidth: true
-                    columns: dialog.width > 620 ? 4 : 2
+                    columns: dialog.width > 720 ? 4 : dialog.width > 450 ? 2 : 1
                     Label { text: qsTr("Find"); color: Theme.mOnSurfaceVariant }
-                    TextField { id: find; objectName: "batchRenameFind"; Layout.fillWidth: true; selectByMouse: true; Accessible.name: qsTr("Find"); onTextChanged: dialog.updatePreview() }
+                    Field { id: find; objectName: "batchRenameFind"; Layout.fillWidth: true; selectByMouse: true; Accessible.name: qsTr("Find"); onTextChanged: dialog.updatePreview() }
                     Label { text: qsTr("Replace with"); color: Theme.mOnSurfaceVariant }
-                    TextField { id: replacement; objectName: "batchRenameReplacement"; Layout.fillWidth: true; selectByMouse: true; Accessible.name: qsTr("Replace with"); onTextChanged: dialog.updatePreview() }
-                    CheckBox { id: regex; text: qsTr("Regular expression"); onToggled: dialog.updatePreview() }
+                    Field { id: replacement; objectName: "batchRenameReplacement"; Layout.fillWidth: true; selectByMouse: true; Accessible.name: qsTr("Replace with"); onTextChanged: dialog.updatePreview() }
+                    Toggle { id: regex; Layout.columnSpan: parent.columns; text: qsTr("Regular expression"); onToggled: dialog.updatePreview() }
                 }
                 GridLayout {
                     Layout.fillWidth: true
-                    columns: dialog.width > 620 ? 6 : 2
+                    columns: dialog.width > 850 ? 6 : dialog.width > 450 ? 2 : 1
                     Label { text: qsTr("Start"); color: Theme.mOnSurfaceVariant }
-                    SpinBox { id: start; objectName: "batchRenameStart"; from: -1000000000; to: 1000000000; value: 1; editable: false; onValueModified: dialog.updatePreview() }
+                    Counter { id: start; objectName: "batchRenameStart"; from: -1000000000; to: 1000000000; value: 1; editable: false; onValueModified: dialog.updatePreview() }
                     Label { text: qsTr("Step"); color: Theme.mOnSurfaceVariant }
-                    SpinBox { id: step; objectName: "batchRenameStep"; from: -1000000; to: 1000000; value: 1; editable: false; onValueModified: dialog.updatePreview() }
+                    Counter { id: step; objectName: "batchRenameStep"; from: -1000000; to: 1000000; value: 1; editable: false; onValueModified: dialog.updatePreview() }
                     Label { text: qsTr("Padding"); color: Theme.mOnSurfaceVariant }
-                    SpinBox { id: numberPadding; objectName: "batchRenamePadding"; from: 0; to: 32; value: 0; editable: false; onValueModified: dialog.updatePreview() }
+                    Counter { id: numberPadding; objectName: "batchRenamePadding"; from: 0; to: 32; value: 0; editable: false; onValueModified: dialog.updatePreview() }
                 }
                 Flow {
                     Layout.fillWidth: true
                     spacing: Theme.spaceS
-                    CheckBox { id: reverse; text: qsTr("Reverse numbering"); onToggled: dialog.updatePreview() }
-                    CheckBox { id: translit; text: qsTr("Transliterate"); onToggled: dialog.updatePreview() }
+                    Toggle { id: reverse; text: qsTr("Reverse numbering"); onToggled: dialog.updatePreview() }
+                    Toggle { id: translit; text: qsTr("Transliterate"); onToggled: dialog.updatePreview() }
                 }
                 GridLayout {
                     Layout.fillWidth: true
-                    columns: dialog.width > 620 ? 4 : 2
+                    columns: dialog.width > 720 ? 4 : dialog.width > 450 ? 2 : 1
                     Label { text: qsTr("Letter case"); color: Theme.mOnSurfaceVariant }
-                    ComboBox { id: letterCase; objectName: "batchRenameCase"; Layout.fillWidth: true; model: [qsTr("Unchanged"), qsTr("UPPERCASE"), qsTr("lowercase"), qsTr("Title Case"), qsTr("Sentence case")]; onActivated: dialog.updatePreview() }
+                    Choice { id: letterCase; objectName: "batchRenameCase"; Layout.fillWidth: true; model: [qsTr("Unchanged"), qsTr("UPPERCASE"), qsTr("lowercase"), qsTr("Title Case"), qsTr("Sentence case")]; onActivated: dialog.updatePreview() }
                     Label { text: qsTr("Conflicts"); color: Theme.mOnSurfaceVariant }
-                    ComboBox { id: conflicts; objectName: "batchRenameConflicts"; Layout.fillWidth: true; model: [qsTr("Block application"), qsTr("Add a suffix"), qsTr("Exclude conflicting items")]; onActivated: dialog.updatePreview() }
+                    Choice { id: conflicts; objectName: "batchRenameConflicts"; Layout.fillWidth: true; model: [qsTr("Block application"), qsTr("Add a suffix"), qsTr("Exclude conflicting items")]; onActivated: dialog.updatePreview() }
                 }
             }
         }
@@ -148,6 +315,7 @@ Dialog {
         Label { Layout.fillWidth: true; visible: !!dialog.report.outcome; text: dialog.report.outcome === "undone" ? qsTr("All renames were undone.") : qsTr("All items were renamed. You can undo the entire operation."); color: Theme.mOnSurface; wrapMode: Text.Wrap }
         ListView {
             id: preview
+            spacing: Theme.spaceXS
             objectName: "batchRenamePreview"
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -175,9 +343,9 @@ Dialog {
         RowLayout {
             visible: dialog.rows.length > 200
             Layout.fillWidth: true
-            ToolbarButton { text: qsTr("Previous"); enabled: dialog.page > 0; onClicked: { --dialog.page; preview.positionViewAtBeginning() } }
+            ActionButton { text: qsTr("Previous"); enabled: dialog.page > 0; onClicked: { --dialog.page; preview.positionViewAtBeginning() } }
             Label { text: qsTr("Page %1 of %2").arg(Format.number(dialog.page + 1)).arg(Format.number(Math.ceil(dialog.rows.length / 200))); color: Theme.mOnSurfaceVariant; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter }
-            ToolbarButton { text: qsTr("Next"); enabled: (dialog.page + 1) * 200 < dialog.rows.length; onClicked: { ++dialog.page; preview.positionViewAtBeginning() } }
+            ActionButton { text: qsTr("Next"); enabled: (dialog.page + 1) * 200 < dialog.rows.length; onClicked: { ++dialog.page; preview.positionViewAtBeginning() } }
         }
         RowLayout {
             visible: dialog.renameModel.busy
@@ -190,9 +358,9 @@ Dialog {
         spacing: Theme.spaceS
         padding: Theme.padXL
         layoutDirection: Qt.RightToLeft
-        ToolbarButton { objectName: "batchRenameClose"; text: qsTr("Close"); enabled: !dialog.renameModel.busy; onClicked: dialog.close() }
-        ToolbarButton { objectName: "batchRenameApply"; text: qsTr("Apply"); symbol: "check"; enabled: dialog.canSubmit; onClicked: dialog.submit() }
-        ToolbarButton { objectName: "batchRenameUndo"; text: qsTr("Undo all renames"); symbol: "undo"; enabled: dialog.renameModel.canUndo && !dialog.renameModel.busy; onClicked: dialog.renameModel.undo() }
-        ToolbarButton { text: qsTr("Cancel operation"); visible: dialog.renameModel.busy; onClicked: dialog.renameModel.cancel() }
+        ActionButton { objectName: "batchRenameClose"; text: qsTr("Close"); enabled: !dialog.renameModel.busy; onClicked: dialog.close() }
+        ActionButton { objectName: "batchRenameApply"; prominent: true; text: qsTr("Apply"); symbol: "check"; enabled: dialog.canSubmit; onClicked: dialog.submit() }
+        ActionButton { objectName: "batchRenameUndo"; text: qsTr("Undo all renames"); symbol: "undo"; enabled: dialog.renameModel.canUndo && !dialog.renameModel.busy; onClicked: dialog.renameModel.undo() }
+        ActionButton { text: qsTr("Cancel operation"); visible: dialog.renameModel.busy; onClicked: dialog.renameModel.cancel() }
     }
 }

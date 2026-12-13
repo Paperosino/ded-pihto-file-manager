@@ -672,6 +672,7 @@ void SmokeProbe::check() {
     if (!model || !window) { QCoreApplication::exit(2); return; }
 #include "smoke_native_background.inc"
 #include "smoke_create_file.inc"
+#include "smoke_batch_rename.inc"
     if (!m_connected) {
         connect(model, SIGNAL(busyChanged()), this, SLOT(check()));
         connect(model, SIGNAL(creatingDirectoryChanged()), this, SLOT(check()), Qt::QueuedConnection);
@@ -6610,7 +6611,8 @@ int run_gui_test(QQmlApplicationEngine& engine, const QString& output, int expec
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreated, &probe, [&probe] { probe.check(); });
     QTimer::singleShot(0, &probe, &SmokeProbe::check);
     // Long multi-step flows (trash panel) need more headroom than a single capture.
-    const bool long_flow = qEnvironmentVariableIntValue("HICS_FM_SMOKE_CREATE_FILE") == 1
+    const bool long_flow = qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1
+        || qEnvironmentVariableIntValue("HICS_FM_SMOKE_CREATE_FILE") == 1
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_PLACES")
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_FOREIGN_PASTE") == 1
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_CUT_VISUALS") == 1
