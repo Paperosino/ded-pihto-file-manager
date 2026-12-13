@@ -17,7 +17,7 @@ parser.add_argument('--binary', type=Path, required=True)
 parser.add_argument('--output', type=Path, required=True)
 parser.add_argument('--locale', choices=('en', 'ru'), default='en')
 parser.add_argument('--key-undo', action='store_true')
-parser.add_argument('--flow', choices=('search', 'empty', 'folders', 'bar', 'hover', 'failure'), default='')
+parser.add_argument('--flow', choices=('storage', 'search', 'empty', 'folders', 'bar', 'hover', 'failure'), default='')
 parser.add_argument('--weston-prefix', type=Path)
 a = parser.parse_args()
 if a.flow == 'empty' and not a.weston_prefix:
@@ -133,7 +133,16 @@ try:
         LANGUAGE=a.locale, LANG=a.locale + '_RU.UTF-8' if a.locale == 'ru' else 'en_US.UTF-8',
         LC_ALL='ru_RU.UTF-8' if a.locale == 'ru' else 'en_US.UTF-8', HICS_FM_UI_LANGUAGE=a.locale, HICS_FM_SMOKE_BATCH_RENAME='1',
         HICS_FM_EXPECTED_ROWS='3', HICS_FM_SMOKE_OUTPUT=str(case / 'frame'))
-    if a.flow == 'search':
+    if a.flow == 'storage':
+        from storage_fixture import run_storage
+        (home / 'Volume').mkdir()
+        (home / 'Volume/test.txt').write_bytes(b'fixture')
+        before = inventory(home)
+        run_storage(env, binary, case)
+        assert inventory(home) == before
+        result['status'] = 'passed'
+        print('PASS: private storage lifecycle')
+    elif a.flow == 'search':
         (home / "Docs").mkdir()
         (home / "Docs/Квартальный.txt").write_bytes(b"preserve")
         (home / "private").mkdir()

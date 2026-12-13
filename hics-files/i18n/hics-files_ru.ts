@@ -2531,6 +2531,10 @@ Details: %2</source>
     <context>
         <name>PlacesSidebar</name>
         <message>
+            <source>Network and drives</source>
+            <translation>Сеть и диски</translation>
+        </message>
+        <message>
             <source>Add bookmark</source>
             <translation>Добавить закладку</translation>
         </message>
@@ -2972,6 +2976,97 @@ Details: %2</source>
         <message>
             <source>Find files</source>
             <translation>Найти файлы</translation>
+        </message>
+    </context>
+    <context>
+        <name>StorageDialog</name>
+        <message>
+            <source>Unmount</source>
+            <translation>Размонтировать</translation>
+        </message>
+        <message>
+            <source>Mount</source>
+            <translation>Смонтировать</translation>
+        </message>
+        <message>
+            <source>Open</source>
+            <translation>Открыть</translation>
+        </message>
+        <message>
+            <source>No removable drives found.</source>
+            <translation>Съёмных дисков нет.</translation>
+        </message>
+        <message>
+            <source>Refresh</source>
+            <translation>Обновить</translation>
+        </message>
+        <message>
+            <source>Drives</source>
+            <translation>Диски</translation>
+        </message>
+        <message>
+            <source>Waiting for the system…</source>
+            <translation>Ожидание ответа системы…</translation>
+        </message>
+        <message>
+            <source>The operation failed. Refresh and try again.</source>
+            <translation>Операция не выполнена. Обновите список и повторите попытку.</translation>
+        </message>
+        <message>
+            <source>The request timed out. Refresh to check the result.</source>
+            <translation>Время ожидания истекло. Обновите список, чтобы проверить результат.</translation>
+        </message>
+        <message>
+            <source>The drive changed. Refresh the list before trying again.</source>
+            <translation>Диск изменился. Обновите список и повторите попытку.</translation>
+        </message>
+        <message>
+            <source>Permission to manage the drive was denied.</source>
+            <translation>Нет разрешения на управление диском.</translation>
+        </message>
+        <message>
+            <source>The drive is busy. Close files on it and try again.</source>
+            <translation>Диск занят. Закройте открытые файлы и повторите попытку.</translation>
+        </message>
+        <message>
+            <source>The system drive service is unavailable.</source>
+            <translation>Системная служба дисков недоступна.</translation>
+        </message>
+        <message>
+            <source>Could not connect. Check the address and sign in through the system.</source>
+            <translation>Не удалось подключиться. Проверьте адрес и выполните вход через систему.</translation>
+        </message>
+        <message>
+            <source>Connected, but the GVfs file bridge is unavailable.</source>
+            <translation>Подключение установлено, но файловый мост GVfs недоступен.</translation>
+        </message>
+        <message>
+            <source>The GVfs provider for this protocol is unavailable.</source>
+            <translation>Для этого протокола нет доступного модуля GVfs.</translation>
+        </message>
+        <message>
+            <source>Enter a server address without credentials or query parameters.</source>
+            <translation>Введите адрес сервера без учётных данных и параметров запроса.</translation>
+        </message>
+        <message>
+            <source>Connect</source>
+            <translation>Подключиться</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Отмена</translation>
+        </message>
+        <message>
+            <source>Server address without a password</source>
+            <translation>Адрес сервера без пароля</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Закрыть</translation>
+        </message>
+        <message>
+            <source>Network and drives</source>
+            <translation>Сеть и диски</translation>
         </message>
     </context>
 </TS>

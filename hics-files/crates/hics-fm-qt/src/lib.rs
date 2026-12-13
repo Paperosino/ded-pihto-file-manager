@@ -22,6 +22,7 @@ mod report_pages;
 mod report_store;
 mod row;
 pub mod search_text;
+mod storage;
 mod transfer_estimate;
 mod trash_model;
 mod type_ahead;

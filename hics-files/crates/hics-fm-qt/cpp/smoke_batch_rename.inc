@@ -80,6 +80,73 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
     const auto scenario = qEnvironmentVariable("HICS_FM_TEST_FLOW");
     auto* bar = root->findChild<QQuickItem*>("batchUndoBar");
     static QElapsedTimer observation;
+    if (scenario == "storage") {
+        if (!window->isActive() || !root->property("fontsReady").toBool() || !ready() || model->property("busy").toBool()) return;
+        auto* service = root->findChild<QObject*>("storageModel");
+        auto* popup = root->findChild<QObject*>("storageDialog");
+        auto* address = root->findChild<QQuickItem*>("serverAddress");
+        auto* sidebar = root->findChild<QQuickItem*>("widePlacesSidebar");
+        if (!service || !popup || !address || !sidebar) { fail("storage controls"); return; }
+        if (service->property("busy").toBool()) return;
+        const auto error = service->property("failure").toString();
+        const auto devices = QJsonDocument::fromJson(service->property("devices").toString().toUtf8()).array();
+        auto click = [&](QQuickItem* button) {
+            if (!pointer(button, Qt::LeftButton)) { qWarning() << "storage" << error << button; fail("storage action"); }
+            else ++p.stage;
+        };
+        auto button = [&](const QString& name) -> QQuickItem* {
+            std::function<QQuickItem*(QQuickItem*)> find = [&](QQuickItem* parent) -> QQuickItem* {
+                if (!parent->isVisible()) return nullptr;
+                if (parent->objectName()==name) return parent;
+                for (auto* child : parent->childItems()) if (auto* found=find(child)) return found;
+                return nullptr;
+            };
+            return find(window->contentItem());
+        };
+        if (!qEnvironmentVariable("DBUS_SYSTEM_BUS_ADDRESS").startsWith("unix:path=" + QFileInfo(home).absolutePath() + "/mock-bus")) {
+            fail("private device bus required"); return;
+        }
+        switch (p.stage) {
+        case 0: click(sidebar->findChild<QQuickItem*>("storageButton")); return;
+        case 1: {
+            if (!popup->property("opened").toBool()) return;
+            if (devices.size()!=1 || devices.at(0).toObject()["label"].toString()!="Test volume") {
+                qWarning() << error << devices; fail("volume list"); return;
+            }
+            QInputMethodEvent input;
+            input.setCommitString("file:///invalid");
+            QCoreApplication::sendEvent(window, &input);
+            key(Qt::Key_Return); ++p.stage; return;
+        }
+        case 2:
+            if (error!="invalid") { fail("invalid protocol"); return; }
+            if (qEnvironmentVariable("GIO_USE_VFS")!="local") { fail("isolated GIO required"); return; }
+            address->forceActiveFocus();
+            address->setProperty("text", "smb://example.invalid/share");
+            key(Qt::Key_Return); p.stage=20; return;
+        case 20:
+            if (error!="unsupported") { fail("missing provider"); return; }
+            p.stage=2;
+            click(button("openVolume-0")); return;
+        case 3:
+            if (popup->property("visible").toBool() || model->property("location").toString()!=home+"/Volume") return;
+            if (model->property("count").toInt()!=1) { fail("mount target"); return; }
+            click(root->findChild<QQuickItem*>("homeButton")); return;
+        case 4:
+            if (model->property("location").toString()!=home) return;
+            click(sidebar->findChild<QQuickItem*>("storageButton")); return;
+        case 5:
+            if (!popup->property("opened").toBool()) return;
+            click(button("unmountVolume-0")); return;
+        case 6:
+            if (error!="busy" || !window->grabWindow().save(m_output+".busy.png")) { fail("busy drive"); return; }
+            click(button("unmountVolume-0")); return;
+        case 7:
+            if (!error.isEmpty() || devices.size()!=1 || !devices.first().toObject()["uri"].toString().isEmpty()) { fail("unmount"); return; }
+            p.stage=-1; std::fprintf(stderr,"PASS: private storage lifecycle\n"); QCoreApplication::exit(0); return;
+        }
+        return;
+    }
     if (scenario == "search") {
         if (!window->isActive() || !root->property("fontsReady").toBool() || !ready() || model->property("busy").toBool()) return;
         auto* search = root->findChild<QObject*>("indexedSearch");

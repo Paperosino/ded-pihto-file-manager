@@ -67,6 +67,7 @@
 #include "hics-fm-qt/src/preferences.cxxqt.h"
 #include "hics-fm-qt/src/batch_rename.cxxqt.h"
 #include "hics-fm-qt/src/index_search.cxxqt.h"
+#include "hics-fm-qt/src/storage.cxxqt.h"
 #include <QMouseEvent>
 // The View switcher's entries are Qt Quick Controls `MenuItem` delegates, not QActions:
 // this build has no QtWidgets headers, and the probe must reach the product's own menu
@@ -291,6 +292,7 @@ void load_ui(QQmlApplicationEngine& engine) {
     register_blob_types();
     qmlRegisterType<hics::BatchRenameModel>("Hics.Native", QT_VERSION_MAJOR, QT_VERSION_MINOR, "BatchRenameModel");
     qmlRegisterType<hics::SearchModel>("Hics.Native", QT_VERSION_MAJOR, QT_VERSION_MINOR, "SearchModel");
+    qmlRegisterType<hics::StorageModel>("Hics.Native", QT_VERSION_MAJOR, QT_VERSION_MINOR, "StorageModel");
     // Keep inherited Qt template revisions available in the internal module.
     qmlRegisterRevision<QQuickPopup, QT_VERSION_MINOR>("Hics.Native", QT_VERSION_MAJOR, 0);
     qmlRegisterRevision<QQuickMenu, QT_VERSION_MINOR>("Hics.Native", QT_VERSION_MAJOR, 0);

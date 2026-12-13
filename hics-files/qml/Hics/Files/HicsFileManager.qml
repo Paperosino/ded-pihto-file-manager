@@ -48,6 +48,7 @@ ApplicationWindow {
         exit: Transition { NumberAnimation { property: "position"; to: 0; duration: Motion.inspectorDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.inspectorCurve } }
         PlacesSidebar {
             id: narrowPlacesSidebar
+            onStorageRequested: { placesDrawer.close(); storageDialog.showFor(window.activeFileView) }
             objectName: "narrowPlacesSidebar"
             // The modal Drawer owns its key route; window shortcuts outside a
             // modal popup are suppressed by Qt, including the opening F9.
@@ -82,7 +83,7 @@ ApplicationWindow {
     property string secondaryLocation: ""
     /// Any modal anywhere in the window, for the panels' popup suppression.
     readonly property bool otherModalOpen: properties.visible || riskDialog.visible
-        || recoveryDialog.visible || copyDialog.visible || copyReport.visible || batchRenameDialog.visible || searchDialog.visible
+        || recoveryDialog.visible || copyDialog.visible || copyReport.visible || batchRenameDialog.visible || searchDialog.visible || storageDialog.visible
         || permanentDelete.visible || trashPanel.visible || moveDialog.visible
         || quickView.visible || widePlaces.editorOpen || narrowPlacesSidebar.editorOpen
     readonly property bool anyModalOpen: otherModalOpen || placesDrawer.visible
@@ -1111,6 +1112,7 @@ ApplicationWindow {
             spacing: 0
         PlacesSidebar {
             id: widePlaces
+            onStorageRequested: storageDialog.showFor(window.activeFileView)
             objectName: "widePlacesSidebar"
             visible: !window.narrowPlaces && window.placesVisible
             enabled: visible && !window.activeFileView.newFolderEditing
@@ -1478,6 +1480,10 @@ ApplicationWindow {
     Shortcut { sequence: "Shift+F6"; enabled: !activeFileView.newFolderEditing && window.focusNavigationAllowed; onActivated: window.cycleFocus(true) }
     Shortcut { sequence: "Ctrl+F"; enabled: !window.anyModalOpen && !activeFileView.newFolderEditing; onActivated: filterBar.open() }
     Shortcut { sequence: "Ctrl+Shift+F"; enabled: !window.anyModalOpen && !activeFileView.newFolderEditing; onActivated: searchDialog.showFor(activeFileView, "") }
+    StorageDialog {
+        id: storageDialog
+        onNavigate: uri => { if (owner && owner.visible) owner.navigateTo(uri) }
+    }
     SearchDialog {
         id: searchDialog
         onReveal: (view, hit) => {

@@ -5147,18 +5147,26 @@
    "source": "docs/spec/18-system-integration.md",
    "line": 98,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "crates/hics-fm-storage/src/lib.rs + crates/hics-fm-qt/src/storage.rs: UDisks2 Filesystem.Mount with interactive authorization allowed. Real polkit prompt unverified."
+   ],
+   "verification_evidence": [
+    "scripts/batch-rename-smoke.py --flow storage with private bus, local GIO only. No real devices or remote hosts."
+   ]
   },
   {
    "id": "REQ-INT-041",
    "source": "docs/spec/18-system-integration.md",
    "line": 99,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "crates/hics-fm-storage/src/lib.rs + crates/hics-fm-qt/src/storage.rs: DeviceBusy shown with close and retry advice. No process enumeration."
+   ],
+   "verification_evidence": [
+    "scripts/batch-rename-smoke.py --flow storage with private bus, local GIO only. No real devices or remote hosts."
+   ]
   },
   {
    "id": "REQ-INT-042",
@@ -8964,9 +8972,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 143,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "crates/hics-fm-storage/src/lib.rs + crates/hics-fm-qt/src/storage.rs: GIO provider routing for SMB, SFTP and DAVS. No native protocol drivers or override."
+   ],
+   "verification_evidence": [
+    "scripts/batch-rename-smoke.py --flow storage with private bus, local GIO only. No real devices or remote hosts."
+   ]
   },
   {
    "id": "REQ-NET-002",
@@ -8982,9 +8994,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 145,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "crates/hics-fm-storage/src/lib.rs + crates/hics-fm-qt/src/storage.rs: Deadline and cancellable for initial GIO mount request. Live provider cancellation unverified."
+   ],
+   "verification_evidence": [
+    "scripts/batch-rename-smoke.py --flow storage with private bus, local GIO only. No real devices or remote hosts."
+   ]
   },
   {
    "id": "REQ-NET-004",
@@ -12332,9 +12348,13 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 586,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "crates/hics-fm-search/src/lib.rs + qml/Hics/Files/SearchDialog.qml: Default .gitignore and respect_gitignore, local edits invalidate snapshots. Global ignore changes not validated."
+   ],
+   "verification_evidence": [
+    "index_and_walk_agree_across_changes and scripts/batch-rename-smoke.py --flow search"
+   ]
   },
   {
    "id": "REQ-SEARCH-023",
@@ -12368,9 +12388,13 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 768,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "crates/hics-fm-search/src/lib.rs + qml/Hics/Files/SearchDialog.qml: Session Tantivy index for filenames only. No full text."
+   ],
+   "verification_evidence": [
+    "index_and_walk_agree_across_changes and scripts/batch-rename-smoke.py --flow search"
+   ]
   },
   {
    "id": "REQ-SEARCH-027",
@@ -12386,9 +12410,13 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 770,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "crates/hics-fm-search/src/lib.rs + qml/Hics/Files/SearchDialog.qml: Registers name_ngram before writer creation. Tested with Cyrillic substring."
+   ],
+   "verification_evidence": [
+    "index_and_walk_agree_across_changes and scripts/batch-rename-smoke.py --flow search"
+   ]
   },
   {
    "id": "REQ-SEARCH-029",
@@ -12413,9 +12441,13 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 869,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "crates/hics-fm-search/src/lib.rs + qml/Hics/Files/SearchDialog.qml: Directory stamp invalidates session index on next query. Small rename fixture only."
+   ],
+   "verification_evidence": [
+    "index_and_walk_agree_across_changes and scripts/batch-rename-smoke.py --flow search"
+   ]
   },
   {
    "id": "REQ-SEARCH-032",
@@ -12512,9 +12544,13 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 991,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "crates/hics-fm-search/src/lib.rs + qml/Hics/Files/SearchDialog.qml: Private XDG cache index directory, cleaned up on orderly exit."
+   ],
+   "verification_evidence": [
+    "index_and_walk_agree_across_changes and scripts/batch-rename-smoke.py --flow search"
+   ]
   },
   {
    "id": "REQ-SEARCH-043",
@@ -12737,18 +12773,26 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 1276,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "crates/hics-fm-search/src/lib.rs + qml/Hics/Files/SearchDialog.qml: Parent folder displayed with filename, not a sortable column."
+   ],
+   "verification_evidence": [
+    "index_and_walk_agree_across_changes and scripts/batch-rename-smoke.py --flow search"
+   ]
   },
   {
    "id": "REQ-SEARCH-068",
    "source": "docs/spec/09-search-and-index.md",
    "line": 1277,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "crates/hics-fm-search/src/lib.rs + qml/Hics/Files/SearchDialog.qml: Reveal result in parent and select by identity. Local test only."
+   ],
+   "verification_evidence": [
+    "index_and_walk_agree_across_changes and scripts/batch-rename-smoke.py --flow search"
+   ]
   },
   {
    "id": "REQ-SEARCH-069",

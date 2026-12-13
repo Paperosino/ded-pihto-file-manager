@@ -39,3 +39,4 @@ BookmarkEditor 1.0 BookmarkEditor.qml
 
 BatchRenameDialog 1.0 BatchRenameDialog.qml
 SearchDialog 1.0 SearchDialog.qml
+StorageDialog 1.0 StorageDialog.qml

@@ -207,6 +207,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 "src/preferences.rs",
                 "src/batch_rename.rs",
                 "src/index_search.rs",
+                "src/storage.rs",
                 "src/places.rs",
                 "src/properties.rs",
                 "src/preview.rs",

@@ -45,6 +45,7 @@ Rectangle {
         target: sidebar.Window.window
         function onActiveChanged() { if (!sidebar.Window.window.active) sidebar.cancelReorder() }
     }
+    signal storageRequested()
     signal navigateRequested(string uri)
     readonly property alias navigationItem: destinations
     function focusSidebar() { if (destinations.currentIndex < 0 && rows.count) destinations.currentIndex = 0; destinations.forceActiveFocus(Qt.ShortcutFocusReason) }
@@ -159,6 +160,14 @@ Rectangle {
         Label { Layout.fillWidth: true; visible: sidebar.places.error.length > 0; text: qsTr("Could not update places. Check bookmarks.toml and retry. Your saved bookmarks were not removed."); color: Theme.error; wrapMode: Text.Wrap; Accessible.role: Accessible.AlertMessage }
         Label { Layout.fillWidth: true; visible: sidebar.places.watchError.length > 0; text: qsTr("Automatic updates are unavailable. Use Refresh places."); color: Theme.error; wrapMode: Text.Wrap }
         Label { id: unavailable; Layout.fillWidth: true; visible: text.length > 0; color: Theme.error; wrapMode: Text.Wrap; Accessible.role: Accessible.AlertMessage }
+        ToolbarButton {
+            objectName: "storageButton"
+            Layout.fillWidth: true
+            text: qsTr("Network and drives")
+            symbol: "storage"
+            wrapText: true
+            onClicked: sidebar.storageRequested()
+        }
         ListView {
             id: destinations
             objectName: "placesList"

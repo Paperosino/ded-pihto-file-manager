@@ -2518,6 +2518,10 @@ Details: %2</translation>
     <context>
         <name>PlacesSidebar</name>
         <message>
+            <source>Network and drives</source>
+            <translation>Network and drives</translation>
+        </message>
+        <message>
             <source>Add bookmark</source>
             <translation>Add bookmark</translation>
         </message>
@@ -2959,6 +2963,97 @@ Details: %2</translation>
         <message>
             <source>Find files</source>
             <translation>Find files</translation>
+        </message>
+    </context>
+    <context>
+        <name>StorageDialog</name>
+        <message>
+            <source>Unmount</source>
+            <translation>Unmount</translation>
+        </message>
+        <message>
+            <source>Mount</source>
+            <translation>Mount</translation>
+        </message>
+        <message>
+            <source>Open</source>
+            <translation>Open</translation>
+        </message>
+        <message>
+            <source>No removable drives found.</source>
+            <translation>No removable drives found.</translation>
+        </message>
+        <message>
+            <source>Refresh</source>
+            <translation>Refresh</translation>
+        </message>
+        <message>
+            <source>Drives</source>
+            <translation>Drives</translation>
+        </message>
+        <message>
+            <source>Waiting for the system…</source>
+            <translation>Waiting for the system…</translation>
+        </message>
+        <message>
+            <source>The operation failed. Refresh and try again.</source>
+            <translation>The operation failed. Refresh and try again.</translation>
+        </message>
+        <message>
+            <source>The request timed out. Refresh to check the result.</source>
+            <translation>The request timed out. Refresh to check the result.</translation>
+        </message>
+        <message>
+            <source>The drive changed. Refresh the list before trying again.</source>
+            <translation>The drive changed. Refresh the list before trying again.</translation>
+        </message>
+        <message>
+            <source>Permission to manage the drive was denied.</source>
+            <translation>Permission to manage the drive was denied.</translation>
+        </message>
+        <message>
+            <source>The drive is busy. Close files on it and try again.</source>
+            <translation>The drive is busy. Close files on it and try again.</translation>
+        </message>
+        <message>
+            <source>The system drive service is unavailable.</source>
+            <translation>The system drive service is unavailable.</translation>
+        </message>
+        <message>
+            <source>Could not connect. Check the address and sign in through the system.</source>
+            <translation>Could not connect. Check the address and sign in through the system.</translation>
+        </message>
+        <message>
+            <source>Connected, but the GVfs file bridge is unavailable.</source>
+            <translation>Connected, but the GVfs file bridge is unavailable.</translation>
+        </message>
+        <message>
+            <source>The GVfs provider for this protocol is unavailable.</source>
+            <translation>The GVfs provider for this protocol is unavailable.</translation>
+        </message>
+        <message>
+            <source>Enter a server address without credentials or query parameters.</source>
+            <translation>Enter a server address without credentials or query parameters.</translation>
+        </message>
+        <message>
+            <source>Connect</source>
+            <translation>Connect</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <source>Server address without a password</source>
+            <translation>Server address without a password</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Close</translation>
+        </message>
+        <message>
+            <source>Network and drives</source>
+            <translation>Network and drives</translation>
         </message>
     </context>
 </TS>
