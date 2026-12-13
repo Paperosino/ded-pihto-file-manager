@@ -14,8 +14,8 @@ thiserror.workspace = true
 libc.workspace = true
 ulid = { version = "=1.2.1", default-features = false }
 getrandom = "=0.3.4"
-[dev-dependencies]
 tempfile.workspace = true
+[dev-dependencies]
 hics-fm-backend-local.workspace = true
 [lints]
 workspace = true

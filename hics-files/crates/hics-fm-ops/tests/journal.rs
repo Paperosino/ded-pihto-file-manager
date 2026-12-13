@@ -331,3 +331,58 @@ fn unknown_retirement_semantics_are_rejected_without_repairing_bytes()
     }
     Ok(())
 }
+
+#[test]
+fn retention_keeps_pending_and_newest_locked_across_reopen()
+-> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("undo.jsonl");
+    let limits = Limits { operations: 3, ..Limits::default() };
+    let mut journal = Journal::open(&path, limits)?;
+    let pending = OpId::new()?;
+    journal.append(begin(pending)?)?;
+    let mut completed = Vec::new();
+    for _ in 0..5 {
+        let op = OpId::new()?;
+        journal.reserve(op, 2, 4096)?;
+        journal.append(begin(op)?)?;
+        journal.append(commit(op)?)?;
+        completed.push(op);
+        assert!(Journal::open_existing(&path, limits).is_err());
+    }
+    drop(journal);
+    let journal = Journal::open_existing(&path, limits)?;
+    assert_eq!(journal.unresolved().collect::<Vec<_>>(), vec![pending]);
+    assert_eq!(journal.events().len(), 5);
+    for (index, op) in completed.into_iter().enumerate() {
+        assert_eq!(journal.state(op), (index >= 3).then_some(State::Committed));
+    }
+    Ok(())
+}
+
+#[test]
+fn retention_expires_completed_history_but_rejects_replaced_file()
+-> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("undo.jsonl");
+    let mut journal = Journal::open(&path, Limits::default())?;
+    let old = OpId::new()?;
+    for mut event in [begin(old)?, commit(old)?] {
+        event.ts = "2001-01-01T00:00:00.000Z".into();
+        journal.append(event)?;
+    }
+    let next = OpId::new()?;
+    journal.reserve(next, 2, 4096)?;
+    assert_eq!(journal.state(old), None);
+    journal.append(begin(next)?)?;
+    journal.append(commit(next)?)?;
+    drop(journal);
+    let mut journal = Journal::open_existing(&path, Limits { operations: 1, ..Limits::default() })?;
+    let original = fs::read(&path)?;
+    fs::rename(&path, dir.path().join("moved"))?;
+    fs::write(&path, b"foreign")?;
+    assert!(matches!(journal.reserve(OpId::new()?, 2, 4096), Err(JournalError::UnsafeFile)));
+    assert_eq!(fs::read(&path)?, b"foreign");
+    assert_eq!(fs::read(dir.path().join("moved"))?, original);
+    Ok(())
+}

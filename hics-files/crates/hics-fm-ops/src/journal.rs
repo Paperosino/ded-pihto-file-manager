@@ -12,7 +12,7 @@ use std::{
             fs::{MetadataExt, OpenOptionsExt},
         },
     },
-    path::Path,
+    path::{Path, PathBuf},
     time::{SystemTime, UNIX_EPOCH},
 };
 
@@ -307,7 +307,7 @@ pub enum State {
     /// Outcome was explicitly reviewed, without claiming a reversible successful operation.
     Reviewed,
 }
-/// Hard resource ceilings. Retention/segment rotation is a separate future layer.
+/// Hard resource ceilings. Reservation can evict settled independent history.
 #[derive(Clone, Copy, Debug)]
 pub struct Limits {
     /// Maximum on-disk segment size.
@@ -363,6 +363,8 @@ pub enum JournalError {
 /// A torn final line remains byte-for-byte intact. Append is blocked until a future
 /// recovery/segment-rotation layer reconciles it. Drop releases the flock.
 pub struct Journal {
+    directory: File,
+    path: PathBuf,
     file: File,
     limits: Limits,
     bytes: usize,
@@ -464,6 +466,11 @@ impl Journal {
         {
             return Err(std::io::Error::last_os_error().into());
         }
+        // A competing open may have obtained the old inode just before rotation.
+        // After flock the name must still identify the descriptor we locked.
+        let pinned = PathBuf::from(format!("/proc/self/fd/{}", directory.as_raw_fd()))
+            .join(std::ffi::OsStr::from_bytes(name.as_bytes()));
+        check_named_file(&file, &pinned)?;
         // Also sync on reopen: a prior creation may have failed its directory sync.
         if write_access {
             directory.sync_all()?;
@@ -477,6 +484,8 @@ impl Journal {
             return Err(JournalError::Capacity);
         }
         let mut journal = Self {
+            directory,
+            path: pinned,
             file,
             limits,
             bytes: bytes.len(),
@@ -546,8 +555,109 @@ impl Journal {
         if self.states.contains_key(&op) || self.reservations.contains_key(&op) || events < 2 {
             return Err(JournalError::Invalid("invalid reservation"));
         }
+        if events > self.limits.events || bytes > self.limits.bytes {
+            return Err(JournalError::Capacity);
+        }
+        self.retain_history()?;
         self.space(op, events, bytes, true)?;
         self.reservations.insert(op, (events, bytes));
+        Ok(())
+    }
+    // Compact only independent, settled operations. Never discard recovery evidence,
+    // retained payloads, linked inverses or a reservation that has not yet begun.
+    fn retain_history(&mut self) -> Result<(), JournalError> {
+        use std::collections::BTreeSet;
+        let reserved = self.reservations.keys().filter(|id| !self.states.contains_key(id)).count();
+        let full = self.states.len() + reserved >= self.limits.operations;
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).map_err(|_| JournalError::Clock)?;
+        let cutoff =
+            format_timestamp(now.saturating_sub(std::time::Duration::from_secs(30 * 86400)))?;
+        let mut expired = BTreeSet::new();
+        let protected: BTreeSet<_> = self
+            .events
+            .iter()
+            .filter(|e| e.retirement.is_some() || e.v != 1)
+            .map(|e| e.op)
+            .collect();
+        let mut oldest = None;
+        for event in &self.events {
+            if event.retirement.is_some()
+                || event.v != 1
+                || self.reservations.contains_key(&event.op)
+            {
+                continue;
+            }
+            let settled = match event.kind {
+                EventKind::Commit { warnings: None, .. } => {
+                    self.state(event.op) == Some(State::Committed)
+                },
+                EventKind::Abort { .. } => {
+                    self.state(event.op) == Some(State::Aborted)
+                        && !self.last_steps.contains_key(&event.op)
+                },
+                _ => false,
+            };
+            if !settled {
+                continue;
+            }
+            if !full && event.ts >= cutoff {
+                continue;
+            }
+            if protected.contains(&event.op) {
+                continue;
+            }
+            oldest.get_or_insert(event.op);
+            if event.ts.len() == cutoff.len() && event.ts.ends_with('Z') && event.ts < cutoff {
+                expired.insert(event.op);
+            }
+        }
+        if full && expired.is_empty() {
+            expired.insert(oldest.ok_or(JournalError::Capacity)?);
+        }
+        if expired.is_empty() {
+            return Ok(());
+        }
+
+        // Preserve unknown compatible fields byte-for-byte. Refuse if the file was
+        // altered outside our writer, rather than replacing someone else's records.
+        use std::os::unix::fs::FileExt;
+        let mut raw = vec![0; self.bytes];
+        self.file.read_exact_at(&mut raw, 0)?;
+        let mut lines = raw.split_inclusive(|b| *b == b'\n');
+        let mut kept = Vec::with_capacity(raw.len());
+        for event in &self.events {
+            let line = lines.next().ok_or(JournalError::UnsafeFile)?;
+            if !line.ends_with(b"\n")
+                || serde_json::from_slice::<Event>(line).as_ref().ok() != Some(event)
+            {
+                return Err(JournalError::UnsafeFile);
+            }
+            if !expired.contains(&event.op) {
+                kept.extend_from_slice(line);
+            }
+        }
+        if lines.next().is_some() || self.file.metadata()?.len() != self.bytes as u64 {
+            return Err(JournalError::UnsafeFile);
+        }
+        let mut replacement =
+            tempfile::NamedTempFile::new_in(self.path.parent().ok_or(JournalError::UnsafeFile)?)?;
+        // SAFETY: the temporary descriptor stays live and locked through publication.
+        if unsafe { libc::flock(replacement.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 {
+            return Err(std::io::Error::last_os_error().into());
+        }
+        replacement.write_all(&kept)?;
+        replacement.as_file().sync_all()?;
+        check_named_file(replacement.as_file(), replacement.path())?;
+        check_named_file(&self.file, &self.path)?;
+        self.file = replacement.persist(&self.path).map_err(|e| e.error)?;
+        self.bytes = kept.len();
+        self.events.retain(|e| !expired.contains(&e.op));
+        self.states.retain(|id, _| !expired.contains(id));
+        self.last_steps.retain(|id, _| !expired.contains(id));
+        if let Err(error) = self.directory.sync_all() {
+            self.poisoned = true;
+            return Err(error.into());
+        }
         Ok(())
     }
     /// Release unused admission only when no operation is pending.
@@ -1071,8 +1181,24 @@ impl Journal {
         self.events.push(event);
     }
 }
+fn check_named_file(file: &File, path: &Path) -> Result<(), JournalError> {
+    let actual = file.metadata()?;
+    let named = path.symlink_metadata()?;
+    if actual.nlink() != 1
+        || actual.dev() != named.dev()
+        || actual.ino() != named.ino()
+        || !named.is_file()
+        || named.mode() & 0o077 != 0
+    {
+        return Err(JournalError::UnsafeFile);
+    }
+    Ok(())
+}
+
 fn timestamp() -> Result<String, JournalError> {
-    let now = SystemTime::now().duration_since(UNIX_EPOCH).map_err(|_| JournalError::Clock)?;
+    format_timestamp(SystemTime::now().duration_since(UNIX_EPOCH).map_err(|_| JournalError::Clock)?)
+}
+fn format_timestamp(now: std::time::Duration) -> Result<String, JournalError> {
     let seconds = libc::time_t::try_from(now.as_secs()).map_err(|_| JournalError::Clock)?;
     let mut result = std::mem::MaybeUninit::<libc::tm>::uninit();
     // SAFETY: pointers reference valid input time and writable tm storage; gmtime_r
