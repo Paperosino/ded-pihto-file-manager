@@ -39,36 +39,8 @@ fn pin(path: &Path, dir: bool) -> Result<File> {
 pub(super) fn identity(m: &Metadata) -> (u64, u64, u64, i64, i64) {
     (m.dev(), m.ino(), m.len(), m.ctime(), m.ctime_nsec())
 }
-fn target(base: &Url, name: &str) -> Result<Url> {
-    if !component(base.scheme(), name) || name.len() > 255 {
-        return Err("invalidName");
-    }
-    let mut url = base.clone();
-    url.path_segments_mut().map_err(|_| "invalid")?.pop_if_empty().push(name);
-    Ok(url)
-}
-#[test]
-fn protocol_names_are_checked_before_normalization_or_io() -> Result<()> {
-    for scheme in ["sftp", "smb", "ftp", "ftps", "davs"] {
-        let uri = format!("{scheme}://host/share/");
-        let base = endpoint(&uri)?;
-        for bad in ["%00", "%0D", "%0a", "%2F", "%5C", "..", "%2e%2E", ".", "%FF"] {
-            assert!(endpoint(&format!("{uri}a/{bad}/b")).is_err(), "{scheme}: {bad}");
-        }
-        for bad in ["", ".", "..", "a/b", "a\\b", "a\nb", "a\0b"] {
-            assert_eq!(target(&base, bad), Err("invalidName"));
-        }
-        for special in ["a:b", "a<b", "a>b", "a|b", "a?b", "a*b", "a\"b", "a.", "a "] {
-            assert_eq!(target(&base, special).is_err(), scheme == "smb");
-        }
-        for good in ["Пример 1", "%2F", "A&B"] {
-            let url = target(&base, good)?;
-            assert_eq!(decode(url.path().rsplit('/').next().ok_or("invalid")?)?, good);
-        }
-    }
-    assert!(endpoint("smb://host/share/bad%3Aname").is_err());
-    Ok(())
-}
+mod destination;
+use destination::target;
 
 fn stage(base: &Url) -> Result<Url> {
     let mut bytes = [0u8; 16];

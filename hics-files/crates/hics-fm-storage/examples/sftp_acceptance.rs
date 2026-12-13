@@ -429,7 +429,7 @@ async fn exercise() -> TestResult {
     );
     assert_eq!(
         browser.create("upload", -1, &source, "../outside", None).await.err(),
-        Some("invalid")
+        Some("invalidName")
     );
     browser.create("upload", -1, &source, "upload.bin", None).await?;
     browser.create("copy", 1, "", "z-copy", None).await?;
