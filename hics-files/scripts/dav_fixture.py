@@ -65,6 +65,9 @@ def exercise(env, binary, case):
             calls.append(self.path)
             current = {'/docs/Notes/': None} if self.path == '/docs/' else files
             fragments = []
+            if calls.count('/docs/') == 1 and self.path == '/docs/':
+                # Exercise the streaming path beyond the old 8 MiB response ceiling.
+                fragments.append(("<!--" + "x" * 16384 + "-->") * 528)
             if self.path == '/docs/Notes/':
                 fragments.append("""<d:response><d:href>/docs/Notes/</d:href><d:propstat><d:prop>
                 <d:quota-available-bytes>1073741824</d:quota-available-bytes>

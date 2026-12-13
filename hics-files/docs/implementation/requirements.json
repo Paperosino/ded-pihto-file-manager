@@ -9383,12 +9383,12 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 531,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-storage/src/native.rs: Depth 1 PROPFIND requests resourcetype only, bounded body before XML parsing. Full streaming pending."
+    "crates/hics-fm-storage/src/native.rs: Depth 1 PROPFIND requests type, ETag and quota. Bounded channel to native/dav.rs streaming XML worker."
    ],
    "verification_evidence": [
-    "cargo test -p hics-fm-storage, cargo run -p hics-fm-storage --example sftp_acceptance and scripts/batch-rename-smoke.py --flow dav"
+    "scripts/check-dav-stream.py (200 MiB, 6400 resources, standalone parser process) and scripts/batch-rename-smoke.py --flow dav (HTTPS listing >8 MiB)."
    ]
   },
   {
@@ -9457,9 +9457,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 537,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "crates/hics-fm-storage/src/native/dav.rs: match DAV namespace and apply successful propstat values only."
+   ],
+   "verification_evidence": [
+    "mixed_property_status_and_vendor_namespaces covers three synthetic XML variants, not three deployed servers."
+   ]
   },
   {
    "id": "REQ-NET-047",

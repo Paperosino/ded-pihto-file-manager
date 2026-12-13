@@ -241,17 +241,22 @@ impl Browser {
                 if response.status().as_u16() != 207 {
                     return Err("connection");
                 }
-                let mut data = Vec::new();
-                while let Some(chunk) = response.chunk().await.map_err(|_| "connection")? {
-                    if data.len() + chunk.len() > 8 * 1024 * 1024 {
-                        return Err("limit");
-                    }
-                    data.extend_from_slice(&chunk);
-                }
+                let (tx, rx) = tokio::sync::mpsc::channel(4);
                 let base = url.clone();
-                tokio::task::spawn_blocking(move || parse_dav(&base, &data))
-                    .await
-                    .map_err(|_| "connection")??
+                let parser = tokio::task::spawn_blocking(move || {
+                    dav::parse_stream(&base, dav::Body::new(rx))
+                });
+                let mut remaining = 256 * 1024 * 1024_usize;
+                'read: while let Some(chunk) = response.chunk().await.map_err(|_| "connection")? {
+                    remaining = remaining.checked_sub(chunk.len()).ok_or("limit")?;
+                    for block in chunk.chunks(32768) {
+                        if tx.send(block.to_vec()).await.is_err() {
+                            break 'read;
+                        }
+                    }
+                }
+                drop(tx);
+                parser.await.map_err(|_| "connection")??
             },
         };
         rows.sort_by(|a, b| b.directory.cmp(&a.directory).then_with(|| a.label.cmp(&b.label)));
@@ -292,7 +297,6 @@ mod auth;
 mod dav;
 mod transfer;
 pub use auth::forget;
-use dav::parse_dav;
 
 struct SftpLogin {
     user: String,

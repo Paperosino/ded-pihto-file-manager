@@ -1,11 +1,43 @@
-use super::*;
+use super::{Entry, MAX_ROWS, Result, Url, decode, strong_tag, valid_name};
 #[derive(Default)]
 pub(super) struct Quota {
     pub available: Option<u64>,
     pub used: Option<u64>,
 }
 
-pub(super) fn parse_dav(base: &Url, data: &[u8]) -> Result<(Vec<Entry>, Quota)> {
+use std::io::{self, BufReader, Cursor, Read};
+
+// Only the blocking XML worker waits here. Dropping the async producer wakes it.
+pub(super) struct Body {
+    rx: tokio::sync::mpsc::Receiver<Vec<u8>>,
+    block: Cursor<Vec<u8>>,
+}
+impl Body {
+    pub(super) fn new(rx: tokio::sync::mpsc::Receiver<Vec<u8>>) -> Self {
+        Self { rx, block: Cursor::default() }
+    }
+}
+impl Read for Body {
+    fn read(&mut self, dst: &mut [u8]) -> io::Result<usize> {
+        if dst.is_empty() {
+            return Ok(0);
+        }
+        loop {
+            let n = self.block.read(dst)?;
+            if n != 0 {
+                return Ok(n);
+            }
+            let Some(block) = self.rx.blocking_recv() else { return Ok(0) };
+            self.block = Cursor::new(block);
+        }
+    }
+}
+
+pub(super) fn parse_stream(base: &Url, data: impl Read) -> Result<(Vec<Entry>, Quota)> {
+    // Bound a single event too: an unterminated comment must not grow the buffer indefinitely.
+    const EVENT_LIMIT: u64 = 256 * 1024;
+    let mut buf = Vec::new();
+    let data = BufReader::new(data).take(EVENT_LIMIT);
     let mut quota = Quota::default();
     let mut resource = Quota::default();
     let mut props = Quota::default();
@@ -18,10 +50,14 @@ pub(super) fn parse_dav(base: &Url, data: &[u8]) -> Result<(Vec<Entry>, Quota)> 
     let mut href = String::new();
     let mut directory = false;
     let mut etag = None;
+    let mut prop_etag = None;
+    let mut prop_directory = false;
     let mut multi = false;
     let mut seen = std::collections::HashSet::new();
     loop {
-        let (ns, evt) = reader.read_resolved_event().map_err(|_| "connection")?;
+        buf.clear();
+        reader.get_mut().set_limit(EVENT_LIMIT);
+        let (ns, evt) = reader.read_resolved_event_into(&mut buf).map_err(|_| "connection")?;
         let dav = matches!(ns,ResolveResult::Bound(namespace) if namespace.as_ref()==b"DAV:");
         match evt {
             Event::Start(e) => {
@@ -57,19 +93,24 @@ pub(super) fn parse_dav(base: &Url, data: &[u8]) -> Result<(Vec<Entry>, Quota)> 
                     },
                     ["multi", "response", "propstat"] => {
                         props = Quota::default();
+                        prop_etag = None;
+                        prop_directory = false;
                         ok = false;
                     },
                     ["multi", "response", "propstat", "prop", "type", "collection"] => {
-                        directory = true
+                        prop_directory = true
                     },
                     _ => {},
                 }
             },
             Event::Text(t) if path == ["multi", "response", "href"] => {
                 href.push_str(&t.unescape().map_err(|_| "connection")?);
+                if href.len() > 16384 {
+                    return Err("limit");
+                }
             },
             Event::Text(t) if path == ["multi", "response", "propstat", "prop", "etag"] => {
-                etag = strong_tag(&t.unescape().map_err(|_| "connection")?);
+                prop_etag = strong_tag(&t.unescape().map_err(|_| "connection")?);
             },
             Event::Text(t) if path == ["multi", "response", "propstat", "status"] => {
                 ok = t.unescape().map_err(|_| "connection")?.split_whitespace().nth(1)
@@ -83,6 +124,8 @@ pub(super) fn parse_dav(base: &Url, data: &[u8]) -> Result<(Vec<Entry>, Quota)> 
             },
             Event::End(_) => {
                 if path == ["multi", "response", "propstat"] && ok {
+                    directory |= prop_directory;
+                    etag = prop_etag.take().or(etag);
                     resource.available = props.available.or(resource.available);
                     resource.used = props.used.or(resource.used);
                 }
@@ -104,6 +147,9 @@ pub(super) fn parse_dav(base: &Url, data: &[u8]) -> Result<(Vec<Entry>, Quota)> 
             Event::DocType(_) => return Err("connection"),
             Event::Eof => break,
             _ => {},
+        }
+        if reader.get_mut().limit() == 0 {
+            return Err("limit");
         }
     }
     if !multi || !path.is_empty() {
@@ -135,7 +181,56 @@ fn dav_child(base: &Url, href: &str, directory: bool) -> Option<Entry> {
 
 #[cfg(test)]
 mod tests {
+    use super::super::endpoint;
     use super::*;
+    fn parse_dav(base: &Url, data: &[u8]) -> Result<(Vec<Entry>, Quota)> {
+        parse_stream(base, data)
+    }
+    #[test]
+    fn fragmented_and_truncated_streams() -> Result<()> {
+        let base = endpoint("davs://example.invalid/docs/")?;
+        let xml=r#"<multistatus xmlns="DAV:"><response><href>/docs/ёж&amp;x</href></response></multistatus>"#.as_bytes();
+        let (tx, rx) = tokio::sync::mpsc::channel(xml.len());
+        for byte in xml {
+            tx.try_send(vec![*byte]).map_err(|_| "channel")?;
+        }
+        drop(tx);
+        let (rows, _) = parse_stream(&base, Body::new(rx))?;
+        assert_eq!(rows[0].label, "ёж&x");
+        assert!(parse_dav(&base, &xml[..xml.len() - 3]).is_err());
+        assert!(
+            parse_stream(&base, b"<!--".as_slice().chain(io::repeat(b'x').take(1024 * 1024)))
+                .is_err()
+        );
+        Ok(())
+    }
+    #[test]
+    fn large_stream() -> Result<()> {
+        let base = endpoint("davs://example.invalid/docs/")?;
+        let count = if std::env::var_os("HICS_DAV_STRESS").is_some() { 6400 } else { 4 };
+        let (tx, rx) = tokio::sync::mpsc::channel(4);
+        let producer = std::thread::spawn(move || -> Result<()> {
+            let send = |block: Vec<u8>| tx.blocking_send(block).map_err(|_| "channel");
+            send(b"<multistatus xmlns='DAV:' xmlns:oc='urn:extension'>".to_vec())?;
+            for i in 0..count {
+                let mut block =
+                    format!("<response><href>/docs/item-{i}</href><propstat><prop><oc:extra>")
+                        .into_bytes();
+                let end =
+                    b"</oc:extra></prop><status>HTTP/1.1 200 OK</status></propstat></response>";
+                block.resize(32768 - end.len(), b'x');
+                block.extend_from_slice(end);
+                send(block)?;
+            }
+            send(b"</multistatus>".to_vec())
+        });
+        let parsed = parse_stream(&base, Body::new(rx));
+        producer.join().map_err(|_| "producer")??;
+        let (rows, _) = parsed?;
+        assert_eq!(rows.len(), count);
+        assert_eq!(rows[count - 1].label, format!("item-{}", count - 1));
+        Ok(())
+    }
     #[test]
     fn quota_is_scoped_to_successful_properties_of_the_open_folder() -> Result<()> {
         let base = endpoint("davs://example.invalid/docs/")?;
@@ -151,13 +246,34 @@ mod tests {
     }
 
     #[test]
+    fn mixed_property_status_and_vendor_namespaces() -> Result<()> {
+        let base = endpoint("davs://example.invalid/docs/")?;
+        for vendor in [
+            "http://owncloud.org/ns",  // audit: URI parser fixture, never dereferenced
+            "http://nextcloud.org/ns", // audit: URI parser fixture, never dereferenced
+            "urn:other",
+        ] {
+            let xml = format!(
+                r#"<multistatus xmlns="DAV:" xmlns:v="{vendor}">
+            <response><href>/docs/f</href>
+            <propstat><prop><getetag>"v1"</getetag><v:collection/></prop><status>HTTP/1.1 200 OK</status></propstat>
+            <propstat><prop><getetag>"bad"</getetag><resourcetype><collection/></resourcetype></prop><status>HTTP/1.1 404 Not Found</status></propstat>
+            </response></multistatus>"#
+            );
+            let (rows, _) = parse_dav(&base, xml.as_bytes())?;
+            assert_eq!(rows[0].etag.as_deref(), Some("\"v1\""));
+            assert!(!rows[0].directory);
+        }
+        Ok(())
+    }
+    #[test]
     fn dav_namespaces_and_bounded_navigation() -> Result<()> {
         let base = endpoint("davs://example.invalid/docs")?;
         assert_eq!(base.scheme(), "https");
         assert_eq!(base.path(), "/docs/");
         let (rows,_)=parse_dav(&base,br#"<d:multistatus xmlns:d="DAV:" xmlns:x="urn:other">
         <d:response><d:href>/docs/</d:href></d:response>
-        <d:response><d:href>/docs/notes%20one</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop></d:propstat></d:response>
+        <d:response><d:href>/docs/notes%20one</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
         <d:response><d:href>/docs/A&amp;B</d:href><x:collection/></d:response>
         <d:response><d:href>//elsewhere.invalid/docs/other</d:href></d:response>
         <d:response><d:href>/docs/another/child</d:href></d:response>

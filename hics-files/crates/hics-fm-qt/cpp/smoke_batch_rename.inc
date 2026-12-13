@@ -145,11 +145,11 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
                 if (rows.size()!=1 || rows.first().toObject()["label"]!="Notes" || !secret->property("text").toString().isEmpty()) {
                     fail("DAV root");return;
                 }
-                if (!first) return;
+                if (!first || first->width()<4 || first->height()<4) return;
                 click(first);return;
             case 5:
                 if (rows.size()!=1 || rows.first().toObject()["label"]!="read me.txt") {fail("DAV child");return;}
-                if (!first) return;
+                if (!first || first->width()<4 || first->height()<4) return;
                 if (!button("remoteQuota") || button("remoteQuota")->property("text").toString().count(QChar(0x2248))!=2) {fail("DAV quota");return;}
                 if (!window->grabWindow().save(m_output+".dav.png")) {fail("DAV capture");return;}
                 click(first);return;
