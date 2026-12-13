@@ -21,6 +21,9 @@ EmptyState {
     readonly property string action: issue === "missing" ? "up" : issue === "denied" ? "properties" : issue ? "retry"
         : query.length ? "clear" : owner && owner.totalCount ? "hidden" : "create"
     reason: !owner ? "" : issue === "missing" ? qsTr("This folder no longer exists.")
+        : issue === "timeout" ? qsTr("The folder did not respond in time. Retry or go to the parent folder.")
+        : issue === "stale" ? qsTr("The server lost the file handle. Reopen the folder.")
+        : issue === "disconnected" ? qsTr("The file system disconnected. Remount it and retry.")
         : issue === "denied" ? qsTr("Access denied to this folder.") : issue ? owner.error
         : query.length ? qsTr("No matches for “%1”").arg(query)
         : owner.totalCount ? qsTr("All items are hidden") : qsTr("Empty folder")

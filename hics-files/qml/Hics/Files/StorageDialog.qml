@@ -16,12 +16,14 @@ Dialog {
     property Item owner
     readonly property var nfsPlan: service.nfsPlan.length ? JSON.parse(service.nfsPlan) : null
     readonly property bool showNfs: !!nfsPlan && nfsPlan.address === address.text.trim() && !listing
-    readonly property bool nativeScheme: /^(sftp|davs|smb|ftps?):\/\//.test(address.text.trim())
+    readonly property bool s3Address: address.text.trim().startsWith("s3://")
+    readonly property bool s3Listing: listing?.scheme === "s3"
+    readonly property bool nativeScheme: /^(s3|sftp|davs|smb|ftps?):\/\//.test(address.text.trim())
     readonly property bool port990: /^ftps:\/\/[^/]+:990(\/|$)/.test(address.text.trim())
     readonly property bool plainFtp: address.text.trim().startsWith("ftp://")
     readonly property bool ftpFamily: plainFtp || address.text.trim().startsWith("ftps://")
     readonly property bool smbShare: listing?.scheme === "smb"
-    readonly property bool basicTransfer: smbShare || ftpFamily
+    readonly property bool basicTransfer: s3Listing || smbShare || ftpFamily
     readonly property bool useNative: nativeScheme && !systemMode.checked
     readonly property var listing: service.remote.length ? JSON.parse(service.remote) : null
     readonly property var document: service.preview.length ? JSON.parse(service.preview) : null
@@ -132,7 +134,7 @@ Dialog {
             TextField {
                 id: address
                 enabled: !service.busy
-                onTextChanged: { nfsOptions.checked = false; password.clear(); implicitMode.checked = /^ftps:\/\/[^/]+:990(\/|$)/.test(text.trim()); if (dialog.ftpFamily) systemMode.checked = false; agentMode.checked = text.trim().startsWith("sftp://") && service.agentAvailable(); remember.checked = false }
+                onTextChanged: { nfsOptions.checked = false; password.clear(); implicitMode.checked = /^ftps:\/\/[^/]+:990(\/|$)/.test(text.trim()); if (dialog.ftpFamily || dialog.s3Address) systemMode.checked = false; agentMode.checked = text.trim().startsWith("sftp://") && service.agentAvailable(); remember.checked = false }
                 objectName: "serverAddress"
                 inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhSensitiveData
                 Layout.fillWidth: true
@@ -140,7 +142,7 @@ Dialog {
                 implicitHeight: Theme.rowHeights[4]
                 leftPadding: Theme.padM
                 rightPadding: Theme.padM
-                placeholderText: "sftp:// · smb:// · davs:// · ftps:// · ftp:// · nfs://"
+                placeholderText: "sftp:// · smb:// · davs:// · ftps:// · ftp:// · nfs:// · s3://"
                 Accessible.name: qsTr("Server address without a password")
                 color: Theme.onSurface
                 placeholderTextColor: Theme.onSurfaceVariant
@@ -185,7 +187,7 @@ Dialog {
                 objectName: "remoteUser"
                 visible: dialog.useNative
                 enabled: !service.busy
-                placeholderText: qsTr("Username")
+                placeholderText: dialog.s3Address ? qsTr("Access key ID") : qsTr("Username")
                 onAccepted: password.forceActiveFocus()
             }
             LoginField {
@@ -193,13 +195,14 @@ Dialog {
                 objectName: "remoteSecret"
                 visible: dialog.useNative && !agentMode.checked
                 enabled: !service.busy
-                placeholderText: qsTr("Password")
+                placeholderText: dialog.s3Address ? qsTr("Secret access key") : qsTr("Password")
                 echoMode: TextInput.Password
                 onAccepted: dialog.connectServer()
             }
             ToolbarButton {
                 id: systemMode
-                visible: !dialog.ftpFamily
+                objectName: "systemMode"
+                visible: !dialog.ftpFamily && !dialog.s3Address
                 text: qsTr("Use GVfs")
                 checkable: true
                 enabled: !service.busy
@@ -309,6 +312,10 @@ Dialog {
                 case "noSpace": return qsTr("There is not enough space on the server.")
                 case "transfer": return qsTr("Transfer interrupted. A temporary file may remain on the server.")
                 case "unconfirmed": return dialog.listing ? qsTr("Check the destination before retrying. The transfer could not be confirmed.") : qsTr("The drive state could not be verified. Refresh before retrying.")
+                case "staleMount": return qsTr("The server lost the file handle. Refresh the mount list and reopen the folder.")
+                case "disconnectedMount": return qsTr("The file system disconnected. Remount it outside the app, then refresh the list.")
+                case "mtpProvider": return qsTr("MTP support is missing. Install the GVfs MTP provider and reconnect.")
+                case "mtpUnavailable": return qsTr("The MTP device is unavailable. Unlock it, select file transfer and refresh.")
                 case "changed": return dialog.listing ? qsTr("The file changed. Refresh the folder and try again.") : qsTr("The drive changed. Refresh the list before trying again.")
                 case "timeout": return qsTr("The request timed out. Refresh to check the result.")
                 default: return qsTr("The operation failed. Refresh and try again.")
@@ -369,6 +376,16 @@ Dialog {
             }
         }
         Label {
+            objectName: "objectStorageBanner"
+            Layout.fillWidth: true
+            visible: dialog.s3Listing || (dialog.s3Address && !dialog.listing)
+            wrapMode: Text.Wrap
+            padding: Theme.spaceM
+            color: Theme.onPrimaryContainer
+            background: Rectangle { color: Theme.primaryContainer; radius: Theme.radiusMedium }
+            text: dialog.s3Listing ? qsTr("S3 object storage · Read only. Folders are key prefixes. Renaming requires a non-atomic copy and delete.") : qsTr("s3://server/bucket/ · HTTPS, us-east-1. Leave both fields empty for public access.")
+        }
+        Label {
             objectName: "smbRecoveryStatus"
             Layout.fillWidth: true
             visible: dialog.smbShare && !!dialog.listing?.recovery && !dialog.document && !dialog.editing
@@ -399,7 +416,7 @@ Dialog {
             textFormat: Text.PlainText
         }
         Flow {
-            visible: !!dialog.listing && !dialog.document && !dialog.editing
+            visible: !dialog.s3Listing && !!dialog.listing && !dialog.document && !dialog.editing
             Layout.fillWidth: true
             spacing: Theme.spaceXS
             ToolbarButton {

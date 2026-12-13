@@ -4,11 +4,11 @@ import argparse
 import hashlib
 import json
 import os
-from pathlib import Path
-import subprocess
 import signal
+import subprocess
 import sys
 import time
+from pathlib import Path
 
 from fixture_inventory import inventory
 
@@ -17,7 +17,7 @@ parser.add_argument('--binary', type=Path, required=True)
 parser.add_argument('--output', type=Path, required=True)
 parser.add_argument('--locale', choices=('en', 'ru'), default='en')
 parser.add_argument('--key-undo', action='store_true')
-parser.add_argument('--flow', choices=('nfs', 'sftp', 'ftp', 'ftps', 'smb', 'dav', 'storage', 'search', 'empty', 'folders', 'bar', 'hover', 'failure'), default='')
+parser.add_argument('--flow', choices=('s3', 'nfs', 'sftp', 'ftp', 'ftps', 'smb', 'dav', 'storage', 'search', 'empty', 'folders', 'bar', 'hover', 'failure'), default='')
 parser.add_argument('--weston-prefix', type=Path)
 parser.add_argument('--reduced-motion', action='store_true')
 a = parser.parse_args()
@@ -45,7 +45,7 @@ scratch.mkdir(exist_ok=True)
 if output.exists():
     parser.error('output must be fresh')
 output.mkdir(mode=0o700)
-result = dict(status='running', appSha256=hashlib.sha256(binary.read_bytes()).hexdigest(), locale=a.locale)
+result = {'status': 'running', 'appSha256': hashlib.sha256(binary.read_bytes()).hexdigest(), 'locale': a.locale}
 base = {key: value for key, value in os.environ.items() if not key.startswith('HICS_FM_')}
 
 
@@ -125,18 +125,25 @@ try:
     if names:
         renamed[b'.hidden'] = before[b'.hidden']
     journal = private['state'] / 'hics-fm/undo.jsonl'
-    env = base | dict(HICS_FM_TEST_FLOW=a.flow, HICS_FM_TEST_BATCH_KEY_UNDO=str(int(a.key_undo)), HOME=str(home), XDG_CONFIG_HOME=str(private['config']),
-        XDG_DATA_HOME=str(private['data']), XDG_STATE_HOME=str(private['state']),
-        XDG_CACHE_HOME=str(private['cache']), XDG_RUNTIME_DIR=str(private['run']), TMPDIR=str(scratch),
-        DBUS_SESSION_BUS_ADDRESS='unix:path=' + str(case / 'absent-session-bus'),
-        DBUS_SYSTEM_BUS_ADDRESS='unix:path=' + str(case / 'absent-system-bus'),
-        QT_QPA_PLATFORM='offscreen', QT_QUICK_BACKEND='software', QT_FORCE_STDERR_LOGGING='1',
-        LANGUAGE=a.locale, LANG=a.locale + '_RU.UTF-8' if a.locale == 'ru' else 'en_US.UTF-8',
-        LC_ALL='ru_RU.UTF-8' if a.locale == 'ru' else 'en_US.UTF-8', HICS_FM_UI_LANGUAGE=a.locale, HICS_FM_SMOKE_BATCH_RENAME='1',
-        HICS_FM_EXPECTED_ROWS='3', HICS_FM_SMOKE_OUTPUT=str(case / 'frame'))
+    env = base | {'HICS_FM_TEST_FLOW': a.flow, 'HICS_FM_TEST_BATCH_KEY_UNDO': str(int(a.key_undo)), 'HOME': str(home), 'XDG_CONFIG_HOME': str(private['config']),
+        'XDG_DATA_HOME': str(private['data']), 'XDG_STATE_HOME': str(private['state']),
+        'XDG_CACHE_HOME': str(private['cache']), 'XDG_RUNTIME_DIR': str(private['run']), 'TMPDIR': str(scratch),
+        'DBUS_SESSION_BUS_ADDRESS': 'unix:path=' + str(case / 'absent-session-bus'),
+        'DBUS_SYSTEM_BUS_ADDRESS': 'unix:path=' + str(case / 'absent-system-bus'),
+        'QT_QPA_PLATFORM': 'offscreen', 'QT_QUICK_BACKEND': 'software', 'QT_FORCE_STDERR_LOGGING': '1',
+        'LANGUAGE': a.locale, 'LANG': a.locale + '_RU.UTF-8' if a.locale == 'ru' else 'en_US.UTF-8',
+        'LC_ALL': 'ru_RU.UTF-8' if a.locale == 'ru' else 'en_US.UTF-8', 'HICS_FM_UI_LANGUAGE': a.locale, 'HICS_FM_SMOKE_BATCH_RENAME': '1',
+        'HICS_FM_EXPECTED_ROWS': '3', 'HICS_FM_SMOKE_OUTPUT': str(case / 'frame')}
     if a.reduced_motion:
         env['HICS_FM_REDUCED_MOTION'] = '1'
-    if a.flow == 'nfs':
+    if a.flow == 's3':
+        from s3_fixture import exercise
+        exercise(env, binary, case)
+        final = inventory(home)
+        assert final.pop(b'test.txt')[-1] == b'hello\n' and final == before
+        result['status'] = 'passed'
+        print('PASS: S3 paging, prefix, preview and download')
+    elif a.flow == 'nfs':
         run = subprocess.run([binary, '--smoke-test'], env=env, capture_output=True, timeout=35, check=False)
         transcript = run.stdout + run.stderr
         assert run.returncode == 0 and b'PASS: NFS mount plan' in transcript, transcript[-900:]
@@ -185,7 +192,7 @@ try:
         (home / "private/.hics-noindex").touch()
         (home / "private/Квартальный.txt").write_bytes(b"excluded")
         before = inventory(home)
-        run = subprocess.run([str(binary), '--smoke-test'], env=env, capture_output=True, timeout=42)
+        run = subprocess.run([str(binary), '--smoke-test'], env=env, capture_output=True, timeout=42, check=False)
         (case / 'search.log').write_bytes(run.stderr)
         assert run.returncode == 0 and b'PASS: search and reveal' in run.stderr, run.stderr[-2500:]
         assert b'hics-fm-qml:' not in run.stderr and inventory(home) == before, run.stderr
@@ -195,7 +202,7 @@ try:
             assert (cache / slot / 'meta.json').is_file()
             assert all(f.stat().st_mode & 0o077 == 0 for f in (cache / slot).iterdir())
         env.update(HICS_SEARCH_REOPEN='1', HICS_FM_SMOKE_OUTPUT=str(case / 'warm'))
-        warm = subprocess.run([str(binary), '--smoke-test'], env=env, capture_output=True, timeout=42)
+        warm = subprocess.run([str(binary), '--smoke-test'], env=env, capture_output=True, timeout=42, check=False)
         (case / 'warm.log').write_bytes(warm.stderr)
         assert warm.returncode == 0 and b'PASS: search and reveal' in warm.stderr, warm.stderr[-2500:]
         assert b'hics-fm-qml:' not in warm.stderr and inventory(home) == before, warm.stderr
@@ -245,7 +252,7 @@ try:
     elif a.flow == 'folders':
         for flow in ('folders', 'restart'):
             env['HICS_FM_TEST_FLOW'] = flow
-            run = subprocess.run([str(binary), '--smoke-test'], env=env, capture_output=True, timeout=42)
+            run = subprocess.run([str(binary), '--smoke-test'], env=env, capture_output=True, timeout=42, check=False)
             (case / (flow + '.log')).write_bytes(run.stderr)
             assert run.returncode == 0 and b'PASS: folder state' in run.stderr, run.stderr[-2500:]
             assert b'hics-fm-qml:' not in run.stderr, run.stderr
@@ -260,7 +267,7 @@ try:
         run_batch()
 except BaseException as error:
     result['status'] = 'failed'
-    result['error'] = dict(type=type(error).__name__, message=str(error))
+    result['error'] = {'type': type(error).__name__, 'message': str(error)}
     raise
 finally:
     (output / 'result.json').write_text(json.dumps(result, indent=2) + '\n')

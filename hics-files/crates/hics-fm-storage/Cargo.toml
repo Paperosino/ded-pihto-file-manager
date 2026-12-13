@@ -25,6 +25,9 @@ tempfile.workspace = true
 libsecret = "=0.7.0"
 getrandom = "=0.3.4"
 tokio-util = { workspace = true, features = ["io"] }
+object_store = { version = "=0.12.4", default-features = false, features = ["aws"] }
+futures = "=0.3.34"
+udev = "=0.9.3"
 [dev-dependencies]
 [lints]
 workspace = true

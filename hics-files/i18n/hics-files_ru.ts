@@ -2871,6 +2871,18 @@ Details: %2</source>
             <translation>Свойства</translation>
         </message>
         <message>
+            <source>The folder did not respond in time. Retry or go to the parent folder.</source>
+            <translation>Папка не ответила вовремя. Повторите попытку или перейдите в родительскую папку.</translation>
+        </message>
+        <message>
+            <source>The server lost the file handle. Reopen the folder.</source>
+            <translation>Сервер потерял ссылку на файл. Откройте папку заново.</translation>
+        </message>
+        <message>
+            <source>The file system disconnected. Remount it and retry.</source>
+            <translation>Файловая система отключена. Подключите её заново и повторите попытку.</translation>
+        </message>
+        <message>
             <source>This folder no longer exists.</source>
             <translation>Этой папки больше нет.</translation>
         </message>
@@ -3319,6 +3331,38 @@ Details: %2</source>
         <message>
             <source>Choose a valid name. Check the characters, length and ending.</source>
             <translation>Проверьте символы, длину и окончание имени.</translation>
+        </message>
+        <message>
+            <source>The server lost the file handle. Refresh the mount list and reopen the folder.</source>
+            <translation>Сервер потерял ссылку на файл. Обновите список томов и снова откройте папку.</translation>
+        </message>
+        <message>
+            <source>The file system disconnected. Remount it outside the app, then refresh the list.</source>
+            <translation>Файловая система отключена. Подключите её заново вне приложения и обновите список.</translation>
+        </message>
+        <message>
+            <source>S3 object storage · Read only. Folders are key prefixes. Renaming requires a non-atomic copy and delete.</source>
+            <translation>Объектное хранилище S3 · Только чтение. Папки — префиксы ключей. Переименование требует копирования и удаления в два этапа.</translation>
+        </message>
+        <message>
+            <source>Access key ID</source>
+            <translation>Идентификатор ключа</translation>
+        </message>
+        <message>
+            <source>Secret access key</source>
+            <translation>Секретный ключ</translation>
+        </message>
+        <message>
+            <source>s3://server/bucket/ · HTTPS, us-east-1. Leave both fields empty for public access.</source>
+            <translation>s3://сервер/бакет/ · HTTPS, us-east-1. Для публичного доступа оставьте оба поля пустыми.</translation>
+        </message>
+        <message>
+            <source>MTP support is missing. Install the GVfs MTP provider and reconnect.</source>
+            <translation>Нет поддержки MTP. Установите модуль MTP для GVfs и подключитесь снова.</translation>
+        </message>
+        <message>
+            <source>The MTP device is unavailable. Unlock it, select file transfer and refresh.</source>
+            <translation>Устройство MTP недоступно. Разблокируйте его, выберите передачу файлов и обновите список.</translation>
         </message>
         <message>
             <source>Signed SMB connection</source>

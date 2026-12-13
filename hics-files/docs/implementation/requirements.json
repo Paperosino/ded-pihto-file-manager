@@ -9361,18 +9361,26 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 453,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "shares.rs and FolderModel classify NFS by the longest matching mount prefix. Bounded listing uses cached statx. Configurable network TTL pending."
+   ],
+   "verification_evidence": [
+    "mounted_path_uses_component_boundaries and scripts/test-mounted-network.sh verify kernel mount and descendant classification."
+   ]
   },
   {
    "id": "REQ-NET-035",
    "source": "docs/spec/17-network-remote.md",
    "line": 454,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "Storage open re-probes the mount, FolderModel retries an NFS listing once with a fresh stream. Full path cache invalidation and volume-wide stale state pending."
+   ],
+   "verification_evidence": [
+    "scripts/test-mounted-network.sh removes an exported subdirectory. Real ESTALE on open returns staleMount in 2.001 seconds. Restart also tested."
+   ]
   },
   {
    "id": "REQ-NET-036",
@@ -9414,9 +9422,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 458,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "Opening and FolderModel listing use 30-second deadlines. Kernel work may remain blocked. Copy/write coverage pending."
+   ],
+   "verification_evidence": [
+    "scripts/test-mounted-network.sh: hard mount, nfsd stop, cancellation, timeout, restart and reopen. No Qt event-loop measurement in guest."
+   ]
   },
   {
    "id": "REQ-NET-040",
@@ -9610,9 +9622,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 660,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "mtp.rs serializes GVfs attach and revalidation with one process-wide lock. Subsequent file operations use GVfs."
+   ],
+   "verification_evidence": [
+    "device_generation_and_exclusive_admission checks busy refusal. Bulk transfer concurrency not measured."
+   ]
   },
   {
    "id": "REQ-NET-056",
@@ -9655,45 +9671,65 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 665,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "Storage mount requests for MTP are bounded to four seconds, with re-enumeration before and after attach."
+   ],
+   "verification_evidence": [
+    "QEMU usb-mtp and a stopped GVfs daemon. No physical mid-transfer disconnect test."
+   ]
   },
   {
    "id": "REQ-NET-061",
    "source": "docs/spec/17-network-remote.md",
    "line": 692,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "StorageDialog hides release actions on external mounts. execute rejects mount/unmount/eject for network rows."
+   ],
+   "verification_evidence": [
+    "mount_failure_policy and scripts/test-mounted-network.sh verify refusal on external FUSE mounts."
+   ]
   },
   {
    "id": "REQ-NET-062",
    "source": "docs/spec/17-network-remote.md",
    "line": 693,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "FUSE mount open uses four seconds. FolderModel bounds listing and uses cached statx. Per-operation first-byte timing pending."
+   ],
+   "verification_evidence": [
+    "scripts/test-mounted-network.sh verifies live FUSE and recovery notice after daemon death. Mount tests cover nested local paths."
+   ]
   },
   {
    "id": "REQ-NET-063",
    "source": "docs/spec/17-network-remote.md",
    "line": 694,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "shares.rs maps EIO and ENOTCONN on opening FUSE to disconnectedMount. StorageDialog recommends remounting externally."
+   ],
+   "verification_evidence": [
+    "scripts/test-mounted-network.sh kills rofiles-fuse after opening. Persistent disconnected row and sshfs test pending."
+   ]
   },
   {
    "id": "REQ-NET-064",
    "source": "docs/spec/17-network-remote.md",
    "line": 741,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "native/s3.rs declares read-only, case-sensitive object capabilities without rename, watch or xattr. Mutation paths reject S3."
+   ],
+   "verification_evidence": [
+    "object_storage_has_no_posix_mutations and scripts/batch-rename-smoke.py --flow s3 check flags and absence of write controls."
+   ]
   },
   {
    "id": "REQ-NET-065",
@@ -9709,18 +9745,26 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 743,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "object_store S3 ListObjectsV2 with delimiter, 1000 entries per page, explicit continuation token and repeated-token guard."
+   ],
+   "verification_evidence": [
+    "scripts/s3_fixture.py validates opaque tokens across 10 TLS pages. HICS_TEST_MINIO=1 --flow s3 passed on real MinIO with 10000 keys, nested prefix, preview, download and keyring reconnect."
+   ]
   },
   {
    "id": "REQ-NET-067",
    "source": "docs/spec/17-network-remote.md",
    "line": 744,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "StorageDialog.qml keeps a themed object semantics notice visible on S3 listings and previews."
+   ],
+   "verification_evidence": [
+    "scripts/batch-rename-smoke.py --flow s3 checks banner throughout, with RU and EN snapshots."
+   ]
   },
   {
    "id": "REQ-NET-068",
@@ -9736,9 +9780,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 746,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Uses the existing endpoint-scoped Secret Service integration on opt-in. No userinfo or query accepted and no config storage."
+   ],
+   "verification_evidence": [
+    "scripts/s3_fixture.py with private GNOME keyring: opt-in save, reconnect without retyping, forget and notSaved. Checks config, state and transcript for a generated canary."
+   ]
   },
   {
    "id": "REQ-NET-070",
@@ -10322,9 +10370,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 1386,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "mtp.rs checks the USB generation and lib.rs limits GVfs attach to four seconds."
+   ],
+   "verification_evidence": [
+    "USB emulator attachment interrupted with GVfs paused. Mid-transfer unplug still pending."
+   ]
   },
   {
    "id": "REQ-NET-128",

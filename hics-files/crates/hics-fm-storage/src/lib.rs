@@ -1,4 +1,5 @@
 //! Worker-only storage adapters. Never persist or log the supplied network address.
+mod mtp;
 pub mod native;
 mod shares;
 pub use gio::Cancellable;
@@ -7,6 +8,7 @@ use gio::{
     prelude::*,
 };
 use serde_json::{Value, json};
+pub use shares::{MountedKind, listing_kind};
 use std::{collections::BTreeMap, os::unix::ffi::OsStrExt, path::Path};
 type Result<T> = std::result::Result<T, &'static str>;
 const SERVICE: &str = "org.freedesktop.UDisks2";
@@ -30,7 +32,7 @@ fn address(text: &str) -> Result<glib::Uri> {
         return Err("invalid");
     }
     let uri = glib::Uri::parse(text, glib::UriFlags::NONE).map_err(|_| "invalid")?;
-    if !matches!(uri.scheme().as_str(), "sftp" | "smb" | "davs" | "ftp" | "ftps")
+    if !matches!(uri.scheme().as_str(), "sftp" | "smb" | "davs" | "ftp" | "ftps" | "s3")
         || uri.host().is_none_or(|s| s.is_empty())
         || uri.userinfo().is_some()
         || uri.query().is_some()
@@ -66,13 +68,23 @@ fn network_error(error: &glib::Error) -> &'static str {
 }
 fn network(text: &str, cancel: &Cancellable) -> Result<Value> {
     let uri = address(text)?;
+    if uri.scheme() == "s3" {
+        return Err("unsupported");
+    }
+    mount_gvfs(text, uri.scheme().as_str(), cancel)
+}
+fn mount_gvfs(text: &str, scheme: &str, cancel: &Cancellable) -> Result<Value> {
     if cancel.is_cancelled() {
         return Err("cancelled");
     }
     let context = glib::MainContext::new();
     context
         .with_thread_default(|| {
-            if !gio::Vfs::default().supported_uri_schemes().contains(&uri.scheme()) {
+            if !gio::Vfs::default()
+                .supported_uri_schemes()
+                .iter()
+                .any(|item| item.as_str() == scheme)
+            {
                 return Err("unsupported");
             }
             let file = gio::File::for_uri(text);
@@ -229,6 +241,7 @@ fn with_shares(mut rows: Vec<Value>, cancel: &Cancellable) -> Value {
     if let Ok(shares) = shares::list(cancel) {
         rows.extend(shares);
     }
+    rows.extend(mtp::devices());
     json!({"rows":rows})
 }
 fn confirmed_path(before: &Value, path: &Path, rows: &[Value]) -> Result<Value> {
@@ -239,6 +252,37 @@ fn confirmed_path(before: &Value, path: &Path, rows: &[Value]) -> Result<Value> 
     });
     if matches { Ok(json!({"open":uri})) } else { Err("unconfirmed") }
 }
+/// Bound the caller's wait including admission. A blocked kernel call retains its
+/// slot until it actually exits. Cancellation never unmounts the user's volume.
+pub async fn request(
+    action: String,
+    input: String,
+    cancel: Cancellable,
+    slots: &'static tokio::sync::Semaphore,
+) -> Result<Value> {
+    let row = if action == "open" { serde_json::from_str::<Value>(&input).ok() } else { None };
+    let mtp = row.as_ref().is_some_and(|v| v["mtp"] == true);
+    let fuse = mtp || row.is_some_and(|v| v["fuse"] == true);
+    let deadline = std::time::Duration::from_secs(if fuse { 4 } else { 30 });
+    let work = cancel.clone();
+    let task = async move {
+        let permit = slots.acquire().await.map_err(|_| "unavailable")?;
+        tokio::task::spawn_blocking(move || {
+            let _permit = permit;
+            execute(&action, &input, &work)
+        })
+        .await
+        .map_err(|_| "unavailable")?
+    };
+    tokio::select! {
+        _=cancel.future()=>Err("cancelled"),
+        result=tokio::time::timeout(deadline,task)=>match result {
+            Ok(value)=>value,
+            Err(_)=>{cancel.cancel();Err(if mtp{"mtpUnavailable"}else{"timeout"})}
+        }
+    }
+}
+
 /// Run off the UI thread. Revalidate the device record immediately before any request.
 pub fn execute(action: &str, input: &str, cancel: &Cancellable) -> Result<Value> {
     if action == "connect" && input.starts_with("nfs://") {
@@ -255,11 +299,16 @@ pub fn execute(action: &str, input: &str, cancel: &Cancellable) -> Result<Value>
         return match bus().and_then(|b| devices(&b, cancel)) {
             Ok(rows) => Ok(with_shares(rows, cancel)),
             Err(code) => {
-                Ok(json!({"rows":shares::list(cancel).unwrap_or_default(),"failure":code}))
+                let mut response = with_shares(Vec::new(), cancel);
+                response["failure"] = json!(code);
+                Ok(response)
             },
         };
     }
     let requested: Value = serde_json::from_str(input).map_err(|_| "invalid")?;
+    if requested["mtp"] == true {
+        return if action == "open" { mtp::open(&requested, cancel) } else { Err("invalid") };
+    }
     if requested["network"] == true {
         return if action == "open" { shares::open(&requested, cancel) } else { Err("invalid") };
     }

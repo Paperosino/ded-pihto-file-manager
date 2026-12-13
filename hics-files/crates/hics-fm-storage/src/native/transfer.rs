@@ -119,6 +119,7 @@ impl Browser {
         .map_err(|_| "local")??;
         let mut out = tokio::fs::File::from_std(stage);
         match &mut self.transport {
+            Transport::S3(store) => s3::read(store, row, &mut out, false).await?,
             Transport::Ftp(login) => {
                 let file = login.read(row, out.into_std().await, false).await?;
                 out = tokio::fs::File::from_std(file);
@@ -277,6 +278,9 @@ impl Browser {
         mut report: impl FnMut(usize) + Send,
     ) -> Result<Value> {
         let base = self.stack.last().ok_or("changed")?.clone();
+        if matches!(self.transport, Transport::S3(_)) {
+            return Err("unsupported");
+        }
         let dest = target(&base, name)?;
         if matches!(action, "replace" | "delete") {
             self.change_existing(action, index, source, name, expected).await?;
@@ -306,7 +310,7 @@ impl Browser {
                 Transport::Smb { user, password } => {
                     smb::run(&dest, user, password, "folder", &mut tokio::io::sink()).await?
                 },
-                Transport::Ftp(_) => return Err("unsupported"),
+                Transport::S3(_) | Transport::Ftp(_) => return Err("unsupported"),
                 Transport::Dav { client, user, password } => {
                     let method = reqwest::Method::from_bytes(b"MKCOL").map_err(|_| "invalid")?;
                     created(
@@ -362,7 +366,9 @@ impl Browser {
                 let mut cleanup = None;
                 let mut retries = upload::Attempts::new(&mut report);
                 match &self.transport {
-                    Transport::Ftp(_) | Transport::Smb { .. } => return Err("unsupported"),
+                    Transport::S3(_) | Transport::Ftp(_) | Transport::Smb { .. } => {
+                        return Err("unsupported");
+                    },
                     Transport::Dav { client, user, password } => {
                         tag = upload::stage_file(
                             client,
@@ -410,7 +416,9 @@ impl Browser {
             "copy" => {
                 let row = self.file_entry(index)?;
                 match &self.transport {
-                    Transport::Ftp(_) | Transport::Smb { .. } => return Err("unsupported"),
+                    Transport::S3(_) | Transport::Ftp(_) | Transport::Smb { .. } => {
+                        return Err("unsupported");
+                    },
                     Transport::Dav { client, user, password } => {
                         let request = client
                             .request(
@@ -451,7 +459,7 @@ impl Browser {
     }
     async fn finalize(&self, tmp: &Url, dest: &Url, tag: Option<&str>) -> Result<()> {
         match &self.transport {
-            Transport::Ftp(_) | Transport::Smb { .. } => Err("unsupported"),
+            Transport::S3(_) | Transport::Ftp(_) | Transport::Smb { .. } => Err("unsupported"),
             Transport::Dav { client, user, password } => {
                 let request = client
                     .request(

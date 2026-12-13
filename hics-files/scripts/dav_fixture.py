@@ -12,20 +12,21 @@ from urllib.parse import urlsplit
 from private_keyring import isolated
 
 
-def test_tls(env, case):
+def test_tls(env, case, server_dir=None):
     key = case / 'test.key'
     cert = case / 'test.crt'
     ca = case / 'ca.crt'
     ca_key = case / 'ca.key'
     csr = case / 'test.csr'
     extensions = case / 'server.ext'
-    extensions.write_text("subjectAltName=IP:127.0.0.1\nbasicConstraints=critical,CA:FALSE\nextendedKeyUsage=serverAuth\n")
+    extensions.write_text("subjectAltName=IP:127.0.0.1\nbasicConstraints=critical,CA:FALSE\nextendedKeyUsage=serverAuth\nsubjectKeyIdentifier=hash\nauthorityKeyIdentifier=keyid:always\n")
 
     def openssl(*args):
         subprocess.run(['openssl', *args], env=env, check=True, capture_output=True, timeout=12)
 
     openssl('req', '-x509', '-newkey', 'rsa:2048', '-noenc', '-days', '1',
             '-subj', '/CN=Private DAV test root', '-addext', 'basicConstraints=critical,CA:TRUE',
+            '-addext', 'subjectKeyIdentifier=hash', '-addext', 'keyUsage=critical,keyCertSign,cRLSign',
             '-keyout', ca_key, '-out', ca)
     openssl('req', '-new', '-newkey', 'rsa:2048', '-noenc', '-subj', '/CN=localhost',
             '-keyout', key, '-out', csr)
@@ -39,6 +40,11 @@ def test_tls(env, case):
     elif env.get("LANGUAGE") == "en":
         server.minimum_version = ssl.TLSVersion.TLSv1_3
     server.load_cert_chain(cert, key)
+    if server_dir is not None:
+        import shutil
+        shutil.copyfile(cert, server_dir / "public.crt")
+        shutil.copyfile(key, server_dir / "private.key")
+        (server_dir / "private.key").chmod(0o600)
     key.unlink()
     return server, ca
 

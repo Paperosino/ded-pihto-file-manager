@@ -44,7 +44,9 @@ impl std::ops::Deref for SessionSecret {
         self.0.as_str()
     }
 }
+mod s3;
 enum Transport {
+    S3(object_store::aws::AmazonS3),
     Ftp(ftp::Login),
     Smb { user: String, password: SessionSecret },
     Dav { client: Client, user: String, password: SessionSecret },
@@ -80,7 +82,7 @@ fn endpoint(text: &str) -> Result<Url> {
         text.to_string()
     };
     let mut url = Url::parse(&text).map_err(|_| "invalid")?;
-    if !matches!(url.scheme(), "https" | "sftp" | "ftp" | "ftps" | "smb")
+    if !matches!(url.scheme(), "https" | "sftp" | "ftp" | "ftps" | "smb" | "s3")
         || !url.username().is_empty()
         || url.password().is_some()
         || url.host_str().is_none()
@@ -165,7 +167,9 @@ impl Browser {
         {
             return Err("invalid");
         }
-        let transport = if matches!(url.scheme(), "ftp" | "ftps") {
+        let transport = if url.scheme() == "s3" {
+            Transport::S3(s3::client(&url, user, password)?)
+        } else if matches!(url.scheme(), "ftp" | "ftps") {
             if password.chars().any(char::is_control) || (user.is_empty() && !password.is_empty()) {
                 return Err("invalid");
             }
@@ -236,6 +240,11 @@ impl Browser {
             return self.list(row.url.clone()).await;
         }
         let bytes = match &self.transport {
+            Transport::S3(store) => {
+                let mut data = Vec::new();
+                s3::read(store, row, &mut data, true).await?;
+                data
+            },
             Transport::Ftp(login) => login.read(row, Vec::new(), true).await?,
             Transport::Smb { user, password } => {
                 let mut data = Vec::new();
@@ -309,6 +318,7 @@ impl Browser {
         let mut recovery = String::new();
         let mut skipped = 0;
         let (mut rows, quota) = match &self.transport {
+            Transport::S3(store) => (s3::list(store, &url).await?, dav::Quota::default()),
             Transport::Ftp(login) => {
                 let (names, count) = login.list(&url).await?;
                 skipped = count;
@@ -411,7 +421,7 @@ impl Browser {
             "unsupported"
         };
         Ok(
-            json!({"space":space,"items":items,"scheme":url_scheme,"recovery":recovery,"caps":{"caseSensitive":if smb {Some(false)} else {None}},"skipped":skipped,"back":self.stack.len()>1,"available":quota.available.map(|v|v.to_string()),"used":quota.used.map(|v|v.to_string())}),
+            json!({"space":space,"items":items,"scheme":url_scheme,"recovery":recovery,"caps":if url_scheme=="s3" {s3::caps()} else {json!({"caseSensitive":if smb {Some(false)} else {None}})},"skipped":skipped,"back":self.stack.len()>1,"available":quota.available.map(|v|v.to_string()),"used":quota.used.map(|v|v.to_string())}),
         )
     }
 }

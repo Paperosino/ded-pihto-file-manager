@@ -688,7 +688,7 @@ ApplicationWindow {
                     selectByMouse: true
                     onAccepted: {
                         const uri = text.trim()
-                        if (/^(sftp|smb|davs):\/\//i.test(uri)) {
+                        if (/^(sftp|smb|davs|ftps?|nfs|s3):\/\//i.test(uri)) {
                             window.cancelAddressEdit()
                             storageDialog.showAddress(activeFileView, uri)
                         } else if (activeFileView.navigateTo(text)) {
@@ -1096,7 +1096,7 @@ ApplicationWindow {
         }
         Label {
             Layout.fillWidth: true
-            readonly property bool explained: !folder.count && (folder.listingFailure === "missing" || folder.listingFailure === "denied")
+            readonly property bool explained: !folder.count && ["missing", "denied", "timeout", "stale", "disconnected"].includes(folder.listingFailure)
             visible: text.length > 0
             text: (!explained && folder.error) || folder.clipboardError || folder.watchError
             textFormat: Text.PlainText

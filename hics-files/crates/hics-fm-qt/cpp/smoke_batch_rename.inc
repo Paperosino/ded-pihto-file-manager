@@ -80,7 +80,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
     const auto scenario = qEnvironmentVariable("HICS_FM_TEST_FLOW");
     auto* bar = root->findChild<QQuickItem*>("batchUndoBar");
     static QElapsedTimer observation;
-    if (scenario == "nfs" || scenario == "sftp" || scenario == "storage" || scenario == "dav" || scenario == "ftp" || scenario == "smb") {
+    if (scenario == "s3" || scenario == "nfs" || scenario == "sftp" || scenario == "storage" || scenario == "dav" || scenario == "ftp" || scenario == "smb") {
         if (!window->isActive() || !root->property("fontsReady").toBool() || !ready() || model->property("busy").toBool()) return;
         auto* service = root->findChild<QObject*>("storageModel");
         auto* popup = root->findChild<QObject*>("storageDialog");
@@ -116,6 +116,65 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
             };
             return find(window->contentItem());
         };
+        if (scenario=="s3") {
+            const int port=qEnvironmentVariableIntValue("HICS_S3_PORT");
+            if (port<1024 || port>65535) {fail("isolated S3 port");return;}
+            const auto listing=QJsonDocument::fromJson(service->property("remote").toString().toUtf8()).object();
+            const auto rows=listing["items"].toArray();
+            if (p.stage>=3 && p.stage<=7 && (!error.isEmpty() || !button("objectStorageBanner") ||
+                button("uploadLocal") || button("createRemoteFolder") || button("copyRemote-0"))) {
+                qWarning()<<error;fail("S3 read-only state");return;
+            }
+            switch (p.stage) {
+            case 0: key(Qt::Key_L, Qt::ControlModifier);++p.stage;return;
+            case 1: {
+                QInputMethodEvent input;
+                input.setCommitString(QString("s3://127.0.0.1:%1/fixture/").arg(port));
+                QCoreApplication::sendEvent(window,&input);
+                key(Qt::Key_Return);++p.stage;return;
+            }
+            case 2:
+                if (!popup->property("opened").toBool()) return;
+                if (!button("remoteUser") || !button("remoteSecret")) {fail("S3 credentials");return;}
+                button("remoteUser")->setProperty("text","fixture");
+                button("remoteSecret")->setProperty("text",qEnvironmentVariable("HICS_S3_FIXTURE"));
+                p.stage=19;click(button("rememberPassword"));return;
+            case 20:
+                if (!button("rememberPassword")->property("checked").toBool()) {fail("S3 keyring opt-in");return;}
+                p.stage=2;click(button("serverConnect"));return;
+            case 3: {
+                const auto caps=listing["caps"].toObject();
+                if (rows.size()!=10000 || rows.last().toObject()["label"]!="key-09998" ||
+                    caps["watch"]!=false || caps["rename"]!=false || caps["xattr"]!=false ||
+                    !window->grabWindow().save(m_output+".objects.png")) {fail("S3 paging or caps");return;}
+                click(button("remoteItem-0"));return;
+            }
+            case 4:
+                if (rows.size()!=1 || rows.first().toObject()["label"]!="test.txt") {fail("S3 prefix");return;}
+                click(button("remoteItem-0"));return;
+            case 5:
+                if (!service->property("preview").toString().contains("hello")) {fail("S3 preview");return;}
+                click(button("remoteBack"));return;
+            case 6: click(button("downloadRemote-0"));return;
+            case 7:
+                if (service->property("notice").toString()!="download") {fail("S3 download");return;}
+                click(button("remoteLeave"));return;
+            case 8:
+                if (!button("remoteSecret") || !button("remoteSecret")->property("text").toString().isEmpty()) {fail("S3 password retained");return;}
+                click(button("serverConnect"));return;
+            case 9:
+                if (!error.isEmpty() || rows.size()!=10000) {fail("S3 saved credentials");return;}
+                click(button("remoteLeave"));return;
+            case 10: click(button("forgetPassword"));return;
+            case 11:
+                if (service->property("notice").toString()!="forgotten") {fail("S3 forget");return;}
+                click(button("serverConnect"));return;
+            case 12:
+                if (error!="notSaved") {fail("S3 stale keyring entry");return;}
+                p.stage=-1;std::fprintf(stderr,"PASS: S3 browse and read\n");QCoreApplication::exit(0);return;
+            }
+            return;
+        }
         if (scenario=="nfs") {
             auto* command=button("nfsCommand");
             const auto text=command ? command->property("text").toString() : QString();
@@ -481,6 +540,10 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
             if (address->property("text").toString()!="smb://example.invalid/share" || !address->hasActiveFocus()) {
                 fail("address handoff"); return;
             }
+            p.stage=81; click(button("systemMode")); return;
+        case 82:
+            if (!button("systemMode") || !button("systemMode")->property("checked").toBool()) {fail("GVfs selection");return;}
+            address->forceActiveFocus();
             key(Qt::Key_Return); p.stage=20; return;
         case 20:
             if (error!="unsupported") { fail("missing provider"); return; }

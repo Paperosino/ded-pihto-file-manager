@@ -30,3 +30,14 @@ fn protocol_names_are_checked_before_normalization_or_io() -> Result<()> {
     assert!(endpoint("smb://host/share/bad%3Aname").is_err());
     Ok(())
 }
+
+#[test]
+fn object_storage_has_no_posix_mutations() {
+    let caps = s3::caps();
+    for action in ["rename", "xattr", "watch"] {
+        assert_eq!(caps[action], false);
+    }
+    assert_eq!(caps["readOnly"], true);
+    assert!(endpoint("s3://user:secret@example.invalid/bucket/").is_err());
+    assert!(endpoint("s3://example.invalid/bucket/?key=secret").is_err());
+}

@@ -3688,6 +3688,11 @@ impl qobject::FolderModel {
 
 fn listing_failure_kind(error: &VfsError) -> &'static str {
     match error {
+        VfsError::Timeout => "timeout",
+        VfsError::Io { source, .. } if source.raw_os_error() == Some(libc::ESTALE) => "stale",
+        VfsError::Io { source, .. } if source.raw_os_error() == Some(libc::ENOTCONN) => {
+            "disconnected"
+        },
         VfsError::NotFound { .. } => "missing",
         VfsError::PermissionDenied { .. } => "denied",
         _ => "other",
@@ -3765,6 +3770,41 @@ async fn list_tree_children(
 }
 
 pub(crate) async fn collect(
+    uri: &Uri,
+    context: OpContext,
+    sort: EntrySort,
+    refresh: bool,
+    mime_rows: Arc<crate::row::MimeRows>,
+) -> Result<Vec<DirEntry>, VfsError> {
+    use hics_fm_storage::MountedKind;
+    context.check()?;
+    let Some(kind) = hics_fm_storage::listing_kind(uri).await else {
+        return collect_once(uri, context, sort, refresh, mime_rows).await;
+    };
+    let mut child = context.child();
+    let now = std::time::Instant::now();
+    let limit = now + std::time::Duration::from_secs(30);
+    let end = child.deadline.map_or(limit, |deadline| deadline.min(limit));
+    child.deadline = Some(end);
+    let token = child.cancellation.clone();
+    let work = async {
+        let result = collect_once(uri, child.child(), sort, false, Arc::clone(&mime_rows)).await;
+        if kind == MountedKind::Nfs
+            && matches!(&result,Err(VfsError::Io{source,..}) if source.raw_os_error()==Some(libc::ESTALE))
+        {
+            tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+            return collect_once(uri, child.child(), sort, false, mime_rows).await;
+        }
+        result
+    };
+    tokio::select! {
+        _=token.cancelled()=>Err(VfsError::Cancelled),
+        _=tokio::time::sleep_until(end.into())=>{token.cancel();Err(VfsError::Timeout)},
+        result=work=>result,
+    }
+}
+
+async fn collect_once(
     uri: &Uri,
     context: OpContext,
     sort: EntrySort,

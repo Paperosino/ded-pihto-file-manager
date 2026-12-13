@@ -2858,6 +2858,18 @@ Details: %2</translation>
             <translation>Properties</translation>
         </message>
         <message>
+            <source>The folder did not respond in time. Retry or go to the parent folder.</source>
+            <translation>The folder did not respond in time. Retry or go to the parent folder.</translation>
+        </message>
+        <message>
+            <source>The server lost the file handle. Reopen the folder.</source>
+            <translation>The server lost the file handle. Reopen the folder.</translation>
+        </message>
+        <message>
+            <source>The file system disconnected. Remount it and retry.</source>
+            <translation>The file system disconnected. Remount it and retry.</translation>
+        </message>
+        <message>
             <source>This folder no longer exists.</source>
             <translation>This folder no longer exists.</translation>
         </message>
@@ -3306,6 +3318,38 @@ Details: %2</translation>
         <message>
             <source>Choose a valid name. Check the characters, length and ending.</source>
             <translation>Choose a valid name. Check the characters, length and ending.</translation>
+        </message>
+        <message>
+            <source>The server lost the file handle. Refresh the mount list and reopen the folder.</source>
+            <translation>The server lost the file handle. Refresh the mount list and reopen the folder.</translation>
+        </message>
+        <message>
+            <source>The file system disconnected. Remount it outside the app, then refresh the list.</source>
+            <translation>The file system disconnected. Remount it outside the app, then refresh the list.</translation>
+        </message>
+        <message>
+            <source>S3 object storage · Read only. Folders are key prefixes. Renaming requires a non-atomic copy and delete.</source>
+            <translation>S3 object storage · Read only. Folders are key prefixes. Renaming requires a non-atomic copy and delete.</translation>
+        </message>
+        <message>
+            <source>Access key ID</source>
+            <translation>Access key ID</translation>
+        </message>
+        <message>
+            <source>Secret access key</source>
+            <translation>Secret access key</translation>
+        </message>
+        <message>
+            <source>s3://server/bucket/ · HTTPS, us-east-1. Leave both fields empty for public access.</source>
+            <translation>s3://server/bucket/ · HTTPS, us-east-1. Leave both fields empty for public access.</translation>
+        </message>
+        <message>
+            <source>MTP support is missing. Install the GVfs MTP provider and reconnect.</source>
+            <translation>MTP support is missing. Install the GVfs MTP provider and reconnect.</translation>
+        </message>
+        <message>
+            <source>The MTP device is unavailable. Unlock it, select file transfer and refresh.</source>
+            <translation>The MTP device is unavailable. Unlock it, select file transfer and refresh.</translation>
         </message>
         <message>
             <source>Signed SMB connection</source>

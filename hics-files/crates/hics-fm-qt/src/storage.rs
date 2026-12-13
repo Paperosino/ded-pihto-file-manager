@@ -254,41 +254,46 @@ impl qobject::StorageModel {
         }
         let qt = self.qt_thread();
         self.set_busy(true);
-        runtime.spawn(async move{
-            let cancel=hics_fm_storage::Cancellable::new();
-            let work=cancel.clone();
-            let result=tokio::select!{
+        runtime.spawn(async move {
+            let cancel = hics_fm_storage::Cancellable::new();
+            let work = cancel.clone();
+            let result = tokio::select! {
                 _=token.cancelled()=>{hics_fm_storage::cancel(&cancel);return;},
-                _=tokio::time::sleep(Duration::from_secs(30))=>{hics_fm_storage::cancel(&cancel);Err("timeout")},
-                result=async move{
-                    let permit=SLOTS.acquire().await.map_err(|_|"unavailable")?;
-                    tokio::task::spawn_blocking(move || {
-                        let _permit=permit;
-                        hics_fm_storage::execute(&action,&input,&work)
-                    }).await.map_err(|_|"unavailable")?
-                }=>result,
+                result=hics_fm_storage::request(action,input,work,&SLOTS)=>result,
             };
-            let _=qt.queue(move |mut model|{
-                if token.is_cancelled(){return;}
-                match result{
-                    Ok(value)=>{
-                        if let Some(plan)=value.get("nfs"){model.as_mut().set_nfs_plan(QString::from(&plan.to_string()));}
-                        if let Some(pids)=value["holders"].as_array(){
-                            let list=pids.iter().filter_map(serde_json::Value::as_u64)
-                                .map(|pid|pid.to_string()).collect::<Vec<_>>().join(", ");
+            let _ = qt.queue(move |mut model| {
+                if token.is_cancelled() {
+                    return;
+                }
+                match result {
+                    Ok(value) => {
+                        if let Some(plan) = value.get("nfs") {
+                            model.as_mut().set_nfs_plan(QString::from(&plan.to_string()));
+                        }
+                        if let Some(pids) = value["holders"].as_array() {
+                            let list = pids
+                                .iter()
+                                .filter_map(serde_json::Value::as_u64)
+                                .map(|pid| pid.to_string())
+                                .collect::<Vec<_>>()
+                                .join(", ");
                             model.as_mut().set_holders(QString::from(&list));
                         }
-                        if let Some(code)=value["failure"].as_str(){
+                        if let Some(code) = value["failure"].as_str() {
                             model.as_mut().set_failure(QString::from(code));
                         }
-                        if let Some(rows)=value.get("rows"){model.as_mut().set_devices(QString::from(&rows.to_string()));}
+                        if let Some(rows) = value.get("rows") {
+                            model.as_mut().set_devices(QString::from(&rows.to_string()));
+                        }
                         model.as_mut().set_busy(false);
-                        if let Some(uri)=value["open"].as_str(){model.mounted(QString::from(uri));}
+                        if let Some(uri) = value["open"].as_str() {
+                            model.mounted(QString::from(uri));
+                        }
                     },
-                    Err(code)=>{
+                    Err(code) => {
                         model.as_mut().set_failure(QString::from(code));
                         model.set_busy(false);
-                    }
+                    },
                 }
             });
         });
