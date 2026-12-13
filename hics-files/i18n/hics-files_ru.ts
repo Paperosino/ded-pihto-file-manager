@@ -3189,6 +3189,22 @@ Details: %2</source>
             <translation>Связка ключей</translation>
         </message>
         <message>
+            <source>The file changed. Refresh the folder and try again.</source>
+            <translation>Файл изменился. Обновите папку и повторите попытку.</translation>
+        </message>
+        <message>
+            <source>Connection interrupted. Resuming download…</source>
+            <translation>Связь прервана. Возобновляем скачивание…</translation>
+        </message>
+        <message>
+            <source>Used ≈ %1</source>
+            <translation>Занято ≈ %1</translation>
+        </message>
+        <message>
+            <source>Available ≈ %1</source>
+            <translation>Свободно ≈ %1</translation>
+        </message>
+        <message>
             <source>Saved password removed.</source>
             <translation>Сохранённый пароль удалён.</translation>
         </message>

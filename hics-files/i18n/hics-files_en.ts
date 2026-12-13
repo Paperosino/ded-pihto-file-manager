@@ -3176,6 +3176,22 @@ Details: %2</translation>
             <translation>Use keyring</translation>
         </message>
         <message>
+            <source>The file changed. Refresh the folder and try again.</source>
+            <translation>The file changed. Refresh the folder and try again.</translation>
+        </message>
+        <message>
+            <source>Connection interrupted. Resuming download…</source>
+            <translation>Connection interrupted. Resuming download…</translation>
+        </message>
+        <message>
+            <source>Used ≈ %1</source>
+            <translation>Used ≈ %1</translation>
+        </message>
+        <message>
+            <source>Available ≈ %1</source>
+            <translation>Available ≈ %1</translation>
+        </message>
+        <message>
             <source>Saved password removed.</source>
             <translation>Saved password removed.</translation>
         </message>

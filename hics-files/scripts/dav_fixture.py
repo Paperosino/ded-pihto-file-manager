@@ -6,6 +6,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 import ssl
 import subprocess
 import threading
+import time
 from urllib.parse import urlsplit
 from private_keyring import isolated
 
@@ -53,7 +54,8 @@ def exercise(env, binary, case):
             self.wfile.write(payload)
 
         def do_PROPFIND(self):
-            self.rfile.read(int(self.headers['Content-Length']))
+            request = self.rfile.read(int(self.headers['Content-Length']))
+            assert b'quota-available-bytes' in request and b'quota-used-bytes' in request
             if self.headers.get('Authorization') != expected:
                 calls.append('denied')
                 self.respond(401)
@@ -63,6 +65,11 @@ def exercise(env, binary, case):
             calls.append(self.path)
             current = {'/docs/Notes/': None} if self.path == '/docs/' else files
             fragments = []
+            if self.path == '/docs/Notes/':
+                fragments.append("""<d:response><d:href>/docs/Notes/</d:href><d:propstat><d:prop>
+                <d:quota-available-bytes>1073741824</d:quota-available-bytes>
+                <d:quota-used-bytes>536870912</d:quota-used-bytes>
+                </d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>""")
             for href, content in current.items():
                 kind = '<d:collection/>' if content is None else ''
                 fragments.append(f"""<d:response><d:href>{href}</d:href><d:propstat><d:prop>
@@ -90,6 +97,8 @@ def exercise(env, binary, case):
                 self.respond(200, body)
             else:
                 assert requested == 'bytes=7-', requested
+                if calls.count('download') == 1:
+                    time.sleep(5)  # Controlled network stall, not UI synchronization.
                 if (calls.count('download') == 1) != restart_first:
                     calls.append('resume')
                     self.send_response(206)

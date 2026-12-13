@@ -87,7 +87,15 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
         auto* address = root->findChild<QQuickItem*>("serverAddress");
         auto* sidebar = root->findChild<QQuickItem*>("widePlacesSidebar");
         if (!service || !popup || !address || !sidebar) { fail("storage controls"); return; }
-        if (service->property("busy").toBool()) return;
+        static bool sawRecovery = false;
+        if (service->property("busy").toBool()) {
+            if (scenario=="dav" && p.stage==21 && !sawRecovery && service->property("notice").toString()=="recovering") {
+                auto* notice=root->findChild<QQuickItem*>("remoteNotice");
+                if (notice && notice->isVisible() && notice->width()>0 && !notice->property("text").toString().isEmpty())
+                    sawRecovery=window->grabWindow().save(m_output+".recovery.png");
+            }
+            return;
+        }
         const auto error = service->property("failure").toString();
         const auto devices = QJsonDocument::fromJson(service->property("devices").toString().toUtf8()).array();
         auto click = [&](QQuickItem* button) {
@@ -142,6 +150,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
             case 5:
                 if (rows.size()!=1 || rows.first().toObject()["label"]!="read me.txt") {fail("DAV child");return;}
                 if (!first) return;
+                if (!button("remoteQuota") || button("remoteQuota")->property("text").toString().count(QChar(0x2248))!=2) {fail("DAV quota");return;}
                 if (!window->grabWindow().save(m_output+".dav.png")) {fail("DAV capture");return;}
                 click(first);return;
             case 6:
@@ -152,7 +161,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
                 click(button("remoteBack"));return;
             case 7: p.stage=20;click(button("downloadRemote-0"));return;
             case 21:
-                if (service->property("notice").toString()!="download"){fail("download failed");return;}
+                if (!sawRecovery || service->property("notice").toString()!="download"){fail("download failed");return;}
                 click(button("downloadRemote-0"));return;
             case 22:
                 if (error!="exists"){fail("download overwrote existing file");return;}

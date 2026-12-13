@@ -10,6 +10,8 @@ use std::{
 };
 use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt};
 
+mod backoff;
+mod recovery;
 mod suffix;
 use suffix::validate_suffix;
 
@@ -84,8 +86,22 @@ fn publish(parent: &File, expected: &Path, file: &File, name: &str) -> Result<()
 
 impl Browser {
     /// Copy a listed file into a local directory without replacing an existing name.
-    pub async fn download(&self, index: i32, folder: &str) -> Result<()> {
-        let row = self.file_entry(index)?;
+    pub async fn download(&mut self, index: i32, folder: &str) -> Result<()> {
+        self.download_reporting(index, folder, || {}).await
+    }
+
+    /// Notify the caller before each attempt to restore an interrupted download.
+    pub async fn download_reporting(
+        &mut self,
+        index: i32,
+        folder: &str,
+        mut retry: impl FnMut() + Send,
+    ) -> Result<()> {
+        let row = self
+            .entries
+            .get(usize::try_from(index).map_err(|_| "invalid")?)
+            .filter(|r| !r.directory)
+            .ok_or("changed")?;
         let path = local_path(folder)?;
         let (parent, stage) = tokio::task::spawn_blocking(move || {
             let parent = pin(&path, true)?;
@@ -101,22 +117,12 @@ impl Browser {
         .await
         .map_err(|_| "local")??;
         let mut out = tokio::fs::File::from_std(stage);
-        match &self.transport {
+        match &mut self.transport {
             Transport::Dav { client, user, password } => {
-                download_dav(client, user, password, row, &mut out).await?;
+                download_dav(client, user, password, row, &mut retry, &mut out).await?;
             },
-            Transport::Sftp { session, .. } => {
-                let mut src =
-                    session.open(decode(row.url.path())?).await.map_err(|_| "connection")?;
-                let before = src.metadata().await.map_err(|_| "connection")?;
-                let sum = pump(&mut src, &mut out).await?;
-                let after = src.metadata().await.map_err(|_| "connection")?;
-                if before.size != Some(sum)
-                    || before.size != after.size
-                    || before.mtime != after.mtime
-                {
-                    return Err("changed");
-                }
+            Transport::Sftp { connection, session, login } => {
+                recovery::download(connection, session, login, row, &mut retry, &mut out).await?;
             },
         }
         out.flush().await.map_err(|_| "local")?;
@@ -320,6 +326,7 @@ async fn download_dav(
     user: &str,
     password: &str,
     row: &Entry,
+    retry: &mut (dyn FnMut() + Send),
     out: &mut tokio::fs::File,
 ) -> Result<()> {
     use tokio::io::AsyncSeekExt;
@@ -329,6 +336,7 @@ async fn download_dav(
         let mut request = conditional(client.get(row.url.clone()), row.etag.as_deref())
             .header("Accept-Encoding", "identity");
         if attempt != 0 {
+            retry();
             request = request.header("Range", format!("bytes={offset}-"));
         }
         let mut response = send(request, user, password).await?;

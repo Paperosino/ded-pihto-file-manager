@@ -35,7 +35,7 @@ impl std::ops::Deref for SessionSecret {
 }
 enum Transport {
     Dav { client: Client, user: String, password: SessionSecret },
-    Sftp { _connection: client::Handle<KnownHost>, session: SftpSession },
+    Sftp { connection: client::Handle<KnownHost>, session: SftpSession, login: Box<SftpLogin> },
 }
 struct Entry {
     label: String,
@@ -123,47 +123,9 @@ impl Browser {
             if user.is_empty() || (!agent && password.is_empty()) {
                 return Err("signIn");
             }
-            let host = url.host_str().ok_or("invalid")?.trim_matches(['[', ']']).to_owned();
-            let port = url.port().unwrap_or(22);
-            let check = host.clone();
-            let known = tokio::task::spawn_blocking(move || {
-                keys::known_hosts::known_host_keys(&check, port)
-            })
-            .await
-            .map_err(|_| "hostKey")?
-            .map_err(|_| "hostKey")?;
-            if known.is_empty() {
-                return Err("hostKey");
-            }
-            let config = client::Config {
-                keepalive_interval: Some(Duration::from_secs(15)),
-                keepalive_max: 3,
-                ..Default::default()
-            };
-            let mut handle = client::connect(
-                Arc::new(config),
-                (host.as_str(), port),
-                KnownHost(known.into_iter().map(|(_, key)| key).collect()),
-            )
-            .await
-            .map_err(|e| {
-                if matches!(e, russh::Error::UnknownKey) { "hostKey" } else { "connection" }
-            })?;
-            if agent {
-                auth::agent(&mut handle, &user).await?;
-            } else if !handle
-                .authenticate_password(user, password.as_str())
-                .await
-                .map_err(|_| "connection")?
-                .success()
-            {
-                return Err("signIn");
-            }
-            let channel = handle.channel_open_session().await.map_err(|_| "connection")?;
-            channel.request_subsystem(true, "sftp").await.map_err(|_| "connection")?;
-            let session =
-                SftpSession::new(channel.into_stream()).await.map_err(|_| "connection")?;
-            Transport::Sftp { _connection: handle, session }
+            let login = Box::new(SftpLogin { user, password: SessionSecret(password), agent });
+            let (connection, session) = login.open(&url).await?;
+            Transport::Sftp { connection, session, login }
         } else {
             if user.is_empty() && !password.is_empty() {
                 return Err("invalid");
@@ -246,7 +208,7 @@ impl Browser {
         Ok(json!({"preview":text,"title":row.label}))
     }
     async fn list(&mut self, url: Url) -> Result<Value> {
-        let mut rows = match &self.transport {
+        let (mut rows, quota) = match &self.transport {
             Transport::Sftp { session, .. } => {
                 let dir =
                     session.read_dir(decode(url.path())?).await.map_err(|_| "missingFolder")?;
@@ -269,12 +231,12 @@ impl Browser {
                     }
                     entries.push(Entry { label, url: child, directory, etag: None });
                 }
-                entries
+                (entries, dav::Quota::default())
             },
             Transport::Dav { client, user, password } => {
                 let method = reqwest::Method::from_bytes(b"PROPFIND").map_err(|_| "invalid")?;
                 let request=client.request(method,url.clone()).header("Depth","1").header("Content-Type","application/xml")
-                    .body(r#"<d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:getetag/></d:prop></d:propfind>"#);
+                    .body(r#"<d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:getetag/><d:quota-available-bytes/><d:quota-used-bytes/></d:prop></d:propfind>"#);
                 let mut response = send(request, user, password).await?;
                 if response.status().as_u16() != 207 {
                     return Err("connection");
@@ -297,7 +259,9 @@ impl Browser {
             rows.iter().map(|r| json!({"label":r.label,"folder":r.directory})).collect();
         self.entries = rows;
         self.stack.push(url);
-        Ok(json!({"items":items,"back":self.stack.len()>1}))
+        Ok(
+            json!({"items":items,"back":self.stack.len()>1,"available":quota.available.map(|v|v.to_string()),"used":quota.used.map(|v|v.to_string())}),
+        )
     }
 }
 
@@ -329,3 +293,56 @@ mod dav;
 mod transfer;
 pub use auth::forget;
 use dav::parse_dav;
+
+struct SftpLogin {
+    user: String,
+    password: SessionSecret,
+    agent: bool,
+}
+impl SftpLogin {
+    async fn open(&self, url: &Url) -> Result<(client::Handle<KnownHost>, SftpSession)> {
+        let user = self.user.as_str();
+        let password = &*self.password;
+        let agent = self.agent;
+        let host = url.host_str().ok_or("invalid")?.trim_matches(['[', ']']).to_owned();
+        let port = url.port().unwrap_or(22);
+        let check = host.clone();
+        let known =
+            tokio::task::spawn_blocking(move || keys::known_hosts::known_host_keys(&check, port))
+                .await
+                .map_err(|_| "hostKey")?
+                .map_err(|_| "hostKey")?;
+        if known.is_empty() {
+            return Err("hostKey");
+        }
+        let config = client::Config {
+            keepalive_interval: Some(Duration::from_secs(15)),
+            keepalive_max: 3,
+            ..Default::default()
+        };
+        let mut handle = client::connect(
+            Arc::new(config),
+            (host.as_str(), port),
+            KnownHost(known.into_iter().map(|(_, key)| key).collect()),
+        )
+        .await
+        .map_err(|e| {
+            if matches!(e, russh::Error::UnknownKey) { "hostKey" } else { "connection" }
+        })?;
+        if agent {
+            auth::agent(&mut handle, user).await?;
+        } else if !handle
+            .authenticate_password(user.to_owned(), password)
+            .await
+            .map_err(|_| "connection")?
+            .success()
+        {
+            return Err("signIn");
+        }
+        let channel = handle.channel_open_session().await.map_err(|_| "connection")?;
+        channel.request_subsystem(true, "sftp").await.map_err(|_| "connection")?;
+        let session = SftpSession::new(channel.into_stream()).await.map_err(|_| "connection")?;
+
+        Ok((handle, session))
+    }
+}

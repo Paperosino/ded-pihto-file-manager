@@ -164,7 +164,16 @@ impl qobject::StorageModel {
                     Task::Transfer(action,index,source,name)=>{
                         let remote=browser.as_mut().ok_or("changed")?;
                         if action=="download"{
-                            remote.download(index,&source).await?;
+                            let updates=qt.clone();
+                            let cancel=token.clone();
+                            remote.download_reporting(index,&source,move || {
+                                let current=cancel.clone();
+                                let _=updates.queue(move |mut model|{
+                                    if !current.is_cancelled() && model.rust().busy {
+                                        model.as_mut().set_notice(QString::from("recovering"));
+                                    }
+                                });
+                            }).await?;
                             return Ok(serde_json::json!({"notice":"download"}));
                         }
                         let (uri,expected)=if action=="upload"{
@@ -193,7 +202,7 @@ impl qobject::StorageModel {
                         if value.get("preview").is_some(){model.as_mut().set_preview(QString::from(&value.to_string()));}
                         if value.get("items").is_some(){model.as_mut().set_remote(QString::from(&value.to_string()));}
                     }
-                    Err(code)=>model.as_mut().set_failure(QString::from(code)),
+                    Err(code)=>{model.as_mut().set_notice(QString::default());model.as_mut().set_failure(QString::from(code));},
                 }
                 model.set_busy(false);
             });

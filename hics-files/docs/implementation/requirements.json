@@ -9134,18 +9134,26 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 292,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "crates/hics-fm-storage/src/native.rs and native/transfer/recovery.rs: Keepalives configured at 15 s with three missed replies. Stalled SFTP READ is covered separately, idle keepalive loss not exercised."
+   ],
+   "verification_evidence": [
+    "cargo run -p hics-fm-storage --example sftp_acceptance and jitter_bounds_match_the_schedule"
+   ]
   },
   {
    "id": "REQ-NET-016",
    "source": "docs/spec/17-network-remote.md",
    "line": 293,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "crates/hics-fm-storage/src/native.rs and native/transfer/recovery.rs: SFTP download reconnect uses up to five interactive retries, jittered exponential delay. Other operations not retried."
+   ],
+   "verification_evidence": [
+    "cargo run -p hics-fm-storage --example sftp_acceptance and jitter_bounds_match_the_schedule"
+   ]
   },
   {
    "id": "REQ-NET-017",
@@ -9458,9 +9466,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 538,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-storage/src/native/dav.rs and qml/Hics/Files/StorageDialog.qml: optional approximate used and available space for current collection."
+   ],
+   "verification_evidence": [
+    "quota_is_scoped_to_successful_properties_of_the_open_folder and scripts/batch-rename-smoke.py --flow dav, frame.dav.png (loopback HTTPS, ru and en at 125%, 1.07 GB available and 536.87 MB used)"
+   ]
   },
   {
    "id": "REQ-NET-048",
@@ -9736,9 +9748,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 905,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "crates/hics-fm-storage/src/native/transfer/{backoff,recovery}.rs: bounded interactive SFTP download retries with jitter. No persistent keep-connected mode."
+   ],
+   "verification_evidence": [
+    "jitter_bounds_match_the_schedule and cargo run -p hics-fm-storage --example sftp_acceptance"
+   ]
   },
   {
    "id": "REQ-NET-078",
@@ -9760,7 +9776,7 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "crates/hics-fm-storage/src/native/{auth,transfer}.rs and qml/Hics/Files/StorageDialog.qml: Remote listing, credential warnings and creation/download completion visible. No shared reconnect indicator."
+    "crates/hics-fm-storage/src/native/{auth,transfer}.rs and qml/Hics/Files/StorageDialog.qml: Remote listing, credential warnings and creation/download completion visible. Download recovery notice shared by DAV and SFTP. No places icon."
    ],
    "verification_evidence": [
     "cargo run -p hics-fm-storage --example sftp_acceptance and scripts/batch-rename-smoke.py --flow dav (isolated Secret Service)"
@@ -10222,10 +10238,10 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "crates/hics-fm-storage/src/native/transfer.rs: single conditional WebDAV download retry. No SFTP recovery or sustained outage coverage."
+    "crates/hics-fm-storage/src/native/transfer.rs: conditional DAV retry and SFTP reconnect with full prefix comparison."
    ],
    "verification_evidence": [
-    "scripts/dav_fixture.py: loopback HTTPS truncation, Range and full restart, SHA-256 of published file. Run --flow dav with HICS_FM_DAV_RESTART_FIRST=0 and 1."
+    "scripts/dav_fixture.py: loopback HTTPS truncation, Range and full restart, SHA-256 of published file. Five-second DAV stall and SFTP disconnect with five seconds of rejected connections, SHA-256 and changed-prefix refusal in examples/sftp_acceptance.rs. No packet-drop CI job."
    ]
   },
   {

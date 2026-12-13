@@ -206,7 +206,9 @@ Dialog {
             visible: service.notice.length > 0 && !service.failure
             wrapMode: Text.Wrap
             color: Theme.primary
-            text: service.notice === "forgotten" ? qsTr("Saved password removed.") :
+            objectName: "remoteNotice"
+            text: service.notice === "recovering" ? qsTr("Connection interrupted. Resuming download…") :
+                service.notice === "forgotten" ? qsTr("Saved password removed.") :
                 service.notice === "download" ? qsTr("Saved to the local folder.") : qsTr("Created on the server.")
         }
         Label {
@@ -239,7 +241,7 @@ Dialog {
                 case "exists": return qsTr("That name is taken. The existing file was kept.")
                 case "transfer": return qsTr("Transfer interrupted. A temporary file may remain on the server.")
                 case "unconfirmed": return dialog.listing ? qsTr("Check the destination before retrying. The transfer could not be confirmed.") : qsTr("The drive state could not be verified. Refresh before retrying.")
-                case "changed": return qsTr("The drive changed. Refresh the list before trying again.")
+                case "changed": return dialog.listing ? qsTr("The file changed. Refresh the folder and try again.") : qsTr("The drive changed. Refresh the list before trying again.")
                 case "timeout": return qsTr("The request timed out. Refresh to check the result.")
                 default: return qsTr("The operation failed. Refresh and try again.")
                 }
@@ -277,6 +279,22 @@ Dialog {
                 text: service.busy ? qsTr("Cancel") : qsTr("Disconnect")
                 onClicked: { dialog.editing = ""; service.leave(); address.forceActiveFocus() }
             }
+        }
+        Label {
+            objectName: "remoteQuota"
+            Layout.fillWidth: true
+            visible: !!dialog.listing && !dialog.document && !dialog.editing && text.length > 0
+            text: {
+                const parts = []
+                if (dialog.listing?.available != null)
+                    parts.push(qsTr("Available ≈ %1").arg(Format.dataSizeText(dialog.listing.available)))
+                if (dialog.listing?.used != null)
+                    parts.push(qsTr("Used ≈ %1").arg(Format.dataSizeText(dialog.listing.used)))
+                return parts.join("  ·  ")
+            }
+            color: Theme.onSurfaceVariant
+            wrapMode: Text.Wrap
+            textFormat: Text.PlainText
         }
         Flow {
             visible: !!dialog.listing && !dialog.document && !dialog.editing

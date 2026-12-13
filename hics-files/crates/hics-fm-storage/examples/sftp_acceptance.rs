@@ -11,6 +11,14 @@ use russh_sftp::protocol::{
 use std::{sync::Arc, time::Duration};
 use zeroize::Zeroizing;
 
+use sha2::{Digest, Sha256};
+use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
+static MODE: AtomicUsize = AtomicUsize::new(0);
+static REFUSED: AtomicUsize = AtomicUsize::new(0);
+static DOWN: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+fn payload() -> Vec<u8> {
+    (0..=255_u8).collect::<Vec<_>>().repeat(4096)
+}
 struct TestPeer(Option<Channel<Msg>>, keys::PublicKey);
 
 impl server::Handler for TestPeer {
@@ -50,7 +58,7 @@ impl server::Handler for TestPeer {
         if name == "sftp" {
             if let Some(ch) = self.0.take() {
                 session.channel_success(id)?;
-                russh_sftp::server::run(ch.into_stream(), Listing::new()).await;
+                russh_sftp::server::run(ch.into_stream(), Listing::new(session.handle())).await;
                 return Ok(());
             }
         }
@@ -60,17 +68,25 @@ impl server::Handler for TestPeer {
 }
 
 struct Listing {
+    peer: server::Handle,
     files: std::collections::BTreeMap<String, Vec<u8>>,
     folder: bool,
     done: bool,
 }
 impl Listing {
-    fn new() -> Self {
+    fn new(peer: server::Handle) -> Self {
+        let data = match MODE.load(SeqCst) {
+            0 => b"local preview".to_vec(),
+            4 => {
+                let mut data = payload();
+                data[0] ^= 1;
+                data
+            },
+            _ => payload(),
+        };
         Self {
-            files: std::collections::BTreeMap::from([(
-                "/docs/read me.txt".into(),
-                b"local preview".to_vec(),
-            )]),
+            peer,
+            files: std::collections::BTreeMap::from([("/docs/read me.txt".into(), data)]),
             folder: false,
             done: false,
         }
@@ -144,6 +160,23 @@ impl russh_sftp::server::Handler for Listing {
         Ok(Attrs { id, attrs: Self::attrs(self.files.get(&h).ok_or(StatusCode::NoSuchFile)?) })
     }
     async fn read(&mut self, id: u32, h: String, offset: u64, len: u32) -> Reply<Data> {
+        let mode = MODE.load(SeqCst);
+        if mode == 5 && offset >= 65536 {
+            MODE.store(6, SeqCst);
+            tokio::time::sleep(Duration::from_secs(12)).await;
+        }
+        if matches!(mode, 1 | 3 | 7 | 9) && offset >= 65536 {
+            MODE.store(mode + 1, SeqCst);
+            if mode == 1 {
+                DOWN.set(std::time::Instant::now() + Duration::from_secs(5))
+                    .map_err(|_| StatusCode::Failure)?;
+            }
+            self.peer
+                .disconnect(russh::Disconnect::ByApplication, "fixture".into(), String::new())
+                .await
+                .map_err(|_| StatusCode::Failure)?;
+            return Err(StatusCode::ConnectionLost);
+        }
         let bytes = self.files.get(&h).ok_or(StatusCode::NoSuchFile)?;
         let start = usize::try_from(offset).map_err(|_| StatusCode::Failure)?;
         if start >= bytes.len() {
@@ -207,6 +240,10 @@ async fn exercise() -> TestResult {
     let mut agent = keys::agent::client::AgentClient::connect_uds(socket).await?;
     let server = tokio::spawn(async move {
         while let Ok((stream, _)) = listener.accept().await {
+            if DOWN.get().is_some_and(|until| std::time::Instant::now() < *until) {
+                REFUSED.fetch_add(1, SeqCst);
+                continue;
+            }
             let config = config.clone();
             let approved = approved.clone();
             tokio::spawn(async move {
@@ -270,6 +307,57 @@ async fn exercise() -> TestResult {
     agent.add_identity(&identity, &[]).await?;
     let (_, listing) = use_agent().await?;
     assert_eq!(listing["items"][0]["label"], "read me.txt");
+    MODE.store(1, SeqCst);
+    let (mut recovered, _) = use_agent().await?;
+    let path = dest.join("read me.txt");
+    let mut attempts = 0;
+    tokio::time::timeout(
+        Duration::from_secs(45),
+        recovered.download_reporting(0, &folder, || {
+            attempts += 1;
+        }),
+    )
+    .await??;
+    assert!((1..=5).contains(&attempts));
+    assert_eq!(MODE.load(SeqCst), 2);
+    assert!(REFUSED.load(SeqCst) > 0);
+    assert_eq!(Sha256::digest(std::fs::read(&path)?), Sha256::digest(payload()));
+    assert_eq!(recovered.download(0, &folder).await.err(), Some("exists"));
+    std::fs::remove_file(&path)?;
+    MODE.store(3, SeqCst);
+    let (mut changed, _) = login("local-fixture").await?;
+    assert_eq!(changed.download(0, &folder).await.err(), Some("changed"));
+    assert!(!path.exists());
+    println!(
+        "PASS: five-second SFTP outage, {} refused connections, SHA-256, changed prefix refused",
+        REFUSED.load(SeqCst)
+    );
+    MODE.store(5, SeqCst);
+    let (mut stalled, _) = login("local-fixture").await?;
+    attempts = 0;
+    stalled.download_reporting(0, &folder, || attempts += 1).await?;
+    assert_eq!(attempts, 1);
+    assert_eq!(Sha256::digest(std::fs::read(&path)?), Sha256::digest(payload()));
+    std::fs::remove_file(&path)?;
+    MODE.store(7, SeqCst);
+    let (mut cancelled, _) = use_agent().await?;
+    let interrupt = tokio::sync::Notify::new();
+    tokio::select! {
+        _=interrupt.notified()=>{},
+        result=cancelled.download_reporting(0,&folder,||interrupt.notify_one())=>return Err(format!("expected cancellation, got {result:?}").into()),
+    }
+    assert!(!path.exists());
+    MODE.store(9, SeqCst);
+    let (mut recheck, _) = use_agent().await?;
+    write_key(&other)?;
+    attempts = 0;
+    assert_eq!(
+        recheck.download_reporting(0, &folder, || attempts += 1).await.err(),
+        Some("hostKey")
+    );
+    assert_eq!(attempts, 1);
+    assert!(!path.exists());
+    println!("PASS: stalled READ, cancellation and host key revalidation");
     server.abort();
     Ok(())
 }
@@ -283,7 +371,7 @@ fn main() -> TestResult {
         return tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()?
-            .block_on(async { tokio::time::timeout(Duration::from_secs(12), exercise()).await? });
+            .block_on(async { tokio::time::timeout(Duration::from_secs(75), exercise()).await? });
     }
     let root = tempfile::tempdir_in("/var/tmp/dpfm")?;
     std::fs::create_dir(root.path().join(".ssh"))?;

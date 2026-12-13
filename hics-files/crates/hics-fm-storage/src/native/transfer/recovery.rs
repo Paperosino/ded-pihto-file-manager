@@ -1,0 +1,102 @@
+//! SFTP v3 has no strong validator. Compare every retained byte on a new handle.
+use super::*;
+use tokio::io::AsyncSeekExt;
+
+use super::backoff::delay;
+
+struct Partial {
+    size: Option<(u64, Option<u32>)>,
+    written: u64,
+}
+
+impl Partial {
+    async fn read(
+        &mut self,
+        session: &SftpSession,
+        path: &str,
+        out: &mut tokio::fs::File,
+    ) -> Result<()> {
+        let mut src = session.open(path).await.map_err(|_| "connection")?;
+        let before = src.metadata().await.map_err(|_| "connection")?;
+        let size = before.size.ok_or("changed")?;
+        let stamp = (size, before.mtime);
+        if *self.size.get_or_insert(stamp) != stamp {
+            return Err("changed");
+        }
+        out.rewind().await.map_err(|_| "local")?;
+        let mut buf = vec![0; CHUNK];
+        let mut saved = vec![0; CHUNK];
+        let mut pos = 0;
+        loop {
+            // Bound a stalled READ independently of SSH keepalives and local writes.
+            let n = tokio::time::timeout(Duration::from_secs(8), src.read(&mut buf))
+                .await
+                .map_err(|_| "timeout")?
+                .map_err(|_| "connection")?;
+            if n == 0 {
+                break;
+            }
+            let end = pos + n as u64;
+            if end > size {
+                return Err("changed");
+            }
+            let overlap =
+                usize::try_from((self.written - pos).min(n as u64)).map_err(|_| "changed")?;
+            if overlap > 0 {
+                out.read_exact(&mut saved[..overlap]).await.map_err(|_| "local")?;
+                if saved[..overlap] != buf[..overlap] {
+                    return Err("changed");
+                }
+            }
+            if end > self.written {
+                out.write_all(&buf[overlap..n]).await.map_err(|_| "local")?;
+                self.written = end;
+            }
+            pos = end;
+        }
+        let after = src.metadata().await.map_err(|_| "connection")?;
+        if pos != size || before.size != after.size || before.mtime != after.mtime {
+            return Err("changed");
+        }
+        Ok(())
+    }
+}
+
+pub(super) async fn download(
+    connection: &mut client::Handle<KnownHost>,
+    session: &mut SftpSession,
+    login: &SftpLogin,
+    row: &Entry,
+    retry: &mut (dyn FnMut() + Send),
+    out: &mut tokio::fs::File,
+) -> Result<()> {
+    let path = decode(row.url.path())?;
+    let mut partial = Partial { size: None, written: 0 };
+    let mut connected = !connection.is_closed();
+    for attempt in 0..=5 {
+        if attempt > 0 {
+            retry();
+            tokio::time::sleep(delay(attempt - 1, getrandom::u64().map_err(|_| "local")?)).await;
+            match tokio::time::timeout(Duration::from_secs(15), login.open(&row.url)).await {
+                Ok(Ok(pair)) => {
+                    (*connection, *session) = pair;
+                    connected = true;
+                },
+                Ok(Err("connection")) | Err(_) => continue,
+                Ok(Err(error)) => return Err(error),
+            }
+        }
+        if !connected {
+            continue;
+        }
+        tokio::select! {
+            biased;
+            _=&mut *connection=>connected=false,
+            result=partial.read(session,&path,out)=>{
+                if result != Err("timeout") && (result!=Err("connection") || !connection.is_closed()) {return result;}
+                connected=false;
+            }
+        }
+    }
+    Err("connection")
+}
