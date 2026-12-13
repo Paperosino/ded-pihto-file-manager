@@ -11,7 +11,10 @@ gio = { version = "=0.20.12", features = ["v2_66"] }
 serde_json.workspace = true
 rustix = { version = "=1.1.2", features = ["fs"] }
 tokio = { workspace = true, features = ["io-util", "fs", "process"] }
-suppaftp = "=6.3.0"
+sha2 = "=0.10.9"
+suppaftp = { version = "=6.3.0", features = ["rustls"] }
+rustls-native-certs = "=0.8.5"
+rustls = { version = "=0.23.49", default-features = false, features = ["ring","std","tls12"] }
 reqwest = { version = "=0.12.23", default-features = false, features = ["rustls-tls-native-roots","stream"] }
 quick-xml = "=0.37.5"
 russh = { version = "=0.59.0", default-features = false, features = ["ring"] }
@@ -23,6 +26,5 @@ libsecret = "=0.7.0"
 getrandom = "=0.3.4"
 tokio-util = { workspace = true, features = ["io"] }
 [dev-dependencies]
-sha2 = "=0.10.9"
 [lints]
 workspace = true

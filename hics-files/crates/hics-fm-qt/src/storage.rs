@@ -10,6 +10,7 @@ mod qobject {
         #[qobject]
         #[qml_element]
         #[qproperty(bool, busy)]
+        #[qproperty(bool, implicit_tls, cxx_name = "implicitTls")]
         #[qproperty(QString, devices)]
         #[qproperty(QString, failure)]
         #[qproperty(QString, holders)]
@@ -29,6 +30,7 @@ mod qobject {
             secret: QString,
             agent: bool,
             remember: bool,
+            fingerprint: QString,
         );
         #[qinvokable]
         fn transfer(
@@ -60,6 +62,7 @@ static SLOTS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
 #[derive(Default)]
 pub struct StorageModelRust {
     busy: bool,
+    implicit_tls: bool,
     devices: QString,
     failure: QString,
     holders: QString,
@@ -75,7 +78,7 @@ impl Drop for StorageModelRust {
     }
 }
 enum Task {
-    Login(String, String, zeroize::Zeroizing<String>, bool, bool),
+    Login(String, String, zeroize::Zeroizing<String>, bool, bool, String, bool),
     Visit(i32),
     Transfer(String, i32, String, String),
     Forget(String, String),
@@ -101,13 +104,17 @@ impl qobject::StorageModel {
         secret: QString,
         agent: bool,
         remember: bool,
+        fingerprint: QString,
     ) {
+        let implicit = self.rust().implicit_tls;
         self.remote_task(Task::Login(
             address.to_string(),
             user.to_string(),
             zeroize::Zeroizing::new(secret.to_string()),
             agent,
             remember,
+            fingerprint.to_string(),
+            implicit,
         ));
     }
     fn forget(self: Pin<&mut Self>, address: QString, user: QString) {
@@ -151,8 +158,13 @@ impl qobject::StorageModel {
             let future=async {
                 let _permit=SLOTS.acquire().await.map_err(|_|"unavailable")?;
                 match task{
-                    Task::Login(url,user,pass,agent,remember)=>{
-                        let (session,listing)=hics_fm_storage::native::Browser::login(&url,user,pass,agent,remember).await?;
+                    Task::Login(url,user,pass,agent,remember,fingerprint,implicit)=>{
+                        let choice=hics_fm_storage::native::CertificateChoice::new(fingerprint,implicit);
+                        let login=hics_fm_storage::native::Browser::login_with_certificate(&url,user,pass,agent,remember,choice.clone()).await;
+                        if let (Err("ftpTls"),Some(hash))=(&login,choice.fingerprint()){
+                            return Ok(serde_json::json!({"fingerprint":hash}));
+                        }
+                        let (session,listing)=login?;
                         browser=Some(session);
                         Ok(listing)
                     }
@@ -207,6 +219,7 @@ impl qobject::StorageModel {
                 match result{
                     Ok(value)=>{
                         if let Some(warning)=value["warning"].as_str(){model.as_mut().set_failure(QString::from(warning));}
+                        if let Some(hash)=value["fingerprint"].as_str(){model.as_mut().set_failure(QString::from(&format!("certificate:{hash}")));}
                         if let Some(notice)=value["notice"].as_str(){model.as_mut().set_notice(QString::from(notice));}
                         if value.get("preview").is_some(){model.as_mut().set_preview(QString::from(&value.to_string()));}
                         if value.get("items").is_some(){model.as_mut().set_remote(QString::from(&value.to_string()));}

@@ -17,7 +17,7 @@ parser.add_argument('--binary', type=Path, required=True)
 parser.add_argument('--output', type=Path, required=True)
 parser.add_argument('--locale', choices=('en', 'ru'), default='en')
 parser.add_argument('--key-undo', action='store_true')
-parser.add_argument('--flow', choices=('ftp', 'smb', 'dav', 'storage', 'search', 'empty', 'folders', 'bar', 'hover', 'failure'), default='')
+parser.add_argument('--flow', choices=('ftp', 'ftps', 'smb', 'dav', 'storage', 'search', 'empty', 'folders', 'bar', 'hover', 'failure'), default='')
 parser.add_argument('--weston-prefix', type=Path)
 parser.add_argument('--reduced-motion', action='store_true')
 a = parser.parse_args()
@@ -136,7 +136,7 @@ try:
         HICS_FM_EXPECTED_ROWS='3', HICS_FM_SMOKE_OUTPUT=str(case / 'frame'))
     if a.reduced_motion:
         env['HICS_FM_REDUCED_MOTION'] = '1'
-    if a.flow in ('ftp', 'smb'):
+    if a.flow in ('ftp', 'ftps', 'smb'):
         from protocol_fixture import exercise
         exercise(env, binary, case, a.flow)
         assert (home / 'test.txt').read_bytes() == b'hello\n'

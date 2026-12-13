@@ -1577,6 +1577,8 @@ dependencies = [
  "russh",
  "russh-sftp",
  "rustix 1.1.2",
+ "rustls",
+ "rustls-native-certs",
  "serde_json",
  "sha2 0.10.9",
  "suppaftp",
@@ -3226,6 +3228,7 @@ version = "0.23.49"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4f50569e424c72a5b49c9f321ca3ecde65f8eb362d4e4c97d651575eb6bec11f"
 dependencies = [
+ "log",
  "once_cell",
  "ring",
  "rustls-pki-types",
@@ -3656,13 +3659,12 @@ checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
 [[package]]
 name = "suppaftp"
 version = "6.3.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e9d869e942cc5f349ad91645925a9e6b570f62c4c170ad1c7b92b867bd16bd54"
 dependencies = [
  "chrono",
  "futures-lite",
  "lazy-regex",
  "log",
+ "rustls",
  "thiserror 2.0.18",
 ]
 

@@ -55,7 +55,7 @@ cargo run -p hics-fm-app
 
 Cargo требует закреплённый Rust 1.85.0, ICU ≥70 (`icu-uc` development headers), libacl ≥2.3 (`libacl` pkg-config development package), libsecret (`libsecret-1`) и GIO ≥2.66, wayland-client ≥1.20 development headers, libseccomp ≥2.5 development headers, `pkg-config` и Qt ≥6.9 development tools (`qmake6`, `moc`, `rcc`, Qt Quick/QML). Если Cargo установлен rustup и отсутствует в PATH, используйте `$HOME/.cargo/bin/cargo`.
 
-В «Сеть и диски» прямое чтение SMB2/3 требует `/usr/bin/python3` и системный модуль `samba.samba3.libsmb_samba_internal`. Доступ через GVfs остаётся отдельным вариантом. Для FTP используется Rust-клиент suppaftp. Обычный FTP передаёт данные и пароль без шифрования. Для защищённой передачи используйте SFTP или WebDAV через HTTPS. См. [проверки FTP и SMB](docs/implementation/search-storage-acceptance.md#ftp-и-smb).
+В «Сеть и диски» прямое подключение SMB2/3 требует `/usr/bin/python3` и системный модуль `samba.samba3.libsmb_samba_internal`. Доступ через GVfs остаётся отдельным вариантом. Прямой клиент SMB создаёт новые файлы и папки без замены существующих объектов. Для FTP и FTPS используется suppaftp с rustls. Укажите ftps:// для AUTH TLS или выберите «Неявный TLS» для шифрования с первого байта (автоматически на порту 990). Обычный FTP передаёт данные и пароль без шифрования. Для защищённой передачи используйте FTPS, SFTP или WebDAV через HTTPS. См. [проверки FTP и SMB](docs/implementation/search-storage-acceptance.md#ftp-и-smb).
 
 
 Для адаптера жизненного цикла меню нужны также Qt Quick Templates 2 и private

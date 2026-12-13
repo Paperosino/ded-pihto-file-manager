@@ -14,10 +14,12 @@ Dialog {
     height: Math.min(550, parent.height - Theme.space3XL)
     padding: Theme.padXL
     property Item owner
-    readonly property bool nativeScheme: /^(sftp|davs|smb|ftp):\/\//.test(address.text.trim())
+    readonly property bool nativeScheme: /^(sftp|davs|smb|ftps?):\/\//.test(address.text.trim())
+    readonly property bool port990: /^ftps:\/\/[^/]+:990(\/|$)/.test(address.text.trim())
     readonly property bool plainFtp: address.text.trim().startsWith("ftp://")
-    readonly property bool readOnlyShare: listing?.scheme === "smb"
-    readonly property bool basicTransfer: readOnlyShare || listing?.scheme === "ftp"
+    readonly property bool ftpFamily: plainFtp || address.text.trim().startsWith("ftps://")
+    readonly property bool smbShare: listing?.scheme === "smb"
+    readonly property bool basicTransfer: smbShare || ftpFamily
     readonly property bool useNative: nativeScheme && !systemMode.checked
     readonly property var listing: service.remote.length ? JSON.parse(service.remote) : null
     readonly property var document: service.preview.length ? JSON.parse(service.preview) : null
@@ -81,10 +83,13 @@ Dialog {
         address.text = uri
     }
     function openUri(uri) { close(); navigate(uri) }
-    function connectServer() {
+    property string attemptedAddress: ""
+    readonly property string offeredHash: service.failure.startsWith("certificate:") && attemptedAddress === address.text.trim() ? service.failure.slice(12) : ""
+    function connectServer(fingerprint = "") {
         if (service.busy || address.inputMethodComposing || !address.text.trim()) return
         if (useNative) {
-            service.login(address.text.trim(), loginName.text, password.text, agentMode.visible && agentMode.checked, remember.checked && !agentMode.checked)
+            attemptedAddress = address.text.trim()
+            service.login(attemptedAddress, loginName.text, password.text, agentMode.visible && agentMode.checked, remember.checked && !agentMode.checked, fingerprint)
             password.clear()
         } else service.request("connect", address.text.trim())
     }
@@ -93,6 +98,7 @@ Dialog {
     onClosed: if (owner && owner.visible) owner.forceActiveFocus()
     StorageModel {
         id: service
+        implicitTls: implicitMode.visible && implicitMode.checked
         objectName: "storageModel"
         onMounted: uri => dialog.openUri(uri)
         onNoticeChanged: if (["created", "replaced", "deleted"].includes(notice)) dialog.editing = ""
@@ -113,7 +119,7 @@ Dialog {
             TextField {
                 id: address
                 enabled: !service.busy
-                onTextChanged: { password.clear(); if (dialog.plainFtp) systemMode.checked = false; agentMode.checked = text.trim().startsWith("sftp://") && service.agentAvailable(); remember.checked = false }
+                onTextChanged: { password.clear(); implicitMode.checked = /^ftps:\/\/[^/]+:990(\/|$)/.test(text.trim()); if (dialog.ftpFamily) systemMode.checked = false; agentMode.checked = text.trim().startsWith("sftp://") && service.agentAvailable(); remember.checked = false }
                 objectName: "serverAddress"
                 inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhSensitiveData
                 Layout.fillWidth: true
@@ -121,7 +127,7 @@ Dialog {
                 implicitHeight: Theme.rowHeights[4]
                 leftPadding: Theme.padM
                 rightPadding: Theme.padM
-                placeholderText: "sftp:// · smb:// · davs:// · ftp://"
+                placeholderText: "sftp:// · smb:// · davs:// · ftps:// · ftp://"
                 Accessible.name: qsTr("Server address without a password")
                 color: Theme.onSurface
                 placeholderTextColor: Theme.onSurfaceVariant
@@ -180,7 +186,7 @@ Dialog {
             }
             ToolbarButton {
                 id: systemMode
-                visible: !dialog.plainFtp
+                visible: !dialog.ftpFamily
                 text: qsTr("Use GVfs")
                 checkable: true
                 enabled: !service.busy
@@ -191,6 +197,16 @@ Dialog {
             visible: dialog.useNative && !dialog.listing
             Layout.fillWidth: true
             spacing: Theme.spaceXS
+            ToolbarButton {
+                id: implicitMode
+                objectName: "implicitMode"
+                visible: address.text.trim().startsWith("ftps://")
+                enabled: !service.busy && !dialog.port990
+                checkable: true
+                text: qsTr("Implicit TLS")
+                symbol: "lock"
+                onToggled: { password.clear(); dialog.attemptedAddress = "" }
+            }
             ToolbarButton {
                 id: agentMode
                 objectName: "sshAgent"
@@ -242,9 +258,12 @@ Dialog {
             objectName: "storageError"
             visible: service.failure.length > 0
             text: {
+                if (service.failure.startsWith("certificate:"))
+                    return dialog.offeredHash ? qsTr("Verify this SHA-256 fingerprint with the server owner. Re-enter your password before trusting this certificate for this session.") : ""
                 switch (service.failure) {
                 case "invalid": return qsTr("Enter a server address without credentials or query parameters.")
-                case "unsupported": return qsTr("The GVfs provider for this protocol is unavailable.")
+                case "ftpTls": return qsTr("FTPS requires a trusted certificate and encryption for both connections.")
+                case "unsupported": return address.text.trim().startsWith("smb://") && dialog.useNative ? qsTr("Could not negotiate a signed SMB2 or SMB3 connection. SMB1 is disabled.") : qsTr("The GVfs provider for this protocol is unavailable.")
                 case "noBridge": return qsTr("Connected, but the GVfs file bridge is unavailable.")
                 case "connection": return qsTr("Could not connect. Check the address and sign in through the system.")
                 case "unavailable": return qsTr("The system drive service is unavailable.")
@@ -259,7 +278,7 @@ Dialog {
                 case "limit": return qsTr("The server response is too large.")
                 case "binary": return qsTr("Only UTF-8 text can be previewed.")
                 case "cancelled": return qsTr("Connection cancelled.")
-                case "denied": return dialog.readOnlyShare ? qsTr("Access to the shared file was denied.") : qsTr("Permission to manage the drive was denied.")
+                case "denied": return dialog.smbShare ? qsTr("Access to the shared file was denied.") : qsTr("Permission to manage the drive was denied.")
                 case "agent": return qsTr("The SSH agent has no usable key or is unavailable.")
                 case "vault": return qsTr("The system keyring is unavailable. No password was saved.")
                 case "notSaved": return qsTr("No saved password for this address and username.")
@@ -280,6 +299,26 @@ Dialog {
             color: Theme.error
             wrapMode: Text.Wrap
             Accessible.role: Accessible.AlertMessage
+        }
+        ColumnLayout {
+            visible: dialog.offeredHash.length === 64 && !dialog.listing
+            Layout.fillWidth: true
+            spacing: Theme.spaceXS
+            Label {
+                objectName: "ftpsDigest"
+                Layout.fillWidth: true
+                text: dialog.offeredHash.slice(0,32) + "\n" + dialog.offeredHash.slice(32)
+                wrapMode: Text.WrapAnywhere
+                font.family: Theme.fontFamily
+                color: Theme.onSurface
+            }
+            ToolbarButton {
+                objectName: "ftpsAccept"
+                text: qsTr("Trust for this session")
+                symbol: "check"
+                enabled: !service.busy && (!loginName.text || password.text.length > 0 || remember.checked)
+                onClicked: dialog.connectServer(dialog.offeredHash)
+            }
         }
         RowLayout {
             Layout.fillWidth: true
@@ -323,8 +362,8 @@ Dialog {
                     parts.push(qsTr("Used ≈ %1").arg(Format.dataSizeText(dialog.listing.used)))
                 if (dialog.listing?.skipped)
                     parts.push(qsTr("Unrecognized entries: %1").arg(dialog.listing.skipped))
-                if (dialog.readOnlyShare)
-                    parts.push(qsTr("Read-only SMB connection"))
+                if (dialog.smbShare)
+                    parts.push(qsTr("Signed SMB connection"))
                 return parts.join("  ·  ")
             }
             color: Theme.onSurfaceVariant
@@ -332,7 +371,7 @@ Dialog {
             textFormat: Text.PlainText
         }
         Flow {
-            visible: !!dialog.listing && !dialog.readOnlyShare && !dialog.document && !dialog.editing
+            visible: !!dialog.listing && !dialog.document && !dialog.editing
             Layout.fillWidth: true
             spacing: Theme.spaceXS
             ToolbarButton {
@@ -344,7 +383,7 @@ Dialog {
             }
             ToolbarButton {
                 objectName: "createRemoteFolder"
-                visible: !dialog.basicTransfer
+                visible: !dialog.ftpFamily
                 text: qsTr("New folder")
                 symbol: "create_new_folder"
                 enabled: !service.busy
@@ -410,12 +449,12 @@ Dialog {
         Label {
             Layout.fillWidth: true
             visible: !!dialog.listing && !dialog.document && !dialog.confirming
-            text: dialog.editing === "upload" && dialog.plainFtp
+            text: dialog.editing === "upload" && dialog.ftpFamily
                 ? qsTr("FTP adds a unique prefix to avoid overwriting a file.")
                 : dialog.editing === "upload" ? qsTr("Source: %1").arg(dialog.uploadName) : qsTr("Download to %1").arg(dialog.localPath)
             color: Theme.onSurfaceVariant
             textFormat: Text.PlainText
-            wrapMode: dialog.plainFtp && dialog.editing === "upload" ? Text.Wrap : Text.NoWrap
+            wrapMode: dialog.ftpFamily && dialog.editing === "upload" ? Text.Wrap : Text.NoWrap
             elide: wrapMode === Text.Wrap ? Text.ElideNone : Text.ElideMiddle
         }
         ListView {

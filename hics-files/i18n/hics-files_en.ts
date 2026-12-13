@@ -3244,8 +3244,28 @@ Details: %2</translation>
             <translation>FTP adds a unique prefix to avoid overwriting a file.</translation>
         </message>
         <message>
-            <source>Read-only SMB connection</source>
-            <translation>Read-only SMB connection</translation>
+            <source>Could not negotiate a signed SMB2 or SMB3 connection. SMB1 is disabled.</source>
+            <translation>Could not negotiate a signed SMB2 or SMB3 connection. SMB1 is disabled.</translation>
+        </message>
+        <message>
+            <source>FTPS requires a trusted certificate and encryption for both connections.</source>
+            <translation>FTPS requires a trusted certificate and encryption for both connections.</translation>
+        </message>
+        <message>
+            <source>Verify this SHA-256 fingerprint with the server owner. Re-enter your password before trusting this certificate for this session.</source>
+            <translation>Verify this SHA-256 fingerprint with the server owner. Re-enter your password before trusting this certificate for this session.</translation>
+        </message>
+        <message>
+            <source>Trust for this session</source>
+            <translation>Trust for this session</translation>
+        </message>
+        <message>
+            <source>Implicit TLS</source>
+            <translation>Implicit TLS</translation>
+        </message>
+        <message>
+            <source>Signed SMB connection</source>
+            <translation>Signed SMB connection</translation>
         </message>
         <message>
             <source>Unrecognized entries: %1</source>

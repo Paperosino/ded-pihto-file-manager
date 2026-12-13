@@ -36,7 +36,7 @@ fn pin(path: &Path, dir: bool) -> Result<File> {
     }
     Ok(file)
 }
-fn identity(m: &Metadata) -> (u64, u64, u64, i64, i64) {
+pub(super) fn identity(m: &Metadata) -> (u64, u64, u64, i64, i64) {
     (m.dev(), m.ino(), m.len(), m.ctime(), m.ctime_nsec())
 }
 fn target(base: &Url, name: &str) -> Result<Url> {
@@ -248,7 +248,10 @@ impl Browser {
         }
         match action {
             "folder" => match &self.transport {
-                Transport::Smb { .. } | Transport::Ftp(_) => return Err("unsupported"),
+                Transport::Smb { user, password } => {
+                    smb::run(&dest, user, password, "folder", &mut tokio::io::sink()).await?
+                },
+                Transport::Ftp(_) => return Err("unsupported"),
                 Transport::Dav { client, user, password } => {
                     let method = reqwest::Method::from_bytes(b"MKCOL").map_err(|_| "invalid")?;
                     created(
@@ -266,6 +269,14 @@ impl Browser {
             },
             "upload" => {
                 let (mut src, before) = open_source(source, expected).await?;
+                if let Transport::Smb { user, password } = &self.transport {
+                    smb::upload(&dest, user, password, &mut src, before).await?;
+                    let value = self.reload(base).await?;
+                    if !self.entries.iter().any(|e| !e.directory && e.label == name) {
+                        return Err("unconfirmed");
+                    }
+                    return Ok(value);
+                }
                 if let Transport::Ftp(login) = &self.transport {
                     // STOR has no exclusive-create or compare-and-swap primitive.
                     let mut id = [0; 16];
@@ -411,7 +422,7 @@ impl Browser {
         }
     }
 }
-type Stamp = (u64, u64, u64, i64, i64);
+pub(super) type Stamp = (u64, u64, u64, i64, i64);
 async fn open_source(
     source: &str,
     expected: Option<hics_fm_vfs::LocalIdentity>,

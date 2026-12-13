@@ -8,11 +8,14 @@ use std::{
         atomic::{AtomicBool, Ordering},
     },
 };
-use suppaftp::{FtpError, FtpStream, Mode, types::FileType};
+use suppaftp::{FtpError, Mode, RustlsFtpStream as FtpStream, types::FileType};
 mod listing;
+pub(super) mod trust;
+pub use trust::CertificateChoice;
 const TIMEOUT: Duration = Duration::from_secs(10);
 
 pub(super) struct Login {
+    pub choice: CertificateChoice,
     pub user: String,
     pub password: SessionSecret,
     pub pasv: AtomicBool,
@@ -42,6 +45,53 @@ fn socket(addr: SocketAddr, sockets: &Sockets) -> std::io::Result<TcpStream> {
     Ok(stream)
 }
 
+fn secure(
+    stream: TcpStream,
+    host: &str,
+    implicit: bool,
+    choice: CertificateChoice,
+) -> Result<FtpStream> {
+    let mut roots = rustls::RootCertStore::empty();
+    roots.add_parsable_certificates(rustls_native_certs::load_native_certs().certs);
+    if roots.is_empty() {
+        return Err("ftpTls");
+    }
+    #[expect(
+        deprecated,
+        reason = "suppaftp 6.3 and reqwest use the workspace ring provider without PQ support"
+    )]
+    let provider = rustls::crypto::ring::default_provider();
+    let provider = Arc::new(provider);
+    let standard = rustls::client::WebPkiServerVerifier::builder_with_provider(
+        Arc::new(roots),
+        provider.clone(),
+    )
+    .build()
+    .map_err(|_| "ftpTls")?;
+    let config = rustls::ClientConfig::builder_with_provider(provider.clone())
+        .with_safe_default_protocol_versions()
+        .map_err(|_| "ftpTls")?
+        .dangerous()
+        .with_custom_certificate_verifier(Arc::new(trust::Check { standard, provider, choice }))
+        .with_no_client_auth();
+    let connector = suppaftp::RustlsConnector::from(Arc::new(config));
+    if implicit {
+        let mut secured = FtpStream::connect_secure_implicit_with_stream(stream, connector, host)
+            .map_err(|_| "ftpTls")?;
+        for command in ["PBSZ 0", "PROT P"] {
+            secured
+                .custom_command(command, &[suppaftp::Status::CommandOk])
+                .map_err(|_| "ftpTls")?;
+        }
+        Ok(secured)
+    } else {
+        FtpStream::connect_with_stream(stream)
+            .map_err(|_| "connection")?
+            .into_secure(connector, host)
+            .map_err(|_| "ftpTls")
+    }
+}
+
 impl Login {
     async fn run<T: Send + 'static>(
         &self,
@@ -49,7 +99,10 @@ impl Login {
         op: impl FnOnce(&mut FtpStream) -> Result<T> + Send + 'static,
     ) -> Result<T> {
         let host = url.host_str().ok_or("invalid")?.trim_matches(['[', ']']).to_owned();
-        let port = url.port().unwrap_or(21);
+        let choice = self.choice.clone();
+        let tls = url.scheme() == "ftps";
+        let implicit = tls && (choice.implicit || url.port() == Some(990));
+        let port = url.port().unwrap_or(if implicit { 990 } else { 21 });
         let dir = decode(url.path())?;
         let user = self.user.clone();
         let password = self.password.0.clone();
@@ -63,12 +116,15 @@ impl Login {
                 .next()
                 .ok_or("offline")?;
             let stream = socket(addr, &sockets).map_err(|_| "connection")?;
-            let mut ftp = FtpStream::connect_with_stream(stream)
-                .map_err(|_| "connection")?
-                .passive_stream_builder(move |endpoint| {
-                    socket(SocketAddr::new(addr.ip(), endpoint.port()), &sockets)
-                        .map_err(FtpError::ConnectionError)
-                });
+            let ftp = if tls {
+                secure(stream, &host, implicit, choice)?
+            } else {
+                FtpStream::connect_with_stream(stream).map_err(|_| "connection")?
+            };
+            let mut ftp = ftp.passive_stream_builder(move |endpoint| {
+                socket(SocketAddr::new(addr.ip(), endpoint.port()), &sockets)
+                    .map_err(FtpError::ConnectionError)
+            });
             ftp.set_mode(if pasv { Mode::Passive } else { Mode::ExtendedPassive });
             ftp.login(user.as_str(), password.as_str()).map_err(|_| "signIn")?;
             ftp.cwd(&dir).map_err(|_| "missingFolder")?;
@@ -146,11 +202,15 @@ impl Login {
 
     pub async fn store(&self, base: &Url, name: &str, src: std::fs::File, size: u64) -> Result<()> {
         let name = name.to_owned();
+        let encrypted = base.scheme() == "ftps";
         self.run(base, move |ftp| {
             binary(ftp)?;
             let mut data = ftp.put_with_stream(&name).map_err(|_| "ftpInterrupted")?;
             let n = std::io::copy(&mut src.take(size), &mut data).map_err(|_| "ftpInterrupted")?;
-            data.get_ref().shutdown(Shutdown::Write).map_err(|_| "ftpInterrupted")?;
+            // TLS must emit close_notify before the underlying TCP half-close.
+            if !encrypted {
+                data.get_ref().shutdown(Shutdown::Write).map_err(|_| "ftpInterrupted")?;
+            }
             ftp.finalize_put_stream(data).map_err(|_| "ftpInterrupted")?;
             if n != size {
                 return Err("ftpInterrupted");

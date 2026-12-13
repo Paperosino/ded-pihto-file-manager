@@ -3257,8 +3257,28 @@ Details: %2</source>
             <translation>При отправке по FTP к имени добавится уникальный префикс для защиты от перезаписи.</translation>
         </message>
         <message>
-            <source>Read-only SMB connection</source>
-            <translation>SMB · только чтение</translation>
+            <source>Could not negotiate a signed SMB2 or SMB3 connection. SMB1 is disabled.</source>
+            <translation>Не удалось согласовать подключение с подписью SMB2 или SMB3. SMB1 отключён.</translation>
+        </message>
+        <message>
+            <source>FTPS requires a trusted certificate and encryption for both connections.</source>
+            <translation>Для FTPS нужны доверенный сертификат и шифрование каналов управления и данных.</translation>
+        </message>
+        <message>
+            <source>Verify this SHA-256 fingerprint with the server owner. Re-enter your password before trusting this certificate for this session.</source>
+            <translation>Сверьте отпечаток SHA-256 с владельцем сервера. Для доверия на один сеанс введите пароль повторно.</translation>
+        </message>
+        <message>
+            <source>Trust for this session</source>
+            <translation>Доверять на этот сеанс</translation>
+        </message>
+        <message>
+            <source>Implicit TLS</source>
+            <translation>Неявный TLS</translation>
+        </message>
+        <message>
+            <source>Signed SMB connection</source>
+            <translation>SMB · подпись включена</translation>
         </message>
         <message>
             <source>Unrecognized entries: %1</source>

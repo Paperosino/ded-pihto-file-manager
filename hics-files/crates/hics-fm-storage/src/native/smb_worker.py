@@ -4,13 +4,43 @@ import json
 import sys
 
 
+def upload(conn, path, length, security, smb):
+    # Exclusive handle, pending deletion until the parent verifies the source.
+    handle = conn.create(
+        path,
+        DesiredAccess=security.SEC_FILE_WRITE_DATA | security.SEC_STD_DELETE,
+        ShareAccess=0,
+        CreateDisposition=smb.FILE_CREATE,
+        CreateOptions=smb.FILE_NON_DIRECTORY_FILE,
+    )
+    try:
+        conn.delete_on_close(handle, True)
+        offset = 0
+        while offset < length:
+            chunk = sys.stdin.buffer.read(min(65536, length - offset))
+            if not chunk:
+                return "changed"
+            written = conn.write(handle, chunk, offset)
+            if written != len(chunk):
+                return "changed"
+            offset += written
+        if sys.stdin.buffer.read(1) != b"!":
+            return "changed"
+        conn.delete_on_close(handle, False)
+    finally:
+        conn.close(handle)
+    return None
+
+
 def run():
     from samba import NTSTATUSError, credentials, ntstatus
     from samba.dcerpc import security
     from samba.samba3 import libsmb_samba_internal as smb
     from samba.samba3 import param
 
-    host, port, user, password, share, path, action = json.load(sys.stdin)
+    host, port, user, password, share, path, action = json.loads(
+        sys.stdin.buffer.readline()
+    )
     lp = param.get_context()
     lp.load_default()
     lp.set("client smb transports", f"tcp:{port}")
@@ -24,8 +54,14 @@ def run():
     creds.set_username(account)
     creds.set_password(password)
     creds.set_kerberos_state(credentials.DONT_USE_KERBEROS)
+    conn = None
     try:
         conn = smb.Conn(host, share, lp=lp, creds=creds)
+        if action == "folder":
+            conn.mkdir(path)
+            return None
+        if isinstance(action, int):
+            return upload(conn, path, action, security, smb)
         if action == "list":
             items = conn.list(path)
             if len(items) > 10000:
@@ -59,7 +95,13 @@ def run():
         finally:
             conn.close(handle)
     except NTSTATUSError as error:
+        if conn is None and error.args[0] in (
+            ntstatus.NT_STATUS_CONNECTION_DISCONNECTED,
+            ntstatus.NT_STATUS_NOT_SUPPORTED,
+        ):
+            return "unsupported"
         return {
+            ntstatus.NT_STATUS_OBJECT_NAME_COLLISION: "exists",
             ntstatus.NT_STATUS_SHARING_VIOLATION: "locked",
             ntstatus.NT_STATUS_FILE_LOCK_CONFLICT: "locked",
             ntstatus.NT_STATUS_ACCESS_DENIED: "denied",
@@ -75,7 +117,7 @@ if __name__ == "__main__":
     try:
         result = run()
     except ImportError:
-        result = "unsupported"
+        result = "smbUnavailable"
     except (RuntimeError, ValueError, OSError, TypeError, KeyError, AttributeError):
         result = "connection"
     if result:

@@ -68,7 +68,7 @@ fn endpoint(text: &str) -> Result<Url> {
         text.to_string()
     };
     let mut url = Url::parse(&text).map_err(|_| "invalid")?;
-    if !matches!(url.scheme(), "https" | "sftp" | "ftp" | "smb")
+    if !matches!(url.scheme(), "https" | "sftp" | "ftp" | "ftps" | "smb")
         || !url.username().is_empty()
         || url.password().is_some()
         || url.host_str().is_none()
@@ -109,9 +109,28 @@ impl Browser {
     pub async fn login(
         text: &str,
         user: String,
+        password: Zeroizing<String>,
+        agent: bool,
+        remember: bool,
+    ) -> Result<(Self, Value)> {
+        Self::login_with_certificate(
+            text,
+            user,
+            password,
+            agent,
+            remember,
+            CertificateChoice::default(),
+        )
+        .await
+    }
+    /// Start a session with an explicit, session-scoped FTPS certificate decision.
+    pub async fn login_with_certificate(
+        text: &str,
+        user: String,
         mut password: Zeroizing<String>,
         agent: bool,
         remember: bool,
+        choice: CertificateChoice,
     ) -> Result<(Self, Value)> {
         let url = endpoint(text)?;
         if agent && (url.scheme() != "sftp" || remember || !password.is_empty()) {
@@ -130,11 +149,12 @@ impl Browser {
         {
             return Err("invalid");
         }
-        let transport = if url.scheme() == "ftp" {
+        let transport = if matches!(url.scheme(), "ftp" | "ftps") {
             if password.chars().any(char::is_control) || (user.is_empty() && !password.is_empty()) {
                 return Err("invalid");
             }
             Transport::Ftp(ftp::Login {
+                choice,
                 user: if user.is_empty() { "anonymous".to_owned() } else { user },
                 password: SessionSecret(password),
                 pasv: false.into(),
@@ -392,6 +412,7 @@ async fn send(
 mod auth;
 mod dav;
 mod ftp;
+pub use ftp::CertificateChoice;
 mod smb;
 mod transfer;
 pub use auth::forget;

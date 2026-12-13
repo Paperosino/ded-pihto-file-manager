@@ -17,6 +17,36 @@ pub(super) async fn run(
     action: &str,
     out: &mut (impl AsyncWrite + Unpin),
 ) -> Result<()> {
+    request(url, user, password, serde_json::json!(action), None, out).await
+}
+
+pub(super) async fn upload(
+    url: &Url,
+    user: &str,
+    password: &str,
+    src: &mut tokio::fs::File,
+    before: transfer::Stamp,
+) -> Result<()> {
+    request(
+        url,
+        user,
+        password,
+        serde_json::json!(before.2),
+        Some((src, before)),
+        &mut tokio::io::sink(),
+    )
+    .await
+}
+
+type Source<'a> = (&'a mut tokio::fs::File, transfer::Stamp);
+async fn request(
+    url: &Url,
+    user: &str,
+    password: &str,
+    action: serde_json::Value,
+    source: Option<Source<'_>>,
+    out: &mut (impl AsyncWrite + Unpin),
+) -> Result<()> {
     let mut parts = url.path_segments().ok_or("invalid")?.filter(|v| !v.is_empty()).map(decode);
     let share = parts.next().ok_or("missingFolder")??;
     let path = parts.collect::<Result<Vec<_>>>()?;
@@ -32,7 +62,7 @@ pub(super) async fn run(
             password,
             share,
             path.join("\\"),
-            action,
+            &action,
         ))
         .map_err(|_| "invalid")?,
     );
@@ -44,8 +74,24 @@ pub(super) async fn run(
         .kill_on_drop(true)
         .spawn()
         .map_err(|_| "smbUnavailable")?;
-    child.stdin.take().ok_or("connection")?.write_all(&request).await.map_err(|_| "connection")?;
+    let mut input = child.stdin.take().ok_or("connection")?;
+    input.write_all(&request).await.map_err(|_| "connection")?;
+    input.write_all(b"\n").await.map_err(|_| "connection")?;
     drop(request);
+    let writing = source.is_some() || action == "folder";
+    let mut complete = source.is_none();
+    if let Some((src, before)) = source {
+        // A server-side refusal can close the pipe early. Read its typed error below.
+        if let Ok(count) = tokio::io::copy(&mut src.take(before.2), &mut input).await {
+            if count != before.2
+                || transfer::identity(&src.metadata().await.map_err(|_| "local")?) != before
+            {
+                return Err("changed");
+            }
+            complete = input.write_all(b"!").await.is_ok();
+        }
+    }
+    drop(input);
     let mut stream = child.stdout.take().ok_or("connection")?;
     let mut buf = vec![0; 65536];
     let mut bytes = 0usize;
@@ -64,7 +110,7 @@ pub(super) async fn run(
     }
     let result = child.wait_with_output().await.map_err(|_| "connection")?;
     if result.status.success() {
-        return Ok(());
+        return if complete { Ok(()) } else { Err("unconfirmed") };
     }
     Err(match result.stderr.trim_ascii_end().rsplit(|b| *b == b'\n').next() {
         Some(b"changed") => "changed",
@@ -72,8 +118,11 @@ pub(super) async fn run(
         Some(b"signIn") => "signIn",
         Some(b"denied") => "denied",
         Some(b"missingFolder") => "missingFolder",
-        Some(b"unsupported") => "smbUnavailable",
+        Some(b"unsupported") => "unsupported",
+        Some(b"smbUnavailable") => "smbUnavailable",
+        Some(b"exists") => "exists",
         Some(b"limit") => "limit",
+        _ if writing => "unconfirmed",
         _ => "connection",
     })
 }

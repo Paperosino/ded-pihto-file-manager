@@ -30,7 +30,7 @@ fn address(text: &str) -> Result<glib::Uri> {
         return Err("invalid");
     }
     let uri = glib::Uri::parse(text, glib::UriFlags::NONE).map_err(|_| "invalid")?;
-    if !matches!(uri.scheme().as_str(), "sftp" | "smb" | "davs" | "ftp")
+    if !matches!(uri.scheme().as_str(), "sftp" | "smb" | "davs" | "ftp" | "ftps")
         || uri.host().is_none_or(|s| s.is_empty())
         || uri.userinfo().is_some()
         || uri.query().is_some()
@@ -393,6 +393,8 @@ mod tests {
         for text in [
             "sftp://example.invalid:2222/docs",
             "ftp://example.invalid:2121/docs",
+            "ftps://example.invalid:990/docs",
+            "ftps://example.invalid/docs",
             "smb://example.invalid/share",
             "davs://example.invalid/folder%20name",
         ] {
@@ -403,6 +405,8 @@ mod tests {
             "sftp:///no-host",
             "ftp://user:pw@example.invalid/",
             "ftp://host/%0d%0a",
+            "ftps://host/%0d%0a",
+            "ftps://user@example.invalid/",
             "sftp://user:pw@example.invalid/",
             "smb://host/?key=1",
             "davs://host/#x",

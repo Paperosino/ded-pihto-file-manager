@@ -9244,12 +9244,12 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 376,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "Explicit SMB2_02 minimum in direct Samba mode. No SMB1-only server acceptance yet."
+    "crates/hics-fm-storage/src/native/smb_worker.py sets SMB2_02 minimum and mandatory signing. Negotiation refusal returns unsupported."
    ],
    "verification_evidence": [
-    "scripts/protocol_fixture.py uses an SMB2+ server. GVfs policies not controlled."
+    "scripts/protocol_fixture.py --flow smb: NT1-only Samba refusal and frame.refusal.png, then successful signed SMB2+ listing, read and create. External GVfs configuration is independent."
    ]
   },
   {
@@ -9259,7 +9259,7 @@
    "level": "MUST",
    "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-storage/src/native/smb_worker.py requires SMB signing for the direct read-only client."
+    "crates/hics-fm-storage/src/native/smb_worker.py requires SMB signing for the direct client."
    ],
    "verification_evidence": [
     "scripts/protocol_fixture.py, --flow smb against Samba with mandatory signing, signed list and download."
@@ -9560,9 +9560,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 594,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "native/ftp.rs, native/ftp/trust.rs and StorageDialog.qml: rustls verification for control and data. Explicit session confirmation for a verified self-signed leaf with a matching SHA-256 fingerprint."
+   ],
+   "verification_evidence": [
+    "scripts/batch-rename-smoke.py --flow ftps: untrusted issuer refused before USER, explicit AUTH TLS with isolated CA (ru), implicit TLS with self-signed fingerprint and mouse confirmation (en), encrypted list, upload and download."
+   ]
   },
   {
    "id": "REQ-NET-054",

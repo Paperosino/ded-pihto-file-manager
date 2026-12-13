@@ -118,6 +118,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
         };
         if (scenario=="ftp" || scenario=="smb") {
             const bool ftp=scenario=="ftp";
+            static bool trusted=false;
+            const bool tls=qEnvironmentVariableIsSet("HICS_TEST_FTPS");
             const int port=qEnvironmentVariableIntValue("HICS_PROTOCOL_PORT");
             if (port<1024 || port>65535) {fail("private protocol fixture");return;}
             const auto listing=QJsonDocument::fromJson(service->property("remote").toString().toUtf8()).object();
@@ -129,17 +131,37 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
                 click(sidebar->findChild<QQuickItem*>("storageButton"));return;
             case 1:
                 if (!popup->property("opened").toBool()) return;
-                address->setProperty("text",QString(ftp?"ftp://127.0.0.1:%1/":"smb://127.0.0.1:%1/files/").arg(port));
+                address->setProperty("text",QString(tls?"ftps://127.0.0.1:%1/":ftp?"ftp://127.0.0.1:%1/":"smb://127.0.0.1:%1/files/").arg(port));
                 ++p.stage;return;
             case 2:
+                if (tls && qEnvironmentVariableIsSet("HICS_TEST_IMPLICIT")) {
+                    if (!button("implicitMode")) {fail("implicit FTPS control");return;}
+                    if (!button("implicitMode")->property("checked").toBool()) {
+                        p.stage=1;click(button("implicitMode"));return;
+                    }
+                }
                 if (!button("remoteUser") || !button("remoteSecret")) {fail("protocol login");return;}
                 button("remoteUser")->setProperty("text",ftp?"anonymous":"nobody");
                 button("remoteSecret")->setProperty("text",qEnvironmentVariable("HICS_PROTOCOL_FIXTURE"));
-                if (ftp && (!button("ftpWarning") || !window->grabWindow().save(m_output+".ftp-warning.png"))) {
+                if (tls && button("ftpWarning")) {fail("spurious FTP warning");return;}
+                if (ftp && !tls && (!button("ftpWarning") || !window->grabWindow().save(m_output+".ftp-warning.png"))) {
                     fail("plaintext warning");return;
                 }
                 click(button("serverConnect"));return;
             case 3:
+                if (tls && error.startsWith("certificate:")) {
+                    if (trusted || !button("ftpsDigest") || !button("ftpsAccept") ||
+                        button("ftpsDigest")->property("text").toString().remove('\n')!=qEnvironmentVariable("HICS_TEST_DIGEST") ||
+                        !window->grabWindow().save(m_output+".certificate.png")) {fail("certificate fingerprint");return;}
+                    trusted=true;
+                    button("remoteSecret")->setProperty("text",qEnvironmentVariable("HICS_PROTOCOL_FIXTURE"));
+                    p.stage=2;click(button("ftpsAccept"));return;
+                }
+                if (qEnvironmentVariableIsSet("HICS_TEST_REFUSAL")) {
+                    if (error!=(tls?"ftpTls":"unsupported") || !rows.isEmpty() || !button("storageError") ||
+                        !window->grabWindow().save(m_output+".refusal.png")) {qWarning()<<error;fail("protocol rejection");return;}
+                    p.stage=-1;std::fprintf(stderr,"PASS: protocol transfer rejected\n");QCoreApplication::exit(0);return;
+                }
                 if (!error.isEmpty() || rows.size()!=1 || rows.first().toObject()["label"]!="test.txt") {
                     qWarning()<<"protocol list"<<error<<rows.size();fail("protocol listing");return;
                 }
@@ -149,7 +171,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
                     if (listing["skipped"].toInt()!=1 || !button("remoteQuota")) {fail("listing skip count");return;}
                     click(button("uploadLocal"));return;
                 }
-                if (button("uploadLocal")) {fail("SMB write exposure");return;}
+                if (!button("uploadLocal")) {fail("SMB upload missing");return;}
                 click(button("downloadRemote-0"));return;
             case 4:
                 if (ftp) {click(button("remoteConfirm"));return;}
@@ -173,6 +195,23 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
             case 11:
                 if (!error.isEmpty() || service->property("notice").toString()!="download") {qWarning()<<error;fail("protocol download");return;}
                 if (!window->grabWindow().save(m_output+".received.png")) {fail("download frame");return;}
+                if (!ftp) {click(button("uploadLocal"));return;}
+                p.stage=16;return;
+            case 12:
+                click(button("remoteConfirm"));return;
+            case 13:
+                if (!error.isEmpty() || rows.size()!=2) {qWarning()<<error;fail("SMB upload");return;}
+                click(button("createRemoteFolder"));return;
+            case 14:
+                if (!button("remoteName")) {fail("SMB folder input");return;}
+                button("remoteName")->setProperty("text","folder");
+                click(button("remoteConfirm"));return;
+            case 15:
+                if (!error.isEmpty() || rows.size()!=3 || !window->grabWindow().save(m_output+".written.png")) {
+                    qWarning()<<error;fail("SMB folder");return;
+                }
+                ++p.stage;return;
+            case 16:
                 p.stage=-1;std::fprintf(stderr,"PASS: protocol transfer\n");QCoreApplication::exit(0);return;
             }
             return;
