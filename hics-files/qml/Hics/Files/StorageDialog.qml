@@ -364,6 +364,16 @@ Dialog {
             }
         }
         Label {
+            objectName: "smbRecoveryStatus"
+            Layout.fillWidth: true
+            visible: dialog.smbShare && !!dialog.listing?.recovery && !dialog.document && !dialog.editing
+            readonly property bool unresolved: dialog.listing?.recovery === "pending"
+            text: unresolved ? qsTr("Replacement unresolved. Check the files and backups before retrying.") : qsTr("Interrupted replacement checked. The folder is up to date.")
+            color: unresolved ? Theme.error : Theme.primary
+            wrapMode: Text.Wrap
+            Accessible.role: Accessible.AlertMessage
+        }
+        Label {
             objectName: "remoteQuota"
             Layout.fillWidth: true
             visible: !!dialog.listing && !dialog.document && !dialog.editing && text.length > 0

@@ -23,6 +23,12 @@ handles = set()
 
 def observe(self, message, *args, **kwargs):
     op = message.COMMAND
+    if (
+        mode == "crash-before"
+        and op == Commands.SMB2_SET_INFO
+        and message["file_info_class"].get_value() == 10
+    ):
+        os._exit(73)
     if op in (
         Commands.SMB2_WRITE,
         Commands.SMB2_FLUSH,
@@ -50,6 +56,12 @@ def acknowledge(self, request, *args, **kwargs):
     packet = opened.pop(id(request), None)
     if packet is not None:
         op = packet.COMMAND
+        if (
+            mode == "crash-after"
+            and op == Commands.SMB2_SET_INFO
+            and packet["file_info_class"].get_value() == 10
+        ):
+            os._exit(73)
         if op == Commands.SMB2_FLUSH:
             events.append("ack")
         if (mode == "flush" and op == Commands.SMB2_FLUSH) or (

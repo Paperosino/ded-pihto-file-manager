@@ -1,13 +1,18 @@
 """One request per process. Only standard input carries credentials."""
 
+import fcntl
 import hashlib
 import json
 import os
+import re
 import secrets
+import stat
 import struct
 import sys
 import time
 import uuid
+from contextlib import contextmanager
+from pathlib import Path
 
 
 def version(conn, handle, info, smb):
@@ -39,13 +44,170 @@ def sibling(path, prefix):
     return folder + separator + prefix + secrets.token_hex(16)
 
 
-def change(conn, path, action, security, smb, staged=None, writer=None, receipt=None):
+def file_digest(conn, handle, length):
+    digest = hashlib.sha256()
+    offset = 0
+    while offset < length:
+        block = conn.read(handle, offset, min(65536, length - offset))
+        if not block:
+            raise OSError("short SMB read")
+        digest.update(block)
+        offset += len(block)
+    return digest.hexdigest()
+
+
+@contextmanager
+def journal(scope, folder, create=True):
+    """One exclusive lock per remote folder. Never store login material."""
+    root = Path(os.environ.get("XDG_STATE_HOME", ""))
+    if not root.is_absolute():
+        root = Path.home() / ".local/state"
+    root.mkdir(parents=True, exist_ok=True)
+    key = hashlib.sha256(json.dumps([*scope, folder]).encode()).hexdigest()
+    directory = root / ("hics-files-smb-" + key)
+    if not create and not directory.exists():
+        yield None
+        return
+    directory.mkdir(mode=0o700, exist_ok=True)
+    if create:
+        parent = os.open(root, os.O_DIRECTORY)
+        try:
+            os.fsync(parent)
+        finally:
+            os.close(parent)
+    fd = os.open(directory, os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        st = os.fstat(fd)
+        if st.st_uid != os.getuid() or st.st_mode & 0o077:
+            raise PermissionError("private journal required")
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield fd
+    finally:
+        os.close(fd)
+
+
+def record_name(path):
+    return hashlib.sha256(path.casefold().encode()).hexdigest() + ".json"
+
+
+def persist(fd, path, action, receipt):
+    # Commit before moving the original. A partial temp file cannot trigger replay.
+    data = json.dumps([1, path, action, receipt], sort_keys=True).encode()
+    if len(data) > 65536:
+        raise ValueError("oversize journal")
+    name = record_name(path)
+    temp = name + ".tmp"
+    try:
+        os.unlink(temp, dir_fd=fd)
+    except FileNotFoundError:
+        pass
+    with os.fdopen(
+        os.open(temp, os.O_WRONLY | os.O_EXCL | os.O_CREAT, 0o600, dir_fd=fd), "wb"
+    ) as stream:
+        stream.write(hashlib.sha256(data).hexdigest().encode() + b"\n" + data)
+        stream.flush()
+        os.fsync(stream.fileno())
+    os.link(temp, name, src_dir_fd=fd, dst_dir_fd=fd)
+    os.unlink(temp, dir_fd=fd)
+    os.fsync(fd)
+
+
+def forget(fd, name):
+    os.unlink(name, dir_fd=fd)
+    os.fsync(fd)
+
+
+def read_record(fd, name, folder):
+    with os.fdopen(
+        os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fd), "rb"
+    ) as stream:
+        st = os.fstat(stream.fileno())
+        if (
+            not stat.S_ISREG(st.st_mode)
+            or st.st_uid != os.getuid()
+            or st.st_mode & 0o077
+            or st.st_size > 65601
+        ):
+            raise ValueError("bad journal file")
+        checksum, _, data = stream.read(65602).partition(b"\n")
+    if hashlib.sha256(data).hexdigest().encode() != checksum:
+        raise ValueError("bad checksum")
+    schema, path, action, receipt = json.loads(data)
+    parent, _, leaf = path.rpartition("\\")
+    if (
+        schema != 1
+        or parent != folder
+        or not leaf
+        or leaf in (".", "..")
+        or record_name(path) != name
+    ):
+        raise ValueError("wrong journal scope")
+    for field, prefix in (("backup", "hics-backup-"), ("stage", "hics-part-")):
+        parent, _, leaf = receipt[field].rpartition("\\")
+        if parent != folder or not re.fullmatch(prefix + "[0-9a-f]{32}", leaf):
+            raise ValueError("wrong recovery path")
+    if not all(
+        re.fullmatch("[0-9a-f]{64}", receipt[k]) for k in ("digest", "original")
+    ):
+        raise ValueError("invalid digest")
+    if (
+        not 0 <= action["length"] < 2**63
+        or len(action["replace"]) != 5
+        or len(receipt["new"]) != 2
+    ):
+        raise ValueError("bad receipt")
+    return path, action, receipt
+
+
+def replay(fd, folder, conn, security, smb):
+    from samba import NTSTATUSError
+
+    status = ""
+    for name in sorted(os.listdir(fd)):
+        if not name.endswith(".json"):
+            continue
+        try:
+            path, action, receipt = read_record(fd, name, folder)
+            result = recover(conn, path, action, receipt, security, smb)
+            if result == "recovery":
+                status = "pending"
+                continue
+            forget(fd, name)
+            if status != "pending":
+                status = "reconciled"
+        except (
+            NTSTATUSError,
+            OSError,
+            RuntimeError,
+            ValueError,
+            KeyError,
+            TypeError,
+            AttributeError,
+            IndexError,
+        ):
+            status = "pending"
+    return status
+
+
+def change(
+    conn,
+    path,
+    action,
+    security,
+    smb,
+    staged=None,
+    writer=None,
+    receipt=None,
+    journal_fd=None,
+):
     from samba import NTSTATUSError
 
     failures = (NTSTATUSError, OSError, RuntimeError, ValueError, TypeError)
     handle, info, _ = conn.create_ex(
         path,
-        DesiredAccess=security.SEC_FILE_READ_ATTRIBUTE | security.SEC_STD_DELETE,
+        DesiredAccess=security.SEC_FILE_READ_ATTRIBUTE
+        | security.SEC_STD_DELETE
+        | (security.SEC_FILE_READ_DATA if receipt is not None else 0),
         ShareAccess=0,
         CreateDisposition=smb.FILE_OPEN,
         CreateOptions=smb.FILE_NON_DIRECTORY_FILE | smb.FILE_OPEN_REPARSE_POINT,
@@ -67,6 +229,8 @@ def change(conn, path, action, security, smb, staged=None, writer=None, receipt=
         # Keep the original open under a unique recovery name until publication.
         backup = sibling(path, "hics-backup-")
         if receipt is not None:
+            receipt["original"] = file_digest(conn, handle, current[4])
+            persist(journal_fd, path, action, dict(receipt, backup=backup))
             receipt["backup"] = backup
         rename_handle(conn, handle, backup, smb)
         stage_conn = writer or conn
@@ -158,7 +322,7 @@ class Writer:
         return [raw.hex(), struct.unpack_from("<Q", response["buffer"].get_value())[0]]
 
 
-def upload(conn, path, length, security, smb, action, writer, receipt):
+def upload(conn, path, length, security, smb, action, writer, receipt, journal_fd):
     from smbprotocol.open import ImpersonationLevel, Open
 
     stage = sibling(path, "hics-part-") if action else path
@@ -194,9 +358,11 @@ def upload(conn, path, length, security, smb, action, writer, receipt):
             handle.flush()
         if action:
             receipt.update(
-                stage=stage, new=writer.identity(handle), digest=digest.digest()
+                stage=stage, new=writer.identity(handle), digest=digest.hexdigest()
             )
-            return change(conn, path, action, security, smb, handle, writer, receipt)
+            return change(
+                conn, path, action, security, smb, handle, writer, receipt, journal_fd
+            )
         writer.delete_on_close(handle, False)
     finally:
         handle.close()
@@ -232,24 +398,27 @@ def recover(conn, path, action, receipt, security, smb):
 
         def original(v):
             expected = action["replace"]
-            # Rename updates change_time.
-            return v and v[:3] == expected[:3] and v[4] == expected[4]
+            # On Unix-origin files Samba can synthesize birth time from mtime
+            # after rename. Only allow this exact normalization with the
+            # original file ID, write time, length and a full content match.
+            return (
+                v
+                and v[0] == expected[0]
+                and v[1] in (expected[1], expected[2])
+                and v[2] == expected[2]
+                and v[4] == expected[4]
+            )
 
         def matches_payload(handle):
-            digest = hashlib.sha256()
-            offset = 0
-            while offset < action["length"]:
-                block = conn.read(handle, offset, min(65536, action["length"] - offset))
-                if not block:
-                    return False
-                digest.update(block)
-                offset += len(block)
-            return digest.digest() == receipt["digest"]
+            return file_digest(conn, handle, action["length"]) == receipt["digest"]
 
         dest, current = inspect(path)
         backup, saved = inspect(receipt["backup"])
         part, partial = inspect(receipt["stage"])
-        if backup is not None and not original(saved):
+        if backup is not None and (
+            not original(saved)
+            or file_digest(conn, backup, saved[4]) != receipt["original"]
+        ):
             return "recovery"
         if (
             dest is not None
@@ -264,7 +433,11 @@ def recover(conn, path, action, receipt, security, smb):
             return None
         if dest is None and original(saved):
             rename_handle(conn, backup, path, smb)
-        elif not original(current) or backup is not None:
+        elif (
+            not original(current)
+            or backup is not None
+            or file_digest(conn, dest, current[4]) != receipt["original"]
+        ):
             return "recovery"
         if part is not None:
             if (
@@ -278,7 +451,7 @@ def recover(conn, path, action, receipt, security, smb):
         return "restored"
 
 
-def write_request(conn, path, action, security, smb, login, reconnect):
+def write_request(conn, path, action, security, smb, login, reconnect, journal_fd=None):
     from samba import NTSTATUSError, ntstatus
 
     try:
@@ -301,6 +474,7 @@ def write_request(conn, path, action, security, smb, login, reconnect):
                 action if replace else None,
                 client,
                 receipt,
+                journal_fd,
             )
         finally:
             client.connection.disconnect(close=False)
@@ -363,9 +537,26 @@ def run():
             return smb.Conn(host, share, lp=lp, creds=creds)
 
         conn = reconnect()
-        if isinstance(action, int) or (
-            isinstance(action, dict) and "replace" in action
-        ):
+        scope = (host, port, user, share)
+        if isinstance(action, dict) and "replace" in action:
+            with journal(scope, path.rpartition("\\")[0]) as fd:
+                name = record_name(path)
+                if name in os.listdir(fd):
+                    return "recovery"
+                outcome = write_request(
+                    conn,
+                    path,
+                    action,
+                    security,
+                    smb,
+                    (host, port, user, password, share),
+                    reconnect,
+                    fd,
+                )
+                if outcome in (None, "restored"):
+                    forget(fd, name)
+                return outcome
+        if isinstance(action, int):
             return write_request(
                 conn,
                 path,
@@ -381,6 +572,13 @@ def run():
             conn.mkdir(path)
             return None
         if action == "list":
+            try:
+                with journal(scope, path, False) as fd:
+                    status = (
+                        replay(fd, path, conn, security, smb) if fd is not None else ""
+                    )
+            except OSError:
+                status = "pending"
             items = conn.list(path)
             if len(items) > 10000:
                 return "limit"
@@ -389,7 +587,7 @@ def run():
                 for entry in items
                 if not entry["attrib"] & smb.FILE_ATTRIBUTE_REPARSE_POINT
             ]
-            print(json.dumps(rows))
+            print(json.dumps([rows, status]))
             return None
         handle, info, _ = conn.create_ex(
             path,

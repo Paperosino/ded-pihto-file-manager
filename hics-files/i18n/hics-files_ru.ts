@@ -3289,6 +3289,14 @@ Details: %2</source>
             <translation>Для записи по SMB нужен пакет Python smbprotocol.</translation>
         </message>
         <message>
+            <source>Interrupted replacement checked. The folder is up to date.</source>
+            <translation>Прерванная замена проверена. Содержимое папки обновлено.</translation>
+        </message>
+        <message>
+            <source>Replacement unresolved. Check the files and backups before retrying.</source>
+            <translation>Замена не завершена. Проверьте файлы и резервные копии перед повтором.</translation>
+        </message>
+        <message>
             <source>Signed SMB connection</source>
             <translation>SMB · подпись включена</translation>
         </message>

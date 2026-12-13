@@ -78,6 +78,7 @@ def samba(env, binary, case, legacy=False):
         """mkdir /share
 chown nobody /share
 echo "hello" >/share/test.txt
+touch -t 202401011200 /share/test.txt
 cat >/etc/samba/smb.conf <<'CONF'
 [global]
 server signing = mandatory
@@ -145,6 +146,84 @@ exec smbd --foreground --no-process-group""".replace(
         )
         assert enumeration.returncode != 0
         assert b"NT_STATUS_ACCESS_DENIED" in enumeration.stdout + enumeration.stderr
+        # Check the same worker with a stale listing and interrupted input.
+        import json
+        from pathlib import Path
+
+        worker = (
+            Path(__file__).parents[1]
+            / "crates/hics-fm-storage/src/native/smb_worker.py"
+        )
+
+        import runpy
+
+        policy = param.get_context()
+        policy.load_default()
+        runpy.run_path(str(worker))["configure"](policy, port)
+        assert policy.get("client min protocol") == "SMB2_02"
+        assert policy.get("client NTLMv2 auth") and not policy.get("client lanman auth")
+        assert policy.get("client signing") in {"required", "mandatory"}
+
+        def send(name, size, content, mode=None):
+            header = json.dumps(
+                ["127.0.0.1", port, "nobody", secret, "files", name, size]
+            )
+            completed = subprocess.run(
+                [
+                    os.environ.get("HICS_SMB_PYTHON", "/usr/bin/python3"),
+                    "-I",
+                    "-B",
+                    *(
+                        [Path(__file__).with_name("smb-interrupt.py"), mode]
+                        if mode
+                        else []
+                    ),
+                    worker,
+                ],
+                env=dict(os.environ, XDG_STATE_HOME=env["XDG_STATE_HOME"]),
+                check=False,
+                input=header.encode() + b"\n" + content,
+                capture_output=True,
+                timeout=25,
+            )
+            assert secret.encode() not in completed.stdout + completed.stderr
+            return completed
+
+        def crash(name, mode):
+            token = json.loads(send(name, "inspect", b"").stdout)
+            result = send(name, {"replace": token, "length": 4}, b"data!", mode)
+            assert result.returncode == 73, result.stderr[-300:]
+            records = list(Path(env["XDG_STATE_HOME"]).glob("hics-files-smb-*/*.json"))
+            assert len(records) == 1 and secret.encode() not in records[0].read_bytes()
+            assert records[0].stat().st_mode & 0o077 == 0
+            return records[0]
+
+        # A full app launch must recover the operation of an already dead worker.
+        record = crash("test.txt", "crash-before")
+        launch(dict(env, HICS_SMB_RESTART="1"), binary, case, port, secret)
+        assert (case / "frame.restart.png").exists()
+        assert conn.loadfile("test.txt") == b"hello\n" and not record.exists()
+        assert json.loads(send("", "list", b"").stdout)[1] == ""
+
+        conn.savefile("restart", b"first")
+        record = crash("restart", "crash-after")
+        assert json.loads(send("", "list", b"").stdout)[1] == "reconciled"
+        assert conn.loadfile("restart") == b"data" and not record.exists()
+        record = crash("restart", "crash-before")
+        saved = record.read_bytes()
+        record.write_bytes(saved[:-2])
+        assert json.loads(send("", "list", b"").stdout)[1] == "pending"
+        assert record.exists()
+        record.write_bytes(saved)
+        conn.savefile("restart", b"other")
+        assert json.loads(send("", "list", b"").stdout)[1] == "pending"
+        assert conn.loadfile("restart") == b"other" and record.exists()
+        conn.unlink("restart")
+        assert json.loads(send("", "list", b"").stdout)[1] == "reconciled"
+        assert conn.loadfile("restart") == b"data" and not record.exists()
+        conn.unlink("restart")
+        assert [e["name"] for e in conn.list("")] == ["test.txt"]
+
         handle = conn.create(
             "test.txt",
             DesiredAccess=security.SEC_FILE_READ_DATA,
@@ -191,48 +270,6 @@ exec smbd --foreground --no-process-group""".replace(
         }
         assert conn.loadfile("a.txt") == b"a.txt\x00\xff"
         assert conn.chkpath("folder")
-        # Check the same worker with a stale listing and interrupted input.
-        import json
-        from pathlib import Path
-
-        worker = (
-            Path(__file__).parents[1]
-            / "crates/hics-fm-storage/src/native/smb_worker.py"
-        )
-
-        import runpy
-
-        policy = param.get_context()
-        policy.load_default()
-        runpy.run_path(str(worker))["configure"](policy, port)
-        assert policy.get("client min protocol") == "SMB2_02"
-        assert policy.get("client NTLMv2 auth") and not policy.get("client lanman auth")
-        assert policy.get("client signing") in {"required", "mandatory"}
-
-        def send(name, size, content, mode=None):
-            header = json.dumps(
-                ["127.0.0.1", port, "nobody", secret, "files", name, size]
-            )
-            completed = subprocess.run(
-                [
-                    os.environ.get("HICS_SMB_PYTHON", "/usr/bin/python3"),
-                    "-I",
-                    "-B",
-                    *(
-                        [Path(__file__).with_name("smb-interrupt.py"), mode]
-                        if mode
-                        else []
-                    ),
-                    worker,
-                ],
-                check=False,
-                input=header.encode() + b"\n" + content,
-                capture_output=True,
-                timeout=25,
-            )
-            assert secret.encode() not in completed.stdout + completed.stderr
-            return completed
-
         for mode, result in (
             ("normal", "published"),
             ("empty", "published"),

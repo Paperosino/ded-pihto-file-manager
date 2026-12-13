@@ -3276,6 +3276,14 @@ Details: %2</translation>
             <translation>SMB writes require the smbprotocol Python package.</translation>
         </message>
         <message>
+            <source>Interrupted replacement checked. The folder is up to date.</source>
+            <translation>Interrupted replacement checked. The folder is up to date.</translation>
+        </message>
+        <message>
+            <source>Replacement unresolved. Check the files and backups before retrying.</source>
+            <translation>Replacement unresolved. Check the files and backups before retrying.</translation>
+        </message>
+        <message>
             <source>Signed SMB connection</source>
             <translation>Signed SMB connection</translation>
         </message>

@@ -162,6 +162,12 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
                         !window->grabWindow().save(m_output+".refusal.png")) {qWarning()<<error;fail("protocol rejection");return;}
                     p.stage=-1;std::fprintf(stderr,"PASS: protocol transfer rejected\n");QCoreApplication::exit(0);return;
                 }
+                if (qEnvironmentVariableIsSet("HICS_SMB_RESTART")) {
+                    if (!error.isEmpty() || listing["recovery"]!="reconciled" || rows.size()!=1 ||
+                        rows.first().toObject()["label"]!="test.txt" || !button("smbRecoveryStatus") ||
+                        !window->grabWindow().save(m_output+".restart.png")) {qWarning()<<error<<listing["recovery"];fail("SMB restart");return;}
+                    p.stage=16;return;
+                }
                 if (!error.isEmpty() || rows.size()!=1 || rows.first().toObject()["label"]!="test.txt") {
                     qWarning()<<"protocol list"<<error<<rows.size();fail("protocol listing");return;
                 }

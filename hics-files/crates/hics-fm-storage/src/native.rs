@@ -286,6 +286,7 @@ impl Browser {
         Ok(json!({"preview":text,"title":row.label}))
     }
     async fn list(&mut self, url: Url) -> Result<Value> {
+        let mut recovery = String::new();
         let mut skipped = 0;
         let (mut rows, quota) = match &self.transport {
             Transport::Ftp(login) => {
@@ -296,10 +297,9 @@ impl Browser {
             Transport::Smb { user, password } => {
                 let mut data = Vec::new();
                 smb::run(&url, user, password, "list", &mut data).await?;
-                (
-                    children(&url, serde_json::from_slice(&data).map_err(|_| "connection")?)?,
-                    dav::Quota::default(),
-                )
+                let (names, status) = serde_json::from_slice(&data).map_err(|_| "connection")?;
+                recovery = status;
+                (children(&url, names)?, dav::Quota::default())
             },
             Transport::Sftp { session, .. } => {
                 let dir =
@@ -372,7 +372,7 @@ impl Browser {
         let url_scheme = url.scheme().to_owned();
         self.stack.push(url);
         Ok(
-            json!({"items":items,"scheme":url_scheme,"caps":{"caseSensitive":if smb {Some(false)} else {None}},"skipped":skipped,"back":self.stack.len()>1,"available":quota.available.map(|v|v.to_string()),"used":quota.used.map(|v|v.to_string())}),
+            json!({"items":items,"scheme":url_scheme,"recovery":recovery,"caps":{"caseSensitive":if smb {Some(false)} else {None}},"skipped":skipped,"back":self.stack.len()>1,"available":quota.available.map(|v|v.to_string()),"used":quota.used.map(|v|v.to_string())}),
         )
     }
 }
