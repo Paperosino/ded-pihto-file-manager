@@ -10331,9 +10331,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 1427,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "Makefile and scripts/test-net.sh run isolated GUI and storage checks under a single disk-backed QA lock. No Compose reference stack or MinIO."
+   ],
+   "verification_evidence": [
+    "make test-net covers Samba, loopback FTP/FTPS/DAV/SFTP and the NFS command only. Reference servers and CI pending."
+   ]
   },
   {
    "id": "REQ-NET-129",
