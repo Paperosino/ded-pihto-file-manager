@@ -68,6 +68,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             },
             "mtp" => {
                 let opened = result?;
+                // Only the address, transient USB generation and display metadata may reach Qt.
+                let fields = row.as_object().ok_or("missing device metadata")?;
+                assert!(fields.keys().all(|name| matches!(
+                    name.as_str(),
+                    "id" | "label" | "uri" | "mtp" | "network"
+                )));
+                assert!(
+                    opened
+                        .as_object()
+                        .is_some_and(|map| map.len() == 1 && map.contains_key("open"))
+                );
+                let save =
+                    serde_json::json!({"address":uri,"user":"viewer","auth":"password","handle":3});
+                assert_eq!(execute("savePlace", &save.to_string(), &token), Err("invalid"));
+                assert!(
+                    execute("places", "", &token)?["places"].as_array().is_some_and(Vec::is_empty)
+                );
                 let path = hics_fm_core::Uri::parse(opened["open"].as_str().ok_or("missing open")?)
                     .map_err(|_| "invalid bridge")?;
                 let path = std::path::Path::new(std::ffi::OsStr::from_bytes(path.local_bytes()));

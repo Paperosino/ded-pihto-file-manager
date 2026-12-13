@@ -3353,8 +3353,8 @@ Details: %2</source>
             <translation>Секретный ключ</translation>
         </message>
         <message>
-            <source>s3://server/bucket/ · HTTPS, us-east-1. Leave both fields empty for public access.</source>
-            <translation>s3://сервер/бакет/ · HTTPS, us-east-1. Для публичного доступа оставьте оба поля пустыми.</translation>
+            <source>s3://server/bucket/ · HTTPS, us-east-1. Select anonymous access for public buckets.</source>
+            <translation>s3://сервер/бакет/ · HTTPS, us-east-1. Для публичного доступа выберите анонимный вход.</translation>
         </message>
         <message>
             <source>MTP support is missing. Install the GVfs MTP provider and reconnect.</source>
@@ -3363,6 +3363,62 @@ Details: %2</source>
         <message>
             <source>The MTP device is unavailable. Unlock it, select file transfer and refresh.</source>
             <translation>Устройство MTP недоступно. Разблокируйте его, выберите передачу файлов и обновите список.</translation>
+        </message>
+        <message>
+            <source>Save place</source>
+            <translation>Сохранить место</translation>
+        </message>
+        <message>
+            <source>Remove place and snapshot</source>
+            <translation>Удалить место и снимок</translation>
+        </message>
+        <message>
+            <source>Last listing</source>
+            <translation>Последний список</translation>
+        </message>
+        <message>
+            <source>Offline · Saved on %1 · Read only</source>
+            <translation>Нет связи · Данные от %1 · Только чтение</translation>
+        </message>
+        <message>
+            <source>No saved listing. Connect to refresh it.</source>
+            <translation>Список не сохранён. Подключитесь, чтобы обновить его.</translation>
+        </message>
+        <message>
+            <source>Could not update saved places.</source>
+            <translation>Не удалось обновить сохранённые места.</translation>
+        </message>
+        <message>
+            <source>Connection unavailable. Nothing was queued.</source>
+            <translation>Подключение недоступно. Операция не поставлена в очередь.</translation>
+        </message>
+        <message>
+            <source>Anonymous access</source>
+            <translation>Анонимный вход</translation>
+        </message>
+        <message>
+            <source>Connecting…</source>
+            <translation>Подключение…</translation>
+        </message>
+        <message>
+            <source>Offline</source>
+            <translation>Нет связи</translation>
+        </message>
+        <message>
+            <source>Connected</source>
+            <translation>Подключено</translation>
+        </message>
+        <message>
+            <source>Select anonymous access or enter a username.</source>
+            <translation>Выберите анонимный вход или укажите пользователя.</translation>
+        </message>
+        <message>
+            <source>Saved listing</source>
+            <translation>Сохранённый список</translation>
+        </message>
+        <message>
+            <source>Close snapshot</source>
+            <translation>Закрыть снимок</translation>
         </message>
         <message>
             <source>Signed SMB connection</source>

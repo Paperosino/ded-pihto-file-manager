@@ -86,6 +86,10 @@ def exercise(env, binary, case):
                 return
             assert self.headers['Depth'] == '1'
             assert self.path in ('/docs/', '/docs/Notes/')
+            if calls.count('/docs/') == 3:
+                calls.append('outage')
+                self.respond(503)
+                return
             calls.append(self.path)
             current = {'/docs/Notes/': None} if self.path == '/docs/' else files
             fragments = []
@@ -274,7 +278,7 @@ def exercise(env, binary, case):
     assert calls == ['denied', '/docs/', '/docs/Notes/', 'read', *transfers,
                      'copy', '/docs/Notes/', 'mkdir', '/docs/Notes/', 'options', 'drop-upload', 'put', *verify, 'move', '/docs/Notes/', 'replace', '/docs/Notes/',
                      'delete', '/docs/Notes/', 'stale',
-                     '/docs/', '/docs/'], calls
+                     '/docs/', '/docs/', 'outage'], calls
     assert not pending and files['/docs/Notes/a.txt'] == b'a.txt\x00\xff'
     assert '/docs/Notes/remote-copy.txt' not in files
     assert files['/docs/Notes/read%20me.txt'] == b'changed independently'

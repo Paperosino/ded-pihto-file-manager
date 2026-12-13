@@ -219,6 +219,9 @@ impl russh_sftp::server::Handler for Listing {
         Ok(Attrs { id, attrs: Self::attrs(self.files.get(&h).ok_or(StatusCode::NoSuchFile)?) })
     }
     async fn read(&mut self, id: u32, h: String, offset: u64, len: u32) -> Reply<Data> {
+        if len > 32768 {
+            return Err(StatusCode::Failure);
+        }
         let mode = MODE.load(SeqCst);
         if mode == 5 && offset >= 65536 {
             MODE.store(6, SeqCst);

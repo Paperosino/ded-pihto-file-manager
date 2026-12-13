@@ -79,7 +79,7 @@ impl WatchSubscription for PollSubscription {
     fn set_poll_state(&mut self, state: PollState) {
         let now = Instant::now();
         self.policy.set_state(state, now);
-        self.next_due = if state == PollState::Active {
+        self.next_due = if state == PollState::Active && !self.policy.is_network() {
             now
         } else {
             now + self.policy.interval(now).unwrap_or(Duration::ZERO)
@@ -90,7 +90,11 @@ impl WatchSubscription for PollSubscription {
         let paused = self.policy.interval(now).is_none();
         self.policy.touch(now);
         if paused && self.policy.interval(now).is_some() {
-            self.next_due = now;
+            self.next_due = if self.policy.is_network() {
+                now + self.policy.interval(now).unwrap_or_default()
+            } else {
+                now
+            };
         }
     }
     fn next_event(

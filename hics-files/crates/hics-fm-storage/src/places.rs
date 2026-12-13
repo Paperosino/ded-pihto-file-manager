@@ -1,0 +1,376 @@
+//! A saved connection contains routing data only. Snapshots never accept file bodies.
+use super::{Result, Value, json};
+use rustix::fs::{FlockOperation, flock};
+use serde::{Deserialize, Serialize};
+use std::{
+    fs,
+    io::{Read, Write},
+    os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt},
+    path::{Path, PathBuf},
+    time::{SystemTime, UNIX_EPOCH},
+};
+const BUDGET: usize = 20 * 1024 * 1024;
+const MAX_ITEMS: usize = 5000;
+const HEADER: &[u8] = b"HICS-LIST\x02";
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Book {
+    version: u8,
+    connection: Vec<Profile>,
+}
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Profile {
+    id: String,
+    address: String,
+    user: String,
+    auth: String,
+    implicit: bool,
+}
+#[derive(Serialize, Deserialize)]
+struct Item {
+    label: String,
+    folder: bool,
+}
+#[derive(Serialize, Deserialize)]
+struct Snapshot {
+    path: String,
+    date: u64,
+    items: Vec<Item>,
+}
+struct Store {
+    dir: PathBuf,
+    cache: PathBuf,
+    _lock: fs::File,
+}
+fn private(path: &Path) -> Result<()> {
+    fs::DirBuilder::new().recursive(true).mode(0o700).create(path).map_err(|_| "profile")?;
+    let meta = fs::symlink_metadata(path).map_err(|_| "profile")?;
+    if !meta.is_dir() || meta.uid() != rustix::process::geteuid().as_raw() {
+        return Err("profile");
+    }
+    if meta.mode() & 0o077 != 0 {
+        fs::set_permissions(path, fs::Permissions::from_mode(0o700)).map_err(|_| "profile")?;
+    }
+    Ok(())
+}
+fn atomic(path: &Path, bytes: &[u8]) -> Result<()> {
+    let dir = path.parent().ok_or("profile")?;
+    let mut tmp = tempfile::NamedTempFile::new_in(dir).map_err(|_| "profile")?;
+    tmp.write_all(bytes).and_then(|()| tmp.as_file().sync_all()).map_err(|_| "profile")?;
+    tmp.persist(path).map_err(|_| "profile")?;
+    fs::File::open(dir).and_then(|f| f.sync_all()).map_err(|_| "profile")
+}
+fn bytes(path: &Path, max: usize) -> Result<Option<Vec<u8>>> {
+    let meta = match fs::symlink_metadata(path) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Ok(m) if m.is_file() && m.mode() & 0o077 == 0 => m,
+        _ => return Err("profile"),
+    };
+    if meta.len() > max as u64 {
+        return Err("limit");
+    }
+    let fd = rustix::fs::open(
+        path,
+        rustix::fs::OFlags::RDONLY
+            | rustix::fs::OFlags::CLOEXEC
+            | rustix::fs::OFlags::NOFOLLOW
+            | rustix::fs::OFlags::NONBLOCK,
+        rustix::fs::Mode::empty(),
+    )
+    .map_err(|_| "profile")?;
+    let mut data = Vec::new();
+    fs::File::from(fd).take(max as u64 + 1).read_to_end(&mut data).map_err(|_| "profile")?;
+    if data.len() > max {
+        return Err("limit");
+    }
+    Ok(Some(data))
+}
+fn valid(profile: &Profile) -> bool {
+    profile.id.parse::<ulid::Ulid>().is_ok()
+        && profile.user.len() <= 512
+        && !profile.user.contains(':')
+        && !profile.user.chars().any(char::is_control)
+        && matches!(profile.auth.as_str(), "agent" | "password" | "anonymous")
+        && super::address(&profile.address).is_ok()
+}
+impl Store {
+    fn new(dir: PathBuf, cache: PathBuf) -> Result<Self> {
+        private(&dir)?;
+        private(&cache)?;
+        let lock = fs::File::open(&dir).map_err(|_| "profile")?;
+        flock(&lock, FlockOperation::NonBlockingLockExclusive).map_err(|_| "busy")?;
+        Ok(Self { dir, cache, _lock: lock })
+    }
+    fn user() -> Result<Self> {
+        Self::new(
+            gio::glib::user_config_dir().join("hics-files"),
+            gio::glib::user_cache_dir().join("hics-files/offline"),
+        )
+    }
+    fn book(&self) -> Result<Book> {
+        let Some(data) = bytes(&self.dir.join("connections.toml"), 1024 * 1024)? else {
+            return Ok(Book { version: 1, connection: vec![] });
+        };
+        let book: Book = toml::from_str(std::str::from_utf8(&data).map_err(|_| "profile")?)
+            .map_err(|_| "profile")?;
+        if book.version != 1 || book.connection.len() > 128 || !book.connection.iter().all(valid) {
+            return Err("profile");
+        }
+        Ok(book)
+    }
+    fn save(&self, book: &Book) -> Result<()> {
+        let data = toml::to_string(book).map_err(|_| "profile")?;
+        if data.len() > 1024 * 1024 {
+            return Err("limit");
+        }
+        atomic(&self.dir.join("connections.toml"), data.as_bytes())
+    }
+    fn path(&self, p: &Profile) -> PathBuf {
+        self.cache.join(format!("{}.bin", p.id))
+    }
+    fn clear(&self, p: &Profile) -> Result<()> {
+        match fs::remove_file(self.path(p)) {
+            Ok(()) => Ok(()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            _ => Err("profile"),
+        }
+    }
+    fn load(&self, p: &Profile) -> Result<Vec<Snapshot>> {
+        let data = match bytes(&self.path(p), BUDGET) {
+            Ok(Some(data)) => data,
+            Err("limit") => {
+                self.clear(p)?;
+                return Err("noSnapshot");
+            },
+            Ok(None) => return Err("noSnapshot"),
+            Err(e) => return Err(e),
+        };
+        if let Some(snapshot) =
+            data.strip_prefix(HEADER).and_then(|v| postcard::from_bytes::<Vec<Snapshot>>(v).ok())
+        {
+            if snapshot.len() <= 8
+                && snapshot.iter().all(|dir| {
+                    dir.items.len() <= MAX_ITEMS
+                        && dir.items.iter().all(|i| super::native::component("file", &i.label))
+                })
+            {
+                return Ok(snapshot);
+            }
+        }
+        self.clear(p)?;
+        Err("noSnapshot")
+    }
+    fn record(&self, p: &Profile, path: &str, listing: &Value) -> Result<()> {
+        let rows = listing["items"].as_array().ok_or("profile")?;
+        if rows.len() > MAX_ITEMS {
+            return self.clear(p);
+        }
+        let mut items = Vec::new();
+        let mut size = HEADER.len() + 16;
+        for r in rows {
+            let label = r["label"].as_str().ok_or("profile")?;
+            size += label.len() + 12;
+            if size > BUDGET {
+                return self.clear(p);
+            }
+            items.push(Item {
+                label: label.to_owned(),
+                folder: r["folder"].as_bool().ok_or("profile")?,
+            });
+        }
+        let date = SystemTime::now().duration_since(UNIX_EPOCH).map_err(|_| "profile")?.as_secs();
+        let mut dirs = match self.load(p) {
+            Ok(dirs) => dirs,
+            Err("noSnapshot") => Vec::new(),
+            Err(e) => return Err(e),
+        };
+        dirs.retain(|entry| entry.path != path);
+        dirs.insert(0, Snapshot { date, items, path: path.to_owned() });
+        dirs.truncate(8);
+        self.persist(p, dirs)
+    }
+    fn persist(&self, p: &Profile, mut dirs: Vec<Snapshot>) -> Result<()> {
+        loop {
+            let mut data = HEADER.to_vec();
+            data.extend(postcard::to_allocvec(&dirs).map_err(|_| "profile")?);
+            if data.len() <= BUDGET {
+                return atomic(&self.path(p), &data);
+            }
+            if dirs.len() <= 1 {
+                return self.clear(p);
+            }
+            dirs.pop();
+        }
+    }
+    fn action(&self, action: &str, input: &str) -> Result<Value> {
+        let mut book = self.book()?;
+        match action {
+            "savePlace" => {
+                let req: Value = serde_json::from_str(input).map_err(|_| "invalid")?;
+                let field = |key: &str| req[key].as_str().map(str::to_owned).ok_or("invalid");
+                let mut p = Profile {
+                    id: ulid::Ulid::new().to_string(),
+                    address: field("address")?,
+                    user: field("user")?,
+                    auth: field("auth")?,
+                    implicit: req["implicit"] == true,
+                };
+                if !valid(&p) {
+                    return Err("invalid");
+                }
+                if let Some(old) =
+                    book.connection.iter_mut().find(|v| v.address == p.address && v.user == p.user)
+                {
+                    p.id.clone_from(&old.id);
+                    if p.auth != old.auth || p.implicit != old.implicit {
+                        self.clear(old)?;
+                    }
+                    *old = p;
+                } else if book.connection.len() < 128 {
+                    book.connection.push(p);
+                } else {
+                    return Err("limit");
+                }
+                self.save(&book)?;
+            },
+            "removePlace" => {
+                let i = book.connection.iter().position(|p| p.id == input).ok_or("changed")?;
+                self.clear(&book.connection.remove(i))?;
+                self.save(&book)?;
+            },
+            "snapshot" => {
+                let (id, path) =
+                    input.split_once('/').map_or((input, None), |(id, path)| (id, Some(path)));
+                let p = book.connection.iter().find(|p| p.id == id).ok_or("changed")?;
+                let mut dirs = self.load(p)?;
+                let pos = dirs
+                    .iter()
+                    .position(|item| path.is_none_or(|v| v == item.path))
+                    .ok_or("noSnapshot")?;
+                let snap = dirs.remove(pos);
+                let parent = snap.path.rsplit_once('/').map_or("", |(v, _)| v);
+                let back = !snap.path.is_empty() && dirs.iter().any(|v| v.path == parent);
+                let items = snap
+                    .items
+                    .iter()
+                    .map(|item| {
+                        let child = if snap.path.is_empty() {
+                            item.label.clone()
+                        } else {
+                            format!("{}/{}", snap.path, item.label)
+                        };
+                        let cached = item.folder && dirs.iter().any(|v| v.path == child);
+                        json!({"label":item.label,"folder":item.folder,"cached":cached})
+                    })
+                    .collect::<Vec<_>>();
+                let response = json!({"offline":{"items":items,"id":id,"path":snap.path,"parent":parent,"back":back,"saved":snap.date,"offline":true,"scheme":p.address.split(':').next()}});
+                dirs.insert(0, snap);
+                self.persist(p, dirs)?;
+                return Ok(response);
+            },
+            "places" => {},
+            _ => return Err("invalid"),
+        }
+        Ok(json!({"places":book.connection}))
+    }
+}
+pub(super) fn action(action: &str, input: &str) -> Result<Value> {
+    if action == "places"
+        && !gio::glib::user_config_dir().join("hics-files/connections.toml").exists()
+    {
+        return Ok(json!({"places":[]}));
+    }
+    Store::user()?.action(action, input)
+}
+/// Store the most recent directory metadata of a previously saved account.
+pub(super) async fn record(
+    address: String,
+    user: String,
+    path: String,
+    listing: Value,
+) -> Result<()> {
+    tokio::task::spawn_blocking(move || {
+        if !gio::glib::user_config_dir().join("hics-files/connections.toml").exists() {
+            return Ok(());
+        }
+        let store = Store::user()?;
+        let book = store.book()?;
+        if let Some(p) = book.connection.iter().find(|p| p.address == address && p.user == user) {
+            store.record(p, &path, &listing)?;
+        }
+        Ok(())
+    })
+    .await
+    .map_err(|_| "profile")?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn saved_place_survives_restart_without_credentials_or_payload() -> Result<()> {
+        let temp = tempfile::tempdir().map_err(|_| "fixture")?;
+        let open = || Store::new(temp.path().join("config"), temp.path().join("cache"));
+        let request = json!({"address":"davs://server/docs/","user":"viewer","auth":"password","password":"NOT-STORED","token":"NOT-STORED"});
+        let store = open()?;
+        store.action("savePlace", &request.to_string())?;
+        let p = &store.book()?.connection[0];
+        let id = p.id.clone();
+        let path = store.path(p);
+        let listing = json!({"items":[{"label":"Notes","folder":true,"body":"NOT-STORED"}],"preview":"NOT-STORED"});
+        store.record(p, "", &listing)?;
+        for f in [store.dir.join("connections.toml"), path.clone()] {
+            let data = fs::read(&f).map_err(|_| "saved")?;
+            assert!(!String::from_utf8_lossy(&data).contains("NOT-STORED"));
+            assert_eq!(fs::metadata(f).map_err(|_| "metadata")?.mode() & 0o777, 0o600);
+        }
+        drop(store);
+        let store = open()?;
+        let offline = store.action("snapshot", &id)?;
+        assert_eq!(offline["offline"]["items"][0]["label"], "Notes");
+        assert_eq!(store.action("upload", &id), Err("invalid"));
+        let book = store.book()?;
+        let place = &book.connection[0];
+        for n in 0..12 {
+            store.record(place, &format!("sub-{n}"), &listing)?;
+        }
+        assert_eq!(store.load(place)?.len(), 8);
+        assert_eq!(store.action("snapshot", &format!("{id}/sub-0")), Err("noSnapshot"));
+        assert_eq!(store.action("snapshot", &id)?["offline"]["path"], "sub-11");
+        store.action("removePlace", &id)?;
+        assert!(!path.exists());
+        assert!(store.book()?.connection.is_empty());
+        Ok(())
+    }
+    #[test]
+    fn invalidation_and_capacity() -> Result<()> {
+        let temp = tempfile::tempdir().map_err(|_| "fixture")?;
+        let store = Store::new(temp.path().join("config"), temp.path().join("cache"))?;
+        let p = Profile {
+            id: ulid::Ulid::new().to_string(),
+            address: "sftp://host/".into(),
+            user: "x".into(),
+            auth: "agent".into(),
+            implicit: false,
+        };
+        let path = store.path(&p);
+        for invalid in [b"HICS-LIST\x00".as_slice(), HEADER, b"bad"] {
+            atomic(&path, invalid)?;
+            assert_eq!(store.load(&p).err(), Some("noSnapshot"));
+            assert!(!path.exists());
+        }
+        let rows = vec![json!({"label":"a","folder":false}); MAX_ITEMS];
+        store.record(&p, "", &json!({"items":rows}))?;
+        assert_eq!(store.load(&p)?[0].items.len(), MAX_ITEMS);
+        let f = fs::OpenOptions::new().write(true).open(&path).map_err(|_| "open")?;
+        f.set_len(BUDGET as u64 + 1).map_err(|_| "limit")?;
+        assert_eq!(store.load(&p).err(), Some("noSnapshot"));
+        assert!(!path.exists());
+        let mut rows = rows;
+        rows.push(json!({"label":"b","folder":false}));
+        store.record(&p, "", &json!({"items":rows}))?;
+        assert!(!path.exists());
+        Ok(())
+    }
+}

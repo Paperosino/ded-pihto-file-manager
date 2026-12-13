@@ -1,0 +1,23 @@
+//! Exercise admission limits through the same public API as the Qt frontend.
+use hics_fm_storage::Admission;
+
+#[test]
+fn limits_and_release() -> Result<(), &'static str> {
+    assert!(Admission::acquire("google-drive://viewer@example.invalid/").is_ok());
+    assert!(Admission::acquire("google-drive://viewer:secret@example.invalid/").is_err());
+    let mut permits = Vec::new();
+    for _ in 0..3 {
+        permits.push(Admission::acquire("sftp://example.invalid/a/")?);
+    }
+    assert_eq!(Admission::acquire("sftp://example.invalid/a").err(), Some("backendUnavailable"));
+    for i in 3..64 {
+        permits.push(Admission::acquire(&format!("smb://server/share/{i}"))?);
+    }
+    assert_eq!(Admission::acquire("other").err(), Some("backendUnavailable"));
+    permits.clear();
+    assert!(Admission::acquire("other").is_ok());
+    for i in 0..64 {
+        permits.push(Admission::acquire(&format!("smb://fresh/share/{i}"))?);
+    }
+    Ok(())
+}

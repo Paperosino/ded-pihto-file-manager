@@ -23,7 +23,7 @@ python3 -B -c 'import samba'
 docker info >/dev/null
 run=$(mktemp -d "$root/net.XXXXXXXX")
 echo "Network acceptance output: $run"
-cargo test --offline --locked -p hics-fm-storage --lib
+cargo test --offline --locked -p hics-fm-storage --lib --tests
 cargo build --offline --locked -p hics-fm-app
 cargo build --offline --locked -p hics-fm-storage --example sftp_acceptance
 sftp="$CARGO_TARGET_DIR/debug/examples/sftp_acceptance"
@@ -42,4 +42,14 @@ for lang in ru en; do
     HICS_SFTP_LANG="$lang" HICS_SFTP_GUI_CASE="$run/sftp-$lang" "$sftp"
 done
 "$sftp"
-echo "PASS: network acceptance (NFS command only)"
+if [[ ${HICS_NET_FULL:-0} == 1 ]]; then
+    : "${HICS_GVFS_MTP_PACKAGE:?Provide the matching gvfs-mtp package for the guest}"
+    cargo run --offline --locked -p hics-fm-storage --example openssh_chunks
+    HICS_TEST_MINIO=1 python3 -B scripts/batch-rename-smoke.py --flow s3 --locale en \
+        --reduced-motion --binary "$CARGO_TARGET_DIR/debug/hics-fm-app" --output "$run/minio"
+    flock -u 9
+    bash scripts/test-mounted-network.sh
+    echo "PASS: full network job including real MinIO and kernel NFS"
+else
+    echo "PASS: network acceptance (NFS command only)"
+fi

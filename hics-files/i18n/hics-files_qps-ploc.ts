@@ -2264,8 +2264,8 @@
             <translation>Secret access key</translation>
         </message>
         <message>
-            <source>s3://server/bucket/ · HTTPS, us-east-1. Leave both fields empty for public access.</source>
-            <translation>s3://server/bucket/ · HTTPS, us-east-1. Leave both fields empty for public access.</translation>
+            <source>s3://server/bucket/ · HTTPS, us-east-1. Select anonymous access for public buckets.</source>
+            <translation>s3://server/bucket/ · HTTPS, us-east-1. Select anonymous access for public buckets.</translation>
         </message>
         <message>
             <source>MTP support is missing. Install the GVfs MTP provider and reconnect.</source>
@@ -2274,6 +2274,62 @@
         <message>
             <source>The MTP device is unavailable. Unlock it, select file transfer and refresh.</source>
             <translation>The MTP device is unavailable. Unlock it, select file transfer and refresh.</translation>
+        </message>
+        <message>
+            <source>Save place</source>
+            <translation>Save place</translation>
+        </message>
+        <message>
+            <source>Remove place and snapshot</source>
+            <translation>Remove place and snapshot</translation>
+        </message>
+        <message>
+            <source>Last listing</source>
+            <translation>Last listing</translation>
+        </message>
+        <message>
+            <source>Offline · Saved on %1 · Read only</source>
+            <translation>Offline · Saved on %1 · Read only</translation>
+        </message>
+        <message>
+            <source>No saved listing. Connect to refresh it.</source>
+            <translation>No saved listing. Connect to refresh it.</translation>
+        </message>
+        <message>
+            <source>Could not update saved places.</source>
+            <translation>Could not update saved places.</translation>
+        </message>
+        <message>
+            <source>Connection unavailable. Nothing was queued.</source>
+            <translation>Connection unavailable. Nothing was queued.</translation>
+        </message>
+        <message>
+            <source>Anonymous access</source>
+            <translation>Anonymous access</translation>
+        </message>
+        <message>
+            <source>Connecting…</source>
+            <translation>Connecting…</translation>
+        </message>
+        <message>
+            <source>Offline</source>
+            <translation>Offline</translation>
+        </message>
+        <message>
+            <source>Connected</source>
+            <translation>Connected</translation>
+        </message>
+        <message>
+            <source>Select anonymous access or enter a username.</source>
+            <translation>Select anonymous access or enter a username.</translation>
+        </message>
+        <message>
+            <source>Saved listing</source>
+            <translation>Saved listing</translation>
+        </message>
+        <message>
+            <source>Close snapshot</source>
+            <translation>Close snapshot</translation>
         </message>
         <message>
             <source>Signed SMB connection</source>

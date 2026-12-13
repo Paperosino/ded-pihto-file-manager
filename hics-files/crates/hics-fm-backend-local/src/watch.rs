@@ -73,6 +73,14 @@ fn watch_with_budget(
             return Err(VfsError::Unsupported { op: "recursive watch", scheme: "file" });
         }
         context.check()?;
+        if hics_fm_vfs::mounts::listing_kind(&target).await.is_some() {
+            return crate::poll::open_with_policy(
+                target,
+                context,
+                hics_fm_vfs::PollPolicy::network(std::time::Instant::now()),
+            )
+            .await;
+        }
         if std::env::var("HICS_FM_WATCH_MODE").as_deref() == Ok("poll") {
             return crate::poll::open(target, context).await;
         }

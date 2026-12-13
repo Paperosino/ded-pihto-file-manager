@@ -15,6 +15,11 @@ fn main() -> ExitCode {
     }
 }
 fn run() -> Result<(), Box<dyn Error>> {
+    // Qt input buffers and third-party libraries may retain transient credentials.
+    rustix::process::set_dumpable_behavior(rustix::process::DumpableBehavior::NotDumpable)?;
+    if rustix::process::dumpable_behavior()? != rustix::process::DumpableBehavior::NotDumpable {
+        return Err("cannot protect credential memory".into());
+    }
     let cpus = std::thread::available_parallelism()?.get();
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(cpus)

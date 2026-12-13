@@ -229,7 +229,9 @@ mod tests {
     }
     #[test]
     fn session_debug_is_redacted() {
+        fn wipes_on_drop<T: zeroize::ZeroizeOnDrop>(_: &T) {}
         let secret = SessionSecret(Zeroizing::new("test-only".into()));
+        wipes_on_drop(&secret.0);
         assert_eq!(format!("{secret:?}"), "[REDACTED]");
     }
 }

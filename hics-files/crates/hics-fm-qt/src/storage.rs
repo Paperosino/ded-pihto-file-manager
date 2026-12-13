@@ -12,6 +12,7 @@ mod qobject {
         #[qproperty(bool, busy)]
         #[qproperty(bool, implicit_tls, cxx_name = "implicitTls")]
         #[qproperty(QString, nfs_plan, cxx_name = "nfsPlan")]
+        #[qproperty(QString, places)]
         #[qproperty(QString, devices)]
         #[qproperty(QString, failure)]
         #[qproperty(QString, holders)]
@@ -64,6 +65,7 @@ static SLOTS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
 pub struct StorageModelRust {
     busy: bool,
     implicit_tls: bool,
+    places: QString,
     devices: QString,
     nfs_plan: QString,
     failure: QString,
@@ -149,6 +151,10 @@ impl qobject::StorageModel {
             return;
         }
         let Some(runtime) = crate::RUNTIME.get() else { return };
+        if matches!(task, Task::Transfer(..) | Task::Visit(_)) && self.rust().browser.is_none() {
+            self.set_failure(QString::from("backendUnavailable"));
+            return;
+        }
         let mut browser = self.as_mut().rust_mut().browser.take();
         let token = CancellationToken::new();
         self.as_mut().rust_mut().token = token.clone();
@@ -159,6 +165,11 @@ impl qobject::StorageModel {
         runtime.spawn(async move {
             let writing=matches!(&task,Task::Transfer(..));
             let future=async {
+                let location=match &task{
+                    Task::Login(url,..)|Task::Forget(url,..)=>url.as_str(),
+                    _=>browser.as_ref().ok_or("backendUnavailable")?.location()?,
+                };
+                let _admission=hics_fm_storage::Admission::acquire(location)?;
                 let _permit=SLOTS.acquire().await.map_err(|_|"unavailable")?;
                 match task{
                     Task::Login(url,user,pass,agent,remember,fingerprint,implicit)=>{
@@ -243,6 +254,7 @@ impl qobject::StorageModel {
         }
         let Some(runtime) = crate::RUNTIME.get() else { return };
         self.as_mut().set_nfs_plan(QString::default());
+        self.as_mut().set_notice(QString::default());
         let action = action.to_string();
         let input = input.to_string();
         let token = CancellationToken::new();
@@ -267,6 +279,14 @@ impl qobject::StorageModel {
                 }
                 match result {
                     Ok(value) => {
+                        if let Some(places) = value.get("places") {
+                            model.as_mut().set_places(QString::from(&places.to_string()));
+                        }
+                        if let Some(offline) = value.get("offline") {
+                            model.as_mut().rust_mut().browser = None;
+                            model.as_mut().set_preview(QString::default());
+                            model.as_mut().set_remote(QString::from(&offline.to_string()));
+                        }
                         if let Some(plan) = value.get("nfs") {
                             model.as_mut().set_nfs_plan(QString::from(&plan.to_string()));
                         }

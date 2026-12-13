@@ -1,6 +1,7 @@
 //! Runtime-neutral listing values and a bounded, cancellable async directory stream.
 #![forbid(unsafe_code)]
 
+pub mod mounts;
 mod poll;
 pub use poll::{PollPolicy, PollState};
 mod watch;

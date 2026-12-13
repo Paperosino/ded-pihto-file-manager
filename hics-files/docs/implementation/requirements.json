@@ -9099,12 +9099,12 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 289,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-storage/src/native.rs: Exclusive mutable Browser access, russh-sftp sequential read_dir for one handle."
+    "Exclusive Browser directory listing uses russh-sftp 2.1.1 read_dir with a single awaited READDIR per handle."
    ],
    "verification_evidence": [
-    "cargo test -p hics-fm-storage, cargo run -p hics-fm-storage --example sftp_acceptance and scripts/batch-rename-smoke.py --flow dav"
+    "tests/sftp_listing.rs uses an in-memory SFTP peer, withholding each page and checking for early requests, EOF and CLOSE. Real GUI SFTP login also enumerates."
    ]
   },
   {
@@ -9121,12 +9121,12 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 291,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-storage/src/native/{auth,transfer}.rs and qml/Hics/Files/StorageDialog.qml: 32 KiB transfer pump. Loopback peer checks the write packet upper bound, OpenSSH interop pending."
+    "native::pump, recovery and send_sftp bound reads, preview and writes to 32768 bytes even when the peer permits more."
    ],
    "verification_evidence": [
-    "cargo run -p hics-fm-storage --example sftp_acceptance and scripts/batch-rename-smoke.py --flow dav (isolated Secret Service)"
+    "examples/openssh_chunks.rs verifies packet lengths with the installed OpenSSH subsystem and exact output. sftp_acceptance.rs rejects oversized reads/writes on a peer without limits."
    ]
   },
   {
@@ -9147,12 +9147,12 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 293,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-storage/src/native.rs and native/transfer/recovery.rs: SFTP uploads and downloads use up to five interactive retries with jitter. See also native/transfer/send_sftp.rs."
+    "SFTP upload and download share the five-retry ceiling and jittered 1/2/4/8/16 second delays."
    ],
    "verification_evidence": [
-    "cargo run -p hics-fm-storage --example sftp_acceptance and jitter_bounds_match_the_schedule"
+    "jitter_bounds_match_the_schedule and sftp_acceptance.rs count reconnects after real disconnection, stalled read and lost write confirmation."
    ]
   },
   {
@@ -9413,9 +9413,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 457,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Network mounts bypass local one-second observation, using cached statx and 10-second active or visible polling, 30 seconds for background."
+   ],
+   "verification_evidence": [
+    "network_mount_never_uses_local_one_second_ttl and mounted_path_uses_component_boundaries. Guest NFSv4.2 probe classifies a descendant before access."
+   ]
   },
   {
    "id": "REQ-NET-039",
@@ -9644,9 +9648,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 662,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "GVfs owns USB object handles. Application descriptors use only the USB bus/address and enumeration generation. Profile storage excludes mtp."
+   ],
+   "verification_evidence": [
+    "examples/mount_acceptance.rs checks exposed fields on an emulated device, rejects an MTP profile and verifies no saved entries. device_generation_and_exclusive_admission distinguishes reconnections."
+   ]
   },
   {
    "id": "REQ-NET-058",
@@ -9793,18 +9801,26 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 771,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Cloud routes google-drive, onedrive, owncloud and nextcloud are handed only to GIO mount_gvfs. The native browser does not accept these schemes."
+   ],
+   "verification_evidence": [
+    "cloud_routes_only_to_gvfs checks all four routes, cancellation and credential rejection. Architecture verified without a live cloud account."
+   ]
   },
   {
    "id": "REQ-NET-071",
    "source": "docs/spec/17-network-remote.md",
    "line": 772,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "The app passes cloud identities to GVfs without a GOA token service, OAuth flow or token field. Query, fragment and embedded password inputs are rejected."
+   ],
+   "verification_evidence": [
+    "Reviewed storage and UI call paths, including exclusion from native profiles. cloud_routes_only_to_gvfs exercises credential-bearing input rejection."
+   ]
   },
   {
    "id": "REQ-NET-072",
@@ -9820,9 +9836,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 901,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "places.rs stores versioned connections.toml with stable ULIDs and an explicit whitelist of routing fields. The Save place action never passes the password."
+   ],
+   "verification_evidence": [
+    "saved_place_survives_restart_without_credentials_or_payload checks serialization, reload and private modes. DAV GUI saves and removes the same profile."
+   ]
   },
   {
    "id": "REQ-NET-074",
@@ -9842,12 +9862,12 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 903,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-storage/src/native/{auth,transfer}.rs and qml/Hics/Files/StorageDialog.qml: SessionSecret implements redacted Debug and wraps Zeroizing. No proof for lifetime of every Qt and third-party transient copy."
+    "SessionSecret wraps Zeroizing<String> and implements redacted Debug. Scope is the secret wrapper, not arbitrary copies in UI or dependencies."
    ],
    "verification_evidence": [
-    "cargo run -p hics-fm-storage --example sftp_acceptance and scripts/batch-rename-smoke.py --flow dav (isolated Secret Service)"
+    "session_debug_is_redacted checks the ZeroizeOnDrop bound and exact redacted representation. SFTP, SMB and DAV tests check for fixture secrets."
    ]
   },
   {
@@ -9855,21 +9875,25 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 904,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Admission reserves before the worker semaphore, allowing at most three concurrent or queued requests per location. Refusals use backendUnavailable."
+   ],
+   "verification_evidence": [
+    "tests/admission.rs limits_and_release exercises three equivalent locations plus a rejected fourth, releases and readmission."
+   ]
   },
   {
    "id": "REQ-NET-077",
    "source": "docs/spec/17-network-remote.md",
    "line": 905,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-storage/src/native/transfer/{backoff,recovery}.rs: bounded interactive SFTP transfer and DAV upload retries with jitter. No persistent keep-connected mode."
+    "transfer/backoff.rs implements 1/2/4/8/16/30 s with 20 percent jitter and saturation. Interactive recovery stops after five retries. SMB reconciliation now uses the same interactive schedule."
    ],
    "verification_evidence": [
-    "jitter_bounds_match_the_schedule and cargo run -p hics-fm-storage --example sftp_acceptance"
+    "jitter_bounds_match_the_schedule tests bounds, large indices and the attempt limit. SMB, DAV and SFTP disruption probes exercise interactive retries."
    ]
   },
   {
@@ -9890,12 +9914,12 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 907,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-storage/src/native/{auth,transfer}.rs and qml/Hics/Files/StorageDialog.qml: Remote listing, credential warnings and creation/download completion visible. Download recovery notice shared by DAV and SFTP. No places icon."
+    "StorageDialog displays connecting and connected states, retry notices, an unavailable icon on the saved place and a read-only banner."
    ],
    "verification_evidence": [
-    "cargo run -p hics-fm-storage --example sftp_acceptance and scripts/batch-rename-smoke.py --flow dav (isolated Secret Service)"
+    "DAV GUI captures recovery, upload retry, failed connection and offline frames in RU and EN."
    ]
   },
   {
@@ -9912,9 +9936,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 909,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Empty account input requires the explicit Anonymous access control on supported native protocols. Auth refusal never changes the login mode."
+   ],
+   "verification_evidence": [
+    "DAV probe refuses an unspecified user locally, then verifies a single denied authenticated attempt and successful explicit credentials. FTP exercises the named anonymous account."
+   ]
   },
   {
    "id": "REQ-NET-082",
@@ -10065,54 +10093,78 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 1152,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Saved profiles survive failed connections, with error icon, status text and accessible place actions."
+   ],
+   "verification_evidence": [
+    "DAV fixture returns 503 after successful visits. The GUI checks the saved row and uses its snapshot button; frame.down.png."
+   ]
   },
   {
    "id": "REQ-NET-099",
    "source": "docs/spec/17-network-remote.md",
    "line": 1153,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Offline folder navigation reads saved metadata and displays the date and time of each snapshot in a persistent theme banner."
+   ],
+   "verification_evidence": [
+    "DAV case checks the saved root and nested directory after the 503, then navigates back. frame.offline.png and frame.cached-child.png."
+   ]
   },
   {
    "id": "REQ-NET-100",
    "source": "docs/spec/17-network-remote.md",
    "line": 1154,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Offline snapshots detach the live Browser and omit transfer controls. StorageModel rejects transfer before starting a worker with backendUnavailable."
+   ],
+   "verification_evidence": [
+    "DAV smoke invokes transfer directly while offline, asserting immediate refusal, no busy state and no additional server request."
+   ]
   },
   {
    "id": "REQ-NET-101",
    "source": "docs/spec/17-network-remote.md",
    "line": 1155,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Each profile has a single atomic snapshot file with at most 8 recent directories, 5000 items each and 20 MiB total. Removing a profile clears its file."
+   ],
+   "verification_evidence": [
+    "invalidation_and_capacity covers sparse oversized files and item limits. saved_place_survives_restart_without_credentials_or_payload checks eviction and deletion."
+   ]
   },
   {
    "id": "REQ-NET-102",
    "source": "docs/spec/17-network-remote.md",
    "line": 1156,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "The offline serializer copies only item label and folder flag along with snapshot path and date. Previews and byte streams never enter the cache."
+   ],
+   "verification_evidence": [
+    "saved_place_survives_restart_without_credentials_or_payload checks canary data exclusion and the GUI does not expose offline download actions."
+   ]
   },
   {
    "id": "REQ-NET-103",
    "source": "docs/spec/17-network-remote.md",
    "line": 1157,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "A binary version prefix guards postcard metadata. Incompatible versions, truncated data and over-budget snapshots are removed."
+   ],
+   "verification_evidence": [
+    "invalidation_and_capacity exercises an older prefix, truncated current version, malformed and oversized files with disk checks."
+   ]
   },
   {
    "id": "REQ-NET-104",
@@ -10206,9 +10258,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 1211,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "The Linux app sets and verifies NotDumpable before Qt initialization. The SMB worker repeats PR_SET_DUMPABLE before receiving credentials on stdin."
+   ],
+   "verification_evidence": [
+    "Startup verification on each Qt acceptance run and the real Samba worker. The policy remains enabled through process exit."
+   ]
   },
   {
    "id": "REQ-NET-112",
@@ -10242,9 +10298,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 1303,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "A shared process counter caps admitted network operations at 64 before queueing. The GUI also uses a two-worker semaphore. Counts are application requests, not TCP packets."
+   ],
+   "verification_evidence": [
+    "limits_and_release fills all 64 reservations, rejects the next URI and verifies release. Blocking requests retain the reservation inside the worker."
+   ]
   },
   {
    "id": "REQ-NET-116",
@@ -10383,12 +10443,12 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 1427,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "Makefile and scripts/test-net.sh run isolated GUI and storage checks under a single disk-backed QA lock. No Compose reference stack or MinIO."
+    "HICS_NET_FULL=1 make test-net runs local SFTP, FTP, FTPS, DAV, Samba, MinIO, guest NFS, FUSE and MTP using prepared Linux runner dependencies."
    ],
    "verification_evidence": [
-    "make test-net covers Samba, loopback FTP/FTPS/DAV/SFTP and the NFS command only. Reference servers and CI pending."
+    "The command from .github/workflows/network-acceptance.yml ran locally including isolated KVM tests. Remote workflow dispatch not performed."
    ]
   },
   {
@@ -10396,12 +10456,12 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 1428,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-storage/src/native/transfer.rs: conditional DAV retry and SFTP reconnect with full prefix comparison."
+    "The network acceptance job includes SFTP and HTTPS DAV interruption tests with SHA-256 checks of the downloaded result."
    ],
    "verification_evidence": [
-    "scripts/dav_fixture.py: loopback HTTPS truncation, Range and full restart, SHA-256 of published file. Five-second DAV stall and SFTP disconnect with five seconds of rejected connections, SHA-256 and changed-prefix refusal in examples/sftp_acceptance.rs. No packet-drop CI job."
+    "sftp_acceptance.rs checks offset and digest after outage and rejects a changed prefix. dav_fixture.py independently hashes the published file. Local CI command passed."
    ]
   },
   {
@@ -10427,9 +10487,13 @@
    "source": "docs/spec/01-competitive-analysis.md",
    "line": 1095,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Cargo resolves the app without hics-fm-backend-gvfs. GIO discovers optional GVfs providers at runtime and local navigation remains independent."
+   ],
+   "verification_evidence": [
+    "cargo tree --offline --locked -p hics-fm-app and ldd show no GVfs backend dependency. GUI --flow bar passed with GIO_USE_VFS=local and --flow storage explicitly selected unavailable GVfs on a private bus."
+   ]
   },
   {
    "id": "REQ-NET-162",

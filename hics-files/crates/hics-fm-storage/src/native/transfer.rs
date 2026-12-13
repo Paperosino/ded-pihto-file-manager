@@ -50,7 +50,8 @@ fn stage(base: &Url) -> Result<Url> {
     let suffix = if base.scheme() == "https" { "upload" } else { "part" };
     target(base, &format!(".hics-{nonce:032x}.{suffix}"))
 }
-async fn pump(
+/// Copy a bounded stream using the conservative SFTP packet size.
+pub async fn pump(
     mut reader: impl AsyncRead + Unpin,
     mut writer: impl AsyncWrite + Unpin,
 ) -> Result<u64> {

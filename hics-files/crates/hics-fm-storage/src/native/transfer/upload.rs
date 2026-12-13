@@ -28,7 +28,7 @@ impl<'a> Attempts<'a> {
         Self { number: 0, report }
     }
     pub(super) async fn wait(&mut self) -> Result<()> {
-        if self.number >= 5 {
+        if self.number >= backoff::INTERACTIVE {
             return Err("transfer");
         }
         let delay = backoff::delay(self.number, getrandom::u64().map_err(|_| "local")?);

@@ -73,7 +73,7 @@ pub(super) async fn download(
     let path = decode(row.url.path())?;
     let mut partial = Partial { size: None, written: 0 };
     let mut connected = !connection.is_closed();
-    for attempt in 0..=5 {
+    for attempt in 0..=super::backoff::INTERACTIVE {
         if attempt > 0 {
             retry();
             tokio::time::sleep(delay(attempt - 1, getrandom::u64().map_err(|_| "local")?)).await;

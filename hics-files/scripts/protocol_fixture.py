@@ -184,7 +184,7 @@ exec smbd --foreground --no-process-group""".replace(
                 check=False,
                 input=header.encode() + b"\n" + content,
                 capture_output=True,
-                timeout=25,
+                timeout=55,
             )
             assert secret.encode() not in completed.stdout + completed.stderr
             return completed

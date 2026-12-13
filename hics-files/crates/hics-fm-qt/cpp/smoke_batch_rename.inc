@@ -394,7 +394,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
             auto rows=listing["items"].toArray();
             auto *first=button("remoteItem-0");
             if (!user || !secret) { fail("login controls"); return; }
-            if (p.stage>=4 && p.stage!=37 && p.stage!=22 && p.stage!=23 && p.stage!=60 && p.stage!=14 && !error.isEmpty()) { qWarning()<<"remote error"<<error; fail("DAV error"); return; }
+            if (p.stage>=4 && p.stage!=37 && p.stage!=22 && p.stage!=23 && p.stage!=60 && p.stage!=14 && p.stage!=71 && p.stage!=76 && p.stage!=85 && !error.isEmpty()) { qWarning()<<"remote error"<<error; fail("DAV error"); return; }
             switch(p.stage) {
             case 0:
                 view->forceActiveFocus();
@@ -406,12 +406,18 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
                 ++p.stage;return;
             case 2:
                 if (!user->isVisible() || !secret->isVisible()) { fail("login fields hidden");return; }
+                p.stage=64;click(button("serverConnect"));return;
+            case 65:
+                if (!button("storageError") || !button("anonymousAccess")) {fail("implicit anonymous connection");return;}
                 user->setProperty("text","fixture");
-                click(button("serverConnect"));return;
+                p.stage=2;click(button("serverConnect"));return;
             case 3:
                 if (error!="signIn") {qWarning()<<"auth outcome"<<error;fail("DAV denied");return;}
                 p.stage=59; click(button("rememberPassword"));return;
             case 60:
+                p.stage=66;click(button("savePlace"));return;
+            case 67:
+                if (!button("savedPlace-0")) {fail("missing saved place");return;}
                 secret->setProperty("text","sample-only-42");
                 p.stage=3;
                 click(button("serverConnect"));return;
@@ -499,6 +505,38 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
                 p.stage=13;click(button("serverConnect"));return;
             case 14:
                 if (error!="notSaved"){fail("password still stored");return;}
+                p.stage=70;click(button("savedPlace-0"));return;
+            case 71:
+                secret->setProperty("text","sample-only-42");
+                p.stage=75;click(button("serverConnect"));return;
+            case 76:
+                if (error!="connection" || !button("savedPlace-0") || !button("lastListing-0") ||
+                    !window->grabWindow().save(m_output+".down.png")) {fail("offline place");return;}
+                click(button("lastListing-0"));return;
+            case 77:
+                if (!listing["offline"].toBool() || rows.size()!=1 || !button("offlineBanner") ||
+                    button("uploadLocal") || button("createRemoteFolder") || button("downloadRemote-0") ||
+                    !window->grabWindow().save(m_output+".offline.png")) {fail("offline listing");return;}
+                if (!first || !first->isEnabled()) {fail("offline cached folder missing");return;}
+                p.stage=81;click(first);return;
+            case 82:
+                if (!listing["offline"].toBool() || !listing["back"].toBool() || rows.isEmpty() ||
+                    button("downloadRemote-0") || button("copyRemote-0") || button("uploadLocal") ||
+                    !window->grabWindow().save(m_output+".cached-child.png")) {fail("offline child");return;}
+                click(button("remoteBack"));return;
+            case 83:
+                if (listing["back"].toBool() || !button("offlineBanner")) {fail("offline parent");return;}
+                if (!QMetaObject::invokeMethod(service,"transfer",Qt::DirectConnection,
+                    Q_ARG(QString,QString("folder")), Q_ARG(qint32,-1), Q_ARG(QString,QString()), Q_ARG(QString,QString("no-write")))) {
+                    fail("offline guard invocation");return;
+                }
+                p.stage=85;return;
+            case 85:
+                if (error!="backendUnavailable" || service->property("busy").toBool()) {fail("offline write accepted");return;}
+                p.stage=77;click(button("remoteLeave"));return;
+            case 78: click(button("removePlace-0"));return;
+            case 79:
+                if (button("savedPlace-0") || !service->property("places").toString().contains("[]")) {fail("remove saved place");return;}
                 p.stage=-1; std::fprintf(stderr,"PASS: local DAV\n"); QCoreApplication::exit(0);return;
             }
             return;

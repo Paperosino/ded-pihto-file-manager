@@ -1,6 +1,9 @@
-//! Worker-only storage adapters. Never persist or log the supplied network address.
+//! Worker-only storage adapters. Persist validated connection metadata only on explicit save.
+mod admission;
+pub use admission::Admission;
 mod mtp;
 pub mod native;
+pub mod places;
 mod shares;
 pub use gio::Cancellable;
 use gio::{
@@ -66,7 +69,35 @@ fn network_error(error: &glib::Error) -> &'static str {
         _ => "connection",
     }
 }
+fn cloud(text: &str) -> Result<Option<&str>> {
+    let Some((scheme, rest)) = text.split_once("://") else {
+        return Ok(None);
+    };
+    if !matches!(scheme, "google-drive" | "onedrive" | "owncloud" | "nextcloud") {
+        return Ok(None);
+    }
+    let host = rest.split('/').next().unwrap_or_default();
+    if host.is_empty()
+        || host.contains([':', '%'])
+        || text.len() > 4096
+        || rest.contains(['?', '#', '\\'])
+        || text.chars().any(|c| c.is_control() || c.is_whitespace())
+    {
+        return Err("invalid");
+    }
+    for part in rest.split('/').skip(1) {
+        let name =
+            percent_encoding::percent_decode_str(part).decode_utf8().map_err(|_| "invalid")?;
+        if !name.is_empty() && !native::component(scheme, &name) {
+            return Err("invalid");
+        }
+    }
+    Ok(Some(scheme))
+}
 fn network(text: &str, cancel: &Cancellable) -> Result<Value> {
+    if let Some(scheme) = cloud(text)? {
+        return mount_gvfs(text, scheme, cancel);
+    }
     let uri = address(text)?;
     if uri.scheme() == "s3" {
         return Err("unsupported");
@@ -242,7 +273,7 @@ fn with_shares(mut rows: Vec<Value>, cancel: &Cancellable) -> Value {
         rows.extend(shares);
     }
     rows.extend(mtp::devices());
-    json!({"rows":rows})
+    json!({"rows":rows,"places":places::action("places","").ok().and_then(|v|v.get("places").cloned()).unwrap_or_else(||json!([]))})
 }
 fn confirmed_path(before: &Value, path: &Path, rows: &[Value]) -> Result<Value> {
     let uri = local(path).map_err(|_| "unconfirmed")?;
@@ -261,6 +292,11 @@ pub async fn request(
     slots: &'static tokio::sync::Semaphore,
 ) -> Result<Value> {
     let row = if action == "open" { serde_json::from_str::<Value>(&input).ok() } else { None };
+    let admission = if action == "connect" || row.as_ref().is_some_and(|v| v["network"] == true) {
+        Some(Admission::acquire(row.as_ref().and_then(|v| v["uri"].as_str()).unwrap_or(&input))?)
+    } else {
+        None
+    };
     let mtp = row.as_ref().is_some_and(|v| v["mtp"] == true);
     let fuse = mtp || row.is_some_and(|v| v["fuse"] == true);
     let deadline = std::time::Duration::from_secs(if fuse { 4 } else { 30 });
@@ -269,6 +305,7 @@ pub async fn request(
         let permit = slots.acquire().await.map_err(|_| "unavailable")?;
         tokio::task::spawn_blocking(move || {
             let _permit = permit;
+            let _admission = admission;
             execute(&action, &input, &work)
         })
         .await
@@ -285,6 +322,9 @@ pub async fn request(
 
 /// Run off the UI thread. Revalidate the device record immediately before any request.
 pub fn execute(action: &str, input: &str, cancel: &Cancellable) -> Result<Value> {
+    if matches!(action, "places" | "savePlace" | "removePlace" | "snapshot") {
+        return places::action(action, input);
+    }
     if action == "connect" && input.starts_with("nfs://") {
         return shares::nfs::resolve(input, cancel);
     }
@@ -380,6 +420,20 @@ pub fn cancel(token: &Cancellable) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn cloud_routes_only_to_gvfs() {
+        let cancel = Cancellable::new();
+        cancel.cancel();
+        for scheme in ["google-drive", "onedrive", "owncloud", "nextcloud"] {
+            let url = format!("{scheme}://account@example.invalid/docs");
+            assert_eq!(cloud(&url), Ok(Some(scheme)));
+            assert!(address(&url).is_err());
+            assert_eq!(network(&url, &cancel), Err("cancelled"));
+            for invalid in ["a:b@host", "a?token=x", "a#fragment", "host/%2e%2e", "host/%0a"] {
+                assert_eq!(cloud(&format!("{scheme}://{invalid}")), Err("invalid"));
+            }
+        }
+    }
     #[test]
     fn never_navigate_after_device_replacement() {
         let before = json!({"id":"node","device":"42","uuid":"old","uri":""});

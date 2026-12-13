@@ -490,9 +490,8 @@ def write_request(conn, path, action, security, smb, login, reconnect, journal_f
             if isinstance(exc, NTSTATUSError):
                 raise
             return "connection"
-    for delay in (0, 0.3, 1, 2, 4):
-        if delay:
-            time.sleep(delay)
+    for delay in (1, 2, 4, 8, 16):
+        time.sleep(delay * (800 + secrets.randbelow(401)) / 1000)
         try:
             return recover(reconnect(), path, action, receipt, security, smb)
         except (NTSTATUSError, OSError, RuntimeError, ValueError):
@@ -511,6 +510,12 @@ def configure(lp, port):
 
 
 def run():
+    import ctypes
+
+    # exec resets the Linux dump policy. Protect the helper before reading stdin.
+    if ctypes.CDLL(None).prctl(4, 0, 0, 0, 0) != 0:
+        raise RuntimeError("cannot protect credential memory")
+
     from samba import NTSTATUSError, credentials, ntstatus
     from samba.dcerpc import security
     from samba.samba3 import libsmb_samba_internal as smb

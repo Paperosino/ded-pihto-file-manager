@@ -16,6 +16,37 @@ Dialog {
     property Item owner
     readonly property var nfsPlan: service.nfsPlan.length ? JSON.parse(service.nfsPlan) : null
     readonly property bool showNfs: !!nfsPlan && nfsPlan.address === address.text.trim() && !listing
+    readonly property bool offline: !!listing?.offline
+    readonly property var savedPlaces: service.places.length ? JSON.parse(service.places) : []
+    readonly property bool anonymousAllowed: ftpFamily || s3Address || address.text.trim().startsWith("davs://")
+    readonly property bool anonymous: anonymousAllowed && publicMode.checked
+    property var unavailablePlaces: ({})
+    property string activePlace: ""
+    property bool needsLogin: false
+    function choosePlace(place) {
+        password.clear()
+        address.text = place.address
+        loginName.text = place.user
+        systemMode.checked = false
+        agentMode.checked = place.auth === "agent" && service.agentAvailable()
+        publicMode.checked = place.auth === "anonymous"
+        implicitMode.checked = place.implicit || port990
+        remember.checked = false
+        address.forceActiveFocus()
+    }
+    Connections {
+        target: service
+        function onFailureChanged() {
+            if (["connection","offline","timeout","refused"].includes(service.failure)) dialog.unavailablePlaces = Object.assign({}, dialog.unavailablePlaces, { [dialog.activePlace]: true })
+        }
+        function onRemoteChanged() {
+            if (service.remote && !JSON.parse(service.remote).offline) {
+                const updated = Object.assign({}, dialog.unavailablePlaces)
+                delete updated[dialog.activePlace]
+                dialog.unavailablePlaces = updated
+            }
+        }
+    }
     readonly property bool s3Address: address.text.trim().startsWith("s3://")
     readonly property bool s3Listing: listing?.scheme === "s3"
     readonly property bool nativeScheme: /^(s3|sftp|davs|smb|ftps?):\/\//.test(address.text.trim())
@@ -90,6 +121,12 @@ Dialog {
         showFor(view)
         address.text = uri
     }
+    function visitRemote(index) {
+        if (!offline) { service.visit(index); return }
+        const item = listing.items[index]
+        if (index < 0 && listing.back) service.request("snapshot", listing.id + "/" + listing.parent)
+        else if (item?.cached) service.request("snapshot", listing.id + "/" + (listing.path ? listing.path + "/" : "") + item.label)
+    }
     function openUri(uri) { close(); navigate(uri) }
     property string attemptedAddress: ""
     readonly property string offeredHash: service.failure.startsWith("certificate:") && attemptedAddress === address.text.trim() ? service.failure.slice(12) : ""
@@ -97,8 +134,11 @@ Dialog {
     function connectServer(fingerprint = "") {
         if (service.busy || address.inputMethodComposing || !address.text.trim()) return
         if (useNative) {
+            needsLogin = !anonymous && !loginName.text && !/^[a-z0-9]+:\/\/[^/]*@/.test(address.text.trim())
+            if (needsLogin) { service.cancel(); return }
             attemptedAddress = address.text.trim()
-            service.login(attemptedAddress, loginName.text, password.text, agentMode.visible && agentMode.checked, remember.checked && !agentMode.checked, fingerprint)
+            activePlace = JSON.stringify([attemptedAddress, loginName.text])
+            service.login(attemptedAddress, anonymous && ftpFamily ? "anonymous" : loginName.text, password.text, agentMode.visible && agentMode.checked, remember.checked && !agentMode.checked, fingerprint)
             password.clear()
         } else service.request("connect", address.text.trim())
     }
@@ -134,7 +174,7 @@ Dialog {
             TextField {
                 id: address
                 enabled: !service.busy
-                onTextChanged: { nfsOptions.checked = false; password.clear(); implicitMode.checked = /^ftps:\/\/[^/]+:990(\/|$)/.test(text.trim()); if (dialog.ftpFamily || dialog.s3Address) systemMode.checked = false; agentMode.checked = text.trim().startsWith("sftp://") && service.agentAvailable(); remember.checked = false }
+                onTextChanged: { nfsOptions.checked = false; publicMode.checked = false; dialog.needsLogin = false; password.clear(); implicitMode.checked = /^ftps:\/\/[^/]+:990(\/|$)/.test(text.trim()); if (dialog.ftpFamily || dialog.s3Address) systemMode.checked = false; agentMode.checked = text.trim().startsWith("sftp://") && service.agentAvailable(); remember.checked = false }
                 objectName: "serverAddress"
                 inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhSensitiveData
                 Layout.fillWidth: true
@@ -184,16 +224,17 @@ Dialog {
             Layout.fillWidth: true
             LoginField {
                 id: loginName
+                onTextChanged: dialog.needsLogin = false
                 objectName: "remoteUser"
                 visible: dialog.useNative
-                enabled: !service.busy
+                enabled: !service.busy && !dialog.anonymous
                 placeholderText: dialog.s3Address ? qsTr("Access key ID") : qsTr("Username")
                 onAccepted: password.forceActiveFocus()
             }
             LoginField {
                 id: password
                 objectName: "remoteSecret"
-                visible: dialog.useNative && !agentMode.checked
+                visible: dialog.useNative && !agentMode.checked && !dialog.anonymous
                 enabled: !service.busy
                 placeholderText: dialog.s3Address ? qsTr("Secret access key") : qsTr("Password")
                 echoMode: TextInput.Password
@@ -233,7 +274,25 @@ Dialog {
                 onToggled: { password.clear(); remember.checked = false }
             }
             ToolbarButton {
+                id: publicMode
+                objectName: "anonymousAccess"
+                visible: dialog.anonymousAllowed
+                enabled: !service.busy
+                checkable: true
+                text: qsTr("Anonymous access")
+                symbol: checked ? "check" : "lock_open"
+                onToggled: { loginName.clear(); password.clear(); remember.checked = false; dialog.needsLogin = false }
+            }
+            ToolbarButton {
+                objectName: "savePlace"
+                text: qsTr("Save place")
+                symbol: "add"
+                enabled: !service.busy && (!!loginName.text || dialog.anonymous)
+                onClicked: service.request("savePlace", JSON.stringify({address:address.text.trim(),user:loginName.text,auth:dialog.anonymous ? "anonymous" : agentMode.checked ? "agent" : "password",implicit:implicitMode.checked}))
+            }
+            ToolbarButton {
                 id: remember
+                visible: !dialog.anonymous
                 objectName: "rememberPassword"
                 checkable: true
                 enabled: !agentMode.checked && !service.busy
@@ -272,12 +331,16 @@ Dialog {
         Label {
             Layout.fillWidth: true
             objectName: "storageError"
-            visible: service.failure.length > 0
+            visible: service.failure.length > 0 || dialog.needsLogin
             text: {
+                if (dialog.needsLogin) return qsTr("Select anonymous access or enter a username.")
                 if (dialog.sshOffer) return qsTr("First SSH connection. Verify this SHA-256 fingerprint with the server owner before saving the key.")
                 if (service.failure.startsWith("certificate:"))
                     return dialog.offeredHash ? qsTr("Verify this SHA-256 fingerprint with the server owner. Re-enter your password before trusting this certificate for this session.") : ""
                 switch (service.failure) {
+                case "profile": return qsTr("Could not update saved places.")
+                case "backendUnavailable": return qsTr("Connection unavailable. Nothing was queued.")
+                case "noSnapshot": return qsTr("No saved listing. Connect to refresh it.")
                 case "invalidName": return qsTr("Choose a valid name. Check the characters, length and ending.")
                 case "invalid": return qsTr("Enter a server address without credentials or query parameters.")
                 case "smbRestored": return qsTr("The connection was interrupted. The original file is back in place. Retry the replacement.")
@@ -345,10 +408,64 @@ Dialog {
                 onClicked: dialog.connectServer(dialog.offeredHash)
             }
         }
+        ListView {
+            id: places
+            visible: !dialog.listing && !dialog.showNfs && count > 0
+            model: dialog.savedPlaces
+            Layout.fillWidth: true
+            Layout.preferredHeight: Math.min(contentHeight, Theme.rowHeights[4] * 2)
+            clip: true
+            spacing: Theme.spaceXS
+            ScrollBar.vertical: ScrollBar {}
+            delegate: Rectangle {
+                id: place
+                required property int index
+                required property var modelData
+                readonly property string key: JSON.stringify([modelData.address,modelData.user])
+                readonly property bool down: !!dialog.unavailablePlaces[key]
+                width: ListView.view.width
+                height: Theme.rowHeights[4]
+                color: down ? Theme.surfaceContainerHighest : Theme.surfaceContainer
+                radius: Theme.radiusMedium
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.margins: Theme.spaceXS
+                    ToolbarButton {
+                        objectName: "savedPlace-" + place.index
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 40
+                        clip: true
+                        ToolTip.visible: hovered || activeFocus
+                        ToolTip.text: text
+                        enabled: !service.busy
+                        text: (place.down ? qsTr("Offline") + " · " : "") + (place.modelData.user ? place.modelData.user + " · " : "") + place.modelData.address
+                        symbol: place.down ? "error" : "folder"
+                        contentColor: place.down ? Theme.error : Theme.onSurface
+                        onClicked: dialog.choosePlace(place.modelData)
+                    }
+                    ToolbarButton {
+                        objectName: "lastListing-" + place.index
+                        enabled: !service.busy
+                        text: qsTr("Last listing")
+                        compact: true
+                        symbol: "history"
+                        onClicked: { dialog.choosePlace(place.modelData); service.request("snapshot",place.modelData.id) }
+                    }
+                    ToolbarButton {
+                        objectName: "removePlace-" + place.index
+                        text: qsTr("Remove place and snapshot")
+                        enabled: !service.busy
+                        compact: true
+                        symbol: "delete"
+                        onClicked: service.request("removePlace",place.modelData.id)
+                    }
+                }
+            }
+        }
         RowLayout {
             Layout.fillWidth: true
             visible: !dialog.listing && !dialog.showNfs
-            Label { Layout.fillWidth: true; text: service.busy ? qsTr("Waiting for the system…") : qsTr("Drives and mounted shares"); color: Theme.onSurface; font.pixelSize: Theme.fontLarge }
+            Label { Layout.fillWidth: true; text: service.busy && dialog.useNative ? qsTr("Connecting…") : service.busy ? qsTr("Waiting for the system…") : qsTr("Drives and mounted shares"); color: Theme.onSurface; font.pixelSize: Theme.fontLarge }
             ToolbarButton { objectName: "refreshDrives"; text: qsTr("Refresh"); symbol: "refresh"; compact: true; enabled: !service.busy; onClicked: service.request("list","") }
         }
         RowLayout {
@@ -360,20 +477,30 @@ Dialog {
                 text: qsTr("Back")
                 compact: true
                 enabled: !service.busy && !dialog.editing && (!!dialog.document || !!dialog.listing?.back)
-                onClicked: service.visit(-1)
+                onClicked: dialog.visitRemote(-1)
             }
             Label {
                 Layout.fillWidth: true
-                text: dialog.document ? dialog.document.title : qsTr("Remote folder")
+                text: dialog.offline ? (dialog.listing.path || qsTr("Saved listing")) : dialog.document ? dialog.document.title : qsTr("Connected") + " · " + qsTr("Remote folder")
                 textFormat: Text.PlainText
                 color: Theme.onSurface
                 elide: Text.ElideMiddle
             }
             ToolbarButton {
                 objectName: "remoteLeave"
-                text: service.busy ? qsTr("Cancel") : qsTr("Disconnect")
+                text: service.busy ? qsTr("Cancel") : dialog.offline ? qsTr("Close snapshot") : qsTr("Disconnect")
                 onClicked: { dialog.editing = ""; service.leave(); address.forceActiveFocus() }
             }
+        }
+        Label {
+            objectName: "offlineBanner"
+            Layout.fillWidth: true
+            visible: dialog.offline
+            padding: Theme.spaceM
+            wrapMode: Text.Wrap
+            color: Theme.onPrimaryContainer
+            background: Rectangle { radius: Theme.radiusMedium; color: Theme.primaryContainer }
+            text: dialog.offline ? qsTr("Offline · Saved on %1 · Read only").arg(Qt.formatDateTime(new Date(dialog.listing.saved * 1000), "dd.MM.yyyy HH:mm")) : ""
         }
         Label {
             objectName: "objectStorageBanner"
@@ -383,7 +510,7 @@ Dialog {
             padding: Theme.spaceM
             color: Theme.onPrimaryContainer
             background: Rectangle { color: Theme.primaryContainer; radius: Theme.radiusMedium }
-            text: dialog.s3Listing ? qsTr("S3 object storage · Read only. Folders are key prefixes. Renaming requires a non-atomic copy and delete.") : qsTr("s3://server/bucket/ · HTTPS, us-east-1. Leave both fields empty for public access.")
+            text: dialog.s3Listing ? qsTr("S3 object storage · Read only. Folders are key prefixes. Renaming requires a non-atomic copy and delete.") : qsTr("s3://server/bucket/ · HTTPS, us-east-1. Select anonymous access for public buckets.")
         }
         Label {
             objectName: "smbRecoveryStatus"
@@ -416,7 +543,7 @@ Dialog {
             textFormat: Text.PlainText
         }
         Flow {
-            visible: !dialog.s3Listing && !!dialog.listing && !dialog.document && !dialog.editing
+            visible: !dialog.offline && !dialog.s3Listing && !!dialog.listing && !dialog.document && !dialog.editing
             Layout.fillWidth: true
             spacing: Theme.spaceXS
             ToolbarButton {
@@ -493,7 +620,7 @@ Dialog {
         }
         Label {
             Layout.fillWidth: true
-            visible: !!dialog.listing && !dialog.document && !dialog.confirming
+            visible: !dialog.offline && !!dialog.listing && !dialog.document && !dialog.confirming
             text: dialog.editing === "upload" && dialog.ftpFamily
                 ? qsTr("FTP adds a unique prefix to avoid overwriting a file.")
                 : dialog.editing === "upload" ? qsTr("Source: %1").arg(dialog.uploadName) : qsTr("Download to %1").arg(dialog.localPath)
@@ -512,8 +639,8 @@ Dialog {
             spacing: Theme.spaceXS
             model: dialog.listing?.items || []
             ScrollBar.vertical: ScrollBar {}
-            Keys.onReturnPressed: if (currentIndex >= 0 && !service.busy) service.visit(currentIndex)
-            Keys.onPressed: event => { if (event.key === Qt.Key_Backspace && dialog.listing?.back && !service.busy) { event.accepted = true; service.visit(-1) } }
+            Keys.onReturnPressed: if (currentIndex >= 0 && !service.busy) dialog.visitRemote(currentIndex)
+            Keys.onPressed: event => { if (event.key === Qt.Key_Backspace && dialog.listing?.back && !service.busy) { event.accepted = true; dialog.visitRemote(-1) } }
             Label {
                 visible: !remoteList.count
                 anchors.centerIn: parent
@@ -526,9 +653,9 @@ Dialog {
                 required property int index
                 width: ListView.view.width
                 objectName: "remoteItem-" + index
-                enabled: !service.busy
+                enabled: !service.busy && (!dialog.offline || !!modelData.cached)
                 Accessible.name: modelData.label
-                onClicked: { remoteList.currentIndex = index; service.visit(index) }
+                onClicked: { remoteList.currentIndex = index; dialog.visitRemote(index) }
                 contentItem: RowLayout {
                     MaterialIcon { symbol: remoteRow.modelData.folder ? "folder" : "draft"; color: Theme.primary }
                     Label {
@@ -541,7 +668,7 @@ Dialog {
                     }
                     ToolbarButton {
                         objectName: "downloadRemote-" + remoteRow.index
-                        visible: !remoteRow.modelData.folder
+                        visible: !dialog.offline && !remoteRow.modelData.folder
                         symbol: "download"
                         compact: true
                         text: qsTr("Download")
@@ -549,7 +676,7 @@ Dialog {
                     }
                     ToolbarButton {
                         objectName: "copyRemote-" + remoteRow.index
-                        visible: !dialog.basicTransfer && !remoteRow.modelData.folder
+                        visible: !dialog.offline && !dialog.basicTransfer && !remoteRow.modelData.folder
                         symbol: "content_copy"
                         compact: true
                         text: qsTr("Make a copy")
@@ -571,7 +698,7 @@ Dialog {
                         text: qsTr("Delete from server")
                         onClicked: dialog.confirmChange("delete", remoteRow.index, remoteRow.modelData.label)
                     }
-                    MaterialIcon { symbol: "chevron_right"; color: Theme.onSurfaceVariant }
+                    MaterialIcon { visible: !dialog.offline || !!remoteRow.modelData.cached; symbol: "chevron_right"; color: Theme.onSurfaceVariant }
                 }
                 background: Rectangle {
                     color: remoteRow.down ? Theme.primaryContainer : remoteRow.hovered ? Theme.surfaceContainerHighest : Theme.surfaceContainer

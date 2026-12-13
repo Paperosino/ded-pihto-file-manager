@@ -17,6 +17,7 @@ pub enum PollState {
 #[derive(Clone, Debug)]
 pub struct PollPolicy {
     state: PollState,
+    network: bool,
     last_access: Instant,
 }
 impl PollPolicy {
@@ -25,7 +26,17 @@ impl PollPolicy {
     /// Start an active subscription at the supplied monotonic time.
     #[must_use]
     pub fn new(now: Instant) -> Self {
-        Self { state: PollState::Active, last_access: now }
+        Self { state: PollState::Active, last_access: now, network: false }
+    }
+    /// Remote mounts need a slower directory revalidation cycle.
+    #[must_use]
+    pub fn network(now: Instant) -> Self {
+        Self { network: true, ..Self::new(now) }
+    }
+    /// Network mount wakeups must respect the observation floor.
+    #[must_use]
+    pub fn is_network(&self) -> bool {
+        self.network
     }
     /// Change visibility/focus. Becoming active also counts as user access.
     pub fn set_state(&mut self, state: PollState, now: Instant) {
@@ -50,6 +61,7 @@ impl PollPolicy {
             return None;
         }
         match self.state {
+            PollState::Active | PollState::Visible if self.network => Some(Duration::from_secs(10)),
             PollState::Active => Some(Duration::from_secs(1)),
             PollState::Visible => Some(Duration::from_secs(5)),
             PollState::Background => Some(Duration::from_secs(30)),
@@ -60,6 +72,19 @@ impl PollPolicy {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn network_mount_never_uses_local_one_second_ttl() {
+        let now = Instant::now();
+        let mut policy = PollPolicy::network(now);
+        for (state, seconds) in
+            [(PollState::Active, 10), (PollState::Visible, 10), (PollState::Background, 30)]
+        {
+            policy.set_state(state, now);
+            assert_eq!(policy.interval(now), Some(Duration::from_secs(seconds)));
+        }
+        policy.set_state(PollState::Suspended, now);
+        assert_eq!(policy.interval(now), None);
+    }
     #[test]
     fn intervals_idle_boundary_touch_and_resume_use_monotonic_time() {
         let start = Instant::now();

@@ -69,6 +69,7 @@ impl Entry {
 }
 /// One dialog owns one connection. Only indices from its current listing can be selected.
 pub struct Browser {
+    profile: (String, String),
     transport: Transport,
     stack: Vec<Url>,
     entries: Vec<Entry>,
@@ -115,6 +116,10 @@ fn valid_name(s: &str) -> bool {
 }
 
 impl Browser {
+    /// Current remote directory for admission accounting.
+    pub fn location(&self) -> Result<&str> {
+        self.stack.last().map(Url::as_str).ok_or("changed")
+    }
     /// Establish a verified connection and return its initial directory.
     pub async fn connect(
         text: &str,
@@ -167,15 +172,24 @@ impl Browser {
         {
             return Err("invalid");
         }
+        let profile = (
+            text.to_owned(),
+            if matches!(url.scheme(), "ftp" | "ftps") && user == "anonymous" && password.is_empty()
+            {
+                String::new()
+            } else {
+                user.clone()
+            },
+        );
         let transport = if url.scheme() == "s3" {
             Transport::S3(s3::client(&url, user, password)?)
         } else if matches!(url.scheme(), "ftp" | "ftps") {
-            if password.chars().any(char::is_control) || (user.is_empty() && !password.is_empty()) {
+            if password.chars().any(char::is_control) || user.is_empty() {
                 return Err("invalid");
             }
             Transport::Ftp(ftp::Login {
                 choice,
-                user: if user.is_empty() { "anonymous".to_owned() } else { user },
+                user,
                 password: SessionSecret(password),
                 pasv: false.into(),
             })
@@ -212,7 +226,8 @@ impl Browser {
                 .map_err(|_| "connection")?;
             Transport::Dav { client, user, password: SessionSecret(password) }
         };
-        let mut browser = Browser { transport, stack: vec![], entries: vec![], smb_pending: None };
+        let mut browser =
+            Browser { profile, transport, stack: vec![], entries: vec![], smb_pending: None };
         let mut view = browser.list(url).await?;
         if let Some((url, user, password)) = save {
             if auth::vault(&url, &user, auth::Operation::Save(password)).await.is_err() {
@@ -254,10 +269,7 @@ impl Browser {
             Transport::Sftp { session, .. } => {
                 let file = session.open(decode(row.url.path())?).await.map_err(|_| "connection")?;
                 let mut data = Vec::new();
-                file.take(MAX_PREVIEW as u64 + 1)
-                    .read_to_end(&mut data)
-                    .await
-                    .map_err(|_| "connection")?;
+                pump(file.take(MAX_PREVIEW as u64 + 1), &mut data).await?;
                 data
             },
             Transport::Dav { client, user, password } => {
@@ -420,9 +432,24 @@ impl Browser {
         } else {
             "unsupported"
         };
-        Ok(
-            json!({"space":space,"items":items,"scheme":url_scheme,"recovery":recovery,"caps":if url_scheme=="s3" {s3::caps()} else {json!({"caseSensitive":if smb {Some(false)} else {None}})},"skipped":skipped,"back":self.stack.len()>1,"available":quota.available.map(|v|v.to_string()),"used":quota.used.map(|v|v.to_string())}),
-        )
+        let mut view = json!({"space":space,"items":items,"scheme":url_scheme,"recovery":recovery,"caps":if url_scheme=="s3" {s3::caps()} else {json!({"caseSensitive":if smb {Some(false)} else {None}})},"skipped":skipped,"back":self.stack.len()>1,"available":quota.available.map(|v|v.to_string()),"used":quota.used.map(|v|v.to_string())});
+        if let (Some(root), Some(current)) = (self.stack.first(), self.stack.last()) {
+            if let Some(rel) = current.path().strip_prefix(root.path()) {
+                let path = decode(rel.trim_end_matches('/'))?;
+                if super::places::record(
+                    self.profile.0.clone(),
+                    self.profile.1.clone(),
+                    path,
+                    view.clone(),
+                )
+                .await
+                .is_err()
+                {
+                    view["warning"] = json!("profile");
+                }
+            }
+        }
+        Ok(view)
     }
 }
 
@@ -480,6 +507,7 @@ pub use ftp::CertificateChoice;
 mod smb;
 mod transfer;
 pub use auth::forget;
+pub use transfer::pump;
 
 struct SftpLogin {
     user: String,
