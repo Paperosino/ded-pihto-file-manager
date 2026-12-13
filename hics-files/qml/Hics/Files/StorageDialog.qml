@@ -102,6 +102,7 @@ Dialog {
                 case "signIn": return qsTr("Access denied. Sign in through the system and try again.")
                 case "cancelled": return qsTr("Connection cancelled.")
                 case "denied": return qsTr("Permission to manage the drive was denied.")
+                case "unconfirmed": return qsTr("The drive state could not be verified. Refresh before retrying.")
                 case "changed": return qsTr("The drive changed. Refresh the list before trying again.")
                 case "timeout": return qsTr("The request timed out. Refresh to check the result.")
                 default: return qsTr("The operation failed. Refresh and try again.")
@@ -113,7 +114,7 @@ Dialog {
         }
         RowLayout {
             Layout.fillWidth: true
-            Label { Layout.fillWidth: true; text: service.busy ? qsTr("Waiting for the system…") : qsTr("Drives"); color: Theme.onSurface; font.pixelSize: Theme.fontLarge }
+            Label { Layout.fillWidth: true; text: service.busy ? qsTr("Waiting for the system…") : qsTr("Drives and mounted shares"); color: Theme.onSurface; font.pixelSize: Theme.fontLarge }
             ToolbarButton { objectName: "refreshDrives"; text: qsTr("Refresh"); symbol: "refresh"; compact: true; enabled: !service.busy; onClicked: service.request("list","") }
         }
         ListView {
@@ -125,7 +126,7 @@ Dialog {
             spacing: Theme.spaceXS
             model: service.devices.length ? JSON.parse(service.devices) : []
             ScrollBar.vertical: ScrollBar {}
-            Label { anchors.centerIn: parent; visible: !volumes.count && !service.busy && !service.failure; text: qsTr("No removable drives found."); color: Theme.onSurfaceVariant; width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap }
+            Label { anchors.centerIn: parent; visible: !volumes.count && !service.busy && !service.failure; text: qsTr("No drives or mounted shares found."); color: Theme.onSurfaceVariant; width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap }
             delegate: Rectangle {
                 id: volume
                 required property int index
@@ -133,7 +134,7 @@ Dialog {
                 width: ListView.view.width
                 function perform(action) { service.request(action, JSON.stringify(modelData)) }
                 function showActions(x = Theme.spaceM, y = height) {
-                    if (!service.busy) volumeMenu.popup(volume, x, y)
+                    if (!service.busy && !modelData.network) volumeMenu.popup(volume, x, y)
                 }
                 Keys.onPressed: event => {
                     if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) {
@@ -156,7 +157,7 @@ Dialog {
                         readonly property bool selectedForAction: volumeMenu.currentIndex === 1 && enabled
                         text: volume.modelData.uri ? qsTr("Unmount") : qsTr("Eject")
                         symbol: "eject"
-                        enabled: !!volume.modelData.uri || !!volume.modelData.drive
+                        enabled: !volume.modelData.network && (!!volume.modelData.uri || !!volume.modelData.drive)
                         onTriggered: volume.perform(volume.modelData.uri ? "unmount" : "eject")
                     }
                 }
@@ -181,7 +182,7 @@ Dialog {
                         text: volume.modelData.uri ? qsTr("Unmount") : qsTr("Eject")
                         symbol: "eject"
                         compact: dialog.width < 460
-                        visible: !!volume.modelData.uri || !!volume.modelData.drive
+                        visible: !volume.modelData.network && (!!volume.modelData.uri || !!volume.modelData.drive)
                         enabled: !service.busy
                         onClicked: volume.perform(volume.modelData.uri ? "unmount" : "eject")
                     }

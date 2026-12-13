@@ -821,6 +821,8 @@ dependencies = [
  "hics-fm-unicode",
  "ignore",
  "libc",
+ "rustix 1.1.2",
+ "serde",
  "serde_json",
  "tantivy",
  "tempfile",
@@ -833,6 +835,7 @@ version = "0.1.0"
 dependencies = [
  "gio",
  "hics-fm-core",
+ "rustix 1.1.2",
  "serde_json",
 ]
 

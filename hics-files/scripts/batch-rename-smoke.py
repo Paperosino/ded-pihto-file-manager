@@ -157,8 +157,17 @@ try:
         assert run.returncode == 0 and b'PASS: search and reveal' in run.stderr, run.stderr[-2500:]
         assert b'hics-fm-qml:' not in run.stderr and inventory(home) == before, run.stderr
         assert (private['cache'] / 'hics-fm/index').stat().st_mode & 0o777 == 0o700
-        assert not list((private['cache'] / 'hics-fm/index').iterdir()), 'session index leaked'
-        print('PASS: indexed search, exclusion, cached substring, Escape and reveal')
+        cache = private['cache'] / 'hics-fm/index'
+        for slot in ('catalog-v3', 'text-v3'):
+            assert (cache / slot / 'meta.json').is_file()
+            assert all(f.stat().st_mode & 0o077 == 0 for f in (cache / slot).iterdir())
+        env.update(HICS_SEARCH_REOPEN='1', HICS_FM_SMOKE_OUTPUT=str(case / 'warm'))
+        warm = subprocess.run([str(binary), '--smoke-test'], env=env, capture_output=True, timeout=42)
+        (case / 'warm.log').write_bytes(warm.stderr)
+        assert warm.returncode == 0 and b'PASS: search and reveal' in warm.stderr, warm.stderr[-2500:]
+        assert b'hics-fm-qml:' not in warm.stderr and inventory(home) == before, warm.stderr
+        assert not list(cache.iterdir()), 'delete index left files behind'
+        print('PASS: name and content search, two processes, reveal, exclusion and deletion')
         result['status'] = 'passed'
     elif a.flow == 'empty':
         (home / '.only-hidden').mkdir()

@@ -17,19 +17,25 @@ Dialog {
     property Item owner
     property string folderUri: ""
     property bool walk: false
+    property bool byContent: false
+    readonly property bool fullText: byContent || input.text.trim().startsWith("content:")
     property bool everywhere: false
     readonly property var report: search.snapshot.length ? JSON.parse(search.snapshot) : ({})
     signal reveal(var item, var hit)
     function showFor(view, query) {
         owner = view
         folderUri = view.activeDirectoryModel.canonicalLocation(view.activeLocation)
+        byContent = false
+        walk = false
         input.text = query
         open()
     }
     function submit() {
         debounce.stop()
         if (!visible || !input.text.trim().length || input.inputMethodComposing) return
-        search.run(everywhere ? owner.directoryModel.homeLocation() : folderUri, input.text, walk)
+        const text = byContent && !input.text.trim().startsWith("content:") ? "content:" + input.text : input.text
+        if (text.trim() === "content:") return
+        search.run(everywhere ? owner.directoryModel.homeLocation() : folderUri, text, walk && !fullText)
     }
     function restart() {
         debounce.stop()
@@ -56,6 +62,17 @@ Dialog {
             Layout.fillWidth: true
             MaterialIcon { symbol: "search"; color: Theme.primary }
             Label { text: qsTr("Find files"); font.family: Theme.fontFamily; font.pixelSize: Theme.fontExtraLarge; color: Theme.onSurface; Layout.fillWidth: true }
+            ToolbarButton {
+                objectName: "clearCatalog"
+                text: qsTr("Delete index")
+                symbol: "delete"
+                compact: dialog.width < 560
+                onClicked: {
+                    input.clear()
+                    debounce.stop()
+                    search.clear_catalog()
+                }
+            }
             ToolbarButton { text: qsTr("Close"); symbol: "close"; compact: true; onClicked: dialog.close() }
         }
         TextField {
@@ -67,7 +84,7 @@ Dialog {
             rightPadding: Theme.padXL
             color: Theme.onSurface
             placeholderTextColor: Theme.onSurfaceVariant
-            placeholderText: qsTr("Search by name")
+            placeholderText: dialog.fullText ? qsTr("Search for words in files") : qsTr("Search by name")
             Accessible.name: placeholderText
             font.family: Theme.fontFamily
             selectByMouse: true
@@ -89,7 +106,26 @@ Dialog {
             spacing: Theme.spaceXS
             ToolbarButton { objectName: "searchSubtree"; text: qsTr("This folder and subfolders"); checked: !dialog.everywhere; onClicked: { dialog.everywhere = false; dialog.restart() } }
             ToolbarButton { objectName: "searchHome"; text: qsTr("Home folder"); checked: dialog.everywhere; onClicked: { dialog.everywhere = true; dialog.restart() } }
-            ToolbarButton { objectName: "searchWalk"; text: qsTr("Without index"); checked: dialog.walk; onClicked: { dialog.walk = !dialog.walk; dialog.restart() } }
+            ToolbarButton {
+                objectName: "searchContent"
+                text: qsTr("File contents")
+                checked: dialog.fullText
+                onClicked: {
+                    dialog.byContent = !dialog.fullText
+                    if (!dialog.byContent) input.text = input.text.trim().replace(/^content:/, "")
+                    dialog.walk = false
+                    input.forceActiveFocus()
+                    dialog.restart()
+                }
+            }
+            ToolbarButton { objectName: "searchWalk"; text: qsTr("Without index"); enabled: !dialog.fullText; checked: dialog.walk && !dialog.fullText; onClicked: { dialog.walk = !dialog.walk; dialog.restart() } }
+        }
+        Label {
+            Layout.fillWidth: true
+            visible: !!dialog.report.cleared || dialog.fullText
+            color: Theme.onSurfaceVariant
+            wrapMode: Text.Wrap
+            text: dialog.report.cleared ? qsTr("Index deleted.") : qsTr("Text files up to 8 MiB. Search terms are indexed on this device.")
         }
         Label { id: progress; visible: false; text: dialog.walk ? qsTr("Searching folders…") : qsTr("Searching the index…"); color: Theme.onSurfaceVariant }
         Label {
@@ -141,6 +177,17 @@ Dialog {
                             Layout.fillWidth: true
                             spacing: Theme.spaceXS
                             Label { Layout.fillWidth: true; text: hit.modelData.name; color: Theme.onSurface; textFormat: Text.PlainText; elide: Text.ElideMiddle; font.family: Theme.fontFamily }
+                            Label {
+                                Layout.fillWidth: true
+                                visible: !!hit.modelData.snippet
+                                text: hit.modelData.snippet || ""
+                                textFormat: Text.PlainText
+                                wrapMode: Text.Wrap
+                                maximumLineCount: 2
+                                elide: Text.ElideRight
+                                color: Theme.onSurface
+                                font.family: Theme.fontFamily
+                            }
                             Label { Layout.fillWidth: true; text: hit.modelData.folder; color: Theme.onSurfaceVariant; textFormat: Text.PlainText; elide: Text.ElideMiddle; font.family: Theme.fontFamily }
                         }
                         Label { visible: dialog.width > 520 && !hit.modelData.directory; text: Format.dataSizeText(hit.modelData.size); color: Theme.onSurfaceVariant }
@@ -151,10 +198,17 @@ Dialog {
             EmptyState {
                 anchors.fill: parent
                 visible: !!dialog.report.rows && !dialog.report.partial && !results.count && !search.busy
-                reason: dialog.report.failed ? qsTr("Search is unavailable.") : dialog.walk ? qsTr("No matching files.") : qsTr("No matches in the index.")
-                primaryText: dialog.walk ? qsTr("Try again") : qsTr("Search without the index")
+                reason: dialog.report.needsIndex ? qsTr("Enable indexing in settings to search file contents.") : dialog.report.failed ? qsTr("Search is unavailable.") : dialog.walk ? qsTr("No matching files.") : qsTr("No matches in the index.")
+                primaryText: dialog.fullText ? qsTr("Search by name") : dialog.walk ? qsTr("Try again") : qsTr("Search without the index")
                 primarySymbol: "search"
-                onPrimaryRequested: { dialog.walk = true; dialog.submit() }
+                onPrimaryRequested: {
+                    if (dialog.fullText) {
+                        dialog.byContent = false
+                        input.text = input.text.trim().replace(/^content:/, "")
+                        dialog.walk = false
+                    } else dialog.walk = true
+                    dialog.submit()
+                }
             }
         }
     }

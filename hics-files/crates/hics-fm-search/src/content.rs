@@ -1,0 +1,97 @@
+//! Explicit full-text indexing. Do not use external handlers or follow a replaced path.
+use super::{Result, stamp};
+use rustix::fs::{Mode, OFlags, ResolveFlags, openat2};
+use std::{
+    fs::{File, Metadata},
+    io::Read,
+    path::Path,
+    time::{Duration, Instant},
+};
+
+const INPUT: u64 = 8 * 1024 * 1024;
+const OUTPUT: usize = 1024 * 1024;
+
+pub(super) fn open(root: &File, relative: &Path, expected: &Metadata) -> Option<File> {
+    if !expected.is_file() || expected.len() > INPUT {
+        return None;
+    }
+    let fd = openat2(
+        root,
+        relative,
+        OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NOFOLLOW | OFlags::NONBLOCK,
+        Mode::empty(),
+        ResolveFlags::BENEATH | ResolveFlags::NO_SYMLINKS | ResolveFlags::NO_XDEV,
+    )
+    .ok()?;
+    let file = File::from(fd);
+    let actual = file.metadata().ok()?;
+    (actual.is_file() && stamp(&actual) == stamp(expected)).then_some(file)
+}
+
+pub(super) fn text(
+    root: &File,
+    relative: &Path,
+    meta: &Metadata,
+    cancel: &impl Fn() -> bool,
+) -> Result<Option<String>> {
+    let Some(mut file) = open(root, relative, meta) else { return Ok(None) };
+    let start = Instant::now();
+    let mut input = Vec::new();
+    let mut chunk = [0u8; 16384];
+    while input.len() < OUTPUT + 4 {
+        if cancel() {
+            return Err("cancelled".into());
+        }
+        if start.elapsed() >= Duration::from_secs(2) {
+            return Ok(None);
+        }
+        let Ok(n) = file.read(&mut chunk) else { return Ok(None) };
+        if n == 0 {
+            break;
+        }
+        if chunk[..n].contains(&0) {
+            return Ok(None);
+        }
+        input.extend_from_slice(&chunk[..n]);
+    }
+    if !file.metadata().is_ok_and(|m| stamp(&m) == stamp(meta)) {
+        return Ok(None);
+    }
+    let raw = match std::str::from_utf8(&input) {
+        Ok(s) => s,
+        Err(e) if e.error_len().is_none() && input.len() > OUTPUT => {
+            std::str::from_utf8(&input[..e.valid_up_to()])?
+        },
+        Err(_) => return Ok(None),
+    };
+    let clean: String = raw.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
+    let mut text = hics_fm_unicode::prepare_report_field(&clean)?.folded;
+    if text.len() > OUTPUT {
+        let mut end = OUTPUT;
+        while !text.is_char_boundary(end) {
+            end -= 1;
+        }
+        text.truncate(end);
+    }
+    Ok((start.elapsed() < Duration::from_secs(2)).then_some(text))
+}
+
+/// Keep only a short, plain-text window around the first matching term.
+pub(super) fn snippet(text: &str, query: &str) -> String {
+    let start = query
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|s| !s.is_empty())
+        .filter_map(|s| text.find(s))
+        .min()
+        .unwrap_or(0);
+    let left = text[..start].char_indices().rev().nth(59).map_or(0, |(i, _)| i);
+    text[left..].chars().take(200).collect()
+}
+
+#[test]
+fn bounded_unicode_excerpt() {
+    let text = format!("{}глава {}", "начало ".repeat(100), "данные ".repeat(100));
+    let excerpt = snippet(&text, "глава");
+    assert_eq!(excerpt.chars().count(), 200);
+    assert!(excerpt.contains("глава"));
+}

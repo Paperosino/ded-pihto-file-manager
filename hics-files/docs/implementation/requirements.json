@@ -5149,10 +5149,10 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "crates/hics-fm-storage/src/lib.rs + crates/hics-fm-qt/src/storage.rs: UDisks2 Filesystem.Mount with interactive authorization allowed. Real polkit prompt unverified."
+    "crates/hics-fm-storage/src/{lib,shares}.rs + qml/Hics/Files/StorageDialog.qml: UDisks2 Mount, denial and retry, post-Mount revalidation. Actual polkit pending."
    ],
    "verification_evidence": [
-    "scripts/batch-rename-smoke.py --flow storage with private bus, local GIO only. No real devices or remote hosts."
+    "cargo test -p hics-fm-storage and scripts/batch-rename-smoke.py --flow storage (private service)"
    ]
   },
   {
@@ -5204,9 +5204,13 @@
    "source": "docs/spec/18-system-integration.md",
    "line": 103,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "crates/hics-fm-storage/src/{lib,shares}.rs + qml/Hics/Files/StorageDialog.qml: Mounted NFS, SMB, SSHFS and DAV paths feed ordinary local navigation. No live server."
+   ],
+   "verification_evidence": [
+    "cargo test -p hics-fm-storage and scripts/batch-rename-smoke.py --flow storage (private service)"
+   ]
   },
   {
    "id": "REQ-INT-060",
@@ -9280,9 +9284,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 452,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "crates/hics-fm-storage/src/{lib,shares}.rs + qml/Hics/Files/StorageDialog.qml: Kernel NFS mounts via mountinfo, no NFS protocol implementation. Live server pending."
+   ],
+   "verification_evidence": [
+    "cargo test -p hics-fm-storage and scripts/batch-rename-smoke.py --flow storage (private service)"
+   ]
   },
   {
    "id": "REQ-NET-034",
@@ -9973,9 +9981,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 1210,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "crates/hics-fm-storage/src/{lib,shares}.rs + qml/Hics/Files/StorageDialog.qml: Rejected embedded password checked against captured GUI stderr. No protocol server logging test."
+   ],
+   "verification_evidence": [
+    "cargo test -p hics-fm-storage and scripts/batch-rename-smoke.py --flow storage (private service)"
+   ]
   },
   {
    "id": "REQ-NET-111",
@@ -12412,12 +12424,12 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 768,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-search/src/lib.rs + qml/Hics/Files/SearchDialog.qml: Session Tantivy index for filenames only. No full text."
+    "crates/hics-fm-search/src/{durable,content,lib}.rs + qml/Hics/Files/SearchDialog.qml: Tantivy content field with word matching and explicit content mode."
    ],
    "verification_evidence": [
-    "index_and_walk_agree_across_changes and scripts/batch-rename-smoke.py --flow search"
+    "cargo test -p hics-fm-search and scripts/batch-rename-smoke.py --flow search (cold and warm)"
    ]
   },
   {
@@ -12425,9 +12437,13 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 769,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "crates/hics-fm-search/src/{durable,content,lib}.rs + qml/Hics/Files/SearchDialog.qml: Schema and payload version checked on reopen. Metadata corruption tested, dedicated version migration fixture pending."
+   ],
+   "verification_evidence": [
+    "cargo test -p hics-fm-search and scripts/batch-rename-smoke.py --flow search (cold and warm)"
+   ]
   },
   {
    "id": "REQ-SEARCH-028",
@@ -12496,9 +12512,13 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 872,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-search/src/{durable,content,lib}.rs + qml/Hics/Files/SearchDialog.qml: Committed cursor and documents recovered after killing a child process on a 1500-file tree."
+   ],
+   "verification_evidence": [
+    "cargo test -p hics-fm-search and scripts/batch-rename-smoke.py --flow search (cold and warm)"
+   ]
   },
   {
    "id": "REQ-SEARCH-035",
@@ -12532,27 +12552,39 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 907,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-search/src/{durable,content,lib}.rs + qml/Hics/Files/SearchDialog.qml: Reopened a partial commit, verified a nonzero resume offset and equality with the complete walk."
+   ],
+   "verification_evidence": [
+    "cargo test -p hics-fm-search and scripts/batch-rename-smoke.py --flow search (cold and warm)"
+   ]
   },
   {
    "id": "REQ-SEARCH-039",
    "source": "docs/spec/09-search-and-index.md",
    "line": 966,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "crates/hics-fm-search/src/{durable,content,lib}.rs + qml/Hics/Files/SearchDialog.qml: Truncated segment and malformed metadata both trigger rebuild. Other corruption classes unverified."
+   ],
+   "verification_evidence": [
+    "cargo test -p hics-fm-search and scripts/batch-rename-smoke.py --flow search (cold and warm)"
+   ]
   },
   {
    "id": "REQ-SEARCH-040",
    "source": "docs/spec/09-search-and-index.md",
    "line": 967,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "crates/hics-fm-search/src/{durable,content,lib}.rs + qml/Hics/Files/SearchDialog.qml: Ordered cursor prunes committed siblings. Traversal cost after restart not instrumented."
+   ],
+   "verification_evidence": [
+    "cargo test -p hics-fm-search and scripts/batch-rename-smoke.py --flow search (cold and warm)"
+   ]
   },
   {
    "id": "REQ-SEARCH-041",
@@ -12568,12 +12600,12 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 991,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-search/src/lib.rs + qml/Hics/Files/SearchDialog.qml: Private XDG cache index directory, cleaned up on orderly exit."
+    "crates/hics-fm-search/src/{durable,content,lib}.rs + qml/Hics/Files/SearchDialog.qml: Persistent XDG cache directories, 0700 root checked between two GUI processes."
    ],
    "verification_evidence": [
-    "index_and_walk_agree_across_changes and scripts/batch-rename-smoke.py --flow search"
+    "cargo test -p hics-fm-search and scripts/batch-rename-smoke.py --flow search (cold and warm)"
    ]
   },
   {
@@ -12644,9 +12676,13 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 1035,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "crates/hics-fm-search/src/{durable,content,lib}.rs + qml/Hics/Files/SearchDialog.qml: Private directories and files checked after commit. Other-user test pending."
+   ],
+   "verification_evidence": [
+    "cargo test -p hics-fm-search and scripts/batch-rename-smoke.py --flow search (cold and warm)"
+   ]
   },
   {
    "id": "REQ-SEARCH-051",
@@ -12662,27 +12698,39 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 1090,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "crates/hics-fm-search/src/{durable,content,lib}.rs + qml/Hics/Files/SearchDialog.qml: UTF-8 extraction bounded by size and elapsed-time checks. No hard interrupt for a blocked read."
+   ],
+   "verification_evidence": [
+    "cargo test -p hics-fm-search and scripts/batch-rename-smoke.py --flow search (cold and warm)"
+   ]
   },
   {
    "id": "REQ-SEARCH-053",
    "source": "docs/spec/09-search-and-index.md",
    "line": 1091,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-search/src/{durable,content,lib}.rs + qml/Hics/Files/SearchDialog.qml: NUL-containing input excluded by the text reader."
+   ],
+   "verification_evidence": [
+    "cargo test -p hics-fm-search and scripts/batch-rename-smoke.py --flow search (cold and warm)"
+   ]
   },
   {
    "id": "REQ-SEARCH-054",
    "source": "docs/spec/09-search-and-index.md",
    "line": 1092,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-search/src/{durable,content,lib}.rs + qml/Hics/Files/SearchDialog.qml: ICU NFC and control-character replacement tested with decomposed Cyrillic and tab."
+   ],
+   "verification_evidence": [
+    "cargo test -p hics-fm-search and scripts/batch-rename-smoke.py --flow search (cold and warm)"
+   ]
   },
   {
    "id": "REQ-SEARCH-055",
@@ -12796,9 +12844,13 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 1257,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-search/src/{durable,content,lib}.rs + qml/Hics/Files/SearchDialog.qml: Plain text excerpts capped at 200 Unicode scalar values in content::snippet."
+   ],
+   "verification_evidence": [
+    "cargo test -p hics-fm-search and scripts/batch-rename-smoke.py --flow search (cold and warm)"
+   ]
   },
   {
    "id": "REQ-SEARCH-067",
@@ -12930,18 +12982,26 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 1462,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "crates/hics-fm-search/src/{durable,content,lib}.rs + qml/Hics/Files/SearchDialog.qml: Disabled configuration purges both slots on next search. No live settings watcher."
+   ],
+   "verification_evidence": [
+    "cargo test -p hics-fm-search and scripts/batch-rename-smoke.py --flow search (cold and warm)"
+   ]
   },
   {
    "id": "REQ-SEARCH-081",
    "source": "docs/spec/09-search-and-index.md",
    "line": 1463,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "crates/hics-fm-search/src/{durable,content,lib}.rs + qml/Hics/Files/SearchDialog.qml: GUI deletion empties both managed slots. Pre-migration cache remnants not tested."
+   ],
+   "verification_evidence": [
+    "cargo test -p hics-fm-search and scripts/batch-rename-smoke.py --flow search (cold and warm)"
+   ]
   },
   {
    "id": "REQ-SEARCH-082",

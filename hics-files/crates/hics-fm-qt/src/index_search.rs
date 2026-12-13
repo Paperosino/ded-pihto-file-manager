@@ -15,6 +15,8 @@ mod qobject {
         #[qinvokable]
         fn run(self: Pin<&mut SearchModel>, root: QString, text: QString, walk: bool);
         #[qinvokable]
+        fn clear_catalog(self: Pin<&mut SearchModel>);
+        #[qinvokable]
         fn cancel(self: Pin<&mut SearchModel>);
     }
     impl cxx_qt::Threading for SearchModel {}
@@ -41,11 +43,15 @@ impl qobject::SearchModel {
         self.as_mut().set_snapshot(QString::default());
         self.set_busy(false);
     }
-    fn run(mut self: Pin<&mut Self>, root: QString, text: QString, walk: bool) {
+    fn clear_catalog(self: Pin<&mut Self>) {
+        self.start(None)
+    }
+    fn run(self: Pin<&mut Self>, root: QString, text: QString, walk: bool) {
+        self.start(Some((root.to_string(), text.to_string(), walk)))
+    }
+    fn start(mut self: Pin<&mut Self>, request: Option<(String, String, bool)>) {
         self.as_mut().cancel();
-        let query = text.to_string();
-        let uri = root.to_string();
-        if query.trim().is_empty() {
+        if request.as_ref().is_some_and(|(_, q, _)| q.trim().is_empty()) {
             return;
         }
         let Some(runtime) = crate::RUNTIME.get() else { return };
@@ -68,7 +74,18 @@ impl qobject::SearchModel {
                 std::thread::Builder::new()
                     .name("hics-search".into())
                     .spawn(move || {
-                        hics_fm_search::search(&uri, &query, walk, || worker.is_cancelled()).ok()
+                        if worker.is_cancelled() {
+                            return None;
+                        }
+                        match request {
+                            Some((uri, query, walk)) => {
+                                hics_fm_search::search(&uri, &query, walk, || worker.is_cancelled())
+                                    .ok()
+                            },
+                            None => hics_fm_search::clear_index()
+                                .ok()
+                                .map(|()| r#"{"cleared":true}"#.to_owned()),
+                        }
                     })
                     .ok()?
                     .join()

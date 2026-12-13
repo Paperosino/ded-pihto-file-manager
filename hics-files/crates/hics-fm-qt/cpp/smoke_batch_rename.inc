@@ -121,6 +121,10 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
         case 2:
             if (error!="invalid") { fail("invalid protocol"); return; }
             if (qEnvironmentVariable("GIO_USE_VFS")!="local") { fail("isolated GIO required"); return; }
+            address->setProperty("text","smb://guest:fixture-secret-check@example.invalid/share");
+            key(Qt::Key_Return); p.stage=16; return;
+        case 16:
+            if (error!="invalid") { fail("embedded credentials"); return; }
             key(Qt::Key_Escape); p.stage=17; return;
         case 17:
             if (popup->property("visible").toBool()) return;
@@ -139,6 +143,10 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
             key(Qt::Key_Return); p.stage=20; return;
         case 20:
             if (error!="unsupported") { fail("missing provider"); return; }
+            click(button("openVolume-0")); return;
+        case 21:
+            if (error!="denied" || model->property("location").toString()!=home ||
+                !popup->property("opened").toBool()) { fail("denied mount"); return; }
             p.stage=2;
             click(button("openVolume-0")); return;
         case 3:
@@ -210,6 +218,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
         case 2:
             if (!result.contains("rows")) return;
             if (!result["rows"].toArray().isEmpty() || !result["indexed"].toBool()) { fail("empty index"); return; }
+            if (result["reused"].toBool() != (qEnvironmentVariableIntValue("HICS_SEARCH_REOPEN")==1)) { fail("cold/warm catalog"); return; }
             input("АРТАЛ"); ++p.stage; return;
         case 3:
             if (!result.contains("rows")) return;
@@ -218,7 +227,18 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
                 qWarning() << result; fail("indexed substring"); return;
             }
             if (!window->grabWindow().save(m_output + ".search.png")) { fail("search frame"); return; }
-            key(Qt::Key_Escape); ++p.stage; return;
+            if (!pointer(root->findChild<QQuickItem*>("searchContent"),Qt::LeftButton)) { fail("contents button"); return; }
+            input("preserve"); p.stage=10; return;
+        case 10:
+            if (!result.contains("rows")) return;
+            if (!result["content"].toBool() || result["rows"].toArray().size()!=1 ||
+                result["rows"].toArray().first().toObject()["snippet"].toString()!="preserve" ||
+                result["rows"].toArray().first().toObject()["uri"].toString()!=target ||
+                result["reused"].toBool() != (qEnvironmentVariableIntValue("HICS_SEARCH_REOPEN")==1)) {
+                fail("contents result"); return;
+            }
+            if (!window->grabWindow().save(m_output + ".content.png")) { fail("contents frame"); return; }
+            key(Qt::Key_Escape); p.stage=4; return;
         case 4:
             if (popup->property("visible").toBool()) return;
             key(Qt::Key_F, Qt::ControlModifier | Qt::ShiftModifier); ++p.stage; return;
@@ -231,6 +251,18 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
         case 7:
             if (popup->property("visible").toBool() || model->property("selectedCount").toInt()!=1) return;
             if (model->property("selectionLeadUri").toString()!=target) { fail("wrong search selection"); return; }
+            if (qEnvironmentVariableIntValue("HICS_SEARCH_REOPEN")==1) {
+                key(Qt::Key_F, Qt::ControlModifier | Qt::ShiftModifier); ++p.stage; return;
+            }
+            p.stage=12; return;
+        case 8:
+            if (!popup->property("opened").toBool()) return;
+            if (!pointer(root->findChild<QQuickItem*>("clearCatalog"),Qt::LeftButton)) { fail("clear catalog"); return; }
+            ++p.stage; return;
+        case 9:
+            if (!result["cleared"].toBool()) return;
+            p.stage=12; return;
+        case 12:
             p.stage=-1; std::fprintf(stderr,"PASS: search and reveal\n"); QCoreApplication::exit(0); return;
         }
         return;

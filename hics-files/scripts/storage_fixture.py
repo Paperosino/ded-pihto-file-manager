@@ -23,6 +23,9 @@ class Volume(dbus.service.Object):
     @dbus.service.method(FS, in_signature='a{sv}', out_signature='s')
     def Mount(self, options):
         assert not options and not self.mounted
+        if not self.calls:
+            self.calls.append('denied')
+            raise dbus.exceptions.DBusException('denied', name='org.freedesktop.UDisks2.Error.NotAuthorized')
         self.calls.append('mount')
         self.mounted = True
         return str(self.path)
@@ -31,7 +34,7 @@ class Volume(dbus.service.Object):
     def Unmount(self, options):
         assert not options and self.mounted
         self.calls.append('unmount')
-        if len(self.calls) == 2:
+        if self.calls.count('unmount') == 1:
             self.held = (self.path / 'test.txt').open('rb')
             raise dbus.exceptions.DBusException('busy', name='org.freedesktop.UDisks2.Error.DeviceBusy')
         self.held.close()
@@ -99,7 +102,7 @@ def run_storage(env, binary, case):
                         app.kill()
             data = (case / 'storage.log').read_bytes()
             assert app.returncode == 0 and b'PASS: private storage lifecycle' in data, data[-1800:]
-            assert b'hics-fm-qml:' not in data, data[-1800:]
-            assert manager.volume.calls == ['mount', 'unmount', 'unmount', 'eject']
+            assert b'hics-fm-qml:' not in data and b'fixture-secret-check' not in data, 'diagnostic or sensitive output'
+            assert manager.volume.calls == ['denied', 'mount', 'unmount', 'unmount', 'eject']
         finally:
             daemon.terminate()

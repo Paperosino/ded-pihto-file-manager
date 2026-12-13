@@ -2985,6 +2985,30 @@ Details: %2</source>
             <source>Search incomplete. Checked %1 entries, errors: %2.</source>
             <translation>Поиск выполнен частично. Проверено %1, ошибок %2.</translation>
         </message>
+        <message>
+            <source>Delete index</source>
+            <translation>Удалить индекс</translation>
+        </message>
+        <message>
+            <source>Search for words in files</source>
+            <translation>Введите слова из файла</translation>
+        </message>
+        <message>
+            <source>File contents</source>
+            <translation>Содержимое файлов</translation>
+        </message>
+        <message>
+            <source>Index deleted.</source>
+            <translation>Индекс удалён.</translation>
+        </message>
+        <message>
+            <source>Text files up to 8 MiB. Search terms are indexed on this device.</source>
+            <translation>Текстовые файлы до 8 МиБ. Индекс слов хранится на этом устройстве.</translation>
+        </message>
+        <message>
+            <source>Enable indexing in settings to search file contents.</source>
+            <translation>Для поиска по содержимому включите индексацию в настройках.</translation>
+        </message>
     </context>
     <context>
         <name>StorageDialog</name>
@@ -3001,16 +3025,8 @@ Details: %2</source>
             <translation>Открыть</translation>
         </message>
         <message>
-            <source>No removable drives found.</source>
-            <translation>Съёмных дисков нет.</translation>
-        </message>
-        <message>
             <source>Refresh</source>
             <translation>Обновить</translation>
-        </message>
-        <message>
-            <source>Drives</source>
-            <translation>Диски</translation>
         </message>
         <message>
             <source>Waiting for the system…</source>
@@ -3103,6 +3119,18 @@ Details: %2</source>
         <message>
             <source>Eject</source>
             <translation>Извлечь</translation>
+        </message>
+        <message>
+            <source>The drive state could not be verified. Refresh before retrying.</source>
+            <translation>Не удалось проверить состояние диска. Обновите список перед повторной попыткой.</translation>
+        </message>
+        <message>
+            <source>Drives and mounted shares</source>
+            <translation>Диски и сетевые папки</translation>
+        </message>
+        <message>
+            <source>No drives or mounted shares found.</source>
+            <translation>Диски и подключённые сетевые папки не найдены.</translation>
         </message>
     </context>
 </TS>

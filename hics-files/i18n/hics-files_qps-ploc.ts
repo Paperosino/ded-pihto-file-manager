@@ -1896,6 +1896,30 @@
             <source>Search incomplete. Checked %1 entries, errors: %2.</source>
             <translation>Search incomplete. Checked %1 entries, errors: %2.</translation>
         </message>
+        <message>
+            <source>Delete index</source>
+            <translation>Delete index</translation>
+        </message>
+        <message>
+            <source>Search for words in files</source>
+            <translation>Search for words in files</translation>
+        </message>
+        <message>
+            <source>File contents</source>
+            <translation>File contents</translation>
+        </message>
+        <message>
+            <source>Index deleted.</source>
+            <translation>Index deleted.</translation>
+        </message>
+        <message>
+            <source>Text files up to 8 MiB. Search terms are indexed on this device.</source>
+            <translation>Text files up to 8 MiB. Search terms are indexed on this device.</translation>
+        </message>
+        <message>
+            <source>Enable indexing in settings to search file contents.</source>
+            <translation>Enable indexing in settings to search file contents.</translation>
+        </message>
     </context>
     <context>
         <name>StorageDialog</name>
@@ -1912,16 +1936,8 @@
             <translation>⟦Open⟧</translation>
         </message>
         <message>
-            <source>No removable drives found.</source>
-            <translation>⟦No removable drives found.⟧</translation>
-        </message>
-        <message>
             <source>Refresh</source>
             <translation>⟦Refresh⟧</translation>
-        </message>
-        <message>
-            <source>Drives</source>
-            <translation>⟦Drives⟧</translation>
         </message>
         <message>
             <source>Waiting for the system…</source>
@@ -2014,6 +2030,18 @@
         <message>
             <source>Eject</source>
             <translation>Eject</translation>
+        </message>
+        <message>
+            <source>The drive state could not be verified. Refresh before retrying.</source>
+            <translation>The drive state could not be verified. Refresh before retrying.</translation>
+        </message>
+        <message>
+            <source>Drives and mounted shares</source>
+            <translation>Drives and mounted shares</translation>
+        </message>
+        <message>
+            <source>No drives or mounted shares found.</source>
+            <translation>No drives or mounted shares found.</translation>
         </message>
     </context>
 </TS>

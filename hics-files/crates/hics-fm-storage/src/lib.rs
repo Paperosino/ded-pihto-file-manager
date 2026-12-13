@@ -1,4 +1,5 @@
 //! Worker-only storage adapters. Never persist or log the supplied network address.
+mod shares;
 pub use gio::Cancellable;
 use gio::{
     glib::{self, Variant, variant::ObjectPath},
@@ -214,6 +215,20 @@ fn holders(uri: &str, cancel: &Cancellable) -> Vec<u32> {
     pids.sort_unstable();
     pids
 }
+fn with_shares(mut rows: Vec<Value>, cancel: &Cancellable) -> Value {
+    if let Ok(shares) = shares::list(cancel) {
+        rows.extend(shares);
+    }
+    json!({"rows":rows})
+}
+fn confirmed_path(before: &Value, path: &Path, rows: &[Value]) -> Result<Value> {
+    let uri = local(path).map_err(|_| "unconfirmed")?;
+    let matches = rows.iter().any(|current| {
+        ["id", "device", "uuid"].iter().all(|key| current[*key] == before[*key])
+            && current["uri"] == uri
+    });
+    if matches { Ok(json!({"open":uri})) } else { Err("unconfirmed") }
+}
 /// Run off the UI thread. Revalidate the device record immediately before any request.
 pub fn execute(action: &str, input: &str, cancel: &Cancellable) -> Result<Value> {
     if action == "connect" {
@@ -222,12 +237,21 @@ pub fn execute(action: &str, input: &str, cancel: &Cancellable) -> Result<Value>
     if !matches!(action, "list" | "mount" | "unmount" | "eject" | "open") {
         return Err("invalid");
     }
-    let bus = gio::bus_get_sync(gio::BusType::System, Some(cancel)).map_err(|_| "unavailable")?;
-    let rows = devices(&bus, cancel)?;
+    let bus = || gio::bus_get_sync(gio::BusType::System, Some(cancel)).map_err(|_| "unavailable");
     if action == "list" {
-        return Ok(json!({"rows":rows}));
+        return match bus().and_then(|b| devices(&b, cancel)) {
+            Ok(rows) => Ok(with_shares(rows, cancel)),
+            Err(code) => {
+                Ok(json!({"rows":shares::list(cancel).unwrap_or_default(),"failure":code}))
+            },
+        };
     }
     let requested: Value = serde_json::from_str(input).map_err(|_| "invalid")?;
+    if requested["network"] == true {
+        return if action == "open" { shares::open(&requested, cancel) } else { Err("invalid") };
+    }
+    let bus = bus()?;
+    let rows = devices(&bus, cancel)?;
     let row = rows.iter().find(|r| **r == requested).ok_or("changed")?;
     if action == "open" {
         let uri = row["uri"].as_str().filter(|uri| !uri.is_empty()).ok_or("changed")?;
@@ -247,7 +271,7 @@ pub fn execute(action: &str, input: &str, cancel: &Cancellable) -> Result<Value>
             Some(cancel),
         )
         .map_err(map_error)?;
-        return Ok(json!({"rows":devices(&bus,cancel)?}));
+        return Ok(with_shares(devices(&bus, cancel).map_err(|_| "unconfirmed")?, cancel));
     }
     let mount = action == "mount";
     if mount != row["uri"].as_str().is_some_and(str::is_empty) {
@@ -275,10 +299,14 @@ pub fn execute(action: &str, input: &str, cancel: &Cancellable) -> Result<Value>
     };
 
     if mount {
-        let (path,) = reply.get::<(String,)>().ok_or("device")?;
-        Ok(json!({"open":local(Path::new(&path))?}))
+        let (path,) = reply.get::<(String,)>().ok_or("unconfirmed")?;
+        confirmed_path(row, Path::new(&path), &devices(&bus, cancel).map_err(|_| "unconfirmed")?)
     } else {
-        Ok(json!({"rows":devices(&bus,cancel)?}))
+        let after = devices(&bus, cancel).map_err(|_| "unconfirmed")?;
+        if after.iter().any(|v| v["id"] == row["id"] && v["uri"] != "") {
+            return Err("unconfirmed");
+        }
+        Ok(with_shares(after, cancel))
     }
 }
 
@@ -290,6 +318,21 @@ pub fn cancel(token: &Cancellable) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn never_navigate_after_device_replacement() {
+        let before = json!({"id":"node","device":"42","uuid":"old","uri":""});
+        let mut mounted = before.clone();
+        mounted["uri"] = json!("file:///media/test");
+        let path = Path::new("/media/test");
+        assert!(confirmed_path(&before, path, std::slice::from_ref(&mounted)).is_ok());
+        for key in ["id", "device", "uuid", "uri"] {
+            let mut changed = mounted.clone();
+            changed[key] = json!("replacement");
+            assert_eq!(confirmed_path(&before, path, &[changed]), Err("unconfirmed"));
+        }
+        assert_eq!(confirmed_path(&before, path, &[]), Err("unconfirmed"));
+        assert_eq!(execute("unmount", r#"{"network":true}"#, &Cancellable::new()), Err("invalid"));
+    }
     #[test]
     fn mounted_hidden_sibling_blocks_drive_ejection()
     -> std::result::Result<(), Box<dyn std::error::Error>> {

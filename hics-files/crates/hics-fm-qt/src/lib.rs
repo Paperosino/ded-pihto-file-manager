@@ -87,9 +87,5 @@ pub fn load_ui(engine: std::pin::Pin<&mut cxx_qt_lib::QQmlApplicationEngine>) {
 /// Drain owned namespace jobs after the Qt event loop has stopped.
 /// The caller supplies a finite shutdown budget; incomplete jobs remain journaled.
 pub async fn drain_operations(timeout: std::time::Duration) -> bool {
-    let cleanup = tokio::task::spawn_blocking(hics_fm_search::release);
-    let started = std::time::Instant::now();
-    let drained = operations::drain(timeout).await;
-    let _ = tokio::time::timeout(timeout.saturating_sub(started.elapsed()), cleanup).await;
-    drained
+    operations::drain(timeout).await
 }

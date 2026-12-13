@@ -1,4 +1,6 @@
-//! Local, cancellable filename search. File contents never enter the name index.
+//! Local search with private checkpoints and explicit full-text mode.
+mod content;
+mod durable;
 use hics_fm_core::{EntryName, Uri};
 use ignore::WalkBuilder;
 use serde_json::{Value as Json, json};
@@ -9,7 +11,6 @@ use std::{
         fs::{DirBuilderExt, MetadataExt, PermissionsExt},
     },
     path::{Path, PathBuf},
-    sync::Mutex,
     time::{Duration, Instant},
 };
 use tantivy::{
@@ -22,18 +23,15 @@ use tantivy::{
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
 const MAX_ROWS: usize = 10_000;
 const MAX_DOCS: usize = 2_000_000;
-const VERSION: u64 = 2;
+const VERSION: u64 = 3;
 struct Snapshot {
-    root: PathBuf,
-    dirs: Vec<(PathBuf, (u64, i64, i64))>,
-    rules: Vec<(PathBuf, (u64, i64, i64))>,
     index: Index,
-    _directory: tempfile::TempDir,
     scan: Scan,
     mount: u64,
-    respect_ignore: bool,
+    reused: bool,
+    resumed: usize,
+    _guard: fs::File,
 }
-static ACTIVE: Mutex<Option<Snapshot>> = Mutex::new(None);
 fn stamp(m: &fs::Metadata) -> (u64, i64, i64) {
     (m.ino(), m.ctime(), m.ctime_nsec())
 }
@@ -198,6 +196,7 @@ fn walk(
     root: &Path,
     respect: bool,
     cancel: &impl Fn() -> bool,
+    after: Option<&Path>,
     mut visit: impl FnMut(&Path, &fs::Metadata) -> Result<bool>,
 ) -> Result<Scan> {
     let mut scan = Scan::default();
@@ -212,7 +211,9 @@ fn walk(
     let start = Instant::now();
     let failed = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let skipped = failed.clone();
+    let cursor = after.map(Path::to_owned);
     let walker = WalkBuilder::new(root)
+        .sort_by_file_name(|a, b| a.cmp(b))
         .follow_links(false)
         .same_file_system(true)
         .max_depth(Some(32))
@@ -224,6 +225,10 @@ fn walk(
         .ignore(respect)
         .filter_entry(move |entry| {
             let path = entry.path();
+            // Enter ancestors of the cursor, but skip already committed siblings.
+            if cursor.as_deref().is_some_and(|c| path < c && !c.starts_with(path)) {
+                return false;
+            }
             match mount_id(path) {
                 Some(id) if id != mount => return false,
                 None => {
@@ -260,6 +265,9 @@ fn walk(
             scan.limited = true;
             break;
         }
+        if result.as_ref().is_ok_and(|entry| after.is_some_and(|c| entry.path() <= c)) {
+            continue;
+        }
         scan.entries += 1;
         let Ok(entry) = result else {
             scan.errors += 1;
@@ -277,73 +285,6 @@ fn walk(
     scan.errors += failed.load(std::sync::atomic::Ordering::Relaxed);
     Ok(scan)
 }
-fn build(root: &Path, base: &Path, respect: bool, cancel: &impl Fn() -> bool) -> Result<Snapshot> {
-    let directory = tempfile::Builder::new().prefix("names-").tempdir_in(base)?;
-    fs::set_permissions(directory.path(), fs::Permissions::from_mode(0o700))?;
-    let mut schema = Schema::builder();
-    let options = TextOptions::default().set_indexing_options(
-        TextFieldIndexing::default()
-            .set_tokenizer("name_ngram")
-            .set_index_option(IndexRecordOption::Basic),
-    );
-    let raw = schema.add_text_field("name_raw", options.clone());
-    let name = schema.add_text_field("name_ngram", options);
-    let path = schema.add_bytes_field("path_bytes", STORED);
-    let version = schema.add_u64_field("schema_version", STORED);
-    let index = Index::create_in_dir(directory.path(), schema.build())?;
-    index.tokenizers().register("name_ngram", NgramTokenizer::all_ngrams(1, 3)?);
-    let mut writer = index.writer_with_num_threads::<TantivyDocument>(1, 20_000_000)?;
-    // Editing an existing ignore file need not touch the parent directory.
-    let mut rules = Vec::new();
-    let mut remember_rules = |dir: &Path| {
-        if respect {
-            for name in [".gitignore", ".ignore", ".git/info/exclude"] {
-                let path = dir.join(name);
-                if let Ok(meta) = path.symlink_metadata() {
-                    rules.push((path, stamp(&meta)));
-                }
-            }
-        }
-    };
-    for ancestor in root.ancestors().skip(1) {
-        remember_rules(ancestor);
-    }
-    let mut dirs = Vec::new();
-    let mount = mount_id(root).ok_or("missing root")?;
-    let scan = walk(root, respect, cancel, |p, m| {
-        if m.is_dir() {
-            remember_rules(p);
-            dirs.push((p.to_owned(), stamp(m)));
-        }
-        if p != root {
-            let mut doc = TantivyDocument::default();
-            doc.add_text(raw, hex(filename(p)?));
-            doc.add_text(name, folded(&display(p)?)?);
-            doc.add_bytes(path, p.as_os_str().as_bytes());
-            doc.add_u64(version, VERSION);
-            writer.add_document(doc)?;
-        }
-        Ok(true)
-    })?;
-    if cancel() {
-        return Err("cancelled".into());
-    }
-    writer.commit()?;
-    writer.wait_merging_threads()?;
-    for file in fs::read_dir(directory.path())? {
-        fs::set_permissions(file?.path(), fs::Permissions::from_mode(0o600))?;
-    }
-    Ok(Snapshot {
-        root: root.to_owned(),
-        dirs,
-        rules,
-        index,
-        _directory: directory,
-        scan,
-        mount,
-        respect_ignore: respect,
-    })
-}
 fn hit(path: &Path, m: &fs::Metadata) -> Result<Json> {
     let parent = path.parent().ok_or("missing parent")?;
     let uri = Uri::from_absolute_bytes(path.as_os_str().as_bytes())?;
@@ -360,7 +301,12 @@ fn run(
     respect: bool,
     cancel: impl Fn() -> bool,
 ) -> Result<String> {
-    let bytes = byte_pattern(text.trim());
+    let full = text.trim().starts_with("content:");
+    let text = text.trim().strip_prefix("content:").unwrap_or(text).trim();
+    if full && base.is_none() {
+        return Ok(json!({"needsIndex":true,"rows":[]}).to_string());
+    }
+    let bytes = if full { None } else { byte_pattern(text) };
     let needle = if let Some(raw) = &bytes { hex(raw) } else { folded(text.trim())? };
     if needle.is_empty() || needle.len() > 4096 {
         return Err("invalid query".into());
@@ -374,47 +320,47 @@ fn run(
     let mut rows = Vec::new();
     let mut scan;
     let mut reused = false;
+    let mut resumed = 0;
     if let Some(cache) = base {
-        let mut active = ACTIVE.lock().map_err(|_| "index unavailable")?;
-        reused = active.as_ref().is_some_and(|s| {
-            s.root == root
-                && s.respect_ignore == respect
-                && !s.scan.incomplete()
-                && mount_id(root) == Some(s.mount)
-                && !s.dirs.is_empty()
-                && root.ancestors().all(|p| p.join(".hics-noindex").symlink_metadata().is_err())
-                && s.rules.iter().all(|(p, expected)| {
-                    !cancel() && p.symlink_metadata().is_ok_and(|m| stamp(&m) == *expected)
-                })
-                && s.dirs.iter().all(|(p, expected)| {
-                    !cancel()
-                        && p.symlink_metadata().is_ok_and(|m| m.is_dir() && stamp(&m) == *expected)
-                })
-        });
-        if cancel() {
-            return Err("cancelled".into());
-        }
-        if !reused {
-            *active = Some(build(root, cache, respect, &cancel)?);
-        }
-        let snap = active.as_ref().ok_or("missing snapshot")?;
+        let snap = durable::obtain(root, cache, respect, full, &cancel)?;
+        reused = snap.reused;
+        resumed = snap.resumed;
+        let root_fd = fs::File::open(root)?;
         let schema = snap.index.schema();
         let name = schema.get_field(if bytes.is_some() { "name_raw" } else { "name_ngram" })?;
         let path = schema.get_field("path_bytes")?;
+        let identity = schema.get_field("stamp")?;
         let reader = snap.index.reader()?;
         let searcher = reader.searcher();
         let chars: Vec<char> = needle.chars().collect();
-        let terms: Vec<(Occur, Box<dyn Query>)> = chars
-            .windows(chars.len().min(3))
-            .take(64)
-            .map(|w| {
-                let term = Term::from_field_text(name, &w.iter().collect::<String>());
-                (
+        let terms: Vec<(Occur, Box<dyn Query>)> = if full {
+            let body = schema.get_field("content")?;
+            let mut tokenizer = snap.index.tokenizer_for_field(body)?;
+            let mut terms = Vec::new();
+            tokenizer.token_stream(&needle).process(&mut |token| {
+                let term = Term::from_field_text(body, &token.text);
+                terms.push((
                     Occur::Must,
                     Box::new(TermQuery::new(term, IndexRecordOption::Basic)) as Box<dyn Query>,
-                )
-            })
-            .collect();
+                ));
+            });
+            if terms.is_empty() || terms.len() > 128 {
+                return Err("invalid content query".into());
+            }
+            terms
+        } else {
+            chars
+                .windows(chars.len().min(3))
+                .take(64)
+                .map(|w| {
+                    let term = Term::from_field_text(name, &w.iter().collect::<String>());
+                    (
+                        Occur::Must,
+                        Box::new(TermQuery::new(term, IndexRecordOption::Basic)) as Box<dyn Query>,
+                    )
+                })
+                .collect()
+        };
         let docs =
             searcher.search(&BooleanQuery::new(terms), &TopDocs::with_limit(MAX_ROWS + 1))?;
         scan = snap.scan;
@@ -426,7 +372,7 @@ fn run(
             let doc: TantivyDocument = searcher.doc(address)?;
             let bytes = doc.get_first(path).and_then(|v| v.as_bytes()).ok_or("missing path")?;
             let p = Path::new(std::ffi::OsStr::from_bytes(bytes));
-            if !p.starts_with(root) || !matches(p)? {
+            if !p.starts_with(root) || (!full && !matches(p)?) {
                 continue;
             }
             if mount_id(p) != Some(snap.mount) {
@@ -434,13 +380,28 @@ fn run(
                 continue;
             }
             if let Ok(m) = p.symlink_metadata() {
-                rows.push((p.to_owned(), hit(p, &m)?));
+                if full
+                    && (doc.get_first(identity).and_then(|v| v.as_bytes())
+                        != Some(serde_json::to_vec(&stamp(&m))?.as_slice())
+                        || content::open(&root_fd, p.strip_prefix(root)?, &m).is_none())
+                {
+                    scan.errors += 1;
+                    continue;
+                }
+                let mut row = hit(p, &m)?;
+                if full && rows.len() < 20 {
+                    if let Some(text) = content::text(&root_fd, p.strip_prefix(root)?, &m, &cancel)?
+                    {
+                        row["snippet"] = Json::String(content::snippet(&text, &needle));
+                    }
+                }
+                rows.push((p.to_owned(), row));
             } else {
                 scan.errors += 1;
             }
         }
     } else {
-        scan = walk(root, respect, &cancel, |p, m| {
+        scan = walk(root, respect, &cancel, None, |p, m| {
             if p != root && matches(p)? {
                 rows.push((p.to_owned(), hit(p, m)?));
             }
@@ -449,15 +410,14 @@ fn run(
     }
     rows.sort_by(|(a, _), (b, _)| (a.file_name(), a).cmp(&(b.file_name(), b)));
     let rows: Vec<_> = rows.into_iter().map(|(_, row)| row).collect();
-    Ok(json!({"rows":rows,"partial":scan.incomplete(),"errors":scan.errors,"visited":scan.entries,"limited":scan.limited,"excluded":scan.excluded,"indexed":base.is_some(),"reused":reused}).to_string())
+    Ok(json!({"rows":rows,"partial":scan.incomplete(),"errors":scan.errors,"visited":scan.entries,"limited":scan.limited,"excluded":scan.excluded,"indexed":base.is_some(),"reused":reused,"resumed":resumed,"content":full}).to_string())
 }
-/// Release the process-owned index after GUI shutdown, on a blocking worker.
-pub fn release() {
-    if let Ok(mut active) = ACTIVE.lock() {
-        *active = None;
-    }
+/// Remove only the catalog slots owned by this version, under the writer lock.
+pub fn clear_index() -> Result<()> {
+    let cache = private_cache()?;
+    let _guard = durable::exclusive(&cache)?;
+    durable::purge(&cache)
 }
-
 /// Run on a dedicated worker. Use a fresh traversal when explicitly requested.
 pub fn search(uri: &str, text: &str, walk_only: bool, cancel: impl Fn() -> bool) -> Result<String> {
     // SAFETY: zero selects only this dedicated Linux thread.
@@ -472,7 +432,7 @@ pub fn search(uri: &str, text: &str, walk_only: bool, cancel: impl Fn() -> bool)
     }
     let (enabled, respect) = settings()?;
     if !enabled {
-        *ACTIVE.lock().map_err(|_| "index unavailable")? = None;
+        clear_index()?;
     }
     let cache = if enabled && !walk_only { Some(private_cache()?) } else { None };
     run(&root, text, cache.as_deref(), respect, cancel)
@@ -482,6 +442,115 @@ pub fn search(uri: &str, text: &str, walk_only: bool, cancel: impl Fn() -> bool)
 mod tests {
     use super::*;
     use std::os::unix::{ffi::OsStringExt, fs::symlink};
+    #[test]
+    fn full_text_is_normalized_private_and_invalidated() -> Result<()> {
+        let root = tempfile::tempdir()?;
+        let cache = tempfile::tempdir()?;
+        let file = root.path().join("test.txt");
+        fs::write(&file, "привеТ\tи\u{306}од\nважно")?;
+        fs::write(root.path().join("binary"), b"abc\0xyz")?;
+        fs::File::create(root.path().join("large"))?.set_len(8 * 1024 * 1024 + 1)?;
+        symlink(&file, root.path().join("alias"))?;
+        let query = |q| -> Result<Json> {
+            Ok(serde_json::from_str(&run(root.path(), q, Some(cache.path()), true, || false)?)?)
+        };
+        let a = query("content:ПРИВЕТ йод")?;
+        assert_eq!(a["rows"].as_array().map(Vec::len), Some(1));
+        assert_eq!(a["rows"][0]["name"], "test.txt");
+        assert_eq!(a["rows"][0]["snippet"], "привет йод важно");
+        assert_eq!(query("content:abc")?["rows"], json!([]));
+        assert_eq!(query("content:важно")?["reused"], true);
+        fs::write(file, "другой текст")?;
+        assert_eq!(query("content:важно")?["rows"], json!([]));
+        assert_eq!(query("content:другой")?["rows"][0]["name"], "test.txt");
+        assert_eq!(query("другой")?["rows"], json!([]));
+        for slot in ["text-v3", "catalog-v3"] {
+            for f in fs::read_dir(cache.path().join(slot))? {
+                assert_eq!(f?.metadata()?.mode() & 0o077, 0);
+            }
+        }
+        let guard = durable::exclusive(cache.path())?;
+        assert!(durable::exclusive(cache.path()).is_err());
+        durable::purge(cache.path())?;
+        drop(guard);
+        assert_eq!(fs::read_dir(cache.path())?.count(), 0);
+        let foreign = cache.path().join("catalog-v3");
+        fs::create_dir(&foreign)?;
+        fs::write(foreign.join("keep"), b"outside")?;
+        assert!(durable::purge(cache.path()).is_err());
+        assert_eq!(fs::read(foreign.join("keep"))?, b"outside");
+        Ok(())
+    }
+
+    #[test]
+    fn resume_after_process_death() -> Result<()> {
+        use std::io::{BufRead, BufReader};
+        use std::process::{Command, Stdio};
+        if let Some(child) = env::var_os("HICS_SEARCH_TEST_CHILD") {
+            let base = PathBuf::from(child);
+            let cache = base.join("cache");
+            let calls = std::cell::Cell::new(0usize);
+            run(&base.join("root"), "resume", Some(&cache), true, || {
+                calls.set(calls.get() + 1);
+                if calls.get() % 64 == 0
+                    && Index::open_in_dir(cache.join("catalog-v3"))
+                        .and_then(|i| i.load_metas())
+                        .is_ok_and(|m| m.payload.is_some())
+                {
+                    println!("committed-checkpoint");
+                    let mut buf = String::new();
+                    let _ = std::io::stdin().read_line(&mut buf);
+                    return true;
+                }
+                false
+            })?;
+            return Err("checkpoint missed".into());
+        }
+        let dir = tempfile::tempdir()?;
+        let root = dir.path().join("root");
+        let cache = dir.path().join("cache");
+        fs::create_dir(&cache)?;
+        for part in ["a", "b", "c"] {
+            let sub = root.join("level").join(part);
+            fs::create_dir_all(&sub)?;
+            for n in 0..500 {
+                fs::write(sub.join(format!("resume-{n:04}")), b"")?;
+            }
+        }
+        let mut child = Command::new(env::current_exe()?)
+            .args(["--exact", "tests::resume_after_process_death", "--nocapture"])
+            .env("HICS_SEARCH_TEST_CHILD", dir.path())
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()?;
+        let output = BufReader::new(child.stdout.take().ok_or("no stdout")?);
+        let ready = output.lines().any(|l| l.is_ok_and(|s| s.contains("committed-checkpoint")));
+        child.kill()?;
+        let status = child.wait()?;
+        assert!(ready && !status.success());
+        let query = || -> Result<Json> {
+            Ok(serde_json::from_str(&run(&root, "resume", Some(&cache), true, || false)?)?)
+        };
+        let a = query()?;
+        assert!(a["resumed"].as_u64().is_some_and(|n| n > 0));
+        let walk: Json = serde_json::from_str(&run(&root, "resume", None, true, || false)?)?;
+        assert_eq!(walk["rows"].as_array().map(Vec::len), Some(1500));
+        assert!(a["rows"] == walk["rows"]);
+        assert_eq!(query()?["reused"], true);
+        let dir = cache.join("catalog-v3");
+        let segment = fs::read_dir(&dir)?
+            .flatten()
+            .map(|e| e.path())
+            .find(|p| p.extension().is_some_and(|s| s == "idx"))
+            .ok_or("no segment")?;
+        fs::write(segment, b"damaged")?;
+        let rebuilt = query()?;
+        assert_eq!(rebuilt["reused"], false);
+        assert!(rebuilt["rows"] == walk["rows"]);
+        fs::write(dir.join("meta.json"), b"{}")?;
+        assert_eq!(query()?["reused"], false);
+        Ok(())
+    }
     #[test]
     fn index_and_walk_agree_across_changes() -> Result<()> {
         let dir = tempfile::tempdir()?;
@@ -516,7 +585,7 @@ mod tests {
         }
         let series = query("series-", true)?;
         assert_eq!(series["rows"].as_array().map(Vec::len), Some(1000));
-        let limited = walk(root, true, &|| false, |_, _| Ok(false))?;
+        let limited = walk(root, true, &|| false, None, |_, _| Ok(false))?;
         assert!(limited.limited);
         assert_eq!(limited.entries, 1);
         fs::rename(root.join("sub"), root.join("moved"))?;
