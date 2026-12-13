@@ -1,4 +1,5 @@
 //! Worker-only storage adapters. Never persist or log the supplied network address.
+pub mod native;
 mod shares;
 pub use gio::Cancellable;
 use gio::{

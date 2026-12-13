@@ -1913,8 +1913,8 @@
             <translation>Index deleted.</translation>
         </message>
         <message>
-            <source>Text files up to 8 MiB. Search terms are indexed on this device.</source>
-            <translation>Text files up to 8 MiB. Search terms are indexed on this device.</translation>
+            <source>Text, PDF and office documents up to 8 MiB. The index stays on this device.</source>
+            <translation>Text, PDF and office documents up to 8 MiB. The index stays on this device.</translation>
         </message>
         <message>
             <source>Enable indexing in settings to search file contents.</source>
@@ -2020,10 +2020,6 @@
             <translation>The remote folder was not found.</translation>
         </message>
         <message>
-            <source>Access denied. Sign in through the system and try again.</source>
-            <translation>Access denied. Sign in through the system and try again.</translation>
-        </message>
-        <message>
             <source>Connection cancelled.</source>
             <translation>Connection cancelled.</translation>
         </message>
@@ -2042,6 +2038,50 @@
         <message>
             <source>No drives or mounted shares found.</source>
             <translation>No drives or mounted shares found.</translation>
+        </message>
+        <message>
+            <source>Username</source>
+            <translation>Username</translation>
+        </message>
+        <message>
+            <source>Password</source>
+            <translation>Password</translation>
+        </message>
+        <message>
+            <source>Use GVfs</source>
+            <translation>Use GVfs</translation>
+        </message>
+        <message>
+            <source>Check your username and password.</source>
+            <translation>Check your username and password.</translation>
+        </message>
+        <message>
+            <source>SSH host key unknown or changed. Verify the server in known_hosts.</source>
+            <translation>SSH host key unknown or changed. Verify the server in known_hosts.</translation>
+        </message>
+        <message>
+            <source>The server response is too large.</source>
+            <translation>The server response is too large.</translation>
+        </message>
+        <message>
+            <source>Only UTF-8 text can be previewed.</source>
+            <translation>Only UTF-8 text can be previewed.</translation>
+        </message>
+        <message>
+            <source>Back</source>
+            <translation>Back</translation>
+        </message>
+        <message>
+            <source>Remote folder · Read only</source>
+            <translation>Remote folder · Read only</translation>
+        </message>
+        <message>
+            <source>Disconnect</source>
+            <translation>Disconnect</translation>
+        </message>
+        <message>
+            <source>This folder is empty.</source>
+            <translation>This folder is empty.</translation>
         </message>
     </context>
 </TS>

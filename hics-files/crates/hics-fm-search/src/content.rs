@@ -9,7 +9,7 @@ use std::{
 };
 
 const INPUT: u64 = 8 * 1024 * 1024;
-const OUTPUT: usize = 1024 * 1024;
+pub(super) const OUTPUT: usize = 1024 * 1024;
 
 pub(super) fn open(root: &File, relative: &Path, expected: &Metadata) -> Option<File> {
     if !expected.is_file() || expected.len() > INPUT {
@@ -36,9 +36,13 @@ pub(super) fn text(
 ) -> Result<Option<String>> {
     let Some(mut file) = open(root, relative, meta) else { return Ok(None) };
     let start = Instant::now();
+    let ext =
+        relative.extension().and_then(|e| e.to_str()).unwrap_or_default().to_ascii_lowercase();
+    let document = matches!(ext.as_str(), "pdf" | "docx" | "xlsx" | "pptx" | "odt" | "ods" | "odp");
+    let limit = if document { usize::try_from(INPUT)? } else { OUTPUT + 4 };
     let mut input = Vec::new();
     let mut chunk = [0u8; 16384];
-    while input.len() < OUTPUT + 4 {
+    while input.len() < limit {
         if cancel() {
             return Err("cancelled".into());
         }
@@ -49,13 +53,20 @@ pub(super) fn text(
         if n == 0 {
             break;
         }
-        if chunk[..n].contains(&0) {
+        if !document && chunk[..n].contains(&0) {
             return Ok(None);
         }
         input.extend_from_slice(&chunk[..n]);
     }
     if !file.metadata().is_ok_and(|m| stamp(&m) == stamp(meta)) {
         return Ok(None);
+    }
+    if document {
+        let stop = || cancel() || start.elapsed() >= Duration::from_secs(2);
+        let Some(extracted) = super::documents::extract(&ext, &input, &stop) else {
+            return Ok(None);
+        };
+        input = extracted.into_bytes();
     }
     let raw = match std::str::from_utf8(&input) {
         Ok(s) => s,

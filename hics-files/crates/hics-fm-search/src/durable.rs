@@ -13,6 +13,7 @@ struct Record {
     content: bool,
     entries: usize,
     cursor: Option<Vec<u8>>,
+    dirs: std::collections::BTreeSet<Vec<u8>>,
     stamps: Vec<(Vec<u8>, (u64, i64, i64))>,
 }
 impl Record {
@@ -29,7 +30,7 @@ impl Record {
             }
         }
     }
-    fn valid(&self, params: &Self, cancel: &impl Fn() -> bool) -> bool {
+    fn valid(&self, params: &Self) -> bool {
         self.version == VERSION
             && self.root == params.root
             && self.mount == params.mount
@@ -37,10 +38,6 @@ impl Record {
             && self.content == params.content
             && !self.stamps.is_empty()
             && self.entries <= MAX_DOCS
-            && self.stamps.iter().all(|(p, old)| {
-                let path = Path::new(std::ffi::OsStr::from_bytes(p));
-                !cancel() && path.symlink_metadata().is_ok_and(|m| stamp(&m) == *old)
-            })
     }
 }
 
@@ -60,39 +57,68 @@ fn schema() -> Schema {
     b.add_text_field("name_raw", options.clone());
     b.add_text_field("name_ngram", options);
     b.add_text_field("content", tantivy::schema::TEXT);
+    b.add_bytes_field("parent", tantivy::schema::INDEXED);
     b.add_bytes_field("path_bytes", STORED);
     b.add_bytes_field("stamp", STORED);
     b.add_u64_field("schema_version", STORED);
     b.build()
 }
 
-fn reopen(dir: &Path, params: &Record, cancel: &impl Fn() -> bool) -> Result<(Index, Record)> {
+fn reopen(
+    dir: &Path,
+    params: &Record,
+    cancel: &impl Fn() -> bool,
+) -> Result<(Index, Record, usize)> {
     if !dir.symlink_metadata()?.is_dir() || !owned(dir) {
         return Err("unsafe index".into());
     }
     // Tantivy 0.22 reads the final eight bytes before checking the footer.
     // Reject truncated segments before any mmap or checksum inspection.
+    let index = Index::open_in_dir(dir)?;
+    let active: std::collections::HashSet<_> =
+        index.searchable_segment_metas()?.iter().flat_map(|m| m.list_files()).collect();
+    let mut files = Vec::new();
     for entry in fs::read_dir(dir)? {
         let entry = entry?;
         if !entry.file_type()?.is_file() {
             return Err("unexpected segment".into());
         }
-        if !entry.file_name().as_bytes().starts_with(b".") && entry.metadata()?.len() < 8 {
+        // A killed writer can leave zero-length, uncommitted segment files.
+        if !active.contains(Path::new(&entry.file_name())) {
+            continue;
+        }
+        let meta = entry.metadata()?;
+        files.push((entry.path(), stamp(&meta)));
+        if meta.len() < 8 {
             return Err("truncated segment".into());
         }
     }
-    let index = Index::open_in_dir(dir)?;
     if index.schema() != schema() {
         return Err("schema changed".into());
     }
     let meta = index.load_metas()?;
     let payload = meta.payload.ok_or("uncommitted index")?;
     let record: Record = serde_json::from_str(&payload)?;
-    if !record.valid(params, cancel) || !index.validate_checksum()?.is_empty() {
+    if !record.valid(params) || cancel() {
         return Err("stale index".into());
     }
-    index.reader()?;
-    Ok((index, record))
+    // Never trust an on-disk flag. Recheck after a restart or segment change.
+    type Files = Vec<(PathBuf, (u64, i64, i64))>;
+    static VERIFIED: std::sync::Mutex<Files> = std::sync::Mutex::new(Vec::new());
+    files.sort_unstable();
+    let mut previous = VERIFIED.lock().map_err(|_| "verification lock")?;
+    if *previous != files {
+        if !index.validate_checksum()?.is_empty() {
+            return Err("checksum mismatch".into());
+        }
+        index.reader()?;
+        *previous = files;
+    }
+    drop(previous);
+    let mut record = record;
+    index.tokenizers().register("name_ngram", NgramTokenizer::all_ngrams(1, 3)?);
+    let changed = refresh(&index, dir, &mut record, cancel)?;
+    Ok((index, record, changed))
 }
 
 pub(super) fn purge(base: &Path) -> Result<()> {
@@ -156,6 +182,7 @@ pub(super) fn obtain(
         content: full,
         entries: 0,
         cursor: None,
+        dirs: Default::default(),
         stamps: Vec::new(),
     };
     let allowed = !exclusions().iter().any(|p| root.starts_with(p))
@@ -165,7 +192,7 @@ pub(super) fn obtain(
         return Err("cancelled".into());
     }
     let reused = previous.is_some();
-    let (index, mut record) = if let Some(pair) = previous {
+    let (index, mut record, refreshed) = if let Some(pair) = previous {
         pair
     } else {
         remove_slot(&dir)?;
@@ -173,16 +200,18 @@ pub(super) fn obtain(
         fs::set_permissions(temp.path(), fs::Permissions::from_mode(0o700))?;
         fs::File::create_new(temp.path().join(MARK))?;
         fs::rename(temp.path(), &dir)?;
-        (Index::create_in_dir(&dir, schema())?, params)
+        (Index::create_in_dir(&dir, schema())?, params, 0)
     };
     index.tokenizers().register("name_ngram", NgramTokenizer::all_ngrams(1, 3)?);
     if reused && record.cursor.is_none() {
+        record.entries = usize::try_from(index.reader()?.searcher().num_docs())? + 1;
         return Ok(Snapshot {
             index,
             scan: Scan { entries: record.entries, ..Scan::default() },
             mount,
             reused: true,
             resumed: 0,
+            refreshed,
             _guard: guard,
         });
     }
@@ -193,18 +222,12 @@ pub(super) fn obtain(
             record.rules(ancestor);
         }
     }
-    let schema = index.schema();
-    let raw = schema.get_field("name_raw")?;
-    let name = schema.get_field("name_ngram")?;
-    let path = schema.get_field("path_bytes")?;
-    let version = schema.get_field("schema_version")?;
-    let body = schema.get_field("content")?;
-    let identity = schema.get_field("stamp")?;
     let mut writer = index.writer_with_num_threads::<TantivyDocument>(1, 20_000_000)?;
     let root_fd = fs::File::open(root)?;
     let mut last = Instant::now();
-    let mut scan = walk(root, respect, cancel, cursor.as_deref(), |p, m| {
+    let mut scan = walk(root, respect, cancel, cursor.as_deref(), 32, |p, m| {
         if m.is_dir() {
+            record.dirs.insert(p.as_os_str().as_bytes().to_vec());
             record.rules(p);
         }
         if m.is_dir() || (full && m.is_file()) {
@@ -212,23 +235,13 @@ pub(super) fn obtain(
         }
         record.entries += 1;
         if p != root {
-            let mut doc = TantivyDocument::default();
-            doc.add_text(raw, hex(filename(p)?));
-            doc.add_text(name, folded(&display(p)?)?);
-            doc.add_bytes(path, p.as_os_str().as_bytes());
-            doc.add_u64(version, VERSION);
-            if full {
-                doc.add_bytes(identity, serde_json::to_vec(&stamp(m))?);
-            }
-            if full && m.is_file() {
-                if let Some(text) = content::text(&root_fd, p.strip_prefix(root)?, m, cancel)? {
-                    doc.add_text(body, text);
-                }
-            }
+            let doc = document(&index, root, &root_fd, p, m, full, cancel)?;
             writer.add_document(doc)?;
         }
         record.cursor = Some(p.as_os_str().as_bytes().to_vec());
-        if record.entries % 1024 == 0 || last.elapsed() >= Duration::from_secs(4) {
+        if (record.entries == 1024 || record.entries % 50000 == 0)
+            || last.elapsed() >= Duration::from_secs(4)
+        {
             commit(&mut writer, &record, &dir)?;
             last = Instant::now();
         }
@@ -247,5 +260,213 @@ pub(super) fn obtain(
     commit(&mut writer, &record, &dir)?;
     writer.wait_merging_threads()?;
     protect(&dir)?;
-    Ok(Snapshot { index, scan, mount, reused: false, resumed, _guard: guard })
+    Ok(Snapshot { index, scan, mount, reused: false, refreshed, resumed, _guard: guard })
+}
+
+fn document(
+    index: &Index,
+    root: &Path,
+    root_fd: &fs::File,
+    p: &Path,
+    m: &fs::Metadata,
+    full: bool,
+    cancel: &impl Fn() -> bool,
+) -> Result<TantivyDocument> {
+    let schema = index.schema();
+    let raw = schema.get_field("name_raw")?;
+    let name = schema.get_field("name_ngram")?;
+    let path = schema.get_field("path_bytes")?;
+    let version = schema.get_field("schema_version")?;
+    let body = schema.get_field("content")?;
+    let identity = schema.get_field("stamp")?;
+    let mut doc = TantivyDocument::default();
+    doc.add_text(raw, hex(filename(p)?));
+    doc.add_text(name, folded(&display(p)?)?);
+    doc.add_bytes(path, p.as_os_str().as_bytes());
+    doc.add_u64(version, VERSION);
+    if full {
+        doc.add_bytes(identity, serde_json::to_vec(&stamp(m))?);
+    }
+    if full && m.is_file() {
+        if let Some(text) = content::text(root_fd, p.strip_prefix(root)?, m, cancel)? {
+            doc.add_text(body, text);
+        }
+    }
+
+    doc.add_bytes(schema.get_field("parent")?, p.parent().ok_or("parent")?.as_os_str().as_bytes());
+    Ok(doc)
+}
+
+// Replace only direct children of dirty directories. Structural changes and
+// changed ignore rules invalidate the subtree contract and require a fresh scan.
+fn refresh(
+    index: &Index,
+    dir: &Path,
+    record: &mut Record,
+    cancel: &impl Fn() -> bool,
+) -> Result<usize> {
+    let root = PathBuf::from(std::ffi::OsString::from_vec(record.root.clone()));
+    let mut dirty = std::collections::BTreeSet::new();
+    for (raw, old) in &record.stamps {
+        if cancel() {
+            return Err("cancelled".into());
+        }
+        let path = Path::new(std::ffi::OsStr::from_bytes(raw));
+        let current = path.symlink_metadata();
+        if current.as_ref().is_ok_and(|m| stamp(m) == *old) {
+            continue;
+        }
+        if record.cursor.is_some()
+            || !path.starts_with(&root)
+            || path.file_name().is_some_and(|n| n.as_bytes().starts_with(b"."))
+        {
+            return Err("policy or checkpoint changed".into());
+        }
+        if record.dirs.contains(raw) {
+            if !current?.is_dir() {
+                return Err("directory removed".into());
+            }
+            dirty.insert(path.to_owned());
+        } else {
+            dirty.insert(path.parent().ok_or("parent missing")?.to_owned());
+        }
+    }
+    if dirty.is_empty() {
+        return Ok(0);
+    }
+    if dirty.len() > 64 {
+        return Err("rescan".into());
+    }
+    let fd = fs::File::open(&root)?;
+    let parent = index.schema().get_field("parent")?;
+    let mut writer = index.writer_with_num_threads::<TantivyDocument>(1, 20_000_000)?;
+    let mut delta = Vec::new();
+    for folder in &dirty {
+        if mount_id(folder) != Some(record.mount)
+            || folder.join(".hics-noindex").exists()
+            || (record.respect
+                && [".gitignore", ".ignore", ".git/info/exclude"]
+                    .iter()
+                    .any(|file| folder.join(file).exists()))
+        {
+            return Err("boundary changed".into());
+        }
+        let before = stamp(&folder.symlink_metadata()?);
+        writer.delete_term(Term::from_field_bytes(parent, folder.as_os_str().as_bytes()));
+        let mut seen = 0;
+        let scan = walk(folder, record.respect, cancel, None, 1, |p, m| {
+            if p == folder {
+                return Ok(true);
+            }
+            if m.is_dir() {
+                if !record.dirs.contains(p.as_os_str().as_bytes()) {
+                    return Err("new directory".into());
+                }
+                seen += 1;
+            } else if record.content && m.is_file() {
+                delta.push((p.as_os_str().as_bytes().to_vec(), stamp(m)));
+            }
+            writer.add_document(document(index, &root, &fd, p, m, record.content, cancel)?)?;
+            Ok(true)
+        })?;
+        let expected = record
+            .dirs
+            .iter()
+            .filter(|p| Path::new(std::ffi::OsStr::from_bytes(p)).parent() == Some(folder))
+            .count();
+        if scan.incomplete() || seen != expected || before != stamp(&folder.symlink_metadata()?) {
+            return Err("rescan".into());
+        }
+        delta.push((folder.as_os_str().as_bytes().to_vec(), before));
+    }
+    record.stamps.retain(|(raw, _)| {
+        let p = Path::new(std::ffi::OsStr::from_bytes(raw));
+        !dirty.contains(p)
+            && (record.dirs.contains(raw) || !p.parent().is_some_and(|d| dirty.contains(d)))
+    });
+    record.stamps.extend(delta);
+    if cancel() {
+        return Err("cancelled".into());
+    }
+    commit(&mut writer, record, dir)?;
+    writer.wait_merging_threads()?;
+    protect(dir)?;
+    Ok(dirty.len())
+}
+
+/// Watches only directories confirmed by the filtered walk. Events are hints.
+/// A bounded wakeup suffices because refresh reconciles all stamps on every wake.
+pub(super) struct Changes {
+    _watcher: notify::RecommendedWatcher,
+    events: std::sync::mpsc::Receiver<()>,
+}
+impl Changes {
+    pub(super) fn attach(base: &Path, full: bool, cancel: &impl Fn() -> bool) -> Result<Self> {
+        use notify::{RecursiveMode, Watcher};
+        let _lock = exclusive(base)?;
+        let slot = base.join(if full { "text-v3" } else { "catalog-v3" });
+        let index = Index::open_in_dir(slot)?;
+        let record: Record =
+            serde_json::from_str(&index.load_metas()?.payload.ok_or("missing payload")?)?;
+        if record.version != VERSION || record.cursor.is_some() {
+            return Err("incomplete scan".into());
+        }
+        let (tx, events) = std::sync::mpsc::sync_channel(1);
+        let signal = tx.clone();
+        let mut watcher =
+            notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
+                if event.is_ok_and(|ev| {
+                    matches!(ev.kind, notify::EventKind::Access(_)) && !ev.need_rescan()
+                }) {
+                    return;
+                }
+                use std::sync::mpsc::TrySendError;
+                match signal.try_send(()) {
+                    Ok(()) | Err(TrySendError::Full(())) => {}, // one pending wake covers this event
+                    Err(TrySendError::Disconnected(())) => {},  // owner dropped the subscription
+                }
+            })?;
+        for raw in &record.dirs {
+            if cancel() {
+                return Err("cancelled".into());
+            }
+            let path = Path::new(std::ffi::OsStr::from_bytes(raw));
+            if mount_id(path) != Some(record.mount) || !path.symlink_metadata()?.is_dir() {
+                return Err("changed root".into());
+            }
+            watcher.watch(path, RecursiveMode::NonRecursive)?;
+        }
+        // Close the gap between snapshot publication and watcher installation.
+        for (raw, expected) in record.stamps {
+            if cancel() {
+                return Err("cancelled".into());
+            }
+            let path = Path::new(std::ffi::OsStr::from_bytes(&raw));
+            if !path.symlink_metadata().is_ok_and(|m| stamp(&m) == expected) {
+                if let Err(std::sync::mpsc::TrySendError::Disconnected(())) = tx.try_send(()) {
+                    return Err("subscription closed".into());
+                }
+                break;
+            }
+        }
+        Ok(Self { _watcher: watcher, events })
+    }
+    pub(super) fn changed(&self, cancel: &impl Fn() -> bool) -> bool {
+        while !cancel() {
+            match self.events.recv_timeout(Duration::from_millis(50)) {
+                Ok(()) => {
+                    let end = Instant::now() + Duration::from_millis(250);
+                    while !cancel()
+                        && Instant::now() < end
+                        && self.events.recv_timeout(Duration::from_millis(35)).is_ok()
+                    {
+                    }
+                    return !cancel();
+                },
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {},
+                Err(_) => return false,
+            }
+        }
+        false
+    }
 }

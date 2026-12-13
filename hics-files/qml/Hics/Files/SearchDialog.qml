@@ -125,7 +125,7 @@ Dialog {
             visible: !!dialog.report.cleared || dialog.fullText
             color: Theme.onSurfaceVariant
             wrapMode: Text.Wrap
-            text: dialog.report.cleared ? qsTr("Index deleted.") : qsTr("Text files up to 8 MiB. Search terms are indexed on this device.")
+            text: dialog.report.cleared ? qsTr("Index deleted.") : qsTr("Text, PDF and office documents up to 8 MiB. The index stays on this device.")
         }
         Label { id: progress; visible: false; text: dialog.walk ? qsTr("Searching folders…") : qsTr("Searching the index…"); color: Theme.onSurfaceVariant }
         Label {

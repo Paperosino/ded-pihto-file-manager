@@ -1,5 +1,6 @@
 //! Local search with private checkpoints and explicit full-text mode.
 mod content;
+mod documents;
 mod durable;
 use hics_fm_core::{EntryName, Uri};
 use ignore::WalkBuilder;
@@ -23,13 +24,14 @@ use tantivy::{
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
 const MAX_ROWS: usize = 10_000;
 const MAX_DOCS: usize = 2_000_000;
-const VERSION: u64 = 3;
+const VERSION: u64 = 5;
 struct Snapshot {
     index: Index,
     scan: Scan,
     mount: u64,
     reused: bool,
     resumed: usize,
+    refreshed: usize,
     _guard: fs::File,
 }
 fn stamp(m: &fs::Metadata) -> (u64, i64, i64) {
@@ -197,6 +199,7 @@ fn walk(
     respect: bool,
     cancel: &impl Fn() -> bool,
     after: Option<&Path>,
+    depth: usize,
     mut visit: impl FnMut(&Path, &fs::Metadata) -> Result<bool>,
 ) -> Result<Scan> {
     let mut scan = Scan::default();
@@ -216,7 +219,7 @@ fn walk(
         .sort_by_file_name(|a, b| a.cmp(b))
         .follow_links(false)
         .same_file_system(true)
-        .max_depth(Some(32))
+        .max_depth(Some(depth))
         .hidden(true)
         .require_git(false)
         .git_ignore(respect)
@@ -321,9 +324,11 @@ fn run(
     let mut scan;
     let mut reused = false;
     let mut resumed = 0;
+    let mut refreshed = 0;
     if let Some(cache) = base {
         let snap = durable::obtain(root, cache, respect, full, &cancel)?;
         reused = snap.reused;
+        refreshed = snap.refreshed;
         resumed = snap.resumed;
         let root_fd = fs::File::open(root)?;
         let schema = snap.index.schema();
@@ -401,7 +406,7 @@ fn run(
             }
         }
     } else {
-        scan = walk(root, respect, &cancel, None, |p, m| {
+        scan = walk(root, respect, &cancel, None, 32, |p, m| {
             if p != root && matches(p)? {
                 rows.push((p.to_owned(), hit(p, m)?));
             }
@@ -410,7 +415,48 @@ fn run(
     }
     rows.sort_by(|(a, _), (b, _)| (a.file_name(), a).cmp(&(b.file_name(), b)));
     let rows: Vec<_> = rows.into_iter().map(|(_, row)| row).collect();
-    Ok(json!({"rows":rows,"partial":scan.incomplete(),"errors":scan.errors,"visited":scan.entries,"limited":scan.limited,"excluded":scan.excluded,"indexed":base.is_some(),"reused":reused,"resumed":resumed,"content":full}).to_string())
+    Ok(json!({"rows":rows,"partial":scan.incomplete(),"errors":scan.errors,"visited":scan.entries,"limited":scan.limited,"excluded":scan.excluded,"indexed":base.is_some(),"reused":reused,"refreshed":refreshed,"resumed":resumed,"content":full}).to_string())
+}
+/// Publish an initial result and refresh the active catalog off the UI thread.
+/// Closing the owner or replacing its request cancels the subscription.
+pub fn follow(
+    uri: &str,
+    text: &str,
+    walk: bool,
+    cancel: impl Fn() -> bool,
+    mut publish: impl FnMut(String) -> bool,
+) -> Result<()> {
+    loop {
+        if cancel() {
+            return Ok(());
+        }
+        let result = search(uri, text, walk, &cancel)?;
+        #[derive(serde::Deserialize, Default)]
+        #[serde(default)]
+        struct State {
+            indexed: bool,
+            partial: bool,
+        }
+        let state: State = serde_json::from_str(&result)?;
+        let active = state.indexed && !state.partial;
+        let changes = if active {
+            durable::Changes::attach(
+                &private_cache()?,
+                text.trim().starts_with("content:"),
+                &cancel,
+            )
+            .ok()
+        } else {
+            None
+        };
+        if cancel() || !publish(result) {
+            return Ok(());
+        }
+        let Some(changes) = changes else { return Ok(()) };
+        if !changes.changed(&cancel) {
+            return Ok(());
+        }
+    }
 }
 /// Remove only the catalog slots owned by this version, under the writer lock.
 pub fn clear_index() -> Result<()> {
@@ -552,6 +598,40 @@ mod tests {
         Ok(())
     }
     #[test]
+    fn incremental_refresh_tracks_real_events() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let cache = tempfile::tempdir()?;
+        let root = dir.path();
+        let sub = root.join("docs");
+        fs::create_dir(&sub)?;
+        fs::write(root.join("unchanged"), b"needle")?;
+        let query = || -> Result<Json> {
+            Ok(serde_json::from_str(&run(
+                root,
+                "content:needle",
+                Some(cache.path()),
+                true,
+                || false,
+            )?)?)
+        };
+        assert_eq!(query()?["rows"].as_array().map(Vec::len), Some(1));
+        let item = sub.join("article.txt");
+        for (action, expected) in [(0, 2), (1, 1), (2, 2), (3, 1)] {
+            let changes = durable::Changes::attach(cache.path(), true, &|| false)?;
+            match action {
+                0 | 2 => fs::write(&item, b"needle")?,
+                1 => fs::write(&item, b"edited")?,
+                _ => fs::remove_file(&item)?,
+            }
+            let until = Instant::now() + Duration::from_secs(3);
+            assert!(changes.changed(&|| Instant::now() >= until));
+            let result = query()?;
+            assert_eq!(result["refreshed"], 1);
+            assert_eq!(result["rows"].as_array().map(Vec::len), Some(expected));
+        }
+        Ok(())
+    }
+    #[test]
     fn index_and_walk_agree_across_changes() -> Result<()> {
         let dir = tempfile::tempdir()?;
         let cache = tempfile::tempdir()?;
@@ -585,7 +665,7 @@ mod tests {
         }
         let series = query("series-", true)?;
         assert_eq!(series["rows"].as_array().map(Vec::len), Some(1000));
-        let limited = walk(root, true, &|| false, None, |_, _| Ok(false))?;
+        let limited = walk(root, true, &|| false, None, 32, |_, _| Ok(false))?;
         assert!(limited.limited);
         assert_eq!(limited.entries, 1);
         fs::rename(root.join("sub"), root.join("moved"))?;

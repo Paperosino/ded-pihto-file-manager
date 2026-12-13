@@ -80,7 +80,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
     const auto scenario = qEnvironmentVariable("HICS_FM_TEST_FLOW");
     auto* bar = root->findChild<QQuickItem*>("batchUndoBar");
     static QElapsedTimer observation;
-    if (scenario == "storage") {
+    if (scenario == "storage" || scenario == "dav") {
         if (!window->isActive() || !root->property("fontsReady").toBool() || !ready() || model->property("busy").toBool()) return;
         auto* service = root->findChild<QObject*>("storageModel");
         auto* popup = root->findChild<QObject*>("storageDialog");
@@ -103,6 +103,57 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
             };
             return find(window->contentItem());
         };
+        if (scenario=="dav") {
+            const int port=qEnvironmentVariableIntValue("HICS_DAV_TEST_PORT");
+            if (port<1024 || port>65535) { fail("loopback fixture"); return; }
+            auto *user = root->findChild<QQuickItem*>("remoteUser");
+            auto *secret = root->findChild<QQuickItem*>("remoteSecret");
+            const auto listing=QJsonDocument::fromJson(service->property("remote").toString().toUtf8()).object();
+            auto rows=listing["items"].toArray();
+            auto *first=button("remoteItem-0");
+            if (!user || !secret) { fail("login controls"); return; }
+            if (p.stage>=4 && !error.isEmpty()) { qWarning()<<"remote error"<<error; fail("DAV error"); return; }
+            switch(p.stage) {
+            case 0: click(sidebar->findChild<QQuickItem*>("storageButton")); return;
+            case 1:
+                if (!popup->property("opened").toBool()) return;
+                address->setProperty("text",QString("davs://127.0.0.1:%1/docs/").arg(port));
+                ++p.stage;return;
+            case 2:
+                if (!user->isVisible() || !secret->isVisible()) { fail("login fields hidden");return; }
+                user->setProperty("text","fixture");
+                click(button("serverConnect"));return;
+            case 3:
+                if (error!="signIn") {qWarning()<<"auth outcome"<<error;fail("DAV denied");return;}
+                secret->setProperty("text","sample-only-42");
+                click(button("serverConnect"));return;
+            case 4:
+                if (rows.size()!=1 || rows.first().toObject()["label"]!="Notes" || !secret->property("text").toString().isEmpty()) {
+                    fail("DAV root");return;
+                }
+                if (!first) return;
+                click(first);return;
+            case 5:
+                if (rows.size()!=1 || rows.first().toObject()["label"]!="read me.txt") {fail("DAV child");return;}
+                if (!first) return;
+                if (!window->grabWindow().save(m_output+".dav.png")) {fail("DAV capture");return;}
+                click(first);return;
+            case 6:
+                if (QJsonDocument::fromJson(service->property("preview").toString().toUtf8()).object()["preview"]!="Hello from WebDAV") {
+                    fail("DAV preview");return;
+                }
+                if (!window->grabWindow().save(m_output+".preview.png")) {fail("preview capture");return;}
+                click(button("remoteBack"));return;
+            case 7:click(button("remoteBack"));return;
+            case 8:
+                if (listing["back"].toBool() || rows.size()!=1 || rows.first().toObject()["label"]!="Notes"){fail("DAV parent");return;}
+                click(button("remoteLeave"));return;
+            case 9:
+                if (!service->property("remote").toString().isEmpty() || !service->property("preview").toString().isEmpty()) {fail("session not closed");return;}
+                p.stage=-1; std::fprintf(stderr,"PASS: local DAV\n"); QCoreApplication::exit(0);return;
+            }
+            return;
+        }
         if (!qEnvironmentVariable("DBUS_SYSTEM_BUS_ADDRESS").startsWith("unix:path=" + QFileInfo(home).absolutePath() + "/mock-bus")) {
             fail("private device bus required"); return;
         }
@@ -122,7 +173,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
             if (error!="invalid") { fail("invalid protocol"); return; }
             if (qEnvironmentVariable("GIO_USE_VFS")!="local") { fail("isolated GIO required"); return; }
             address->setProperty("text","smb://guest:fixture-secret-check@example.invalid/share");
-            key(Qt::Key_Return); p.stage=16; return;
+            p.stage=15; click(button("serverConnect")); return;
         case 16:
             if (error!="invalid") { fail("embedded credentials"); return; }
             key(Qt::Key_Escape); p.stage=17; return;
@@ -238,6 +289,24 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
                 fail("contents result"); return;
             }
             if (!window->grabWindow().save(m_output + ".content.png")) { fail("contents frame"); return; }
+            {
+                QFile added(home+"/Docs/auto.txt");
+                if (!added.open(QIODevice::WriteOnly|QIODevice::NewOnly) || added.write("preserve")!=8 || !added.flush()) {
+                    fail("background fixture"); return;
+                }
+            }
+            p.stage=13; return;
+        case 13:
+            if (result["rows"].toArray().size()!=2) return;
+            if (result["refreshed"].toInt()!=1 || !QFile::remove(home+"/Docs/auto.txt")) {
+                fail("incremental addition"); return;
+            }
+            ++p.stage; return;
+        case 14:
+            if (result["rows"].toArray().size()!=1) return;
+            if (result["refreshed"].toInt()!=1 || result["rows"].toArray().first().toObject()["uri"].toString()!=target) {
+                fail("incremental removal"); return;
+            }
             key(Qt::Key_Escape); p.stage=4; return;
         case 4:
             if (popup->property("visible").toBool()) return;

@@ -1,0 +1,280 @@
+//! Read-only native SFTP and HTTPS WebDAV browsing. Secrets never enter the result model.
+use super::{Result, Value, json};
+use reqwest::{Client, Url};
+use russh::{client, keys};
+use russh_sftp::client::SftpSession;
+use std::{sync::Arc, time::Duration};
+use tokio::io::AsyncReadExt;
+use zeroize::Zeroizing;
+
+const MAX_ROWS: usize = 10000;
+const MAX_PREVIEW: usize = 65536;
+
+struct KnownHost(Vec<keys::PublicKey>);
+impl client::Handler for KnownHost {
+    type Error = russh::Error;
+    async fn check_server_key(
+        &mut self,
+        key: &keys::PublicKey,
+    ) -> std::result::Result<bool, Self::Error> {
+        Ok(self.0.contains(key))
+    }
+}
+
+enum Transport {
+    Dav { client: Client, user: String, password: Zeroizing<String> },
+    Sftp { _connection: client::Handle<KnownHost>, session: SftpSession },
+}
+struct Entry {
+    label: String,
+    url: Url,
+    directory: bool,
+}
+/// One dialog owns one connection. Only indices from its current listing can be selected.
+pub struct Browser {
+    transport: Transport,
+    stack: Vec<Url>,
+    entries: Vec<Entry>,
+}
+fn endpoint(text: &str) -> Result<Url> {
+    super::address(text)?;
+    let text = if let Some(rest) = text.strip_prefix("davs://") {
+        format!("https://{rest}")
+    } else {
+        text.to_string()
+    };
+    let mut url = Url::parse(&text).map_err(|_| "invalid")?;
+    if !matches!(url.scheme(), "https" | "sftp")
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || url.host_str().is_none()
+        || url.query().is_some()
+        || url.fragment().is_some()
+    {
+        return Err("invalid");
+    }
+    if !url.path().ends_with('/') {
+        url.path_segments_mut().map_err(|_| "invalid")?.push("");
+    }
+    Ok(url)
+}
+
+fn decode(s: &str) -> Result<String> {
+    percent_encoding::percent_decode_str(s)
+        .decode_utf8()
+        .map(|s| s.into_owned())
+        .map_err(|_| "invalid")
+}
+fn valid_name(s: &str) -> bool {
+    !s.is_empty()
+        && !matches!(s, "." | "..")
+        && !s.contains(['/', '\\'])
+        && !s.chars().any(char::is_control)
+}
+
+impl Browser {
+    /// Establish a verified connection and return its initial directory.
+    pub async fn connect(
+        text: &str,
+        user: String,
+        password: Zeroizing<String>,
+    ) -> Result<(Self, Value)> {
+        let url = endpoint(text)?;
+        if user.contains(':')
+            || user.chars().any(char::is_control)
+            || user.len() > 512
+            || password.len() > 4096
+        {
+            return Err("invalid");
+        }
+        let transport = if url.scheme() == "sftp" {
+            if user.is_empty() || password.is_empty() {
+                return Err("signIn");
+            }
+            let host = url.host_str().ok_or("invalid")?.trim_matches(['[', ']']).to_owned();
+            let port = url.port().unwrap_or(22);
+            let check = host.clone();
+            let known = tokio::task::spawn_blocking(move || {
+                keys::known_hosts::known_host_keys(&check, port)
+            })
+            .await
+            .map_err(|_| "hostKey")?
+            .map_err(|_| "hostKey")?;
+            if known.is_empty() {
+                return Err("hostKey");
+            }
+            let config = client::Config {
+                keepalive_interval: Some(Duration::from_secs(15)),
+                keepalive_max: 3,
+                ..Default::default()
+            };
+            let mut handle = client::connect(
+                Arc::new(config),
+                (host.as_str(), port),
+                KnownHost(known.into_iter().map(|(_, key)| key).collect()),
+            )
+            .await
+            .map_err(|e| {
+                if matches!(e, russh::Error::UnknownKey) { "hostKey" } else { "connection" }
+            })?;
+            if !handle
+                .authenticate_password(user, password.as_str())
+                .await
+                .map_err(|_| "connection")?
+                .success()
+            {
+                return Err("signIn");
+            }
+            let channel = handle.channel_open_session().await.map_err(|_| "connection")?;
+            channel.request_subsystem(true, "sftp").await.map_err(|_| "connection")?;
+            let session =
+                SftpSession::new(channel.into_stream()).await.map_err(|_| "connection")?;
+            Transport::Sftp { _connection: handle, session }
+        } else {
+            if user.is_empty() && !password.is_empty() {
+                return Err("invalid");
+            }
+            let client = Client::builder()
+                .https_only(true)
+                .min_tls_version(reqwest::tls::Version::TLS_1_2)
+                .redirect(reqwest::redirect::Policy::none())
+                .connect_timeout(Duration::from_secs(8))
+                .timeout(Duration::from_secs(20))
+                .build()
+                .map_err(|_| "connection")?;
+            Transport::Dav { client, user, password }
+        };
+        let mut browser = Browser { transport, stack: vec![], entries: vec![] };
+        let view = browser.list(url).await?;
+        Ok((browser, view))
+    }
+    /// Navigate from an immutable row selection, without accepting user-supplied destination URLs.
+    pub async fn select(&mut self, index: i32) -> Result<Value> {
+        if index == -1 {
+            let n = self.stack.len();
+            if n < 2 {
+                return Err("changed");
+            }
+            let parent = self.stack[n - 2].clone();
+            let mut view = self.list(parent).await?;
+            self.stack.truncate(n - 1);
+            view["back"] = json!(self.stack.len() > 1);
+            return Ok(view);
+        }
+        let row =
+            self.entries.get(usize::try_from(index).map_err(|_| "changed")?).ok_or("changed")?;
+        if row.directory {
+            return self.list(row.url.clone()).await;
+        }
+        let bytes = match &self.transport {
+            Transport::Sftp { session, .. } => {
+                let file = session.open(decode(row.url.path())?).await.map_err(|_| "connection")?;
+                let mut data = Vec::new();
+                file.take(MAX_PREVIEW as u64 + 1)
+                    .read_to_end(&mut data)
+                    .await
+                    .map_err(|_| "connection")?;
+                data
+            },
+            Transport::Dav { client, user, password } => {
+                let request = client.get(row.url.clone()).header("Range", "bytes=0-65535");
+                let mut response = send(request, user, password).await?;
+                if !matches!(response.status().as_u16(), 200 | 206) {
+                    return Err("connection");
+                }
+                let mut data = Vec::new();
+                while let Some(chunk) = response.chunk().await.map_err(|_| "connection")? {
+                    data.extend_from_slice(&chunk[..chunk.len().min(MAX_PREVIEW - data.len())]);
+                    if data.len() == MAX_PREVIEW {
+                        break;
+                    }
+                }
+                data
+            },
+        };
+        let bytes = &bytes[..bytes.len().min(MAX_PREVIEW)];
+        if bytes.contains(&0) {
+            return Err("binary");
+        }
+        let text = match std::str::from_utf8(bytes) {
+            Ok(text) => text,
+            Err(e) if e.error_len().is_none() && bytes.len() == MAX_PREVIEW => {
+                std::str::from_utf8(&bytes[..e.valid_up_to()]).map_err(|_| "binary")?
+            },
+            _ => return Err("binary"),
+        };
+        Ok(json!({"preview":text,"title":row.label}))
+    }
+    async fn list(&mut self, url: Url) -> Result<Value> {
+        let mut rows = match &self.transport {
+            Transport::Sftp { session, .. } => {
+                let dir =
+                    session.read_dir(decode(url.path())?).await.map_err(|_| "missingFolder")?;
+                let mut entries = Vec::new();
+                for file in dir {
+                    let label = file.file_name();
+                    if !valid_name(&label)
+                        || (!file.file_type().is_dir() && !file.file_type().is_file())
+                    {
+                        continue;
+                    }
+                    if entries.len() >= MAX_ROWS {
+                        return Err("limit");
+                    }
+                    let directory = file.file_type().is_dir();
+                    let mut child = url.clone();
+                    child.path_segments_mut().map_err(|_| "invalid")?.pop_if_empty().push(&label);
+                    if directory {
+                        child.path_segments_mut().map_err(|_| "invalid")?.push("");
+                    }
+                    entries.push(Entry { label, url: child, directory });
+                }
+                entries
+            },
+            Transport::Dav { client, user, password } => {
+                let method = reqwest::Method::from_bytes(b"PROPFIND").map_err(|_| "invalid")?;
+                let request=client.request(method,url.clone()).header("Depth","1").header("Content-Type","application/xml")
+                    .body(r#"<d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/></d:prop></d:propfind>"#);
+                let mut response = send(request, user, password).await?;
+                if response.status().as_u16() != 207 {
+                    return Err("connection");
+                }
+                let mut data = Vec::new();
+                while let Some(chunk) = response.chunk().await.map_err(|_| "connection")? {
+                    if data.len() + chunk.len() > 8 * 1024 * 1024 {
+                        return Err("limit");
+                    }
+                    data.extend_from_slice(&chunk);
+                }
+                let base = url.clone();
+                tokio::task::spawn_blocking(move || parse_dav(&base, &data))
+                    .await
+                    .map_err(|_| "connection")??
+            },
+        };
+        rows.sort_by(|a, b| b.directory.cmp(&a.directory).then_with(|| a.label.cmp(&b.label)));
+        let items: Vec<_> =
+            rows.iter().map(|r| json!({"label":r.label,"folder":r.directory})).collect();
+        self.entries = rows;
+        self.stack.push(url);
+        Ok(json!({"items":items,"back":self.stack.len()>1}))
+    }
+}
+
+async fn send(
+    request: reqwest::RequestBuilder,
+    user: &str,
+    password: &str,
+) -> Result<reqwest::Response> {
+    let request = if user.is_empty() { request } else { request.basic_auth(user, Some(password)) };
+    let response =
+        request.send().await.map_err(|e| if e.is_timeout() { "timeout" } else { "connection" })?;
+    match response.status().as_u16() {
+        401 | 403 => Err("signIn"),
+        404 => Err("missingFolder"),
+        _ => Ok(response),
+    }
+}
+
+mod dav;
+use dav::parse_dav;

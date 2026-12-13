@@ -3002,8 +3002,8 @@ Details: %2</source>
             <translation>Индекс удалён.</translation>
         </message>
         <message>
-            <source>Text files up to 8 MiB. Search terms are indexed on this device.</source>
-            <translation>Текстовые файлы до 8 МиБ. Индекс слов хранится на этом устройстве.</translation>
+            <source>Text, PDF and office documents up to 8 MiB. The index stays on this device.</source>
+            <translation>Текст, PDF и офисные документы до 8 МиБ. Индекс хранится на этом устройстве.</translation>
         </message>
         <message>
             <source>Enable indexing in settings to search file contents.</source>
@@ -3109,10 +3109,6 @@ Details: %2</source>
             <translation>Папка на сервере не найдена.</translation>
         </message>
         <message>
-            <source>Access denied. Sign in through the system and try again.</source>
-            <translation>Нет доступа. Войдите через систему и повторите попытку.</translation>
-        </message>
-        <message>
             <source>Connection cancelled.</source>
             <translation>Подключение отменено.</translation>
         </message>
@@ -3131,6 +3127,50 @@ Details: %2</source>
         <message>
             <source>No drives or mounted shares found.</source>
             <translation>Диски и подключённые сетевые папки не найдены.</translation>
+        </message>
+        <message>
+            <source>Username</source>
+            <translation>Имя пользователя</translation>
+        </message>
+        <message>
+            <source>Password</source>
+            <translation>Пароль</translation>
+        </message>
+        <message>
+            <source>Use GVfs</source>
+            <translation>Через GVfs</translation>
+        </message>
+        <message>
+            <source>Check your username and password.</source>
+            <translation>Проверьте имя пользователя и пароль.</translation>
+        </message>
+        <message>
+            <source>SSH host key unknown or changed. Verify the server in known_hosts.</source>
+            <translation>Ключ SSH неизвестен или изменился. Проверьте сервер в known_hosts.</translation>
+        </message>
+        <message>
+            <source>The server response is too large.</source>
+            <translation>Слишком большой ответ сервера.</translation>
+        </message>
+        <message>
+            <source>Only UTF-8 text can be previewed.</source>
+            <translation>Предпросмотр доступен только для текста UTF-8.</translation>
+        </message>
+        <message>
+            <source>Back</source>
+            <translation>Назад</translation>
+        </message>
+        <message>
+            <source>Remote folder · Read only</source>
+            <translation>Сетевая папка · Только чтение</translation>
+        </message>
+        <message>
+            <source>Disconnect</source>
+            <translation>Отключиться</translation>
+        </message>
+        <message>
+            <source>This folder is empty.</source>
+            <translation>В этой папке пусто.</translation>
         </message>
     </context>
 </TS>

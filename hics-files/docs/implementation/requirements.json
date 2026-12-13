@@ -9086,18 +9086,26 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 288,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-storage/src/native.rs: Async russh plus russh-sftp, known host lookup in a blocking worker. Verified against loopback peer."
+   ],
+   "verification_evidence": [
+    "cargo test -p hics-fm-storage, cargo run -p hics-fm-storage --example sftp_acceptance and scripts/batch-rename-smoke.py --flow dav"
+   ]
   },
   {
    "id": "REQ-NET-012",
    "source": "docs/spec/17-network-remote.md",
    "line": 289,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "crates/hics-fm-storage/src/native.rs: Exclusive mutable Browser access, russh-sftp sequential read_dir for one handle."
+   ],
+   "verification_evidence": [
+    "cargo test -p hics-fm-storage, cargo run -p hics-fm-storage --example sftp_acceptance and scripts/batch-rename-smoke.py --flow dav"
+   ]
   },
   {
    "id": "REQ-NET-013",
@@ -9140,9 +9148,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 294,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-storage/src/native.rs: Unknown or mismatched SFTP key fails before password authentication. No bypass option."
+   ],
+   "verification_evidence": [
+    "cargo test -p hics-fm-storage, cargo run -p hics-fm-storage --example sftp_acceptance and scripts/batch-rename-smoke.py --flow dav"
+   ]
   },
   {
    "id": "REQ-NET-018",
@@ -9158,9 +9170,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 296,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "crates/hics-fm-storage/src/native.rs: Unknown keys rejected. No interactive fingerprint enrollment."
+   ],
+   "verification_evidence": [
+    "cargo test -p hics-fm-storage, cargo run -p hics-fm-storage --example sftp_acceptance and scripts/batch-rename-smoke.py --flow dav"
+   ]
   },
   {
    "id": "REQ-NET-020",
@@ -9351,18 +9367,26 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 531,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "crates/hics-fm-storage/src/native.rs: Depth 1 PROPFIND requests resourcetype only, bounded body before XML parsing. Full streaming pending."
+   ],
+   "verification_evidence": [
+    "cargo test -p hics-fm-storage, cargo run -p hics-fm-storage --example sftp_acceptance and scripts/batch-rename-smoke.py --flow dav"
+   ]
   },
   {
    "id": "REQ-NET-041",
    "source": "docs/spec/17-network-remote.md",
    "line": 532,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-storage/src/native.rs: Only Depth 1 requested, checked by local TLS fixture."
+   ],
+   "verification_evidence": [
+    "cargo test -p hics-fm-storage, cargo run -p hics-fm-storage --example sftp_acceptance and scripts/batch-rename-smoke.py --flow dav"
+   ]
   },
   {
    "id": "REQ-NET-042",
@@ -9378,18 +9402,26 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 534,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "crates/hics-fm-storage/src/native.rs: Text preview requests byte range, accepts partial or bounded full response. Complete file transfer outstanding."
+   ],
+   "verification_evidence": [
+    "cargo test -p hics-fm-storage, cargo run -p hics-fm-storage --example sftp_acceptance and scripts/batch-rename-smoke.py --flow dav"
+   ]
   },
   {
    "id": "REQ-NET-044",
    "source": "docs/spec/17-network-remote.md",
    "line": 535,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-storage/src/native.rs: HTTP DAV refused, HTTPS only. Basic auth exercised against loopback server."
+   ],
+   "verification_evidence": [
+    "cargo test -p hics-fm-storage, cargo run -p hics-fm-storage --example sftp_acceptance and scripts/batch-rename-smoke.py --flow dav"
+   ]
   },
   {
    "id": "REQ-NET-045",
@@ -9927,9 +9959,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 1204,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "crates/hics-fm-storage/src/native.rs: TLS chain verified through native roots, redirects disabled. HTTPS checked with a test-only root."
+   ],
+   "verification_evidence": [
+    "cargo test -p hics-fm-storage, cargo run -p hics-fm-storage --example sftp_acceptance and scripts/batch-rename-smoke.py --flow dav"
+   ]
   },
   {
    "id": "REQ-NET-105",
@@ -9983,10 +10019,10 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "crates/hics-fm-storage/src/{lib,shares}.rs + qml/Hics/Files/StorageDialog.qml: Rejected embedded password checked against captured GUI stderr. No protocol server logging test."
+    "crates/hics-fm-storage/src/native.rs: Synthetic secret checked against GUI output and encoded Authorization value. Not a full audit of logging across all backends."
    ],
    "verification_evidence": [
-    "cargo test -p hics-fm-storage and scripts/batch-rename-smoke.py --flow storage (private service)"
+    "cargo test -p hics-fm-storage, cargo run -p hics-fm-storage --example sftp_acceptance and scripts/batch-rename-smoke.py --flow dav"
    ]
   },
   {
@@ -12463,18 +12499,26 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 867,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "crates/hics-fm-search/src/{lib,durable,documents}.rs: Notify events wake reconciliation against directory/file stamps. Mount boundaries use statx. Large event bursts outstanding."
+   ],
+   "verification_evidence": [
+    "cargo test -p hics-fm-search, scripts/batch-rename-smoke.py --flow search"
+   ]
   },
   {
    "id": "REQ-SEARCH-030",
    "source": "docs/spec/09-search-and-index.md",
    "line": 868,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "crates/hics-fm-search/src/{lib,durable,documents}.rs: A bounded channel coalesces invalidations and dirty directories are rechecked. Kernel overflow not injected."
+   ],
+   "verification_evidence": [
+    "cargo test -p hics-fm-search, scripts/batch-rename-smoke.py --flow search"
+   ]
   },
   {
    "id": "REQ-SEARCH-031",
@@ -12494,18 +12538,26 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 870,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "crates/hics-fm-search/src/{lib,durable,documents}.rs: Four-second scan checkpoints and event-driven updates. Hard maximum during blocking extraction not measured."
+   ],
+   "verification_evidence": [
+    "cargo test -p hics-fm-search, scripts/batch-rename-smoke.py --flow search"
+   ]
   },
   {
    "id": "REQ-SEARCH-033",
    "source": "docs/spec/09-search-and-index.md",
    "line": 871,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "crates/hics-fm-search/src/{lib,durable,documents}.rs: Active dialog receives a new snapshot after direct-child changes. No one-second latency gate yet."
+   ],
+   "verification_evidence": [
+    "cargo test -p hics-fm-search, scripts/batch-rename-smoke.py --flow search"
+   ]
   },
   {
    "id": "REQ-SEARCH-034",
@@ -12689,9 +12741,13 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 1089,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-search/src/{lib,durable,documents}.rs: In-process lopdf, zip and quick-xml only, tested through Tantivy across all seven document extensions."
+   ],
+   "verification_evidence": [
+    "cargo test -p hics-fm-search, scripts/batch-rename-smoke.py --flow search"
+   ]
   },
   {
    "id": "REQ-SEARCH-052",
@@ -12700,10 +12756,10 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "crates/hics-fm-search/src/{durable,content,lib}.rs + qml/Hics/Files/SearchDialog.qml: UTF-8 extraction bounded by size and elapsed-time checks. No hard interrupt for a blocked read."
+    "crates/hics-fm-search/src/{lib,durable,documents}.rs: 8 MiB input and selected ZIP XML bound, 1 MiB text cap, checks between pages and XML events. Single library calls cannot be interrupted."
    ],
    "verification_evidence": [
-    "cargo test -p hics-fm-search and scripts/batch-rename-smoke.py --flow search (cold and warm)"
+    "cargo test -p hics-fm-search, scripts/batch-rename-smoke.py --flow search"
    ]
   },
   {
@@ -12928,18 +12984,26 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 1431,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-search/src/lib.rs: release indexed name queries across 1M files, p95 7.040 / 5.589 / 42.057 ms for 1, 13–17 and 3904–3908 hits respectively."
+   ],
+   "verification_evidence": [
+    "scripts/search-million.py and crates/hics-fm-search/examples/million.rs; results in docs/implementation/search-storage-acceptance.md"
+   ]
   },
   {
    "id": "REQ-SEARCH-075",
    "source": "docs/spec/09-search-and-index.md",
    "line": 1432,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "crates/hics-fm-search/src/durable.rs: 20 MB writer budget. Build RSS 83224 KiB with 1M empty files. Not an enforced global heap cap."
+   ],
+   "verification_evidence": [
+    "scripts/search-million.py and crates/hics-fm-search/examples/million.rs; results in docs/implementation/search-storage-acceptance.md"
+   ]
   },
   {
    "id": "REQ-SEARCH-076",

@@ -68,6 +68,7 @@ impl qobject::SearchModel {
                 return;
             }
             let worker = token.clone();
+            let updates = qt.clone();
             // Priority changes belong to a dedicated thread, never the shared Tokio pool.
             let result = tokio::task::spawn_blocking(move || {
                 let _permit = permit;
@@ -79,12 +80,34 @@ impl qobject::SearchModel {
                         }
                         match request {
                             Some((uri, query, walk)) => {
-                                hics_fm_search::search(&uri, &query, walk, || worker.is_cancelled())
-                                    .ok()
+                                hics_fm_search::follow(
+                                    &uri,
+                                    &query,
+                                    walk,
+                                    || worker.is_cancelled(),
+                                    |snapshot| {
+                                        let current = worker.clone();
+                                        updates
+                                            .queue(move |mut model| {
+                                                if current.is_cancelled() {
+                                                    return;
+                                                }
+                                                model
+                                                    .as_mut()
+                                                    .set_snapshot(QString::from(&snapshot));
+                                                if !current.is_cancelled() {
+                                                    model.set_busy(false);
+                                                }
+                                            })
+                                            .is_ok()
+                                    },
+                                )
+                                .ok()?;
+                                Some(None)
                             },
                             None => hics_fm_search::clear_index()
                                 .ok()
-                                .map(|()| r#"{"cleared":true}"#.to_owned()),
+                                .map(|()| Some(r#"{"cleared":true}"#.to_owned())),
                         }
                     })
                     .ok()?
@@ -97,7 +120,11 @@ impl qobject::SearchModel {
             if token.is_cancelled() {
                 return;
             }
-            let snapshot = result.unwrap_or_else(|| r#"{"failed":true,"rows":[]}"#.into());
+            let snapshot = match result {
+                Some(None) => return,
+                Some(Some(value)) => value,
+                None => r#"{"failed":true,"rows":[]}"#.to_owned(),
+            };
             let _ = qt.queue(move |mut model| {
                 if token.is_cancelled() {
                     return;

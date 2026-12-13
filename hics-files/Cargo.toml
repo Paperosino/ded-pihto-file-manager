@@ -14,8 +14,8 @@ hics-fm-ops = { path = "crates/hics-fm-ops" }
 hics-fm-core = { path = "crates/hics-fm-core" }
 hics-fm-vfs = { path = "crates/hics-fm-vfs" }
 hics-fm-backend-local = { path = "crates/hics-fm-backend-local" }
-thiserror = "=2.0.12"
-libc = "=0.2.172"
+thiserror = "=2.0.18"
+libc = "=0.2.180"
 tokio = { version = "=1.44.2", features = ["rt-multi-thread", "sync", "macros", "time", "net"] }
 tokio-util = { version = "=0.7.14", features = ["rt"] }
 serde = { version = "=1.0.219", features = ["derive"] }
