@@ -19,6 +19,7 @@ parser.add_argument('--locale', choices=('en', 'ru'), default='en')
 parser.add_argument('--key-undo', action='store_true')
 parser.add_argument('--flow', choices=('storage', 'search', 'empty', 'folders', 'bar', 'hover', 'failure'), default='')
 parser.add_argument('--weston-prefix', type=Path)
+parser.add_argument('--reduced-motion', action='store_true')
 a = parser.parse_args()
 if a.flow == 'empty' and not a.weston_prefix:
     parser.error('empty includes a real Wayland clipboard transfer; specify --weston-prefix')
@@ -133,6 +134,8 @@ try:
         LANGUAGE=a.locale, LANG=a.locale + '_RU.UTF-8' if a.locale == 'ru' else 'en_US.UTF-8',
         LC_ALL='ru_RU.UTF-8' if a.locale == 'ru' else 'en_US.UTF-8', HICS_FM_UI_LANGUAGE=a.locale, HICS_FM_SMOKE_BATCH_RENAME='1',
         HICS_FM_EXPECTED_ROWS='3', HICS_FM_SMOKE_OUTPUT=str(case / 'frame'))
+    if a.reduced_motion:
+        env['HICS_FM_REDUCED_MOTION'] = '1'
     if a.flow == 'storage':
         from storage_fixture import run_storage
         (home / 'Volume').mkdir()

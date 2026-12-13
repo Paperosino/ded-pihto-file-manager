@@ -12,6 +12,7 @@ mod qobject {
         #[qproperty(bool, busy)]
         #[qproperty(QString, devices)]
         #[qproperty(QString, failure)]
+        #[qproperty(QString, holders)]
         type StorageModel = super::StorageModelRust;
         #[qinvokable]
         fn request(self: Pin<&mut StorageModel>, action: QString, input: QString);
@@ -32,6 +33,7 @@ pub struct StorageModelRust {
     busy: bool,
     devices: QString,
     failure: QString,
+    holders: QString,
     token: CancellationToken,
 }
 impl Drop for StorageModelRust {
@@ -42,6 +44,7 @@ impl Drop for StorageModelRust {
 impl qobject::StorageModel {
     fn cancel(mut self: Pin<&mut Self>) {
         self.rust().token.cancel();
+        self.as_mut().set_holders(QString::default());
         self.as_mut().set_failure(QString::default());
         self.set_busy(false);
     }
@@ -54,6 +57,7 @@ impl qobject::StorageModel {
         let input = input.to_string();
         let token = CancellationToken::new();
         self.as_mut().rust_mut().token = token.clone();
+        self.as_mut().set_holders(QString::default());
         self.as_mut().set_failure(QString::default());
         if action == "list" {
             self.as_mut().set_devices(QString::default());
@@ -78,6 +82,14 @@ impl qobject::StorageModel {
                 if token.is_cancelled(){return;}
                 match result{
                     Ok(value)=>{
+                        if let Some(pids)=value["holders"].as_array(){
+                            let list=pids.iter().filter_map(serde_json::Value::as_u64)
+                                .map(|pid|pid.to_string()).collect::<Vec<_>>().join(", ");
+                            model.as_mut().set_holders(QString::from(&list));
+                        }
+                        if let Some(code)=value["failure"].as_str(){
+                            model.as_mut().set_failure(QString::from(code));
+                        }
                         if let Some(rows)=value.get("rows"){model.as_mut().set_devices(QString::from(&rows.to_string()));}
                         model.as_mut().set_busy(false);
                         if let Some(uri)=value["open"].as_str(){model.mounted(QString::from(uri));}

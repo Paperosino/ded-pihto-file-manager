@@ -121,8 +121,21 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
         case 2:
             if (error!="invalid") { fail("invalid protocol"); return; }
             if (qEnvironmentVariable("GIO_USE_VFS")!="local") { fail("isolated GIO required"); return; }
-            address->forceActiveFocus();
-            address->setProperty("text", "smb://example.invalid/share");
+            key(Qt::Key_Escape); p.stage=17; return;
+        case 17:
+            if (popup->property("visible").toBool()) return;
+            key(Qt::Key_L, Qt::ControlModifier); ++p.stage; return;
+        case 18: {
+            QInputMethodEvent input;
+            input.setCommitString("smb://example.invalid/share");
+            QCoreApplication::sendEvent(window, &input);
+            key(Qt::Key_Return); ++p.stage; return;
+        }
+        case 19:
+            if (!popup->property("opened").toBool()) return;
+            if (address->property("text").toString()!="smb://example.invalid/share" || !address->hasActiveFocus()) {
+                fail("address handoff"); return;
+            }
             key(Qt::Key_Return); p.stage=20; return;
         case 20:
             if (error!="unsupported") { fail("missing provider"); return; }
@@ -139,10 +152,35 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
             if (!popup->property("opened").toBool()) return;
             click(button("unmountVolume-0")); return;
         case 6:
+            if (!service->property("holders").toString().split(", ").contains(qEnvironmentVariable("HICS_FM_TEST_HOLDER_PID"))) {
+                fail("missing volume holder"); return;
+            }
             if (error!="busy" || !window->grabWindow().save(m_output+".busy.png")) { fail("busy drive"); return; }
             click(button("unmountVolume-0")); return;
         case 7:
             if (!error.isEmpty() || devices.size()!=1 || !devices.first().toObject()["uri"].toString().isEmpty()) { fail("unmount"); return; }
+            if (!pointer(button("openVolume-0"), Qt::RightButton)) { fail("volume context"); return; }
+            ++p.stage; return;
+        case 8: {
+            auto *release = button("volumeMenuRelease-0");
+            if (!release || !release->property("menuReady").toBool()) return;
+            if (!release->property("selectedForAction").toBool()) key(Qt::Key_Down);
+            ++p.stage; return;
+        }
+        case 9: {
+            auto *release = button("volumeMenuRelease-0");
+            if (!release) { fail("volume menu closed"); return; }
+            if (!release->property("selectedForAction").toBool()) key(Qt::Key_Down);
+            ++p.stage; return;
+        }
+        case 10: {
+            auto *release = button("volumeMenuRelease-0");
+            if (!release || !release->property("selectedForAction").toBool()) { fail("eject selection"); return; }
+            if (!window->grabWindow().save(m_output+".eject.png")) { fail("eject screenshot"); return; }
+            key(Qt::Key_Return); ++p.stage; return;
+        }
+        case 11:
+            if (!error.isEmpty() || !devices.isEmpty()) { fail("drive eject"); return; }
             p.stage=-1; std::fprintf(stderr,"PASS: private storage lifecycle\n"); QCoreApplication::exit(0); return;
         }
         return;

@@ -5162,10 +5162,10 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "crates/hics-fm-storage/src/lib.rs + crates/hics-fm-qt/src/storage.rs: DeviceBusy shown with close and retry advice. No process enumeration."
+    "crates/hics-fm-storage/src/lib.rs + qml/Hics/Files/StorageDialog.qml: Bounded /proc FD and cwd check on DeviceBusy. Shows PID hints and close or wait advice. Real device test outstanding."
    ],
    "verification_evidence": [
-    "scripts/batch-rename-smoke.py --flow storage with private bus, local GIO only. No real devices or remote hosts."
+    "scripts/batch-rename-smoke.py --flow storage (private D-Bus and local GIO); cargo test -p hics-fm-storage"
    ]
   },
   {
@@ -5191,9 +5191,13 @@
    "source": "docs/spec/18-system-integration.md",
    "line": 102,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "crates/hics-fm-storage/src/lib.rs + qml/Hics/Files/StorageDialog.qml: UDisks2 Drive.Eject via drives picker and volume context menu for an unmounted ejectable drive. Physical device check outstanding."
+   ],
+   "verification_evidence": [
+    "scripts/batch-rename-smoke.py --flow storage (private D-Bus and local GIO); cargo test -p hics-fm-storage"
+   ]
   },
   {
    "id": "REQ-INT-045",
@@ -9025,9 +9029,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 148,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "crates/hics-fm-storage/src/lib.rs + qml/Hics/Files/StorageDialog.qml: 11 GIO errors mapped to presentation codes. Native VfsError protocol reasons outstanding."
+   ],
+   "verification_evidence": [
+    "scripts/batch-rename-smoke.py --flow storage (private D-Bus and local GIO); cargo test -p hics-fm-storage"
+   ]
   },
   {
    "id": "REQ-NET-007",
@@ -9061,9 +9069,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 152,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-storage/src/lib.rs + qml/Hics/Files/StorageDialog.qml: File URIs never enter GIO network handling. Address bar hands off SFTP, SMB and DAVS only."
+   ],
+   "verification_evidence": [
+    "scripts/batch-rename-smoke.py --flow storage (private D-Bus and local GIO); cargo test -p hics-fm-storage"
+   ]
   },
   {
    "id": "REQ-NET-011",
@@ -12339,9 +12351,13 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 585,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "crates/hics-fm-search/src/lib.rs + qml/Hics/Files/SearchDialog.qml: Linux statx mount IDs checked during traversal and result verification. Same-device bind fixture outstanding."
+   ],
+   "verification_evidence": [
+    "crates/hics-fm-search/src/lib.rs index_and_walk_agree_across_changes; scripts/batch-rename-smoke.py --flow search"
+   ]
   },
   {
    "id": "REQ-SEARCH-022",
@@ -12361,18 +12377,26 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 587,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "crates/hics-fm-search/src/lib.rs + qml/Hics/Files/SearchDialog.qml: Limited scan reports visited, hits, errors and suppresses the no-results state. Limit exercised in core only."
+   ],
+   "verification_evidence": [
+    "crates/hics-fm-search/src/lib.rs index_and_walk_agree_across_changes; scripts/batch-rename-smoke.py --flow search"
+   ]
   },
   {
    "id": "REQ-SEARCH-024",
    "source": "docs/spec/09-search-and-index.md",
    "line": 588,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "crates/hics-fm-search/src/lib.rs + qml/Hics/Files/SearchDialog.qml: Walker errors, failed statx and disappeared hits counted. Restricted-user directory fixture outstanding."
+   ],
+   "verification_evidence": [
+    "crates/hics-fm-search/src/lib.rs index_and_walk_agree_across_changes; scripts/batch-rename-smoke.py --flow search"
+   ]
   },
   {
    "id": "REQ-SEARCH-025",
@@ -12441,12 +12465,12 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 869,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-search/src/lib.rs + qml/Hics/Files/SearchDialog.qml: Directory stamp invalidates session index on next query. Small rename fixture only."
+    "crates/hics-fm-search/src/lib.rs + qml/Hics/Files/SearchDialog.qml: A changed directory invalidates the index on the next query. Renamed subtree fixture verifies all 1000 paths."
    ],
    "verification_evidence": [
-    "index_and_walk_agree_across_changes and scripts/batch-rename-smoke.py --flow search"
+    "crates/hics-fm-search/src/lib.rs index_and_walk_agree_across_changes; scripts/batch-rename-smoke.py --flow search"
    ]
   },
   {
@@ -12674,18 +12698,26 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 1155,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "crates/hics-fm-search/src/lib.rs + qml/Hics/Files/SearchDialog.qml: Ten repeated queries for 1000 entries agree. TopDocs limits oversized candidate sets before final sorting."
+   ],
+   "verification_evidence": [
+    "crates/hics-fm-search/src/lib.rs index_and_walk_agree_across_changes; scripts/batch-rename-smoke.py --flow search"
+   ]
   },
   {
    "id": "REQ-SEARCH-057",
    "source": "docs/spec/09-search-and-index.md",
    "line": 1156,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "crates/hics-fm-search/src/lib.rs + qml/Hics/Files/SearchDialog.qml: Stable byte order by basename then path. Full scoring pipeline outstanding."
+   ],
+   "verification_evidence": [
+    "crates/hics-fm-search/src/lib.rs index_and_walk_agree_across_changes; scripts/batch-rename-smoke.py --flow search"
+   ]
   },
   {
    "id": "REQ-SEARCH-058",
@@ -12916,9 +12948,13 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 1490,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "crates/hics-fm-search/src/lib.rs + qml/Hics/Files/SearchDialog.qml: Hex ngrams in name_raw with exact byte verification and backslash-x escapes. Core verified, GUI byte query outstanding."
+   ],
+   "verification_evidence": [
+    "crates/hics-fm-search/src/lib.rs index_and_walk_agree_across_changes; scripts/batch-rename-smoke.py --flow search"
+   ]
   },
   {
    "id": "REQ-SEARCH-083",

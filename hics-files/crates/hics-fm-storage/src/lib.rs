@@ -9,6 +9,8 @@ use std::{collections::BTreeMap, os::unix::ffi::OsStrExt, path::Path};
 type Result<T> = std::result::Result<T, &'static str>;
 const SERVICE: &str = "org.freedesktop.UDisks2";
 const ROOT: &str = "/org/freedesktop/UDisks2";
+const DRIVE: &str = "org.freedesktop.UDisks2.Drive";
+const BLOCK: &str = "org.freedesktop.UDisks2.Block";
 const FS: &str = "org.freedesktop.UDisks2.Filesystem";
 type Props = BTreeMap<String, Variant>;
 type Objects = BTreeMap<ObjectPath, BTreeMap<String, Props>>;
@@ -38,8 +40,24 @@ fn address(text: &str) -> Result<glib::Uri> {
     }
     Ok(uri)
 }
+fn network_error(error: &glib::Error) -> &'static str {
+    use gio::IOErrorEnum as Io;
+    match error.kind::<Io>() {
+        Some(Io::PermissionDenied) => "signIn",
+        Some(Io::HostNotFound | Io::HostUnreachable | Io::NetworkUnreachable) => "offline",
+        Some(Io::ConnectionRefused) => "refused",
+        Some(Io::TimedOut) => "timeout",
+        Some(Io::NotFound | Io::NotDirectory) => "missingFolder",
+        Some(Io::NotSupported) => "unsupported",
+        Some(Io::Cancelled) => "cancelled",
+        _ => "connection",
+    }
+}
 fn network(text: &str, cancel: &Cancellable) -> Result<Value> {
     let uri = address(text)?;
+    if cancel.is_cancelled() {
+        return Err("cancelled");
+    }
     let context = glib::MainContext::new();
     context
         .with_thread_default(|| {
@@ -48,7 +66,7 @@ fn network(text: &str, cancel: &Cancellable) -> Result<Value> {
             }
             let file = gio::File::for_uri(text);
             let loop_ = glib::MainLoop::new(Some(&context), false);
-            let outcome = std::rc::Rc::new(std::cell::Cell::new(false));
+            let outcome = std::rc::Rc::new(std::cell::Cell::new(None));
             let success = outcome.clone();
             let done = loop_.clone();
             file.mount_enclosing_volume(
@@ -56,10 +74,11 @@ fn network(text: &str, cancel: &Cancellable) -> Result<Value> {
                 None::<&gio::MountOperation>,
                 Some(cancel),
                 move |result| {
-                    success.set(
-                        result.is_ok()
-                            || result.is_err_and(|e| e.matches(gio::IOErrorEnum::AlreadyMounted)),
-                    );
+                    success.set(Some(match result {
+                        Ok(()) => Ok(()),
+                        Err(e) if e.matches(gio::IOErrorEnum::AlreadyMounted) => Ok(()),
+                        Err(e) => Err(network_error(&e)),
+                    }));
                     done.quit();
                 },
             );
@@ -67,15 +86,13 @@ fn network(text: &str, cancel: &Cancellable) -> Result<Value> {
             if cancel.is_cancelled() {
                 return Err("cancelled");
             }
-            if !outcome.get() {
-                return Err("connection");
-            }
+            outcome.get().ok_or("connection")??;
             let path = file.path().ok_or("noBridge")?;
-            if !file
-                .query_file_type(gio::FileQueryInfoFlags::NONE, Some(cancel))
-                .eq(&gio::FileType::Directory)
-            {
-                return Err("connection");
+            let info = file
+                .query_info("standard::type", gio::FileQueryInfoFlags::NONE, Some(cancel))
+                .map_err(|e| network_error(&e))?;
+            if info.file_type() != gio::FileType::Directory {
+                return Err("missingFolder");
             }
             Ok(json!({"open":local(&path)?}))
         })
@@ -105,9 +122,39 @@ fn devices(bus: &gio::DBusConnection, cancel: &Cancellable) -> Result<Vec<Value>
         )
         .map_err(map_error)?;
     let (objects,) = reply.get::<(Objects,)>().ok_or("device")?;
+    volume_rows(&objects)
+}
+
+fn volume_rows(objects: &Objects) -> Result<Vec<Value>> {
     let mut rows = Vec::new();
+    let mut ejectable = std::collections::BTreeSet::new();
+    for (path, interfaces) in objects {
+        if interfaces
+            .get(DRIVE)
+            .and_then(|drive| drive.get("Ejectable"))
+            .and_then(Variant::get::<bool>)
+            == Some(true)
+        {
+            ejectable.insert(path.as_str());
+        }
+    }
+    // All partitions matter here, including those hidden from the picker.
+    for interfaces in objects.values() {
+        let Some(block) = interfaces.get(BLOCK) else { continue };
+        let Some(drive) = block.get("Drive").and_then(Variant::str) else { continue };
+        if block.get("HintSystem").and_then(Variant::get::<bool>) != Some(false)
+            || interfaces.get(FS).is_some_and(|props| {
+                props
+                    .get("MountPoints")
+                    .and_then(Variant::get::<Vec<Vec<u8>>>)
+                    .is_none_or(|paths| !paths.is_empty())
+            })
+        {
+            ejectable.remove(drive);
+        }
+    }
     for (id, interfaces) in objects {
-        let Some(block) = interfaces.get("org.freedesktop.UDisks2.Block") else { continue };
+        let Some(block) = interfaces.get(BLOCK) else { continue };
         let Some(filesystem) = interfaces.get(FS) else { continue };
         if ["HintIgnore", "HintSystem"]
             .iter()
@@ -128,16 +175,51 @@ fn devices(bus: &gio::DBusConnection, cancel: &Cancellable) -> Result<Vec<Value>
             .map(|b| Path::new(std::ffi::OsStr::from_bytes(b.strip_suffix(&[0]).unwrap_or(b))));
         let uri = path.map(local).transpose()?.unwrap_or_default();
         let node = String::from_utf8_lossy(node.strip_suffix(&[0]).unwrap_or(&node));
-        rows.push(json!({"id":id.as_str(),"device":device.to_string(),"uuid":uuid,"label":label.unwrap_or(&node),"uri":uri}));
+        let drive = block.get("Drive").and_then(Variant::str).filter(|d| ejectable.contains(*d));
+        rows.push(json!({"drive":drive,"id":id.as_str(),"device":device.to_string(),"uuid":uuid,"label":label.unwrap_or(&node),"uri":uri}));
     }
     Ok(rows)
+}
+// Only disclose numeric PIDs for accessible processes, never command lines or paths.
+// The snapshot is advisory. An empty list cannot establish that a volume is idle.
+fn holders(uri: &str, cancel: &Cancellable) -> Vec<u32> {
+    use std::{
+        ffi::OsStr,
+        fs,
+        time::{Duration, Instant},
+    };
+    let mut pids = Vec::new();
+    let Ok(location) = hics_fm_core::Uri::parse(uri) else { return pids };
+    let root = Path::new(OsStr::from_bytes(location.local_bytes()));
+    if root == Path::new("/") {
+        return pids;
+    }
+    let Ok(processes) = fs::read_dir("/proc") else { return pids };
+    let deadline = Instant::now() + Duration::from_millis(350);
+    let expired = || cancel.is_cancelled() || Instant::now() >= deadline;
+    for proc in processes.flatten() {
+        if expired() || pids.len() >= 8 {
+            break;
+        }
+        let Ok(pid) = proc.file_name().to_string_lossy().parse::<u32>() else { continue };
+        let inside = |p| fs::read_link(p).is_ok_and(|path| path.starts_with(root));
+        if inside(proc.path().join("cwd"))
+            || fs::read_dir(proc.path().join("fd")).is_ok_and(|mut files| {
+                files.by_ref().flatten().take_while(|_| !expired()).any(|fd| inside(fd.path()))
+            })
+        {
+            pids.push(pid);
+        }
+    }
+    pids.sort_unstable();
+    pids
 }
 /// Run off the UI thread. Revalidate the device record immediately before any request.
 pub fn execute(action: &str, input: &str, cancel: &Cancellable) -> Result<Value> {
     if action == "connect" {
         return network(input, cancel);
     }
-    if !matches!(action, "list" | "mount" | "unmount") {
+    if !matches!(action, "list" | "mount" | "unmount" | "eject" | "open") {
         return Err("invalid");
     }
     let bus = gio::bus_get_sync(gio::BusType::System, Some(cancel)).map_err(|_| "unavailable")?;
@@ -147,6 +229,26 @@ pub fn execute(action: &str, input: &str, cancel: &Cancellable) -> Result<Value>
     }
     let requested: Value = serde_json::from_str(input).map_err(|_| "invalid")?;
     let row = rows.iter().find(|r| **r == requested).ok_or("changed")?;
+    if action == "open" {
+        let uri = row["uri"].as_str().filter(|uri| !uri.is_empty()).ok_or("changed")?;
+        return Ok(json!({"open":uri}));
+    }
+    if action == "eject" {
+        let drive = row["drive"].as_str().ok_or("changed")?;
+        bus.call_sync(
+            Some(SERVICE),
+            drive,
+            DRIVE,
+            "Eject",
+            Some(&(Props::new(),).to_variant()),
+            None,
+            gio::DBusCallFlags::ALLOW_INTERACTIVE_AUTHORIZATION,
+            25000,
+            Some(cancel),
+        )
+        .map_err(map_error)?;
+        return Ok(json!({"rows":devices(&bus,cancel)?}));
+    }
     let mount = action == "mount";
     if mount != row["uri"].as_str().is_some_and(str::is_empty) {
         return Err("changed");
@@ -163,7 +265,15 @@ pub fn execute(action: &str, input: &str, cancel: &Cancellable) -> Result<Value>
             25000,
             Some(cancel),
         )
-        .map_err(map_error)?;
+        .map_err(map_error);
+    let reply = match reply {
+        Err("busy") if !mount => {
+            let pids = holders(row["uri"].as_str().ok_or("changed")?, cancel);
+            return Ok(json!({"failure":"busy","holders":pids}));
+        },
+        result => result?,
+    };
+
     if mount {
         let (path,) = reply.get::<(String,)>().ok_or("device")?;
         Ok(json!({"open":local(Path::new(&path))?}))
@@ -180,6 +290,60 @@ pub fn cancel(token: &Cancellable) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn mounted_hidden_sibling_blocks_drive_ejection()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
+        let drive = ObjectPath::try_from("/drives/test")?;
+        let mut objects = Objects::new();
+        objects.insert(
+            drive.clone(),
+            BTreeMap::from([(
+                DRIVE.into(),
+                Props::from([("Ejectable".into(), true.to_variant())]),
+            )]),
+        );
+        for hidden in [false, true] {
+            let block = Props::from([
+                ("DeviceNumber".into(), 42u64.to_variant()),
+                ("Device".into(), b"/dev/mock\0".to_vec().to_variant()),
+                ("Drive".into(), drive.to_variant()),
+                ("HintIgnore".into(), hidden.to_variant()),
+                ("HintSystem".into(), false.to_variant()),
+            ]);
+            let paths = if hidden { vec![b"/media/other\0".to_vec()] } else { vec![] };
+            let fs = Props::from([("MountPoints".into(), paths.to_variant())]);
+            objects.insert(
+                ObjectPath::try_from(if hidden { "/hidden" } else { "/visible" })?,
+                BTreeMap::from([(BLOCK.into(), block), (FS.into(), fs)]),
+            );
+            let rows = volume_rows(&objects)?;
+            assert_eq!(rows.len(), 1);
+            assert_eq!(rows[0]["drive"].is_null(), hidden);
+        }
+        Ok(())
+    }
+    #[test]
+    fn classify_provider_errors_without_leaking_details() {
+        use gio::IOErrorEnum as Io;
+        for (kind, code) in [
+            (Io::HostNotFound, "offline"),
+            (Io::HostUnreachable, "offline"),
+            (Io::NetworkUnreachable, "offline"),
+            (Io::ConnectionRefused, "refused"),
+            (Io::TimedOut, "timeout"),
+            (Io::PermissionDenied, "signIn"),
+            (Io::NotFound, "missingFolder"),
+            (Io::NotDirectory, "missingFolder"),
+            (Io::NotSupported, "unsupported"),
+            (Io::Cancelled, "cancelled"),
+            (Io::Failed, "connection"),
+        ] {
+            assert_eq!(network_error(&glib::Error::new(kind, "private endpoint")), code);
+        }
+        let cancel = Cancellable::new();
+        cancel.cancel();
+        assert_eq!(network("sftp://example.invalid/", &cancel), Err("cancelled"));
+    }
     #[test]
     fn accepts_only_supported_addresses_without_credentials() {
         for text in [

@@ -2942,10 +2942,6 @@ Details: %2</source>
             <translation>Показать в папке</translation>
         </message>
         <message>
-            <source>Search incomplete. Some folders could not be read or a limit was reached.</source>
-            <translation>Поиск неполный. Некоторые папки недоступны или достигнут предел поиска.</translation>
-        </message>
-        <message>
             <source>Searching the index…</source>
             <translation>Поиск по индексу…</translation>
         </message>
@@ -2976,6 +2972,18 @@ Details: %2</source>
         <message>
             <source>Find files</source>
             <translation>Найти файлы</translation>
+        </message>
+        <message>
+            <source>This folder is excluded from search.</source>
+            <translation>Эта папка исключена из поиска.</translation>
+        </message>
+        <message>
+            <source>Search limit reached. Checked %1 entries, found %2, errors: %3.</source>
+            <translation>Достигнут предел поиска. Проверено %1, найдено %2, ошибок %3.</translation>
+        </message>
+        <message>
+            <source>Search incomplete. Checked %1 entries, errors: %2.</source>
+            <translation>Поиск выполнен частично. Проверено %1, ошибок %2.</translation>
         </message>
     </context>
     <context>
@@ -3067,6 +3075,34 @@ Details: %2</source>
         <message>
             <source>Network and drives</source>
             <translation>Сеть и диски</translation>
+        </message>
+        <message>
+            <source>The drive is busy. Close files or wait, then retry. Process IDs: %1</source>
+            <translation>Диск занят. Закройте файлы или подождите и повторите попытку. PID процессов: %1</translation>
+        </message>
+        <message>
+            <source>Server unreachable. Check the server name and network.</source>
+            <translation>Сервер недоступен. Проверьте имя сервера и подключение к сети.</translation>
+        </message>
+        <message>
+            <source>The server refused the connection. Check the service and port.</source>
+            <translation>Сервер отклонил подключение. Проверьте службу и порт.</translation>
+        </message>
+        <message>
+            <source>The remote folder was not found.</source>
+            <translation>Папка на сервере не найдена.</translation>
+        </message>
+        <message>
+            <source>Access denied. Sign in through the system and try again.</source>
+            <translation>Нет доступа. Войдите через систему и повторите попытку.</translation>
+        </message>
+        <message>
+            <source>Connection cancelled.</source>
+            <translation>Подключение отменено.</translation>
+        </message>
+        <message>
+            <source>Eject</source>
+            <translation>Извлечь</translation>
         </message>
     </context>
 </TS>

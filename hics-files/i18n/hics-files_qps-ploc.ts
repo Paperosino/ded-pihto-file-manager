@@ -1853,10 +1853,6 @@
             <translation>⟦Show in folder⟧</translation>
         </message>
         <message>
-            <source>Search incomplete. Some folders could not be read or a limit was reached.</source>
-            <translation>⟦Search incomplete. Some folders could not be read or a limit was reached.⟧</translation>
-        </message>
-        <message>
             <source>Searching the index…</source>
             <translation>⟦Searching the index…⟧</translation>
         </message>
@@ -1887,6 +1883,18 @@
         <message>
             <source>Find files</source>
             <translation>⟦Find files⟧</translation>
+        </message>
+        <message>
+            <source>This folder is excluded from search.</source>
+            <translation>This folder is excluded from search.</translation>
+        </message>
+        <message>
+            <source>Search limit reached. Checked %1 entries, found %2, errors: %3.</source>
+            <translation>Search limit reached. Checked %1 entries, found %2, errors: %3.</translation>
+        </message>
+        <message>
+            <source>Search incomplete. Checked %1 entries, errors: %2.</source>
+            <translation>Search incomplete. Checked %1 entries, errors: %2.</translation>
         </message>
     </context>
     <context>
@@ -1978,6 +1986,34 @@
         <message>
             <source>Network and drives</source>
             <translation>⟦Network and drives⟧</translation>
+        </message>
+        <message>
+            <source>The drive is busy. Close files or wait, then retry. Process IDs: %1</source>
+            <translation>The drive is busy. Close files or wait, then retry. Process IDs: %1</translation>
+        </message>
+        <message>
+            <source>Server unreachable. Check the server name and network.</source>
+            <translation>Server unreachable. Check the server name and network.</translation>
+        </message>
+        <message>
+            <source>The server refused the connection. Check the service and port.</source>
+            <translation>The server refused the connection. Check the service and port.</translation>
+        </message>
+        <message>
+            <source>The remote folder was not found.</source>
+            <translation>The remote folder was not found.</translation>
+        </message>
+        <message>
+            <source>Access denied. Sign in through the system and try again.</source>
+            <translation>Access denied. Sign in through the system and try again.</translation>
+        </message>
+        <message>
+            <source>Connection cancelled.</source>
+            <translation>Connection cancelled.</translation>
+        </message>
+        <message>
+            <source>Eject</source>
+            <translation>Eject</translation>
         </message>
     </context>
 </TS>

@@ -95,7 +95,12 @@ Dialog {
         Label {
             Layout.fillWidth: true
             visible: !!dialog.report.partial
-            text: qsTr("Search incomplete. Some folders could not be read or a limit was reached.")
+            objectName: "searchIncomplete"
+            text: dialog.report.excluded ? qsTr("This folder is excluded from search.")
+                : dialog.report.limited ? qsTr("Search limit reached. Checked %1 entries, found %2, errors: %3.")
+                    .arg(dialog.report.visited).arg(results.count).arg(dialog.report.errors)
+                : qsTr("Search incomplete. Checked %1 entries, errors: %2.")
+                    .arg(dialog.report.visited).arg(dialog.report.errors)
             color: Theme.error
             wrapMode: Text.Wrap
         }
@@ -145,7 +150,7 @@ Dialog {
             }
             EmptyState {
                 anchors.fill: parent
-                visible: !!dialog.report.rows && !results.count && !search.busy
+                visible: !!dialog.report.rows && !dialog.report.partial && !results.count && !search.busy
                 reason: dialog.report.failed ? qsTr("Search is unavailable.") : dialog.walk ? qsTr("No matching files.") : qsTr("No matches in the index.")
                 primaryText: dialog.walk ? qsTr("Try again") : qsTr("Search without the index")
                 primarySymbol: "search"

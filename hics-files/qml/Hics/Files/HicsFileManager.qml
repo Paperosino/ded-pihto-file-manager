@@ -686,7 +686,15 @@ ApplicationWindow {
                     selectionColor: Theme.primaryContainer
                     selectedTextColor: Theme.mOnPrimaryContainer
                     selectByMouse: true
-                    onAccepted: { if (activeFileView.navigateTo(text)) activeFileView.forceActiveFocus(Qt.ShortcutFocusReason) }
+                    onAccepted: {
+                        const uri = text.trim()
+                        if (/^(sftp|smb|davs):\/\//i.test(uri)) {
+                            window.cancelAddressEdit()
+                            storageDialog.showAddress(activeFileView, uri)
+                        } else if (activeFileView.navigateTo(text)) {
+                            activeFileView.forceActiveFocus(Qt.ShortcutFocusReason)
+                        }
+                    }
                     Keys.onEscapePressed: event => {
                         window.cancelAddressEdit()
                         event.accepted = true

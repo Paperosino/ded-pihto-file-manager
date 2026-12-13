@@ -16,6 +16,10 @@ Dialog {
     property Item owner
     signal navigate(string uri)
     function showFor(view) { owner = view; open() }
+    function showAddress(view, uri) {
+        showFor(view)
+        address.text = uri
+    }
     function openUri(uri) { close(); navigate(uri) }
     function connectServer() {
         if (!service.busy && !address.inputMethodComposing && address.text.trim())
@@ -43,6 +47,7 @@ Dialog {
             TextField {
                 id: address
                 objectName: "serverAddress"
+                inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhSensitiveData
                 Layout.fillWidth: true
                 Layout.minimumWidth: 48
                 implicitHeight: Theme.rowHeights[4]
@@ -88,7 +93,14 @@ Dialog {
                 case "noBridge": return qsTr("Connected, but the GVfs file bridge is unavailable.")
                 case "connection": return qsTr("Could not connect. Check the address and sign in through the system.")
                 case "unavailable": return qsTr("The system drive service is unavailable.")
-                case "busy": return qsTr("The drive is busy. Close files on it and try again.")
+                case "busy": return service.holders.length
+                    ? qsTr("The drive is busy. Close files or wait, then retry. Process IDs: %1").arg(service.holders)
+                    : qsTr("The drive is busy. Close files on it and try again.")
+                case "offline": return qsTr("Server unreachable. Check the server name and network.")
+                case "refused": return qsTr("The server refused the connection. Check the service and port.")
+                case "missingFolder": return qsTr("The remote folder was not found.")
+                case "signIn": return qsTr("Access denied. Sign in through the system and try again.")
+                case "cancelled": return qsTr("Connection cancelled.")
                 case "denied": return qsTr("Permission to manage the drive was denied.")
                 case "changed": return qsTr("The drive changed. Refresh the list before trying again.")
                 case "timeout": return qsTr("The request timed out. Refresh to check the result.")
@@ -119,6 +131,35 @@ Dialog {
                 required property int index
                 required property var modelData
                 width: ListView.view.width
+                function perform(action) { service.request(action, JSON.stringify(modelData)) }
+                function showActions(x = Theme.spaceM, y = height) {
+                    if (!service.busy) volumeMenu.popup(volume, x, y)
+                }
+                Keys.onPressed: event => {
+                    if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) {
+                        event.accepted = true
+                        showActions()
+                    }
+                }
+                TapHandler { acceptedButtons: Qt.RightButton; onTapped: point => volume.showActions(point.position.x, point.position.y) }
+                HicsMenu {
+                    id: volumeMenu
+                    width: Math.min(dialog.width, Math.max(implicitWidth, Theme.space2XL * 10))
+                    HicsMenuItem {
+                        text: volume.modelData.uri ? qsTr("Open") : qsTr("Mount")
+                        symbol: "folder"
+                        onTriggered: volume.perform(volume.modelData.uri ? "open" : "mount")
+                    }
+                    HicsMenuItem {
+                        objectName: "volumeMenuRelease-" + volume.index
+                        readonly property bool menuReady: volumeMenu.opened
+                        readonly property bool selectedForAction: volumeMenu.currentIndex === 1 && enabled
+                        text: volume.modelData.uri ? qsTr("Unmount") : qsTr("Eject")
+                        symbol: "eject"
+                        enabled: !!volume.modelData.uri || !!volume.modelData.drive
+                        onTriggered: volume.perform(volume.modelData.uri ? "unmount" : "eject")
+                    }
+                }
                 height: actions.implicitHeight + Theme.spaceM * 2
                 color: Theme.surfaceContainer
                 radius: Theme.radiusMedium
@@ -133,16 +174,16 @@ Dialog {
                         symbol: "folder"
                         compact: dialog.width < 460
                         enabled: !service.busy
-                        onClicked: if (volume.modelData.uri) dialog.openUri(volume.modelData.uri); else service.request("mount",JSON.stringify(volume.modelData))
+                        onClicked: volume.perform(volume.modelData.uri ? "open" : "mount")
                     }
                     ToolbarButton {
                         objectName: "unmountVolume-" + volume.index
-                        text: qsTr("Unmount")
+                        text: volume.modelData.uri ? qsTr("Unmount") : qsTr("Eject")
                         symbol: "eject"
                         compact: dialog.width < 460
-                        visible: !!volume.modelData.uri
+                        visible: !!volume.modelData.uri || !!volume.modelData.drive
                         enabled: !service.busy
-                        onClicked: service.request("unmount",JSON.stringify(volume.modelData))
+                        onClicked: volume.perform(volume.modelData.uri ? "unmount" : "eject")
                     }
                 }
             }

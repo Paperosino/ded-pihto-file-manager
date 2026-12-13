@@ -22,19 +22,53 @@ use tantivy::{
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
 const MAX_ROWS: usize = 10_000;
 const MAX_DOCS: usize = 2_000_000;
-const VERSION: u64 = 1;
+const VERSION: u64 = 2;
 struct Snapshot {
     root: PathBuf,
     dirs: Vec<(PathBuf, (u64, i64, i64))>,
     rules: Vec<(PathBuf, (u64, i64, i64))>,
     index: Index,
     _directory: tempfile::TempDir,
-    partial: bool,
+    scan: Scan,
+    mount: u64,
     respect_ignore: bool,
 }
 static ACTIVE: Mutex<Option<Snapshot>> = Mutex::new(None);
 fn stamp(m: &fs::Metadata) -> (u64, i64, i64) {
     (m.ino(), m.ctime(), m.ctime_nsec())
+}
+fn hex(bytes: &[u8]) -> String {
+    const DIGITS: &[u8] = b"0123456789abcdef";
+    let mut text = String::with_capacity(bytes.len() * 2);
+    for b in bytes {
+        text.push(char::from(DIGITS[usize::from(b >> 4)]));
+        text.push(char::from(DIGITS[usize::from(b & 15)]));
+    }
+    text
+}
+
+// Byte escapes are exact and case sensitive; ordinary text retains Unicode folding.
+fn byte_pattern(text: &str) -> Option<Vec<u8>> {
+    let mut bytes = text.as_bytes();
+    let mut out = Vec::new();
+    let mut escaped = false;
+    while !bytes.is_empty() {
+        if let [b'\\', b'x', hi, lo, rest @ ..] = bytes {
+            if let (Some(h), Some(l)) = (char::from(*hi).to_digit(16), char::from(*lo).to_digit(16))
+            {
+                out.push(u8::try_from(h * 16 + l).ok()?);
+                bytes = rest;
+                escaped = true;
+                continue;
+            }
+        }
+        out.push(bytes[0]);
+        bytes = &bytes[1..];
+    }
+    escaped.then_some(out)
+}
+fn filename(path: &Path) -> Result<&[u8]> {
+    Ok(path.file_name().ok_or("missing name")?.as_bytes())
 }
 fn folded(s: &str) -> Result<String> {
     Ok(hics_fm_unicode::prepare(s)?.folded)
@@ -126,20 +160,58 @@ fn exclusions() -> Vec<PathBuf> {
     }
     paths
 }
+#[derive(Default, Clone, Copy)]
+struct Scan {
+    entries: usize,
+    errors: usize,
+    limited: bool,
+    excluded: bool,
+}
+impl Scan {
+    fn incomplete(self) -> bool {
+        self.limited || self.errors != 0 || self.excluded
+    }
+}
+
+fn mount_id(path: &Path) -> Option<u64> {
+    let path = std::ffi::CString::new(path.as_os_str().as_bytes()).ok()?;
+    let mut stat = std::mem::MaybeUninit::<libc::statx>::zeroed();
+    // SAFETY: NUL-terminated pathname and writable statx buffer live through the call.
+    if unsafe {
+        libc::statx(
+            libc::AT_FDCWD,
+            path.as_ptr(),
+            libc::AT_SYMLINK_NOFOLLOW | libc::AT_NO_AUTOMOUNT,
+            libc::STATX_MNT_ID,
+            stat.as_mut_ptr(),
+        )
+    } != 0
+    {
+        return None;
+    }
+    // SAFETY: statx succeeded and the buffer was zeroed before the call.
+    let stat = unsafe { stat.assume_init() };
+    (stat.stx_mask & libc::STATX_MNT_ID != 0).then_some(stat.stx_mnt_id)
+}
+
 fn walk(
     root: &Path,
     respect: bool,
     cancel: &impl Fn() -> bool,
     mut visit: impl FnMut(&Path, &fs::Metadata) -> Result<bool>,
-) -> Result<bool> {
+) -> Result<Scan> {
+    let mut scan = Scan::default();
+    let mount = mount_id(root).ok_or("mount unavailable")?;
     let excluded = exclusions();
     if excluded.iter().any(|p| root.starts_with(p))
         || root.ancestors().any(|p| p.join(".hics-noindex").symlink_metadata().is_ok())
     {
-        return Ok(true);
+        scan.excluded = true;
+        return Ok(scan);
     }
     let start = Instant::now();
-    let mut partial = false;
+    let failed = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let skipped = failed.clone();
     let walker = WalkBuilder::new(root)
         .follow_links(false)
         .same_file_system(true)
@@ -152,6 +224,14 @@ fn walk(
         .ignore(respect)
         .filter_entry(move |entry| {
             let path = entry.path();
+            match mount_id(path) {
+                Some(id) if id != mount => return false,
+                None => {
+                    skipped.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    return false;
+                },
+                _ => {},
+            }
             !excluded.iter().any(|d| path.starts_with(d))
                 && !matches!(
                     entry.file_name().to_str(),
@@ -177,21 +257,25 @@ fn walk(
             return Err("cancelled".into());
         }
         if n >= MAX_DOCS || start.elapsed() > Duration::from_secs(30) {
-            return Ok(true);
+            scan.limited = true;
+            break;
         }
+        scan.entries += 1;
         let Ok(entry) = result else {
-            partial = true;
+            scan.errors += 1;
             continue;
         };
         let Ok(meta) = entry.path().symlink_metadata() else {
-            partial = true;
+            scan.errors += 1;
             continue;
         };
         if !visit(entry.path(), &meta)? {
-            return Ok(true);
+            scan.limited = true;
+            break;
         }
     }
-    Ok(partial)
+    scan.errors += failed.load(std::sync::atomic::Ordering::Relaxed);
+    Ok(scan)
 }
 fn build(root: &Path, base: &Path, respect: bool, cancel: &impl Fn() -> bool) -> Result<Snapshot> {
     let directory = tempfile::Builder::new().prefix("names-").tempdir_in(base)?;
@@ -202,6 +286,7 @@ fn build(root: &Path, base: &Path, respect: bool, cancel: &impl Fn() -> bool) ->
             .set_tokenizer("name_ngram")
             .set_index_option(IndexRecordOption::Basic),
     );
+    let raw = schema.add_text_field("name_raw", options.clone());
     let name = schema.add_text_field("name_ngram", options);
     let path = schema.add_bytes_field("path_bytes", STORED);
     let version = schema.add_u64_field("schema_version", STORED);
@@ -224,13 +309,15 @@ fn build(root: &Path, base: &Path, respect: bool, cancel: &impl Fn() -> bool) ->
         remember_rules(ancestor);
     }
     let mut dirs = Vec::new();
-    let partial = walk(root, respect, cancel, |p, m| {
+    let mount = mount_id(root).ok_or("missing root")?;
+    let scan = walk(root, respect, cancel, |p, m| {
         if m.is_dir() {
             remember_rules(p);
             dirs.push((p.to_owned(), stamp(m)));
         }
         if p != root {
             let mut doc = TantivyDocument::default();
+            doc.add_text(raw, hex(filename(p)?));
             doc.add_text(name, folded(&display(p)?)?);
             doc.add_bytes(path, p.as_os_str().as_bytes());
             doc.add_u64(version, VERSION);
@@ -252,7 +339,8 @@ fn build(root: &Path, base: &Path, respect: bool, cancel: &impl Fn() -> bool) ->
         rules,
         index,
         _directory: directory,
-        partial,
+        scan,
+        mount,
         respect_ignore: respect,
     })
 }
@@ -272,19 +360,27 @@ fn run(
     respect: bool,
     cancel: impl Fn() -> bool,
 ) -> Result<String> {
-    let needle = folded(text.trim())?;
+    let bytes = byte_pattern(text.trim());
+    let needle = if let Some(raw) = &bytes { hex(raw) } else { folded(text.trim())? };
     if needle.is_empty() || needle.len() > 4096 {
         return Err("invalid query".into());
     }
+    let matches = |p: &Path| -> Result<bool> {
+        if let Some(raw) = &bytes {
+            return Ok(filename(p)?.windows(raw.len()).any(|part| part == raw));
+        }
+        Ok(folded(&display(p)?)?.contains(&needle))
+    };
     let mut rows = Vec::new();
-    let mut partial;
+    let mut scan;
     let mut reused = false;
     if let Some(cache) = base {
         let mut active = ACTIVE.lock().map_err(|_| "index unavailable")?;
         reused = active.as_ref().is_some_and(|s| {
             s.root == root
                 && s.respect_ignore == respect
-                && !s.partial
+                && !s.scan.incomplete()
+                && mount_id(root) == Some(s.mount)
                 && !s.dirs.is_empty()
                 && root.ancestors().all(|p| p.join(".hics-noindex").symlink_metadata().is_err())
                 && s.rules.iter().all(|(p, expected)| {
@@ -303,7 +399,7 @@ fn run(
         }
         let snap = active.as_ref().ok_or("missing snapshot")?;
         let schema = snap.index.schema();
-        let name = schema.get_field("name_ngram")?;
+        let name = schema.get_field(if bytes.is_some() { "name_raw" } else { "name_ngram" })?;
         let path = schema.get_field("path_bytes")?;
         let reader = snap.index.reader()?;
         let searcher = reader.searcher();
@@ -321,7 +417,8 @@ fn run(
             .collect();
         let docs =
             searcher.search(&BooleanQuery::new(terms), &TopDocs::with_limit(MAX_ROWS + 1))?;
-        partial = snap.partial || docs.len() > MAX_ROWS;
+        scan = snap.scan;
+        scan.limited |= docs.len() > MAX_ROWS;
         for (_, address) in docs.into_iter().take(MAX_ROWS) {
             if cancel() {
                 return Err("cancelled".into());
@@ -329,25 +426,30 @@ fn run(
             let doc: TantivyDocument = searcher.doc(address)?;
             let bytes = doc.get_first(path).and_then(|v| v.as_bytes()).ok_or("missing path")?;
             let p = Path::new(std::ffi::OsStr::from_bytes(bytes));
-            if !p.starts_with(root) || !folded(&display(p)?)?.contains(&needle) {
+            if !p.starts_with(root) || !matches(p)? {
+                continue;
+            }
+            if mount_id(p) != Some(snap.mount) {
+                scan.errors += 1;
                 continue;
             }
             if let Ok(m) = p.symlink_metadata() {
-                rows.push(hit(p, &m)?);
+                rows.push((p.to_owned(), hit(p, &m)?));
             } else {
-                partial = true;
+                scan.errors += 1;
             }
         }
     } else {
-        partial = walk(root, respect, &cancel, |p, m| {
-            if p != root && folded(&display(p)?)?.contains(&needle) {
-                rows.push(hit(p, m)?);
+        scan = walk(root, respect, &cancel, |p, m| {
+            if p != root && matches(p)? {
+                rows.push((p.to_owned(), hit(p, m)?));
             }
             Ok(rows.len() < MAX_ROWS)
         })?;
     }
-    rows.sort_by(|a, b| a["uri"].as_str().cmp(&b["uri"].as_str()));
-    Ok(json!({"rows":rows,"partial":partial,"indexed":base.is_some(),"reused":reused}).to_string())
+    rows.sort_by(|(a, _), (b, _)| (a.file_name(), a).cmp(&(b.file_name(), b)));
+    let rows: Vec<_> = rows.into_iter().map(|(_, row)| row).collect();
+    Ok(json!({"rows":rows,"partial":scan.incomplete(),"errors":scan.errors,"visited":scan.entries,"limited":scan.limited,"excluded":scan.excluded,"indexed":base.is_some(),"reused":reused}).to_string())
 }
 /// Release the process-owned index after GUI shutdown, on a blocking worker.
 pub fn release() {
@@ -397,7 +499,11 @@ mod tests {
         let query = |q: &str, index: bool| -> Result<Json> {
             Ok(serde_json::from_str(&run(root, q, index.then_some(cache.path()), true, || false)?)?)
         };
+        assert_ne!(mount_id(root), mount_id(Path::new("/proc")));
         let a = query("АРТаЛ", true)?;
+        assert_eq!(a["errors"], 0);
+        assert_eq!(a["limited"], false);
+        assert_eq!(a["partial"], false);
         assert_eq!(a["rows"].as_array().map(Vec::len), Some(1));
         assert_eq!(a["rows"], query("АРТаЛ", false)?["rows"]);
         assert_eq!(query("кв", true)?["reused"], true);
@@ -405,14 +511,39 @@ mod tests {
         assert_eq!(query("кв", true)?["rows"], json!([]));
         fs::write(root.join(".gitignore"), "ignored/\n")?;
         assert_eq!(query("кв", true)?["rows"], a["rows"]);
+        for i in 0..1000 {
+            fs::write(root.join(format!("sub/series-{i:04}")), b"")?;
+        }
+        let series = query("series-", true)?;
+        assert_eq!(series["rows"].as_array().map(Vec::len), Some(1000));
+        let limited = walk(root, true, &|| false, |_, _| Ok(false))?;
+        assert!(limited.limited);
+        assert_eq!(limited.entries, 1);
         fs::rename(root.join("sub"), root.join("moved"))?;
         let b = query("кв", true)?;
         assert_eq!(b["reused"], false);
         assert!(b["rows"][0]["folder"].as_str().is_some_and(|s| s.ends_with("/moved")));
+        let moved = query("series-", true)?;
+        let entries = moved["rows"].as_array().ok_or("missing results")?;
+        assert_eq!(entries.len(), 1000);
+        assert!(
+            entries.iter().all(|r| r["folder"].as_str().is_some_and(|s| s.ends_with("/moved")))
+        );
         fs::remove_file(root.join("moved/Квартальный.txt"))?;
         assert_eq!(query("кв", true)?["rows"], json!([]));
         fs::write(root.join(std::ffi::OsString::from_vec(b"raw-\xff".to_vec())), b"raw")?;
         assert!(query("raw", true)?["rows"][0]["uri"].as_str().is_some_and(|s| s.ends_with("%FF")));
+        let raw = query(r"\xff", true)?;
+        assert_eq!(raw["rows"], query(r"raw-\xFF", false)?["rows"]);
+        assert_eq!(raw["rows"].as_array().map(Vec::len), Some(1));
+        assert_eq!(query(r"\xfe", true)?["rows"], json!([]));
+        for _ in 0..10 {
+            assert_eq!(query("series-", true)?["rows"], moved["rows"]);
+        }
+        fs::write(root.join(".hics-noindex"), b"")?;
+        let excluded = query("raw", true)?;
+        assert_eq!(excluded["excluded"], true);
+        assert_eq!(excluded["rows"], json!([]));
         assert!(run(root, "raw", Some(cache.path()), true, || true).is_err());
         Ok(())
     }
