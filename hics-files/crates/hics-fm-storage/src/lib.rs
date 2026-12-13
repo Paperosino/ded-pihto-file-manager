@@ -232,6 +232,9 @@ fn confirmed_path(before: &Value, path: &Path, rows: &[Value]) -> Result<Value> 
 }
 /// Run off the UI thread. Revalidate the device record immediately before any request.
 pub fn execute(action: &str, input: &str, cancel: &Cancellable) -> Result<Value> {
+    if action == "connect" && input.starts_with("nfs://") {
+        return shares::nfs::resolve(input, cancel);
+    }
     if action == "connect" {
         return network(input, cancel);
     }

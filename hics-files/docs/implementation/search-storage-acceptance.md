@@ -259,3 +259,7 @@ QT_SCALE_FACTOR=1.25 HICS_SFTP_LANG=en HICS_SFTP_GUI_CASE="$run/en" "$CARGO_TARG
 ```
 
 Проба мышью отключает агент, сверяет отпечаток из окна с сервером, проверяет очистку пароля и подтверждает ключ. Проверяются права файла и единственный вызов парольного входа. При наличии statvfs@openssh.com v2 клиент использует размер фрагмента, число доступных пользователю блоков и разность общего и свободного объёма. При отсутствии расширения каталог остаётся доступным без оценки места. Отдельная проверка обрывает скачивание посередине файла. Клиент сверяет ранее полученный префикс, затем добавляет новые байты с позиции 524288 и сверяет результат в тесте по SHA-256.
+
+### NFS mount plans (NET-033/036/037)
+
+Use scripts/batch-rename-smoke.py --flow nfs. RU and EN (125%, reduced motion) passed with a spaced export, explicit options on/off, exact clipboard text and address change. Reviewed the Russian frame. The application never executes mount. Unit fixtures cover kernel export/root matching, IPv6, invalid addresses and quoting. No mount.nfs helper or live NFS mount here. Live open, stale handles and hard-mount deadlines remain unverified.

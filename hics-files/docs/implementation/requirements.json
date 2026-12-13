@@ -9348,12 +9348,12 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 452,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-storage/src/{lib,shares}.rs + qml/Hics/Files/StorageDialog.qml: Kernel NFS mounts via mountinfo, no NFS protocol implementation. Live server pending."
+    "crates/hics-fm-storage/src/shares/nfs.rs resolves kernel NFS mounts via mountinfo and shares::open only."
    ],
    "verification_evidence": [
-    "cargo test -p hics-fm-storage and scripts/batch-rename-smoke.py --flow storage (private service)"
+    "Architecture review and kernel_mount_must_match_full_export_and_root; no live NFS server."
    ]
   },
   {
@@ -9379,18 +9379,26 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 455,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "qml/Hics/Files/StorageDialog.qml offers a copy-only mount command, no privileged execution."
+   ],
+   "verification_evidence": [
+    "scripts/batch-rename-smoke.py --flow nfs checks clipboard and stale plan removal."
+   ]
   },
   {
    "id": "REQ-NET-037",
    "source": "docs/spec/17-network-remote.md",
    "line": 456,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "qml/Hics/Files/StorageDialog.qml offers an opt-in NFS mount profile."
+   ],
+   "verification_evidence": [
+    "scripts/batch-rename-smoke.py --flow nfs checks default, enabled snapshot and reset in RU/EN."
+   ]
   },
   {
    "id": "REQ-NET-038",

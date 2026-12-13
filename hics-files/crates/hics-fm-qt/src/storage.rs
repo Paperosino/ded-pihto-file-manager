@@ -11,6 +11,7 @@ mod qobject {
         #[qml_element]
         #[qproperty(bool, busy)]
         #[qproperty(bool, implicit_tls, cxx_name = "implicitTls")]
+        #[qproperty(QString, nfs_plan, cxx_name = "nfsPlan")]
         #[qproperty(QString, devices)]
         #[qproperty(QString, failure)]
         #[qproperty(QString, holders)]
@@ -64,6 +65,7 @@ pub struct StorageModelRust {
     busy: bool,
     implicit_tls: bool,
     devices: QString,
+    nfs_plan: QString,
     failure: QString,
     holders: QString,
     remote: QString,
@@ -93,6 +95,7 @@ impl qobject::StorageModel {
     }
     fn leave(mut self: Pin<&mut Self>) {
         self.as_mut().cancel();
+        self.as_mut().set_nfs_plan(QString::default());
         self.as_mut().rust_mut().browser = None;
         self.as_mut().set_preview(QString::default());
         self.set_remote(QString::default());
@@ -239,6 +242,7 @@ impl qobject::StorageModel {
             return;
         }
         let Some(runtime) = crate::RUNTIME.get() else { return };
+        self.as_mut().set_nfs_plan(QString::default());
         let action = action.to_string();
         let input = input.to_string();
         let token = CancellationToken::new();
@@ -268,6 +272,7 @@ impl qobject::StorageModel {
                 if token.is_cancelled(){return;}
                 match result{
                     Ok(value)=>{
+                        if let Some(plan)=value.get("nfs"){model.as_mut().set_nfs_plan(QString::from(&plan.to_string()));}
                         if let Some(pids)=value["holders"].as_array(){
                             let list=pids.iter().filter_map(serde_json::Value::as_u64)
                                 .map(|pid|pid.to_string()).collect::<Vec<_>>().join(", ");

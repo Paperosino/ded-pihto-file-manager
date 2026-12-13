@@ -1,0 +1,129 @@
+//! Only open verified kernel mounts. A command is display text, never executed here.
+use super::*;
+use sha2::{Digest, Sha256};
+
+const OPTIONS: &str =
+    "vers=4.2,rsize=1048576,wsize=1048576,hard,timeo=600,retrans=2,nconnect=4,noatime,actimeo=30";
+
+fn source(input: &str) -> Result<String> {
+    let (host, export) =
+        input.strip_prefix("nfs://").and_then(|v| v.split_once('/')).ok_or("invalid")?;
+    if input.len() > 4096 || export.contains(['?', '#']) || host.is_empty() {
+        return Err("invalid");
+    }
+    if host.starts_with('[') && host.ends_with(']') {
+        host[1..host.len() - 1].parse::<std::net::Ipv6Addr>().map_err(|_| "invalid")?;
+    } else if host.len() > 253
+        || host.split('.').any(|part| {
+            part.is_empty()
+                || part.len() > 63
+                || part.starts_with('-')
+                || part.ends_with('-')
+                || !part.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+        })
+    {
+        return Err("invalid");
+    }
+    let mut name = format!("{host}:/");
+    let export = export.trim_end_matches('/');
+    if !export.is_empty() {
+        for (i, part) in export.split('/').enumerate() {
+            let part =
+                percent_encoding::percent_decode_str(part).decode_utf8().map_err(|_| "invalid")?;
+            if part.is_empty()
+                || matches!(part.as_ref(), "." | "..")
+                || part.contains(['/', '\\'])
+                || part.chars().any(|c| {
+                    c.is_control() || matches!(c,'\u{2028}'..='\u{202e}'|'\u{2066}'..='\u{2069}')
+                })
+            {
+                return Err("invalid");
+            }
+            if i > 0 {
+                name.push('/');
+            }
+            name.push_str(&part);
+        }
+    }
+    Ok(name)
+}
+
+fn matches_mount(line: &[u8], source: &str) -> bool {
+    let mut fields = line.split(|b| *b == b' ');
+    if fields.nth(3) != Some(b"/".as_slice()) {
+        return false;
+    }
+    fields.find(|v| *v == b"-");
+    matches!(fields.next(), Some(b"nfs" | b"nfs4"))
+        && fields.next().and_then(unescape).as_deref() == Some(source.as_bytes())
+}
+
+fn plan(address: &str, source: &str) -> Value {
+    let hash = format!("{:x}", Sha256::digest(source.as_bytes()));
+    let quoted = source.replace('\'', "'\\''");
+    let args = format!("--source '{quoted}' --target /mnt/hics-nfs-{}", &hash[..16]);
+    json!({"nfs":{"address":address,"plain":format!("mount --mkdir -t nfs {args}"),"recommended":format!("mount --mkdir -t nfs -o {OPTIONS} {args}")}})
+}
+
+pub(crate) fn resolve(address: &str, cancel: &Cancellable) -> Result<Value> {
+    let source = source(address)?;
+    let file = File::open("/proc/self/mountinfo").map_err(|_| "unavailable")?;
+    for line in BufReader::new(file.take(8 * 1024 * 1024)).split(b'\n') {
+        if cancel.is_cancelled() {
+            return Err("cancelled");
+        }
+        let line = line.map_err(|_| "unavailable")?;
+        if matches_mount(&line, &source) {
+            return open(&entry(&line).ok_or("changed")?, cancel);
+        }
+    }
+    Ok(plan(address, &source))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn kernel_mount_must_match_full_export_and_root() -> Result<()> {
+        let src = source("nfs://nas.example/Work%20Files/")?;
+        assert!(matches_mount(
+            br"7 1 0:8 / /mnt/work rw - nfs4 nas.example:/Work\040Files rw",
+            &src
+        ));
+        for line in [
+            "7 1 0:8 / /mnt rw - nfs nas.example:/Work rw",
+            "7 1 0:8 /sub /mnt rw - nfs4 nas.example:/Work\\040Files rw",
+            "7 1 0:8 / /mnt rw - cifs nas.example:/Work\\040Files rw",
+        ] {
+            assert!(!matches_mount(line.as_bytes(), &src));
+        }
+        assert_eq!(source("nfs://[::1]/")?, "[::1]:/");
+        Ok(())
+    }
+
+    #[test]
+    fn nfs_command_is_quoted_and_options_are_optional() -> Result<()> {
+        for bad in [
+            "nfs://-a/export",
+            "nfs://user@nas/share",
+            "nfs://nas:2049/share",
+            "nfs://nas/%2e%2e",
+            "nfs://nas/%0a",
+            "nfs://nas/a%2Fb",
+            "nfs://nas/path?arg",
+            "nfs://nas/%E2%80%AE",
+        ] {
+            assert!(source(bad).is_err(), "{bad}");
+        }
+        let url = "nfs://nas/Work%20O%27Neil";
+        let value = plan(url, &source(url)?);
+        let plain = value["nfs"]["plain"].as_str().ok_or("plan")?;
+        assert!(
+            plain.contains(r"'nas:/Work O'\''Neil'")
+                && !plain.contains(" -o ")
+                && !plain.contains("sudo")
+        );
+        assert!(value["nfs"]["recommended"].as_str().is_some_and(|v| v.contains(OPTIONS)));
+        Ok(())
+    }
+}

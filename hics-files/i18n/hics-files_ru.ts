@@ -3305,6 +3305,18 @@ Details: %2</source>
             <translation>Сохранить ключ SSH и подключиться</translation>
         </message>
         <message>
+            <source>Mount the export in a terminal with administrator rights, then reconnect. The app does not run this command.</source>
+            <translation>Смонтируйте ресурс в терминале с правами администратора и подключитесь снова. Приложение не выполняет эту команду.</translation>
+        </message>
+        <message>
+            <source>Recommended options</source>
+            <translation>Рекомендуемые параметры</translation>
+        </message>
+        <message>
+            <source>Copy command</source>
+            <translation>Копировать команду</translation>
+        </message>
+        <message>
             <source>Signed SMB connection</source>
             <translation>SMB · подпись включена</translation>
         </message>

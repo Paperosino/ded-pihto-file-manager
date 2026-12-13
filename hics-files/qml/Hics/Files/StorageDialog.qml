@@ -14,6 +14,8 @@ Dialog {
     height: Math.min(550, parent.height - Theme.space3XL)
     padding: Theme.padXL
     property Item owner
+    readonly property var nfsPlan: service.nfsPlan.length ? JSON.parse(service.nfsPlan) : null
+    readonly property bool showNfs: !!nfsPlan && nfsPlan.address === address.text.trim() && !listing
     readonly property bool nativeScheme: /^(sftp|davs|smb|ftps?):\/\//.test(address.text.trim())
     readonly property bool port990: /^ftps:\/\/[^/]+:990(\/|$)/.test(address.text.trim())
     readonly property bool plainFtp: address.text.trim().startsWith("ftp://")
@@ -130,7 +132,7 @@ Dialog {
             TextField {
                 id: address
                 enabled: !service.busy
-                onTextChanged: { password.clear(); implicitMode.checked = /^ftps:\/\/[^/]+:990(\/|$)/.test(text.trim()); if (dialog.ftpFamily) systemMode.checked = false; agentMode.checked = text.trim().startsWith("sftp://") && service.agentAvailable(); remember.checked = false }
+                onTextChanged: { nfsOptions.checked = false; password.clear(); implicitMode.checked = /^ftps:\/\/[^/]+:990(\/|$)/.test(text.trim()); if (dialog.ftpFamily) systemMode.checked = false; agentMode.checked = text.trim().startsWith("sftp://") && service.agentAvailable(); remember.checked = false }
                 objectName: "serverAddress"
                 inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhSensitiveData
                 Layout.fillWidth: true
@@ -138,7 +140,7 @@ Dialog {
                 implicitHeight: Theme.rowHeights[4]
                 leftPadding: Theme.padM
                 rightPadding: Theme.padM
-                placeholderText: "sftp:// · smb:// · davs:// · ftps:// · ftp://"
+                placeholderText: "sftp:// · smb:// · davs:// · ftps:// · ftp:// · nfs://"
                 Accessible.name: qsTr("Server address without a password")
                 color: Theme.onSurface
                 placeholderTextColor: Theme.onSurfaceVariant
@@ -337,7 +339,7 @@ Dialog {
         }
         RowLayout {
             Layout.fillWidth: true
-            visible: !dialog.listing
+            visible: !dialog.listing && !dialog.showNfs
             Label { Layout.fillWidth: true; text: service.busy ? qsTr("Waiting for the system…") : qsTr("Drives and mounted shares"); color: Theme.onSurface; font.pixelSize: Theme.fontLarge }
             ToolbarButton { objectName: "refreshDrives"; text: qsTr("Refresh"); symbol: "refresh"; compact: true; enabled: !service.busy; onClicked: service.request("list","") }
         }
@@ -579,9 +581,56 @@ Dialog {
                 background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusMedium }
             }
         }
+        ColumnLayout {
+            visible: dialog.showNfs
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            spacing: Theme.spaceM
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                color: Theme.onSurface
+                text: qsTr("Mount the export in a terminal with administrator rights, then reconnect. The app does not run this command.")
+            }
+            ToolbarButton {
+                id: nfsOptions
+                objectName: "nfsOptions"
+                text: qsTr("Recommended options")
+                symbol: "check"
+                checkable: true
+            }
+            ScrollView {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                TextArea {
+                    id: mountCommand
+                    objectName: "nfsCommand"
+                    text: !dialog.showNfs ? "" : nfsOptions.checked ? dialog.nfsPlan.recommended : dialog.nfsPlan.plain
+                    readOnly: true
+                    selectByMouse: true
+                    textFormat: TextEdit.PlainText
+                    wrapMode: TextEdit.Wrap
+                    color: Theme.onSurface
+                    font.family: Theme.fontFamily
+                    padding: Theme.padXL
+                    background: Rectangle {
+                        color: Theme.surfaceContainer
+                        radius: Theme.radiusMedium
+                        border.color: mountCommand.activeFocus ? Theme.primary : Theme.outlineVariant
+                    }
+                }
+            }
+            ToolbarButton {
+                objectName: "nfsCopy"
+                symbol: "content_copy"
+                text: qsTr("Copy command")
+                onClicked: { mountCommand.selectAll(); mountCommand.copy(); mountCommand.deselect() }
+            }
+        }
         ListView {
             id: volumes
-            visible: !dialog.listing
+            visible: !dialog.listing && !dialog.showNfs
             objectName: "storageVolumes"
             Layout.fillWidth: true
             Layout.fillHeight: true

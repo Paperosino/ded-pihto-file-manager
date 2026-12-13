@@ -1,4 +1,5 @@
 //! Read only local mount paths. Neither peer addresses nor mount options enter Qt.
+pub(crate) mod nfs;
 use super::{Cancellable, Result, Value, json, local};
 use gio::prelude::*;
 use std::{

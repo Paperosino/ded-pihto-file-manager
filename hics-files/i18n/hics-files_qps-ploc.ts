@@ -2216,6 +2216,18 @@
             <translation>Save SSH key and connect</translation>
         </message>
         <message>
+            <source>Mount the export in a terminal with administrator rights, then reconnect. The app does not run this command.</source>
+            <translation>Mount the export in a terminal with administrator rights, then reconnect. The app does not run this command.</translation>
+        </message>
+        <message>
+            <source>Recommended options</source>
+            <translation>Recommended options</translation>
+        </message>
+        <message>
+            <source>Copy command</source>
+            <translation>Copy command</translation>
+        </message>
+        <message>
             <source>Signed SMB connection</source>
             <translation>Signed SMB connection</translation>
         </message>

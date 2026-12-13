@@ -80,7 +80,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
     const auto scenario = qEnvironmentVariable("HICS_FM_TEST_FLOW");
     auto* bar = root->findChild<QQuickItem*>("batchUndoBar");
     static QElapsedTimer observation;
-    if (scenario == "sftp" || scenario == "storage" || scenario == "dav" || scenario == "ftp" || scenario == "smb") {
+    if (scenario == "nfs" || scenario == "sftp" || scenario == "storage" || scenario == "dav" || scenario == "ftp" || scenario == "smb") {
         if (!window->isActive() || !root->property("fontsReady").toBool() || !ready() || model->property("busy").toBool()) return;
         auto* service = root->findChild<QObject*>("storageModel");
         auto* popup = root->findChild<QObject*>("storageDialog");
@@ -116,6 +116,36 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
             };
             return find(window->contentItem());
         };
+        if (scenario=="nfs") {
+            auto* command=button("nfsCommand");
+            const auto text=command ? command->property("text").toString() : QString();
+            switch (p.stage) {
+            case 0: click(sidebar->findChild<QQuickItem*>("storageButton"));return;
+            case 1:
+                if (!popup->property("opened").toBool()) return;
+                address->setProperty("text","nfs://nas.example/Work%20Files");
+                ++p.stage;return;
+            case 2: click(button("serverConnect"));return;
+            case 3:
+                if (!error.isEmpty() || !text.contains("nas.example:/Work Files") || text.contains(" -o ") || text.contains("sudo")) {fail("NFS default");return;}
+                click(button("nfsOptions"));return;
+            case 4:
+                if (!text.contains("vers=4.2") || !text.contains("nconnect=4") || !text.contains("actimeo=30") ||
+                    !window->grabWindow().save(m_output+".nfs.png")) {fail("NFS options");return;}
+                click(button("nfsCopy"));return;
+            case 5:
+                if (text.isEmpty() || QGuiApplication::clipboard()->text()!=text) {fail("NFS clipboard");return;}
+                click(button("nfsOptions"));return;
+            case 6:
+                if (!text.contains("nas.example:/Work Files") || text.contains(" -o ")) {fail("NFS reset");return;}
+                address->setProperty("text","nfs://nas.example/other");
+                ++p.stage;return;
+            case 7:
+                if (command) {fail("stale NFS command");return;}
+                fprintf(stderr,"PASS: NFS mount plan\n");p.stage=-1;QCoreApplication::exit(0);return;
+            }
+            return;
+        }
         if (scenario=="sftp") {
             const int port=qEnvironmentVariableIntValue("HICS_SFTP_PORT");
             if (port<1024 || port>65535) {fail("isolated SFTP port");return;}
