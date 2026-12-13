@@ -2116,6 +2116,38 @@
             <translation>Available ≈ %1</translation>
         </message>
         <message>
+            <source>Delete from server</source>
+            <translation>Delete from server</translation>
+        </message>
+        <message>
+            <source>Replace with selection</source>
+            <translation>Replace with selection</translation>
+        </message>
+        <message>
+            <source>Delete</source>
+            <translation>Delete</translation>
+        </message>
+        <message>
+            <source>Replace</source>
+            <translation>Replace</translation>
+        </message>
+        <message>
+            <source>Replace “%1” on the server with “%2”?</source>
+            <translation>Replace “%1” on the server with “%2”?</translation>
+        </message>
+        <message>
+            <source>Delete “%1” from the server? This cannot be undone here.</source>
+            <translation>Delete “%1” from the server? This cannot be undone here.</translation>
+        </message>
+        <message>
+            <source>File replaced on the server.</source>
+            <translation>File replaced on the server.</translation>
+        </message>
+        <message>
+            <source>File deleted from the server.</source>
+            <translation>File deleted from the server.</translation>
+        </message>
+        <message>
             <source>Saved password removed.</source>
             <translation>Saved password removed.</translation>
         </message>

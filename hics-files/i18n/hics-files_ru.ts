@@ -3205,6 +3205,38 @@ Details: %2</source>
             <translation>Свободно ≈ %1</translation>
         </message>
         <message>
+            <source>Delete from server</source>
+            <translation>Удалить с сервера</translation>
+        </message>
+        <message>
+            <source>Replace with selection</source>
+            <translation>Заменить выбранным файлом</translation>
+        </message>
+        <message>
+            <source>Delete</source>
+            <translation>Удалить</translation>
+        </message>
+        <message>
+            <source>Replace</source>
+            <translation>Заменить</translation>
+        </message>
+        <message>
+            <source>Replace “%1” on the server with “%2”?</source>
+            <translation>Заменить «%1» на сервере файлом «%2»?</translation>
+        </message>
+        <message>
+            <source>Delete “%1” from the server? This cannot be undone here.</source>
+            <translation>Удалить «%1» с сервера? Отменить это действие здесь нельзя.</translation>
+        </message>
+        <message>
+            <source>File replaced on the server.</source>
+            <translation>Файл заменён на сервере.</translation>
+        </message>
+        <message>
+            <source>File deleted from the server.</source>
+            <translation>Файл удалён с сервера.</translation>
+        </message>
+        <message>
             <source>Saved password removed.</source>
             <translation>Сохранённый пароль удалён.</translation>
         </message>

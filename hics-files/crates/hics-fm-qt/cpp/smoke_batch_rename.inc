@@ -120,7 +120,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
             auto rows=listing["items"].toArray();
             auto *first=button("remoteItem-0");
             if (!user || !secret) { fail("login controls"); return; }
-            if (p.stage>=4 && p.stage!=22 && p.stage!=23 && p.stage!=60 && p.stage!=14 && !error.isEmpty()) { qWarning()<<"remote error"<<error; fail("DAV error"); return; }
+            if (p.stage>=4 && p.stage!=37 && p.stage!=22 && p.stage!=23 && p.stage!=60 && p.stage!=14 && !error.isEmpty()) { qWarning()<<"remote error"<<error; fail("DAV error"); return; }
             switch(p.stage) {
             case 0:
                 view->forceActiveFocus();
@@ -187,6 +187,27 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
                 click(button("remoteConfirm"));return;
             case 29:
                 if (rows.size()!=4 || rows.at(1).toObject()["label"]!="a.txt"){fail("published upload");return;}
+                if (!button("replaceRemote-3") || button("deleteRemote-0")) {fail("guarded file actions");return;}
+                click(button("replaceRemote-3"));return;
+            case 30:
+                if (!button("remoteCancelChange") || !button("remoteCancelChange")->hasActiveFocus()) {fail("safe focus");return;}
+                click(button("remoteCancelChange"));return;
+            case 31: click(button("replaceRemote-3"));return;
+            case 32:
+                if (!window->grabWindow().save(m_output+".replace.png")) {fail("replace frame");return;}
+                click(button("remoteApplyChange"));return;
+            case 33:
+                if (service->property("notice").toString()!="replaced") {fail("replace file");return;}
+                click(button("deleteRemote-3"));return;
+            case 34:
+                if (!window->grabWindow().save(m_output+".delete.png")) {fail("delete frame");return;}
+                click(button("remoteApplyChange"));return;
+            case 35:
+                if (service->property("notice").toString()!="deleted" || rows.size()!=3) {fail("delete file");return;}
+                click(button("deleteRemote-2"));return;
+            case 36:click(button("remoteApplyChange"));return;
+            case 37:
+                if (error!="changed" || rows.size()!=3) {fail("stale deletion");return;}
                 p.stage=7;click(button("remoteBack"));return;
             case 8:
                 if (listing["back"].toBool() || rows.size()!=1 || rows.first().toObject()["label"]!="Notes"){fail("DAV parent");return;}

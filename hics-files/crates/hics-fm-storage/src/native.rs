@@ -42,6 +42,15 @@ struct Entry {
     url: Url,
     directory: bool,
     etag: Option<String>,
+    confirmed_file: bool,
+}
+
+impl Entry {
+    fn change_tag(&self) -> Option<&str> {
+        self.etag
+            .as_deref()
+            .filter(|_| self.confirmed_file && !self.directory && !self.url.path().ends_with('/'))
+    }
 }
 /// One dialog owns one connection. Only indices from its current listing can be selected.
 pub struct Browser {
@@ -253,7 +262,13 @@ impl Browser {
                     if directory {
                         child.path_segments_mut().map_err(|_| "invalid")?.push("");
                     }
-                    entries.push(Entry { label, url: child, directory, etag: None });
+                    entries.push(Entry {
+                        label,
+                        url: child,
+                        directory,
+                        etag: None,
+                        confirmed_file: false,
+                    });
                 }
                 (entries, dav::Quota::default())
             },
@@ -285,7 +300,7 @@ impl Browser {
         };
         rows.sort_by(|a, b| b.directory.cmp(&a.directory).then_with(|| a.label.cmp(&b.label)));
         let items: Vec<_> =
-            rows.iter().map(|r| json!({"label":r.label,"folder":r.directory})).collect();
+            rows.iter().map(|r| json!({"label":r.label,"folder":r.directory,"guarded":r.change_tag().is_some()})).collect();
         self.entries = rows;
         self.stack.push(url);
         Ok(

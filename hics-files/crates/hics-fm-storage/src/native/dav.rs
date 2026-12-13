@@ -52,6 +52,8 @@ pub(super) fn parse_stream(base: &Url, data: impl Read) -> Result<(Vec<Entry>, Q
     let mut etag = None;
     let mut prop_etag = None;
     let mut prop_directory = false;
+    let mut prop_file = false;
+    let mut confirmed_file = false;
     let mut multi = false;
     let mut seen = std::collections::HashSet::new();
     loop {
@@ -96,15 +98,19 @@ pub(super) fn parse_stream(base: &Url, data: impl Read) -> Result<(Vec<Entry>, Q
                         href.clear();
                         etag = None;
                         directory = false;
+                        confirmed_file = false;
                     },
                     ["multi", "response", "propstat"] => {
                         props = Quota::default();
                         prop_etag = None;
                         prop_directory = false;
+                        prop_file = false;
                         ok = false;
                     },
-                    ["multi", "response", "propstat", "prop", "type", "collection"] => {
-                        prop_directory = true
+                    ["multi", "response", "propstat", "prop", "type"] => prop_file = true,
+                    ["multi", "response", "propstat", "prop", "type", kind] => {
+                        prop_file = false;
+                        prop_directory |= *kind == "collection";
                     },
                     _ => {},
                 }
@@ -131,6 +137,7 @@ pub(super) fn parse_stream(base: &Url, data: impl Read) -> Result<(Vec<Entry>, Q
             Event::End(_) => {
                 if path == ["multi", "response", "propstat"] && ok {
                     directory |= prop_directory;
+                    confirmed_file |= prop_file;
                     etag = prop_etag.take().or(etag);
                     resource.available = props.available.or(resource.available);
                     resource.used = props.used.or(resource.used);
@@ -140,6 +147,7 @@ pub(super) fn parse_stream(base: &Url, data: impl Read) -> Result<(Vec<Entry>, Q
                         quota = std::mem::take(&mut resource);
                     } else if let Some(mut entry) = dav_child(base, href.trim(), directory) {
                         entry.etag = etag.take();
+                        entry.confirmed_file = confirmed_file;
                         if seen.insert(entry.label.clone()) {
                             entries.push(entry);
                         }
@@ -182,7 +190,7 @@ fn dav_child(base: &Url, href: &str, directory: bool) -> Option<Entry> {
     if directory && !url.path().ends_with('/') {
         url.path_segments_mut().ok()?.push("");
     }
-    Some(Entry { label, url, directory, etag: None })
+    Some(Entry { label, url, directory, etag: None, confirmed_file: false })
 }
 
 #[cfg(test)]
@@ -312,6 +320,7 @@ mod tests {
             let (rows, _) = parse_dav(&base, xml.as_bytes())?;
             assert_eq!(rows[0].etag.as_deref(), Some("\"v1\""));
             assert!(!rows[0].directory);
+            assert_eq!(rows[0].change_tag(), None);
         }
         Ok(())
     }

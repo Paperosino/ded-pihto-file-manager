@@ -43,6 +43,15 @@ Dialog {
     property string uploadName: ""
     property string editing: ""
     property int editIndex: -1
+    readonly property bool confirming: editing === "delete" || editing === "replace"
+    property string confirmedName: ""
+    function confirmChange(action, index, name) {
+        if (service.busy || editing || !listing?.items[index]?.guarded) return
+        confirmedName = name
+        editIndex = index
+        editing = action
+        safeCancel.forceActiveFocus()
+    }
     function showFor(view) {
         owner = view
         const model = view.activeDirectoryModel
@@ -83,7 +92,8 @@ Dialog {
         id: service
         objectName: "storageModel"
         onMounted: uri => dialog.openUri(uri)
-        onNoticeChanged: if (notice === "created") dialog.editing = ""
+        onNoticeChanged: if (["created", "replaced", "deleted"].includes(notice)) dialog.editing = ""
+        onFailureChanged: if (failure && dialog.confirming) dialog.editing = ""
     }
     background: Rectangle { color: Theme.surfaceContainerHigh; radius: Theme.radiusLarge; border.color: Theme.outlineVariant }
     contentItem: ColumnLayout {
@@ -203,11 +213,13 @@ Dialog {
         }
         Label {
             Layout.fillWidth: true
-            visible: service.notice.length > 0 && !service.failure
+            visible: service.notice.length > 0 && !service.failure && !dialog.confirming
             wrapMode: Text.Wrap
             color: Theme.primary
             objectName: "remoteNotice"
-            text: service.notice === "recovering" ? qsTr("Connection interrupted. Resuming download…") :
+            text: service.notice === "deleted" ? qsTr("File deleted from the server.") :
+                service.notice === "replaced" ? qsTr("File replaced on the server.") :
+                service.notice === "recovering" ? qsTr("Connection interrupted. Resuming download…") :
                 service.notice === "forgotten" ? qsTr("Saved password removed.") :
                 service.notice === "download" ? qsTr("Saved to the local folder.") : qsTr("Created on the server.")
         }
@@ -315,8 +327,44 @@ Dialog {
                 onClicked: dialog.edit("folder", -1, "")
             }
         }
+        ColumnLayout {
+            visible: dialog.confirming && !!dialog.listing
+            Layout.fillWidth: true
+            spacing: Theme.spaceXS
+            Label {
+                Layout.fillWidth: true
+                color: Theme.onSurface
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                maximumLineCount: 3
+                elide: Text.ElideMiddle
+                text: dialog.editing === "delete"
+                    ? qsTr("Delete “%1” from the server? This cannot be undone here.").arg(dialog.confirmedName)
+                    : qsTr("Replace “%1” on the server with “%2”?").arg(dialog.confirmedName).arg(dialog.uploadName)
+            }
+            RowLayout {
+                Layout.alignment: Qt.AlignRight
+                ToolbarButton {
+                    id: safeCancel
+                    objectName: "remoteCancelChange"
+                    text: qsTr("Cancel")
+                    enabled: !service.busy
+                    onClicked: { dialog.editing = ""; remoteList.forceActiveFocus() }
+                }
+                ToolbarButton {
+                    objectName: "remoteApplyChange"
+                    text: dialog.editing === "delete" ? qsTr("Delete") : qsTr("Replace")
+                    contentColor: Theme.error
+                    symbol: dialog.editing === "delete" ? "delete" : "upload"
+                    enabled: !service.busy
+                    onClicked: service.transfer(dialog.editing, dialog.editIndex,
+                        dialog.editing === "replace" ? dialog.captured : "", dialog.confirmedName)
+                }
+            }
+            Keys.onEscapePressed: if (!service.busy) { dialog.editing = ""; remoteList.forceActiveFocus() }
+        }
         RowLayout {
-            visible: !!dialog.editing && !!dialog.listing
+            visible: !!dialog.editing && !dialog.confirming && !!dialog.listing
             Layout.fillWidth: true
             LoginField {
                 id: targetName
@@ -337,7 +385,7 @@ Dialog {
         }
         Label {
             Layout.fillWidth: true
-            visible: !!dialog.listing && !dialog.document
+            visible: !!dialog.listing && !dialog.document && !dialog.confirming
             text: dialog.editing === "upload" ? qsTr("Source: %1").arg(dialog.uploadName) : qsTr("Download to %1").arg(dialog.localPath)
             color: Theme.onSurfaceVariant
             textFormat: Text.PlainText
@@ -395,6 +443,22 @@ Dialog {
                         compact: true
                         text: qsTr("Make a copy")
                         onClicked: dialog.edit("copy",remoteRow.index,remoteRow.modelData.label)
+                    }
+                    ToolbarButton {
+                        visible: !!remoteRow.modelData.guarded && !!dialog.uploadName
+                        objectName: "replaceRemote-" + remoteRow.index
+                        symbol: "upload"
+                        compact: true
+                        text: qsTr("Replace with selection")
+                        onClicked: dialog.confirmChange("replace", remoteRow.index, remoteRow.modelData.label)
+                    }
+                    ToolbarButton {
+                        visible: !!remoteRow.modelData.guarded
+                        objectName: "deleteRemote-" + remoteRow.index
+                        symbol: "delete"
+                        compact: true
+                        text: qsTr("Delete from server")
+                        onClicked: dialog.confirmChange("delete", remoteRow.index, remoteRow.modelData.label)
                     }
                     MaterialIcon { symbol: "chevron_right"; color: Theme.onSurfaceVariant }
                 }

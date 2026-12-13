@@ -2,17 +2,17 @@
 import base64
 import hashlib
 import os
-from http.server import BaseHTTPRequestHandler, HTTPServer
 import ssl
 import subprocess
 import threading
 import time
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import urlsplit
+
 from private_keyring import isolated
 
 
-def exercise(env, binary, case):
-    restart_first = os.environ.get('HICS_FM_DAV_RESTART_FIRST') == '1'
+def test_tls(env, case):
     key = case / 'test.key'
     cert = case / 'test.crt'
     ca = case / 'ca.crt'
@@ -36,6 +36,13 @@ def exercise(env, binary, case):
     server.minimum_version = ssl.TLSVersion.TLSv1_2
     server.load_cert_chain(cert, key)
     key.unlink()
+    return server, ca
+
+
+def exercise(env, binary, case):
+    fixed_length = os.environ.get('HICS_FM_DAV_FIXED') == '1'
+    restart_first = os.environ.get('HICS_FM_DAV_RESTART_FIRST') == '1'
+    server, ca = test_tls(env, case)
     calls = []
     files = {'/docs/Notes/read%20me.txt': b'Hello from WebDAV'}
     pending = {}
@@ -74,9 +81,10 @@ def exercise(env, binary, case):
                 <d:quota-used-bytes>536870912</d:quota-used-bytes>
                 </d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>""")
             for href, content in current.items():
+                tag = 'v2' if href.endswith('/remote-copy.txt') and 'replace' in calls else 'v1'
                 kind = '<d:collection/>' if content is None else ''
                 fragments.append(f"""<d:response><d:href>{href}</d:href><d:propstat><d:prop>
-                <d:resourcetype>{kind}</d:resourcetype><d:getetag>"v1"</d:getetag></d:prop>
+                <d:resourcetype>{kind}</d:resourcetype><d:getetag>"{tag}"</d:getetag></d:prop>
                 <d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>""")
             self.respond(207, ('<d:multistatus xmlns:d="DAV:">' + ''.join(fragments) + '</d:multistatus>').encode())
 
@@ -131,12 +139,57 @@ def exercise(env, binary, case):
                     calls.append('restart')
                     self.respond(200, body)
 
+        def do_OPTIONS(self):
+            assert self.headers.get('Authorization') == expected and self.path == '/docs/Notes/'
+            calls.append('options')
+            if fixed_length:
+                self.respond(405)
+                return
+            self.send_response(200)
+            self.send_header('DAV', '1, 2')
+            self.end_headers()
+
         def do_PUT(self):
             assert self.headers.get('Authorization') == expected
+            if self.path.endswith('/remote-copy.txt'):
+                assert self.headers.get('If-Match') == '"v1"'
+                assert files[self.path] == b'Hello from WebDAV'
+                files[self.path] = self.rfile.read(int(self.headers['Content-Length']))
+                calls.append('replace')
+                self.respond(204)
+                return
             assert self.headers['If-None-Match'] == '*' and self.path.startswith('/docs/Notes/.hics-')
-            pending[self.path] = self.rfile.read(int(self.headers['Content-Length']))
+            if fixed_length:
+                assert self.headers.get('Transfer-Encoding') is None
+                pending[self.path] = self.rfile.read(int(self.headers['Content-Length']))
+                calls.append('put')
+                self.respond(201)
+                return
+            assert self.headers['Transfer-Encoding'] == 'chunked'
+            data = bytearray()
+            while True:
+                size = int(self.rfile.readline(), 16)
+                data.extend(self.rfile.read(size))
+                assert self.rfile.read(2) == b'\r\n'
+                if not size:
+                    break
+            pending[self.path] = bytes(data)
             calls.append('put')
             self.respond(201)
+
+        def do_DELETE(self):
+            assert self.headers.get('Authorization') == expected
+            if self.path == '/docs/Notes/read%20me.txt':
+                assert self.headers.get('If-Match') == '"v1"'
+                files[self.path] = b'changed independently'
+                calls.append('stale')
+                self.respond(412)
+                return
+            assert self.path == '/docs/Notes/remote-copy.txt'
+            assert self.headers.get('If-Match') == '"v2"'
+            assert files.pop(self.path) == b'a.txt\x00\xff'
+            calls.append('delete')
+            self.respond(204)
 
         def destination(self):
             assert self.headers.get('Authorization') == expected and self.headers['Overwrite'] == 'F'
@@ -174,7 +227,7 @@ def exercise(env, binary, case):
             env.update(SSL_CERT_FILE=str(ca), NO_PROXY='127.0.0.1', no_proxy='127.0.0.1',
                        HICS_DAV_TEST_PORT=str(http.server_port))
             with isolated(env, case):
-                run = subprocess.run([binary, '--smoke-test'], env=env, capture_output=True, timeout=40)
+                run = subprocess.run([binary, '--smoke-test'], env=env, check=False, capture_output=True, timeout=40)
         finally:
             http.shutdown()
             thread.join()
@@ -186,10 +239,12 @@ def exercise(env, binary, case):
     transfers = ['download', first, 'download', second]
     transfers.insert(2 if restart_first else 0, 'probe')
     assert calls == ['denied', '/docs/', '/docs/Notes/', 'read', *transfers,
-                     'copy', '/docs/Notes/', 'mkdir', '/docs/Notes/', 'put', 'move',
-                     '/docs/Notes/', '/docs/', '/docs/'], calls
+                     'copy', '/docs/Notes/', 'mkdir', '/docs/Notes/', 'options', 'put', 'move', '/docs/Notes/', 'replace', '/docs/Notes/',
+                     'delete', '/docs/Notes/', 'stale',
+                     '/docs/', '/docs/'], calls
     assert not pending and files['/docs/Notes/a.txt'] == b'a.txt\x00\xff'
-    assert files['/docs/Notes/remote-copy.txt'] == b'Hello from WebDAV'
+    assert '/docs/Notes/remote-copy.txt' not in files
+    assert files['/docs/Notes/read%20me.txt'] == b'changed independently'
     downloaded = case / 'home/read me.txt'
     assert hashlib.sha256(downloaded.read_bytes()).digest() == hashlib.sha256(b'Hello from WebDAV').digest()
     downloaded.unlink()

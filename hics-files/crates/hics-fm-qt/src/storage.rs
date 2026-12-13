@@ -176,13 +176,13 @@ impl qobject::StorageModel {
                             }).await?;
                             return Ok(serde_json::json!({"notice":"download"}));
                         }
-                        let (uri,expected)=if action=="upload"{
+                        let (uri,expected)=if action=="upload" || action=="replace"{
                             let selected=crate::copy_sources::decode(&source).map_err(|_|"changed")?;
                             let [entry]=selected.as_slice() else{return Err("changed")};
                             (entry.uri.to_string(),Some(entry.expected.ok_or("changed")?))
                         }else{(String::new(),None)};
                         let mut value=remote.create(&action,index,&uri,&name,expected).await?;
-                        value["notice"]=serde_json::json!("created");
+                        value["notice"]=serde_json::json!(match action.as_str(){"replace"=>"replaced","delete"=>"deleted",_=>"created"});
                         Ok(value)
                     }
                 }

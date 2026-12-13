@@ -9409,12 +9409,12 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 533,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-storage/src/native/{auth,transfer}.rs and qml/Hics/Files/StorageDialog.qml: No-overwrite PUT, COPY, MOVE and strong ETag checks where available. No DELETE implementation."
+    "crates/hics-fm-storage/src/native/transfer.rs, crates/hics-fm-qt/src/storage.rs and qml/Hics/Files/StorageDialog.qml: explicit file replacement and DELETE require strong If-Match. New PUT uses If-None-Match and publication uses Overwrite F with If-Match when known."
    ],
    "verification_evidence": [
-    "cargo run -p hics-fm-storage --example sftp_acceptance and scripts/batch-rename-smoke.py --flow dav (isolated Secret Service)"
+    "scripts/batch-rename-smoke.py --flow dav checks confirmation, abort, conditional replace, new tag on DELETE, stale 412 and staged MOVE. scripts/dav-servers.py checks withheld weak-tag actions and simulated stale writes."
    ]
   },
   {
@@ -9448,9 +9448,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 536,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-storage/src/native/transfer/upload.rs: probe OPTIONS and DAV tokens, verify upload collection, Nextcloud v2 for new files above 8 MiB or streamed generic PUT."
+   ],
+   "verification_evidence": [
+    "scripts/dav-servers.py and examples/dav_acceptance.rs: Apache 2.4 chunked stream, Nextcloud 31 two parts, exact 9 MiB round trips. Injected second-part disconnect leaves no published target."
+   ]
   },
   {
    "id": "REQ-NET-046",

@@ -1,4 +1,4 @@
-//! New targets only. Local files become visible with one no-clobber link.
+//! Creation never replaces. Explicit changes to existing DAV files require a strong validator. Local files become visible with one no-clobber link.
 //! A failed remote publication can leave an identifiable staging file.
 use super::*;
 use russh_sftp::protocol::OpenFlags;
@@ -13,6 +13,7 @@ use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt};
 mod backoff;
 mod recovery;
 pub(super) mod suffix;
+mod upload;
 use suffix::validate_suffix;
 
 const CHUNK: usize = 32768;
@@ -47,7 +48,9 @@ fn target(base: &Url, name: &str) -> Result<Url> {
 }
 fn stage(base: &Url) -> Result<Url> {
     let nonce = getrandom::u64().map_err(|_| "local")?;
-    target(base, &format!(".hics-{nonce:016x}.part"))
+    // Nextcloud exposes virtual .part paths even before creation.
+    let suffix = if base.scheme() == "https" { "upload" } else { "part" };
+    target(base, &format!(".hics-{nonce:016x}.{suffix}"))
 }
 async fn pump(
     mut reader: impl AsyncRead + Unpin,
@@ -142,6 +145,65 @@ impl Browser {
             .ok_or("changed")
     }
 
+    /// The UI must explicitly confirm the name and action against this listing.
+    async fn change_existing(
+        &self,
+        action: &str,
+        index: i32,
+        source: &str,
+        name: &str,
+        expected: Option<hics_fm_vfs::LocalIdentity>,
+    ) -> Result<()> {
+        let Transport::Dav { client, user, password } = &self.transport else {
+            return Err("invalid");
+        };
+        let row = self.file_entry(index)?;
+        if row.label != name {
+            return Err("changed");
+        }
+        let tag = row.change_tag().ok_or("changed")?;
+        let request = match action {
+            "delete" => client.delete(row.url.clone()),
+            "replace" => {
+                let (mut src, stamp) = open_source(source, expected).await?;
+                // Finish reading and validating the entire source before touching the remote file.
+                let snapshot = tokio::task::spawn_blocking(|| {
+                    let root = gio::glib::user_cache_dir();
+                    std::fs::create_dir_all(&root)?;
+                    tempfile::tempfile_in(root)
+                })
+                .await
+                .map_err(|_| "local")?
+                .map_err(|_| "local")?;
+                let mut snapshot = tokio::fs::File::from_std(snapshot);
+                use tokio::io::AsyncSeekExt;
+                if pump((&mut src).take(stamp.2), &mut snapshot).await? != stamp.2
+                    || identity(&src.metadata().await.map_err(|_| "local")?) != stamp
+                {
+                    return Err("changed");
+                }
+                snapshot.rewind().await.map_err(|_| "local")?;
+                client.put(row.url.clone()).header("Content-Length", stamp.2).body(
+                    reqwest::Body::wrap_stream(tokio_util::io::ReaderStream::with_capacity(
+                        snapshot, CHUNK,
+                    )),
+                )
+            },
+            _ => return Err("invalid"),
+        };
+        let response =
+            send(request.header("If-Match", tag), user, password).await.map_err(|e| match e {
+                "signIn" => e,
+                "missingFolder" => "changed",
+                _ => "unconfirmed",
+            })?;
+        match response.status().as_u16() {
+            200 | 204 => Ok(()),
+            412 => Err("changed"),
+            _ => Err("unconfirmed"),
+        }
+    }
+
     /// Create a file from a local URI, duplicate a listed file or create a directory.
     /// On success return the refreshed listing, never optimistically append a row.
     pub async fn create(
@@ -154,6 +216,10 @@ impl Browser {
     ) -> Result<Value> {
         let base = self.stack.last().ok_or("changed")?.clone();
         let dest = target(&base, name)?;
+        if matches!(action, "replace" | "delete") {
+            self.change_existing(action, index, source, name, expected).await?;
+            return self.reload(base).await;
+        }
         if self.entries.iter().any(|e| e.label == name) {
             return Err("exists");
         }
@@ -175,49 +241,15 @@ impl Browser {
                 },
             },
             "upload" => {
-                let path = local_path(source)?;
-                let (file, before) = tokio::task::spawn_blocking(move || {
-                    let file = pin(&path, false)?;
-                    if let Some(id) = expected {
-                        use rustix::fs::{StatxFlags, statx};
-                        let stat = statx(
-                            &file,
-                            "",
-                            AtFlags::EMPTY_PATH,
-                            StatxFlags::INO | StatxFlags::MNT_ID | StatxFlags::BTIME,
-                        )
-                        .map_err(|_| "changed")?;
-                        if stat.stx_dev_major != id.device_major
-                            || stat.stx_dev_minor != id.device_minor
-                            || stat.stx_ino != id.inode
-                            || id.mount_id.is_some_and(|n| n != stat.stx_mnt_id)
-                            || id.birth.is_some_and(|b| {
-                                b != (stat.stx_btime.tv_sec, stat.stx_btime.tv_nsec)
-                            })
-                        {
-                            return Err("changed");
-                        }
-                    }
-                    let stamp = identity(&file.metadata().map_err(|_| "local")?);
-                    Ok::<_, &'static str>((file, stamp))
-                })
-                .await
-                .map_err(|_| "local")??;
-                let mut src = tokio::fs::File::from_std(file);
+                let (mut src, before) = open_source(source, expected).await?;
                 let tmp = stage(&base)?;
                 let mut tag = None;
                 match &self.transport {
                     Transport::Dav { client, user, password } => {
-                        let stream = tokio_util::io::ReaderStream::with_capacity(
-                            src.try_clone().await.map_err(|_| "local")?.take(before.2),
-                            CHUNK,
-                        );
-                        let request = client
-                            .put(tmp.clone())
-                            .header("If-None-Match", "*")
-                            .header("Content-Length", before.2)
-                            .body(reqwest::Body::wrap_stream(stream));
-                        let response = send(request, user, password).await?;
+                        let response = upload::stage_file(
+                            client, user, password, &base, &tmp, &mut src, before.2,
+                        )
+                        .await?;
                         tag = response
                             .headers()
                             .get("etag")
@@ -267,6 +299,9 @@ impl Browser {
             },
             _ => return Err("invalid"),
         }
+        self.reload(base).await
+    }
+    async fn reload(&mut self, base: Url) -> Result<Value> {
         let mut value = self.list(base).await.map_err(|_| "unconfirmed")?;
         self.stack.pop();
         value["back"] = json!(self.stack.len() > 1);
@@ -282,11 +317,13 @@ impl Browser {
                     )
                     .header("Destination", dest.as_str())
                     .header("Overwrite", "F");
-                created(
-                    send(conditional(request, tag), user, password)
-                        .await
-                        .map_err(|_| "unconfirmed")?,
-                )
+                let reply = send(conditional(request, tag), user, password)
+                    .await
+                    .map_err(|_| "unconfirmed")?;
+                if tag.is_some() && reply.status().as_u16() == 412 {
+                    return Err("changed");
+                }
+                created(reply)
             },
             Transport::Sftp { session, .. } => session
                 .rename(decode(tmp.path())?, decode(dest.path())?)
@@ -294,6 +331,41 @@ impl Browser {
                 .map_err(|_| "unconfirmed"),
         }
     }
+}
+type Stamp = (u64, u64, u64, i64, i64);
+async fn open_source(
+    source: &str,
+    expected: Option<hics_fm_vfs::LocalIdentity>,
+) -> Result<(tokio::fs::File, Stamp)> {
+    let path = local_path(source)?;
+    let (file, before) = tokio::task::spawn_blocking(move || {
+        let file = pin(&path, false)?;
+        if let Some(id) = expected {
+            use rustix::fs::{StatxFlags, statx};
+            let stat = statx(
+                &file,
+                "",
+                AtFlags::EMPTY_PATH,
+                StatxFlags::INO | StatxFlags::MNT_ID | StatxFlags::BTIME,
+            )
+            .map_err(|_| "changed")?;
+            if stat.stx_dev_major != id.device_major
+                || stat.stx_dev_minor != id.device_minor
+                || stat.stx_ino != id.inode
+                || id.mount_id.is_some_and(|n| n != stat.stx_mnt_id)
+                || id.birth.is_some_and(|b| b != (stat.stx_btime.tv_sec, stat.stx_btime.tv_nsec))
+            {
+                return Err("changed");
+            }
+        }
+        let stamp = identity(&file.metadata().map_err(|_| "local")?);
+        Ok::<_, &'static str>((file, stamp))
+    })
+    .await
+    .map_err(|_| "local")??;
+    let src = tokio::fs::File::from_std(file);
+
+    Ok((src, before))
 }
 fn created(reply: reqwest::Response) -> Result<()> {
     match reply.status().as_u16() {
@@ -339,6 +411,16 @@ async fn download_dav(
     let mut total = None;
     let initial = match probe.status().as_u16() {
         200 => Some(probe),
+        // Nextcloud 31 can return the entire representation for bytes=0-0.
+        206 if probe.content_length().is_some_and(|len| len > 1) => {
+            total = probe.content_length();
+            validate_suffix(
+                probe.headers().get("content-range").and_then(|v| v.to_str().ok()),
+                0,
+                total.ok_or("changed")?,
+            )?;
+            Some(probe)
+        },
         206 => {
             let size = suffix::prefix(
                 probe.headers().get("content-range").and_then(|v| v.to_str().ok()),
@@ -397,7 +479,7 @@ async fn download_dav(
                 out.set_len(0).await.map_err(|_| "local")?;
                 offset = 0;
             },
-            206 if offset != 0 => {
+            206 if total.is_some() => {
                 let range = response.headers().get("content-range").and_then(|v| v.to_str().ok());
                 validate_suffix(range, offset, total.ok_or("changed")?)?;
             },
