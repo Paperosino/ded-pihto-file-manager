@@ -1,0 +1,165 @@
+//! Each operation owns both sockets. STOR is deliberately outside the retry machinery.
+use super::*;
+use std::{
+    io::Read,
+    net::{Shutdown, SocketAddr, TcpStream, ToSocketAddrs},
+    sync::{
+        Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
+};
+use suppaftp::{FtpError, FtpStream, Mode, types::FileType};
+mod listing;
+const TIMEOUT: Duration = Duration::from_secs(10);
+
+pub(super) struct Login {
+    pub user: String,
+    pub password: SessionSecret,
+    pub pasv: AtomicBool,
+}
+
+type Sockets = Arc<Mutex<Option<Vec<TcpStream>>>>;
+struct Close(Sockets);
+impl Drop for Close {
+    fn drop(&mut self) {
+        if let Ok(mut guard) = self.0.lock() {
+            for socket in guard.take().unwrap_or_default() {
+                drop(socket.shutdown(Shutdown::Both));
+            }
+        }
+    }
+}
+fn socket(addr: SocketAddr, sockets: &Sockets) -> std::io::Result<TcpStream> {
+    let stream = TcpStream::connect_timeout(&addr, TIMEOUT)?;
+    stream.set_read_timeout(Some(TIMEOUT))?;
+    stream.set_write_timeout(Some(TIMEOUT))?;
+    sockets
+        .lock()
+        .map_err(|_| std::io::Error::other("closed"))?
+        .as_mut()
+        .ok_or_else(|| std::io::Error::other("closed"))?
+        .push(stream.try_clone()?);
+    Ok(stream)
+}
+
+impl Login {
+    async fn run<T: Send + 'static>(
+        &self,
+        url: &Url,
+        op: impl FnOnce(&mut FtpStream) -> Result<T> + Send + 'static,
+    ) -> Result<T> {
+        let host = url.host_str().ok_or("invalid")?.trim_matches(['[', ']']).to_owned();
+        let port = url.port().unwrap_or(21);
+        let dir = decode(url.path())?;
+        let user = self.user.clone();
+        let password = self.password.0.clone();
+        let pasv = self.pasv.load(Ordering::Relaxed);
+        let sockets = Arc::new(Mutex::new(Some(Vec::new())));
+        let _close = Close(sockets.clone());
+        tokio::task::spawn_blocking(move || {
+            let addr = (host.as_str(), port)
+                .to_socket_addrs()
+                .map_err(|_| "offline")?
+                .next()
+                .ok_or("offline")?;
+            let stream = socket(addr, &sockets).map_err(|_| "connection")?;
+            let mut ftp = FtpStream::connect_with_stream(stream)
+                .map_err(|_| "connection")?
+                .passive_stream_builder(move |endpoint| {
+                    socket(SocketAddr::new(addr.ip(), endpoint.port()), &sockets)
+                        .map_err(FtpError::ConnectionError)
+                });
+            ftp.set_mode(if pasv { Mode::Passive } else { Mode::ExtendedPassive });
+            ftp.login(user.as_str(), password.as_str()).map_err(|_| "signIn")?;
+            ftp.cwd(&dir).map_err(|_| "missingFolder")?;
+            op(&mut ftp)
+        })
+        .await
+        .map_err(|_| "connection")?
+    }
+
+    pub async fn list(&self, url: &Url) -> Result<(Vec<(String, bool)>, usize)> {
+        let (rows, skipped, pasv) = self
+            .run(url, |ftp| {
+                let mlsd = ftp.feat().is_ok_and(|features| {
+                    features
+                        .keys()
+                        .any(|s| s.eq_ignore_ascii_case("MLST") || s.eq_ignore_ascii_case("MLSD"))
+                });
+                let list = |f: &mut FtpStream| if mlsd { f.mlsd(None) } else { f.list(None) };
+                let (lines, pasv) = match list(ftp) {
+                    Ok(lines) => (lines, false),
+                    Err(FtpError::UnexpectedResponse(_)) => {
+                        ftp.set_mode(Mode::Passive);
+                        (list(ftp).map_err(|_| "connection")?, true)
+                    },
+                    Err(_) => return Err("connection"),
+                };
+                if lines.len() > MAX_ROWS {
+                    return Err("limit");
+                }
+                let mut rows = Vec::new();
+                let mut skipped = 0;
+                for line in lines {
+                    if matches!(line.as_str(), "." | "..") || line.starts_with("total ") {
+                        continue;
+                    }
+                    match listing::parse(&line, mlsd) {
+                        Some((name, dir)) if valid_name(&name) => rows.push((name, dir)),
+                        Some(_) => {},
+                        None => skipped += 1,
+                    }
+                }
+                Ok((rows, skipped, pasv))
+            })
+            .await?;
+        if pasv {
+            self.pasv.store(true, Ordering::Relaxed);
+        }
+        Ok((rows, skipped))
+    }
+
+    pub async fn read<W: std::io::Write + Send + 'static>(
+        &self,
+        row: &Entry,
+        mut out: W,
+        preview: bool,
+    ) -> Result<W> {
+        let name = row.label.clone();
+        self.run(&row.url.join(".").map_err(|_| "invalid")?, move |ftp| {
+            binary(ftp)?;
+            let size = ftp.size(&name).ok();
+            binary(ftp)?;
+            let mut data = ftp.retr_as_stream(&name).map_err(|_| "connection")?;
+            let mut reader = (&mut data).take(if preview { MAX_PREVIEW as u64 } else { u64::MAX });
+            let n = std::io::copy(&mut reader, &mut out).map_err(|_| "transfer")?;
+            if !preview {
+                ftp.finalize_retr_stream(data).map_err(|_| "transfer")?;
+                if size.is_some_and(|v| v as u64 != n) {
+                    return Err("changed");
+                }
+            }
+            Ok(out)
+        })
+        .await
+    }
+
+    pub async fn store(&self, base: &Url, name: &str, src: std::fs::File, size: u64) -> Result<()> {
+        let name = name.to_owned();
+        self.run(base, move |ftp| {
+            binary(ftp)?;
+            let mut data = ftp.put_with_stream(&name).map_err(|_| "ftpInterrupted")?;
+            let n = std::io::copy(&mut src.take(size), &mut data).map_err(|_| "ftpInterrupted")?;
+            data.get_ref().shutdown(Shutdown::Write).map_err(|_| "ftpInterrupted")?;
+            ftp.finalize_put_stream(data).map_err(|_| "ftpInterrupted")?;
+            if n != size {
+                return Err("ftpInterrupted");
+            }
+            Ok(())
+        })
+        .await
+    }
+}
+fn binary(ftp: &mut FtpStream) -> Result<()> {
+    ftp.transfer_type(FileType::Binary).map_err(|_| "connection")
+}

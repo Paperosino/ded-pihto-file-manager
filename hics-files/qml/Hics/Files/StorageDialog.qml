@@ -14,7 +14,10 @@ Dialog {
     height: Math.min(550, parent.height - Theme.space3XL)
     padding: Theme.padXL
     property Item owner
-    readonly property bool nativeScheme: /^(sftp|davs):\/\//.test(address.text.trim())
+    readonly property bool nativeScheme: /^(sftp|davs|smb|ftp):\/\//.test(address.text.trim())
+    readonly property bool plainFtp: address.text.trim().startsWith("ftp://")
+    readonly property bool readOnlyShare: listing?.scheme === "smb"
+    readonly property bool basicTransfer: readOnlyShare || listing?.scheme === "ftp"
     readonly property bool useNative: nativeScheme && !systemMode.checked
     readonly property var listing: service.remote.length ? JSON.parse(service.remote) : null
     readonly property var document: service.preview.length ? JSON.parse(service.preview) : null
@@ -110,7 +113,7 @@ Dialog {
             TextField {
                 id: address
                 enabled: !service.busy
-                onTextChanged: { password.clear(); agentMode.checked = text.trim().startsWith("sftp://") && service.agentAvailable(); remember.checked = false }
+                onTextChanged: { password.clear(); if (dialog.plainFtp) systemMode.checked = false; agentMode.checked = text.trim().startsWith("sftp://") && service.agentAvailable(); remember.checked = false }
                 objectName: "serverAddress"
                 inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhSensitiveData
                 Layout.fillWidth: true
@@ -118,7 +121,7 @@ Dialog {
                 implicitHeight: Theme.rowHeights[4]
                 leftPadding: Theme.padM
                 rightPadding: Theme.padM
-                placeholderText: "sftp:// · smb:// · davs://"
+                placeholderText: "sftp:// · smb:// · davs:// · ftp://"
                 Accessible.name: qsTr("Server address without a password")
                 color: Theme.onSurface
                 placeholderTextColor: Theme.onSurfaceVariant
@@ -147,6 +150,14 @@ Dialog {
                 onClicked: if (service.busy) service.cancel(); else dialog.connectServer()
             }
         }
+        Label {
+            objectName: "ftpWarning"
+            visible: dialog.plainFtp && !dialog.listing
+            Layout.fillWidth: true
+            color: Theme.error
+            text: qsTr("FTP sends your password and files without encryption.")
+            wrapMode: Text.Wrap
+        }
         RowLayout {
             visible: dialog.nativeScheme && !dialog.listing
             Layout.fillWidth: true
@@ -169,6 +180,7 @@ Dialog {
             }
             ToolbarButton {
                 id: systemMode
+                visible: !dialog.plainFtp
                 text: qsTr("Use GVfs")
                 checkable: true
                 enabled: !service.busy
@@ -247,13 +259,15 @@ Dialog {
                 case "limit": return qsTr("The server response is too large.")
                 case "binary": return qsTr("Only UTF-8 text can be previewed.")
                 case "cancelled": return qsTr("Connection cancelled.")
-                case "denied": return qsTr("Permission to manage the drive was denied.")
+                case "denied": return dialog.readOnlyShare ? qsTr("Access to the shared file was denied.") : qsTr("Permission to manage the drive was denied.")
                 case "agent": return qsTr("The SSH agent has no usable key or is unavailable.")
                 case "vault": return qsTr("The system keyring is unavailable. No password was saved.")
                 case "notSaved": return qsTr("No saved password for this address and username.")
                 case "local": return qsTr("Cannot access the local file or safely create a copy here.")
                 case "exists": return qsTr("That name is taken. The existing file was kept.")
                 case "cleanup": return qsTr("Could not confirm cleanup. Temporary data may remain on the server.")
+                case "ftpInterrupted": return qsTr("FTP upload interrupted. It cannot be resumed safely. A partial file may remain on the server.")
+                case "smbUnavailable": return qsTr("The Samba client is unavailable. Install the Samba Python bindings or use GVfs.")
                 case "locked": return qsTr("The file is locked on the server. Close it in the other application and retry.")
                 case "noSpace": return qsTr("There is not enough space on the server.")
                 case "transfer": return qsTr("Transfer interrupted. A temporary file may remain on the server.")
@@ -307,6 +321,10 @@ Dialog {
                     parts.push(qsTr("Available ≈ %1").arg(Format.dataSizeText(dialog.listing.available)))
                 if (dialog.listing?.used != null)
                     parts.push(qsTr("Used ≈ %1").arg(Format.dataSizeText(dialog.listing.used)))
+                if (dialog.listing?.skipped)
+                    parts.push(qsTr("Unrecognized entries: %1").arg(dialog.listing.skipped))
+                if (dialog.readOnlyShare)
+                    parts.push(qsTr("Read-only SMB connection"))
                 return parts.join("  ·  ")
             }
             color: Theme.onSurfaceVariant
@@ -314,7 +332,7 @@ Dialog {
             textFormat: Text.PlainText
         }
         Flow {
-            visible: !!dialog.listing && !dialog.document && !dialog.editing
+            visible: !!dialog.listing && !dialog.readOnlyShare && !dialog.document && !dialog.editing
             Layout.fillWidth: true
             spacing: Theme.spaceXS
             ToolbarButton {
@@ -326,6 +344,7 @@ Dialog {
             }
             ToolbarButton {
                 objectName: "createRemoteFolder"
+                visible: !dialog.basicTransfer
                 text: qsTr("New folder")
                 symbol: "create_new_folder"
                 enabled: !service.busy
@@ -391,10 +410,13 @@ Dialog {
         Label {
             Layout.fillWidth: true
             visible: !!dialog.listing && !dialog.document && !dialog.confirming
-            text: dialog.editing === "upload" ? qsTr("Source: %1").arg(dialog.uploadName) : qsTr("Download to %1").arg(dialog.localPath)
+            text: dialog.editing === "upload" && dialog.plainFtp
+                ? qsTr("FTP adds a unique prefix to avoid overwriting a file.")
+                : dialog.editing === "upload" ? qsTr("Source: %1").arg(dialog.uploadName) : qsTr("Download to %1").arg(dialog.localPath)
             color: Theme.onSurfaceVariant
             textFormat: Text.PlainText
-            elide: Text.ElideMiddle
+            wrapMode: dialog.plainFtp && dialog.editing === "upload" ? Text.Wrap : Text.NoWrap
+            elide: wrapMode === Text.Wrap ? Text.ElideNone : Text.ElideMiddle
         }
         ListView {
             id: remoteList
@@ -443,7 +465,7 @@ Dialog {
                     }
                     ToolbarButton {
                         objectName: "copyRemote-" + remoteRow.index
-                        visible: !remoteRow.modelData.folder
+                        visible: !dialog.basicTransfer && !remoteRow.modelData.folder
                         symbol: "content_copy"
                         compact: true
                         text: qsTr("Make a copy")

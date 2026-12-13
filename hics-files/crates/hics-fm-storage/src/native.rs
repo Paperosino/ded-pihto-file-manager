@@ -34,6 +34,8 @@ impl std::ops::Deref for SessionSecret {
     }
 }
 enum Transport {
+    Ftp(ftp::Login),
+    Smb { user: String, password: SessionSecret },
     Dav { client: Client, user: String, password: SessionSecret },
     Sftp { connection: client::Handle<KnownHost>, session: Arc<SftpSession>, login: Box<SftpLogin> },
 }
@@ -66,7 +68,7 @@ fn endpoint(text: &str) -> Result<Url> {
         text.to_string()
     };
     let mut url = Url::parse(&text).map_err(|_| "invalid")?;
-    if !matches!(url.scheme(), "https" | "sftp")
+    if !matches!(url.scheme(), "https" | "sftp" | "ftp" | "smb")
         || !url.username().is_empty()
         || url.password().is_some()
         || url.host_str().is_none()
@@ -128,7 +130,21 @@ impl Browser {
         {
             return Err("invalid");
         }
-        let transport = if url.scheme() == "sftp" {
+        let transport = if url.scheme() == "ftp" {
+            if password.chars().any(char::is_control) || (user.is_empty() && !password.is_empty()) {
+                return Err("invalid");
+            }
+            Transport::Ftp(ftp::Login {
+                user: if user.is_empty() { "anonymous".to_owned() } else { user },
+                password: SessionSecret(password),
+                pasv: false.into(),
+            })
+        } else if url.scheme() == "smb" {
+            if user.is_empty() || password.is_empty() {
+                return Err("signIn");
+            }
+            Transport::Smb { user, password: SessionSecret(password) }
+        } else if url.scheme() == "sftp" {
             if user.is_empty() || (!agent && password.is_empty()) {
                 return Err("signIn");
             }
@@ -177,6 +193,12 @@ impl Browser {
             return self.list(row.url.clone()).await;
         }
         let bytes = match &self.transport {
+            Transport::Ftp(login) => login.read(row, Vec::new(), true).await?,
+            Transport::Smb { user, password } => {
+                let mut data = Vec::new();
+                smb::run(&row.url, user, password, "preview", &mut data).await?;
+                data
+            },
             Transport::Sftp { session, .. } => {
                 let file = session.open(decode(row.url.path())?).await.map_err(|_| "connection")?;
                 let mut data = Vec::new();
@@ -241,7 +263,21 @@ impl Browser {
         Ok(json!({"preview":text,"title":row.label}))
     }
     async fn list(&mut self, url: Url) -> Result<Value> {
+        let mut skipped = 0;
         let (mut rows, quota) = match &self.transport {
+            Transport::Ftp(login) => {
+                let (names, count) = login.list(&url).await?;
+                skipped = count;
+                (children(&url, names)?, dav::Quota::default())
+            },
+            Transport::Smb { user, password } => {
+                let mut data = Vec::new();
+                smb::run(&url, user, password, "list", &mut data).await?;
+                (
+                    children(&url, serde_json::from_slice(&data).map_err(|_| "connection")?)?,
+                    dav::Quota::default(),
+                )
+            },
             Transport::Sftp { session, .. } => {
                 let dir =
                     session.read_dir(decode(url.path())?).await.map_err(|_| "missingFolder")?;
@@ -302,13 +338,32 @@ impl Browser {
         let items: Vec<_> =
             rows.iter().map(|r| json!({"label":r.label,"folder":r.directory,"guarded":r.change_tag().is_some()})).collect();
         self.entries = rows;
+        let url_scheme = url.scheme().to_owned();
         self.stack.push(url);
         Ok(
-            json!({"items":items,"back":self.stack.len()>1,"available":quota.available.map(|v|v.to_string()),"used":quota.used.map(|v|v.to_string())}),
+            json!({"items":items,"scheme":url_scheme,"skipped":skipped,"back":self.stack.len()>1,"available":quota.available.map(|v|v.to_string()),"used":quota.used.map(|v|v.to_string())}),
         )
     }
 }
 
+fn children(url: &Url, names: Vec<(String, bool)>) -> Result<Vec<Entry>> {
+    if names.len() > MAX_ROWS {
+        return Err("limit");
+    }
+    let mut entries = Vec::with_capacity(names.len());
+    for (label, directory) in names {
+        if !valid_name(&label) {
+            continue;
+        }
+        let mut child = url.clone();
+        child.path_segments_mut().map_err(|_| "invalid")?.pop_if_empty().push(&label);
+        if directory {
+            child.path_segments_mut().map_err(|_| "invalid")?.push("");
+        }
+        entries.push(Entry { label, url: child, directory, etag: None, confirmed_file: false });
+    }
+    Ok(entries)
+}
 fn conditional(request: reqwest::RequestBuilder, etag: Option<&str>) -> reqwest::RequestBuilder {
     if let Some(tag) = etag { request.header("If-Match", tag) } else { request }
 }
@@ -336,6 +391,8 @@ async fn send(
 
 mod auth;
 mod dav;
+mod ftp;
+mod smb;
 mod transfer;
 pub use auth::forget;
 

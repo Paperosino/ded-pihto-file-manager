@@ -10,7 +10,8 @@ hics-fm-vfs.workspace = true
 gio = { version = "=0.20.12", features = ["v2_66"] }
 serde_json.workspace = true
 rustix = { version = "=1.1.2", features = ["fs"] }
-tokio = { workspace = true, features = ["io-util", "fs"] }
+tokio = { workspace = true, features = ["io-util", "fs", "process"] }
+suppaftp = "=6.3.0"
 reqwest = { version = "=0.12.23", default-features = false, features = ["rustls-tls-native-roots","stream"] }
 quick-xml = "=0.37.5"
 russh = { version = "=0.59.0", default-features = false, features = ["ring"] }

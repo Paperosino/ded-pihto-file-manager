@@ -9244,18 +9244,26 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 376,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "Explicit SMB2_02 minimum in direct Samba mode. No SMB1-only server acceptance yet."
+   ],
+   "verification_evidence": [
+    "scripts/protocol_fixture.py uses an SMB2+ server. GVfs policies not controlled."
+   ]
   },
   {
    "id": "REQ-NET-026",
    "source": "docs/spec/17-network-remote.md",
    "line": 377,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-storage/src/native/smb_worker.py requires SMB signing for the direct read-only client."
+   ],
+   "verification_evidence": [
+    "scripts/protocol_fixture.py, --flow smb against Samba with mandatory signing, signed list and download."
+   ]
   },
   {
    "id": "REQ-NET-027",
@@ -9298,9 +9306,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 382,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-storage/src/native/smb.rs validates decoded share and path components before starting Samba."
+   ],
+   "verification_evidence": [
+    "share_and_file_names_are_validated_before_connect and --flow smb for valid names."
+   ]
   },
   {
    "id": "REQ-NET-032",
@@ -9496,36 +9508,52 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 590,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-storage/src/native/ftp.rs uses FEAT and MLSD, falls back to LIST, counts skipped records."
+   ],
+   "verification_evidence": [
+    "four_list_dialects_and_mlsd, FTP ru MLSD and en LIST, BusyBox 1.37 LIST."
+   ]
   },
   {
    "id": "REQ-NET-050",
    "source": "docs/spec/17-network-remote.md",
    "line": 591,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-storage/src/native/ftp.rs issues TYPE I for SIZE, RETR and STOR."
+   ],
+   "verification_evidence": [
+    "scripts/ftp-busybox.py checks the real BusyBox control stream and both file payloads."
+   ]
   },
   {
    "id": "REQ-NET-051",
    "source": "docs/spec/17-network-remote.md",
    "line": 592,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-storage/src/native/ftp.rs selects ExtendedPassive or Passive only."
+   ],
+   "verification_evidence": [
+    "scripts/protocol_fixture.py and scripts/ftp-busybox.py check EPSV, PASV fallback and absence of PORT/EPRT."
+   ]
   },
   {
    "id": "REQ-NET-052",
    "source": "docs/spec/17-network-remote.md",
    "line": 593,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "qml/Hics/Files/StorageDialog.qml shows a plain FTP warning before connecting."
+   ],
+   "verification_evidence": [
+    "--flow ftp, frame.ftp-warning.png in ru and en."
+   ]
   },
   {
    "id": "REQ-NET-053",
@@ -10163,12 +10191,12 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 1379,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "native/transfer/send_sftp.rs and upload.rs: verified SFTP prefix, same numbered Nextcloud part, whole generic create-only PUT. FTP STOR outside this native path."
+    "Verified SFTP offsets, idempotent numbered Nextcloud upload, whole DAV create-only PUT. FTP STOR returns ftpInterrupted, no offset retry."
    ],
    "verification_evidence": [
-    "sftp_acceptance and scripts/dav-servers.py: lost acknowledgement, exact offset and SHA-256, two Nextcloud faults, Apache restart, cancellation and cleanup. No FTP server test."
+    "sftp_acceptance and dav-servers.py plus --flow ftp: interrupted STOR, no REST/APPE, explicit fresh upload, raw byte checks."
    ]
   },
   {
@@ -10185,12 +10213,12 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 1381,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "native.rs and StorageDialog.qml: HTTP 423 has a dedicated lock message. SMB sharing violations not covered."
+    "HTTP 423 and typed Samba NT_STATUS_SHARING_VIOLATION map to the localized locked message in StorageDialog.qml."
    ],
    "verification_evidence": [
-    "scripts/batch-rename-smoke.py --flow dav, HICS_FM_DAV_RESTART_FIRST=1, frame.refused.png"
+    "--flow dav with HICS_FM_DAV_RESTART_FIRST=1 and --flow smb against signed Samba with a second client holding the file, frame.locked.png and successful retry."
    ]
   },
   {

@@ -2164,6 +2164,34 @@
             <translation>Connection interrupted. Retrying upload (%1 of 5)…</translation>
         </message>
         <message>
+            <source>FTP adds a unique prefix to avoid overwriting a file.</source>
+            <translation>FTP adds a unique prefix to avoid overwriting a file.</translation>
+        </message>
+        <message>
+            <source>Read-only SMB connection</source>
+            <translation>Read-only SMB connection</translation>
+        </message>
+        <message>
+            <source>Unrecognized entries: %1</source>
+            <translation>Unrecognized entries: %1</translation>
+        </message>
+        <message>
+            <source>Access to the shared file was denied.</source>
+            <translation>Access to the shared file was denied.</translation>
+        </message>
+        <message>
+            <source>The Samba client is unavailable. Install the Samba Python bindings or use GVfs.</source>
+            <translation>The Samba client is unavailable. Install the Samba Python bindings or use GVfs.</translation>
+        </message>
+        <message>
+            <source>FTP upload interrupted. It cannot be resumed safely. A partial file may remain on the server.</source>
+            <translation>FTP upload interrupted. It cannot be resumed safely. A partial file may remain on the server.</translation>
+        </message>
+        <message>
+            <source>FTP sends your password and files without encryption.</source>
+            <translation>FTP sends your password and files without encryption.</translation>
+        </message>
+        <message>
             <source>Saved password removed.</source>
             <translation>Saved password removed.</translation>
         </message>

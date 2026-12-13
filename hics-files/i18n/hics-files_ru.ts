@@ -3253,6 +3253,34 @@ Details: %2</source>
             <translation>Связь прервана. Повторяем отправку (попытка %1 из 5)…</translation>
         </message>
         <message>
+            <source>FTP adds a unique prefix to avoid overwriting a file.</source>
+            <translation>При отправке по FTP к имени добавится уникальный префикс для защиты от перезаписи.</translation>
+        </message>
+        <message>
+            <source>Read-only SMB connection</source>
+            <translation>SMB · только чтение</translation>
+        </message>
+        <message>
+            <source>Unrecognized entries: %1</source>
+            <translation>Нераспознанных записей: %1</translation>
+        </message>
+        <message>
+            <source>Access to the shared file was denied.</source>
+            <translation>Нет доступа к файлу на сетевом ресурсе.</translation>
+        </message>
+        <message>
+            <source>The Samba client is unavailable. Install the Samba Python bindings or use GVfs.</source>
+            <translation>Клиент Samba недоступен. Установите модуль Samba для Python или используйте GVfs.</translation>
+        </message>
+        <message>
+            <source>FTP upload interrupted. It cannot be resumed safely. A partial file may remain on the server.</source>
+            <translation>Отправка по FTP прервана. Безопасно продолжить её нельзя. На сервере могла остаться часть файла.</translation>
+        </message>
+        <message>
+            <source>FTP sends your password and files without encryption.</source>
+            <translation>FTP передаёт пароль и файлы без шифрования.</translation>
+        </message>
+        <message>
             <source>Saved password removed.</source>
             <translation>Сохранённый пароль удалён.</translation>
         </message>

@@ -30,7 +30,7 @@ fn address(text: &str) -> Result<glib::Uri> {
         return Err("invalid");
     }
     let uri = glib::Uri::parse(text, glib::UriFlags::NONE).map_err(|_| "invalid")?;
-    if !matches!(uri.scheme().as_str(), "sftp" | "smb" | "davs")
+    if !matches!(uri.scheme().as_str(), "sftp" | "smb" | "davs" | "ftp")
         || uri.host().is_none_or(|s| s.is_empty())
         || uri.userinfo().is_some()
         || uri.query().is_some()
@@ -392,6 +392,7 @@ mod tests {
     fn accepts_only_supported_addresses_without_credentials() {
         for text in [
             "sftp://example.invalid:2222/docs",
+            "ftp://example.invalid:2121/docs",
             "smb://example.invalid/share",
             "davs://example.invalid/folder%20name",
         ] {
@@ -400,6 +401,8 @@ mod tests {
         for text in [
             "file:///home",
             "sftp:///no-host",
+            "ftp://user:pw@example.invalid/",
+            "ftp://host/%0d%0a",
             "sftp://user:pw@example.invalid/",
             "smb://host/?key=1",
             "davs://host/#x",

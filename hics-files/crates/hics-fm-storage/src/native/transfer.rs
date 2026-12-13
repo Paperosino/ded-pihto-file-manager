@@ -124,6 +124,13 @@ impl Browser {
         .map_err(|_| "local")??;
         let mut out = tokio::fs::File::from_std(stage);
         match &mut self.transport {
+            Transport::Ftp(login) => {
+                let file = login.read(row, out.into_std().await, false).await?;
+                out = tokio::fs::File::from_std(file);
+            },
+            Transport::Smb { user, password } => {
+                smb::run(&row.url, user, password, "download", &mut out).await?
+            },
             Transport::Dav { client, user, password } => {
                 download_dav(client, user, password, row, &mut retry, &mut out).await?;
             },
@@ -241,6 +248,7 @@ impl Browser {
         }
         match action {
             "folder" => match &self.transport {
+                Transport::Smb { .. } | Transport::Ftp(_) => return Err("unsupported"),
                 Transport::Dav { client, user, password } => {
                     let method = reqwest::Method::from_bytes(b"MKCOL").map_err(|_| "invalid")?;
                     created(
@@ -258,11 +266,37 @@ impl Browser {
             },
             "upload" => {
                 let (mut src, before) = open_source(source, expected).await?;
+                if let Transport::Ftp(login) = &self.transport {
+                    // STOR has no exclusive-create or compare-and-swap primitive.
+                    let mut id = [0; 16];
+                    getrandom::fill(&mut id).map_err(|_| "local")?;
+                    let saved = format!("{:032x}-{name}", u128::from_le_bytes(id));
+                    if saved.len() > 255 {
+                        return Err("invalid");
+                    }
+                    login
+                        .store(
+                            &base,
+                            &saved,
+                            src.try_clone().await.map_err(|_| "local")?.into_std().await,
+                            before.2,
+                        )
+                        .await?;
+                    if identity(&src.metadata().await.map_err(|_| "ftpInterrupted")?) != before {
+                        return Err("ftpInterrupted");
+                    }
+                    let value = self.reload(base).await?;
+                    if !self.entries.iter().any(|e| !e.directory && e.label == saved) {
+                        return Err("unconfirmed");
+                    }
+                    return Ok(value);
+                }
                 let tmp = stage(&base)?;
                 let tag;
                 let mut cleanup = None;
                 let mut retries = upload::Attempts::new(&mut report);
                 match &self.transport {
+                    Transport::Ftp(_) | Transport::Smb { .. } => return Err("unsupported"),
                     Transport::Dav { client, user, password } => {
                         tag = upload::stage_file(
                             client,
@@ -310,6 +344,7 @@ impl Browser {
             "copy" => {
                 let row = self.file_entry(index)?;
                 match &self.transport {
+                    Transport::Ftp(_) | Transport::Smb { .. } => return Err("unsupported"),
                     Transport::Dav { client, user, password } => {
                         let request = client
                             .request(
@@ -350,6 +385,7 @@ impl Browser {
     }
     async fn finalize(&self, tmp: &Url, dest: &Url, tag: Option<&str>) -> Result<()> {
         match &self.transport {
+            Transport::Ftp(_) | Transport::Smb { .. } => Err("unsupported"),
             Transport::Dav { client, user, password } => {
                 let request = client
                     .request(
