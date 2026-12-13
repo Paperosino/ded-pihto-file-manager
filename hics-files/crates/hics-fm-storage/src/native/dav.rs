@@ -58,6 +58,9 @@ pub(super) fn parse_stream(base: &Url, data: impl Read) -> Result<(Vec<Entry>, Q
         buf.clear();
         reader.get_mut().set_limit(EVENT_LIMIT);
         let (ns, evt) = reader.read_resolved_event_into(&mut buf).map_err(|_| "connection")?;
+        if matches!(ns, ResolveResult::Unknown(_)) {
+            return Err("connection");
+        }
         let dav = matches!(ns,ResolveResult::Bound(namespace) if namespace.as_ref()==b"DAV:");
         match evt {
             Event::Start(e) => {
@@ -82,6 +85,9 @@ pub(super) fn parse_stream(base: &Url, data: impl Read) -> Result<(Vec<Entry>, Q
                 } else {
                     "other"
                 };
+                if path.is_empty() && (multi || tag != "multi") {
+                    return Err("connection");
+                }
                 path.push(tag);
                 match path.as_slice() {
                     ["multi"] => multi = true,
@@ -186,6 +192,49 @@ mod tests {
     fn parse_dav(base: &Url, data: &[u8]) -> Result<(Vec<Entry>, Quota)> {
         parse_stream(base, data)
     }
+    #[test]
+    fn captured_multistatus_from_three_servers() -> Result<()> {
+        let cloud = endpoint("davs://example.invalid/remote.php/dav/files/fixture/docs/")?;
+        let apache = endpoint("davs://example.invalid/docs/")?;
+        for (base, body, expected_etag) in [
+            (&apache, include_str!("../../fixtures/dav/apache.xml"), None),
+            (
+                &cloud,
+                include_str!("../../fixtures/dav/owncloud.xml"),
+                Some("a8ab0e94bdb6657684b0b91d23e3c237"),
+            ),
+            (
+                &cloud,
+                include_str!("../../fixtures/dav/nextcloud.xml"),
+                Some("d66e25978c3573a064f7b8b5bb670393"),
+            ),
+        ] {
+            let (rows, quota) = parse_dav(base, body.as_bytes())?;
+            assert_eq!(rows.len(), 2);
+            let folder = rows.iter().find(|e| e.directory).ok_or("folder")?;
+            assert_eq!(folder.label, "Notes");
+            assert_eq!(folder.url, base.join("Notes/").map_err(|_| "invalid")?);
+            let file = rows.iter().find(|e| !e.directory).ok_or("file")?;
+            assert_eq!(file.label, "ёж & one.txt");
+            assert_eq!(file.etag, expected_etag.map(|v| format!("\"{v}\"")));
+            assert_eq!(quota.available, None);
+            assert_eq!(quota.used, expected_etag.map(|_| 5));
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn malformed_namespace_fails_instead_of_hiding_entries() -> Result<()> {
+        let base = endpoint("davs://example.invalid/docs/")?;
+        for xml in [
+            r#"<multistatus xmlns="DAV:"><x:response/></multistatus>"#,
+            r#"<multistatus xmlns="DAV:"/><multistatus xmlns="DAV:"/>"#,
+        ] {
+            assert!(parse_dav(&base, xml.as_bytes()).is_err());
+        }
+        Ok(())
+    }
+
     #[test]
     fn fragmented_and_truncated_streams() -> Result<()> {
         let base = endpoint("davs://example.invalid/docs/")?;

@@ -9422,12 +9422,12 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 534,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-storage/src/native.rs: Text preview requests byte range, accepts partial or bounded full response. Interrupted downloads with strong validators check exact suffix ranges and restart from zero on HTTP 200."
+    "crates/hics-fm-storage/src/native.rs: Text preview validates returned prefix. native/transfer.rs probes bytes=0-0 before download and accepts full HTTP 200 without appending duplicate bytes. Partial bodies require exact ranges and a strong ETag for continuation."
    ],
    "verification_evidence": [
-    "cargo test -p hics-fm-storage, cargo run -p hics-fm-storage --example sftp_acceptance and scripts/batch-rename-smoke.py --flow dav"
+    "prefix_must_start_at_zero_and_match_the_extent and scripts/batch-rename-smoke.py --flow dav with both HICS_FM_DAV_RESTART_FIRST values, SHA-256 and occupied target."
    ]
   },
   {
@@ -9457,12 +9457,12 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 537,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
     "crates/hics-fm-storage/src/native/dav.rs: match DAV namespace and apply successful propstat values only."
    ],
    "verification_evidence": [
-    "mixed_property_status_and_vendor_namespaces covers three synthetic XML variants, not three deployed servers."
+    "captured_multistatus_from_three_servers: HTTP 207 responses from Apache mod_dav, ownCloud and Nextcloud in crates/hics-fm-storage/fixtures/dav. Namespace and mixed propstat tests cover invalid prefixes and collisions."
    ]
   },
   {

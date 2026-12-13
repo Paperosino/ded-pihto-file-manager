@@ -87,17 +87,35 @@ def exercise(env, binary, case):
             assert self.headers.get('Authorization') == expected
             requested = self.headers.get('Range')
             body = files[self.path]
-            if requested is None:
-                calls.append('download')
-                self.send_response(200)
-                self.send_header('Content-Length', str(len(body)))
+            if requested == 'bytes=0-0' and (calls.count('download') == 0) != restart_first:
+                calls.append('probe')
+                self.send_response(206)
+                self.send_header('Content-Range', f'bytes 0-0/{len(body)}')
+                self.send_header('Content-Length', '1')
                 self.end_headers()
-                self.wfile.write(body[:7])
+                self.wfile.write(body[:1])
+            elif requested in ('bytes=1-', 'bytes=0-0'):
+                offset = int(requested == 'bytes=1-')
+                assert offset == int(calls[-1] == 'probe')
+                calls.append('download')
+                self.send_response(206 if offset else 200)
+                if offset:
+                    self.send_header('Content-Range', f'bytes 1-{len(body)-1}/{len(body)}')
+                self.send_header('Content-Length', str(len(body)-offset))
+                self.end_headers()
+                self.wfile.write(body[offset:7])
                 self.wfile.flush()
                 self.close_connection = True
             elif requested == 'bytes=0-65535':
                 calls.append('read')
-                self.respond(200, body)
+                if restart_first:
+                    self.send_response(206)
+                    self.send_header('Content-Range', f'bytes 0-{len(body)-1}/{len(body)}')
+                    self.send_header('Content-Length', str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                else:
+                    self.respond(200, body)
             else:
                 assert requested == 'bytes=7-', requested
                 if calls.count('download') == 1:
@@ -165,7 +183,9 @@ def exercise(env, binary, case):
     assert run.returncode == 0 and b'PASS: local DAV' in run.stderr, run.stderr[-1700:]
     assert b'hics-fm-qml:' not in run.stderr
     first, second = ('restart', 'resume') if restart_first else ('resume', 'restart')
-    assert calls == ['denied', '/docs/', '/docs/Notes/', 'read', 'download', first, 'download', second,
+    transfers = ['download', first, 'download', second]
+    transfers.insert(2 if restart_first else 0, 'probe')
+    assert calls == ['denied', '/docs/', '/docs/Notes/', 'read', *transfers,
                      'copy', '/docs/Notes/', 'mkdir', '/docs/Notes/', 'put', 'move',
                      '/docs/Notes/', '/docs/', '/docs/'], calls
     assert not pending and files['/docs/Notes/a.txt'] == b'a.txt\x00\xff'

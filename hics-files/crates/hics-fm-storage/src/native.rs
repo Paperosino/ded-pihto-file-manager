@@ -179,17 +179,41 @@ impl Browser {
             },
             Transport::Dav { client, user, password } => {
                 let request = conditional(client.get(row.url.clone()), row.etag.as_deref())
+                    .header("Accept-Encoding", "identity")
                     .header("Range", "bytes=0-65535");
                 let mut response = send(request, user, password).await?;
-                if !matches!(response.status().as_u16(), 200 | 206) {
-                    return Err("connection");
+                if matches!(response.status().as_u16(), 400 | 416 | 501) {
+                    response = send(
+                        conditional(client.get(row.url.clone()), row.etag.as_deref()),
+                        user,
+                        password,
+                    )
+                    .await?;
                 }
+                let expected = match response.status().as_u16() {
+                    200 => None,
+                    206 => Some(
+                        transfer::suffix::prefix(
+                            response.headers().get("content-range").and_then(|v| v.to_str().ok()),
+                            MAX_PREVIEW as u64,
+                        )?
+                        .min(MAX_PREVIEW as u64),
+                    ),
+                    412 => return Err("changed"),
+                    _ => return Err("connection"),
+                };
                 let mut data = Vec::new();
                 while let Some(chunk) = response.chunk().await.map_err(|_| "connection")? {
+                    if expected.is_some_and(|n| (data.len() + chunk.len()) as u64 > n) {
+                        return Err("changed");
+                    }
                     data.extend_from_slice(&chunk[..chunk.len().min(MAX_PREVIEW - data.len())]);
-                    if data.len() == MAX_PREVIEW {
+                    if expected.is_none() && data.len() == MAX_PREVIEW {
                         break;
                     }
+                }
+                if expected.is_some_and(|n| data.len() as u64 != n) {
+                    return Err("changed");
                 }
                 data
             },

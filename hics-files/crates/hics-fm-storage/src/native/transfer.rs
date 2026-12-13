@@ -12,7 +12,7 @@ use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt};
 
 mod backoff;
 mod recovery;
-mod suffix;
+pub(super) mod suffix;
 use suffix::validate_suffix;
 
 const CHUNK: usize = 32768;
@@ -330,30 +330,74 @@ async fn download_dav(
     out: &mut tokio::fs::File,
 ) -> Result<()> {
     use tokio::io::AsyncSeekExt;
+    let request = || {
+        conditional(client.get(row.url.clone()), row.etag.as_deref())
+            .header("Accept-Encoding", "identity")
+    };
+    let mut probe = send(request().header("Range", "bytes=0-0"), user, password).await?;
     let mut offset = 0_u64;
     let mut total = None;
+    let initial = match probe.status().as_u16() {
+        200 => Some(probe),
+        206 => {
+            let size = suffix::prefix(
+                probe.headers().get("content-range").and_then(|v| v.to_str().ok()),
+                1,
+            )?;
+            if let Some(tag) = row.etag.as_deref() {
+                if probe
+                    .headers()
+                    .get("etag")
+                    .is_some_and(|actual| actual.as_bytes() != tag.as_bytes())
+                {
+                    return Err("changed");
+                }
+                let byte = probe.chunk().await.map_err(|_| "connection")?.ok_or("changed")?;
+                if byte.len() != 1 || probe.chunk().await.map_err(|_| "connection")?.is_some() {
+                    return Err("changed");
+                }
+                out.write_all(&byte).await.map_err(|_| "local")?;
+                if size == 1 {
+                    return Ok(());
+                }
+                offset = 1;
+                total = Some(size);
+            }
+            None
+        },
+        // A zero-length file has no satisfiable range. Confirm with a normal GET.
+        400 | 416 | 501 => None,
+        412 => return Err("changed"),
+        _ => return Err("connection"),
+    };
+    let mut initial = initial;
     for attempt in 0..=1 {
-        let mut request = conditional(client.get(row.url.clone()), row.etag.as_deref())
-            .header("Accept-Encoding", "identity");
         if attempt != 0 {
             retry();
-            request = request.header("Range", format!("bytes={offset}-"));
         }
-        let mut response = send(request, user, password).await?;
+        let mut response = if let Some(full) = initial.take() {
+            full
+        } else {
+            let mut get = request();
+            if offset > 0 {
+                get = get.header("Range", format!("bytes={offset}-"));
+            }
+            send(get, user, password).await?
+        };
         if let (Some(tag), Some(actual)) = (&row.etag, response.headers().get("etag")) {
             if actual.as_bytes() != tag.as_bytes() {
                 return Err("changed");
             }
         }
         match response.status().as_u16() {
-            200 if attempt == 0 => total = response.content_length(),
+            200 if total.is_none() => total = response.content_length(),
             200 => {
                 // Server ignored Range. Never append a full representation.
                 out.rewind().await.map_err(|_| "local")?;
                 out.set_len(0).await.map_err(|_| "local")?;
                 offset = 0;
             },
-            206 if attempt != 0 => {
+            206 if offset != 0 => {
                 let range = response.headers().get("content-range").and_then(|v| v.to_str().ok());
                 validate_suffix(range, offset, total.ok_or("changed")?)?;
             },
