@@ -59,6 +59,7 @@ pub struct Browser {
     transport: Transport,
     stack: Vec<Url>,
     entries: Vec<Entry>,
+    smb_pending: Option<(Url, String, Value)>,
 }
 fn endpoint(text: &str) -> Result<Url> {
     super::address(text)?;
@@ -185,7 +186,7 @@ impl Browser {
                 .map_err(|_| "connection")?;
             Transport::Dav { client, user, password: SessionSecret(password) }
         };
-        let mut browser = Browser { transport, stack: vec![], entries: vec![] };
+        let mut browser = Browser { transport, stack: vec![], entries: vec![], smb_pending: None };
         let mut view = browser.list(url).await?;
         if let Some((url, user, password)) = save {
             if auth::vault(&url, &user, auth::Operation::Save(password)).await.is_err() {
@@ -355,13 +356,21 @@ impl Browser {
             },
         };
         rows.sort_by(|a, b| b.directory.cmp(&a.directory).then_with(|| a.label.cmp(&b.label)));
-        let items: Vec<_> =
-            rows.iter().map(|r| json!({"label":r.label,"folder":r.directory,"guarded":r.change_tag().is_some()})).collect();
+        let smb = url.scheme() == "smb";
+        self.smb_pending = None;
+        let items: Vec<_> = rows
+            .iter()
+            .map(|r| {
+                let guarded = r.change_tag().is_some()
+                    || (smb && !r.directory && smb::valid_component(&r.label));
+                json!({"label":r.label,"folder":r.directory,"guarded":guarded})
+            })
+            .collect();
         self.entries = rows;
         let url_scheme = url.scheme().to_owned();
         self.stack.push(url);
         Ok(
-            json!({"items":items,"scheme":url_scheme,"skipped":skipped,"back":self.stack.len()>1,"available":quota.available.map(|v|v.to_string()),"used":quota.used.map(|v|v.to_string())}),
+            json!({"items":items,"scheme":url_scheme,"caps":{"caseSensitive":if smb {Some(false)} else {None}},"skipped":skipped,"back":self.stack.len()>1,"available":quota.available.map(|v|v.to_string()),"used":quota.used.map(|v|v.to_string())}),
         )
     }
 }

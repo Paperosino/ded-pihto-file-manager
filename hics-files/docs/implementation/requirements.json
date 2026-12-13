@@ -9288,18 +9288,26 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 380,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Direct smb://host/share/ opens the named share without enumeration."
+   ],
+   "verification_evidence": [
+    "scripts/protocol_fixture.py --flow smb: smbclient -L receives ACCESS_DENIED on IPC$, then GUI opens files with the same account."
+   ]
   },
   {
    "id": "REQ-NET-030",
    "source": "docs/spec/17-network-remote.md",
    "line": 381,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "native.rs returns caps.caseSensitive=false on SMB. transfer.rs checks lowercase names and Samba uses FILE_CREATE."
+   ],
+   "verification_evidence": [
+    "--flow smb checks capabilities, refuses A.txt when a.txt exists and verifies original bytes."
+   ]
   },
   {
    "id": "REQ-NET-031",
@@ -9319,9 +9327,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 383,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "smb_worker.py sets FILE_WRITE_THROUGH. The installed Samba binding does not expose explicit SMB FLUSH."
+   ],
+   "verification_evidence": [
+    "Short streams and missing commit marker tested. No FLUSH trace or power loss test."
+   ]
   },
   {
    "id": "REQ-NET-033",
@@ -10083,9 +10095,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 1208,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "smb_worker.py configure pins SMB2_02 minimum and NTLMv2, disables LANMAN in the direct backend."
+   ],
+   "verification_evidence": [
+    "scripts/protocol_fixture.py asserts effective Samba context and rejects NT1-only server through the GUI."
+   ]
   },
   {
    "id": "REQ-NET-109",

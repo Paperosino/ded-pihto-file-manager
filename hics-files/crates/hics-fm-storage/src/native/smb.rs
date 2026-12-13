@@ -2,7 +2,7 @@
 use super::*;
 use std::process::Stdio;
 
-fn valid_component(name: &str) -> bool {
+pub(super) fn valid_component(name: &str) -> bool {
     valid_name(name)
         && !name.contains(['<', '>', ':', '"', '|', '?', '*'])
         && !name.ends_with([' ', '.'])
@@ -39,7 +39,7 @@ pub(super) async fn upload(
 }
 
 type Source<'a> = (&'a mut tokio::fs::File, transfer::Stamp);
-async fn request(
+pub(super) async fn request(
     url: &Url,
     user: &str,
     password: &str,
@@ -78,7 +78,7 @@ async fn request(
     input.write_all(&request).await.map_err(|_| "connection")?;
     input.write_all(b"\n").await.map_err(|_| "connection")?;
     drop(request);
-    let writing = source.is_some() || action == "folder";
+    let writing = source.is_some() || action == "folder" || action.is_object();
     let mut complete = source.is_none();
     if let Some((src, before)) = source {
         // A server-side refusal can close the pipe early. Read its typed error below.
@@ -113,6 +113,7 @@ async fn request(
         return if complete { Ok(()) } else { Err("unconfirmed") };
     }
     Err(match result.stderr.trim_ascii_end().rsplit(|b| *b == b'\n').next() {
+        Some(b"recovery") => "smbRecovery",
         Some(b"changed") => "changed",
         Some(b"locked") => "locked",
         Some(b"signIn") => "signIn",

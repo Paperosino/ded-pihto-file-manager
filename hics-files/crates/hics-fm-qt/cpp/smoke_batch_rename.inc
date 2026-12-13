@@ -210,7 +210,35 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
                 if (!error.isEmpty() || rows.size()!=3 || !window->grabWindow().save(m_output+".written.png")) {
                     qWarning()<<error;fail("SMB folder");return;
                 }
+                if (listing["caps"].toObject()["caseSensitive"]!=false || button("deleteRemote-0") ||
+                    rows.at(2).toObject()["label"]!="test.txt") {fail("SMB capabilities");return;}
+                p.stage=16;click(button("replaceRemote-2"));return;
+            case 17:
+                if (!button("remoteCancelChange") || !button("remoteCancelChange")->hasActiveFocus()) {qWarning()<<error;fail("SMB safe focus");return;}
+                click(button("remoteCancelChange"));return;
+            case 18:
+                click(button("replaceRemote-2"));return;
+            case 19:
+                if (!window->grabWindow().save(m_output+".replace.png")) {fail("SMB replace frame");return;}
+                click(button("remoteApplyChange"));return;
+            case 20:
+                if (!error.isEmpty() || rows.size()!=3 || service->property("notice").toString()!="replaced") {qWarning()<<error;fail("SMB replace");return;}
+                click(button("deleteRemote-2"));return;
+            case 21:
+                if (!button("remoteApplyChange") || !window->grabWindow().save(m_output+".delete.png")) {qWarning()<<error;fail("SMB delete prompt");return;}
                 ++p.stage;return;
+            case 22:
+                if (!QFileInfo::exists(m_output+".swapped")) return;
+                click(button("remoteApplyChange"));return;
+            case 23:
+                if (error!="changed" || !button("storageError") || !window->grabWindow().save(m_output+".stale.png")) {qWarning()<<error;fail("SMB stale confirmation");return;}
+                click(button("deleteRemote-2"));return;
+            case 24:
+                if (!button("remoteCancelChange") || !button("remoteCancelChange")->hasActiveFocus()) {qWarning()<<error;fail("SMB delete focus");return;}
+                click(button("remoteApplyChange"));return;
+            case 25:
+                if (!error.isEmpty() || rows.size()!=2 || service->property("notice").toString()!="deleted") {qWarning()<<error;fail("SMB delete");return;}
+                p.stage=16;return;
             case 16:
                 p.stage=-1;std::fprintf(stderr,"PASS: protocol transfer\n");QCoreApplication::exit(0);return;
             }

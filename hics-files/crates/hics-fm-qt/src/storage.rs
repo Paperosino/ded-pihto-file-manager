@@ -175,6 +175,10 @@ impl qobject::StorageModel {
                     Task::Visit(index)=>browser.as_mut().ok_or("changed")?.select(index).await,
                     Task::Transfer(action,index,source,name)=>{
                         let remote=browser.as_mut().ok_or("changed")?;
+                        if let Some(change)=action.strip_prefix("prepare-"){
+                            remote.prepare_smb_change(change,index,&name).await?;
+                            return Ok(serde_json::json!({"notice":action}));
+                        }
                         if action=="download"{
                             let updates=qt.clone();
                             let cancel=token.clone();

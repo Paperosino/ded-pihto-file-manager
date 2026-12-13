@@ -54,6 +54,10 @@ Dialog {
         if (service.busy || editing || !listing?.items[index]?.guarded) return
         confirmedName = name
         editIndex = index
+        if (smbShare) {
+            service.transfer("prepare-" + action, index, "", name)
+            return
+        }
         editing = action
         safeCancel.forceActiveFocus()
     }
@@ -102,6 +106,12 @@ Dialog {
         objectName: "storageModel"
         onMounted: uri => dialog.openUri(uri)
         onNoticeChanged: if (["created", "replaced", "deleted"].includes(notice)) dialog.editing = ""
+        onBusyChanged: {
+            if (!busy && !failure && (notice === "prepare-delete" || notice === "prepare-replace")) {
+                dialog.editing = notice.slice(8)
+                safeCancel.forceActiveFocus()
+            }
+        }
         onFailureChanged: if (failure && dialog.confirming) dialog.editing = ""
     }
     background: Rectangle { color: Theme.surfaceContainerHigh; radius: Theme.radiusLarge; border.color: Theme.outlineVariant }
@@ -241,7 +251,7 @@ Dialog {
         }
         Label {
             Layout.fillWidth: true
-            visible: service.notice.length > 0 && !service.failure && !dialog.confirming
+            visible: service.notice.length > 0 && !service.notice.startsWith("prepare-") && !service.failure && !dialog.confirming
             wrapMode: Text.Wrap
             color: Theme.primary
             objectName: "remoteNotice"
@@ -262,6 +272,7 @@ Dialog {
                     return dialog.offeredHash ? qsTr("Verify this SHA-256 fingerprint with the server owner. Re-enter your password before trusting this certificate for this session.") : ""
                 switch (service.failure) {
                 case "invalid": return qsTr("Enter a server address without credentials or query parameters.")
+                case "smbRecovery": return qsTr("Check the server folder before retrying. A backup named hics-backup-… may remain.")
                 case "ftpTls": return qsTr("FTPS requires a trusted certificate and encryption for both connections.")
                 case "unsupported": return address.text.trim().startsWith("smb://") && dialog.useNative ? qsTr("Could not negotiate a signed SMB2 or SMB3 connection. SMB1 is disabled.") : qsTr("The GVfs provider for this protocol is unavailable.")
                 case "noBridge": return qsTr("Connected, but the GVfs file bridge is unavailable.")

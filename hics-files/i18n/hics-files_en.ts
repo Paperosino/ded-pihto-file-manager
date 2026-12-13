@@ -3264,6 +3264,10 @@ Details: %2</translation>
             <translation>Implicit TLS</translation>
         </message>
         <message>
+            <source>Check the server folder before retrying. A backup named hics-backup-… may remain.</source>
+            <translation>Check the server folder before retrying. A backup named hics-backup-… may remain.</translation>
+        </message>
+        <message>
             <source>Signed SMB connection</source>
             <translation>Signed SMB connection</translation>
         </message>

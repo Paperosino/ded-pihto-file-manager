@@ -9,7 +9,7 @@ import threading
 import time
 
 
-def launch(env, binary, case, port, secret, unlock=None):
+def launch(env, binary, case, port, secret, unlock=None, swap=None):
     env.update(HICS_PROTOCOL_PORT=str(port), HICS_PROTOCOL_FIXTURE=secret)
     with subprocess.Popen(
         [binary, "--smoke-test"],
@@ -29,6 +29,15 @@ def launch(env, binary, case, port, secret, unlock=None):
                 assert not (case / "home/test.txt").exists()
                 unlock()
                 (case / "frame.released").touch()
+                while (
+                    not (case / "frame.delete.png").exists() and client.poll() is None
+                ):
+                    if time.monotonic() > deadline:
+                        raise TimeoutError("SMB confirmation")
+                    time.sleep(0.025)
+                if client.poll() is None:
+                    swap()
+                    (case / "frame.swapped").touch()
             output, _ = client.communicate(timeout=40)
         finally:
             if client.poll() is None:
@@ -75,6 +84,8 @@ server signing = mandatory
 server min protocol = SMB2_02
 map to guest = Never
 disable netbios = yes
+[IPC$]
+invalid users = nobody
 [files]
 path = /share
 read only = no
@@ -125,6 +136,15 @@ exec smbd --foreground --no-process-group""".replace(
                 if time.monotonic() >= deadline:
                     raise
                 time.sleep(0.2)
+        enumeration = subprocess.run(
+            ["smbclient", "-L", "127.0.0.1", "-p", str(port), "-U", "nobody"],
+            input=(secret + "\n").encode(),
+            capture_output=True,
+            timeout=10,
+            check=False,
+        )
+        assert enumeration.returncode != 0
+        assert b"NT_STATUS_ACCESS_DENIED" in enumeration.stdout + enumeration.stderr
         handle = conn.create(
             "test.txt",
             DesiredAccess=security.SEC_FILE_READ_DATA,
@@ -137,7 +157,18 @@ exec smbd --foreground --no-process-group""".replace(
             assert err.args[0] == ntstatus.NT_STATUS_SHARING_VIOLATION
         else:
             raise AssertionError("server did not enforce the exclusive open")
-        launch(env, binary, case, port, secret, lambda: conn.close(handle))
+
+        def swap():
+            assert conn.loadfile("test.txt") == b"a.txt\x00\xff"
+            conn.rename("test.txt", "folder\\previous")
+            conn.savefile("test.txt", b"changed")
+
+        launch(env, binary, case, port, secret, lambda: conn.close(handle), swap)
+        assert (case / "frame.stale.png").exists()
+        assert {entry["name"] for entry in conn.list("")} == {
+            "a.txt",
+            "folder",
+        }
         assert conn.loadfile("a.txt") == b"a.txt\x00\xff"
         assert conn.chkpath("folder")
         # Check the same worker with a stale listing and interrupted input.
@@ -148,6 +179,15 @@ exec smbd --foreground --no-process-group""".replace(
             Path(__file__).parents[1]
             / "crates/hics-fm-storage/src/native/smb_worker.py"
         )
+
+        import runpy
+
+        policy = param.get_context()
+        policy.load_default()
+        runpy.run_path(str(worker))["configure"](policy, port)
+        assert policy.get("client min protocol") == "SMB2_02"
+        assert policy.get("client NTLMv2 auth") and not policy.get("client lanman auth")
+        assert policy.get("client signing") in {"required", "mandatory"}
 
         def send(name, size, content):
             header = json.dumps(
@@ -161,7 +201,60 @@ exec smbd --foreground --no-process-group""".replace(
                 timeout=10,
             )
 
+        version = json.loads(send("a.txt", "inspect", b"").stdout)
+        attempt = {"replace": version, "length": 4}
+        assert send("a.txt", attempt, b"bad").stderr.strip().endswith(b"changed")
+        assert send("a.txt", attempt, b"data").stderr.strip().endswith(b"changed")
+        assert conn.loadfile("a.txt") == b"a.txt\x00\xff"
+        held = conn.create(
+            "a.txt",
+            DesiredAccess=security.SEC_FILE_READ_DATA,
+            ShareAccess=0,
+            CreateDisposition=smb.FILE_OPEN,
+        )
+        try:
+            assert send("a.txt", attempt, b"data!").stderr.strip().endswith(b"locked")
+            assert (
+                send("a.txt", {"delete": version}, b"")
+                .stderr.strip()
+                .endswith(b"locked")
+            )
+        finally:
+            conn.close(held)
+        assert {entry["name"] for entry in conn.list("")} == {
+            "a.txt",
+            "folder",
+        }
+        assert send("folder", "inspect", b"").returncode != 0
+        nested = "folder\\nested"
+        conn.savefile(nested, b"initial")
+        token = json.loads(send(nested, "inspect", b"").stdout)
+        handle = conn.create(
+            nested,
+            DesiredAccess=security.SEC_FILE_WRITE_DATA,
+            CreateDisposition=smb.FILE_OPEN,
+            ShareAccess=0,
+        )
+        try:
+            assert conn.write(handle, b"changed", 0) == 7
+        finally:
+            conn.close(handle)
+        fresh = json.loads(send(nested, "inspect", b"").stdout)
+        assert fresh[0] == token[0] and fresh[-1] == token[-1] and fresh != token
+        assert (
+            send(nested, {"replace": token, "length": 4}, b"data!")
+            .stderr.strip()
+            .endswith(b"changed")
+        )
+        assert send(nested, {"delete": token}, b"").stderr.strip().endswith(b"changed")
+        assert conn.loadfile(nested) == b"changed"
+        assert send(nested, {"replace": fresh, "length": 0}, b"!").returncode == 0
+        assert conn.loadfile(nested) == b""
+        fresh = json.loads(send(nested, "inspect", b"").stdout)
+        assert send(nested, {"delete": fresh}, b"").returncode == 0
+        assert {e["name"] for e in conn.list("folder")} == {"previous"}
         assert send("a.txt", 3, b"bad!").stderr.strip().endswith(b"exists")
+        assert send("A.txt", 3, b"bad!").stderr.strip().endswith(b"exists")
         assert conn.loadfile("a.txt") == b"a.txt\x00\xff"
         assert send("partial", 4096, b"short").stderr.strip().endswith(b"changed")
         assert all(entry["name"] != "partial" for entry in conn.list(""))
@@ -170,10 +263,68 @@ exec smbd --foreground --no-process-group""".replace(
         assert conn.loadfile("large") == content
         assert send("empty", 0, b"!").returncode == 0
         assert conn.loadfile("empty") == b""
-        assert conn.loadfile("test.txt") == b"hello\n"
+        assert conn.loadfile("folder\\previous") == b"a.txt\x00\xff"
+        check_publication(
+            conn, connect, send, runpy.run_path(str(worker)), security, smb
+        )
     finally:
         docker("rm", "-fv", cid)
         os.environ.pop("FIXTURE_SECRET", None)
+
+
+def check_publication(conn, connect, send, worker, security, smb):
+    """Interpose only the second rename. All file operations use the real share."""
+    import json
+
+    for race in (False, True):
+        path = "folder\\target" if not race else "folder\\collision"
+        conn.savefile(path, b"original")
+        token = json.loads(send(path, "inspect", b"").stdout)
+        stage = conn.create(
+            "folder\\stage",
+            DesiredAccess=security.SEC_FILE_WRITE_DATA | security.SEC_STD_DELETE,
+            ShareAccess=0,
+            CreateDisposition=smb.FILE_CREATE,
+            CreateOptions=smb.FILE_NON_DIRECTORY_FILE,
+        )
+        conn.write(stage, b"new", 0)
+        conn.delete_on_close(stage, True)
+
+        class Interpose:
+            count = 0
+
+            def __getattr__(self, key):
+                return getattr(conn, key)
+
+            def sfileinfo(self, *args, race=race, path=path):
+                self.count += 1
+                if self.count == 2:
+                    if race:
+                        connect().savefile(path, b"other")
+                    else:
+                        raise OSError("publication interrupted")
+                return conn.sfileinfo(*args)
+
+        try:
+            try:
+                result = worker["change"](
+                    Interpose(), path, {"replace": token}, security, smb, stage
+                )
+            except OSError as exc:
+                assert not race and str(exc) == "publication interrupted"
+            else:
+                assert race and result == "recovery"
+        finally:
+            conn.close(stage)
+        names = [e["name"] for e in conn.list("folder")]
+        backups = [n for n in names if n.startswith("hics-backup-")]
+        if race:
+            assert len(backups) == 1
+            assert conn.loadfile("folder\\" + backups[0]) == b"original"
+            assert conn.loadfile(path) == b"other"
+        else:
+            assert conn.loadfile(path) == b"original"
+            assert not backups and "stage" not in names
 
 
 def self_signed(case, env, tls, ip="127.0.0.1"):

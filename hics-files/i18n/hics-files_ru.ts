@@ -3277,6 +3277,10 @@ Details: %2</source>
             <translation>Неявный TLS</translation>
         </message>
         <message>
+            <source>Check the server folder before retrying. A backup named hics-backup-… may remain.</source>
+            <translation>Перед повтором проверьте папку на сервере. Там могла остаться резервная копия hics-backup-…</translation>
+        </message>
+        <message>
             <source>Signed SMB connection</source>
             <translation>SMB · подпись включена</translation>
         </message>

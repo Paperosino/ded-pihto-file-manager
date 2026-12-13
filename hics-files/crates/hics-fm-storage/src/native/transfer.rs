@@ -155,19 +155,63 @@ impl Browser {
             .ok_or("changed")
     }
 
+    /// Capture the selected SMB file version before showing a confirmation.
+    pub async fn prepare_smb_change(&mut self, action: &str, index: i32, name: &str) -> Result<()> {
+        self.smb_pending = None;
+        let Transport::Smb { user, password } = &self.transport else { return Err("invalid") };
+        let row = self.file_entry(index)?;
+        if row.label != name || !matches!(action, "replace" | "delete") {
+            return Err("changed");
+        }
+        let mut data = Vec::new();
+        smb::run(&row.url, user, password, "inspect", &mut data).await?;
+        let version = serde_json::from_slice(&data).map_err(|_| "changed")?;
+        self.smb_pending = Some((row.url.clone(), action.to_owned(), version));
+        Ok(())
+    }
+
     /// The UI must explicitly confirm the name and action against this listing.
     async fn change_existing(
-        &self,
+        &mut self,
         action: &str,
         index: i32,
         source: &str,
         name: &str,
         expected: Option<hics_fm_vfs::LocalIdentity>,
     ) -> Result<()> {
+        let pending = self.smb_pending.take();
+        let row = self.file_entry(index)?;
+        if let Transport::Smb { user, password } = &self.transport {
+            let (url, confirmed, version) = pending.ok_or("changed")?;
+            if row.label != name || row.url != url || confirmed != action {
+                return Err("changed");
+            }
+            let mut sink = tokio::io::sink();
+            if action == "delete" {
+                return smb::request(
+                    &url,
+                    user,
+                    password,
+                    json!({"delete":version}),
+                    None,
+                    &mut sink,
+                )
+                .await;
+            }
+            let (mut src, stamp) = open_source(source, expected).await?;
+            return smb::request(
+                &url,
+                user,
+                password,
+                json!({"replace":version,"length":stamp.2}),
+                Some((&mut src, stamp)),
+                &mut sink,
+            )
+            .await;
+        }
         let Transport::Dav { client, user, password } = &self.transport else {
             return Err("invalid");
         };
-        let row = self.file_entry(index)?;
         if row.label != name {
             return Err("changed");
         }
@@ -241,9 +285,25 @@ impl Browser {
         let dest = target(&base, name)?;
         if matches!(action, "replace" | "delete") {
             self.change_existing(action, index, source, name, expected).await?;
-            return self.reload(base).await;
+            let listing = self.reload(base).await?;
+            if matches!(self.transport, Transport::Smb { .. }) {
+                let present = self.entries.iter().find(|e| e.label == name);
+                if (action == "delete" && present.is_some())
+                    || (action == "replace" && present.is_none_or(|e| e.directory))
+                {
+                    return Err("unconfirmed");
+                }
+            }
+            return Ok(listing);
         }
-        if self.entries.iter().any(|e| e.label == name) {
+        self.smb_pending = None;
+        let insensitive = matches!(self.transport, Transport::Smb { .. });
+        let folded = name.to_lowercase();
+        if self
+            .entries
+            .iter()
+            .any(|e| e.label == name || (insensitive && e.label.to_lowercase() == folded))
+        {
             return Err("exists");
         }
         match action {
