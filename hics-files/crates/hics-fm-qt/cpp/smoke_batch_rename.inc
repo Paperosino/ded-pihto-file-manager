@@ -80,7 +80,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
     const auto scenario = qEnvironmentVariable("HICS_FM_TEST_FLOW");
     auto* bar = root->findChild<QQuickItem*>("batchUndoBar");
     static QElapsedTimer observation;
-    if (scenario == "storage" || scenario == "dav" || scenario == "ftp" || scenario == "smb") {
+    if (scenario == "sftp" || scenario == "storage" || scenario == "dav" || scenario == "ftp" || scenario == "smb") {
         if (!window->isActive() || !root->property("fontsReady").toBool() || !ready() || model->property("busy").toBool()) return;
         auto* service = root->findChild<QObject*>("storageModel");
         auto* popup = root->findChild<QObject*>("storageDialog");
@@ -116,6 +116,40 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
             };
             return find(window->contentItem());
         };
+        if (scenario=="sftp") {
+            const int port=qEnvironmentVariableIntValue("HICS_SFTP_PORT");
+            if (port<1024 || port>65535) {fail("isolated SFTP port");return;}
+            switch (p.stage) {
+            case 0: click(sidebar->findChild<QQuickItem*>("storageButton"));return;
+            case 1:
+                if (!popup->property("opened").toBool()) return;
+                address->setProperty("text",QString("sftp://127.0.0.1:%1/docs/").arg(port));
+                ++p.stage;return;
+            case 2:
+                if (!button("sshAgent") || !button("sshAgent")->property("checked").toBool() ||
+                    button("remoteSecret") || !window->grabWindow().save(m_output+".agent.png")) {fail("agent default");return;}
+                click(button("sshAgent"));return;
+            case 3:
+                if (!button("remoteUser") || !button("remoteSecret")) {fail("manual password mode");return;}
+                button("remoteUser")->setProperty("text","fixture");
+                button("remoteSecret")->setProperty("text",qEnvironmentVariable("HICS_SFTP_PASSWORD"));
+                click(button("serverConnect"));return;
+            case 4:
+                if (!button("ftpsDigest") || button("ftpsDigest")->property("text")!=qEnvironmentVariable("HICS_SFTP_DIGEST") ||
+                    !button("ftpsAccept") || !button("remoteSecret") || !button("remoteSecret")->property("text").toString().isEmpty() ||
+                    !window->grabWindow().save(m_output+".first.png")) {qWarning()<<error;fail("SSH trust challenge");return;}
+                button("remoteSecret")->setProperty("text",qEnvironmentVariable("HICS_SFTP_PASSWORD"));
+                click(button("ftpsAccept"));return;
+            case 5: {
+                auto listing=QJsonDocument::fromJson(service->property("remote").toString().toUtf8()).object();
+                if (!error.isEmpty() || listing["items"].toArray().isEmpty() || !button("remoteQuota") ||
+                    listing["available"]!="81920" || listing["used"]!="286720" || button("ftpsAccept") ||
+                    !window->grabWindow().save(m_output+".quota.png")) {qWarning()<<error;fail("SFTP listing and space");return;}
+                p.stage=-1;std::fprintf(stderr,"PASS: SFTP trust and quota\n");QCoreApplication::exit(0);return;
+            }
+            }
+            return;
+        }
         if (scenario=="ftp" || scenario=="smb") {
             const bool ftp=scenario=="ftp";
             static bool trusted=false;

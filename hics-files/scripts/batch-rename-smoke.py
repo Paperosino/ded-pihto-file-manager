@@ -17,7 +17,7 @@ parser.add_argument('--binary', type=Path, required=True)
 parser.add_argument('--output', type=Path, required=True)
 parser.add_argument('--locale', choices=('en', 'ru'), default='en')
 parser.add_argument('--key-undo', action='store_true')
-parser.add_argument('--flow', choices=('ftp', 'ftps', 'smb', 'dav', 'storage', 'search', 'empty', 'folders', 'bar', 'hover', 'failure'), default='')
+parser.add_argument('--flow', choices=('sftp', 'ftp', 'ftps', 'smb', 'dav', 'storage', 'search', 'empty', 'folders', 'bar', 'hover', 'failure'), default='')
 parser.add_argument('--weston-prefix', type=Path)
 parser.add_argument('--reduced-motion', action='store_true')
 a = parser.parse_args()
@@ -136,7 +136,18 @@ try:
         HICS_FM_EXPECTED_ROWS='3', HICS_FM_SMOKE_OUTPUT=str(case / 'frame'))
     if a.reduced_motion:
         env['HICS_FM_REDUCED_MOTION'] = '1'
-    if a.flow in ('ftp', 'ftps', 'smb'):
+    if a.flow == 'sftp':
+        run = subprocess.run([binary, '--smoke-test'], env=env, capture_output=True, timeout=35, check=False)
+        transcript = run.stdout + run.stderr
+        assert env['HICS_SFTP_PASSWORD'].encode() not in transcript
+        assert run.returncode == 0 and b'PASS: SFTP trust and quota' in transcript, transcript[-900:]
+        assert b'hics-fm-qml:' not in transcript and inventory(home) == before
+        trusted = private['data'] / 'hics-files/known_hosts'
+        assert trusted.stat().st_mode & 0o077 == 0
+        assert env['HICS_SFTP_PUBLIC'] in trusted.read_text()
+        result['status'] = 'passed'
+        print('PASS: SFTP trust and quota')
+    elif a.flow in ('ftp', 'ftps', 'smb'):
         from protocol_fixture import exercise
         exercise(env, binary, case, a.flow)
         assert (home / 'test.txt').read_bytes() == b'hello\n'

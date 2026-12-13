@@ -3297,6 +3297,14 @@ Details: %2</source>
             <translation>Замена не завершена. Проверьте файлы и резервные копии перед повтором.</translation>
         </message>
         <message>
+            <source>First SSH connection. Verify this SHA-256 fingerprint with the server owner before saving the key.</source>
+            <translation>Первое подключение по SSH. Перед сохранением ключа сверьте отпечаток SHA-256 с владельцем сервера.</translation>
+        </message>
+        <message>
+            <source>Save SSH key and connect</source>
+            <translation>Сохранить ключ SSH и подключиться</translation>
+        </message>
+        <message>
             <source>Signed SMB connection</source>
             <translation>SMB · подпись включена</translation>
         </message>

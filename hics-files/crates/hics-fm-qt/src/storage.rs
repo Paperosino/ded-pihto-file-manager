@@ -161,7 +161,7 @@ impl qobject::StorageModel {
                     Task::Login(url,user,pass,agent,remember,fingerprint,implicit)=>{
                         let choice=hics_fm_storage::native::CertificateChoice::new(fingerprint,implicit);
                         let login=hics_fm_storage::native::Browser::login_with_certificate(&url,user,pass,agent,remember,choice.clone()).await;
-                        if let (Err("ftpTls"),Some(hash))=(&login,choice.fingerprint()){
+                        if let (Err("ftpTls"|"hostKey"),Some(hash))=(&login,choice.fingerprint()){
                             return Ok(serde_json::json!({"fingerprint":hash}));
                         }
                         let (session,listing)=login?;

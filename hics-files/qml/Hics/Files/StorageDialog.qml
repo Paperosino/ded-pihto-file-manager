@@ -89,6 +89,7 @@ Dialog {
     function openUri(uri) { close(); navigate(uri) }
     property string attemptedAddress: ""
     readonly property string offeredHash: service.failure.startsWith("certificate:") && attemptedAddress === address.text.trim() ? service.failure.slice(12) : ""
+    readonly property bool sshOffer: offeredHash.startsWith("SHA256:") && attemptedAddress.startsWith("sftp://")
     function connectServer(fingerprint = "") {
         if (service.busy || address.inputMethodComposing || !address.text.trim()) return
         if (useNative) {
@@ -268,6 +269,7 @@ Dialog {
             objectName: "storageError"
             visible: service.failure.length > 0
             text: {
+                if (dialog.sshOffer) return qsTr("First SSH connection. Verify this SHA-256 fingerprint with the server owner before saving the key.")
                 if (service.failure.startsWith("certificate:"))
                     return dialog.offeredHash ? qsTr("Verify this SHA-256 fingerprint with the server owner. Re-enter your password before trusting this certificate for this session.") : ""
                 switch (service.failure) {
@@ -314,22 +316,22 @@ Dialog {
             Accessible.role: Accessible.AlertMessage
         }
         ColumnLayout {
-            visible: dialog.offeredHash.length === 64 && !dialog.listing
+            visible: (dialog.sshOffer || dialog.offeredHash.length === 64) && !dialog.listing && dialog.useNative
             Layout.fillWidth: true
             spacing: Theme.spaceXS
             Label {
                 objectName: "ftpsDigest"
                 Layout.fillWidth: true
-                text: dialog.offeredHash.slice(0,32) + "\n" + dialog.offeredHash.slice(32)
+                text: dialog.sshOffer ? dialog.offeredHash : dialog.offeredHash.slice(0,32) + "\n" + dialog.offeredHash.slice(32)
                 wrapMode: Text.WrapAnywhere
                 font.family: Theme.fontFamily
                 color: Theme.onSurface
             }
             ToolbarButton {
                 objectName: "ftpsAccept"
-                text: qsTr("Trust for this session")
+                text: dialog.sshOffer ? qsTr("Save SSH key and connect") : qsTr("Trust for this session")
                 symbol: "check"
-                enabled: !service.busy && (!loginName.text || password.text.length > 0 || remember.checked)
+                enabled: !service.busy && (!loginName.text || password.text.length > 0 || remember.checked || agentMode.checked)
                 onClicked: dialog.connectServer(dialog.offeredHash)
             }
         }

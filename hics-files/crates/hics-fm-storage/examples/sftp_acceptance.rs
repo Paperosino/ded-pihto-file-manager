@@ -18,6 +18,9 @@ static WRITE_RELEASE: tokio::sync::Notify = tokio::sync::Notify::const_new();
 static DID_CLEAN: tokio::sync::Notify = tokio::sync::Notify::const_new();
 static SAVED: std::sync::Mutex<Option<(String, Vec<u8>)>> = std::sync::Mutex::new(None);
 static REMOVED: AtomicUsize = AtomicUsize::new(0);
+static SPACE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+const HALF: u64 = 512 * 1024;
+static RESUMED_AT: AtomicUsize = AtomicUsize::new(0);
 static PASSWORDS: AtomicUsize = AtomicUsize::new(0);
 static MODE: AtomicUsize = AtomicUsize::new(0);
 static REFUSED: AtomicUsize = AtomicUsize::new(0);
@@ -121,6 +124,35 @@ impl russh_sftp::server::Handler for Listing {
     fn unimplemented(&self) -> Self::Error {
         StatusCode::OpUnsupported
     }
+    async fn init(
+        &mut self,
+        _: u32,
+        _: std::collections::HashMap<String, String>,
+    ) -> Reply<russh_sftp::protocol::Version> {
+        let mut version = russh_sftp::protocol::Version::new();
+        if SPACE.load(SeqCst) {
+            version.extensions.insert("statvfs@openssh.com".into(), "2".into());
+        }
+        Ok(version)
+    }
+    async fn extended(
+        &mut self,
+        id: u32,
+        request: String,
+        data: Vec<u8>,
+    ) -> Reply<russh_sftp::protocol::Packet> {
+        if request != "statvfs@openssh.com" || data != b"\0\0\0\x06/docs/" {
+            return Err(StatusCode::OpUnsupported);
+        }
+        let data = [8192u64, 4096, 100, 30, 20, 200, 100, 80, 1, 0, 255]
+            .into_iter()
+            .flat_map(u64::to_be_bytes)
+            .collect();
+        Ok(russh_sftp::protocol::Packet::ExtendedReply(russh_sftp::protocol::ExtendedReply {
+            id,
+            data,
+        }))
+    }
     async fn opendir(&mut self, id: u32, path: String) -> Reply<Handle> {
         if path != "/docs/" {
             return Err(StatusCode::NoSuchFile);
@@ -192,7 +224,13 @@ impl russh_sftp::server::Handler for Listing {
             MODE.store(6, SeqCst);
             tokio::time::sleep(Duration::from_secs(12)).await;
         }
-        if matches!(mode, 1 | 3 | 7 | 9) && offset >= 65536 {
+        if mode == 2 && offset == HALF {
+            RESUMED_AT.store(usize::try_from(offset).map_err(|_| StatusCode::Failure)?, SeqCst);
+        }
+        if matches!(mode, 1 | 3 | 7 | 9) && offset >= if mode == 1 { HALF } else { 65536 } {
+            if mode == 1 && offset != HALF {
+                return Err(StatusCode::Failure);
+            }
             MODE.store(mode + 1, SeqCst);
             if mode == 1 {
                 DOWN.set(std::time::Instant::now() + Duration::from_secs(5))
@@ -306,9 +344,64 @@ async fn exercise() -> TestResult {
             });
         }
     });
+    let digest = key.public_key().fingerprint(keys::HashAlg::Sha256).to_string();
+    if let Some(output) = std::env::var_os("HICS_SFTP_GUI_CASE") {
+        let public = key.public_key().to_openssh()?;
+        let target = std::env::var_os("CARGO_TARGET_DIR").ok_or("missing target")?;
+        let status = tokio::task::spawn_blocking(move || {
+            std::process::Command::new("python3")
+                .args(["-B", "scripts/batch-rename-smoke.py", "--flow", "sftp", "--binary"])
+                .arg(std::path::PathBuf::from(target).join("debug/hics-fm-app"))
+                .arg("--output")
+                .arg(output)
+                .arg("--locale")
+                .arg(std::env::var("HICS_SFTP_LANG").unwrap_or_else(|_| "ru".into()))
+                .env("HICS_SFTP_PORT", port.to_string())
+                .env("HICS_SFTP_DIGEST", digest)
+                .env("HICS_SFTP_PASSWORD", "local-fixture")
+                .env("HICS_SFTP_PUBLIC", public)
+                .status()
+        })
+        .await??;
+        assert!(status.success());
+        assert_eq!(PASSWORDS.load(SeqCst), 1);
+        server.abort();
+        return Ok(());
+    }
     let login =
         |pass: &str| Browser::connect(&url, "fixture".into(), Zeroizing::new(pass.to_string()));
     assert_eq!(login("local-fixture").await.err(), Some("hostKey"));
+    use hics_fm_storage::native::CertificateChoice;
+    let challenge = CertificateChoice::default();
+    let confirm = |choice| {
+        Browser::login_with_certificate(
+            &url,
+            "fixture".into(),
+            Zeroizing::new("local-fixture".into()),
+            false,
+            false,
+            choice,
+        )
+    };
+    assert_eq!(confirm(challenge.clone()).await.err(), Some("hostKey"));
+    assert_eq!(challenge.fingerprint(), Some(digest.as_str()));
+    assert_eq!(
+        confirm(CertificateChoice::new("SHA256:wrong".into(), false)).await.err(),
+        Some("hostKey")
+    );
+    assert_eq!(PASSWORDS.load(SeqCst), 0);
+    let (_, quota) = confirm(CertificateChoice::new(digest, false)).await?;
+    assert_eq!(quota["available"], "81920");
+    assert_eq!(quota["used"], "286720");
+    SPACE.store(false, SeqCst);
+    let (_, missing) = login("local-fixture").await?;
+    assert_eq!(missing["space"], "unsupported");
+    assert!(missing["available"].is_null());
+    SPACE.store(true, SeqCst);
+    let local = home.join("data/hics-files/known_hosts");
+    assert!(local.is_file());
+    std::fs::remove_file(local)?;
+    println!("PASS: first key, mismatch refusal, saved key, statvfs and unsupported fallback");
     write_key(&other)?;
     assert_eq!(login("local-fixture").await.err(), Some("hostKey"));
     write_key(&key)?;
@@ -372,6 +465,7 @@ async fn exercise() -> TestResult {
     assert!((1..=5).contains(&attempts));
     assert_eq!(MODE.load(SeqCst), 2);
     assert!(REFUSED.load(SeqCst) > 0);
+    assert_eq!(RESUMED_AT.load(SeqCst), payload().len() / 2);
     assert_eq!(Sha256::digest(std::fs::read(&path)?), Sha256::digest(payload()));
     assert_eq!(recovered.download(0, &folder).await.err(), Some("exists"));
     std::fs::remove_file(&path)?;
@@ -380,7 +474,7 @@ async fn exercise() -> TestResult {
     assert_eq!(changed.download(0, &folder).await.err(), Some("changed"));
     assert!(!path.exists());
     println!(
-        "PASS: five-second SFTP outage, {} refused connections, SHA-256, changed prefix refused",
+        "PASS: 50% offset, five-second SFTP outage, {} refused connections, SHA-256, changed prefix refused",
         REFUSED.load(SeqCst)
     );
     MODE.store(5, SeqCst);
@@ -480,6 +574,7 @@ fn main() -> TestResult {
     let output = std::process::Command::new(std::env::current_exe()?)
         .env("SSH_AUTH_SOCK", socket)
         .env("HOME", root.path())
+        .env("XDG_DATA_HOME", root.path().join("data"))
         .env("HICS_ISOLATED_SFTP", "1")
         .output();
     agent.kill()?;

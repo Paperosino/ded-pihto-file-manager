@@ -2208,6 +2208,14 @@
             <translation>Replacement unresolved. Check the files and backups before retrying.</translation>
         </message>
         <message>
+            <source>First SSH connection. Verify this SHA-256 fingerprint with the server owner before saving the key.</source>
+            <translation>First SSH connection. Verify this SHA-256 fingerprint with the server owner before saving the key.</translation>
+        </message>
+        <message>
+            <source>Save SSH key and connect</source>
+            <translation>Save SSH key and connect</translation>
+        </message>
+        <message>
             <source>Signed SMB connection</source>
             <translation>Signed SMB connection</translation>
         </message>

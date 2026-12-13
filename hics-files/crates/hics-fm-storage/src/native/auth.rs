@@ -65,6 +65,65 @@ pub(super) async fn agent(handle: &mut client::Handle<KnownHost>, user: &str) ->
     Err("agent")
 }
 
+fn app_hosts() -> std::path::PathBuf {
+    gio::glib::user_data_dir().join("hics-files/known_hosts")
+}
+
+pub(super) fn known_keys(host: &str, port: u16) -> Result<Vec<keys::PublicKey>> {
+    if host.is_empty()
+        || host.contains([',', '|', '*', '?', '%', '#'])
+        || host.chars().any(char::is_whitespace)
+    {
+        return Err("invalid");
+    }
+    let local = app_hosts();
+    let home = std::env::var_os("HOME").ok_or("hostKey")?;
+    let mut known = Vec::new();
+    for path in [local, std::path::PathBuf::from(home).join(".ssh/known_hosts")] {
+        if !path.try_exists().map_err(|_| "hostKey")? {
+            continue;
+        }
+        let metadata =
+            std::fs::File::open(&path).and_then(|f| f.metadata()).map_err(|_| "hostKey")?;
+        if !metadata.is_file() || metadata.len() > 16 * 1024 * 1024 {
+            return Err("hostKey");
+        }
+        let matches =
+            keys::known_hosts::known_host_keys_path(host, port, path).map_err(|_| "hostKey")?;
+        if !matches.is_empty() {
+            known.extend(matches.into_iter().map(|(_, k)| k));
+            break;
+        }
+    }
+    Ok(known)
+}
+
+pub(super) fn remember_key(host: &str, port: u16, key: &keys::PublicKey) -> Result<()> {
+    use std::io::Write;
+    let path = app_hosts();
+    let directory = path.parent().ok_or("hostKey")?;
+    std::fs::create_dir_all(directory).map_err(|_| "hostKey")?;
+    let dir = std::fs::File::open(directory).map_err(|_| "hostKey")?;
+    rustix::fs::flock(&dir, rustix::fs::FlockOperation::NonBlockingLockExclusive)
+        .map_err(|_| "hostKey")?;
+    let trusted = known_keys(host, port)?;
+    if !trusted.is_empty() {
+        return if trusted.contains(key) { Ok(()) } else { Err("hostKey") };
+    }
+    let mut next = tempfile::NamedTempFile::new_in(directory).map_err(|_| "hostKey")?;
+    if path.try_exists().map_err(|_| "hostKey")? {
+        let mut old = std::fs::File::open(&path).map_err(|_| "hostKey")?;
+        std::io::copy(&mut old, &mut next).map_err(|_| "hostKey")?;
+        writeln!(next).map_err(|_| "hostKey")?;
+    }
+    let endpoint = if port == 22 { host.to_owned() } else { format!("[{host}]:{port}") };
+    writeln!(next, "{endpoint} {}", key.to_openssh().map_err(|_| "hostKey")?)
+        .map_err(|_| "hostKey")?;
+    next.as_file().sync_all().map_err(|_| "hostKey")?;
+    next.persist(path).map_err(|_| "hostKey")?;
+    dir.sync_all().map_err(|_| "hostKey")
+}
+
 struct Cancel(gio::Cancellable);
 impl Drop for Cancel {
     fn drop(&mut self) {

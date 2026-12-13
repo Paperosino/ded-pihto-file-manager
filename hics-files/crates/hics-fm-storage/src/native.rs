@@ -10,14 +10,25 @@ use zeroize::Zeroizing;
 const MAX_ROWS: usize = 10000;
 const MAX_PREVIEW: usize = 65536;
 
-struct KnownHost(Vec<keys::PublicKey>);
+struct KnownHost {
+    known: Vec<keys::PublicKey>,
+    choice: Option<CertificateChoice>,
+    seen: Arc<std::sync::OnceLock<keys::PublicKey>>,
+}
 impl client::Handler for KnownHost {
     type Error = russh::Error;
     async fn check_server_key(
         &mut self,
         key: &keys::PublicKey,
     ) -> std::result::Result<bool, Self::Error> {
-        Ok(self.0.contains(key))
+        let accepted = if self.known.is_empty() {
+            self.choice
+                .as_ref()
+                .is_some_and(|c| c.confirm_ssh(key.fingerprint(keys::HashAlg::Sha256).to_string()))
+        } else {
+            self.known.contains(key)
+        };
+        Ok(accepted && self.seen.get_or_init(|| key.clone()) == key)
     }
 }
 
@@ -124,7 +135,7 @@ impl Browser {
         )
         .await
     }
-    /// Start a session with an explicit, session-scoped FTPS certificate decision.
+    /// Start a session with an explicit FTPS session or SSH host key decision.
     pub async fn login_with_certificate(
         text: &str,
         user: String,
@@ -169,8 +180,13 @@ impl Browser {
             if user.is_empty() || (!agent && password.is_empty()) {
                 return Err("signIn");
             }
-            let login = Box::new(SftpLogin { user, password: SessionSecret(password), agent });
-            let (connection, session) = login.open(&url).await?;
+            let login = Box::new(SftpLogin {
+                user,
+                password: SessionSecret(password),
+                agent,
+                pinned: Default::default(),
+            });
+            let (connection, session) = login.open_with_choice(&url, Some(choice)).await?;
             Transport::Sftp { connection, session, login }
         } else {
             if user.is_empty() && !password.is_empty() {
@@ -329,7 +345,21 @@ impl Browser {
                         confirmed_file: false,
                     });
                 }
-                (entries, dav::Quota::default())
+                let quota = match tokio::time::timeout(
+                    Duration::from_secs(3),
+                    session.fs_info(decode(url.path())?),
+                )
+                .await
+                {
+                    Ok(Ok(Some(info))) => sftp_space(
+                        info.fragment_size,
+                        info.blocks,
+                        info.blocks_free,
+                        info.blocks_avail,
+                    ),
+                    _ => dav::Quota::default(),
+                };
+                (entries, quota)
             },
             Transport::Dav { client, user, password } => {
                 let method = reqwest::Method::from_bytes(b"PROPFIND").map_err(|_| "invalid")?;
@@ -371,10 +401,31 @@ impl Browser {
         self.entries = rows;
         let url_scheme = url.scheme().to_owned();
         self.stack.push(url);
+        let space = if quota.available.is_some() || quota.used.is_some() {
+            "available"
+        } else {
+            "unsupported"
+        };
         Ok(
-            json!({"items":items,"scheme":url_scheme,"recovery":recovery,"caps":{"caseSensitive":if smb {Some(false)} else {None}},"skipped":skipped,"back":self.stack.len()>1,"available":quota.available.map(|v|v.to_string()),"used":quota.used.map(|v|v.to_string())}),
+            json!({"space":space,"items":items,"scheme":url_scheme,"recovery":recovery,"caps":{"caseSensitive":if smb {Some(false)} else {None}},"skipped":skipped,"back":self.stack.len()>1,"available":quota.available.map(|v|v.to_string()),"used":quota.used.map(|v|v.to_string())}),
         )
     }
+}
+
+fn sftp_space(unit: u64, blocks: u64, free: u64, available: u64) -> dav::Quota {
+    if unit == 0 || available > free || free > blocks {
+        return dav::Quota::default();
+    }
+    dav::Quota { available: unit.checked_mul(available), used: unit.checked_mul(blocks - free) }
+}
+
+#[test]
+fn space_never_wraps_or_reports_impossible_counts() {
+    assert!(sftp_space(0, 10, 5, 4).available.is_none());
+    assert!(sftp_space(4096, 10, 11, 4).used.is_none());
+    assert!(sftp_space(4096, 10, 4, 5).available.is_none());
+    assert!(sftp_space(u64::MAX, 10, 5, 4).available.is_none());
+    assert_eq!(sftp_space(1024, 10, 0, 0).available, Some(0));
 }
 
 fn children(url: &Url, names: Vec<(String, bool)>) -> Result<Vec<Entry>> {
@@ -433,21 +484,29 @@ struct SftpLogin {
     user: String,
     password: SessionSecret,
     agent: bool,
+    pinned: Arc<std::sync::OnceLock<keys::PublicKey>>,
 }
 impl SftpLogin {
     async fn open(&self, url: &Url) -> Result<(client::Handle<KnownHost>, Arc<SftpSession>)> {
+        self.open_with_choice(url, None).await
+    }
+
+    async fn open_with_choice(
+        &self,
+        url: &Url,
+        choice: Option<CertificateChoice>,
+    ) -> Result<(client::Handle<KnownHost>, Arc<SftpSession>)> {
         let user = self.user.as_str();
         let password = &*self.password;
         let agent = self.agent;
         let host = url.host_str().ok_or("invalid")?.trim_matches(['[', ']']).to_owned();
         let port = url.port().unwrap_or(22);
         let check = host.clone();
-        let known =
-            tokio::task::spawn_blocking(move || keys::known_hosts::known_host_keys(&check, port))
-                .await
-                .map_err(|_| "hostKey")?
-                .map_err(|_| "hostKey")?;
-        if known.is_empty() {
+        let known = tokio::task::spawn_blocking(move || auth::known_keys(&check, port))
+            .await
+            .map_err(|_| "hostKey")??;
+        let first = known.is_empty();
+        if first && choice.is_none() {
             return Err("hostKey");
         }
         let config = client::Config {
@@ -459,12 +518,18 @@ impl SftpLogin {
         let mut handle = client::connect(
             Arc::new(config),
             (host.as_str(), port),
-            KnownHost(known.into_iter().map(|(_, key)| key).collect()),
+            KnownHost { known, choice, seen: self.pinned.clone() },
         )
         .await
         .map_err(|e| {
             if matches!(e, russh::Error::UnknownKey) { "hostKey" } else { "connection" }
         })?;
+        if first {
+            let key = self.pinned.get().ok_or("hostKey")?.clone();
+            tokio::task::spawn_blocking(move || auth::remember_key(&host, port, &key))
+                .await
+                .map_err(|_| "hostKey")??;
+        }
         if agent {
             auth::agent(&mut handle, user).await?;
         } else if !handle

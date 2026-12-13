@@ -12,7 +12,7 @@ use sha2::{Digest, Sha256};
 use std::sync::{Arc, OnceLock};
 
 #[derive(Debug, Clone, Default)]
-/// One FTPS login attempt. The offer is shared only with its caller.
+/// One SSH or FTPS login attempt. The offer is shared only with its caller.
 pub struct CertificateChoice {
     pub(super) implicit: bool,
     accepted: String,
@@ -23,7 +23,14 @@ impl CertificateChoice {
     pub fn new(accepted: String, implicit: bool) -> Self {
         Self { implicit, accepted, ..Self::default() }
     }
-    /// Leaf offered for explicit confirmation after an untrusted handshake.
+    pub(crate) fn confirm_ssh(&self, fingerprint: String) -> bool {
+        if !self.accepted.is_empty() {
+            return self.accepted == fingerprint;
+        }
+        self.offered.get_or_init(|| fingerprint);
+        false
+    }
+    /// Fingerprint offered for explicit confirmation after an unknown handshake.
     pub fn fingerprint(&self) -> Option<&str> {
         self.offered.get().map(String::as_str)
     }

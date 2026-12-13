@@ -9186,12 +9186,12 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 296,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-storage/src/native.rs: Unknown keys rejected. No interactive fingerprint enrollment."
+    "SftpLogin offers SHA-256 only for an unknown host. Same key required on explicit confirmation before atomic app known_hosts update."
    ],
    "verification_evidence": [
-    "cargo test -p hics-fm-storage, cargo run -p hics-fm-storage --example sftp_acceptance and scripts/batch-rename-smoke.py --flow dav"
+    "sftp_acceptance checks no password before confirmation, mismatch refusal, persistence, key rotation and GUI fingerprints in two locales."
    ]
   },
   {
@@ -9208,9 +9208,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 298,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Browser::list requests OpenSSH statvfs v2 and returns unsupported when absent. Conversion checks unit size, bounds and overflow."
+   ],
+   "verification_evidence": [
+    "sftp_acceptance with extension on and off, frame.quota.png and space_never_wraps_or_reports_impossible_counts."
+   ]
   },
   {
    "id": "REQ-NET-022",
@@ -9226,12 +9230,12 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 300,
    "level": "SHOULD",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-storage/src/native/{auth,transfer}.rs and qml/Hics/Files/StorageDialog.qml: SSH_AUTH_SOCK selects agent mode initially. Agent success, no-key refusal and password mode tested separately."
+    "StorageDialog preselects SSH agent with SSH_AUTH_SOCK and hides the password until explicit toggle."
    ],
    "verification_evidence": [
-    "cargo run -p hics-fm-storage --example sftp_acceptance and scripts/batch-rename-smoke.py --flow dav (isolated Secret Service)"
+    "--flow sftp checks the hidden field, clicks the agent toggle, authenticates and checks the saved key. Empty agent never falls back to password."
    ]
   },
   {
@@ -10218,9 +10222,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 1378,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "SFTP revalidates retained bytes on a new handle, appends from confirmed offset. DAV resumes only with validated ranges."
+   ],
+   "verification_evidence": [
+    "sftp_acceptance disconnects at exactly 524288 of 1048576 bytes and verifies offset and digest. DAV fixture checks ranges and restart."
+   ]
   },
   {
    "id": "REQ-NET-120",
