@@ -15,15 +15,36 @@ mod qobject {
         #[qproperty(QString, holders)]
         #[qproperty(QString, remote)]
         #[qproperty(QString, preview)]
+        #[qproperty(QString, notice)]
         type StorageModel = super::StorageModelRust;
         #[qinvokable]
         fn request(self: Pin<&mut StorageModel>, action: QString, input: QString);
         #[qinvokable]
         fn cancel(self: Pin<&mut StorageModel>);
         #[qinvokable]
-        fn login(self: Pin<&mut StorageModel>, address: QString, user: QString, secret: QString);
+        fn login(
+            self: Pin<&mut StorageModel>,
+            address: QString,
+            user: QString,
+            secret: QString,
+            agent: bool,
+            remember: bool,
+        );
+        #[qinvokable]
+        fn transfer(
+            self: Pin<&mut StorageModel>,
+            action: QString,
+            index: i32,
+            source: QString,
+            name: QString,
+        );
+        #[qinvokable]
+        fn forget(self: Pin<&mut StorageModel>, address: QString, user: QString);
         #[qinvokable]
         fn visit(self: Pin<&mut StorageModel>, index: i32);
+        #[qinvokable]
+        #[cxx_name = "agentAvailable"]
+        fn agent_available(self: &StorageModel) -> bool;
         #[qinvokable]
         fn leave(self: Pin<&mut StorageModel>);
         #[qsignal]
@@ -44,6 +65,7 @@ pub struct StorageModelRust {
     holders: QString,
     remote: QString,
     preview: QString,
+    notice: QString,
     browser: Option<hics_fm_storage::native::Browser>,
     token: CancellationToken,
 }
@@ -52,9 +74,16 @@ impl Drop for StorageModelRust {
         self.token.cancel();
     }
 }
+enum Task {
+    Login(String, String, zeroize::Zeroizing<String>, bool, bool),
+    Visit(i32),
+    Transfer(String, i32, String, String),
+    Forget(String, String),
+}
 impl qobject::StorageModel {
     fn cancel(mut self: Pin<&mut Self>) {
         self.rust().token.cancel();
+        self.as_mut().set_notice(QString::default());
         self.as_mut().set_holders(QString::default());
         self.as_mut().set_failure(QString::default());
         self.set_busy(false);
@@ -65,15 +94,29 @@ impl qobject::StorageModel {
         self.as_mut().set_preview(QString::default());
         self.set_remote(QString::default());
     }
-    fn login(self: Pin<&mut Self>, address: QString, user: QString, secret: QString) {
-        if self.rust().busy {
-            return;
-        }
-        let args =
-            (address.to_string(), user.to_string(), zeroize::Zeroizing::new(secret.to_string()));
-        self.remote_task(Some(args), -1)
+    fn login(
+        self: Pin<&mut Self>,
+        address: QString,
+        user: QString,
+        secret: QString,
+        agent: bool,
+        remember: bool,
+    ) {
+        self.remote_task(Task::Login(
+            address.to_string(),
+            user.to_string(),
+            zeroize::Zeroizing::new(secret.to_string()),
+            agent,
+            remember,
+        ));
     }
-    fn visit(mut self: Pin<&mut Self>, index: i32) {
+    fn forget(self: Pin<&mut Self>, address: QString, user: QString) {
+        self.remote_task(Task::Forget(address.to_string(), user.to_string()));
+    }
+    fn agent_available(&self) -> bool {
+        std::env::var_os("SSH_AUTH_SOCK").is_some_and(|v| !v.is_empty())
+    }
+    fn visit(self: Pin<&mut Self>, index: i32) {
         if self.rust().busy {
             return;
         }
@@ -81,41 +124,75 @@ impl qobject::StorageModel {
             self.set_preview(QString::default());
             return;
         }
-        self.as_mut().remote_task(None, index)
+        self.remote_task(Task::Visit(index));
     }
-    fn remote_task(
-        mut self: Pin<&mut Self>,
-        login: Option<(String, String, zeroize::Zeroizing<String>)>,
-        index: i32,
-    ) {
+    fn transfer(self: Pin<&mut Self>, action: QString, index: i32, source: QString, name: QString) {
+        self.remote_task(Task::Transfer(
+            action.to_string(),
+            index,
+            source.to_string(),
+            name.to_string(),
+        ));
+    }
+    fn remote_task(mut self: Pin<&mut Self>, task: Task) {
+        if self.rust().busy {
+            return;
+        }
         let Some(runtime) = crate::RUNTIME.get() else { return };
         let mut browser = self.as_mut().rust_mut().browser.take();
         let token = CancellationToken::new();
         self.as_mut().rust_mut().token = token.clone();
         self.as_mut().set_failure(QString::default());
+        self.as_mut().set_notice(QString::default());
         let qt = self.qt_thread();
         self.set_busy(true);
         runtime.spawn(async move {
+            let writing=matches!(&task,Task::Transfer(..));
             let future=async {
                 let _permit=SLOTS.acquire().await.map_err(|_|"unavailable")?;
-                if let Some((url,user,pass))=login {
-                    let (session,listing)=hics_fm_storage::native::Browser::connect(&url,user,pass).await?;
-                    browser=Some(session);
-                    Ok(listing)
-                }else{
-                    browser.as_mut().ok_or("changed")?.select(index).await
+                match task{
+                    Task::Login(url,user,pass,agent,remember)=>{
+                        let (session,listing)=hics_fm_storage::native::Browser::login(&url,user,pass,agent,remember).await?;
+                        browser=Some(session);
+                        Ok(listing)
+                    }
+                    Task::Forget(url,user)=>{
+                        hics_fm_storage::native::forget(&url,&user).await?;
+                        Ok(serde_json::json!({"notice":"forgotten"}))
+                    }
+                    Task::Visit(index)=>browser.as_mut().ok_or("changed")?.select(index).await,
+                    Task::Transfer(action,index,source,name)=>{
+                        let remote=browser.as_mut().ok_or("changed")?;
+                        if action=="download"{
+                            remote.download(index,&source).await?;
+                            return Ok(serde_json::json!({"notice":"download"}));
+                        }
+                        let (uri,expected)=if action=="upload"{
+                            let selected=crate::copy_sources::decode(&source).map_err(|_|"changed")?;
+                            let [entry]=selected.as_slice() else{return Err("changed")};
+                            (entry.uri.to_string(),Some(entry.expected.ok_or("changed")?))
+                        }else{(String::new(),None)};
+                        let mut value=remote.create(&action,index,&uri,&name,expected).await?;
+                        value["notice"]=serde_json::json!("created");
+                        Ok(value)
+                    }
                 }
             };
+            let limit=Duration::from_secs(if writing{300}else{30});
             let result=tokio::select!{
                 _=token.cancelled()=>return,
-                result=tokio::time::timeout(Duration::from_secs(30),future)=>result.unwrap_or(Err("timeout")),
+                result=tokio::time::timeout(limit,future)=>result.unwrap_or(Err(if writing{"unconfirmed"}else{"timeout"})),
             };
             let _=qt.queue(move |mut model|{
                 if token.is_cancelled(){return;}
                 model.as_mut().rust_mut().browser=browser;
                 match result{
-                    Ok(value) if value.get("preview").is_some()=>model.as_mut().set_preview(QString::from(&value.to_string())),
-                    Ok(value)=>model.as_mut().set_remote(QString::from(&value.to_string())),
+                    Ok(value)=>{
+                        if let Some(warning)=value["warning"].as_str(){model.as_mut().set_failure(QString::from(warning));}
+                        if let Some(notice)=value["notice"].as_str(){model.as_mut().set_notice(QString::from(notice));}
+                        if value.get("preview").is_some(){model.as_mut().set_preview(QString::from(&value.to_string()));}
+                        if value.get("items").is_some(){model.as_mut().set_remote(QString::from(&value.to_string()));}
+                    }
                     Err(code)=>model.as_mut().set_failure(QString::from(code)),
                 }
                 model.set_busy(false);

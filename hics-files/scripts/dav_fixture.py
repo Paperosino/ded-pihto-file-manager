@@ -4,6 +4,8 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 import ssl
 import subprocess
 import threading
+from urllib.parse import urlsplit
+from private_keyring import isolated
 
 
 def exercise(env, binary, case):
@@ -31,6 +33,8 @@ def exercise(env, binary, case):
     server.load_cert_chain(cert, key)
     key.unlink()
     calls = []
+    files = {'/docs/Notes/read%20me.txt': b'Hello from WebDAV'}
+    pending = {}
     expected = 'Basic ' + base64.b64encode(b'fixture:sample-only-42').decode()
 
     class Handler(BaseHTTPRequestHandler):
@@ -39,6 +43,8 @@ def exercise(env, binary, case):
 
         def respond(self, code, payload=b''):
             self.send_response(code)
+            if self.command == 'PUT':
+                self.send_header('ETag', '"staged"')
             self.send_header('Content-Length', str(len(payload)))
             self.end_headers()
             self.wfile.write(payload)
@@ -52,21 +58,62 @@ def exercise(env, binary, case):
             assert self.headers['Depth'] == '1'
             assert self.path in ('/docs/', '/docs/Notes/')
             calls.append(self.path)
-            folder = self.path == '/docs/'
-            href = self.path + ('Notes/' if folder else 'read%20me.txt')
-            kind = '<d:collection/>' if folder else ''
-            self.respond(207, f"""<d:multistatus xmlns:d="DAV:">
-              <d:response><d:href>{href}</d:href><d:propstat><d:prop>
-              <d:resourcetype>{kind}</d:resourcetype></d:prop>
-              <d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
-              </d:multistatus>""".encode())
+            current = {'/docs/Notes/': None} if self.path == '/docs/' else files
+            fragments = []
+            for href, content in current.items():
+                kind = '<d:collection/>' if content is None else ''
+                fragments.append(f"""<d:response><d:href>{href}</d:href><d:propstat><d:prop>
+                <d:resourcetype>{kind}</d:resourcetype><d:getetag>"v1"</d:getetag></d:prop>
+                <d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>""")
+            self.respond(207, ('<d:multistatus xmlns:d="DAV:">' + ''.join(fragments) + '</d:multistatus>').encode())
 
         def do_GET(self):
+            assert self.headers.get('If-Match') == '"v1"'
+
             assert self.path == '/docs/Notes/read%20me.txt'
             assert self.headers.get('Authorization') == expected
-            assert self.headers.get('Range') == 'bytes=0-65535'
-            calls.append('read')
-            self.respond(206, b'Hello from WebDAV')
+            if self.headers.get('Range') is None:
+                calls.append('download')
+                self.respond(200, files[self.path])
+            else:
+                assert self.headers.get('Range') == 'bytes=0-65535'
+                calls.append('read')
+                self.respond(206, files[self.path])
+
+        def do_PUT(self):
+            assert self.headers.get('Authorization') == expected
+            assert self.headers['If-None-Match'] == '*' and self.path.startswith('/docs/Notes/.hics-')
+            pending[self.path] = self.rfile.read(int(self.headers['Content-Length']))
+            calls.append('put')
+            self.respond(201)
+
+        def destination(self):
+            assert self.headers.get('Authorization') == expected and self.headers['Overwrite'] == 'F'
+            url = urlsplit(self.headers['Destination'])
+            assert url.netloc == self.headers['Host'] and url.scheme == 'https'
+            assert url.path not in files
+            return url.path
+
+        def do_MOVE(self):
+            assert self.headers.get('If-Match') == '"staged"'
+
+            files[self.destination()] = pending.pop(self.path)
+            calls.append('move')
+            self.respond(201)
+
+        def do_COPY(self):
+            assert self.headers.get('If-Match') == '"v1"'
+
+            files[self.destination()] = files[self.path]
+            calls.append('copy')
+            self.respond(201)
+
+        def do_MKCOL(self):
+            assert self.headers.get('Authorization') == expected and self.headers['If-None-Match'] == '*'
+            assert self.path == '/docs/Notes/folder'
+            files[self.path + '/'] = None
+            calls.append('mkdir')
+            self.respond(201)
 
     with HTTPServer(('127.0.0.1', 0), Handler) as http:
         http.socket = server.wrap_socket(http.socket, server_side=True)
@@ -75,7 +122,8 @@ def exercise(env, binary, case):
         try:
             env.update(SSL_CERT_FILE=str(ca), NO_PROXY='127.0.0.1', no_proxy='127.0.0.1',
                        HICS_DAV_TEST_PORT=str(http.server_port))
-            run = subprocess.run([binary, '--smoke-test'], env=env, capture_output=True, timeout=40)
+            with isolated(env, case):
+                run = subprocess.run([binary, '--smoke-test'], env=env, capture_output=True, timeout=40)
         finally:
             http.shutdown()
             thread.join()
@@ -83,4 +131,11 @@ def exercise(env, binary, case):
     (case / 'dav.log').write_bytes(run.stderr)
     assert run.returncode == 0 and b'PASS: local DAV' in run.stderr, run.stderr[-1700:]
     assert b'hics-fm-qml:' not in run.stderr
-    assert calls == ['denied', '/docs/', '/docs/Notes/', 'read', '/docs/'], calls
+    assert calls == ['denied', '/docs/', '/docs/Notes/', 'read', 'download', 'download',
+                     'copy', '/docs/Notes/', 'mkdir', '/docs/Notes/', 'put', 'move',
+                     '/docs/Notes/', '/docs/', '/docs/'], calls
+    assert not pending and files['/docs/Notes/a.txt'] == b'a.txt\x00\xff'
+    assert files['/docs/Notes/remote-copy.txt'] == b'Hello from WebDAV'
+    downloaded = case / 'home/read me.txt'
+    assert downloaded.read_bytes() == b'Hello from WebDAV'
+    downloaded.unlink()

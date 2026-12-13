@@ -2072,16 +2072,108 @@
             <translation>Back</translation>
         </message>
         <message>
-            <source>Remote folder · Read only</source>
-            <translation>Remote folder · Read only</translation>
-        </message>
-        <message>
             <source>Disconnect</source>
             <translation>Disconnect</translation>
         </message>
         <message>
             <source>This folder is empty.</source>
             <translation>This folder is empty.</translation>
+        </message>
+        <message>
+            <source>Download</source>
+            <translation>Download</translation>
+        </message>
+        <message>
+            <source>Download to %1</source>
+            <translation>Download to %1</translation>
+        </message>
+        <message>
+            <source>That name is taken. The existing file was kept.</source>
+            <translation>That name is taken. The existing file was kept.</translation>
+        </message>
+        <message>
+            <source>Upload selection</source>
+            <translation>Upload selection</translation>
+        </message>
+        <message>
+            <source>Use keyring</source>
+            <translation>Use keyring</translation>
+        </message>
+        <message>
+            <source>Saved password removed.</source>
+            <translation>Saved password removed.</translation>
+        </message>
+        <message>
+            <source>New name</source>
+            <translation>New name</translation>
+        </message>
+        <message>
+            <source>Make a copy</source>
+            <translation>Make a copy</translation>
+        </message>
+        <message>
+            <source>Leave the password blank to use the saved one. A new password is saved after sign-in.</source>
+            <translation>Leave the password blank to use the saved one. A new password is saved after sign-in.</translation>
+        </message>
+        <message>
+            <source>Forget password</source>
+            <translation>Forget password</translation>
+        </message>
+        <message>
+            <source>New folder</source>
+            <translation>New folder</translation>
+        </message>
+        <message>
+            <source>Created on the server.</source>
+            <translation>Created on the server.</translation>
+        </message>
+        <message>
+            <source>Transfer interrupted. A temporary file may remain on the server.</source>
+            <translation>Transfer interrupted. A temporary file may remain on the server.</translation>
+        </message>
+        <message>
+            <source>Source: %1</source>
+            <translation>Source: %1</translation>
+        </message>
+        <message>
+            <source>Remote folder</source>
+            <translation>Remote folder</translation>
+        </message>
+        <message>
+            <source>Saved to the local folder.</source>
+            <translation>Saved to the local folder.</translation>
+        </message>
+        <message>
+            <source>SSH agent</source>
+            <translation>SSH agent</translation>
+        </message>
+        <message>
+            <source>The system keyring is unavailable. No password was saved.</source>
+            <translation>The system keyring is unavailable. No password was saved.</translation>
+        </message>
+        <message>
+            <source>Upload</source>
+            <translation>Upload</translation>
+        </message>
+        <message>
+            <source>Create</source>
+            <translation>Create</translation>
+        </message>
+        <message>
+            <source>The SSH agent has no usable key or is unavailable.</source>
+            <translation>The SSH agent has no usable key or is unavailable.</translation>
+        </message>
+        <message>
+            <source>Cannot access the local file or safely create a copy here.</source>
+            <translation>Cannot access the local file or safely create a copy here.</translation>
+        </message>
+        <message>
+            <source>No saved password for this address and username.</source>
+            <translation>No saved password for this address and username.</translation>
+        </message>
+        <message>
+            <source>Check the destination before retrying. The transfer could not be confirmed.</source>
+            <translation>Check the destination before retrying. The transfer could not be confirmed.</translation>
         </message>
     </context>
 </TS>

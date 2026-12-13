@@ -1,4 +1,4 @@
-//! Read-only native SFTP and HTTPS WebDAV browsing. Secrets never enter the result model.
+//! Native SFTP and HTTPS WebDAV browsing. Secrets never enter the result model.
 use super::{Result, Value, json};
 use reqwest::{Client, Url};
 use russh::{client, keys};
@@ -21,14 +21,27 @@ impl client::Handler for KnownHost {
     }
 }
 
+struct SessionSecret(Zeroizing<String>);
+impl std::fmt::Debug for SessionSecret {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("[REDACTED]")
+    }
+}
+impl std::ops::Deref for SessionSecret {
+    type Target = str;
+    fn deref(&self) -> &str {
+        self.0.as_str()
+    }
+}
 enum Transport {
-    Dav { client: Client, user: String, password: Zeroizing<String> },
+    Dav { client: Client, user: String, password: SessionSecret },
     Sftp { _connection: client::Handle<KnownHost>, session: SftpSession },
 }
 struct Entry {
     label: String,
     url: Url,
     directory: bool,
+    etag: Option<String>,
 }
 /// One dialog owns one connection. Only indices from its current listing can be selected.
 pub struct Browser {
@@ -79,16 +92,35 @@ impl Browser {
         user: String,
         password: Zeroizing<String>,
     ) -> Result<(Self, Value)> {
+        Self::login(text, user, password, false, false).await
+    }
+    /// SSH agent use and Secret Service storage are independent explicit choices.
+    pub async fn login(
+        text: &str,
+        user: String,
+        mut password: Zeroizing<String>,
+        agent: bool,
+        remember: bool,
+    ) -> Result<(Self, Value)> {
         let url = endpoint(text)?;
+        if agent && (url.scheme() != "sftp" || remember || !password.is_empty()) {
+            return Err("invalid");
+        }
+        let store = remember && !password.is_empty();
+        if remember && password.is_empty() {
+            password = auth::vault(&url, &user, auth::Operation::Load).await?.ok_or("notSaved")?;
+        }
+        let save = store.then(|| (url.clone(), user.clone(), password.clone()));
         if user.contains(':')
             || user.chars().any(char::is_control)
             || user.len() > 512
             || password.len() > 4096
+            || password.contains(char::from(0))
         {
             return Err("invalid");
         }
         let transport = if url.scheme() == "sftp" {
-            if user.is_empty() || password.is_empty() {
+            if user.is_empty() || (!agent && password.is_empty()) {
                 return Err("signIn");
             }
             let host = url.host_str().ok_or("invalid")?.trim_matches(['[', ']']).to_owned();
@@ -117,7 +149,9 @@ impl Browser {
             .map_err(|e| {
                 if matches!(e, russh::Error::UnknownKey) { "hostKey" } else { "connection" }
             })?;
-            if !handle
+            if agent {
+                auth::agent(&mut handle, &user).await?;
+            } else if !handle
                 .authenticate_password(user, password.as_str())
                 .await
                 .map_err(|_| "connection")?
@@ -142,10 +176,15 @@ impl Browser {
                 .timeout(Duration::from_secs(20))
                 .build()
                 .map_err(|_| "connection")?;
-            Transport::Dav { client, user, password }
+            Transport::Dav { client, user, password: SessionSecret(password) }
         };
         let mut browser = Browser { transport, stack: vec![], entries: vec![] };
-        let view = browser.list(url).await?;
+        let mut view = browser.list(url).await?;
+        if let Some((url, user, password)) = save {
+            if auth::vault(&url, &user, auth::Operation::Save(password)).await.is_err() {
+                view["warning"] = json!("vault");
+            }
+        }
         Ok((browser, view))
     }
     /// Navigate from an immutable row selection, without accepting user-supplied destination URLs.
@@ -177,7 +216,8 @@ impl Browser {
                 data
             },
             Transport::Dav { client, user, password } => {
-                let request = client.get(row.url.clone()).header("Range", "bytes=0-65535");
+                let request = conditional(client.get(row.url.clone()), row.etag.as_deref())
+                    .header("Range", "bytes=0-65535");
                 let mut response = send(request, user, password).await?;
                 if !matches!(response.status().as_u16(), 200 | 206) {
                     return Err("connection");
@@ -227,14 +267,14 @@ impl Browser {
                     if directory {
                         child.path_segments_mut().map_err(|_| "invalid")?.push("");
                     }
-                    entries.push(Entry { label, url: child, directory });
+                    entries.push(Entry { label, url: child, directory, etag: None });
                 }
                 entries
             },
             Transport::Dav { client, user, password } => {
                 let method = reqwest::Method::from_bytes(b"PROPFIND").map_err(|_| "invalid")?;
                 let request=client.request(method,url.clone()).header("Depth","1").header("Content-Type","application/xml")
-                    .body(r#"<d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/></d:prop></d:propfind>"#);
+                    .body(r#"<d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:getetag/></d:prop></d:propfind>"#);
                 let mut response = send(request, user, password).await?;
                 if response.status().as_u16() != 207 {
                     return Err("connection");
@@ -261,6 +301,14 @@ impl Browser {
     }
 }
 
+fn conditional(request: reqwest::RequestBuilder, etag: Option<&str>) -> reqwest::RequestBuilder {
+    if let Some(tag) = etag { request.header("If-Match", tag) } else { request }
+}
+fn strong_tag(tag: &str) -> Option<String> {
+    let tag = tag.trim();
+    let body = tag.strip_prefix('"')?.strip_suffix('"')?;
+    (!body.contains('"') && !body.chars().any(char::is_control)).then(|| tag.to_owned())
+}
 async fn send(
     request: reqwest::RequestBuilder,
     user: &str,
@@ -276,5 +324,8 @@ async fn send(
     }
 }
 
+mod auth;
 mod dav;
+mod transfer;
+pub use auth::forget;
 use dav::parse_dav;

@@ -37,7 +37,33 @@ Dialog {
         }
     }
     signal navigate(string uri)
-    function showFor(view) { owner = view; open() }
+    property string localFolder: ""
+    property string localPath: ""
+    property string captured: ""
+    property string uploadName: ""
+    property string editing: ""
+    property int editIndex: -1
+    function showFor(view) {
+        owner = view
+        const model = view.activeDirectoryModel
+        localPath = view.activeLocation
+        localFolder = model.canonicalLocation(localPath)
+        captured = view.selectionSourcesJson()
+        const names = JSON.parse(model.sourceNamesJson(captured) || "[]")
+        uploadName = names.length === 1 ? names[0] : ""
+        open()
+    }
+    function edit(action, index, label) {
+        editing = action
+        editIndex = index
+        targetName.text = label
+        targetName.forceActiveFocus()
+        targetName.selectAll()
+    }
+    function submitTransfer() {
+        if (service.busy || !editing || !targetName.text.length || targetName.inputMethodComposing) return
+        service.transfer(editing, editIndex, editing === "upload" ? captured : "", targetName.text)
+    }
     function showAddress(view, uri) {
         showFor(view)
         address.text = uri
@@ -46,17 +72,18 @@ Dialog {
     function connectServer() {
         if (service.busy || address.inputMethodComposing || !address.text.trim()) return
         if (useNative) {
-            service.login(address.text.trim(), loginName.text, password.text)
+            service.login(address.text.trim(), loginName.text, password.text, agentMode.visible && agentMode.checked, remember.checked && !agentMode.checked)
             password.clear()
         } else service.request("connect", address.text.trim())
     }
     onOpened: { service.request("list", ""); address.forceActiveFocus() }
-    onAboutToHide: { service.leave(); password.clear(); loginName.clear(); address.clear(); systemMode.checked = false }
+    onAboutToHide: { service.leave(); password.clear(); loginName.clear(); address.clear(); systemMode.checked = false; remember.checked = false; agentMode.checked = false; editing = ""; captured = ""; uploadName = "" }
     onClosed: if (owner && owner.visible) owner.forceActiveFocus()
     StorageModel {
         id: service
         objectName: "storageModel"
         onMounted: uri => dialog.openUri(uri)
+        onNoticeChanged: if (notice === "created") dialog.editing = ""
     }
     background: Rectangle { color: Theme.surfaceContainerHigh; radius: Theme.radiusLarge; border.color: Theme.outlineVariant }
     contentItem: ColumnLayout {
@@ -73,7 +100,7 @@ Dialog {
             TextField {
                 id: address
                 enabled: !service.busy
-                onTextChanged: password.clear()
+                onTextChanged: { password.clear(); agentMode.checked = text.trim().startsWith("sftp://") && service.agentAvailable(); remember.checked = false }
                 objectName: "serverAddress"
                 inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhSensitiveData
                 Layout.fillWidth: true
@@ -124,7 +151,7 @@ Dialog {
             LoginField {
                 id: password
                 objectName: "remoteSecret"
-                visible: dialog.useNative
+                visible: dialog.useNative && !agentMode.checked
                 enabled: !service.busy
                 placeholderText: qsTr("Password")
                 echoMode: TextInput.Password
@@ -135,8 +162,52 @@ Dialog {
                 text: qsTr("Use GVfs")
                 checkable: true
                 enabled: !service.busy
-                onToggled: password.clear()
+                onToggled: { password.clear(); agentMode.checked = false; remember.checked = false }
             }
+        }
+        Flow {
+            visible: dialog.useNative && !dialog.listing
+            Layout.fillWidth: true
+            spacing: Theme.spaceXS
+            ToolbarButton {
+                id: agentMode
+                objectName: "sshAgent"
+                text: qsTr("SSH agent")
+                visible: address.text.trim().startsWith("sftp://")
+                enabled: !service.busy
+                checkable: true
+                onToggled: { password.clear(); remember.checked = false }
+            }
+            ToolbarButton {
+                id: remember
+                objectName: "rememberPassword"
+                checkable: true
+                enabled: !agentMode.checked && !service.busy
+                text: qsTr("Use keyring")
+                symbol: checked ? "check" : "lock"
+            }
+            ToolbarButton {
+                objectName: "forgetPassword"
+                visible: remember.checked
+                enabled: !service.busy && loginName.text.length > 0
+                text: qsTr("Forget password")
+                onClicked: { password.clear(); service.forget(address.text.trim(), loginName.text) }
+            }
+        }
+        Label {
+            Layout.fillWidth: true
+            visible: dialog.useNative && remember.checked && !dialog.listing
+            wrapMode: Text.Wrap
+            color: Theme.onSurfaceVariant
+            text: qsTr("Leave the password blank to use the saved one. A new password is saved after sign-in.")
+        }
+        Label {
+            Layout.fillWidth: true
+            visible: service.notice.length > 0 && !service.failure
+            wrapMode: Text.Wrap
+            color: Theme.primary
+            text: service.notice === "forgotten" ? qsTr("Saved password removed.") :
+                service.notice === "download" ? qsTr("Saved to the local folder.") : qsTr("Created on the server.")
         }
         Label {
             Layout.fillWidth: true
@@ -161,7 +232,13 @@ Dialog {
                 case "binary": return qsTr("Only UTF-8 text can be previewed.")
                 case "cancelled": return qsTr("Connection cancelled.")
                 case "denied": return qsTr("Permission to manage the drive was denied.")
-                case "unconfirmed": return qsTr("The drive state could not be verified. Refresh before retrying.")
+                case "agent": return qsTr("The SSH agent has no usable key or is unavailable.")
+                case "vault": return qsTr("The system keyring is unavailable. No password was saved.")
+                case "notSaved": return qsTr("No saved password for this address and username.")
+                case "local": return qsTr("Cannot access the local file or safely create a copy here.")
+                case "exists": return qsTr("That name is taken. The existing file was kept.")
+                case "transfer": return qsTr("Transfer interrupted. A temporary file may remain on the server.")
+                case "unconfirmed": return dialog.listing ? qsTr("Check the destination before retrying. The transfer could not be confirmed.") : qsTr("The drive state could not be verified. Refresh before retrying.")
                 case "changed": return qsTr("The drive changed. Refresh the list before trying again.")
                 case "timeout": return qsTr("The request timed out. Refresh to check the result.")
                 default: return qsTr("The operation failed. Refresh and try again.")
@@ -185,12 +262,12 @@ Dialog {
                 symbol: "arrow_back"
                 text: qsTr("Back")
                 compact: true
-                enabled: !service.busy && (!!dialog.document || !!dialog.listing?.back)
+                enabled: !service.busy && !dialog.editing && (!!dialog.document || !!dialog.listing?.back)
                 onClicked: service.visit(-1)
             }
             Label {
                 Layout.fillWidth: true
-                text: dialog.document ? dialog.document.title : qsTr("Remote folder · Read only")
+                text: dialog.document ? dialog.document.title : qsTr("Remote folder")
                 textFormat: Text.PlainText
                 color: Theme.onSurface
                 elide: Text.ElideMiddle
@@ -198,11 +275,59 @@ Dialog {
             ToolbarButton {
                 objectName: "remoteLeave"
                 text: service.busy ? qsTr("Cancel") : qsTr("Disconnect")
-                onClicked: { service.leave(); address.forceActiveFocus() }
+                onClicked: { dialog.editing = ""; service.leave(); address.forceActiveFocus() }
             }
+        }
+        Flow {
+            visible: !!dialog.listing && !dialog.document && !dialog.editing
+            Layout.fillWidth: true
+            spacing: Theme.spaceXS
+            ToolbarButton {
+                objectName: "uploadLocal"
+                text: qsTr("Upload selection")
+                symbol: "upload"
+                enabled: !service.busy && !!dialog.uploadName
+                onClicked: dialog.edit("upload", -1, dialog.uploadName)
+            }
+            ToolbarButton {
+                objectName: "createRemoteFolder"
+                text: qsTr("New folder")
+                symbol: "create_new_folder"
+                enabled: !service.busy
+                onClicked: dialog.edit("folder", -1, "")
+            }
+        }
+        RowLayout {
+            visible: !!dialog.editing && !!dialog.listing
+            Layout.fillWidth: true
+            LoginField {
+                id: targetName
+                objectName: "remoteName"
+                enabled: !service.busy
+                placeholderText: qsTr("New name")
+                onAccepted: dialog.submitTransfer()
+                Keys.onEscapePressed: dialog.editing = ""
+            }
+            ToolbarButton {
+                objectName: "remoteConfirm"
+                text: dialog.editing === "upload" ? qsTr("Upload") : qsTr("Create")
+                symbol: "check"
+                enabled: !!targetName.text && !service.busy
+                onClicked: dialog.submitTransfer()
+            }
+            ToolbarButton { text: qsTr("Cancel"); symbol: "close"; compact: true; enabled: !service.busy; onClicked: dialog.editing = "" }
+        }
+        Label {
+            Layout.fillWidth: true
+            visible: !!dialog.listing && !dialog.document
+            text: dialog.editing === "upload" ? qsTr("Source: %1").arg(dialog.uploadName) : qsTr("Download to %1").arg(dialog.localPath)
+            color: Theme.onSurfaceVariant
+            textFormat: Text.PlainText
+            elide: Text.ElideMiddle
         }
         ListView {
             id: remoteList
+            enabled: !dialog.editing
             visible: !!dialog.listing && !dialog.document
             Layout.fillHeight: true
             Layout.fillWidth: true
@@ -236,6 +361,22 @@ Dialog {
                         font.family: Theme.fontFamily
                         elide: Text.ElideMiddle
                         color: Theme.onSurface
+                    }
+                    ToolbarButton {
+                        objectName: "downloadRemote-" + remoteRow.index
+                        visible: !remoteRow.modelData.folder
+                        symbol: "download"
+                        compact: true
+                        text: qsTr("Download")
+                        onClicked: service.transfer("download", remoteRow.index, dialog.localFolder, "")
+                    }
+                    ToolbarButton {
+                        objectName: "copyRemote-" + remoteRow.index
+                        visible: !remoteRow.modelData.folder
+                        symbol: "content_copy"
+                        compact: true
+                        text: qsTr("Make a copy")
+                        onClicked: dialog.edit("copy",remoteRow.index,remoteRow.modelData.label)
                     }
                     MaterialIcon { symbol: "chevron_right"; color: Theme.onSurfaceVariant }
                 }

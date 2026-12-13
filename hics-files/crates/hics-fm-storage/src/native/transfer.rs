@@ -1,0 +1,330 @@
+//! New targets only. Local files become visible with one no-clobber link.
+//! A failed remote publication can leave an identifiable staging file.
+use super::*;
+use russh_sftp::protocol::OpenFlags;
+use rustix::fs::{AtFlags, CWD, Mode, OFlags, ResolveFlags, linkat, openat, openat2};
+use std::{
+    fs::{File, Metadata},
+    os::{fd::AsRawFd, unix::fs::MetadataExt},
+    path::{Path, PathBuf},
+};
+use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt};
+
+const CHUNK: usize = 32768;
+
+fn local_path(uri: &str) -> Result<PathBuf> {
+    use std::{ffi::OsStr, os::unix::ffi::OsStrExt};
+    let value = hics_fm_core::Uri::parse(uri).map_err(|_| "invalid")?;
+    Ok(PathBuf::from(OsStr::from_bytes(value.local_bytes())))
+}
+fn pin(path: &Path, dir: bool) -> Result<File> {
+    let flags = OFlags::CLOEXEC | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::RDONLY;
+    let flags = if dir { flags | OFlags::DIRECTORY } else { flags };
+    let file = File::from(
+        openat2(CWD, path, flags, Mode::empty(), ResolveFlags::NO_SYMLINKS).map_err(|_| "local")?,
+    );
+    let m = file.metadata().map_err(|_| "local")?;
+    if !dir && !m.is_file() {
+        return Err("local");
+    }
+    Ok(file)
+}
+fn identity(m: &Metadata) -> (u64, u64, u64, i64, i64) {
+    (m.dev(), m.ino(), m.len(), m.ctime(), m.ctime_nsec())
+}
+fn target(base: &Url, name: &str) -> Result<Url> {
+    if !valid_name(name) || name.len() > 255 {
+        return Err("invalid");
+    }
+    let mut url = base.clone();
+    url.path_segments_mut().map_err(|_| "invalid")?.pop_if_empty().push(name);
+    Ok(url)
+}
+fn stage(base: &Url) -> Result<Url> {
+    let nonce = getrandom::u64().map_err(|_| "local")?;
+    target(base, &format!(".hics-{nonce:016x}.part"))
+}
+async fn pump(
+    mut reader: impl AsyncRead + Unpin,
+    mut writer: impl AsyncWrite + Unpin,
+) -> Result<u64> {
+    let mut buf = vec![0; CHUNK];
+    let mut sum = 0;
+    loop {
+        let len = reader.read(&mut buf).await.map_err(|_| "connection")?;
+        if len == 0 {
+            break;
+        }
+        writer.write_all(&buf[..len]).await.map_err(|_| "transfer")?;
+        sum += len as u64;
+    }
+    writer.flush().await.map_err(|_| "transfer")?;
+    Ok(sum)
+}
+
+fn publish(parent: &File, expected: &Path, file: &File, name: &str) -> Result<()> {
+    let a = parent.metadata().map_err(|_| "local")?;
+    let b = pin(expected, true)?.metadata().map_err(|_| "local")?;
+    if (a.dev(), a.ino()) != (b.dev(), b.ino()) {
+        return Err("changed");
+    }
+    linkat(
+        CWD,
+        format!("/proc/self/fd/{}", file.as_raw_fd()),
+        parent,
+        name,
+        AtFlags::SYMLINK_FOLLOW,
+    )
+    .map_err(|e| if e == rustix::io::Errno::EXIST { "exists" } else { "local" })?;
+    parent.sync_all().map_err(|_| "unconfirmed")
+}
+
+impl Browser {
+    /// Copy a listed file into a local directory without replacing an existing name.
+    pub async fn download(&self, index: i32, folder: &str) -> Result<()> {
+        let row = self.file_entry(index)?;
+        let path = local_path(folder)?;
+        let (parent, stage) = tokio::task::spawn_blocking(move || {
+            let parent = pin(&path, true)?;
+            let stage = openat(
+                &parent,
+                ".",
+                OFlags::TMPFILE | OFlags::RDWR | OFlags::CLOEXEC,
+                Mode::RUSR | Mode::WUSR,
+            )
+            .map_err(|_| "local")?;
+            Ok::<_, &'static str>((parent, File::from(stage)))
+        })
+        .await
+        .map_err(|_| "local")??;
+        let mut out = tokio::fs::File::from_std(stage);
+        match &self.transport {
+            Transport::Dav { client, user, password } => {
+                let mut response = send(
+                    conditional(client.get(row.url.clone()), row.etag.as_deref()),
+                    user,
+                    password,
+                )
+                .await?;
+                if response.status().as_u16() != 200 {
+                    return Err("connection");
+                }
+                let expected = response.content_length();
+                let mut sum = 0;
+                while let Some(bytes) = response.chunk().await.map_err(|_| "connection")? {
+                    out.write_all(&bytes).await.map_err(|_| "local")?;
+                    sum += bytes.len() as u64;
+                }
+                if expected.is_some_and(|n| n != sum) {
+                    return Err("changed");
+                }
+            },
+            Transport::Sftp { session, .. } => {
+                let mut src =
+                    session.open(decode(row.url.path())?).await.map_err(|_| "connection")?;
+                let before = src.metadata().await.map_err(|_| "connection")?;
+                let sum = pump(&mut src, &mut out).await?;
+                let after = src.metadata().await.map_err(|_| "connection")?;
+                if before.size != Some(sum)
+                    || before.size != after.size
+                    || before.mtime != after.mtime
+                {
+                    return Err("changed");
+                }
+            },
+        }
+        out.flush().await.map_err(|_| "local")?;
+        out.sync_all().await.map_err(|_| "local")?;
+        let file = out.into_std().await;
+        let name = row.label.clone();
+        let path = local_path(folder)?;
+        tokio::task::spawn_blocking(move || publish(&parent, &path, &file, &name))
+            .await
+            .map_err(|_| "unconfirmed")?
+    }
+
+    fn file_entry(&self, index: i32) -> Result<&Entry> {
+        self.entries
+            .get(usize::try_from(index).map_err(|_| "invalid")?)
+            .filter(|row| !row.directory)
+            .ok_or("changed")
+    }
+
+    /// Create a file from a local URI, duplicate a listed file or create a directory.
+    /// On success return the refreshed listing, never optimistically append a row.
+    pub async fn create(
+        &mut self,
+        action: &str,
+        index: i32,
+        source: &str,
+        name: &str,
+        expected: Option<hics_fm_vfs::LocalIdentity>,
+    ) -> Result<Value> {
+        let base = self.stack.last().ok_or("changed")?.clone();
+        let dest = target(&base, name)?;
+        if self.entries.iter().any(|e| e.label == name) {
+            return Err("exists");
+        }
+        match action {
+            "folder" => match &self.transport {
+                Transport::Dav { client, user, password } => {
+                    let method = reqwest::Method::from_bytes(b"MKCOL").map_err(|_| "invalid")?;
+                    created(
+                        send(
+                            client.request(method, dest).header("If-None-Match", "*"),
+                            user,
+                            password,
+                        )
+                        .await?,
+                    )?;
+                },
+                Transport::Sftp { session, .. } => {
+                    session.create_dir(decode(dest.path())?).await.map_err(|_| "transfer")?
+                },
+            },
+            "upload" => {
+                let path = local_path(source)?;
+                let (file, before) = tokio::task::spawn_blocking(move || {
+                    let file = pin(&path, false)?;
+                    if let Some(id) = expected {
+                        use rustix::fs::{StatxFlags, statx};
+                        let stat = statx(
+                            &file,
+                            "",
+                            AtFlags::EMPTY_PATH,
+                            StatxFlags::INO | StatxFlags::MNT_ID | StatxFlags::BTIME,
+                        )
+                        .map_err(|_| "changed")?;
+                        if stat.stx_dev_major != id.device_major
+                            || stat.stx_dev_minor != id.device_minor
+                            || stat.stx_ino != id.inode
+                            || id.mount_id.is_some_and(|n| n != stat.stx_mnt_id)
+                            || id.birth.is_some_and(|b| {
+                                b != (stat.stx_btime.tv_sec, stat.stx_btime.tv_nsec)
+                            })
+                        {
+                            return Err("changed");
+                        }
+                    }
+                    let stamp = identity(&file.metadata().map_err(|_| "local")?);
+                    Ok::<_, &'static str>((file, stamp))
+                })
+                .await
+                .map_err(|_| "local")??;
+                let mut src = tokio::fs::File::from_std(file);
+                let tmp = stage(&base)?;
+                let mut tag = None;
+                match &self.transport {
+                    Transport::Dav { client, user, password } => {
+                        let stream = tokio_util::io::ReaderStream::with_capacity(
+                            src.try_clone().await.map_err(|_| "local")?.take(before.2),
+                            CHUNK,
+                        );
+                        let request = client
+                            .put(tmp.clone())
+                            .header("If-None-Match", "*")
+                            .header("Content-Length", before.2)
+                            .body(reqwest::Body::wrap_stream(stream));
+                        let response = send(request, user, password).await?;
+                        tag = response
+                            .headers()
+                            .get("etag")
+                            .and_then(|v| v.to_str().ok())
+                            .and_then(strong_tag);
+                        created(response)?;
+                    },
+                    Transport::Sftp { session, .. } => {
+                        write_sftp(session, &tmp, &mut src, before.2).await?;
+                    },
+                }
+                if identity(&src.metadata().await.map_err(|_| "transfer")?) != before {
+                    return Err("transfer");
+                }
+                self.finalize(&tmp, &dest, tag.as_deref()).await?;
+            },
+            "copy" => {
+                let row = self.file_entry(index)?;
+                match &self.transport {
+                    Transport::Dav { client, user, password } => {
+                        let request = client
+                            .request(
+                                reqwest::Method::from_bytes(b"COPY").map_err(|_| "invalid")?,
+                                row.url.clone(),
+                            )
+                            .header("Destination", dest.as_str())
+                            .header("Overwrite", "F")
+                            .header("Depth", "0");
+                        let request = conditional(request, row.etag.as_deref());
+                        created(send(request, user, password).await?)?;
+                    },
+                    Transport::Sftp { session, .. } => {
+                        let mut file = session
+                            .open(decode(row.url.path())?)
+                            .await
+                            .map_err(|_| "connection")?;
+                        let before = file.metadata().await.map_err(|_| "connection")?;
+                        let tmp = stage(&base)?;
+                        write_sftp(session, &tmp, &mut file, before.size.ok_or("changed")?).await?;
+                        let after = file.metadata().await.map_err(|_| "transfer")?;
+                        if before.size != after.size || before.mtime != after.mtime {
+                            return Err("transfer");
+                        }
+                        self.finalize(&tmp, &dest, None).await?;
+                    },
+                }
+            },
+            _ => return Err("invalid"),
+        }
+        let mut value = self.list(base).await.map_err(|_| "unconfirmed")?;
+        self.stack.pop();
+        value["back"] = json!(self.stack.len() > 1);
+        Ok(value)
+    }
+    async fn finalize(&self, tmp: &Url, dest: &Url, tag: Option<&str>) -> Result<()> {
+        match &self.transport {
+            Transport::Dav { client, user, password } => {
+                let request = client
+                    .request(
+                        reqwest::Method::from_bytes(b"MOVE").map_err(|_| "invalid")?,
+                        tmp.clone(),
+                    )
+                    .header("Destination", dest.as_str())
+                    .header("Overwrite", "F");
+                created(
+                    send(conditional(request, tag), user, password)
+                        .await
+                        .map_err(|_| "unconfirmed")?,
+                )
+            },
+            Transport::Sftp { session, .. } => session
+                .rename(decode(tmp.path())?, decode(dest.path())?)
+                .await
+                .map_err(|_| "unconfirmed"),
+        }
+    }
+}
+fn created(reply: reqwest::Response) -> Result<()> {
+    match reply.status().as_u16() {
+        201 => Ok(()),
+        412 | 405 => Err("exists"),
+        _ => Err("unconfirmed"),
+    }
+}
+async fn write_sftp(
+    session: &SftpSession,
+    tmp: &Url,
+    source: impl AsyncRead + Unpin,
+    size: u64,
+) -> Result<()> {
+    let mut file = session
+        .open_with_flags(
+            decode(tmp.path())?,
+            OpenFlags::WRITE | OpenFlags::CREATE | OpenFlags::EXCLUDE,
+        )
+        .await
+        .map_err(|_| "transfer")?;
+    if pump(source.take(size), &mut file).await.map_err(|_| "transfer")? != size {
+        return Err("transfer");
+    }
+    file.shutdown().await.map_err(|_| "transfer")
+}

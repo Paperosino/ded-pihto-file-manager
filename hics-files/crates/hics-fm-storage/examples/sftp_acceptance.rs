@@ -6,13 +6,12 @@ use russh::{
     server::{self, Auth, Msg, Session},
 };
 use russh_sftp::protocol::{
-    Data, File, FileAttributes, Handle, Name, OpenFlags, Status, StatusCode,
+    Attrs, Data, File, FileAttributes, Handle, Name, OpenFlags, Status, StatusCode,
 };
 use std::{sync::Arc, time::Duration};
 use zeroize::Zeroizing;
 
-#[derive(Default)]
-struct TestPeer(Option<Channel<Msg>>);
+struct TestPeer(Option<Channel<Msg>>, keys::PublicKey);
 
 impl server::Handler for TestPeer {
     type Error = russh::Error;
@@ -26,6 +25,13 @@ impl server::Handler for TestPeer {
         } else {
             Auth::reject()
         })
+    }
+    async fn auth_publickey(
+        &mut self,
+        user: &str,
+        key: &keys::PublicKey,
+    ) -> std::result::Result<Auth, Self::Error> {
+        Ok(if user == "agent-fixture" && key == &self.1 { Auth::Accept } else { Auth::reject() })
     }
     async fn channel_open_session(
         &mut self,
@@ -44,7 +50,7 @@ impl server::Handler for TestPeer {
         if name == "sftp" {
             if let Some(ch) = self.0.take() {
                 session.channel_success(id)?;
-                russh_sftp::server::run(ch.into_stream(), Listing(false)).await;
+                russh_sftp::server::run(ch.into_stream(), Listing::new()).await;
                 return Ok(());
             }
         }
@@ -53,59 +59,123 @@ impl server::Handler for TestPeer {
     }
 }
 
-struct Listing(bool);
+struct Listing {
+    files: std::collections::BTreeMap<String, Vec<u8>>,
+    folder: bool,
+    done: bool,
+}
+impl Listing {
+    fn new() -> Self {
+        Self {
+            files: std::collections::BTreeMap::from([(
+                "/docs/read me.txt".into(),
+                b"local preview".to_vec(),
+            )]),
+            folder: false,
+            done: false,
+        }
+    }
+    fn attrs(data: &[u8]) -> FileAttributes {
+        let mut a = FileAttributes::default();
+        a.set_dir(false);
+        a.set_regular(true);
+        a.size = Some(data.len() as u64);
+        a
+    }
+}
+type Reply<T> = std::result::Result<T, StatusCode>;
+fn success(id: u32) -> Status {
+    Status {
+        id,
+        status_code: StatusCode::Ok,
+        error_message: String::new(),
+        language_tag: String::new(),
+    }
+}
 impl russh_sftp::server::Handler for Listing {
     type Error = StatusCode;
     fn unimplemented(&self) -> Self::Error {
         StatusCode::OpUnsupported
     }
-    async fn opendir(&mut self, id: u32, path: String) -> std::result::Result<Handle, StatusCode> {
+    async fn opendir(&mut self, id: u32, path: String) -> Reply<Handle> {
         if path != "/docs/" {
             return Err(StatusCode::NoSuchFile);
         }
+        self.done = false;
         Ok(Handle { id, handle: path })
     }
-    async fn readdir(&mut self, id: u32, _: String) -> std::result::Result<Name, StatusCode> {
-        if self.0 {
+    async fn readdir(&mut self, id: u32, _: String) -> Reply<Name> {
+        if self.done {
             return Err(StatusCode::Eof);
         }
-        self.0 = true;
-        let mut entry = File::dummy("read me.txt");
-        entry.attrs.set_dir(false);
-        entry.attrs.set_regular(true);
-        Ok(Name { id, files: vec![entry] })
+        self.done = true;
+        let mut files: Vec<_> = self
+            .files
+            .iter()
+            .map(|(path, data)| File::new(&path[6..], Self::attrs(data)))
+            .collect();
+        if self.folder {
+            files.push(File::dummy("new folder"));
+        }
+        Ok(Name { id, files })
     }
     async fn open(
         &mut self,
         id: u32,
         filename: String,
-        _: OpenFlags,
+        flags: OpenFlags,
         _: FileAttributes,
-    ) -> std::result::Result<Handle, StatusCode> {
-        if filename != "/docs/read me.txt" {
+    ) -> Reply<Handle> {
+        if flags.contains(OpenFlags::WRITE) {
+            if !flags.contains(OpenFlags::EXCLUDE | OpenFlags::CREATE)
+                || !filename.starts_with("/docs/.hics-")
+                || self.files.contains_key(&filename)
+            {
+                return Err(StatusCode::Failure);
+            }
+            self.files.insert(filename.clone(), vec![]);
+        }
+        if !self.files.contains_key(&filename) {
             return Err(StatusCode::NoSuchFile);
         }
         Ok(Handle { id, handle: filename })
     }
-    async fn read(
-        &mut self,
-        id: u32,
-        _: String,
-        offset: u64,
-        _: u32,
-    ) -> std::result::Result<Data, StatusCode> {
-        if offset != 0 {
+    async fn fstat(&mut self, id: u32, h: String) -> Reply<Attrs> {
+        Ok(Attrs { id, attrs: Self::attrs(self.files.get(&h).ok_or(StatusCode::NoSuchFile)?) })
+    }
+    async fn read(&mut self, id: u32, h: String, offset: u64, len: u32) -> Reply<Data> {
+        let bytes = self.files.get(&h).ok_or(StatusCode::NoSuchFile)?;
+        let start = usize::try_from(offset).map_err(|_| StatusCode::Failure)?;
+        if start >= bytes.len() {
             return Err(StatusCode::Eof);
         }
-        Ok(Data { id, data: b"local preview".to_vec() })
+        Ok(Data { id, data: bytes[start..bytes.len().min(start + len as usize)].to_vec() })
     }
-    async fn close(&mut self, id: u32, _: String) -> std::result::Result<Status, StatusCode> {
-        Ok(Status {
-            id,
-            status_code: StatusCode::Ok,
-            error_message: String::new(),
-            language_tag: String::new(),
-        })
+    async fn write(&mut self, id: u32, h: String, offset: u64, data: Vec<u8>) -> Reply<Status> {
+        let file = self.files.get_mut(&h).ok_or(StatusCode::NoSuchFile)?;
+        if file.len() as u64 != offset || data.len() > 32768 {
+            return Err(StatusCode::Failure);
+        }
+        file.extend(data);
+        Ok(success(id))
+    }
+    async fn rename(&mut self, id: u32, old: String, new: String) -> Reply<Status> {
+        if self.files.contains_key(&new) {
+            return Err(StatusCode::Failure);
+        }
+        let bytes = self.files.remove(&old).ok_or(StatusCode::NoSuchFile)?;
+        self.files.insert(new, bytes);
+        Ok(success(id))
+    }
+    async fn mkdir(&mut self, id: u32, path: String, _: FileAttributes) -> Reply<Status> {
+        if self.folder || path != "/docs/new folder" {
+            return Err(StatusCode::Failure);
+        }
+        self.folder = true;
+        Ok(success(id))
+    }
+    async fn close(&mut self, id: u32, _: String) -> Reply<Status> {
+        Ok(success(id))
     }
 }
 
@@ -129,11 +199,20 @@ async fn exercise() -> TestResult {
         auth_rejection_time: Duration::from_millis(10),
         ..Default::default()
     });
+    let identity = keys::PrivateKey::random(&mut OsRng, keys::Algorithm::Ed25519)?;
+    let approved = identity.public_key().clone();
+    let home = std::path::PathBuf::from(std::env::var_os("HOME").ok_or("HOME")?);
+    let socket = home.join("agent.sock");
+    assert_eq!(std::env::var_os("SSH_AUTH_SOCK").as_deref(), Some(socket.as_os_str()));
+    let mut agent = keys::agent::client::AgentClient::connect_uds(socket).await?;
     let server = tokio::spawn(async move {
         while let Ok((stream, _)) = listener.accept().await {
             let config = config.clone();
+            let approved = approved.clone();
             tokio::spawn(async move {
-                if let Ok(session) = server::run_stream(config, stream, TestPeer::default()).await {
+                if let Ok(session) =
+                    server::run_stream(config, stream, TestPeer(None, approved)).await
+                {
                     let _ = session.await;
                 }
             });
@@ -149,7 +228,48 @@ async fn exercise() -> TestResult {
     let (mut browser, view) = login("local-fixture").await?;
     assert_eq!(view["items"][0]["label"], "read me.txt");
     assert_eq!(browser.select(0).await?["preview"], "local preview");
+    let dest = home.join("downloads");
+    std::fs::create_dir(&dest)?;
+    let folder = format!("file://{}", dest.display());
+    let local = home.join("source");
+    let bytes = vec![0xbd; 102400];
+    std::fs::write(&local, &bytes)?;
+    let source = format!("file://{}", local.display());
+    let replaced = hics_fm_vfs::LocalIdentity {
+        device_major: 0,
+        device_minor: 0,
+        inode: 0,
+        mount_id: None,
+        birth: None,
+    };
+    assert_eq!(
+        browser.create("upload", -1, &source, "unexpected", Some(replaced)).await.err(),
+        Some("changed")
+    );
+    assert_eq!(
+        browser.create("upload", -1, &source, "../outside", None).await.err(),
+        Some("invalid")
+    );
+    browser.create("upload", -1, &source, "upload.bin", None).await?;
+    browser.create("copy", 1, "", "z-copy", None).await?;
+    assert_eq!(
+        browser.create("upload", -1, &source, "upload.bin", None).await.err(),
+        Some("exists")
+    );
+    browser.download(2, &folder).await?;
+    assert_eq!(browser.download(2, &folder).await.err(), Some("exists"));
+    assert!(std::fs::read(dest.join("z-copy"))? == bytes);
+    assert_eq!(
+        browser.create("folder", -1, "", "new folder", None).await?["items"][0]["folder"],
+        true
+    );
     drop(browser);
+    let use_agent =
+        || Browser::login(&url, "agent-fixture".into(), Zeroizing::new(String::new()), true, false);
+    assert_eq!(use_agent().await.err(), Some("agent"));
+    agent.add_identity(&identity, &[]).await?;
+    let (_, listing) = use_agent().await?;
+    assert_eq!(listing["items"][0]["label"], "read me.txt");
     server.abort();
     Ok(())
 }
@@ -168,11 +288,30 @@ fn main() -> TestResult {
     let root = tempfile::tempdir_in("/var/tmp/dpfm")?;
     std::fs::create_dir(root.path().join(".ssh"))?;
     std::fs::File::create_new(root.path().join(".sftp-test"))?;
+    let socket = root.path().join("agent.sock");
+    let mut agent = std::process::Command::new("ssh-agent")
+        .arg("-D")
+        .arg("-a")
+        .arg(&socket)
+        .stdout(std::process::Stdio::piped())
+        .spawn()?;
+    let ready = std::io::BufRead::read_line(
+        &mut std::io::BufReader::new(agent.stdout.take().ok_or("missing pipe")?),
+        &mut String::new(),
+    )?;
+    if ready == 0 {
+        return Err("agent startup failed".into());
+    }
     let status = std::process::Command::new(std::env::current_exe()?)
+        .env("SSH_AUTH_SOCK", socket)
         .env("HOME", root.path())
         .env("HICS_ISOLATED_SFTP", "1")
-        .status()?;
-    assert!(status.success());
-    println!("PASS: isolated SSH host verification, SFTP authentication, listing and preview");
+        .status();
+    agent.kill()?;
+    agent.wait()?;
+    assert!(status?.success());
+    println!(
+        "PASS: isolated SSH host verification, SFTP authentication, agent, preview, upload, copy, download and no-clobber"
+    );
     Ok(())
 }

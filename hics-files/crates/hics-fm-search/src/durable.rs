@@ -67,6 +67,7 @@ fn schema() -> Schema {
 fn reopen(
     dir: &Path,
     params: &Record,
+    background: bool,
     cancel: &impl Fn() -> bool,
 ) -> Result<(Index, Record, usize)> {
     if !dir.symlink_metadata()?.is_dir() || !owned(dir) {
@@ -117,7 +118,7 @@ fn reopen(
     drop(previous);
     let mut record = record;
     index.tokenizers().register("name_ngram", NgramTokenizer::all_ngrams(1, 3)?);
-    let changed = refresh(&index, dir, &mut record, cancel)?;
+    let changed = refresh(&index, dir, &mut record, background, cancel)?;
     Ok((index, record, changed))
 }
 
@@ -169,6 +170,7 @@ pub(super) fn obtain(
     base: &Path,
     respect: bool,
     full: bool,
+    background: bool,
     cancel: &impl Fn() -> bool,
 ) -> Result<Snapshot> {
     let guard = exclusive(base)?;
@@ -187,7 +189,7 @@ pub(super) fn obtain(
     };
     let allowed = !exclusions().iter().any(|p| root.starts_with(p))
         && !root.ancestors().any(|p| p.join(".hics-noindex").symlink_metadata().is_ok());
-    let previous = allowed.then(|| reopen(&dir, &params, cancel).ok()).flatten();
+    let previous = allowed.then(|| reopen(&dir, &params, background, cancel).ok()).flatten();
     if cancel() {
         return Err("cancelled".into());
     }
@@ -235,6 +237,9 @@ pub(super) fn obtain(
         }
         record.entries += 1;
         if p != root {
+            if background {
+                std::thread::park_timeout(Duration::from_millis(5));
+            }
             let doc = document(&index, root, &root_fd, p, m, full, cancel)?;
             writer.add_document(doc)?;
         }
@@ -303,6 +308,7 @@ fn refresh(
     index: &Index,
     dir: &Path,
     record: &mut Record,
+    background: bool,
     cancel: &impl Fn() -> bool,
 ) -> Result<usize> {
     let root = PathBuf::from(std::ffi::OsString::from_vec(record.root.clone()));
@@ -366,6 +372,9 @@ fn refresh(
             } else if record.content && m.is_file() {
                 delta.push((p.as_os_str().as_bytes().to_vec(), stamp(m)));
             }
+            if background {
+                std::thread::park_timeout(Duration::from_millis(5));
+            }
             writer.add_document(document(index, &root, &fd, p, m, record.content, cancel)?)?;
             Ok(true)
         })?;
@@ -413,6 +422,7 @@ impl Changes {
         }
         let (tx, events) = std::sync::mpsc::sync_channel(1);
         let signal = tx.clone();
+        let owner = std::thread::current();
         let mut watcher =
             notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
                 if event.is_ok_and(|ev| {
@@ -422,8 +432,8 @@ impl Changes {
                 }
                 use std::sync::mpsc::TrySendError;
                 match signal.try_send(()) {
-                    Ok(()) | Err(TrySendError::Full(())) => {}, // one pending wake covers this event
-                    Err(TrySendError::Disconnected(())) => {},  // owner dropped the subscription
+                    Ok(()) | Err(TrySendError::Full(())) => owner.unpark(), // one pending wake covers this event
+                    Err(TrySendError::Disconnected(())) => {}, // owner dropped the subscription
                 }
             })?;
         for raw in &record.dirs {
@@ -451,6 +461,9 @@ impl Changes {
         }
         Ok(Self { _watcher: watcher, events })
     }
+    pub(super) fn pending(&self) -> bool {
+        !matches!(self.events.try_recv(), Err(std::sync::mpsc::TryRecvError::Empty))
+    }
     pub(super) fn changed(&self, cancel: &impl Fn() -> bool) -> bool {
         while !cancel() {
             match self.events.recv_timeout(Duration::from_millis(50)) {
@@ -469,4 +482,27 @@ impl Changes {
         }
         false
     }
+}
+
+/// Only resume explicit content indexing for an already enrolled local root.
+pub(super) fn previous_root(base: &Path, full: bool) -> Result<PathBuf> {
+    let slot = base.join(if full { "text-v3" } else { "catalog-v3" });
+    if !slot.symlink_metadata()?.is_dir() || !owned(&slot) {
+        return Err("missing slot".into());
+    }
+    let index = Index::open_in_dir(slot)?;
+    let record: Record =
+        serde_json::from_str(&index.load_metas()?.payload.ok_or("missing snapshot")?)?;
+    if record.content != full {
+        return Err("wrong slot".into());
+    }
+    let root = PathBuf::from(std::ffi::OsString::from_vec(record.root));
+    if !root.is_absolute()
+        || root.canonicalize()? != root
+        || !allowed_root(&root)
+        || mount_id(&root) != Some(record.mount)
+    {
+        return Err("unavailable root".into());
+    }
+    Ok(root)
 }

@@ -1,5 +1,7 @@
 //! Local search with private checkpoints and explicit full-text mode.
+mod background;
 mod content;
+pub use background::maintain;
 mod documents;
 mod durable;
 use hics_fm_core::{EntryName, Uri};
@@ -326,7 +328,7 @@ fn run(
     let mut resumed = 0;
     let mut refreshed = 0;
     if let Some(cache) = base {
-        let snap = durable::obtain(root, cache, respect, full, &cancel)?;
+        let snap = durable::obtain(root, cache, respect, full, false, &cancel)?;
         reused = snap.reused;
         refreshed = snap.refreshed;
         resumed = snap.resumed;
@@ -464,13 +466,16 @@ pub fn clear_index() -> Result<()> {
     let _guard = durable::exclusive(&cache)?;
     durable::purge(&cache)
 }
-/// Run on a dedicated worker. Use a fresh traversal when explicitly requested.
-pub fn search(uri: &str, text: &str, walk_only: bool, cancel: impl Fn() -> bool) -> Result<String> {
+fn lower_priority() {
     // SAFETY: zero selects only this dedicated Linux thread.
     unsafe {
         libc::setpriority(libc::PRIO_PROCESS, 0, 10);
         libc::syscall(libc::SYS_ioprio_set, 1, 0, 3 << 13);
     }
+}
+/// Run on a dedicated worker. Use a fresh traversal when explicitly requested.
+pub fn search(uri: &str, text: &str, walk_only: bool, cancel: impl Fn() -> bool) -> Result<String> {
+    lower_priority();
     let location = Uri::parse(uri)?;
     let root = Path::new(std::ffi::OsStr::from_bytes(location.local_bytes())).canonicalize()?;
     if !allowed_root(&root) {

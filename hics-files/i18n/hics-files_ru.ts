@@ -3161,16 +3161,108 @@ Details: %2</source>
             <translation>Назад</translation>
         </message>
         <message>
-            <source>Remote folder · Read only</source>
-            <translation>Сетевая папка · Только чтение</translation>
-        </message>
-        <message>
             <source>Disconnect</source>
             <translation>Отключиться</translation>
         </message>
         <message>
             <source>This folder is empty.</source>
             <translation>В этой папке пусто.</translation>
+        </message>
+        <message>
+            <source>Download</source>
+            <translation>Скачать</translation>
+        </message>
+        <message>
+            <source>Download to %1</source>
+            <translation>Скачать в %1</translation>
+        </message>
+        <message>
+            <source>That name is taken. The existing file was kept.</source>
+            <translation>Имя занято. Существующий файл сохранён.</translation>
+        </message>
+        <message>
+            <source>Upload selection</source>
+            <translation>Загрузить выбранный файл</translation>
+        </message>
+        <message>
+            <source>Use keyring</source>
+            <translation>Связка ключей</translation>
+        </message>
+        <message>
+            <source>Saved password removed.</source>
+            <translation>Сохранённый пароль удалён.</translation>
+        </message>
+        <message>
+            <source>New name</source>
+            <translation>Новое имя</translation>
+        </message>
+        <message>
+            <source>Make a copy</source>
+            <translation>Создать копию</translation>
+        </message>
+        <message>
+            <source>Leave the password blank to use the saved one. A new password is saved after sign-in.</source>
+            <translation>Оставьте поле пароля пустым, чтобы использовать сохранённый. Новый пароль сохранится после входа.</translation>
+        </message>
+        <message>
+            <source>Forget password</source>
+            <translation>Забыть пароль</translation>
+        </message>
+        <message>
+            <source>New folder</source>
+            <translation>Новая папка</translation>
+        </message>
+        <message>
+            <source>Created on the server.</source>
+            <translation>Создано на сервере.</translation>
+        </message>
+        <message>
+            <source>Transfer interrupted. A temporary file may remain on the server.</source>
+            <translation>Передача прервана. На сервере мог остаться временный файл.</translation>
+        </message>
+        <message>
+            <source>Source: %1</source>
+            <translation>Источник: %1</translation>
+        </message>
+        <message>
+            <source>Remote folder</source>
+            <translation>Сетевая папка</translation>
+        </message>
+        <message>
+            <source>Saved to the local folder.</source>
+            <translation>Сохранено в локальной папке.</translation>
+        </message>
+        <message>
+            <source>SSH agent</source>
+            <translation>SSH-агент</translation>
+        </message>
+        <message>
+            <source>The system keyring is unavailable. No password was saved.</source>
+            <translation>Связка ключей недоступна. Пароль не сохранён.</translation>
+        </message>
+        <message>
+            <source>Upload</source>
+            <translation>Загрузить</translation>
+        </message>
+        <message>
+            <source>Create</source>
+            <translation>Создать</translation>
+        </message>
+        <message>
+            <source>The SSH agent has no usable key or is unavailable.</source>
+            <translation>SSH-агент недоступен или не найден подходящий ключ.</translation>
+        </message>
+        <message>
+            <source>Cannot access the local file or safely create a copy here.</source>
+            <translation>Не удалось открыть локальный файл или безопасно создать копию.</translation>
+        </message>
+        <message>
+            <source>No saved password for this address and username.</source>
+            <translation>Нет сохранённого пароля для этого адреса и пользователя.</translation>
+        </message>
+        <message>
+            <source>Check the destination before retrying. The transfer could not be confirmed.</source>
+            <translation>Проверьте папку назначения перед повтором. Результат передачи неизвестен.</translation>
         </message>
     </context>
 </TS>

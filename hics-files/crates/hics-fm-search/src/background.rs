@@ -1,0 +1,133 @@
+//! Idle maintenance is owned by the application, not the search popup.
+use super::*;
+
+fn paused() -> bool {
+    use gio::glib::{Variant, variant::ToVariant};
+    let load = fs::read_to_string("/proc/loadavg")
+        .ok()
+        .and_then(|v| v.split_whitespace().next()?.parse::<f64>().ok());
+    if let (Some(load), Ok(cpus)) = (load, std::thread::available_parallelism()) {
+        if load > cpus.get() as f64 {
+            return true;
+        }
+    }
+    let Ok(bus) = gio::bus_get_sync(gio::BusType::System, None::<&gio::Cancellable>) else {
+        return false;
+    };
+    let reply = bus.call_sync(
+        Some("org.freedesktop.UPower"),
+        "/org/freedesktop/UPower",
+        "org.freedesktop.DBus.Properties",
+        "Get",
+        Some(&("org.freedesktop.UPower", "OnBattery").to_variant()),
+        None,
+        gio::DBusCallFlags::NO_AUTO_START,
+        200,
+        None::<&gio::Cancellable>,
+    );
+    reply.ok().and_then(|v| v.get::<(Variant,)>()).and_then(|(v,)| v.get::<bool>()).unwrap_or(false)
+}
+
+fn wait_for(cancel: &impl Fn() -> bool, interval: Duration) {
+    let until = Instant::now() + interval;
+    while !cancel() && Instant::now() < until {
+        std::thread::park_timeout(
+            until.saturating_duration_since(Instant::now()).min(Duration::from_millis(40)),
+        );
+    }
+}
+
+/// Maintain the last local catalog of each kind while idle. The first names-only
+/// scan defaults to HOME. Never start a text catalog without an explicit request.
+pub fn maintain(cancel: impl Fn() -> bool, mut committed: impl FnMut()) -> Result<()> {
+    lower_priority();
+    let cache = private_cache()?;
+    let home = PathBuf::from(env::var_os("HOME").ok_or("missing home")?).canonicalize()?;
+    let mut disabled = false;
+    while !cancel() {
+        let Ok((enabled, respect)) = settings() else {
+            wait_for(&cancel, Duration::from_secs(2));
+            continue;
+        };
+        if !enabled {
+            if !disabled && clear_index().is_ok() {
+                disabled = true;
+                committed();
+            }
+            wait_for(&cancel, Duration::from_secs(2));
+            continue;
+        }
+        disabled = false;
+        if paused() {
+            wait_for(&cancel, Duration::from_secs(5));
+            continue;
+        }
+        let next = std::cell::Cell::new(Instant::now() + Duration::from_secs(2));
+        let stopped = std::cell::Cell::new(false);
+        let interrupt = || {
+            if cancel() || stopped.get() {
+                return true;
+            }
+            if Instant::now() >= next.get() {
+                next.set(Instant::now() + Duration::from_secs(2));
+                stopped.set(settings().ok() != Some((true, respect)) || paused());
+            }
+            stopped.get()
+        };
+        let mut watchers = Vec::new();
+        let mut retry = false;
+        for full in [false, true] {
+            if interrupt() {
+                break;
+            }
+            let root = match durable::previous_root(&cache, full) {
+                Ok(p) => p,
+                Err(_) if !full && allowed_root(&home) => home.clone(),
+                Err(_) => continue,
+            };
+            if exclusions().iter().any(|p| root.starts_with(p))
+                || root.ancestors().any(|p| p.join(".hics-noindex").exists())
+            {
+                continue;
+            }
+            let result = durable::obtain(&root, &cache, respect, full, true, &interrupt);
+            match result {
+                Ok(snapshot) if !snapshot.scan.incomplete() => {
+                    drop(snapshot);
+                    if let Ok(w) = durable::Changes::attach(&cache, full, &interrupt) {
+                        watchers.push(w);
+                    } else {
+                        retry = true;
+                    }
+                },
+                _ => retry = true,
+            }
+        }
+        if interrupt() {
+            continue;
+        }
+        if !watchers.is_empty() {
+            committed();
+        }
+        if retry || watchers.is_empty() {
+            wait_for(&cancel, Duration::from_secs(2));
+            continue;
+        }
+        // Watch notifications unpark this worker. Reconcile policy on the slower deadline.
+
+        loop {
+            if cancel() {
+                return Ok(());
+            }
+            if watchers.iter().any(|w| w.pending()) {
+                wait_for(&cancel, Duration::from_millis(120));
+                break;
+            }
+            if interrupt() {
+                break;
+            }
+            std::thread::park_timeout(Duration::from_secs(2));
+        }
+    }
+    Ok(())
+}

@@ -50,7 +50,11 @@ Dialog {
     }
     onOpened: { input.forceActiveFocus(); input.selectAll(); restart() }
     onAboutToHide: { debounce.stop(); search.cancel() }
-    onClosed: if (owner && owner.visible) owner.forceActiveFocus()
+    Component.onCompleted: search.idle()
+    onClosed: {
+        if (owner && owner.visible) owner.forceActiveFocus()
+        search.idle()
+    }
     SearchModel { id: search; objectName: "indexedSearch" }
     Timer { id: debounce; interval: 300; onTriggered: dialog.submit() }
     Timer { id: spinnerDelay; interval: 200; running: search.busy; onTriggered: if (search.busy) progress.visible = true }

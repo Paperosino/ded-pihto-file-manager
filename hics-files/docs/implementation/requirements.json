@@ -9121,9 +9121,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 291,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "crates/hics-fm-storage/src/native/{auth,transfer}.rs and qml/Hics/Files/StorageDialog.qml: 32 KiB transfer pump. Loopback peer checks the write packet upper bound, OpenSSH interop pending."
+   ],
+   "verification_evidence": [
+    "cargo run -p hics-fm-storage --example sftp_acceptance and scripts/batch-rename-smoke.py --flow dav (isolated Secret Service)"
+   ]
   },
   {
    "id": "REQ-NET-015",
@@ -9210,9 +9214,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 300,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "crates/hics-fm-storage/src/native/{auth,transfer}.rs and qml/Hics/Files/StorageDialog.qml: SSH_AUTH_SOCK selects agent mode initially. Agent success, no-key refusal and password mode tested separately."
+   ],
+   "verification_evidence": [
+    "cargo run -p hics-fm-storage --example sftp_acceptance and scripts/batch-rename-smoke.py --flow dav (isolated Secret Service)"
+   ]
   },
   {
    "id": "REQ-NET-024",
@@ -9393,9 +9401,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 533,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "crates/hics-fm-storage/src/native/{auth,transfer}.rs and qml/Hics/Files/StorageDialog.qml: No-overwrite PUT, COPY, MOVE and strong ETag checks where available. No DELETE implementation."
+   ],
+   "verification_evidence": [
+    "cargo run -p hics-fm-storage --example sftp_acceptance and scripts/batch-rename-smoke.py --flow dav (isolated Secret Service)"
+   ]
   },
   {
    "id": "REQ-NET-043",
@@ -9689,18 +9701,26 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 902,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-storage/src/native/{auth,transfer}.rs and qml/Hics/Files/StorageDialog.qml: Opt-in endpoint and user scoped libsecret storage only. A private GNOME Keyring receives, returns and removes the test account."
+   ],
+   "verification_evidence": [
+    "cargo run -p hics-fm-storage --example sftp_acceptance and scripts/batch-rename-smoke.py --flow dav (isolated Secret Service)"
+   ]
   },
   {
    "id": "REQ-NET-075",
    "source": "docs/spec/17-network-remote.md",
    "line": 903,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "crates/hics-fm-storage/src/native/{auth,transfer}.rs and qml/Hics/Files/StorageDialog.qml: SessionSecret implements redacted Debug and wraps Zeroizing. No proof for lifetime of every Qt and third-party transient copy."
+   ],
+   "verification_evidence": [
+    "cargo run -p hics-fm-storage --example sftp_acceptance and scripts/batch-rename-smoke.py --flow dav (isolated Secret Service)"
+   ]
   },
   {
    "id": "REQ-NET-076",
@@ -9725,18 +9745,26 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 906,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-storage/src/native/{auth,transfer}.rs and qml/Hics/Files/StorageDialog.qml: No automatic credential retries. Wrong host key, password and HTTP authorization failures require explicit user action."
+   ],
+   "verification_evidence": [
+    "cargo run -p hics-fm-storage --example sftp_acceptance and scripts/batch-rename-smoke.py --flow dav (isolated Secret Service)"
+   ]
   },
   {
    "id": "REQ-NET-079",
    "source": "docs/spec/17-network-remote.md",
    "line": 907,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "crates/hics-fm-storage/src/native/{auth,transfer}.rs and qml/Hics/Files/StorageDialog.qml: Remote listing, credential warnings and creation/download completion visible. No shared reconnect indicator."
+   ],
+   "verification_evidence": [
+    "cargo run -p hics-fm-storage --example sftp_acceptance and scripts/batch-rename-smoke.py --flow dav (isolated Secret Service)"
+   ]
   },
   {
    "id": "REQ-NET-080",
@@ -12577,27 +12605,39 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 904,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "crates/hics-fm-search/src/background.rs and crates/hics-fm-qt/src/index_search.rs: Application-owned idle indexing starts with HOME or previous roots. Documents-first prioritisation not yet implemented."
+   ],
+   "verification_evidence": [
+    "scripts/idle-acceptance.py and scripts/batch-rename-smoke.py --flow search"
+   ]
   },
   {
    "id": "REQ-SEARCH-036",
    "source": "docs/spec/09-search-and-index.md",
    "line": 905,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "crates/hics-fm-search/src/background.rs and crates/hics-fm-qt/src/index_search.rs: Dedicated workers call setpriority and ioprio_set. Effective priority under arbitrary host policy not measured."
+   ],
+   "verification_evidence": [
+    "scripts/idle-acceptance.py and scripts/batch-rename-smoke.py --flow search"
+   ]
   },
   {
    "id": "REQ-SEARCH-037",
    "source": "docs/spec/09-search-and-index.md",
    "line": 906,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-search/src/background.rs and crates/hics-fm-qt/src/index_search.rs: UPower OnBattery pauses idle indexing, then AC power resumes the scan in an isolated D-Bus test."
+   ],
+   "verification_evidence": [
+    "scripts/idle-acceptance.py and scripts/batch-rename-smoke.py --flow search"
+   ]
   },
   {
    "id": "REQ-SEARCH-038",
@@ -13046,12 +13086,12 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 1462,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-search/src/{durable,content,lib}.rs + qml/Hics/Files/SearchDialog.qml: Disabled configuration purges both slots on next search. No live settings watcher."
+    "crates/hics-fm-search/src/background.rs and crates/hics-fm-qt/src/index_search.rs: Turning off search.index.enabled during idle monitoring removes both slots. Re-enable starts a fresh name index."
    ],
    "verification_evidence": [
-    "cargo test -p hics-fm-search and scripts/batch-rename-smoke.py --flow search (cold and warm)"
+    "scripts/idle-acceptance.py and scripts/batch-rename-smoke.py --flow search"
    ]
   },
   {

@@ -112,9 +112,12 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
             auto rows=listing["items"].toArray();
             auto *first=button("remoteItem-0");
             if (!user || !secret) { fail("login controls"); return; }
-            if (p.stage>=4 && !error.isEmpty()) { qWarning()<<"remote error"<<error; fail("DAV error"); return; }
+            if (p.stage>=4 && p.stage!=22 && p.stage!=23 && p.stage!=60 && p.stage!=14 && !error.isEmpty()) { qWarning()<<"remote error"<<error; fail("DAV error"); return; }
             switch(p.stage) {
-            case 0: click(sidebar->findChild<QQuickItem*>("storageButton")); return;
+            case 0:
+                view->forceActiveFocus();
+                key(Qt::Key_Home);
+                click(sidebar->findChild<QQuickItem*>("storageButton"));return;
             case 1:
                 if (!popup->property("opened").toBool()) return;
                 address->setProperty("text",QString("davs://127.0.0.1:%1/docs/").arg(port));
@@ -125,7 +128,10 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
                 click(button("serverConnect"));return;
             case 3:
                 if (error!="signIn") {qWarning()<<"auth outcome"<<error;fail("DAV denied");return;}
+                p.stage=59; click(button("rememberPassword"));return;
+            case 60:
                 secret->setProperty("text","sample-only-42");
+                p.stage=3;
                 click(button("serverConnect"));return;
             case 4:
                 if (rows.size()!=1 || rows.first().toObject()["label"]!="Notes" || !secret->property("text").toString().isEmpty()) {
@@ -144,12 +150,50 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
                 }
                 if (!window->grabWindow().save(m_output+".preview.png")) {fail("preview capture");return;}
                 click(button("remoteBack"));return;
-            case 7:click(button("remoteBack"));return;
+            case 7: p.stage=20;click(button("downloadRemote-0"));return;
+            case 21:
+                if (service->property("notice").toString()!="download"){fail("download failed");return;}
+                click(button("downloadRemote-0"));return;
+            case 22:
+                if (error!="exists"){fail("download overwrote existing file");return;}
+                click(button("copyRemote-0"));return;
+            case 23:
+                if (!button("remoteName")) {fail("copy name editor");return;}
+                button("remoteName")->setProperty("text","remote-copy.txt");
+                click(button("remoteConfirm"));return;
+            case 24:
+                if (rows.size()!=2 || rows.at(1).toObject()["label"]!="remote-copy.txt"){fail("server copy");return;}
+                click(button("createRemoteFolder"));return;
+            case 25:
+                if (!button("remoteName")) {fail("folder name editor");return;}
+                button("remoteName")->setProperty("text","folder");
+                ++p.stage;return;
+            case 26:click(button("remoteConfirm"));return;
+            case 27:
+                if (rows.size()!=3 || !rows.first().toObject()["folder"].toBool()){fail("server mkdir");return;}
+                if (!window->grabWindow().save(m_output+".writes.png")) {fail("write frame");return;}
+                click(button("uploadLocal"));return;
+            case 28:
+                if (!button("remoteName") || button("remoteName")->property("text").toString()!="a.txt") {fail("upload selection");return;}
+                click(button("remoteConfirm"));return;
+            case 29:
+                if (rows.size()!=4 || rows.at(1).toObject()["label"]!="a.txt"){fail("published upload");return;}
+                p.stage=7;click(button("remoteBack"));return;
             case 8:
                 if (listing["back"].toBool() || rows.size()!=1 || rows.first().toObject()["label"]!="Notes"){fail("DAV parent");return;}
                 click(button("remoteLeave"));return;
             case 9:
                 if (!service->property("remote").toString().isEmpty() || !service->property("preview").toString().isEmpty()) {fail("session not closed");return;}
+                click(button("serverConnect"));return;
+            case 10:
+                if (rows.size()!=1){fail("keyring sign-in");return;}
+                click(button("remoteLeave"));return;
+            case 11:click(button("forgetPassword"));return;
+            case 12:
+                if (service->property("notice").toString()!="forgotten"){fail("forget");return;}
+                p.stage=13;click(button("serverConnect"));return;
+            case 14:
+                if (error!="notSaved"){fail("password still stored");return;}
                 p.stage=-1; std::fprintf(stderr,"PASS: local DAV\n"); QCoreApplication::exit(0);return;
             }
             return;
@@ -261,6 +305,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
         if (result["failed"].toBool()) { fail("search error"); return; }
         switch (p.stage) {
         case 0:
+            if (search->property("revision").toUInt()==0) return;
             if (!pointer(root->findChild<QQuickItem*>("globalSearchButton"), Qt::LeftButton)) { fail("search button"); return; }
             ++p.stage; return;
         case 1:
@@ -269,7 +314,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
         case 2:
             if (!result.contains("rows")) return;
             if (!result["rows"].toArray().isEmpty() || !result["indexed"].toBool()) { fail("empty index"); return; }
-            if (result["reused"].toBool() != (qEnvironmentVariableIntValue("HICS_SEARCH_REOPEN")==1)) { fail("cold/warm catalog"); return; }
+            if (!result["reused"].toBool()) { fail("startup catalog missing"); return; }
             input("АРТАЛ"); ++p.stage; return;
         case 3:
             if (!result.contains("rows")) return;
@@ -307,15 +352,29 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
             if (result["refreshed"].toInt()!=1 || result["rows"].toArray().first().toObject()["uri"].toString()!=target) {
                 fail("incremental removal"); return;
             }
-            key(Qt::Key_Escape); p.stage=4; return;
+            root->setProperty("lastIndexRevision",search->property("revision"));
+            key(Qt::Key_Escape); p.stage=15; return;
+        case 15: {
+            if (popup->property("visible").toBool() || search->property("revision")==root->property("lastIndexRevision")) return;
+            root->setProperty("lastIndexRevision",search->property("revision"));
+            QFile file(home+"/Docs/idle.txt");
+            if (!file.open(QIODevice::WriteOnly|QIODevice::NewOnly) || file.write("preserve")!=8 || !file.flush()) {fail("idle fixture");return;}
+            ++p.stage;return;
+        }
+        case 16:
+            if (search->property("revision")==root->property("lastIndexRevision")) return;
+            root->setProperty("lastIndexRevision",search->property("revision"));
+            if (!QFile::remove(home+"/Docs/idle.txt")) {fail("idle cleanup");return;}
+            p.stage=4;return;
         case 4:
-            if (popup->property("visible").toBool()) return;
+            if (popup->property("visible").toBool() || search->property("revision")==root->property("lastIndexRevision")) return;
             key(Qt::Key_F, Qt::ControlModifier | Qt::ShiftModifier); ++p.stage; return;
         case 5:
             if (!popup->property("opened").toBool() || !query->hasActiveFocus()) return;
             input("кварт"); key(Qt::Key_Return); ++p.stage; return;
         case 6:
             if (result["rows"].toArray().size()!=1) return;
+            if (!result["reused"].toBool() || result["refreshed"].toInt()!=0) {fail("missed background commit");return;}
             key(Qt::Key_Down); key(Qt::Key_Return); ++p.stage; return;
         case 7:
             if (popup->property("visible").toBool() || model->property("selectedCount").toInt()!=1) return;

@@ -6,18 +6,20 @@ rust-version.workspace = true
 license.workspace = true
 [dependencies]
 hics-fm-core.workspace = true
+hics-fm-vfs.workspace = true
 gio = { version = "=0.20.12", features = ["v2_66"] }
 serde_json.workspace = true
 rustix = { version = "=1.1.2", features = ["fs"] }
-tokio = { workspace = true, features = ["io-util"] }
-reqwest = { version = "=0.12.23", default-features = false, features = ["rustls-tls-native-roots"] }
+tokio = { workspace = true, features = ["io-util", "fs"] }
+reqwest = { version = "=0.12.23", default-features = false, features = ["rustls-tls-native-roots","stream"] }
 quick-xml = "=0.37.5"
 russh = { version = "=0.59.0", default-features = false, features = ["ring"] }
 russh-sftp = "=2.1.1"
 zeroize = "=1.8.2"
 percent-encoding = "=2.3.2"
+tempfile.workspace = true
+libsecret = "=0.7.0"
+getrandom = "=0.3.4"
+tokio-util = { workspace = true, features = ["io"] }
 [lints]
 workspace = true
-
-[dev-dependencies]
-tempfile.workspace = true

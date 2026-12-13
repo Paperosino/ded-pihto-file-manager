@@ -6,6 +6,7 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
+gio = {version="=0.20.12", features=["v2_66"]}
 hics-fm-core.workspace = true
 hics-fm-unicode = { path = "../hics-fm-unicode" }
 tantivy = { version = "=0.22.1", default-features = false, features = ["mmap", "lz4-compression"] }

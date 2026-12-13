@@ -7,6 +7,7 @@ pub(super) fn parse_dav(base: &Url, data: &[u8]) -> Result<Vec<Entry>> {
     let mut path = Vec::new();
     let mut href = String::new();
     let mut directory = false;
+    let mut etag = None;
     let mut multi = false;
     let mut seen = std::collections::HashSet::new();
     loop {
@@ -21,6 +22,7 @@ pub(super) fn parse_dav(base: &Url, data: &[u8]) -> Result<Vec<Entry>> {
                     match e.local_name().as_ref() {
                         b"multistatus" => "multi",
                         b"href" => "href",
+                        b"getetag" => "etag",
                         b"response" => "response",
                         b"collection" => "collection",
                         b"propstat" => "propstat",
@@ -36,6 +38,7 @@ pub(super) fn parse_dav(base: &Url, data: &[u8]) -> Result<Vec<Entry>> {
                     ["multi"] => multi = true,
                     ["multi", "response"] => {
                         href.clear();
+                        etag = None;
                         directory = false;
                     },
                     ["multi", "response", "propstat", "prop", "type", "collection"] => {
@@ -47,9 +50,13 @@ pub(super) fn parse_dav(base: &Url, data: &[u8]) -> Result<Vec<Entry>> {
             Event::Text(t) if path == ["multi", "response", "href"] => {
                 href.push_str(&t.unescape().map_err(|_| "connection")?);
             },
+            Event::Text(t) if path == ["multi", "response", "propstat", "prop", "etag"] => {
+                etag = strong_tag(&t.unescape().map_err(|_| "connection")?);
+            },
             Event::End(_) => {
                 if path == ["multi", "response"] {
-                    if let Some(entry) = dav_child(base, href.trim(), directory) {
+                    if let Some(mut entry) = dav_child(base, href.trim(), directory) {
+                        entry.etag = etag.take();
                         if seen.insert(entry.label.clone()) {
                             entries.push(entry);
                         }
@@ -89,7 +96,7 @@ fn dav_child(base: &Url, href: &str, directory: bool) -> Option<Entry> {
     if directory && !url.path().ends_with('/') {
         url.path_segments_mut().ok()?.push("");
     }
-    Some(Entry { label, url, directory })
+    Some(Entry { label, url, directory, etag: None })
 }
 
 #[cfg(test)]
