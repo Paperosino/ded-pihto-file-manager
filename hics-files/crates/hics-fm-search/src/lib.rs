@@ -26,6 +26,7 @@ const VERSION: u64 = 1;
 struct Snapshot {
     root: PathBuf,
     dirs: Vec<(PathBuf, (u64, i64, i64))>,
+    rules: Vec<(PathBuf, (u64, i64, i64))>,
     index: Index,
     _directory: tempfile::TempDir,
     partial: bool,
@@ -75,8 +76,8 @@ fn private_cache() -> Result<PathBuf> {
         return Err("invalid cache".into());
     }
     let path = base.join("hics-fm/index");
-    fs::DirBuilder::new().recursive(true).mode(0o700).create(&path)?;
     for dir in [base.join("hics-fm"), path.clone()] {
+        fs::DirBuilder::new().recursive(true).mode(0o700).create(&dir)?;
         let meta = fs::symlink_metadata(&dir)?;
         // SAFETY: geteuid reads only the effective id of this process.
         if !meta.is_dir() || meta.uid() != unsafe { libc::geteuid() } || meta.mode() & 0o022 != 0 {
@@ -207,9 +208,25 @@ fn build(root: &Path, base: &Path, respect: bool, cancel: &impl Fn() -> bool) ->
     let index = Index::create_in_dir(directory.path(), schema.build())?;
     index.tokenizers().register("name_ngram", NgramTokenizer::all_ngrams(1, 3)?);
     let mut writer = index.writer_with_num_threads::<TantivyDocument>(1, 20_000_000)?;
+    // Editing an existing ignore file need not touch the parent directory.
+    let mut rules = Vec::new();
+    let mut remember_rules = |dir: &Path| {
+        if respect {
+            for name in [".gitignore", ".ignore", ".git/info/exclude"] {
+                let path = dir.join(name);
+                if let Ok(meta) = path.symlink_metadata() {
+                    rules.push((path, stamp(&meta)));
+                }
+            }
+        }
+    };
+    for ancestor in root.ancestors().skip(1) {
+        remember_rules(ancestor);
+    }
     let mut dirs = Vec::new();
     let partial = walk(root, respect, cancel, |p, m| {
         if m.is_dir() {
+            remember_rules(p);
             dirs.push((p.to_owned(), stamp(m)));
         }
         if p != root {
@@ -232,6 +249,7 @@ fn build(root: &Path, base: &Path, respect: bool, cancel: &impl Fn() -> bool) ->
     Ok(Snapshot {
         root: root.to_owned(),
         dirs,
+        rules,
         index,
         _directory: directory,
         partial,
@@ -268,6 +286,10 @@ fn run(
                 && s.respect_ignore == respect
                 && !s.partial
                 && !s.dirs.is_empty()
+                && root.ancestors().all(|p| p.join(".hics-noindex").symlink_metadata().is_err())
+                && s.rules.iter().all(|(p, expected)| {
+                    !cancel() && p.symlink_metadata().is_ok_and(|m| stamp(&m) == *expected)
+                })
                 && s.dirs.iter().all(|(p, expected)| {
                     !cancel()
                         && p.symlink_metadata().is_ok_and(|m| m.is_dir() && stamp(&m) == *expected)
@@ -379,6 +401,10 @@ mod tests {
         assert_eq!(a["rows"].as_array().map(Vec::len), Some(1));
         assert_eq!(a["rows"], query("АРТаЛ", false)?["rows"]);
         assert_eq!(query("кв", true)?["reused"], true);
+        fs::write(root.join(".gitignore"), "ignored/\nsub/\n")?;
+        assert_eq!(query("кв", true)?["rows"], json!([]));
+        fs::write(root.join(".gitignore"), "ignored/\n")?;
+        assert_eq!(query("кв", true)?["rows"], a["rows"]);
         fs::rename(root.join("sub"), root.join("moved"))?;
         let b = query("кв", true)?;
         assert_eq!(b["reused"], false);
