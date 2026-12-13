@@ -9416,7 +9416,7 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "crates/hics-fm-storage/src/native.rs: Text preview requests byte range, accepts partial or bounded full response. Complete file transfer outstanding."
+    "crates/hics-fm-storage/src/native.rs: Text preview requests byte range, accepts partial or bounded full response. Interrupted downloads with strong validators check exact suffix ranges and restart from zero on HTTP 200."
    ],
    "verification_evidence": [
     "cargo test -p hics-fm-storage, cargo run -p hics-fm-storage --example sftp_acceptance and scripts/batch-rename-smoke.py --flow dav"
@@ -10220,9 +10220,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 1428,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "crates/hics-fm-storage/src/native/transfer.rs: single conditional WebDAV download retry. No SFTP recovery or sustained outage coverage."
+   ],
+   "verification_evidence": [
+    "scripts/dav_fixture.py: loopback HTTPS truncation, Range and full restart, SHA-256 of published file. Run --flow dav with HICS_FM_DAV_RESTART_FIRST=0 and 1."
+   ]
   },
   {
    "id": "REQ-NET-130",

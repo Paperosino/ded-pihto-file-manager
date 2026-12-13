@@ -1,5 +1,7 @@
 """Loopback-only WebDAV acceptance fixture. The client must trust a private test CA."""
 import base64
+import hashlib
+import os
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import ssl
 import subprocess
@@ -9,6 +11,7 @@ from private_keyring import isolated
 
 
 def exercise(env, binary, case):
+    restart_first = os.environ.get('HICS_FM_DAV_RESTART_FIRST') == '1'
     key = case / 'test.key'
     cert = case / 'test.crt'
     ca = case / 'ca.crt'
@@ -72,13 +75,31 @@ def exercise(env, binary, case):
 
             assert self.path == '/docs/Notes/read%20me.txt'
             assert self.headers.get('Authorization') == expected
-            if self.headers.get('Range') is None:
+            requested = self.headers.get('Range')
+            body = files[self.path]
+            if requested is None:
                 calls.append('download')
-                self.respond(200, files[self.path])
-            else:
-                assert self.headers.get('Range') == 'bytes=0-65535'
+                self.send_response(200)
+                self.send_header('Content-Length', str(len(body)))
+                self.end_headers()
+                self.wfile.write(body[:7])
+                self.wfile.flush()
+                self.close_connection = True
+            elif requested == 'bytes=0-65535':
                 calls.append('read')
-                self.respond(206, files[self.path])
+                self.respond(200, body)
+            else:
+                assert requested == 'bytes=7-', requested
+                if (calls.count('download') == 1) != restart_first:
+                    calls.append('resume')
+                    self.send_response(206)
+                    self.send_header('Content-Range', f'bytes 7-{len(body)-1}/{len(body)}')
+                    self.send_header('Content-Length', str(len(body)-7))
+                    self.end_headers()
+                    self.wfile.write(body[7:])
+                else:
+                    calls.append('restart')
+                    self.respond(200, body)
 
         def do_PUT(self):
             assert self.headers.get('Authorization') == expected
@@ -131,11 +152,12 @@ def exercise(env, binary, case):
     (case / 'dav.log').write_bytes(run.stderr)
     assert run.returncode == 0 and b'PASS: local DAV' in run.stderr, run.stderr[-1700:]
     assert b'hics-fm-qml:' not in run.stderr
-    assert calls == ['denied', '/docs/', '/docs/Notes/', 'read', 'download', 'download',
+    first, second = ('restart', 'resume') if restart_first else ('resume', 'restart')
+    assert calls == ['denied', '/docs/', '/docs/Notes/', 'read', 'download', first, 'download', second,
                      'copy', '/docs/Notes/', 'mkdir', '/docs/Notes/', 'put', 'move',
                      '/docs/Notes/', '/docs/', '/docs/'], calls
     assert not pending and files['/docs/Notes/a.txt'] == b'a.txt\x00\xff'
     assert files['/docs/Notes/remote-copy.txt'] == b'Hello from WebDAV'
     downloaded = case / 'home/read me.txt'
-    assert downloaded.read_bytes() == b'Hello from WebDAV'
+    assert hashlib.sha256(downloaded.read_bytes()).digest() == hashlib.sha256(b'Hello from WebDAV').digest()
     downloaded.unlink()

@@ -10,6 +10,9 @@ use std::{
 };
 use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt};
 
+mod suffix;
+use suffix::validate_suffix;
+
 const CHUNK: usize = 32768;
 
 fn local_path(uri: &str) -> Result<PathBuf> {
@@ -100,24 +103,7 @@ impl Browser {
         let mut out = tokio::fs::File::from_std(stage);
         match &self.transport {
             Transport::Dav { client, user, password } => {
-                let mut response = send(
-                    conditional(client.get(row.url.clone()), row.etag.as_deref()),
-                    user,
-                    password,
-                )
-                .await?;
-                if response.status().as_u16() != 200 {
-                    return Err("connection");
-                }
-                let expected = response.content_length();
-                let mut sum = 0;
-                while let Some(bytes) = response.chunk().await.map_err(|_| "connection")? {
-                    out.write_all(&bytes).await.map_err(|_| "local")?;
-                    sum += bytes.len() as u64;
-                }
-                if expected.is_some_and(|n| n != sum) {
-                    return Err("changed");
-                }
+                download_dav(client, user, password, row, &mut out).await?;
             },
             Transport::Sftp { session, .. } => {
                 let mut src =
@@ -327,4 +313,67 @@ async fn write_sftp(
         return Err("transfer");
     }
     file.shutdown().await.map_err(|_| "transfer")
+}
+
+async fn download_dav(
+    client: &Client,
+    user: &str,
+    password: &str,
+    row: &Entry,
+    out: &mut tokio::fs::File,
+) -> Result<()> {
+    use tokio::io::AsyncSeekExt;
+    let mut offset = 0_u64;
+    let mut total = None;
+    for attempt in 0..=1 {
+        let mut request = conditional(client.get(row.url.clone()), row.etag.as_deref())
+            .header("Accept-Encoding", "identity");
+        if attempt != 0 {
+            request = request.header("Range", format!("bytes={offset}-"));
+        }
+        let mut response = send(request, user, password).await?;
+        if let (Some(tag), Some(actual)) = (&row.etag, response.headers().get("etag")) {
+            if actual.as_bytes() != tag.as_bytes() {
+                return Err("changed");
+            }
+        }
+        match response.status().as_u16() {
+            200 if attempt == 0 => total = response.content_length(),
+            200 => {
+                // Server ignored Range. Never append a full representation.
+                out.rewind().await.map_err(|_| "local")?;
+                out.set_len(0).await.map_err(|_| "local")?;
+                offset = 0;
+            },
+            206 if attempt != 0 => {
+                let range = response.headers().get("content-range").and_then(|v| v.to_str().ok());
+                validate_suffix(range, offset, total.ok_or("changed")?)?;
+            },
+            412 => return Err("changed"),
+            _ => return Err("connection"),
+        }
+        if let (Some(size), Some(length)) = (total, response.content_length()) {
+            if size.checked_sub(offset) != Some(length) {
+                return Err("changed");
+            }
+        }
+        loop {
+            match response.chunk().await {
+                Ok(Some(bytes)) => {
+                    offset = offset.checked_add(bytes.len() as u64).ok_or("changed")?;
+                    if total.is_some_and(|size| offset > size) {
+                        return Err("changed");
+                    }
+                    out.write_all(&bytes).await.map_err(|_| "local")?;
+                },
+                Ok(None) if total.is_none_or(|size| size == offset) => return Ok(()),
+                _ => break,
+            }
+        }
+        // Resume only a known, incomplete representation under a strong If-Match.
+        if row.etag.is_none() || total.is_none_or(|size| offset >= size) {
+            return Err("connection");
+        }
+    }
+    Err("connection")
 }
