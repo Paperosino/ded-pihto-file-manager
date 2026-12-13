@@ -1,6 +1,8 @@
 """Isolated protocol acceptance. No configured shares, secrets or system mounts."""
 
+import json
 import os
+import re
 import secrets
 import socket
 import socketserver
@@ -10,7 +12,9 @@ import time
 
 
 def launch(env, binary, case, port, secret, unlock=None, swap=None):
-    env.update(HICS_PROTOCOL_PORT=str(port), HICS_PROTOCOL_FIXTURE=secret)
+    env.update(
+        HICS_PROTOCOL_PORT=str(port), HICS_PROTOCOL_FIXTURE=secret, HICS_FM_NET_TRACE="1"
+    )
     with subprocess.Popen(
         [binary, "--smoke-test"],
         env=env,
@@ -44,6 +48,28 @@ def launch(env, binary, case, port, secret, unlock=None, swap=None):
                 client.kill()
                 client.wait()
     assert secret.encode() not in output
+    events = [
+        json.loads(line) for line in output.splitlines() if line.startswith(b'{"connection":')
+    ]
+    assert events
+    opened = set()
+    closed = set()
+    for event in events:
+        assert set(event) == {
+            "connection", "scheme", "event", "net_connection_active", "lifetime_ms"
+        }
+        key = event["connection"]
+        assert re.fullmatch("[0-7][0-9A-HJKMNP-TV-Z]{25}", key)
+        assert event["scheme"] in {"smb", "ftp", "ftps"}
+        assert event["lifetime_ms"] >= 0
+        if event["event"] == "open":
+            assert key not in opened and event["net_connection_active"] == 1
+            opened.add(key)
+        else:
+            assert event["event"] == "close" and event["net_connection_active"] == 0
+            assert key in opened and key not in closed
+            closed.add(key)
+    assert closed
     (case / "protocol.log").write_bytes(output)
     assert client.returncode == 0 and b"PASS: protocol transfer" in output, output[
         -1000:
@@ -204,6 +230,12 @@ exec smbd --foreground --no-process-group""".replace(
         assert (case / "frame.restart.png").exists()
         assert conn.loadfile("test.txt") == b"hello\n" and not record.exists()
         assert json.loads(send("", "list", b"").stdout)[1] == ""
+
+        payload = bytes(range(256)) * 8193 + b"tail"
+        sent = send("credit-window", len(payload), payload + b"!")
+        assert sent.returncode == 0, sent.stderr[-300:]
+        assert conn.loadfile("credit-window") == payload
+        conn.unlink("credit-window")
 
         conn.savefile("restart", b"first")
         record = crash("restart", "crash-after")

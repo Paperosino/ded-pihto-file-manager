@@ -9024,9 +9024,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 147,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "HostLease reserves two native session slots per normalized host across protocols, ports and paths. FTP blocking workers retain their slot until exit."
+   ],
+   "verification_evidence": [
+    "host_budget_survives_worker_and_ignores_port_path_and_scheme plus SFTP recovery. Raw concurrent sockets during cleanup and GVfs-managed sessions not measured."
+   ]
   },
   {
    "id": "REQ-NET-006",
@@ -9046,18 +9050,26 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 149,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "SessionSecret redacts Debug. Browser rejects URI userinfo. App disables dumps before starting Qt, SMB worker repeats this after exec and receives input through stdin. Network traces only use an allowlist."
+   ],
+   "verification_evidence": [
+    "Reviewed Debug derives and process arguments in hics-fm-storage. session_debug_is_redacted, saved_place_survives_restart_without_credentials_or_payload and protocol_fixture.py, s3_fixture.py check generated secrets against logs and stored state."
+   ]
   },
   {
    "id": "REQ-NET-008",
    "source": "docs/spec/17-network-remote.md",
    "line": 150,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "connection.rs assigns a ULID per native Browser, GVfs attach or mounted share open. Reconnects retain the Browser identity. HICS_FM_NET_TRACE=1 exports JSON lifecycle events with net_connection_active and lifetime_ms."
+   ],
+   "verification_evidence": [
+    "trace_pairs_only_opaque_ids and protocol_fixture.py inspect event fields, ULID syntax, unique opens, matching closes, active gauge and absence of the generated fixture secret."
+   ]
   },
   {
    "id": "REQ-NET-009",
@@ -9278,9 +9290,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 378,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Samba owns read credits. Native SMB writes use smbprotocol 1.17 sequence_lock and sequence_window before each WRITE. The library charges credits on send and replenishes on response. Fail closed if the grant is exhausted with no reply pending."
+   ],
+   "verification_evidence": [
+    "scripts/test-smb-credits.py simulates 8 credits, depletion, regrant, legacy single credit and negotiated caps. protocol_fixture.py verifies 2097412 bytes including a short tail against Samba."
+   ]
   },
   {
    "id": "REQ-NET-028",
@@ -10057,9 +10073,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 1103,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "LocalBackend directory streams for mounted shares buffer one listing batch while the producer builds one. DirStream drop and close cancel the child and close the receiver. Native explicit directory selections do not prefetch other directories."
+   ],
+   "verification_evidence": [
+    "prefetch_includes_the_producer_batch and cancellation_releases_a_backpressured_producer exercise queue saturation and cancellation with 5000 real entries."
+   ]
   },
   {
    "id": "REQ-NET-095",
@@ -10171,12 +10191,12 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 1204,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-storage/src/native.rs: TLS chain verified through native roots, redirects disabled. HTTPS checked with a test-only root."
+    "WebDAV and FTPS use rustls-native-certs. S3 object_store uses reqwest native roots. FTPS explicit leaf confirmation per REQ-NET-053 still verifies validity, host and signatures."
    ],
    "verification_evidence": [
-    "cargo test -p hics-fm-storage, cargo run -p hics-fm-storage --example sftp_acceptance and scripts/batch-rename-smoke.py --flow dav"
+    "Source audit for danger_accept_invalid and allow_invalid_certificates across storage found no bypass. only_tls12_and_tls13_with_aead, RU/EN FTPS, HTTPS DAV and MinIO TLS passed."
    ]
   },
   {
@@ -10364,9 +10384,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 1380,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "WebDAV send maps 401 and 403 to signIn before retry handling. upload::transient excludes signIn. GOA token renewal is external."
+   ],
+   "verification_evidence": [
+    "dav_denial_is_terminal counts requests on a loopback HTTP server for GET and OPTIONS plus PUT with each denial. Zero retry callbacks. No live OAuth account used."
+   ]
   },
   {
    "id": "REQ-NET-122",

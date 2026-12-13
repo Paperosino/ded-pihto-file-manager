@@ -54,6 +54,13 @@ pub(super) fn list(cancel: &Cancellable) -> Result<Vec<Value>> {
 }
 
 pub(super) fn open(row: &Value, cancel: &Cancellable) -> Result<Value> {
+    let _connection = crate::connection::ConnectionId::start(if row["nfs"] == true {
+        "nfs"
+    } else if row["fuse"] == true {
+        "fuse"
+    } else {
+        "mounted"
+    });
     let mut first = true;
     loop {
         if cancel.is_cancelled() {

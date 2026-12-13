@@ -15,6 +15,7 @@ pub use trust::CertificateChoice;
 const TIMEOUT: Duration = Duration::from_secs(10);
 
 pub(super) struct Login {
+    pub lease: Arc<crate::admission::HostLease>,
     pub choice: CertificateChoice,
     pub user: String,
     pub password: SessionSecret,
@@ -99,7 +100,9 @@ impl Login {
         let pasv = self.pasv.load(Ordering::Relaxed);
         let sockets = Arc::new(Mutex::new(Some(Vec::new())));
         let _close = Close(sockets.clone());
+        let lease = self.lease.clone();
         tokio::task::spawn_blocking(move || {
+            let _lease = lease;
             let addr = (host.as_str(), port)
                 .to_socket_addrs()
                 .map_err(|_| "offline")?

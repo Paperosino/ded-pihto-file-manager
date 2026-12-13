@@ -23,7 +23,8 @@ python3 -B -c 'import samba'
 docker info >/dev/null
 run=$(mktemp -d "$root/net.XXXXXXXX")
 echo "Network acceptance output: $run"
-cargo test --offline --locked -p hics-fm-storage --lib --tests
+python3 -B scripts/test-smb-credits.py
+cargo test --offline --locked -p hics-fm-storage --lib --tests --features network-acceptance
 cargo build --offline --locked -p hics-fm-app
 cargo build --offline --locked -p hics-fm-storage --example sftp_acceptance
 sftp="$CARGO_TARGET_DIR/debug/examples/sftp_acceptance"

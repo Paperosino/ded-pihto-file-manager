@@ -224,7 +224,7 @@ impl VfsBackend for LocalBackend {
         let runtime = tokio::runtime::Handle::try_current().map_err(|_| {
             VfsError::InvalidInput("listing requires a running Tokio runtime".into())
         })?;
-        let (sender, receiver) = mpsc::channel(8);
+        let (sender, receiver) = listing_channel();
         let context = context.child();
         let stream_context = context.clone();
         let uri = uri.clone();
@@ -481,4 +481,22 @@ impl LocalBackend {
         let uri = uri.clone();
         blocking::run(context, move || prepare::open(&uri))
     }
+}
+
+// A single producer builds the next batch while one waits in the channel.
+// A second buffered slot would allow three batches ahead of the consumer.
+fn listing_channel<T>() -> (mpsc::Sender<T>, mpsc::Receiver<T>) {
+    mpsc::channel(1)
+}
+
+#[tokio::test]
+async fn prefetch_includes_the_producer_batch() -> Result<(), Box<dyn std::error::Error>> {
+    let (sender, mut receiver) = listing_channel();
+    sender.try_send(1)?;
+    assert!(matches!(sender.try_send(2), Err(mpsc::error::TrySendError::Full(2))));
+    assert_eq!(receiver.recv().await, Some(1));
+    sender.try_send(2)?;
+    receiver.close();
+    assert_eq!(sender.send(3).await.map_err(|e| e.0), Err(3));
+    Ok(())
 }

@@ -473,6 +473,7 @@ async fn exercise() -> TestResult {
     assert_eq!(recovered.download(0, &folder).await.err(), Some("exists"));
     std::fs::remove_file(&path)?;
     MODE.store(3, SeqCst);
+    drop(recovered);
     let (mut changed, _) = login("local-fixture").await?;
     assert_eq!(changed.download(0, &folder).await.err(), Some("changed"));
     assert!(!path.exists());
@@ -481,6 +482,7 @@ async fn exercise() -> TestResult {
         REFUSED.load(SeqCst)
     );
     MODE.store(5, SeqCst);
+    drop(changed);
     let (mut stalled, _) = login("local-fixture").await?;
     attempts = 0;
     stalled.download_reporting(0, &folder, || attempts += 1).await?;
@@ -488,6 +490,7 @@ async fn exercise() -> TestResult {
     assert_eq!(Sha256::digest(std::fs::read(&path)?), Sha256::digest(payload()));
     std::fs::remove_file(&path)?;
     MODE.store(7, SeqCst);
+    drop(stalled);
     let (mut cancelled, _) = use_agent().await?;
     let interrupt = tokio::sync::Notify::new();
     tokio::select! {
@@ -496,6 +499,7 @@ async fn exercise() -> TestResult {
     }
     assert!(!path.exists());
     MODE.store(11, SeqCst);
+    drop(cancelled);
     let (mut uploader, _) = use_agent().await?;
     attempts = 0;
     let view = uploader
@@ -529,6 +533,7 @@ async fn exercise() -> TestResult {
         "PASS: SFTP upload lost acknowledgement, digest, changed prefix, cleanup after refusal and cancellation"
     );
     MODE.store(9, SeqCst);
+    drop(uploader);
     let (mut recheck, _) = use_agent().await?;
     rotate.store(true, SeqCst);
     let before = PASSWORDS.load(SeqCst);

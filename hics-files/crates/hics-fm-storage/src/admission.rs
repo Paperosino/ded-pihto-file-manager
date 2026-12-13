@@ -50,3 +50,34 @@ impl Drop for Admission {
         }
     }
 }
+
+// Reserve both control and data capacity for FTP, and room for asynchronous
+// recovery/cleanup on the other native transports. Two SFTP sessions at most.
+static HOSTS: LazyLock<Mutex<HashMap<String, usize>>> = LazyLock::new(Mutex::default);
+pub(crate) struct HostLease(String);
+impl HostLease {
+    pub(crate) fn reserve(url: &reqwest::Url) -> Result<std::sync::Arc<Self>> {
+        let host = url.host_str().ok_or("invalid")?.trim_end_matches('.').to_ascii_lowercase();
+        if host.is_empty() {
+            return Err("invalid");
+        }
+        let mut hosts = HOSTS.lock().map_err(|_| "unavailable")?;
+        let count = hosts.entry(host.clone()).or_default();
+        if *count >= 2 {
+            return Err("backendUnavailable");
+        }
+        *count += 1;
+        Ok(std::sync::Arc::new(Self(host)))
+    }
+}
+impl Drop for HostLease {
+    fn drop(&mut self) {
+        let mut hosts = HOSTS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(count) = hosts.get_mut(&self.0) {
+            *count -= 1;
+            if *count == 0 {
+                hosts.remove(&self.0);
+            }
+        }
+    }
+}

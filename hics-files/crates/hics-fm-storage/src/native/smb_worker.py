@@ -254,6 +254,19 @@ def change(
         conn.close(handle)
 
 
+def write_window(connection, remaining):
+    """smbprotocol debits on send and replenishes on reply, under this lock."""
+    with connection.sequence_lock:
+        window = connection.sequence_window
+        available = window["high"] - window["low"]
+    if available <= 0:
+        # This worker waits for each acknowledgement. With no pending reply
+        # there is no way to earn more credits without exceeding the grant.
+        raise ConnectionError("SMB credit window exhausted")
+    credits = available if connection.supports_multi_credit else 1
+    return min(remaining, connection.max_write_size, credits * 65536, 1024 * 1024)
+
+
 class Writer:
     """A signed SMB2+ session with explicit flush on the writing handle."""
 
@@ -344,7 +357,7 @@ def upload(conn, path, length, security, smb, action, writer, receipt, journal_f
             offset = 0
             while offset < length:
                 chunk = sys.stdin.buffer.read(
-                    min(65536, writer.connection.max_write_size, length - offset)
+                    write_window(writer.connection, length - offset)
                 )
                 if not chunk or handle.write(chunk, offset) != len(chunk):
                     return "changed"

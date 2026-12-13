@@ -1,5 +1,8 @@
 //! Worker-only storage adapters. Persist validated connection metadata only on explicit save.
 mod admission;
+mod connection;
+#[cfg(test)]
+mod host_tests;
 pub use admission::Admission;
 mod mtp;
 pub mod native;
@@ -105,6 +108,7 @@ fn network(text: &str, cancel: &Cancellable) -> Result<Value> {
     mount_gvfs(text, uri.scheme().as_str(), cancel)
 }
 fn mount_gvfs(text: &str, scheme: &str, cancel: &Cancellable) -> Result<Value> {
+    let _connection = connection::ConnectionId::start(scheme);
     if cancel.is_cancelled() {
         return Err("cancelled");
     }

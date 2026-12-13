@@ -74,8 +74,10 @@ pub struct Browser {
     stack: Vec<Url>,
     entries: Vec<Entry>,
     smb_pending: Option<(Url, String, Value)>,
+    _lease: Arc<crate::admission::HostLease>,
+    _connection: crate::connection::ConnectionId,
 }
-fn endpoint(text: &str) -> Result<Url> {
+pub(crate) fn endpoint(text: &str) -> Result<Url> {
     super::address(text)?;
     let text = if let Some(rest) = text.strip_prefix("davs://") {
         format!("https://{rest}")
@@ -156,6 +158,8 @@ impl Browser {
         choice: CertificateChoice,
     ) -> Result<(Self, Value)> {
         let url = endpoint(text)?;
+        let lease = crate::admission::HostLease::reserve(&url)?;
+        let connection_id = crate::connection::ConnectionId::start(url.scheme());
         if agent && (url.scheme() != "sftp" || remember || !password.is_empty()) {
             return Err("invalid");
         }
@@ -192,6 +196,7 @@ impl Browser {
                 user,
                 password: SessionSecret(password),
                 pasv: false.into(),
+                lease: lease.clone(),
             })
         } else if url.scheme() == "smb" {
             if user.is_empty() || password.is_empty() {
@@ -226,8 +231,15 @@ impl Browser {
                 .map_err(|_| "connection")?;
             Transport::Dav { client, user, password: SessionSecret(password) }
         };
-        let mut browser =
-            Browser { profile, transport, stack: vec![], entries: vec![], smb_pending: None };
+        let mut browser = Browser {
+            _lease: lease,
+            _connection: connection_id,
+            profile,
+            transport,
+            stack: vec![],
+            entries: vec![],
+            smb_pending: None,
+        };
         let mut view = browser.list(url).await?;
         if let Some((url, user, password)) = save {
             if auth::vault(&url, &user, auth::Operation::Save(password)).await.is_err() {

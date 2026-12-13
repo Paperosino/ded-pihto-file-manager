@@ -665,3 +665,7 @@ async fn download_dav(
     }
     Err("connection")
 }
+
+#[cfg(all(test, feature = "network-acceptance"))]
+#[path = "../../../../tests/network/dav_denial.rs"]
+mod denial;
