@@ -275,6 +275,7 @@ Dialog {
                 if (service.failure.startsWith("certificate:"))
                     return dialog.offeredHash ? qsTr("Verify this SHA-256 fingerprint with the server owner. Re-enter your password before trusting this certificate for this session.") : ""
                 switch (service.failure) {
+                case "invalidName": return qsTr("Choose a valid name. Check the characters, length and ending.")
                 case "invalid": return qsTr("Enter a server address without credentials or query parameters.")
                 case "smbRestored": return qsTr("The connection was interrupted. The original file is back in place. Retry the replacement.")
                 case "smbWriterUnavailable": return qsTr("SMB writes require the smbprotocol Python package.")

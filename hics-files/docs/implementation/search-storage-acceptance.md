@@ -263,3 +263,7 @@ QT_SCALE_FACTOR=1.25 HICS_SFTP_LANG=en HICS_SFTP_GUI_CASE="$run/en" "$CARGO_TARG
 ### NFS mount plans (NET-033/036/037)
 
 Use scripts/batch-rename-smoke.py --flow nfs. RU and EN (125%, reduced motion) passed with a spaced export, explicit options on/off, exact clipboard text and address change. Reviewed the Russian frame. The application never executes mount. Unit fixtures cover kernel export/root matching, IPv6, invalid addresses and quoting. No mount.nfs helper or live NFS mount here. Live open, stale handles and hard-mount deadlines remain unverified.
+
+### Проверка имён (NET-126)
+
+Проверяются исходные сегменты пути до удаления точек парсером URL. Имя назначения проверяется отдельно как текст, без повторного декодирования. Например, введённое в редакторе имя %2F сохраняется буквально. Табличный тест охватывает SFTP, FTP, FTPS, DAVS, SMB. В --flow smb диалог сохраняет bad:name и позволяет заменить его на folder. Пройдены RU и EN, проверен русский снимок ошибки.

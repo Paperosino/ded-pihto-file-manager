@@ -40,6 +40,15 @@ fn address(text: &str) -> Result<glib::Uri> {
     {
         return Err("invalid");
     }
+    // Validate before either URI parser can collapse literal or encoded dot segments.
+    let (_, raw) = text.split_once("://").ok_or("invalid")?;
+    for segment in raw.split('/').skip(1).filter(|v| !v.is_empty()) {
+        let name =
+            percent_encoding::percent_decode_str(segment).decode_utf8().map_err(|_| "invalid")?;
+        if !native::component(uri.scheme().as_str(), &name) {
+            return Err("invalid");
+        }
+    }
     Ok(uri)
 }
 fn network_error(error: &glib::Error) -> &'static str {

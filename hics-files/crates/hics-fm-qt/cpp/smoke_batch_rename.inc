@@ -274,6 +274,13 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
                 click(button("createRemoteFolder"));return;
             case 14:
                 if (!button("remoteName")) {fail("SMB folder input");return;}
+                button("remoteName")->setProperty("text","bad:name");
+                p.stage=80;click(button("remoteConfirm"));return;
+            case 81:
+                if (error!="invalidName" || !button("storageError") || !button("remoteName") ||
+                    button("remoteName")->property("text").toString()!="bad:name" ||
+                    !window->grabWindow().save(m_output+".invalid-name.png")) {fail("SMB invalid name");return;}
+                p.stage=14;
                 button("remoteName")->setProperty("text","folder");
                 click(button("remoteConfirm"));return;
             case 15:

@@ -3317,6 +3317,10 @@ Details: %2</source>
             <translation>Копировать команду</translation>
         </message>
         <message>
+            <source>Choose a valid name. Check the characters, length and ending.</source>
+            <translation>Проверьте символы, длину и окончание имени.</translation>
+        </message>
+        <message>
             <source>Signed SMB connection</source>
             <translation>SMB · подпись включена</translation>
         </message>

@@ -101,6 +101,10 @@ fn decode(s: &str) -> Result<String> {
         .map(|s| s.into_owned())
         .map_err(|_| "invalid")
 }
+pub(super) fn component(scheme: &str, name: &str) -> bool {
+    if scheme == "smb" { smb::valid_component(name) } else { valid_name(name) }
+}
+
 fn valid_name(s: &str) -> bool {
     !s.is_empty()
         && !matches!(s, "." | "..")

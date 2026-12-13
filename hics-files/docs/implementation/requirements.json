@@ -10309,9 +10309,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 1385,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-storage/src/lib.rs checks decoded raw path components before URI normalization. native/transfer.rs validates destination names including SMB restrictions before transfer. NFS paths are validated in shares/nfs.rs."
+   ],
+   "verification_evidence": [
+    "protocol_names_are_checked_before_normalization_or_io, nfs_command_is_quoted_and_options_are_optional, scripts/batch-rename-smoke.py --flow smb rejects bad:name, preserves input and creates the corrected folder."
+   ]
   },
   {
    "id": "REQ-NET-127",

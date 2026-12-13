@@ -3304,6 +3304,10 @@ Details: %2</translation>
             <translation>Copy command</translation>
         </message>
         <message>
+            <source>Choose a valid name. Check the characters, length and ending.</source>
+            <translation>Choose a valid name. Check the characters, length and ending.</translation>
+        </message>
+        <message>
             <source>Signed SMB connection</source>
             <translation>Signed SMB connection</translation>
         </message>
