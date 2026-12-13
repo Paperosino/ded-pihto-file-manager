@@ -2192,6 +2192,14 @@
             <translation>Check the server folder before retrying. A backup named hics-backup-… may remain.</translation>
         </message>
         <message>
+            <source>The connection was interrupted. The original file is back in place. Retry the replacement.</source>
+            <translation>The connection was interrupted. The original file is back in place. Retry the replacement.</translation>
+        </message>
+        <message>
+            <source>SMB writes require the smbprotocol Python package.</source>
+            <translation>SMB writes require the smbprotocol Python package.</translation>
+        </message>
+        <message>
             <source>Signed SMB connection</source>
             <translation>Signed SMB connection</translation>
         </message>

@@ -1,9 +1,13 @@
 """One request per process. Only standard input carries credentials."""
 
+import hashlib
 import json
+import os
 import secrets
 import struct
 import sys
+import time
+import uuid
 
 
 def version(conn, handle, info, smb):
@@ -35,7 +39,7 @@ def sibling(path, prefix):
     return folder + separator + prefix + secrets.token_hex(16)
 
 
-def change(conn, path, action, security, smb, staged=None):
+def change(conn, path, action, security, smb, staged=None, writer=None, receipt=None):
     from samba import NTSTATUSError
 
     failures = (NTSTATUSError, OSError, RuntimeError, ValueError, TypeError)
@@ -61,17 +65,21 @@ def change(conn, path, action, security, smb, staged=None):
         if action.get("replace") != current:
             return "changed"
         # Keep the original open under a unique recovery name until publication.
-        rename_handle(conn, handle, sibling(path, "hics-backup-"), smb)
+        backup = sibling(path, "hics-backup-")
+        if receipt is not None:
+            receipt["backup"] = backup
+        rename_handle(conn, handle, backup, smb)
+        stage_conn = writer or conn
         try:
-            conn.delete_on_close(staged, False)
-            rename_handle(conn, staged, path, smb)
+            stage_conn.delete_on_close(staged, False)
+            rename_handle(stage_conn, staged, path, smb)
         except failures:
             # Never delete an object whose publication may have succeeded.
             try:
                 rename_handle(conn, handle, path, smb)
             except failures:
                 return "recovery"
-            conn.delete_on_close(staged, True)
+            stage_conn.delete_on_close(staged, True)
             raise
         try:
             conn.delete_on_close(handle, True)
@@ -82,34 +90,240 @@ def change(conn, path, action, security, smb, staged=None):
         conn.close(handle)
 
 
-def upload(conn, path, length, security, smb, action=None):
-    # Exclusive handle, pending deletion until the parent verifies the source.
-    handle = conn.create(
-        sibling(path, "hics-part-") if action else path,
-        DesiredAccess=security.SEC_FILE_WRITE_DATA | security.SEC_STD_DELETE,
-        ShareAccess=0,
-        CreateDisposition=smb.FILE_CREATE,
-        CreateOptions=smb.FILE_NON_DIRECTORY_FILE | smb.FILE_WRITE_THROUGH,
+class Writer:
+    """A signed SMB2+ session with explicit flush on the writing handle."""
+
+    def __init__(self, host, port, user, password, share):
+        from smbprotocol.connection import Connection
+        from smbprotocol.session import Session
+        from smbprotocol.tree import TreeConnect
+
+        os.environ["LM_COMPAT_LEVEL"] = "5"
+        self.connection = Connection(uuid.uuid4(), host, port, require_signing=True)
+        self.connection.connect(timeout=10)
+        session = Session(
+            self.connection,
+            user,
+            password,
+            require_encryption=False,
+            auth_protocol="ntlm",
+        )
+        session.connect()
+        self.tree = TreeConnect(session, f"\\\\{host}\\{share}")
+        self.tree.connect()
+
+    def exchange(self, handle, request):
+        request["file_id"] = handle.file_id
+        sent = self.connection.send(
+            request, self.tree.session.session_id, self.tree.tree_connect_id
+        )
+        return self.connection.receive(sent, timeout=12)["data"].get_value()
+
+    def sfileinfo(self, handle, kind, level, blob):
+        from smbprotocol.open import SMB2SetInfoRequest, SMB2SetInfoResponse
+
+        request = SMB2SetInfoRequest()
+        request["info_type"] = kind
+        request["file_info_class"] = level
+        request["buffer"] = blob
+        SMB2SetInfoResponse().unpack(self.exchange(handle, request))
+
+    def delete_on_close(self, handle, enabled):
+        from smbprotocol.file_info import FileDispositionInformation as Disposition
+
+        self.sfileinfo(
+            handle, Disposition.INFO_TYPE, Disposition.INFO_CLASS, bytes([enabled])
+        )
+
+    def identity(self, handle):
+        from smbprotocol.file_info import FileInternalInformation as Internal
+        from smbprotocol.open import SMB2QueryInfoRequest, SMB2QueryInfoResponse
+
+        request = SMB2QueryInfoRequest()
+        request["info_type"] = Internal.INFO_TYPE
+        request["file_info_class"] = Internal.INFO_CLASS
+        request["output_buffer_length"] = 8
+        response = SMB2QueryInfoResponse()
+        response.unpack(self.exchange(handle, request))
+        raw = response["buffer"].get_value()
+        if len(raw) != 8 or not any(raw):
+            raise ValueError("invalid file id")
+        from smbprotocol.file_info import FileBasicInformation
+
+        request = SMB2QueryInfoRequest()
+        request["info_type"] = FileBasicInformation.INFO_TYPE
+        request["file_info_class"] = FileBasicInformation.INFO_CLASS
+        request["output_buffer_length"] = 40
+        response.unpack(self.exchange(handle, request))
+        return [raw.hex(), struct.unpack_from("<Q", response["buffer"].get_value())[0]]
+
+
+def upload(conn, path, length, security, smb, action, writer, receipt):
+    from smbprotocol.open import ImpersonationLevel, Open
+
+    stage = sibling(path, "hics-part-") if action else path
+    handle = Open(writer.tree, stage)
+    handle.create(
+        ImpersonationLevel.Impersonation,
+        security.SEC_FILE_WRITE_DATA
+        | security.SEC_FILE_READ_ATTRIBUTE
+        | security.SEC_STD_DELETE,
+        smb.FILE_ATTRIBUTE_NORMAL,
+        0,
+        smb.FILE_CREATE,
+        smb.FILE_NON_DIRECTORY_FILE | smb.FILE_WRITE_THROUGH,
     )
     try:
-        conn.delete_on_close(handle, True)
-        offset = 0
-        while offset < length:
-            chunk = sys.stdin.buffer.read(min(65536, length - offset))
-            if not chunk:
+        digest = hashlib.sha256() if action else None
+        try:
+            writer.delete_on_close(handle, True)
+            offset = 0
+            while offset < length:
+                chunk = sys.stdin.buffer.read(
+                    min(65536, writer.connection.max_write_size, length - offset)
+                )
+                if not chunk or handle.write(chunk, offset) != len(chunk):
+                    return "changed"
+                if digest is not None:
+                    digest.update(chunk)
+                offset += len(chunk)
+            if sys.stdin.buffer.read(1) != b"!":
                 return "changed"
-            written = conn.write(handle, chunk, offset)
-            if written != len(chunk):
-                return "changed"
-            offset += written
-        if sys.stdin.buffer.read(1) != b"!":
-            return "changed"
+        finally:
+            # Even a short input stream is flushed before close. Never publish on error.
+            handle.flush()
         if action:
-            return change(conn, path, action, security, smb, handle)
-        conn.delete_on_close(handle, False)
+            receipt.update(
+                stage=stage, new=writer.identity(handle), digest=digest.digest()
+            )
+            return change(conn, path, action, security, smb, handle, writer, receipt)
+        writer.delete_on_close(handle, False)
     finally:
-        conn.close(handle)
+        handle.close()
     return None
+
+
+def recover(conn, path, action, receipt, security, smb):
+    """Reconcile only this attempt, without replaying writes or overwriting names."""
+    from contextlib import ExitStack
+
+    from samba import NTSTATUSError, ntstatus
+
+    with ExitStack() as stack:
+
+        def inspect(name):
+            try:
+                h, info, _ = conn.create_ex(
+                    name,
+                    DesiredAccess=security.SEC_FILE_READ_ATTRIBUTE
+                    | security.SEC_FILE_READ_DATA
+                    | security.SEC_STD_DELETE,
+                    ShareAccess=0,
+                    CreateDisposition=smb.FILE_OPEN,
+                    CreateOptions=smb.FILE_NON_DIRECTORY_FILE
+                    | smb.FILE_OPEN_REPARSE_POINT,
+                )
+            except NTSTATUSError as err:
+                if err.args[0] == ntstatus.NT_STATUS_OBJECT_NAME_NOT_FOUND:
+                    return None, None
+                raise
+            stack.callback(conn.close, h)
+            return h, version(conn, h, info, smb)
+
+        def original(v):
+            expected = action["replace"]
+            # Rename updates change_time.
+            return v and v[:3] == expected[:3] and v[4] == expected[4]
+
+        def matches_payload(handle):
+            digest = hashlib.sha256()
+            offset = 0
+            while offset < action["length"]:
+                block = conn.read(handle, offset, min(65536, action["length"] - offset))
+                if not block:
+                    return False
+                digest.update(block)
+                offset += len(block)
+            return digest.digest() == receipt["digest"]
+
+        dest, current = inspect(path)
+        backup, saved = inspect(receipt["backup"])
+        part, partial = inspect(receipt["stage"])
+        if backup is not None and not original(saved):
+            return "recovery"
+        if (
+            dest is not None
+            and current
+            and current[:2] == receipt["new"]
+            and current[4] == action["length"]
+        ):
+            if part is not None or not matches_payload(dest):
+                return "recovery"
+            if backup is not None:
+                conn.delete_on_close(backup, True)
+            return None
+        if dest is None and original(saved):
+            rename_handle(conn, backup, path, smb)
+        elif not original(current) or backup is not None:
+            return "recovery"
+        if part is not None:
+            if (
+                not partial
+                or partial[:2] != receipt["new"]
+                or partial[4] != action["length"]
+                or not matches_payload(part)
+            ):
+                return "recovery"
+            conn.delete_on_close(part, True)
+        return "restored"
+
+
+def write_request(conn, path, action, security, smb, login, reconnect):
+    from samba import NTSTATUSError, ntstatus
+
+    try:
+        from smbprotocol.exceptions import SMBException, SMBResponseException
+    except ImportError:
+        return "writerUnavailable"
+
+    receipt = {}
+    replace = isinstance(action, dict)
+    length = action["length"] if replace else action
+    try:
+        client = Writer(*login)
+        try:
+            result = upload(
+                conn,
+                path,
+                length,
+                security,
+                smb,
+                action if replace else None,
+                client,
+                receipt,
+            )
+        finally:
+            client.connection.disconnect(close=False)
+        if result != "recovery":
+            return result
+    except (SMBException, NTSTATUSError, OSError, RuntimeError, ValueError) as exc:
+        if "backup" not in receipt:
+            if isinstance(exc, SMBResponseException):
+                if exc.status == ntstatus.NT_STATUS_OBJECT_NAME_COLLISION:
+                    return "exists"
+                if exc.status == ntstatus.NT_STATUS_ACCESS_DENIED:
+                    return "denied"
+            if isinstance(exc, NTSTATUSError):
+                raise
+            return "connection"
+    for delay in (0, 0.3, 1, 2, 4):
+        if delay:
+            time.sleep(delay)
+        try:
+            return recover(reconnect(), path, action, receipt, security, smb)
+        except (NTSTATUSError, OSError, RuntimeError, ValueError):
+            continue
+    return "recovery"
 
 
 def configure(lp, port):
@@ -144,16 +358,28 @@ def run():
     creds.set_kerberos_state(credentials.DONT_USE_KERBEROS)
     conn = None
     try:
-        conn = smb.Conn(host, share, lp=lp, creds=creds)
-        if isinstance(action, dict) and "replace" in action:
-            return upload(conn, path, action["length"], security, smb, action)
+
+        def reconnect():
+            return smb.Conn(host, share, lp=lp, creds=creds)
+
+        conn = reconnect()
+        if isinstance(action, int) or (
+            isinstance(action, dict) and "replace" in action
+        ):
+            return write_request(
+                conn,
+                path,
+                action,
+                security,
+                smb,
+                (host, port, user, password, share),
+                reconnect,
+            )
         if action == "inspect" or isinstance(action, dict):
             return change(conn, path, action, security, smb)
         if action == "folder":
             conn.mkdir(path)
             return None
-        if isinstance(action, int):
-            return upload(conn, path, action, security, smb)
         if action == "list":
             items = conn.list(path)
             if len(items) > 10000:

@@ -469,14 +469,23 @@ fn main() -> TestResult {
     if ready == 0 {
         return Err("agent startup failed".into());
     }
-    let status = std::process::Command::new(std::env::current_exe()?)
+    let output = std::process::Command::new(std::env::current_exe()?)
         .env("SSH_AUTH_SOCK", socket)
         .env("HOME", root.path())
         .env("HICS_ISOLATED_SFTP", "1")
-        .status();
+        .output();
     agent.kill()?;
     agent.wait()?;
-    assert!(status?.success());
+    let output = output?;
+    for stream in [&output.stdout, &output.stderr] {
+        assert!(
+            !String::from_utf8_lossy(stream).contains("local-fixture"),
+            "credential in SFTP output"
+        );
+    }
+    std::io::Write::write_all(&mut std::io::stdout(), &output.stdout)?;
+    std::io::Write::write_all(&mut std::io::stderr(), &output.stderr)?;
+    assert!(output.status.success());
     println!(
         "PASS: isolated SSH host verification, SFTP authentication, agent, preview, upload, copy, download and no-clobber"
     );

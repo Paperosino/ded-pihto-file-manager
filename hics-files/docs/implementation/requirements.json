@@ -9327,12 +9327,12 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 383,
    "level": "SHOULD",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "smb_worker.py sets FILE_WRITE_THROUGH. The installed Samba binding does not expose explicit SMB FLUSH."
+    "smb_worker.py uses smbprotocol Open.flush() on the writing handle before publishing and closing, including zero-byte files."
    ],
    "verification_evidence": [
-    "Short streams and missing commit marker tested. No FLUSH trace or power loss test."
+    "scripts/smb-interrupt.py via --flow smb checks one handle, WRITE, FLUSH response and CLOSE. Injected disconnect after FLUSH preserves the original."
    ]
   },
   {
@@ -10108,21 +10108,25 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 1209,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "native/smb.rs sends credentials on stdin only. FTP, FTPS, WebDAV and SFTP run in process and Secret Service uses libsecret."
+   ],
+   "verification_evidence": [
+    "scripts/smb-interrupt.py checks the current worker command line with ps -ww during the English SMB GUI fixture."
+   ]
   },
   {
    "id": "REQ-NET-110",
    "source": "docs/spec/17-network-remote.md",
    "line": 1210,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-storage/src/native.rs: Synthetic secret checked against GUI output and encoded Authorization value. Not a full audit of logging across all backends."
+    "Client errors use typed codes. No raw command traces in the synchronous FTP path. SMB subprocess diagnostics stay out of user-facing logs."
    ],
    "verification_evidence": [
-    "cargo test -p hics-fm-storage, cargo run -p hics-fm-storage --example sftp_acceptance and scripts/batch-rename-smoke.py --flow dav"
+    "scripts/protocol_fixture.py checks synthetic secrets on FTP, FTPS and SMB. scripts/dav_fixture.py checks plaintext and encoded credentials. examples/sftp_acceptance.rs checks stdout and stderr."
    ]
   },
   {

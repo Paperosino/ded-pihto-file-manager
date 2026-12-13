@@ -246,7 +246,7 @@ def exercise(env, binary, case):
         finally:
             http.shutdown()
             thread.join()
-    assert b'sample-only-42' not in run.stderr + run.stdout and expected.encode() not in run.stderr
+    assert b'sample-only-42' not in run.stderr + run.stdout and expected.encode() not in run.stderr + run.stdout
     (case / 'dav.log').write_bytes(run.stderr)
     assert run.returncode == 0 and b'PASS: local DAV' in run.stderr, run.stderr[-1700:]
     assert b'hics-fm-qml:' not in run.stderr

@@ -272,6 +272,8 @@ Dialog {
                     return dialog.offeredHash ? qsTr("Verify this SHA-256 fingerprint with the server owner. Re-enter your password before trusting this certificate for this session.") : ""
                 switch (service.failure) {
                 case "invalid": return qsTr("Enter a server address without credentials or query parameters.")
+                case "smbRestored": return qsTr("The connection was interrupted. The original file is back in place. Retry the replacement.")
+                case "smbWriterUnavailable": return qsTr("SMB writes require the smbprotocol Python package.")
                 case "smbRecovery": return qsTr("Check the server folder before retrying. A backup named hics-backup-… may remain.")
                 case "ftpTls": return qsTr("FTPS requires a trusted certificate and encryption for both connections.")
                 case "unsupported": return address.text.trim().startsWith("smb://") && dialog.useNative ? qsTr("Could not negotiate a signed SMB2 or SMB3 connection. SMB1 is disabled.") : qsTr("The GVfs provider for this protocol is unavailable.")

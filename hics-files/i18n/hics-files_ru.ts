@@ -3281,6 +3281,14 @@ Details: %2</source>
             <translation>Перед повтором проверьте папку на сервере. Там могла остаться резервная копия hics-backup-…</translation>
         </message>
         <message>
+            <source>The connection was interrupted. The original file is back in place. Retry the replacement.</source>
+            <translation>Связь прервалась. Исходный файл на месте. Повторите замену.</translation>
+        </message>
+        <message>
+            <source>SMB writes require the smbprotocol Python package.</source>
+            <translation>Для записи по SMB нужен пакет Python smbprotocol.</translation>
+        </message>
+        <message>
             <source>Signed SMB connection</source>
             <translation>SMB · подпись включена</translation>
         </message>

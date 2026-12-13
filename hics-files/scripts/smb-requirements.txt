@@ -1,0 +1,2 @@
+smbprotocol==1.17.0
+pyspnego==0.13.0

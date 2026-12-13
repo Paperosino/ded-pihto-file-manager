@@ -163,7 +163,27 @@ exec smbd --foreground --no-process-group""".replace(
             conn.rename("test.txt", "folder\\previous")
             conn.savefile("test.txt", b"changed")
 
+        if env["LANGUAGE"] == "en":
+            from pathlib import Path
+
+            python = os.environ.get("HICS_SMB_PYTHON", "/usr/bin/python3")
+            launcher = case / "smb-probe"
+            launcher.write_text(
+                f"#!{python} -I\n"
+                + Path(__file__).with_name("smb-interrupt.py").read_text()
+            )
+            launcher.chmod(0o700)
+            env.update(
+                HICS_SMB_WORKER_SOURCE=str(
+                    Path(__file__).resolve().parents[1]
+                    / "crates/hics-fm-storage/src/native/smb_worker.py"
+                ),
+                HICS_SMB_PYTHON=str(launcher),
+                HICS_SMB_INTERRUPT=str(case / "cut"),
+            )
         launch(env, binary, case, port, secret, lambda: conn.close(handle), swap)
+        if env["LANGUAGE"] == "en":
+            assert (case / "cut").exists() and (case / "frame.restored.png").exists()
         assert (case / "frame.stale.png").exists()
         assert {entry["name"] for entry in conn.list("")} == {
             "a.txt",
@@ -189,18 +209,74 @@ exec smbd --foreground --no-process-group""".replace(
         assert policy.get("client NTLMv2 auth") and not policy.get("client lanman auth")
         assert policy.get("client signing") in {"required", "mandatory"}
 
-        def send(name, size, content):
+        def send(name, size, content, mode=None):
             header = json.dumps(
                 ["127.0.0.1", port, "nobody", secret, "files", name, size]
             )
-            return subprocess.run(
-                ["/usr/bin/python3", "-I", "-B", worker],
+            completed = subprocess.run(
+                [
+                    os.environ.get("HICS_SMB_PYTHON", "/usr/bin/python3"),
+                    "-I",
+                    "-B",
+                    *(
+                        [Path(__file__).with_name("smb-interrupt.py"), mode]
+                        if mode
+                        else []
+                    ),
+                    worker,
+                ],
                 check=False,
                 input=header.encode() + b"\n" + content,
                 capture_output=True,
-                timeout=10,
+                timeout=25,
             )
+            assert secret.encode() not in completed.stdout + completed.stderr
+            return completed
 
+        for mode, result in (
+            ("normal", "published"),
+            ("empty", "published"),
+            ("short", "changed"),
+            ("flush", "connection"),
+            ("before", "restored"),
+            ("after", "published"),
+        ):
+            name = "check-" + mode
+            conn.savefile(name, b"initial")
+            token = json.loads(send(name, "inspect", b"").stdout)
+            body = b"" if mode == "empty" else bytes(range(256)) * 600
+            outcome = send(
+                name,
+                {"replace": token, "length": len(body)},
+                body[:-1] if mode == "short" else body + b"!",
+                mode,
+            )
+            assert secret.encode() not in outcome.stdout + outcome.stderr
+            assert (
+                outcome.returncode == 0 and outcome.stdout.strip() == result.encode()
+            ), (mode, outcome.stdout, outcome.stderr[-400:])
+            assert conn.loadfile(name) == (
+                body if result == "published" else b"initial"
+            )
+            conn.unlink(name)
+            assert {e["name"] for e in conn.list("")} == {"folder", "a.txt"}
+        conn.savefile("modified", b"original")
+        previous = json.loads(send("modified", "inspect", b"").stdout)
+        edited = send(
+            "modified", {"replace": previous, "length": 4}, b"data!", "edited"
+        )
+        assert edited.returncode == 0 and edited.stdout.strip() == b"recovery", (
+            edited.stderr[-500:]
+        )
+        assert conn.loadfile("modified") == b"Zata"
+        backups = [
+            entry["name"]
+            for entry in conn.list("")
+            if entry["name"].startswith("hics-backup-")
+        ]
+        assert len(backups) == 1 and conn.loadfile(backups[0]) == b"original"
+        conn.unlink(backups[0])
+        conn.unlink("modified")
         version = json.loads(send("a.txt", "inspect", b"").stdout)
         attempt = {"replace": version, "length": 4}
         assert send("a.txt", attempt, b"bad").stderr.strip().endswith(b"changed")
@@ -259,9 +335,9 @@ exec smbd --foreground --no-process-group""".replace(
         assert send("partial", 4096, b"short").stderr.strip().endswith(b"changed")
         assert all(entry["name"] != "partial" for entry in conn.list(""))
         content = bytes(range(256)) * 1025
-        assert send("large", len(content), content + b"!").returncode == 0
+        assert send("large", len(content), content + b"!", "normal").returncode == 0
         assert conn.loadfile("large") == content
-        assert send("empty", 0, b"!").returncode == 0
+        assert send("empty", 0, b"!", "empty").returncode == 0
         assert conn.loadfile("empty") == b""
         assert conn.loadfile("folder\\previous") == b"a.txt\x00\xff"
         check_publication(

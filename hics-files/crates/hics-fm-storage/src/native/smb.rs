@@ -66,7 +66,13 @@ pub(super) async fn request(
         ))
         .map_err(|_| "invalid")?,
     );
-    let mut child = tokio::process::Command::new("/usr/bin/python3")
+    let python = std::env::var_os("HICS_SMB_PYTHON")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from("/usr/bin/python3"));
+    if !python.is_absolute() {
+        return Err("smbUnavailable");
+    }
+    let mut child = tokio::process::Command::new(python)
         .args(["-I", "-B", "-c", include_str!("smb_worker.py")])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -113,6 +119,8 @@ pub(super) async fn request(
         return if complete { Ok(()) } else { Err("unconfirmed") };
     }
     Err(match result.stderr.trim_ascii_end().rsplit(|b| *b == b'\n').next() {
+        Some(b"restored") => "smbRestored",
+        Some(b"writerUnavailable") => "smbWriterUnavailable",
         Some(b"recovery") => "smbRecovery",
         Some(b"changed") => "changed",
         Some(b"locked") => "locked",

@@ -222,6 +222,11 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
                 if (!window->grabWindow().save(m_output+".replace.png")) {fail("SMB replace frame");return;}
                 click(button("remoteApplyChange"));return;
             case 20:
+                if (qEnvironmentVariableIsSet("HICS_SMB_INTERRUPT") && !QFileInfo::exists(m_output+".restored.png")) {
+                    if (error!="smbRestored" || !button("storageError") ||
+                        !window->grabWindow().save(m_output+".restored.png")) {qWarning()<<error;fail("SMB recovery");return;}
+                    p.stage=18;return;
+                }
                 if (!error.isEmpty() || rows.size()!=3 || service->property("notice").toString()!="replaced") {qWarning()<<error;fail("SMB replace");return;}
                 click(button("deleteRemote-2"));return;
             case 21:
