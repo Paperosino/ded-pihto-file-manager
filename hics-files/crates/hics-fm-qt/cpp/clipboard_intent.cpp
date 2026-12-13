@@ -19,6 +19,17 @@ ClipboardIntentTracker::ClipboardIntentTracker(QObject* parent) : QObject(parent
         notify();
     });
 }
+bool ClipboardIntentTracker::copyReportErrors(const QString& text) {
+    if (text.isEmpty() || text.size() > 4 * 1024 * 1024 || text.toUtf8().size() > 4 * 1024 * 1024)
+        return false;
+    const auto ticket = begin();
+    if (!ticket) return false;
+    const auto receipt = latest();
+    auto* mime = new QMimeData;
+    mime->setText(text);
+    publish(ticket, mime);
+    return ownsPublished(receipt);
+}
 void ClipboardIntentTracker::advance() {
     if (m_generation == std::numeric_limits<quint64>::max()) m_exhausted = true;
     else ++m_generation;

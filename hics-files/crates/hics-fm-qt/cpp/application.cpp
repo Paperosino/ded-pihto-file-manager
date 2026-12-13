@@ -5631,6 +5631,8 @@ void SmokeProbe::check() {
                 m_copyJobGrab=window->contentItem()->grabToImage();
                 connect(m_copyJobGrab.data(),&QQuickItemGrabResult::ready,this,[this] { m_copyJobPrimed=true;m_copyJobGrab.clear();check(); });return;
             }
+            if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_COPY_LONG") == 1)
+                connect(job,SIGNAL(snapshotChanged()),this,SLOT(check()),Qt::QueuedConnection);
             connect(job,SIGNAL(busyChanged()),this,SLOT(check()),Qt::QueuedConnection);
             connect(destination,SIGNAL(busyChanged()),this,SLOT(check()),Qt::QueuedConnection);
             connect(destination,SIGNAL(sortingChanged()),this,SLOT(check()),Qt::QueuedConnection);
@@ -5650,8 +5652,38 @@ void SmokeProbe::check() {
             }
             QTimer::singleShot(0,this,&SmokeProbe::check);return;
         }
+        const bool longCopy = qEnvironmentVariableIntValue("HICS_FM_SMOKE_COPY_LONG") == 1;
+        static QElapsedTimer backgroundTime;
+        if (m_copyJobStage == 18) {
+            if (model->property("location").toString() != QDir::homePath() + "/.navigation") return;
+            if (!job->property("busy").toBool()) { QCoreApplication::exit(918); return; }
+            m_copyJobStage = 19;
+            if (!click(root->findChild<QQuickItem*>("homeButton"))) QCoreApplication::exit(919);
+            return;
+        }
+        if (m_copyJobStage == 19) {
+            if (model->property("location").toString() != QDir::homePath()) return;
+            if (!job->property("busy").toBool()) { QCoreApplication::exit(920); return; }
+            const auto state = QJsonDocument::fromJson(job->property("snapshot").toString().toUtf8()).object();
+            if (state["copied"].toInt() < 1 || backgroundTime.elapsed() < 1500) return;
+            std::fprintf(stderr, "PASS: live background navigation %lld ms, copied %d\n",
+                static_cast<long long>(backgroundTime.elapsed()), state["copied"].toInt());
+            m_copyJobStage = 15;
+        }
         if (m_copyJobStage == 15) {
             if (dialog->property("visible").toBool()) return;
+            if (longCopy && !backgroundTime.isValid()) {
+                backgroundTime.start();
+                m_copyJobStage = 18;
+                QKeyEvent address(QEvent::KeyPress, Qt::Key_L, Qt::ControlModifier);
+                QCoreApplication::sendEvent(window, &address);
+                QInputMethodEvent input;
+                input.setCommitString(QDir::homePath() + "/.navigation");
+                QCoreApplication::sendEvent(window, &input);
+                QKeyEvent enter(QEvent::KeyPress, Qt::Key_Return, Qt::NoModifier);
+                QCoreApplication::sendEvent(window, &enter);
+                return;
+            }
             m_copyJobStage = 16;
             m_copyJobGrab = window->contentItem()->grabToImage();
             connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this] {
@@ -5668,6 +5700,7 @@ void SmokeProbe::check() {
         }
         if (m_copyJobStage == 17) {
             if (!dialog->property("opened").toBool()) return;
+            if (longCopy && !job->property("busy").toBool()) { QCoreApplication::exit(921); return; }
             m_copyJobStage = 3;
             std::fprintf(stderr, "PASS: reopened background copy\n");
         }
@@ -5769,6 +5802,13 @@ void SmokeProbe::check() {
         const int copied=m_copyJobStage==3 || m_copyRenameChecked ? total-1 : 0;
         if (report["phase"].toInt()!=3 || report["copied"].toInt()!=copied || report["failed"].toInt()!=total-copied || report["processed"].toInt()!=total) {
             qWarning()<<"copy job stage"<<m_copyJobStage<<report;QCoreApplication::exit(255);return;
+        }
+        if (longCopy && m_copyJobStage == 3) {
+            std::fprintf(stderr, "PASS: long copy finished %d files in %lld ms\n", copied,
+                         static_cast<long long>(backgroundTime.elapsed()));
+            m_copyJobStage = 7;
+            QMetaObject::invokeMethod(dialog, "close");
+            return;
         }
         if (m_copyJobStage==3) { m_copyJobStage=4;if (!click(root->findChild<QQuickItem*>("copyStart"))) QCoreApplication::exit(254);return; }
         if (m_copyJobStage==14) m_copyJobStage=4;
@@ -5892,6 +5932,15 @@ void SmokeProbe::check() {
         if(m_copyReportStage==1) {if(!recovery->property("opened").toBool())return;m_copyReportStage=2;if(!click("lastCopyReportButton")){QCoreApplication::exit(380);return;}return;}
         if(m_copyReportStage==2) {
             if(!report->property("opened").toBool())return;
+            if (!m_copyReportPagesChecked && qEnvironmentVariableIntValue("HICS_FM_SMOKE_ERROR_EXPORT") == 1) {
+                if (!click("copyReportErrors")) { QCoreApplication::exit(922); return; }
+                const auto text = QGuiApplication::clipboard()->text();
+                if (text.isEmpty() || text != job->property("reportErrors").toString()
+                    || !text.contains("file2.txt") || !text.contains("file10.txt") || !text.contains("/folder")) {
+                    QCoreApplication::exit(923); return;
+                }
+                std::fprintf(stderr, "PASS: full error list copied from report\n");
+            }
             if(!m_copyReportPagesChecked){m_copyReportStage=20;if(!click("viewCopyReportResults")){QCoreApplication::exit(393);return;}return;}
             const auto path=qEnvironmentVariable("HICS_FM_TEST_REPORT_DIRECTORY");
             if(path.isEmpty() || !QDir().mkpath(path) || ::chmod(QFile::encodeName(path).constData(),0755)!=0){QCoreApplication::exit(387);return;}
@@ -6643,7 +6692,8 @@ int run_gui_test(QQmlApplicationEngine& engine, const QString& output, int expec
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreated, &probe, [&probe] { probe.check(); });
     QTimer::singleShot(0, &probe, &SmokeProbe::check);
     // Long multi-step flows (trash panel) need more headroom than a single capture.
-    const bool long_flow = qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1
+    const bool long_flow = qEnvironmentVariableIntValue("HICS_FM_SMOKE_COPY_LONG") == 1
+        || qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_CREATE_FILE") == 1
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_PLACES")
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_FOREIGN_PASTE") == 1

@@ -10825,7 +10825,7 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "crates/hics-fm-ops/src/journal.rs: bounded append-only JSONL, fsync operation boundaries, replay and poisoned/torn-tail states; not wired to app mutations",
+    "crates/hics-fm-ops/src/journal.rs: reservation-time retention for settled independent operations, locked replacement and replay; linked and recovery records protected",
     "hics-fm-ops/engine.rs: actual journaled mkdir/rename, reservations, bounded admission, owned completion and uncertain outcome",
     "hics-fm-qt/operations.rs and FolderModel: shared lazy XDG-state engine used by real UI mutations",
     "hics-fm-app main: normal Qt exit drains owned namespace jobs with a bounded grace period",
@@ -10909,7 +10909,7 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "crates/hics-fm-ops/src/journal.rs: bounded append-only JSONL, fsync operation boundaries, replay and poisoned/torn-tail states; not wired to app mutations",
+    "crates/hics-fm-ops/src/journal.rs: reservation-time retention for settled independent operations, locked replacement and replay; linked and recovery records protected",
     "hics-fm-ops/engine.rs: actual journaled mkdir/rename, reservations, bounded admission, owned completion and uncertain outcome",
     "hics-fm-qt/operations.rs and FolderModel: shared lazy XDG-state engine used by real UI mutations",
     "hics-fm-app main: normal Qt exit drains owned namespace jobs with a bounded grace period",
@@ -11325,7 +11325,7 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "crates/hics-fm-ops/src/journal.rs: bounded append-only JSONL, fsync operation boundaries, replay and poisoned/torn-tail states; not wired to app mutations",
+    "crates/hics-fm-ops/src/journal.rs: reservation-time retention for settled independent operations, locked replacement and replay; linked and recovery records protected",
     "hics-fm-ops/engine.rs: actual journaled mkdir/rename, reservations, bounded admission, owned completion and uncertain outcome",
     "hics-fm-qt/operations.rs and FolderModel: shared lazy XDG-state engine used by real UI mutations",
     "hics-fm-app main: normal Qt exit drains owned namespace jobs with a bounded grace period",
@@ -11369,7 +11369,7 @@
    "level": "SHOULD",
    "status": "partial",
    "implementation_evidence": [
-    "crates/hics-fm-ops/src/journal.rs: bounded append-only JSONL, fsync operation boundaries, replay and poisoned/torn-tail states; not wired to app mutations",
+    "crates/hics-fm-ops/src/journal.rs: reservation-time retention for settled independent operations, locked replacement and replay; linked and recovery records protected",
     "hics-fm-ops/engine.rs: actual journaled mkdir/rename, reservations, bounded admission, owned completion and uncertain outcome",
     "hics-fm-qt/operations.rs and FolderModel: shared lazy XDG-state engine used by real UI mutations",
     "hics-fm-app main: normal Qt exit drains owned namespace jobs with a bounded grace period",
@@ -15508,7 +15508,7 @@
    "line": 1390,
    "level": "MUST",
    "status": "partial",
-   "implementation_evidence": ["qml/Hics/Files/EmptyState.qml"],
+   "implementation_evidence": ["qml/Hics/Files/FolderPlaceholder.qml", "qml/Hics/Files/TrashPanel.qml"],
    "verification_evidence": ["docs/implementation/FOLDER_AND_UNDO_2026_12_13.md"]
   },
   {
@@ -15517,7 +15517,7 @@
    "line": 1391,
    "level": "MUST NOT",
    "status": "partial",
-   "implementation_evidence": ["qml/Hics/Files/EmptyState.qml"],
+   "implementation_evidence": ["qml/Hics/Files/FolderPlaceholder.qml", "qml/Hics/Files/TrashPanel.qml"],
    "verification_evidence": ["docs/implementation/FOLDER_AND_UNDO_2026_12_13.md"]
   },
   {
@@ -15633,9 +15633,9 @@
    "source": "docs/spec/13-interaction.md",
    "line": 1468,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": ["crates/hics-fm-qt/src/copy_job.rs", "qml/Hics/Files/CopyReportDialog.qml"],
+   "verification_evidence": ["docs/implementation/FOLDER_AND_UNDO_2026_12_13.md"]
   },
   {
    "id": "REQ-SEL-981",

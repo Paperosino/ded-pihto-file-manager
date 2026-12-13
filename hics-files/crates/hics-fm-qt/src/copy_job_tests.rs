@@ -1173,3 +1173,13 @@ async fn paste_cancelled_before_mutation_preserves_sources_and_destination()
     assert!(!records.contains("op.begin"));
     Ok(())
 }
+
+#[test]
+fn error_export_includes_late_rows_and_refuses_partial_clipboard_data() {
+    let mut results = vec![json!({"status":"ok","detail":"not an error"}); 201];
+    results.push(json!({"status":"error","uri":"file:///raw-%FF","detail":"denied"}));
+    let mut report = json!({"summary":{"error":"Stopped"},"results":results});
+    assert_eq!(report_errors(&report), "Stopped\nfile:///raw-%FF: denied");
+    report["results"][201]["detail"] = Value::String("Ж".repeat(2 * 1024 * 1024));
+    assert!(report_errors(&report).is_empty());
+}

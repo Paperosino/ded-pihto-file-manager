@@ -76,6 +76,8 @@ FocusScope {
     onInteracted: cancelEntryCompletion()
     signal viewportShrunk(var viewport, real previousHeight)
     signal activeDirectoryChanged(var directoryModel)
+    property bool allowPaste: false
+    signal emptyAction(var owner, string action)
     signal activationRequested(int row)
     signal contextOpenRequested(int row, bool ask)
     signal quickViewRequested(int row)
@@ -986,31 +988,32 @@ FocusScope {
                                 }
                             }
                         }
-                        ColumnLayout {
-                            anchors.centerIn: parent
-                            width: Math.max(0, parent.width - Theme.spaceM * 2)
-                            visible: !card.folderModel || card.folderModel.busy || card.folderModel.error.length || card.folderModel.count === 0
-                            spacing: Theme.spaceS
-                            Label {
-                                Layout.fillWidth: true
-                                text: !card.folderModel ? qsTr("This column was released from the cache.")
-                                    : card.folderModel.busy ? qsTr("Loading…")
-                                    : card.folderModel.error.length ? card.folderModel.error : qsTr("Empty folder")
-                                textFormat: Text.PlainText
-                                color: card.folderModel && card.folderModel.error.length ? Theme.error : Theme.mOnSurfaceVariant
-                                wrapMode: Text.Wrap
-                                horizontalAlignment: Text.AlignHCenter
+                        FolderPlaceholder {
+                            anchors.fill: parent
+                            owner: card.folderModel
+                            allowPaste: columns.allowPaste
+                            visible: !!owner && !owner.busy && owner.count === 0
+                            enabled: columns.interactionEnabled && !!owner && !owner.creatingDirectory && !owner.refreshing
+                            onRequested: action => {
+                                const source = owner
+                                columns.activateColumn(card.index, true)
+                                if (source && source === columns.activeDirectoryModel)
+                                    columns.emptyAction(source, action)
                             }
-                            ToolbarButton {
-                                objectName: "columnsRetry-" + card.index
-                                Layout.alignment: Qt.AlignHCenter
-                                visible: !card.folderModel || (!card.folderModel.busy && card.folderModel.error.length > 0)
-                                text: qsTr("Retry")
-                                onClicked: {
-                                    const model = columns.ensureColumn(card.index)
-                                    if (model && !model.busy) model.refresh()
-                                }
-                            }
+                        }
+                        LoadingSkeleton {
+                            anchors.fill: parent
+                            loading: !!card.folderModel && card.folderModel.busy && !card.folderModel.count
+                            label: qsTr("Loading…")
+                        }
+                        EmptyState {
+                            anchors.fill: parent
+                            visible: !card.folderModel
+                            enabled: columns.interactionEnabled
+                            reason: qsTr("This column was released from the cache.")
+                            primaryText: qsTr("Retry")
+                            primarySymbol: "refresh"
+                            onPrimaryRequested: columns.activateColumn(card.index, true)
                         }
                     }
                 }

@@ -336,6 +336,18 @@
     <context>
         <name>CopyReportDialog</name>
         <message>
+            <source>The error list exceeds 4 MiB. Save the full report instead.</source>
+            <translation>The error list exceeds 4 MiB. Save the full report instead.</translation>
+        </message>
+        <message>
+            <source>Could not copy errors. Try again.</source>
+            <translation>Could not copy errors. Try again.</translation>
+        </message>
+        <message>
+            <source>Copy error list</source>
+            <translation>Copy error list</translation>
+        </message>
+        <message>
             <source>Outcome not confirmed</source>
             <translation>Outcome not confirmed</translation>
         </message>
@@ -2106,6 +2118,10 @@
             <source>Under a new name</source>
             <translation>Under a new name</translation>
         </message>
+        <message>
+            <source>Refresh</source>
+            <translation>Refresh</translation>
+        </message>
     </context>
     <context>
         <name>hics</name>
@@ -2821,6 +2837,57 @@ Details: %2</translation>
         <message>
             <source>Items renamed.</source>
             <translation>Items renamed.</translation>
+        </message>
+    </context>
+    <context>
+        <name>FolderPlaceholder</name>
+        <message>
+            <source>Properties</source>
+            <translation>Properties</translation>
+        </message>
+        <message>
+            <source>This folder no longer exists.</source>
+            <translation>This folder no longer exists.</translation>
+        </message>
+        <message>
+            <source>Access denied to this folder.</source>
+            <translation>Access denied to this folder.</translation>
+        </message>
+        <message>
+            <source>No matches for “%1”</source>
+            <translation>No matches for “%1”</translation>
+        </message>
+        <message>
+            <source>All items are hidden</source>
+            <translation>All items are hidden</translation>
+        </message>
+        <message>
+            <source>Empty folder</source>
+            <translation>Empty folder</translation>
+        </message>
+        <message>
+            <source>Go to parent folder</source>
+            <translation>Go to parent folder</translation>
+        </message>
+        <message>
+            <source>Retry</source>
+            <translation>Retry</translation>
+        </message>
+        <message>
+            <source>Clear filter</source>
+            <translation>Clear filter</translation>
+        </message>
+        <message>
+            <source>Show hidden files</source>
+            <translation>Show hidden files</translation>
+        </message>
+        <message>
+            <source>Create folder</source>
+            <translation>Create folder</translation>
+        </message>
+        <message>
+            <source>Paste</source>
+            <translation>Paste</translation>
         </message>
     </context>
 </TS>

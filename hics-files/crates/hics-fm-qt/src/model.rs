@@ -80,6 +80,7 @@ pub(crate) mod qobject {
         #[qml_element]
         #[qproperty(QString, location)]
         #[qproperty(QString, error)]
+        #[qproperty(QString, listing_failure, cxx_name = "listingFailure")]
         /// Reason the current filter pattern could not be applied; empty when it applied.
         #[qproperty(QString, filter_error, cxx_name = "filterError")]
         /// Where the reported filter error starts in the *displayed* needle, counted in
@@ -710,6 +711,7 @@ pub struct FolderModelRust {
     tree_parallel: std::sync::OnceLock<Arc<tokio::sync::Semaphore>>,
     location: QString,
     error: QString,
+    listing_failure: QString,
     busy: bool,
     refreshing: bool,
     watching: bool,
@@ -3580,6 +3582,7 @@ impl qobject::FolderModel {
         self.as_mut().set_busy(true);
         self.as_mut().set_location(QString::from(location_text(&uri)));
         self.as_mut().set_error(QString::default());
+        self.as_mut().set_listing_failure(QString::default());
         self.as_mut().start_watching(uri.clone());
         let qt_thread = self.qt_thread();
         let descending = self.rust().sort_descending;
@@ -3668,9 +3671,11 @@ impl qobject::FolderModel {
                     });
                 },
                 Err(error) => {
+                    let failure = listing_failure_kind(&error);
                     let message = error.to_string();
                     let _ = qt_thread.queue(move |mut model| {
                         if model.rust().generation == generation {
+                            model.as_mut().set_listing_failure(QString::from(failure));
                             model.as_mut().set_error(QString::from(&message));
                             model.as_mut().set_busy(false);
                         }
@@ -3678,6 +3683,14 @@ impl qobject::FolderModel {
                 },
             }
         });
+    }
+}
+
+fn listing_failure_kind(error: &VfsError) -> &'static str {
+    match error {
+        VfsError::NotFound { .. } => "missing",
+        VfsError::PermissionDenied { .. } => "denied",
+        _ => "other",
     }
 }
 

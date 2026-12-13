@@ -11,6 +11,7 @@ Dialog {
     property Item returnFocusItem
     signal showDirectory(string directory)
     property bool showResults: false
+    property bool exportFailed: false
     property int pageIndex: 0
     readonly property var pageData: showResults && visible && copyJob.reportPage.length ? JSON.parse(copyJob.reportPage) : ({page: 0, pages: 1, count: 0, query: "", rows: []})
     readonly property bool searchPending: showResults && visible && (searchDelay.running || reportSearch.inputMethodComposing || copyJob.reportLoading || (!copyJob.reportPageError.length && pageData.query !== reportSearch.text))
@@ -56,7 +57,7 @@ Dialog {
     padding: Theme.space2XL
     modal: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-    onOpened: { showResults = false; closeReport.forceActiveFocus() }
+    onOpened: { exportFailed = false; showResults = false; closeReport.forceActiveFocus() }
     onAboutToHide: { searchDelay.stop(); copyJob.cancelReportPage() }
     onClosed: if (returnFocusItem) returnFocusItem.forceActiveFocus()
     background: Rectangle { color: Theme.surfaceContainerHigh; radius: Theme.blobLargeRadius; border.color: Theme.outlineVariant; border.width: 1 }
@@ -78,6 +79,29 @@ Dialog {
             ColumnLayout {
                 width: reportScroll.availableWidth
                 spacing: Theme.spaceS
+                ToolbarButton {
+                    objectName: "copyReportErrors"
+                    visible: dialog.copyJob.reportErrors.length > 0
+                    text: qsTr("Copy error list")
+                    symbol: "content_copy"
+                    contentColor: Theme.onPrimaryContainer
+                    background: Rectangle {
+                        color: parent.down || parent.hovered ? Theme.secondaryContainer : Theme.primaryContainer
+                        radius: parent.down ? Theme.radiusMedium : height / 2
+                        border.color: parent.activeFocus ? Theme.primary : "transparent"
+                        border.width: Theme.focusStrokeWidth
+                        Behavior on radius { enabled: Motion.effectsEnabled; NumberAnimation { duration: Motion.pressDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.pressCurve } }
+                    }
+                    onClicked: dialog.exportFailed = !cutLifecycle.copyReportErrors(dialog.copyJob.reportErrors)
+                }
+                Label {
+                    Layout.fillWidth: true
+                    visible: dialog.exportFailed || (dialog.summary.failed > 0 && !dialog.copyJob.reportErrors.length)
+                    text: dialog.exportFailed ? qsTr("Could not copy errors. Try again.") : qsTr("The error list exceeds 4 MiB. Save the full report instead.")
+                    color: Theme.error
+                    wrapMode: Text.Wrap
+                    Accessible.role: Accessible.AlertMessage
+                }
                 Label { Layout.fillWidth: true; text: qsTr("The last available report. It stays available after the dialog closes until the next job finishes. A saved report can be loaded from the operation journal after a restart."); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
                 Label { Layout.fillWidth: true; visible: dialog.summary.error.length > 0; text: dialog.summary.error; textFormat: Text.PlainText; color: Theme.error; wrapMode: Text.Wrap }
                 Label { Layout.fillWidth: true; text: qsTr("The JSON report contains every result, full failure reasons and exact URIs, including names that do not fit the preview list. Saving replaces only the app's previously exported report."); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }

@@ -14,6 +14,7 @@ mod qobject {
         #[qproperty(bool, has_report, cxx_name = "hasReport")]
         #[qproperty(bool, saving_report, cxx_name = "savingReport")]
         #[qproperty(bool, restoring_report, cxx_name = "restoringReport")]
+        #[qproperty(QString, report_errors, cxx_name = "reportErrors")]
         #[qproperty(QString, report_summary, cxx_name = "reportSummary")]
         #[qproperty(QString, report_status, cxx_name = "reportStatus")]
         #[qproperty(QString, report_uri, cxx_name = "reportUri")]
@@ -104,6 +105,7 @@ pub struct CopyJobRust {
     saving_report: bool,
     restoring_report: bool,
     report_summary: QString,
+    report_errors: QString,
     report_status: QString,
     report_uri: QString,
     report_error: bool,
@@ -158,13 +160,15 @@ impl qobject::CopyJob {
                 let uri = Uri::from_absolute_bytes(loaded.path.as_os_str().as_bytes()).map_err(|e| e.to_string())?.to_string();
                 let archive = Arc::new(loaded.report);
                 let pages = Arc::new(crate::report_pages::ReportPages::new(archive.clone()));
-                Ok(Some((archive, pages, loaded.summary, uri)))
+                let errors = report_errors(&archive);
+                Ok(Some((archive, pages, loaded.summary, uri, errors)))
             }).await.map_err(|e| e.to_string()).and_then(|result| result);
             let _ = qt.queue(move |mut job| {
                 job.as_mut().set_restoring_report(false);
                 if job.rust().serial != serial || *job.has_report() { return; }
                 match result {
-                    Ok(Some((archive, pages, summary, uri))) => {
+                    Ok(Some((archive, pages, summary, uri, errors))) => {
+                        job.as_mut().set_report_errors(QString::from(&errors));
                         job.as_mut().rust_mut().last_report = Some(archive);
                         job.as_mut().rust_mut().report_pages = Some(pages);
                         job.as_mut().set_report_summary(QString::from(&summary));
@@ -436,6 +440,7 @@ impl qobject::CopyJob {
             } else {
                 Some(Arc::new(archive_report(report, requested, target.clone())))
             };
+            let errors = archive.as_deref().map(report_errors).unwrap_or_default();
             let pages = archive
                 .as_ref()
                 .map(|archive| Arc::new(crate::report_pages::ReportPages::new(archive.clone())));
@@ -446,6 +451,7 @@ impl qobject::CopyJob {
                 if let Some(archive) = archive {
                     job.rust().page_cancellation.cancel();
                     job.as_mut().rust_mut().last_report = Some(archive);
+                    job.as_mut().set_report_errors(QString::from(&errors));
                     job.as_mut().rust_mut().report_pages = pages;
                     job.as_mut().rust_mut().pending_page = None;
                     job.as_mut().set_report_page(QString::default());
@@ -467,6 +473,35 @@ impl qobject::CopyJob {
         });
     }
 }
+// Prepared off the GUI thread from all results, independent of preview and paging.
+// An oversized export must never silently copy just the first few errors.
+fn report_errors(archive: &Value) -> String {
+    const LIMIT: usize = 4 * 1024 * 1024;
+    let mut text = String::new();
+    let reason = archive["summary"]["error"].as_str().unwrap_or_default();
+    if reason.len() > LIMIT {
+        return String::new();
+    }
+    text.push_str(reason);
+    for row in archive["results"].as_array().into_iter().flatten() {
+        if row["status"] != "error" {
+            continue;
+        }
+        let uri = row["uri"].as_str().unwrap_or_default();
+        let detail = row["detail"].as_str().unwrap_or_default();
+        if text.len() + usize::from(!text.is_empty()) + uri.len() + 2 + detail.len() > LIMIT {
+            return String::new();
+        }
+        if !text.is_empty() {
+            text.push('\n');
+        }
+        text.push_str(uri);
+        text.push_str(": ");
+        text.push_str(detail);
+    }
+    text
+}
+
 fn archive_report(report: Report, requested: Vec<Value>, target: String) -> Value {
     let mut summary = report.snapshot_value(false);
     if let Value::Object(fields) = &mut summary {

@@ -1079,15 +1079,16 @@ ApplicationWindow {
         }
         Label {
             Layout.fillWidth: true
-            visible: folder.error.length > 0 || folder.clipboardError.length > 0 || folder.watchError.length > 0
-            text: folder.error || folder.clipboardError || folder.watchError
+            readonly property bool explained: !folder.count && (folder.listingFailure === "missing" || folder.listingFailure === "denied")
+            visible: text.length > 0
+            text: (!explained && folder.error) || folder.clipboardError || folder.watchError
             textFormat: Text.PlainText
             color: Theme.error
             wrapMode: Text.Wrap
             // REQ-A11Y-012/026: the banner is an alert for AT, and the same text is
             // announced Assertive so it interrupts progress instead of waiting behind it.
             Accessible.role: Accessible.AlertMessage
-            Accessible.name: folder.error || folder.clipboardError || folder.watchError
+            Accessible.name: text
         }
         FilterBar {
             id: filterBar

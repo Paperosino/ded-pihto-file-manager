@@ -6,6 +6,8 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import signal
+import sys
 import time
 
 from fixture_inventory import inventory
@@ -15,8 +17,11 @@ parser.add_argument('--binary', type=Path, required=True)
 parser.add_argument('--output', type=Path, required=True)
 parser.add_argument('--locale', choices=('en', 'ru'), default='en')
 parser.add_argument('--key-undo', action='store_true')
-parser.add_argument('--flow', choices=('folders', 'bar', 'hover', 'failure'), default='')
+parser.add_argument('--flow', choices=('empty', 'folders', 'bar', 'hover', 'failure'), default='')
+parser.add_argument('--weston-prefix', type=Path)
 a = parser.parse_args()
+if a.flow == 'empty' and not a.weston_prefix:
+    parser.error('empty includes a real Wayland clipboard transfer; specify --weston-prefix')
 
 
 def disk_path(path):
@@ -128,7 +133,47 @@ try:
         LANGUAGE=a.locale, LANG=a.locale + '_RU.UTF-8' if a.locale == 'ru' else 'en_US.UTF-8',
         LC_ALL='ru_RU.UTF-8' if a.locale == 'ru' else 'en_US.UTF-8', HICS_FM_UI_LANGUAGE=a.locale, HICS_FM_SMOKE_BATCH_RENAME='1',
         HICS_FM_EXPECTED_ROWS='3', HICS_FM_SMOKE_OUTPUT=str(case / 'frame'))
-    if a.flow == 'folders':
+    if a.flow == 'empty':
+        (home / '.only-hidden').mkdir()
+        (home / '.only-hidden/.item').write_bytes(b'hidden')
+        (home / '.vacant').mkdir()
+        denied = home / '.denied'
+        denied.mkdir()
+        original = inventory(home)
+        prefix = disk_path(a.weston_prefix)
+        modules = list((prefix / "lib").glob("libweston-*/*.so")) + list((prefix / "lib/weston").glob("*.so"))
+        env.update(WESTON_MODULE_MAP=";".join(m.name+"="+str(m) for m in modules),
+                   QT_QPA_PLATFORM="wayland", QT_QPA_PLATFORMTHEME="", WAYLAND_DISPLAY="private-empty",
+                   QT_WAYLAND_DISABLE_WINDOWDECORATION="1", LD_LIBRARY_PATH=str(prefix/"lib")+":"+str(prefix/"lib/weston"))
+        launcher = case / 'launch.py'
+        result_file = case / 'exit'
+        launcher.write_text("import pathlib, subprocess\n"
+            + "run = subprocess.run(" + repr([str(binary), "--smoke-test"]) + ")\n"
+            + "pathlib.Path(" + repr(str(result_file)) + ").write_text(str(run.returncode))\n")
+        denied.chmod(0)
+        try:
+            with (case / "empty.log").open("w") as log:
+                proc = subprocess.Popen([str(prefix/"bin/weston"), "--backend=headless", "--renderer=pixman",
+                    "--fake-seat", "--shell=kiosk-shell.so", "--width=1100", "--height=760",
+                    "--idle-time=0", "--no-config", "--socket=private-empty", "--", sys.executable, str(launcher)],
+                    env=env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+                try:
+                    status = proc.wait(timeout=42)
+                finally:
+                    if proc.poll() is None:
+                        os.killpg(proc.pid, signal.SIGKILL)
+                        proc.wait()
+        finally:
+            denied.chmod(0o700)
+        log = (case / "empty.log").read_text(errors="replace")
+        assert status == 0 and result_file.exists() and result_file.read_text() == "0" and 'PASS: empty actions' in log, log[-1400:]
+        actual = inventory(home)
+        copied = actual.pop(b'.vacant/a.txt')
+        assert copied[3] == original[b'a.txt'][3] and copied[2] != original[b'a.txt'][2]
+        assert 'hics-fm-qml:' not in log and actual == original, log
+        print('PASS: filter, parent, hidden, paste availability and trash')
+        result['status'] = 'passed'
+    elif a.flow == 'folders':
         for flow in ('folders', 'restart'):
             env['HICS_FM_TEST_FLOW'] = flow
             run = subprocess.run([str(binary), '--smoke-test'], env=env, capture_output=True, timeout=42)

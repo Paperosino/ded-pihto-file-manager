@@ -582,6 +582,21 @@ FocusScope {
                 && !externalModalOpen && !contextMenuVisible && root.Window.window)
             creationEditor.focusName()
     }
+    function handleEmptyAction(owner, action) {
+        if (!owner || owner !== activeDirectoryModel || owner.busy || owner.count || externalModalOpen || newFolderEditing) return
+        root.activated()
+        root.forceActiveFocus()
+        if (action === "up") navigateUp()
+        else if (action === "properties") {
+            const uri = owner.canonicalLocation(owner.location)
+            if (uri.length) root.treePropertiesRequested(uri, owner.location)
+        }
+        else if (action === "retry") owner.refresh()
+        else if (action === "clear") owner.clearFilter()
+        else if (action === "hidden") root.currentIndex = owner.toggleHidden(root.currentIndex)
+        else if (action === "paste" && pasteEnabled) requestPaste()
+        else if (action === "create") beginNewFolder()
+    }
     function beginNewFolder() { beginCreation(false) }
     function beginNewFile() { beginCreation(true) }
     function beginCreation(file) {
@@ -1672,27 +1687,13 @@ FocusScope {
                 root.focusContent()
         }
     }
-    EmptyState {
-        id: emptyFolder
+    FolderPlaceholder {
         anchors.fill: loader
-        readonly property var owner: root.activeDirectoryModel
-        property bool filtered: false
-        function syncFilter() { filtered = !!owner && JSON.parse(owner.filterStateJson()).text.length > 0 }
-        onOwnerChanged: syncFilter()
-        Component.onCompleted: syncFilter()
-        Connections { target: emptyFolder.owner; function onFilterStateChanged() { emptyFolder.syncFilter() } }
+        owner: root.activeDirectoryModel
+        allowPaste: root.pasteEnabled
         visible: !root.columnsActive && !root.newFolderEditing && owner && !owner.busy && owner.count === 0
-        enabled: !root.externalModalOpen && !owner.creatingDirectory
-        reason: owner.error || (filtered ? qsTr("No matches") : owner.totalCount ? qsTr("All items are hidden") : qsTr("Empty folder"))
-        primaryText: owner.error ? qsTr("Retry") : filtered ? qsTr("Clear filter") : owner.totalCount ? qsTr("Show hidden files") : qsTr("Create folder")
-        primarySymbol: owner.error ? "refresh" : filtered ? "close" : owner.totalCount ? "visibility" : "create_new_folder"
-        onPrimaryRequested: {
-            root.forceActiveFocus()
-            if (owner.error) owner.refresh()
-            else if (filtered) owner.clearFilter()
-            else if (owner.totalCount) root.currentIndex = owner.toggleHidden(root.currentIndex)
-            else root.beginNewFolder()
-        }
+        enabled: !root.externalModalOpen && owner && !owner.creatingDirectory && !owner.refreshing
+        onRequested: action => root.handleEmptyAction(owner, action)
     }
     LoadingSkeleton {
         anchors.fill: loader
@@ -1727,6 +1728,8 @@ FocusScope {
         id: columnsViewComponent
         ColumnsView {
             id: columnsComponent
+            allowPaste: root.pasteEnabled
+            onEmptyAction: (owner, action) => root.handleEmptyAction(owner, action)
             Accessible.role: Accessible.List
             Accessible.name: root.accessibilityName
             Accessible.description: root.accessibilityDescription

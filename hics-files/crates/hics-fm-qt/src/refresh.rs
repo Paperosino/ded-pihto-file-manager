@@ -378,13 +378,19 @@ impl qobject::FolderModel {
                         } else {
                             model.as_mut().publish_visible_selection();
                         }
+                        model.as_mut().set_listing_failure(QString::default());
                         model.as_mut().set_error(QString::default());
                         model.as_mut().refresh_applied();
                         model.as_mut().publish_pending_created(generation);
                     },
-                    Err(error) => model.as_mut().set_error(QString::from(&format!(
-                        "Не удалось обновить каталог; показан предыдущий снимок: {error}"
-                    ))),
+                    Err(error) => {
+                        model
+                            .as_mut()
+                            .set_listing_failure(QString::from(listing_failure_kind(&error)));
+                        model.as_mut().set_error(QString::from(&format!(
+                            "Не удалось обновить каталог; показан предыдущий снимок: {error}"
+                        )));
+                    },
                 }
                 if token.is_cancelled() || model.rust().generation != generation {
                     return;

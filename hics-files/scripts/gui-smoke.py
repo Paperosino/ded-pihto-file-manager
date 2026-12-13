@@ -88,6 +88,16 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
             handle.truncate(1024 * 1024 * 1024)
     blob_probe = os.environ.get("HICS_FM_SMOKE_BLOB") == "1"
     gpu_probe = os.environ.get("HICS_FM_SMOKE_GPU") == "1"
+    long_copy = os.environ.get("HICS_FM_SMOKE_COPY_LONG") == "1"
+    if long_copy:
+        if not all(os.environ.get("HICS_FM_SMOKE_" + flag) == "1" for flag in ("COPY_JOB", "COPY_BACKGROUND")):
+            parser.error("long copy requires COPY_JOB and COPY_BACKGROUND")
+        payload_count = int(os.environ.get("HICS_FM_LONG_COPY_FILES", "512"))
+        if not 512 <= payload_count <= 1024:
+            parser.error("long copy requires 512 to 1024 extra files")
+        (home / ".navigation").mkdir()
+        for index in range(payload_count):
+            (home / f"payload-{index:04}.bin").write_bytes(index.to_bytes(2, "big") * 8192)
     trash_probe = os.environ.get("HICS_FM_SMOKE_TRASH") == "1"
     move_probe = os.environ.get("HICS_FM_SMOKE_MOVE") == "1"
     report_probe = os.environ.get("HICS_FM_SMOKE_COPY_REPORT") == "1"
@@ -329,7 +339,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         DBUS_SESSION_BUS_ADDRESS="unix:path=/nonexistent-hics-fm-test-bus",
         HICS_FM_SMOKE_OUTPUT=str(output),
         HICS_FM_EXPECTED_ROWS=(
-            "6" if mime_probe
+            str(payload_count + 3) if long_copy else "6" if mime_probe
             else "103" if live_times else "5" if gallery_probe else "4" if tree_copy_probe else "103" if report_pages_probe else "123" if refresh_probe
             # The permission fixture adds a symlink beside the usual three entries.
             else "4" if permissions_probe
@@ -612,7 +622,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         result = subprocess.run(
             [str(args.binary.resolve()), "--smoke-test"], env=environment,
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-            timeout=65 if live_times else 60 if (trash_probe or move_probe or language_probe or keys_probe or structure_probe or view_probes) else 20,
+            timeout=65 if live_times or long_copy else 60 if (trash_probe or move_probe or language_probe or keys_probe or structure_probe or view_probes) else 20,
         )
     if os.environ.get("HICS_FM_SMOKE_VERBOSE") == "1":
         # Debug aid for the long trash/panel flows: show the app log first.
@@ -856,6 +866,9 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
             expected += 3 if args.journal_fixture == "warnings" else 2
         if tree_probe:
             expected += 28  # 7 tree commits + root-conflict abort + literal-link commit/conflict.
+        if long_copy:
+            assert f'PASS: long copy finished {payload_count + 2} files' in result.stderr
+            expected = 500 * 3
         assert len(records) == expected, (len(records), expected)
         print("PASS: actual GUI mutations persisted begin/step/terminal records with identities")
     if environment.get("HICS_FM_SMOKE_COPY_JOB") == "1":
@@ -869,6 +882,13 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         assert (home / "file2.txt").read_bytes() == b"second file"
         records = [json.loads(line) for line in (private / "state/hics-fm/undo.jsonl").read_text().splitlines()]
         sources = {(home / "file2.txt").as_uri(), (home / "file10.txt").as_uri()}
+        if long_copy:
+            assert "PASS: live background navigation" in result.stderr, result.stderr
+            assert not list((home / ".navigation").iterdir())
+            for index in range(payload_count):
+                name = f"payload-{index:04}.bin"
+                assert (copy_target / name).read_bytes() == (home / name).read_bytes() == index.to_bytes(2, "big") * 8192
+                sources.add((home / name).as_uri())
         if raw_clipboard:
             raw_target = Path(os.fsdecode(os.fsencode(copy_target) + b"/raw-\xff.txt"))
             assert raw_target.read_bytes() == b""
@@ -884,7 +904,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
             assert all(".." not in event.get("target", "").split("/") for event in records if event["k"] == "op.begin" and event["kind"] == "mkdir"), "invalid '..' input started a mutation"
         copy_ids = {event["op"] for event in records if event["k"] == "op.begin" and event["kind"] == "copy" and event["source"] in sources}
         rename_copy = environment.get("HICS_FM_SMOKE_COPY_RENAME") == "1"
-        assert sum(event["k"] == "op.commit" and event["op"] in copy_ids for event in records) == len(sources) * (2 if rename_copy else 1)
+        assert sum(event["k"] == "op.commit" and event["op"] in copy_ids for event in records) == (500 if long_copy else len(sources) * (2 if rename_copy else 1))
         if rename_copy:
             assert (copy_target / "file2 (2).txt").is_dir()
             assert (copy_target / "file2 (3).txt").read_bytes() == b"second file"
@@ -893,7 +913,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
                 renamed_raw = Path(os.fsdecode(os.fsencode(copy_target) + b"/raw-\xff (2).txt"))
                 assert renamed_raw.read_bytes() == b""
                 assert (copy_target / "line\nbreak (2).txt").read_bytes() == b"newline name"
-        assert sum(event["k"] == "op.abort" and event["op"] in copy_ids for event in records) == len(sources)
+        assert sum(event["k"] == "op.abort" and event["op"] in copy_ids for event in records) == (0 if long_copy else len(sources))
         if tree_probe:
             copied_tree = copy_target / "tree-source"
             assert (copied_tree / "a").read_bytes() == b"tree payload"

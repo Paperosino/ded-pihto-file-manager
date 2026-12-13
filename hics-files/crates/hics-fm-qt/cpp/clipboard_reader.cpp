@@ -193,7 +193,13 @@ void WaylandClipboardReader::checkCopy() {
         startBarrier();
     }
 }
+bool WaylandClipboardReader::offersFiles() const {
+    // Inspect advertised types only. Payload reads remain asynchronous and user initiated.
+    const auto* mime = QGuiApplication::clipboard()->mimeData();
+    return mime && (mime->hasFormat("text/uri-list") || mime->hasFormat("x-special/gnome-copied-files"));
+}
 void WaylandClipboardReader::clipboardChanged() {
+    emit offersFilesChanged();
     if (ClipboardIntentTracker::instance().ownsPublished(m_copyBaseline)) return;
     // The barrier exists to collect these updates. Once capture starts, any change cancels it.
     if (!m_waitingCopy && !m_barrier.busy()) cancel();

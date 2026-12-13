@@ -45,17 +45,20 @@ private:
 class WaylandClipboardReader final : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
+    Q_PROPERTY(bool offersFiles READ offersFiles NOTIFY offersFilesChanged)
     Q_PROPERTY(QString lastReadReceipt READ lastReadReceipt NOTIFY readReceiptChanged)
 public:
     explicit WaylandClipboardReader(QObject* parent = nullptr);
     ~WaylandClipboardReader() override;
     bool busy() const { return bool(m_request); }
+    bool offersFiles() const;
     QString lastReadReceipt() const { return m_lastReadReceipt; }
     Q_INVOKABLE bool consumeCutReceipt(const QString& receipt);
     Q_INVOKABLE bool read();
     Q_INVOKABLE void cancel();
 signals:
     void busyChanged();
+    void offersFilesChanged();
     void readReceiptChanged();
     void ready(const QStringList& uris, bool cut);
     void failed(const QString& error);

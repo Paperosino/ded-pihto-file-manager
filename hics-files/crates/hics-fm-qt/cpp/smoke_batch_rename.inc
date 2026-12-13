@@ -80,6 +80,116 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
     const auto scenario = qEnvironmentVariable("HICS_FM_TEST_FLOW");
     auto* bar = root->findChild<QQuickItem*>("batchUndoBar");
     static QElapsedTimer observation;
+    if (scenario == "empty") {
+        if (!window->isActive() || !root->property("fontsReady").toBool() || !ready()
+            || model->property("busy").toBool() || model->property("refreshing").toBool()) return;
+        auto* empty = view->findChild<QQuickItem*>("emptyState");
+        auto* primary = empty ? empty->findChild<QQuickItem*>("emptyStatePrimary") : nullptr;
+        auto* secondary = empty ? empty->findChild<QQuickItem*>("emptyStateSecondary") : nullptr;
+        const auto loc = model->property("location").toString();
+        const auto action = empty ? empty->property("action").toString() : QString();
+        auto enter = [&](const QString& value) {
+            key(Qt::Key_A, Qt::ControlModifier);
+            QInputMethodEvent event;
+            event.setCommitString(value);
+            QCoreApplication::sendEvent(window, &event);
+        };
+        auto navigate = [&](const QString& path) {
+            key(Qt::Key_L, Qt::ControlModifier);
+            enter(path);
+            key(Qt::Key_Return);
+        };
+        auto activate = [&](const QString& kind) {
+            if (!empty || !empty->isVisible() || action != kind
+                || !window->grabWindow().save(m_output + "." + kind + ".png")
+                || !pointer(primary, Qt::LeftButton)) fail("empty primary");
+            else ++p.stage;
+        };
+        switch (p.stage) {
+        case 0:
+            if (model->property("count").toInt() != 3) return;
+            key(Qt::Key_K, Qt::ControlModifier); ++p.stage; return;
+        case 1:
+            if (!window->activeFocusItem() || window->activeFocusItem()->objectName() != "filterNeedle") return;
+            enter("never-match-987"); ++p.stage; return;
+        case 2:
+            if (model->property("count").toInt() || !empty->isVisible()) return;
+            if (!empty->property("reason").toString().contains("never-match-987")) { fail("missing query"); return; }
+            activate("clear"); return;
+        case 3:
+            if (model->property("count").toInt() != 3 || empty->isVisible()) return;
+            navigate(home + "/.absent"); ++p.stage; return;
+        case 4:
+            if (!loc.endsWith("/.absent")) return;
+            activate("up"); return;
+        case 5:
+            if (loc != home || model->property("count").toInt() != 3) return;
+            navigate(home + "/.only-hidden"); ++p.stage; return;
+        case 6:
+            if (!loc.endsWith("/.only-hidden")) return;
+            activate("hidden"); return;
+        case 7:
+            if (model->property("count").toInt() != 1 || empty->isVisible()) return;
+            navigate(home + "/.vacant"); ++p.stage; return;
+        case 8: {
+            if (!loc.endsWith("/.vacant") || !empty->isVisible()) return;
+            if (action != "create" || !secondary || secondary->isVisible()) { fail("empty clipboard"); return; }
+            auto* mime = new QMimeData;
+            mime->setUrls({QUrl::fromLocalFile(home + "/a.txt")});
+            QGuiApplication::clipboard()->setMimeData(mime);
+            ++p.stage; return;
+        }
+        case 9:
+            if (!secondary->isVisible()) return;
+            if (!window->grabWindow().save(m_output + ".paste.png")) { fail("paste frame"); return; }
+            QGuiApplication::clipboard()->setText("plain");
+            ++p.stage; return;
+        case 10:
+            if (secondary->isVisible()) { fail("stale clipboard action"); return; }
+            if (!pointer(root->findChild<QQuickItem*>("trashButton"), Qt::LeftButton)) { fail("trash click"); return; }
+            ++p.stage; return;
+        case 11: {
+            auto* reload = root->findChild<QQuickItem*>("trashReload");
+            if (!reload || !reload->isVisible()) return;
+            if (!window->grabWindow().save(m_output + ".trash.png") || !pointer(reload, Qt::LeftButton)) {
+                fail("trash refresh"); return;
+            }
+            ++p.stage; return;
+        }
+        case 12:
+            if (!root->findChild<QQuickItem*>("trashReload")->isVisible()) return;
+            key(Qt::Key_Escape); ++p.stage; return;
+        case 13:
+            if (root->findChild<QObject*>("trashPanel")->property("visible").toBool()) return;
+            navigate(home + "/.denied"); ++p.stage; return;
+        case 14:
+            if (!loc.endsWith("/.denied")) return;
+            activate("properties"); return;
+        case 15:
+            if (!root->findChild<QObject*>("propertiesDialog")->property("opened").toBool()) return;
+            key(Qt::Key_Escape); ++p.stage; return;
+        case 16:
+            if (root->findChild<QObject*>("propertiesDialog")->property("visible").toBool()) return;
+            navigate(home + "/.vacant"); ++p.stage; return;
+        case 17: {
+            if (!loc.endsWith("/.vacant") || !empty->isVisible()) return;
+            auto* mime = new QMimeData;
+            mime->setUrls({QUrl::fromLocalFile(home + "/a.txt")});
+            auto& tracker = hics::ClipboardIntentTracker::instance();
+            tracker.publish(tracker.begin(), mime);
+            ++p.stage; return;
+        }
+        case 18:
+            if (!secondary->isVisible()) return;
+            if (!pointer(secondary, Qt::LeftButton)) { fail("paste click"); return; }
+            ++p.stage; return;
+        case 19:
+            if (model->property("count").toInt() != 1 || empty->isVisible()
+                || root->findChild<QObject*>("copyJob")->property("busy").toBool()) return;
+            p.stage = -1; std::fprintf(stderr, "PASS: empty actions\n"); QCoreApplication::exit(0); return;
+        }
+        return;
+    }
     if (scenario == "folders" || scenario == "restart") {
         if (!window->isActive() || !root->property("fontsReady").toBool() || !ready()
             || model->property("busy").toBool() || model->property("refreshing").toBool()

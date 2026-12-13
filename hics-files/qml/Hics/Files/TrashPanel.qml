@@ -212,10 +212,19 @@ Dialog {
 
         Label {
             Layout.fillWidth: true
-            visible: panel.entries.length === 0 && !trashModel.busy
+            visible: panel.entries.length === 0 && !trashModel.busy && !trashModel.error.length && !panel.problems.length
             text: qsTr("The trash is empty.")
             color: Theme.mOnSurfaceVariant
             horizontalAlignment: Text.AlignHCenter
+        }
+        ToolbarButton {
+            objectName: "trashReload"
+            Layout.alignment: Qt.AlignHCenter
+            visible: panel.entries.length === 0 && !trashModel.busy
+            text: qsTr("Refresh")
+            symbol: "refresh"
+            contentColor: Theme.primary
+            onClicked: trashModel.refresh()
         }
     }
 

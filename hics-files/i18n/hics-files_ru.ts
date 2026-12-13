@@ -337,6 +337,18 @@
     <context>
         <name>CopyReportDialog</name>
         <message>
+            <source>The error list exceeds 4 MiB. Save the full report instead.</source>
+            <translation>Список ошибок превышает 4 МиБ. Сохраните полный отчёт.</translation>
+        </message>
+        <message>
+            <source>Could not copy errors. Try again.</source>
+            <translation>Не удалось скопировать ошибки. Повторите попытку.</translation>
+        </message>
+        <message>
+            <source>Copy error list</source>
+            <translation>Копировать список ошибок</translation>
+        </message>
+        <message>
             <source>Outcome not confirmed</source>
             <translation>Исход не подтверждён</translation>
         </message>
@@ -2117,6 +2129,10 @@
             <source>Under a new name</source>
             <translation>Под новым именем</translation>
         </message>
+        <message>
+            <source>Refresh</source>
+            <translation>Обновить</translation>
+        </message>
     </context>
     <context>
         <name>hics</name>
@@ -2834,6 +2850,57 @@ Details: %2</source>
         <message>
             <source>Items renamed.</source>
             <translation>Объекты переименованы.</translation>
+        </message>
+    </context>
+    <context>
+        <name>FolderPlaceholder</name>
+        <message>
+            <source>Properties</source>
+            <translation>Свойства</translation>
+        </message>
+        <message>
+            <source>This folder no longer exists.</source>
+            <translation>Этой папки больше нет.</translation>
+        </message>
+        <message>
+            <source>Access denied to this folder.</source>
+            <translation>Нет доступа к папке.</translation>
+        </message>
+        <message>
+            <source>No matches for “%1”</source>
+            <translation>Ничего не найдено по запросу «%1»</translation>
+        </message>
+        <message>
+            <source>All items are hidden</source>
+            <translation>Все объекты скрыты</translation>
+        </message>
+        <message>
+            <source>Empty folder</source>
+            <translation>Папка пуста</translation>
+        </message>
+        <message>
+            <source>Go to parent folder</source>
+            <translation>К родительской папке</translation>
+        </message>
+        <message>
+            <source>Retry</source>
+            <translation>Повторить</translation>
+        </message>
+        <message>
+            <source>Clear filter</source>
+            <translation>Сбросить фильтр</translation>
+        </message>
+        <message>
+            <source>Show hidden files</source>
+            <translation>Показать скрытые файлы</translation>
+        </message>
+        <message>
+            <source>Create folder</source>
+            <translation>Создать папку</translation>
+        </message>
+        <message>
+            <source>Paste</source>
+            <translation>Вставить</translation>
         </message>
     </context>
 </TS>
