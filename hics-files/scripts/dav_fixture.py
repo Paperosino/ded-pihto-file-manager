@@ -34,9 +34,19 @@ def test_tls(env, case):
     ca_key.unlink()
     server = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     server.minimum_version = ssl.TLSVersion.TLSv1_2
+    if env.get("LANGUAGE") == "ru":
+        server.maximum_version = ssl.TLSVersion.TLSv1_2
+    elif env.get("LANGUAGE") == "en":
+        server.minimum_version = ssl.TLSVersion.TLSv1_3
     server.load_cert_chain(cert, key)
     key.unlink()
     return server, ca
+
+
+def check_tls(stream, env):
+    assert stream.version() == ("TLSv1.2" if env["LANGUAGE"] == "ru" else "TLSv1.3")
+    cipher = stream.cipher()[0]
+    assert "GCM" in cipher or "CHACHA20" in cipher, cipher
 
 
 def exercise(env, binary, case):
@@ -53,6 +63,7 @@ def exercise(env, binary, case):
             pass
 
         def respond(self, code, payload=b''):
+            check_tls(self.connection, env)
             self.send_response(code)
             if self.command == 'PUT':
                 self.send_header('ETag', '"staged"')

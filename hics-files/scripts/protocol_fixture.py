@@ -451,7 +451,7 @@ def exercise(env, binary, case, protocol):
     if protocol == "ftps":
         import ssl
 
-        from dav_fixture import test_tls
+        from dav_fixture import check_tls, test_tls
 
         tls, ca = test_tls(env, case)
         env.update(HICS_TEST_FTPS="1", HICS_FM_TEST_FLOW="ftp")
@@ -501,6 +501,7 @@ def exercise(env, binary, case, protocol):
                         return self.commands()
                     if tls:
                         assert isinstance(self.connection, ssl.SSLSocket)
+                        check_tls(self.connection, env)
                     if op in ("PBSZ", "PROT"):
                         assert arg == ("0" if op == "PBSZ" else "P")
                         self.reply("200 OK")
@@ -542,6 +543,8 @@ def exercise(env, binary, case, protocol):
                         with (
                             tls.wrap_socket(stream, server_side=True) if tls else stream
                         ) as data:
+                            if tls:
+                                check_tls(data, env)
                             if op in ("LIST", "MLSD"):
                                 data.sendall(b"unknown record\r\n")
                                 for name, value in files.items():
@@ -604,13 +607,24 @@ def exercise(env, binary, case, protocol):
                     self_signed(case, env, tls)
                 else:
                     env["SSL_CERT_FILE"] = str(ca)
+                    # Same trusted server, but only a non-AEAD TLS 1.2 suite.
+                    tls.set_ciphers("ECDHE-RSA-AES128-SHA256")
+                    launch(
+                        dict(env, HICS_TEST_REFUSAL="1"),
+                        binary,
+                        case,
+                        server.server_address[1],
+                        secrets.token_hex(10),
+                    )
+                    assert commands == ["AUTH", "AUTH"]
+                    tls.set_ciphers("ECDHE-RSA-AES128-GCM-SHA256")
             launch(env, binary, case, server.server_address[1], secrets.token_hex(10))
         finally:
             server.shutdown()
             thread.join()
             (case / "commands.log").write_text(" ".join(commands))
     if tls:
-        assert commands.count("AUTH") == (0 if implicit else commands.count("USER") + 1)
+        assert commands.count("AUTH") == (0 if implicit else commands.count("USER") + 2)
         for i, command in enumerate(commands):
             if command == "USER":
                 assert commands[i - 2 : i] == ["PBSZ", "PROT"]

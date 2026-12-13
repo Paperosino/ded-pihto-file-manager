@@ -51,25 +51,15 @@ fn secure(
     implicit: bool,
     choice: CertificateChoice,
 ) -> Result<FtpStream> {
-    let mut roots = rustls::RootCertStore::empty();
-    roots.add_parsable_certificates(rustls_native_certs::load_native_certs().certs);
-    if roots.is_empty() {
-        return Err("ftpTls");
-    }
-    #[expect(
-        deprecated,
-        reason = "suppaftp 6.3 and reqwest use the workspace ring provider without PQ support"
-    )]
-    let provider = rustls::crypto::ring::default_provider();
-    let provider = Arc::new(provider);
+    let roots = tls::roots().map_err(|_| "ftpTls")?;
+    let provider = tls::provider();
     let standard = rustls::client::WebPkiServerVerifier::builder_with_provider(
         Arc::new(roots),
         provider.clone(),
     )
     .build()
     .map_err(|_| "ftpTls")?;
-    let config = rustls::ClientConfig::builder_with_provider(provider.clone())
-        .with_safe_default_protocol_versions()
+    let config = tls::builder(provider.clone())
         .map_err(|_| "ftpTls")?
         .dangerous()
         .with_custom_certificate_verifier(Arc::new(trust::Check { standard, provider, choice }))

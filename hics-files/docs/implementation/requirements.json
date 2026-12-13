@@ -9173,9 +9173,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 295,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "native/auth.rs ssh_preferences permits only Ed25519, P-256 and RSA SHA-2 host signatures. Agent RSA uses SHA-512."
+   ],
+   "verification_evidence": [
+    "ssh_negotiation_excludes_legacy_algorithms checks the exact key list. sftp_acceptance exercises the signed handshake and SSH agent."
+   ]
   },
   {
    "id": "REQ-NET-019",
@@ -10068,9 +10072,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 1205,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "native/tls.rs restricts FTPS and HTTPS WebDAV to TLS 1.3 and 1.2 with AES-GCM or ChaCha20-Poly1305."
+   ],
+   "verification_evidence": [
+    "only_tls12_and_tls13_with_aead plus --flow ftps and dav in ru and en. Trusted FTPS server offering CBC alone refused before USER."
+   ]
   },
   {
    "id": "REQ-NET-106",
@@ -10086,9 +10094,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 1207,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "native/auth.rs and SftpLogin::open use explicit KEX, host-key, cipher and SHA-2 MAC lists on initial connection and reconnect."
+   ],
+   "verification_evidence": [
+    "cargo test -p hics-fm-storage ssh_negotiation_excludes_legacy_algorithms and the isolated SFTP server."
+   ]
   },
   {
    "id": "REQ-NET-108",
@@ -10268,9 +10280,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 1384,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "KnownHost checks the trusted keys on every connection. A changed server key aborts before authentication."
+   ],
+   "verification_evidence": [
+    "examples/sftp_acceptance.rs rotates the live server key on the same port without modifying known_hosts. No new password callback, hostKey on login and on reconnect, no local file."
+   ]
   },
   {
    "id": "REQ-NET-126",

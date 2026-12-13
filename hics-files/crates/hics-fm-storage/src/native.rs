@@ -176,9 +176,11 @@ impl Browser {
             if user.is_empty() && !password.is_empty() {
                 return Err("invalid");
             }
+            let config =
+                tokio::task::spawn_blocking(tls::webdav).await.map_err(|_| "connection")??;
             let client = Client::builder()
                 .https_only(true)
-                .min_tls_version(reqwest::tls::Version::TLS_1_2)
+                .use_preconfigured_tls(config)
                 .redirect(reqwest::redirect::Policy::none())
                 .connect_timeout(Duration::from_secs(8))
                 .timeout(Duration::from_secs(20))
@@ -421,6 +423,7 @@ async fn send(
 mod auth;
 mod dav;
 mod ftp;
+mod tls;
 pub use ftp::CertificateChoice;
 mod smb;
 mod transfer;
@@ -448,6 +451,7 @@ impl SftpLogin {
             return Err("hostKey");
         }
         let config = client::Config {
+            preferred: auth::ssh_preferences(),
             keepalive_interval: Some(Duration::from_secs(15)),
             keepalive_max: 3,
             ..Default::default()

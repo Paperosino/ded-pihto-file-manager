@@ -4,16 +4,54 @@ use gio::prelude::CancellableExt;
 use libsecret::{Schema, SchemaAttributeType, SchemaFlags};
 use std::collections::HashMap;
 
+// Use the same policy for initial connections and every reconnect.
+pub(super) fn ssh_preferences() -> russh::Preferred {
+    use keys::{Algorithm, EcdsaCurve, HashAlg};
+    use russh::{cipher, kex, mac};
+    use std::borrow::Cow::Borrowed;
+    russh::Preferred {
+        kex: Borrowed(&[
+            kex::CURVE25519,
+            kex::CURVE25519_PRE_RFC_8731,
+            kex::ECDH_SHA2_NISTP256,
+            kex::DH_G16_SHA512,
+            kex::EXTENSION_SUPPORT_AS_CLIENT,
+            kex::EXTENSION_OPENSSH_STRICT_KEX_AS_CLIENT,
+        ]),
+        key: Borrowed(&[
+            Algorithm::Ed25519,
+            Algorithm::Ecdsa { curve: EcdsaCurve::NistP256 },
+            Algorithm::Rsa { hash: Some(HashAlg::Sha512) },
+            Algorithm::Rsa { hash: Some(HashAlg::Sha256) },
+        ]),
+        cipher: Borrowed(&[
+            cipher::CHACHA20_POLY1305,
+            cipher::AES_256_GCM,
+            cipher::AES_128_GCM,
+            cipher::AES_256_CTR,
+            cipher::AES_192_CTR,
+            cipher::AES_128_CTR,
+        ]),
+        mac: Borrowed(&[
+            mac::HMAC_SHA512_ETM,
+            mac::HMAC_SHA256_ETM,
+            mac::HMAC_SHA512,
+            mac::HMAC_SHA256,
+        ]),
+        ..russh::Preferred::DEFAULT
+    }
+}
+
 pub(super) async fn agent(handle: &mut client::Handle<KnownHost>, user: &str) -> Result<()> {
     use keys::agent::{AgentIdentity, client::AgentClient};
     let mut agent = AgentClient::connect_env().await.map_err(|_| "agent")?;
     let identities = agent.request_identities().await.map_err(|_| "agent")?;
     for identity in identities {
         let AgentIdentity::PublicKey { key, .. } = identity else { continue };
-        let hash = if matches!(key.algorithm(), keys::Algorithm::Rsa { .. }) {
-            Some(keys::HashAlg::Sha512)
-        } else {
-            None
+        let hash = match key.algorithm() {
+            keys::Algorithm::Rsa { .. } => Some(keys::HashAlg::Sha512),
+            algorithm if ssh_preferences().key.contains(&algorithm) => None,
+            _ => continue,
         };
         if handle
             .authenticate_publickey_with(user, key, hash, &mut agent)
@@ -102,6 +140,34 @@ pub async fn forget(address: &str, user: &str) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn ssh_negotiation_excludes_legacy_algorithms() {
+        let p = ssh_preferences();
+        let keys: Vec<_> = p.key.iter().map(keys::Algorithm::as_str).collect();
+        assert!(keys.contains(&"rsa-sha2-512") && keys.contains(&"rsa-sha2-256"));
+        assert_eq!(keys, ["ssh-ed25519", "ecdsa-sha2-nistp256", "rsa-sha2-512", "rsa-sha2-256"]);
+        let kex: Vec<&str> = p.kex.iter().map(AsRef::as_ref).collect();
+        assert_eq!(
+            &kex[..4],
+            &[
+                "curve25519-sha256",
+                "curve25519-sha256@libssh.org",
+                "ecdh-sha2-nistp256",
+                "diffie-hellman-group16-sha512"
+            ]
+        );
+        assert!(!kex.iter().any(|v| v.ends_with("sha1")));
+        assert!(p.mac.iter().all(|v| v.as_ref().starts_with("hmac-sha2-")));
+        assert!(p.cipher.iter().all(|v| matches!(
+            v.as_ref(),
+            "chacha20-poly1305@openssh.com"
+                | "aes128-gcm@openssh.com"
+                | "aes256-gcm@openssh.com"
+                | "aes128-ctr"
+                | "aes192-ctr"
+                | "aes256-ctr"
+        )));
+    }
     #[test]
     fn session_debug_is_redacted() {
         let secret = SessionSecret(Zeroizing::new("test-only".into()));

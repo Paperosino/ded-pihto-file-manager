@@ -18,6 +18,7 @@ static WRITE_RELEASE: tokio::sync::Notify = tokio::sync::Notify::const_new();
 static DID_CLEAN: tokio::sync::Notify = tokio::sync::Notify::const_new();
 static SAVED: std::sync::Mutex<Option<(String, Vec<u8>)>> = std::sync::Mutex::new(None);
 static REMOVED: AtomicUsize = AtomicUsize::new(0);
+static PASSWORDS: AtomicUsize = AtomicUsize::new(0);
 static MODE: AtomicUsize = AtomicUsize::new(0);
 static REFUSED: AtomicUsize = AtomicUsize::new(0);
 static DOWN: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
@@ -33,6 +34,7 @@ impl server::Handler for TestPeer {
         user: &str,
         password: &str,
     ) -> std::result::Result<Auth, Self::Error> {
+        PASSWORDS.fetch_add(1, SeqCst);
         Ok(if user == "fixture" && password == "local-fixture" {
             Auth::Accept
         } else {
@@ -284,13 +286,16 @@ async fn exercise() -> TestResult {
     let socket = home.join("agent.sock");
     assert_eq!(std::env::var_os("SSH_AUTH_SOCK").as_deref(), Some(socket.as_os_str()));
     let mut agent = keys::agent::client::AgentClient::connect_uds(socket).await?;
+    let rotated = Arc::new(server::Config { keys: vec![other.clone()], ..Default::default() });
+    let rotate = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let switch = rotate.clone();
     let server = tokio::spawn(async move {
         while let Ok((stream, _)) = listener.accept().await {
             if DOWN.get().is_some_and(|until| std::time::Instant::now() < *until) {
                 REFUSED.fetch_add(1, SeqCst);
                 continue;
             }
-            let config = config.clone();
+            let config = if switch.load(SeqCst) { rotated.clone() } else { config.clone() };
             let approved = approved.clone();
             tokio::spawn(async move {
                 if let Ok(session) =
@@ -428,7 +433,10 @@ async fn exercise() -> TestResult {
     );
     MODE.store(9, SeqCst);
     let (mut recheck, _) = use_agent().await?;
-    write_key(&other)?;
+    rotate.store(true, SeqCst);
+    let before = PASSWORDS.load(SeqCst);
+    assert_eq!(login("local-fixture").await.err(), Some("hostKey"));
+    assert_eq!(PASSWORDS.load(SeqCst), before);
     attempts = 0;
     assert_eq!(
         recheck.download_reporting(0, &folder, || attempts += 1).await.err(),
