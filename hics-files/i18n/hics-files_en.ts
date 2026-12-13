@@ -902,6 +902,10 @@
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>Find files</source>
+            <translation>Find files</translation>
+        </message>
+        <message>
             <source>Дед Пихто — Файлы</source>
             <translation>Дед Пихто — Файлы</translation>
         </message>
@@ -2842,6 +2846,10 @@ Details: %2</translation>
     <context>
         <name>FolderPlaceholder</name>
         <message>
+            <source>Search home folder</source>
+            <translation>Search home folder</translation>
+        </message>
+        <message>
             <source>Properties</source>
             <translation>Properties</translation>
         </message>
@@ -2888,6 +2896,69 @@ Details: %2</translation>
         <message>
             <source>Paste</source>
             <translation>Paste</translation>
+        </message>
+    </context>
+    <context>
+        <name>SearchDialog</name>
+        <message>
+            <source>Search without the index</source>
+            <translation>Search without the index</translation>
+        </message>
+        <message>
+            <source>Try again</source>
+            <translation>Try again</translation>
+        </message>
+        <message>
+            <source>No matches in the index.</source>
+            <translation>No matches in the index.</translation>
+        </message>
+        <message>
+            <source>No matching files.</source>
+            <translation>No matching files.</translation>
+        </message>
+        <message>
+            <source>Search is unavailable.</source>
+            <translation>Search is unavailable.</translation>
+        </message>
+        <message>
+            <source>Show in folder</source>
+            <translation>Show in folder</translation>
+        </message>
+        <message>
+            <source>Search incomplete. Some folders could not be read or a limit was reached.</source>
+            <translation>Search incomplete. Some folders could not be read or a limit was reached.</translation>
+        </message>
+        <message>
+            <source>Searching the index…</source>
+            <translation>Searching the index…</translation>
+        </message>
+        <message>
+            <source>Searching folders…</source>
+            <translation>Searching folders…</translation>
+        </message>
+        <message>
+            <source>Without index</source>
+            <translation>Without index</translation>
+        </message>
+        <message>
+            <source>Home folder</source>
+            <translation>Home folder</translation>
+        </message>
+        <message>
+            <source>This folder and subfolders</source>
+            <translation>This folder and subfolders</translation>
+        </message>
+        <message>
+            <source>Search by name</source>
+            <translation>Search by name</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Close</translation>
+        </message>
+        <message>
+            <source>Find files</source>
+            <translation>Find files</translation>
         </message>
     </context>
 </TS>

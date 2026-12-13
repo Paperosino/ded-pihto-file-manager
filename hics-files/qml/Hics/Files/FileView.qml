@@ -582,11 +582,40 @@ FocusScope {
                 && !externalModalOpen && !contextMenuVisible && root.Window.window)
             creationEditor.focusName()
     }
+    signal searchEverywhere(string query)
+    property var pendingSearchHit: null
+    function revealSearchHit(hit) {
+        if (treeActive || columnsActive) setMode("list")
+        if (!navigateTo(hit.parentUri)) return
+        pendingSearchHit = {owner: activeDirectoryModel, hit: hit}
+        Qt.callLater(finishSearchHit)
+    }
+    function finishSearchHit() {
+        const pending = pendingSearchHit
+        if (!pending || switching) return
+        const owner = activeDirectoryModel
+        if (owner !== pending.owner || owner.canonicalLocation(owner.location) !== pending.hit.parentUri) {
+            pendingSearchHit = null
+            return
+        }
+        const row = owner.rowForSourceSnapshot(JSON.stringify([{uri: pending.hit.uri, identity: pending.hit.identity}]))
+        if (row === -1) return
+        pendingSearchHit = null
+        if (row >= 0) { currentIndex = row; moveCursor(row, Qt.NoModifier) }
+    }
+    Connections {
+        target: root.activeDirectoryModel
+        function onBusyChanged() { if (root.pendingSearchHit) Qt.callLater(root.finishSearchHit) }
+        function onRefreshingChanged() { if (root.pendingSearchHit) Qt.callLater(root.finishSearchHit) }
+        function onSortingChanged() { if (root.pendingSearchHit) Qt.callLater(root.finishSearchHit) }
+    }
+    Connections { target: root; function onSwitchingChanged() { if (!root.switching && root.pendingSearchHit) Qt.callLater(root.finishSearchHit) } }
     function handleEmptyAction(owner, action) {
         if (!owner || owner !== activeDirectoryModel || owner.busy || owner.count || externalModalOpen || newFolderEditing) return
         root.activated()
         root.forceActiveFocus()
-        if (action === "up") navigateUp()
+        if (action === "search") root.searchEverywhere(JSON.parse(owner.filterStateJson()).text)
+        else if (action === "up") navigateUp()
         else if (action === "properties") {
             const uri = owner.canonicalLocation(owner.location)
             if (uri.length) root.treePropertiesRequested(uri, owner.location)

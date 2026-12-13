@@ -903,6 +903,10 @@
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>Find files</source>
+            <translation>Найти файлы</translation>
+        </message>
+        <message>
             <source>Дед Пихто — Файлы</source>
             <translation>Дед Пихто — Файлы</translation>
         </message>
@@ -2855,6 +2859,10 @@ Details: %2</source>
     <context>
         <name>FolderPlaceholder</name>
         <message>
+            <source>Search home folder</source>
+            <translation>Искать в домашней папке</translation>
+        </message>
+        <message>
             <source>Properties</source>
             <translation>Свойства</translation>
         </message>
@@ -2901,6 +2909,69 @@ Details: %2</source>
         <message>
             <source>Paste</source>
             <translation>Вставить</translation>
+        </message>
+    </context>
+    <context>
+        <name>SearchDialog</name>
+        <message>
+            <source>Search without the index</source>
+            <translation>Искать без индекса</translation>
+        </message>
+        <message>
+            <source>Try again</source>
+            <translation>Повторить</translation>
+        </message>
+        <message>
+            <source>No matches in the index.</source>
+            <translation>В индексе ничего не найдено.</translation>
+        </message>
+        <message>
+            <source>No matching files.</source>
+            <translation>Подходящих файлов нет.</translation>
+        </message>
+        <message>
+            <source>Search is unavailable.</source>
+            <translation>Поиск недоступен.</translation>
+        </message>
+        <message>
+            <source>Show in folder</source>
+            <translation>Показать в папке</translation>
+        </message>
+        <message>
+            <source>Search incomplete. Some folders could not be read or a limit was reached.</source>
+            <translation>Поиск неполный. Некоторые папки недоступны или достигнут предел поиска.</translation>
+        </message>
+        <message>
+            <source>Searching the index…</source>
+            <translation>Поиск по индексу…</translation>
+        </message>
+        <message>
+            <source>Searching folders…</source>
+            <translation>Обход папок…</translation>
+        </message>
+        <message>
+            <source>Without index</source>
+            <translation>Без индекса</translation>
+        </message>
+        <message>
+            <source>Home folder</source>
+            <translation>Домашняя папка</translation>
+        </message>
+        <message>
+            <source>This folder and subfolders</source>
+            <translation>Здесь и во вложенных папках</translation>
+        </message>
+        <message>
+            <source>Search by name</source>
+            <translation>Поиск по имени</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Закрыть</translation>
+        </message>
+        <message>
+            <source>Find files</source>
+            <translation>Найти файлы</translation>
         </message>
     </context>
 </TS>

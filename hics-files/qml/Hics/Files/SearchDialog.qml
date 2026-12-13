@@ -1,0 +1,158 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import Hics.Files 1.0
+
+Dialog {
+    id: dialog
+    objectName: "searchDialog"
+    parent: Overlay.overlay
+    anchors.centerIn: parent
+    width: Math.min(840, parent.width - Theme.space3XL)
+    height: Math.min(660, parent.height - Theme.space3XL)
+    padding: Theme.padXL
+    modal: true
+    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+    property Item owner
+    property string folderUri: ""
+    property bool walk: false
+    property bool everywhere: false
+    readonly property var report: search.snapshot.length ? JSON.parse(search.snapshot) : ({})
+    signal reveal(var item, var hit)
+    function showFor(view, query) {
+        owner = view
+        folderUri = view.activeDirectoryModel.canonicalLocation(view.activeLocation)
+        input.text = query
+        open()
+    }
+    function submit() {
+        debounce.stop()
+        if (!visible || !input.text.trim().length || input.inputMethodComposing) return
+        search.run(everywhere ? owner.directoryModel.homeLocation() : folderUri, input.text, walk)
+    }
+    function restart() {
+        debounce.stop()
+        search.cancel()
+        if (visible && input.text.trim().length && !input.inputMethodComposing) debounce.restart()
+    }
+    function pick(hit) {
+        if (search.busy || !hit) return
+        const view = owner
+        close()
+        reveal(view, hit)
+    }
+    onOpened: { input.forceActiveFocus(); input.selectAll(); restart() }
+    onAboutToHide: { debounce.stop(); search.cancel() }
+    onClosed: if (owner && owner.visible) owner.forceActiveFocus()
+    SearchModel { id: search; objectName: "indexedSearch" }
+    Timer { id: debounce; interval: 300; onTriggered: dialog.submit() }
+    Timer { id: spinnerDelay; interval: 200; running: search.busy; onTriggered: if (search.busy) progress.visible = true }
+    Connections { target: search; function onBusyChanged() { if (!search.busy) progress.visible = false } }
+    background: Rectangle { radius: Theme.radiusLarge; color: Theme.surfaceContainerHigh; border.color: Theme.outlineVariant }
+    contentItem: ColumnLayout {
+        spacing: Theme.spaceM
+        RowLayout {
+            Layout.fillWidth: true
+            MaterialIcon { symbol: "search"; color: Theme.primary }
+            Label { text: qsTr("Find files"); font.family: Theme.fontFamily; font.pixelSize: Theme.fontExtraLarge; color: Theme.onSurface; Layout.fillWidth: true }
+            ToolbarButton { text: qsTr("Close"); symbol: "close"; compact: true; onClicked: dialog.close() }
+        }
+        TextField {
+            id: input
+            objectName: "searchQuery"
+            Layout.fillWidth: true
+            implicitHeight: Theme.rowHeights[4]
+            leftPadding: Theme.padXL
+            rightPadding: Theme.padXL
+            color: Theme.onSurface
+            placeholderTextColor: Theme.onSurfaceVariant
+            placeholderText: qsTr("Search by name")
+            Accessible.name: placeholderText
+            font.family: Theme.fontFamily
+            selectByMouse: true
+            selectionColor: Theme.primaryContainer
+            selectedTextColor: Theme.onPrimaryContainer
+            background: Rectangle {
+                radius: height / 2
+                color: Theme.surfaceContainerLow
+                border.width: Theme.focusStrokeWidth
+                border.color: input.activeFocus ? Theme.primary : "transparent"
+            }
+            onTextChanged: dialog.restart()
+            onInputMethodComposingChanged: dialog.restart()
+            onAccepted: dialog.submit()
+            Keys.onDownPressed: if (results.count) { results.currentIndex = 0; results.forceActiveFocus() }
+        }
+        Flow {
+            Layout.fillWidth: true
+            spacing: Theme.spaceXS
+            ToolbarButton { objectName: "searchSubtree"; text: qsTr("This folder and subfolders"); checked: !dialog.everywhere; onClicked: { dialog.everywhere = false; dialog.restart() } }
+            ToolbarButton { objectName: "searchHome"; text: qsTr("Home folder"); checked: dialog.everywhere; onClicked: { dialog.everywhere = true; dialog.restart() } }
+            ToolbarButton { objectName: "searchWalk"; text: qsTr("Without index"); checked: dialog.walk; onClicked: { dialog.walk = !dialog.walk; dialog.restart() } }
+        }
+        Label { id: progress; visible: false; text: dialog.walk ? qsTr("Searching folders…") : qsTr("Searching the index…"); color: Theme.onSurfaceVariant }
+        Label {
+            Layout.fillWidth: true
+            visible: !!dialog.report.partial
+            text: qsTr("Search incomplete. Some folders could not be read or a limit was reached.")
+            color: Theme.error
+            wrapMode: Text.Wrap
+        }
+        Item {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            ListView {
+                id: results
+                objectName: "searchResults"
+                anchors.fill: parent
+                clip: true
+                spacing: Theme.spaceXS
+                model: dialog.report.rows || []
+                ScrollBar.vertical: ScrollBar {}
+                Keys.onReturnPressed: dialog.pick(model[currentIndex])
+                Keys.onEnterPressed: dialog.pick(model[currentIndex])
+                Keys.onUpPressed: event => { if (currentIndex === 0) input.forceActiveFocus(); else event.accepted = false }
+                delegate: ItemDelegate {
+                    id: hit
+                    required property var modelData
+                    required property int index
+                    objectName: "searchResult-" + index
+                    width: ListView.view.width
+                    padding: Theme.padM
+                    Accessible.name: modelData.name + " — " + modelData.folder
+                    Accessible.description: qsTr("Show in folder")
+                    onClicked: dialog.pick(modelData)
+                    background: Rectangle {
+                        radius: hit.down ? Theme.radiusSmall : Theme.radiusMedium
+                        color: hit.ListView.isCurrentItem ? Theme.primaryContainer : hit.hovered ? Theme.surfaceContainerHighest : Theme.surfaceContainer
+                        border.color: results.activeFocus && hit.ListView.isCurrentItem ? Theme.primary : "transparent"
+                        border.width: Theme.focusStrokeWidth
+                        Behavior on color { enabled: Motion.effectsEnabled; ColorAnimation { duration: Motion.hoverDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.hoverCurve } }
+                    }
+                    contentItem: RowLayout {
+                        MaterialIcon { symbol: hit.modelData.directory ? "folder" : "draft"; color: Theme.primary }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: Theme.spaceXS
+                            Label { Layout.fillWidth: true; text: hit.modelData.name; color: Theme.onSurface; textFormat: Text.PlainText; elide: Text.ElideMiddle; font.family: Theme.fontFamily }
+                            Label { Layout.fillWidth: true; text: hit.modelData.folder; color: Theme.onSurfaceVariant; textFormat: Text.PlainText; elide: Text.ElideMiddle; font.family: Theme.fontFamily }
+                        }
+                        Label { visible: dialog.width > 520 && !hit.modelData.directory; text: Format.dataSizeText(hit.modelData.size); color: Theme.onSurfaceVariant }
+                        MaterialIcon { symbol: "chevron_right"; color: Theme.onSurfaceVariant }
+                    }
+                }
+            }
+            EmptyState {
+                anchors.fill: parent
+                visible: !!dialog.report.rows && !results.count && !search.busy
+                reason: dialog.report.failed ? qsTr("Search is unavailable.") : dialog.walk ? qsTr("No matching files.") : qsTr("No matches in the index.")
+                primaryText: dialog.walk ? qsTr("Try again") : qsTr("Search without the index")
+                primarySymbol: "search"
+                onPrimaryRequested: { dialog.walk = true; dialog.submit() }
+            }
+        }
+    }
+    enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Motion.popupEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.popupEffectsCurve } }
+    exit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Motion.popupEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.popupEffectsCurve } }
+}

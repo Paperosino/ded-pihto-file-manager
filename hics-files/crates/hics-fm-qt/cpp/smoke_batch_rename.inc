@@ -80,6 +80,56 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
     const auto scenario = qEnvironmentVariable("HICS_FM_TEST_FLOW");
     auto* bar = root->findChild<QQuickItem*>("batchUndoBar");
     static QElapsedTimer observation;
+    if (scenario == "search") {
+        if (!window->isActive() || !root->property("fontsReady").toBool() || !ready() || model->property("busy").toBool()) return;
+        auto* search = root->findChild<QObject*>("indexedSearch");
+        auto* query = root->findChild<QQuickItem*>("searchQuery");
+        auto* popup = root->findChild<QObject*>("searchDialog");
+        if (!search || !query || !popup) { fail("missing search controls"); return; }
+        const auto result = QJsonDocument::fromJson(search->property("snapshot").toString().toUtf8()).object();
+        auto input = [&](const QString& text) {
+            key(Qt::Key_A, Qt::ControlModifier);
+            QInputMethodEvent ev;
+            ev.setCommitString(text);
+            QCoreApplication::sendEvent(window, &ev);
+        };
+        const auto target = QUrl::fromLocalFile(home + "/Docs/Квартальный.txt").toString(QUrl::FullyEncoded);
+        if (result["failed"].toBool()) { fail("search error"); return; }
+        switch (p.stage) {
+        case 0:
+            if (!pointer(root->findChild<QQuickItem*>("globalSearchButton"), Qt::LeftButton)) { fail("search button"); return; }
+            ++p.stage; return;
+        case 1:
+            if (!popup->property("opened").toBool() || !query->hasActiveFocus()) return;
+            input("never-present"); ++p.stage; return;
+        case 2:
+            if (!result.contains("rows")) return;
+            if (!result["rows"].toArray().isEmpty() || !result["indexed"].toBool()) { fail("empty index"); return; }
+            input("АРТАЛ"); ++p.stage; return;
+        case 3:
+            if (!result.contains("rows")) return;
+            if (!result["reused"].toBool() || result["rows"].toArray().size()!=1 ||
+                result["rows"].toArray().first().toObject()["uri"].toString()!=target) {
+                qWarning() << result; fail("indexed substring"); return;
+            }
+            if (!window->grabWindow().save(m_output + ".search.png")) { fail("search frame"); return; }
+            key(Qt::Key_Escape); ++p.stage; return;
+        case 4:
+            if (popup->property("visible").toBool()) return;
+            key(Qt::Key_F, Qt::ControlModifier | Qt::ShiftModifier); ++p.stage; return;
+        case 5:
+            if (!popup->property("opened").toBool() || !query->hasActiveFocus()) return;
+            input("кварт"); key(Qt::Key_Return); ++p.stage; return;
+        case 6:
+            if (result["rows"].toArray().size()!=1) return;
+            key(Qt::Key_Down); key(Qt::Key_Return); ++p.stage; return;
+        case 7:
+            if (popup->property("visible").toBool() || model->property("selectedCount").toInt()!=1) return;
+            if (model->property("selectionLeadUri").toString()!=target) { fail("wrong search selection"); return; }
+            p.stage=-1; std::fprintf(stderr,"PASS: search and reveal\n"); QCoreApplication::exit(0); return;
+        }
+        return;
+    }
     if (scenario == "empty") {
         if (!window->isActive() || !root->property("fontsReady").toBool() || !ready()
             || model->property("busy").toBool() || model->property("refreshing").toBool()) return;

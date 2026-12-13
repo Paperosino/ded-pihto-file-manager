@@ -7,6 +7,7 @@ rust-version.workspace = true
 license.workspace = true
 build = "build.rs"
 [dependencies]
+hics-fm-search = { path = "../hics-fm-search" }
 hics-fm-unicode = { path = "../hics-fm-unicode" }
 hics-fm-core.workspace = true
 hics-fm-ops.workspace = true

@@ -28,10 +28,10 @@ EmptyState {
         : action === "clear" ? qsTr("Clear filter") : action === "hidden" ? qsTr("Show hidden files") : qsTr("Create folder")
     primarySymbol: action === "properties" ? "info" : action === "up" ? "arrow_upward" : action === "retry" ? "refresh"
         : action === "clear" ? "close" : action === "hidden" ? "visibility" : "create_new_folder"
-    secondaryText: issue ? (action === "retry" ? qsTr("Go to parent folder") : qsTr("Retry"))
+    secondaryText: query.length && !issue ? qsTr("Search home folder") : issue ? (action === "retry" ? qsTr("Go to parent folder") : qsTr("Retry"))
         : visible && action === "create" && allowPaste && typeof fileClipboardReader !== "undefined"
             && fileClipboardReader.offersFiles ? qsTr("Paste") : ""
-    secondarySymbol: issue ? (action === "retry" ? "arrow_upward" : "refresh") : "content_paste"
+    secondarySymbol: query.length && !issue ? "search" : issue ? (action === "retry" ? "arrow_upward" : "refresh") : "content_paste"
     onPrimaryRequested: requested(action)
-    onSecondaryRequested: requested(issue ? (action === "retry" ? "up" : "retry") : "paste")
+    onSecondaryRequested: requested(query.length && !issue ? "search" : issue ? (action === "retry" ? "up" : "retry") : "paste")
 }

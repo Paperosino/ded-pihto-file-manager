@@ -17,6 +17,7 @@
 <file alias="RiskDialog.qml">../../qml/Hics/Files/RiskDialog.qml</file>
 <file alias="NewFolderEditor.qml">../../qml/Hics/Files/NewFolderEditor.qml</file>
 <file alias="BatchRenameDialog.qml">../../qml/Hics/Files/BatchRenameDialog.qml</file>
+<file alias="SearchDialog.qml">../../qml/Hics/Files/SearchDialog.qml</file>
 <file alias="RecoveryDialog.qml">../../qml/Hics/Files/RecoveryDialog.qml</file>
 <file alias="CopyDialog.qml">../../qml/Hics/Files/CopyDialog.qml</file>
 <file alias="CopyReportDialog.qml">../../qml/Hics/Files/CopyReportDialog.qml</file>

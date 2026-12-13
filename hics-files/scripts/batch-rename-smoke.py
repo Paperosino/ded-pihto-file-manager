@@ -17,7 +17,7 @@ parser.add_argument('--binary', type=Path, required=True)
 parser.add_argument('--output', type=Path, required=True)
 parser.add_argument('--locale', choices=('en', 'ru'), default='en')
 parser.add_argument('--key-undo', action='store_true')
-parser.add_argument('--flow', choices=('empty', 'folders', 'bar', 'hover', 'failure'), default='')
+parser.add_argument('--flow', choices=('search', 'empty', 'folders', 'bar', 'hover', 'failure'), default='')
 parser.add_argument('--weston-prefix', type=Path)
 a = parser.parse_args()
 if a.flow == 'empty' and not a.weston_prefix:
@@ -133,7 +133,22 @@ try:
         LANGUAGE=a.locale, LANG=a.locale + '_RU.UTF-8' if a.locale == 'ru' else 'en_US.UTF-8',
         LC_ALL='ru_RU.UTF-8' if a.locale == 'ru' else 'en_US.UTF-8', HICS_FM_UI_LANGUAGE=a.locale, HICS_FM_SMOKE_BATCH_RENAME='1',
         HICS_FM_EXPECTED_ROWS='3', HICS_FM_SMOKE_OUTPUT=str(case / 'frame'))
-    if a.flow == 'empty':
+    if a.flow == 'search':
+        (home / "Docs").mkdir()
+        (home / "Docs/Квартальный.txt").write_bytes(b"preserve")
+        (home / "private").mkdir()
+        (home / "private/.hics-noindex").touch()
+        (home / "private/Квартальный.txt").write_bytes(b"excluded")
+        before = inventory(home)
+        run = subprocess.run([str(binary), '--smoke-test'], env=env, capture_output=True, timeout=42)
+        (case / 'search.log').write_bytes(run.stderr)
+        assert run.returncode == 0 and b'PASS: search and reveal' in run.stderr, run.stderr[-2500:]
+        assert b'hics-fm-qml:' not in run.stderr and inventory(home) == before, run.stderr
+        assert (private['cache'] / 'hics-fm/index').stat().st_mode & 0o777 == 0o700
+        assert not list((private['cache'] / 'hics-fm/index').iterdir()), 'session index leaked'
+        print('PASS: indexed search, exclusion, cached substring, Escape and reveal')
+        result['status'] = 'passed'
+    elif a.flow == 'empty':
         (home / '.only-hidden').mkdir()
         (home / '.only-hidden/.item').write_bytes(b'hidden')
         (home / '.vacant').mkdir()

@@ -82,7 +82,7 @@ ApplicationWindow {
     property string secondaryLocation: ""
     /// Any modal anywhere in the window, for the panels' popup suppression.
     readonly property bool otherModalOpen: properties.visible || riskDialog.visible
-        || recoveryDialog.visible || copyDialog.visible || copyReport.visible || batchRenameDialog.visible
+        || recoveryDialog.visible || copyDialog.visible || copyReport.visible || batchRenameDialog.visible || searchDialog.visible
         || permanentDelete.visible || trashPanel.visible || moveDialog.visible
         || quickView.visible || widePlaces.editorOpen || narrowPlacesSidebar.editorOpen
     readonly property bool anyModalOpen: otherModalOpen || placesDrawer.visible
@@ -919,6 +919,14 @@ ApplicationWindow {
                 ToolbarButton { objectName: "newFolderButton"; text: qsTr("Create folder"); symbol: "create_new_folder"; compact: true; enabled: !folder.busy && !folder.creatingDirectory; onClicked: activeFileView.beginNewFolder() }
                 ToolbarButton { objectName: "newFileButton"; text: qsTr("Create file"); symbol: "note_add"; compact: true; enabled: !folder.busy && !folder.creatingDirectory; onClicked: activeFileView.beginNewFile() }
                 ToolbarButton {
+                    objectName: "globalSearchButton"
+                    text: qsTr("Find files")
+                    symbol: "search"
+                    compact: true
+                    enabled: !window.anyModalOpen && !activeFileView.newFolderEditing
+                    onClicked: searchDialog.showFor(activeFileView, "")
+                }
+                ToolbarButton {
                     objectName: "filterButton"
                     text: qsTr("Filter")
                     symbol: "filter_alt"
@@ -1468,6 +1476,16 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+L"; enabled: !activeFileView.newFolderEditing && !window.anyModalOpen; onActivated: window.focusAddress() }
     Shortcut { sequence: "F6"; enabled: !activeFileView.newFolderEditing && window.focusNavigationAllowed; onActivated: window.cycleFocus(false) }
     Shortcut { sequence: "Shift+F6"; enabled: !activeFileView.newFolderEditing && window.focusNavigationAllowed; onActivated: window.cycleFocus(true) }
+    Shortcut { sequence: "Ctrl+F"; enabled: !window.anyModalOpen && !activeFileView.newFolderEditing; onActivated: filterBar.open() }
+    Shortcut { sequence: "Ctrl+Shift+F"; enabled: !window.anyModalOpen && !activeFileView.newFolderEditing; onActivated: searchDialog.showFor(activeFileView, "") }
+    SearchDialog {
+        id: searchDialog
+        onReveal: (view, hit) => {
+            if (!view || view !== window.activeFileView) return
+            if (filterBar.visible) filterBar.close()
+            view.revealSearchHit(hit)
+        }
+    }
     BatchRenameModel {
         id: batchRenameModel
         objectName: "batchRenameModel"
@@ -1490,6 +1508,7 @@ ApplicationWindow {
     }
     Connections {
         target: window.activeFileView
+        function onSearchEverywhere(query) { searchDialog.everywhere = true; searchDialog.showFor(window.activeFileView, query) }
         function onBatchUndoRequested() { batchUndoBar.undo() }
         function onBatchRenameRequested(sources, owner) { batchRenameDialog.showFor(sources, owner) }
     }
