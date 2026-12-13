@@ -181,7 +181,16 @@ impl qobject::StorageModel {
                             let [entry]=selected.as_slice() else{return Err("changed")};
                             (entry.uri.to_string(),Some(entry.expected.ok_or("changed")?))
                         }else{(String::new(),None)};
-                        let mut value=remote.create(&action,index,&uri,&name,expected).await?;
+                        let updates=qt.clone();
+                        let cancel=token.clone();
+                        let mut value=remote.create_reporting(&action,index,&uri,&name,expected,move |attempt|{
+                            let current=cancel.clone();
+                            let _=updates.queue(move |mut model|{
+                                if !current.is_cancelled() && model.rust().busy {
+                                    model.as_mut().set_notice(QString::from(&format!("uploadRetry{attempt}")));
+                                }
+                            });
+                        }).await?;
                         value["notice"]=serde_json::json!(match action.as_str(){"replace"=>"replaced","delete"=>"deleted",_=>"created"});
                         Ok(value)
                     }

@@ -35,7 +35,7 @@ impl std::ops::Deref for SessionSecret {
 }
 enum Transport {
     Dav { client: Client, user: String, password: SessionSecret },
-    Sftp { connection: client::Handle<KnownHost>, session: SftpSession, login: Box<SftpLogin> },
+    Sftp { connection: client::Handle<KnownHost>, session: Arc<SftpSession>, login: Box<SftpLogin> },
 }
 struct Entry {
     label: String,
@@ -328,6 +328,8 @@ async fn send(
     match response.status().as_u16() {
         401 | 403 => Err("signIn"),
         404 => Err("missingFolder"),
+        423 => Err("locked"),
+        507 => Err("noSpace"),
         _ => Ok(response),
     }
 }
@@ -343,7 +345,7 @@ struct SftpLogin {
     agent: bool,
 }
 impl SftpLogin {
-    async fn open(&self, url: &Url) -> Result<(client::Handle<KnownHost>, SftpSession)> {
+    async fn open(&self, url: &Url) -> Result<(client::Handle<KnownHost>, Arc<SftpSession>)> {
         let user = self.user.as_str();
         let password = &*self.password;
         let agent = self.agent;
@@ -386,6 +388,6 @@ impl SftpLogin {
         channel.request_subsystem(true, "sftp").await.map_err(|_| "connection")?;
         let session = SftpSession::new(channel.into_stream()).await.map_err(|_| "connection")?;
 
-        Ok((handle, session))
+        Ok((handle, Arc::new(session)))
     }
 }

@@ -89,6 +89,15 @@ def exercise(env, binary, case):
             self.respond(207, ('<d:multistatus xmlns:d="DAV:">' + ''.join(fragments) + '</d:multistatus>').encode())
 
         def do_GET(self):
+            if self.path in pending:
+                assert self.headers.get('Authorization') == expected and fixed_length
+                calls.append('verify-stage')
+                self.send_response(200)
+                self.send_header('ETag', '"staged"')
+                self.send_header('Content-Length', str(len(pending[self.path])))
+                self.end_headers()
+                self.wfile.write(pending[self.path])
+                return
             assert self.headers.get('If-Match') == '"v1"'
 
             assert self.path == '/docs/Notes/read%20me.txt'
@@ -159,11 +168,17 @@ def exercise(env, binary, case):
                 self.respond(204)
                 return
             assert self.headers['If-None-Match'] == '*' and self.path.startswith('/docs/Notes/.hics-')
+            if 'drop-upload' not in calls:
+                if fixed_length:
+                    pending[self.path] = self.rfile.read(int(self.headers['Content-Length']))
+                calls.append('drop-upload')
+                self.close_connection = True
+                return
             if fixed_length:
                 assert self.headers.get('Transfer-Encoding') is None
-                pending[self.path] = self.rfile.read(int(self.headers['Content-Length']))
+                assert pending[self.path] == self.rfile.read(int(self.headers['Content-Length']))
                 calls.append('put')
-                self.respond(201)
+                self.respond(412)
                 return
             assert self.headers['Transfer-Encoding'] == 'chunked'
             data = bytearray()
@@ -183,7 +198,7 @@ def exercise(env, binary, case):
                 assert self.headers.get('If-Match') == '"v1"'
                 files[self.path] = b'changed independently'
                 calls.append('stale')
-                self.respond(412)
+                self.respond(423 if restart_first else 412)
                 return
             assert self.path == '/docs/Notes/remote-copy.txt'
             assert self.headers.get('If-Match') == '"v2"'
@@ -224,7 +239,7 @@ def exercise(env, binary, case):
         thread = threading.Thread(target=http.serve_forever, daemon=True)
         thread.start()
         try:
-            env.update(SSL_CERT_FILE=str(ca), NO_PROXY='127.0.0.1', no_proxy='127.0.0.1',
+            env.update(HICS_FM_DAV_RESTART_FIRST=str(int(restart_first)), SSL_CERT_FILE=str(ca), NO_PROXY='127.0.0.1', no_proxy='127.0.0.1',
                        HICS_DAV_TEST_PORT=str(http.server_port))
             with isolated(env, case):
                 run = subprocess.run([binary, '--smoke-test'], env=env, check=False, capture_output=True, timeout=40)
@@ -238,8 +253,9 @@ def exercise(env, binary, case):
     first, second = ('restart', 'resume') if restart_first else ('resume', 'restart')
     transfers = ['download', first, 'download', second]
     transfers.insert(2 if restart_first else 0, 'probe')
+    verify = ['verify-stage'] if fixed_length else []
     assert calls == ['denied', '/docs/', '/docs/Notes/', 'read', *transfers,
-                     'copy', '/docs/Notes/', 'mkdir', '/docs/Notes/', 'options', 'put', 'move', '/docs/Notes/', 'replace', '/docs/Notes/',
+                     'copy', '/docs/Notes/', 'mkdir', '/docs/Notes/', 'options', 'drop-upload', 'put', *verify, 'move', '/docs/Notes/', 'replace', '/docs/Notes/',
                      'delete', '/docs/Notes/', 'stale',
                      '/docs/', '/docs/'], calls
     assert not pending and files['/docs/Notes/a.txt'] == b'a.txt\x00\xff'

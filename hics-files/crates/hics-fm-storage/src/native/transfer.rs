@@ -12,6 +12,7 @@ use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt};
 
 mod backoff;
 mod recovery;
+mod send_sftp;
 pub(super) mod suffix;
 mod upload;
 use suffix::validate_suffix;
@@ -47,10 +48,12 @@ fn target(base: &Url, name: &str) -> Result<Url> {
     Ok(url)
 }
 fn stage(base: &Url) -> Result<Url> {
-    let nonce = getrandom::u64().map_err(|_| "local")?;
+    let mut bytes = [0u8; 16];
+    getrandom::fill(&mut bytes).map_err(|_| "local")?;
+    let nonce = u128::from_le_bytes(bytes);
     // Nextcloud exposes virtual .part paths even before creation.
     let suffix = if base.scheme() == "https" { "upload" } else { "part" };
-    target(base, &format!(".hics-{nonce:016x}.{suffix}"))
+    target(base, &format!(".hics-{nonce:032x}.{suffix}"))
 }
 async fn pump(
     mut reader: impl AsyncRead + Unpin,
@@ -193,7 +196,7 @@ impl Browser {
         };
         let response =
             send(request.header("If-Match", tag), user, password).await.map_err(|e| match e {
-                "signIn" => e,
+                "signIn" | "locked" | "noSpace" => e,
                 "missingFolder" => "changed",
                 _ => "unconfirmed",
             })?;
@@ -213,6 +216,19 @@ impl Browser {
         source: &str,
         name: &str,
         expected: Option<hics_fm_vfs::LocalIdentity>,
+    ) -> Result<Value> {
+        self.create_reporting(action, index, source, name, expected, |_| {}).await
+    }
+
+    /// The callback reports one-based reconnection attempts, never a successful write.
+    pub async fn create_reporting(
+        &mut self,
+        action: &str,
+        index: i32,
+        source: &str,
+        name: &str,
+        expected: Option<hics_fm_vfs::LocalIdentity>,
+        mut report: impl FnMut(usize) + Send,
     ) -> Result<Value> {
         let base = self.stack.last().ok_or("changed")?.clone();
         let dest = target(&base, name)?;
@@ -243,28 +259,53 @@ impl Browser {
             "upload" => {
                 let (mut src, before) = open_source(source, expected).await?;
                 let tmp = stage(&base)?;
-                let mut tag = None;
+                let tag;
+                let mut cleanup = None;
+                let mut retries = upload::Attempts::new(&mut report);
                 match &self.transport {
                     Transport::Dav { client, user, password } => {
-                        let response = upload::stage_file(
-                            client, user, password, &base, &tmp, &mut src, before.2,
+                        tag = upload::stage_file(
+                            client,
+                            user,
+                            password,
+                            &tmp,
+                            &mut src,
+                            before,
+                            &mut retries,
                         )
                         .await?;
-                        tag = response
-                            .headers()
-                            .get("etag")
-                            .and_then(|v| v.to_str().ok())
-                            .and_then(strong_tag);
-                        created(response)?;
+                        if let Some(version) = tag.as_deref() {
+                            cleanup = Some(upload::Cleanup::new(
+                                client.delete(tmp.clone()).header("If-Match", version),
+                                user,
+                                password,
+                            ));
+                        }
                     },
-                    Transport::Sftp { session, .. } => {
-                        write_sftp(session, &tmp, &mut src, before.2).await?;
+                    Transport::Sftp { .. } => {
+                        send_sftp::publish(
+                            &mut self.transport,
+                            &tmp,
+                            &dest,
+                            src,
+                            before,
+                            &mut retries,
+                        )
+                        .await?;
+                        return self.reload(base).await;
                     },
                 }
-                if identity(&src.metadata().await.map_err(|_| "transfer")?) != before {
-                    return Err("transfer");
+                let result = match src.metadata().await {
+                    Ok(stat) if identity(&stat) == before => {
+                        self.finalize(&tmp, &dest, tag.as_deref()).await
+                    },
+                    _ => Err("changed"),
+                };
+                if let Some(guard) = cleanup {
+                    guard.finish(result).await?;
+                } else {
+                    result?;
                 }
-                self.finalize(&tmp, &dest, tag.as_deref()).await?;
             },
             "copy" => {
                 let row = self.file_entry(index)?;
@@ -317,9 +358,11 @@ impl Browser {
                     )
                     .header("Destination", dest.as_str())
                     .header("Overwrite", "F");
-                let reply = send(conditional(request, tag), user, password)
-                    .await
-                    .map_err(|_| "unconfirmed")?;
+                let reply =
+                    send(conditional(request, tag), user, password).await.map_err(|e| match e {
+                        "locked" | "noSpace" | "signIn" => e,
+                        _ => "unconfirmed",
+                    })?;
                 if tag.is_some() && reply.status().as_u16() == 412 {
                     return Err("changed");
                 }

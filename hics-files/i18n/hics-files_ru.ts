@@ -3237,6 +3237,22 @@ Details: %2</source>
             <translation>Файл удалён с сервера.</translation>
         </message>
         <message>
+            <source>There is not enough space on the server.</source>
+            <translation>На сервере недостаточно места.</translation>
+        </message>
+        <message>
+            <source>The file is locked on the server. Close it in the other application and retry.</source>
+            <translation>Файл заблокирован на сервере. Закройте его в другом приложении и повторите попытку.</translation>
+        </message>
+        <message>
+            <source>Could not confirm cleanup. Temporary data may remain on the server.</source>
+            <translation>Не удалось подтвердить очистку. На сервере могли остаться временные данные.</translation>
+        </message>
+        <message>
+            <source>Connection interrupted. Retrying upload (%1 of 5)…</source>
+            <translation>Связь прервана. Повторяем отправку (попытка %1 из 5)…</translation>
+        </message>
+        <message>
             <source>Saved password removed.</source>
             <translation>Сохранённый пароль удалён.</translation>
         </message>

@@ -13,6 +13,11 @@ use zeroize::Zeroizing;
 
 use sha2::{Digest, Sha256};
 use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
+static WRITE_PENDING: tokio::sync::Notify = tokio::sync::Notify::const_new();
+static WRITE_RELEASE: tokio::sync::Notify = tokio::sync::Notify::const_new();
+static DID_CLEAN: tokio::sync::Notify = tokio::sync::Notify::const_new();
+static SAVED: std::sync::Mutex<Option<(String, Vec<u8>)>> = std::sync::Mutex::new(None);
+static REMOVED: AtomicUsize = AtomicUsize::new(0);
 static MODE: AtomicUsize = AtomicUsize::new(0);
 static REFUSED: AtomicUsize = AtomicUsize::new(0);
 static DOWN: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
@@ -84,12 +89,13 @@ impl Listing {
             },
             _ => payload(),
         };
-        Self {
-            peer,
-            files: std::collections::BTreeMap::from([("/docs/read me.txt".into(), data)]),
-            folder: false,
-            done: false,
+        let mut files = std::collections::BTreeMap::from([("/docs/read me.txt".into(), data)]);
+        if let Ok(mut saved) = SAVED.lock() {
+            if let Some((path, bytes)) = saved.take() {
+                files.insert(path, bytes);
+            }
         }
+        Self { peer, files, folder: false, done: false }
     }
     fn attrs(data: &[u8]) -> FileAttributes {
         let mut a = FileAttributes::default();
@@ -142,6 +148,11 @@ impl russh_sftp::server::Handler for Listing {
         flags: OpenFlags,
         _: FileAttributes,
     ) -> Reply<Handle> {
+        if flags.bits() == (OpenFlags::READ | OpenFlags::WRITE).bits()
+            && self.files.contains_key(&filename)
+        {
+            return Ok(Handle { id, handle: filename });
+        }
         if flags.contains(OpenFlags::WRITE) {
             if !flags.contains(OpenFlags::EXCLUDE | OpenFlags::CREATE)
                 || !filename.starts_with("/docs/.hics-")
@@ -155,6 +166,20 @@ impl russh_sftp::server::Handler for Listing {
             return Err(StatusCode::NoSuchFile);
         }
         Ok(Handle { id, handle: filename })
+    }
+    async fn lstat(&mut self, id: u32, path: String) -> Reply<Attrs> {
+        self.fstat(id, path).await
+    }
+    async fn remove(&mut self, id: u32, path: String) -> Reply<Status> {
+        if !path.starts_with("/docs/.hics-") {
+            return Err(StatusCode::Failure);
+        }
+        self.files.remove(&path).ok_or(StatusCode::NoSuchFile)?;
+        REMOVED.fetch_add(1, SeqCst);
+        if MODE.load(SeqCst) == 17 {
+            DID_CLEAN.notify_one();
+        }
+        Ok(success(id))
     }
     async fn fstat(&mut self, id: u32, h: String) -> Reply<Attrs> {
         Ok(Attrs { id, attrs: Self::attrs(self.files.get(&h).ok_or(StatusCode::NoSuchFile)?) })
@@ -189,7 +214,28 @@ impl russh_sftp::server::Handler for Listing {
         if file.len() as u64 != offset || data.len() > 32768 {
             return Err(StatusCode::Failure);
         }
+        let mode = MODE.load(SeqCst);
+        if mode == 15 && offset >= 65536 {
+            return Err(StatusCode::PermissionDenied);
+        }
         file.extend(data);
+        if mode == 17 && offset >= 65536 {
+            WRITE_PENDING.notify_one();
+            WRITE_RELEASE.notified().await;
+        }
+        if matches!(mode, 11 | 13) && offset >= 65536 {
+            MODE.store(mode + 1, SeqCst);
+            let mut snapshot = file.clone();
+            if mode == 13 {
+                snapshot[0] ^= 1;
+            }
+            *SAVED.lock().map_err(|_| StatusCode::Failure)? = Some((h, snapshot));
+            self.peer
+                .disconnect(russh::Disconnect::ByApplication, "fixture".into(), String::new())
+                .await
+                .map_err(|_| StatusCode::Failure)?;
+            return Err(StatusCode::ConnectionLost);
+        }
         Ok(success(id))
     }
     async fn rename(&mut self, id: u32, old: String, new: String) -> Reply<Status> {
@@ -347,6 +393,39 @@ async fn exercise() -> TestResult {
         result=cancelled.download_reporting(0,&folder,||interrupt.notify_one())=>return Err(format!("expected cancellation, got {result:?}").into()),
     }
     assert!(!path.exists());
+    MODE.store(11, SeqCst);
+    let (mut uploader, _) = use_agent().await?;
+    attempts = 0;
+    let view = uploader
+        .create_reporting("upload", -1, &source, "restored.bin", None, |_| attempts += 1)
+        .await?;
+    assert_eq!(attempts, 1);
+    assert_eq!(view["items"][1]["label"], "restored.bin");
+    uploader.download(1, &folder).await?;
+    assert_eq!(Sha256::digest(std::fs::read(dest.join("restored.bin"))?), Sha256::digest(&bytes));
+    MODE.store(13, SeqCst);
+    assert_eq!(
+        uploader.create("upload", -1, &source, "changed.bin", None).await.err(),
+        Some("changed")
+    );
+    assert_eq!(REMOVED.load(SeqCst), 0);
+    MODE.store(15, SeqCst);
+    assert_eq!(
+        uploader.create("upload", -1, &source, "denied.bin", None).await.err(),
+        Some("transfer")
+    );
+    assert_eq!(REMOVED.load(SeqCst), 1);
+    MODE.store(17, SeqCst);
+    tokio::select! {
+        _=WRITE_PENDING.notified()=>{},
+        result=uploader.create("upload",-1,&source,"cancel.bin",None)=>return Err(format!("expected interrupted write: {result:?}").into()),
+    }
+    WRITE_RELEASE.notify_one();
+    tokio::time::timeout(Duration::from_secs(5), DID_CLEAN.notified()).await?;
+    assert_eq!(REMOVED.load(SeqCst), 2);
+    println!(
+        "PASS: SFTP upload lost acknowledgement, digest, changed prefix, cleanup after refusal and cancellation"
+    );
     MODE.store(9, SeqCst);
     let (mut recheck, _) = use_agent().await?;
     write_key(&other)?;

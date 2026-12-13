@@ -217,7 +217,9 @@ Dialog {
             wrapMode: Text.Wrap
             color: Theme.primary
             objectName: "remoteNotice"
-            text: service.notice === "deleted" ? qsTr("File deleted from the server.") :
+            text: service.notice.startsWith("uploadRetry")
+                ? qsTr("Connection interrupted. Retrying upload (%1 of 5)…").arg(service.notice.slice(-1)) :
+                service.notice === "deleted" ? qsTr("File deleted from the server.") :
                 service.notice === "replaced" ? qsTr("File replaced on the server.") :
                 service.notice === "recovering" ? qsTr("Connection interrupted. Resuming download…") :
                 service.notice === "forgotten" ? qsTr("Saved password removed.") :
@@ -251,6 +253,9 @@ Dialog {
                 case "notSaved": return qsTr("No saved password for this address and username.")
                 case "local": return qsTr("Cannot access the local file or safely create a copy here.")
                 case "exists": return qsTr("That name is taken. The existing file was kept.")
+                case "cleanup": return qsTr("Could not confirm cleanup. Temporary data may remain on the server.")
+                case "locked": return qsTr("The file is locked on the server. Close it in the other application and retry.")
+                case "noSpace": return qsTr("There is not enough space on the server.")
                 case "transfer": return qsTr("Transfer interrupted. A temporary file may remain on the server.")
                 case "unconfirmed": return dialog.listing ? qsTr("Check the destination before retrying. The transfer could not be confirmed.") : qsTr("The drive state could not be verified. Refresh before retrying.")
                 case "changed": return dialog.listing ? qsTr("The file changed. Refresh the folder and try again.") : qsTr("The drive changed. Refresh the list before trying again.")

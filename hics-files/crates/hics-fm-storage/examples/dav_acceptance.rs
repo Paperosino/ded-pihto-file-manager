@@ -33,10 +33,25 @@ async fn exercise() -> TestResult {
         );
     }
     if cloud {
+        for name in ["interrupted.bin", "lost-ack.bin"] {
+            browser.create("upload", -1, &source, name, None).await?;
+        }
         assert_eq!(
-            browser.create("upload", -1, &source, "interrupted.bin", None).await.err(),
-            Some("connection")
+            browser.create("upload", -1, &source, "rejected.bin", None).await.err(),
+            Some("noSpace")
         );
+        let interrupt = tokio::sync::Notify::new();
+        tokio::select! {
+            _=interrupt.notified()=>{},
+            result=browser.create_reporting("upload",-1,&source,"cancelled.bin",None,|_|interrupt.notify_one())=>return Err(format!("expected cancellation, got {result:?}").into()),
+        }
+        // The TLS bridge acknowledges actual server cleanup with a fixture marker.
+        tokio::time::timeout(std::time::Duration::from_secs(10), async {
+            while !root.join(".cleaned").exists() {
+                tokio::time::sleep(std::time::Duration::from_millis(30)).await;
+            }
+        })
+        .await?;
     }
     println!("PASS: exact DAV round trip and conditional writes");
     Ok(())

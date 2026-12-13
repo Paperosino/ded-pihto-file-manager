@@ -9149,7 +9149,7 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "crates/hics-fm-storage/src/native.rs and native/transfer/recovery.rs: SFTP download reconnect uses up to five interactive retries, jittered exponential delay. Other operations not retried."
+    "crates/hics-fm-storage/src/native.rs and native/transfer/recovery.rs: SFTP uploads and downloads use up to five interactive retries with jitter. See also native/transfer/send_sftp.rs."
    ],
    "verification_evidence": [
     "cargo run -p hics-fm-storage --example sftp_acceptance and jitter_bounds_match_the_schedule"
@@ -9758,7 +9758,7 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "crates/hics-fm-storage/src/native/transfer/{backoff,recovery}.rs: bounded interactive SFTP download retries with jitter. No persistent keep-connected mode."
+    "crates/hics-fm-storage/src/native/transfer/{backoff,recovery}.rs: bounded interactive SFTP transfer and DAV upload retries with jitter. No persistent keep-connected mode."
    ],
    "verification_evidence": [
     "jitter_bounds_match_the_schedule and cargo run -p hics-fm-storage --example sftp_acceptance"
@@ -10163,9 +10163,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 1379,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "native/transfer/send_sftp.rs and upload.rs: verified SFTP prefix, same numbered Nextcloud part, whole generic create-only PUT. FTP STOR outside this native path."
+   ],
+   "verification_evidence": [
+    "sftp_acceptance and scripts/dav-servers.py: lost acknowledgement, exact offset and SHA-256, two Nextcloud faults, Apache restart, cancellation and cleanup. No FTP server test."
+   ]
   },
   {
    "id": "REQ-NET-121",
@@ -10181,9 +10185,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 1381,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "native.rs and StorageDialog.qml: HTTP 423 has a dedicated lock message. SMB sharing violations not covered."
+   ],
+   "verification_evidence": [
+    "scripts/batch-rename-smoke.py --flow dav, HICS_FM_DAV_RESTART_FIRST=1, frame.refused.png"
+   ]
   },
   {
    "id": "REQ-NET-123",

@@ -64,7 +64,7 @@ impl Partial {
 
 pub(super) async fn download(
     connection: &mut client::Handle<KnownHost>,
-    session: &mut SftpSession,
+    session: &mut Arc<SftpSession>,
     login: &SftpLogin,
     row: &Entry,
     retry: &mut (dyn FnMut() + Send),

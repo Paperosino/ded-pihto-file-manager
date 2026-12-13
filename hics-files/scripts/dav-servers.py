@@ -86,7 +86,10 @@ try:
         raise RuntimeError("startup")
     puts = []
     conflicts = []
-    interrupted = []
+    sessions = []
+    attempts = {}
+    cleaned = []
+    generic_drop = []
 
     class Bridge(BaseHTTPRequestHandler):
         def log_message(self, *args):
@@ -128,11 +131,29 @@ try:
                     self.send_header("Content-Length", "0")
                     self.end_headers()
                     return
-                if app == "nextcloud" and self.command == "PUT" and len(puts) == 3:
-                    assert self.path.endswith("/00002")
-                    interrupted.append(self.path)
-                    self.close_connection = True
-                    return
+                if self.command == "MKCOL":
+                    sessions.append(self.path)
+                if self.command == "DELETE":
+                    assert self.path in sessions, self.path
+                lose_reply = False
+                if self.command == "PUT":
+                    attempts[self.path] = attempts.get(self.path, 0) + 1
+                    if app == "apache" and not generic_drop:
+                        assert chunked and self.headers["If-None-Match"] == "*"
+                        next(payload)
+                        generic_drop.append(self.path)
+                        self.close_connection = True
+                        return
+                    if self.path.endswith("/00002") and attempts[self.path] == 1:
+                        if len(sessions) in (2, 5):
+                            self.close_connection = True
+                            return
+                        if len(sessions) == 3:
+                            lose_reply = True
+                        if len(sessions) == 4:
+                            self.send_response(507)
+                            self.end_headers()
+                            return
                 upstream.request(
                     self.command,
                     self.path,
@@ -152,6 +173,15 @@ try:
                 if self.command == "PUT":
                     puts.append((self.path, chunked))
                 data = response.read()
+                if lose_reply:
+                    assert response.status == 201
+                    self.close_connection = True
+                    return
+                if self.command == "DELETE":
+                    assert response.status in (200, 204)
+                    cleaned.append(self.path)
+                    if len(sessions) == 5:
+                        (case / '.cleaned').touch()
                 self.send_response(response.status)
                 for k, v in response.getheaders():
                     if k.lower() in (
@@ -199,13 +229,18 @@ try:
             server.shutdown()
             thread.join()
         if app == "nextcloud":
-            assert [p.split("/")[-1] for p, _ in puts] == ["00001", "00002", "00001"], (
-                puts
-            )
-            assert conflicts == ["PUT", "DELETE"] and len(interrupted) == 1
-            assert request("GET", "/docs/interrupted.bin")[0] == 404
-            assert request("GET", "/docs/result.bin")[1] == (case / "source").read_bytes()
+            assert len(sessions) == 5 and cleaned == sessions[-2:], (sessions, cleaned)
+            assert conflicts == ["PUT", "DELETE"]
+            for i, session in enumerate(sessions):
+                assert attempts[session + "/00001"] == 1
+                assert attempts[session + "/00002"] == (2 if i in (1, 2) else 1)
+            assert request("GET", "/docs/cancelled.bin")[0] == 404
+            assert request("GET", "/docs/rejected.bin")[0] == 404
+            for name in ["result", "interrupted", "lost-ack"]:
+                code, body = request("GET", "/docs/" + name + ".bin")
+                assert code == 200 and body == (case / "source").read_bytes()
         else:
-            assert len(puts) == 1 and puts[0][1], puts
+            assert generic_drop and len(puts) == 1 and puts[0][1], puts
+            assert attempts[generic_drop[0]] == 2
 finally:
     docker("rm", "-fv", cid)

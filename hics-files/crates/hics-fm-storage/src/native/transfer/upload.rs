@@ -1,4 +1,4 @@
-//! Stage uploads in the current collection. Never retry a partially sent write.
+//! Repeat only an entire create-only PUT or the unacknowledged numbered part.
 use super::*;
 use reqwest::{Method, Response};
 
@@ -19,15 +19,117 @@ fn upload_root(base: &Url, capabilities: &str) -> Option<Url> {
     Some(root)
 }
 
+pub(super) struct Attempts<'a> {
+    number: usize,
+    report: &'a mut (dyn FnMut(usize) + Send),
+}
+impl<'a> Attempts<'a> {
+    pub(super) fn new(report: &'a mut (dyn FnMut(usize) + Send)) -> Self {
+        Self { number: 0, report }
+    }
+    pub(super) async fn wait(&mut self) -> Result<()> {
+        if self.number >= 5 {
+            return Err("transfer");
+        }
+        let delay = backoff::delay(self.number, getrandom::u64().map_err(|_| "local")?);
+        self.number += 1;
+        (self.report)(self.number);
+        tokio::time::sleep(delay).await;
+        Ok(())
+    }
+}
+
+// Arm only after the server acknowledged creation. No prefix-based sweeping.
+pub(super) struct Cleanup(Option<reqwest::RequestBuilder>);
+impl Cleanup {
+    pub(super) fn new(request: reqwest::RequestBuilder, user: &str, password: &str) -> Self {
+        Self(Some(if user.is_empty() { request } else { request.basic_auth(user, Some(password)) }))
+    }
+    pub(super) async fn finish<T>(mut self, result: Result<T>) -> Result<T> {
+        if let Some(req) = self.0.take() {
+            if result.is_err() {
+                remove(req).await?;
+            }
+        }
+        result
+    }
+}
+async fn remove(req: reqwest::RequestBuilder) -> Result<()> {
+    let reply = req.timeout(Duration::from_secs(8)).send().await.map_err(|_| "cleanup")?;
+    match reply.status().as_u16() {
+        200 | 204 | 404 => Ok(()),
+        _ => Err("cleanup"),
+    }
+}
+impl Drop for Cleanup {
+    fn drop(&mut self) {
+        if let (Some(req), Ok(runtime)) = (self.0.take(), tokio::runtime::Handle::try_current()) {
+            runtime.spawn(async move {
+                if remove(req).await.is_err() {
+                    eprintln!("DAV upload cleanup not confirmed");
+                }
+            });
+        }
+    }
+}
+fn transient(result: &Result<Response>) -> bool {
+    match result {
+        Err("timeout" | "connection") => true,
+        Ok(r) => matches!(r.status().as_u16(), 408 | 502 | 503 | 504),
+        _ => false,
+    }
+}
+
+fn validator(response: &Response) -> Option<String> {
+    response.headers().get("etag").and_then(|v| v.to_str().ok()).and_then(strong_tag)
+}
+
+// A 412 on replay is ambiguous. Publish only a fully matching body, guarded by
+// the strong version of that exact response. Never adopt a partial object.
+async fn recover_put(
+    client: &Client,
+    user: &str,
+    password: &str,
+    tmp: &Url,
+    src: &mut tokio::fs::File,
+    size: u64,
+) -> Result<Option<String>> {
+    use tokio::io::AsyncSeekExt;
+    let mut reply =
+        send(client.get(tmp.clone()).header("Accept-Encoding", "identity"), user, password).await?;
+    let tag = validator(&reply).ok_or("unconfirmed")?;
+    if reply.status().as_u16() != 200 {
+        return Err("unconfirmed");
+    }
+    src.rewind().await.map_err(|_| "local")?;
+    let mut left = size;
+    let mut local = vec![0; CHUNK];
+    while let Some(data) = reply.chunk().await.map_err(|_| "connection")? {
+        left = left.checked_sub(data.len() as u64).ok_or("changed")?;
+        for part in data.chunks(CHUNK) {
+            src.read_exact(&mut local[..part.len()]).await.map_err(|_| "local")?;
+            if &local[..part.len()] != part {
+                return Err("changed");
+            }
+        }
+    }
+    if left != 0 {
+        return Err("changed");
+    }
+    Ok(Some(tag))
+}
+
 pub(super) async fn stage_file(
     client: &Client,
     user: &str,
     password: &str,
-    base: &Url,
     tmp: &Url,
     src: &mut tokio::fs::File,
-    size: u64,
-) -> Result<Response> {
+    stamp: Stamp,
+    retries: &mut Attempts<'_>,
+) -> Result<Option<String>> {
+    let size = stamp.2;
+    let base = tmp.join(".").map_err(|_| "invalid")?;
     let options = send(client.request(Method::OPTIONS, base.clone()), user, password).await?;
     let dav = options
         .headers()
@@ -37,41 +139,62 @@ pub(super) async fn stage_file(
         .collect::<Vec<_>>()
         .join(",");
     if options.status().is_success() && size > PART {
-        if let Some(root) = upload_root(base, &dav) {
+        if let Some(root) = upload_root(&base, &dav) {
             match send(client.request(Method::OPTIONS, root.clone()), user, password).await {
                 Ok(check) if check.status().is_success() && check.headers().contains_key("dav") => {
-                    return chunks(client, user, password, &root, tmp, src, size).await;
+                    return chunks(client, user, password, (&root, tmp), src, stamp, retries)
+                        .await
+                        .map(|reply| validator(&reply));
                 },
                 Ok(_) | Err("missingFolder") => {},
                 Err(e) => return Err(e),
             }
         }
     }
-    let stream = tokio_util::io::ReaderStream::with_capacity(
-        src.try_clone().await.map_err(|_| "local")?.take(size),
-        CHUNK,
-    );
-    let mut request = client.put(tmp.clone()).header("If-None-Match", "*");
-    // HTTP/1.1 frames an unknown-length body as chunked. HTTP/2 uses DATA frames.
-    if !options.status().is_success() || dav.is_empty() || size == 0 {
-        request = request.header("Content-Length", size);
+    loop {
+        // Separate file cursor: an interrupted HTTP body can still have a read in flight.
+        let reader = tokio::fs::File::open(format!("/proc/self/fd/{}", src.as_raw_fd()))
+            .await
+            .map_err(|_| "local")?;
+        if identity(&reader.metadata().await.map_err(|_| "local")?) != stamp {
+            return Err("changed");
+        }
+        let stream = tokio_util::io::ReaderStream::with_capacity(reader.take(size), CHUNK);
+        let mut request = client.put(tmp.clone()).header("If-None-Match", "*");
+        if !options.status().is_success() || dav.is_empty() || size == 0 {
+            request = request.header("Content-Length", size);
+        }
+        let result = send(request.body(reqwest::Body::wrap_stream(stream)), user, password).await;
+        if !transient(&result) {
+            let reply = result?;
+            if retries.number > 0 && reply.status().as_u16() == 412 {
+                return recover_put(client, user, password, tmp, src, size).await;
+            }
+            let tag = validator(&reply);
+            created(reply)?;
+            return Ok(tag);
+        }
+        retries.wait().await?;
     }
-    send(request.body(reqwest::Body::wrap_stream(stream)), user, password).await
 }
 
 async fn chunks(
     client: &Client,
     user: &str,
     password: &str,
-    root: &Url,
-    tmp: &Url,
+    paths: (&Url, &Url),
     src: &mut tokio::fs::File,
-    size: u64,
+    stamp: Stamp,
+    retries: &mut Attempts<'_>,
 ) -> Result<Response> {
+    let (root, tmp) = paths;
+    let size = stamp.2;
     if size.div_ceil(PART) > 10000 {
         return Err("limit");
     }
-    let session = target(root, &format!("hics-{:016x}", getrandom::u64().map_err(|_| "local")?))?;
+    let mut id = [0u8; 16];
+    getrandom::fill(&mut id).map_err(|_| "local")?;
+    let session = target(root, &format!("hics-{:032x}", u128::from_le_bytes(id)))?;
     let request = |method: &'static [u8], url: Url| -> Result<reqwest::RequestBuilder> {
         Ok(client
             .request(Method::from_bytes(method).map_err(|_| "invalid")?, url)
@@ -83,15 +206,44 @@ async fn chunks(
         send(request(b"MKCOL", session.clone())?.header("If-None-Match", "*"), user, password)
             .await?,
     )?;
-    let mut left = size;
-    for i in 1..=size.div_ceil(PART) {
-        let len = left.min(PART);
-        let mut buf = vec![0; usize::try_from(len).map_err(|_| "limit")?];
-        src.read_exact(&mut buf).await.map_err(|_| "changed")?;
-        let part = target(&session, &format!("{i:05}"))?;
-        let put = request(b"PUT", part)?.header("If-None-Match", "*").body(buf);
-        created(send(put, user, password).await?)?;
-        left -= len;
+    let guard = Cleanup::new(client.delete(session.clone()), user, password);
+    let result = async {
+        let mut left = size;
+        for i in 1..=size.div_ceil(PART) {
+            let len = left.min(PART);
+            let mut buf = vec![0; usize::try_from(len).map_err(|_| "limit")?];
+            src.read_exact(&mut buf).await.map_err(|_| "changed")?;
+            let part = target(&session, &format!("{i:05}"))?;
+            let payload = request(b"PUT", part)?.body(buf);
+            let mut replay = false;
+            loop {
+                if identity(&src.metadata().await.map_err(|_| "local")?) != stamp {
+                    return Err("changed");
+                }
+                let mut put = payload.try_clone().ok_or("local")?;
+                if !replay {
+                    put = put.header("If-None-Match", "*");
+                }
+                let response = send(put, user, password).await;
+                if transient(&response) {
+                    retries.wait().await?;
+                    replay = true;
+                    continue;
+                }
+                let reply = response?;
+                if !replay || reply.status().as_u16() != 204 {
+                    created(reply)?;
+                }
+                break;
+            }
+            left -= len;
+        }
+        let reply = send(request(b"MOVE", target(&session, ".file")?)?, user, password).await?;
+        if reply.status().as_u16() != 201 {
+            return Err("unconfirmed");
+        }
+        Ok(reply)
     }
-    send(request(b"MOVE", target(&session, ".file")?)?, user, password).await
+    .await;
+    guard.finish(result).await
 }

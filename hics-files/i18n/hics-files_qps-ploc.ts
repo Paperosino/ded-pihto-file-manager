@@ -2148,6 +2148,22 @@
             <translation>File deleted from the server.</translation>
         </message>
         <message>
+            <source>There is not enough space on the server.</source>
+            <translation>There is not enough space on the server.</translation>
+        </message>
+        <message>
+            <source>The file is locked on the server. Close it in the other application and retry.</source>
+            <translation>The file is locked on the server. Close it in the other application and retry.</translation>
+        </message>
+        <message>
+            <source>Could not confirm cleanup. Temporary data may remain on the server.</source>
+            <translation>Could not confirm cleanup. Temporary data may remain on the server.</translation>
+        </message>
+        <message>
+            <source>Connection interrupted. Retrying upload (%1 of 5)…</source>
+            <translation>Connection interrupted. Retrying upload (%1 of 5)…</translation>
+        </message>
+        <message>
             <source>Saved password removed.</source>
             <translation>Saved password removed.</translation>
         </message>

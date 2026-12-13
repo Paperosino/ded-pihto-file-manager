@@ -87,8 +87,13 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
         auto* address = root->findChild<QQuickItem*>("serverAddress");
         auto* sidebar = root->findChild<QQuickItem*>("widePlacesSidebar");
         if (!service || !popup || !address || !sidebar) { fail("storage controls"); return; }
-        static bool sawRecovery = false;
+        static bool sawRecovery = false, sawUploadRetry = false;
         if (service->property("busy").toBool()) {
+            if (scenario=="dav" && p.stage==29 && !sawUploadRetry && service->property("notice").toString()=="uploadRetry1") {
+                auto* notice=root->findChild<QQuickItem*>("remoteNotice");
+                if (notice && notice->isVisible() && notice->width()>0 && notice->property("text").toString().contains("1"))
+                    sawUploadRetry=window->grabWindow().save(m_output+".upload-retry.png");
+            }
             if (scenario=="dav" && p.stage==21 && !sawRecovery && service->property("notice").toString()=="recovering") {
                 auto* notice=root->findChild<QQuickItem*>("remoteNotice");
                 if (notice && notice->isVisible() && notice->width()>0 && !notice->property("text").toString().isEmpty())
@@ -186,7 +191,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
                 if (!button("remoteName") || button("remoteName")->property("text").toString()!="a.txt") {fail("upload selection");return;}
                 click(button("remoteConfirm"));return;
             case 29:
-                if (rows.size()!=4 || rows.at(1).toObject()["label"]!="a.txt"){fail("published upload");return;}
+                if (!sawUploadRetry || rows.size()!=4 || rows.at(1).toObject()["label"]!="a.txt"){fail("published upload");return;}
                 if (!button("replaceRemote-3") || button("deleteRemote-0")) {fail("guarded file actions");return;}
                 click(button("replaceRemote-3"));return;
             case 30:
@@ -207,7 +212,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
                 click(button("deleteRemote-2"));return;
             case 36:click(button("remoteApplyChange"));return;
             case 37:
-                if (error!="changed" || rows.size()!=3) {fail("stale deletion");return;}
+                if (error!=(qEnvironmentVariableIntValue("HICS_FM_DAV_RESTART_FIRST") ? "locked" : "changed") || rows.size()!=3) {fail("refused deletion");return;}
+                if (!window->grabWindow().save(m_output+".refused.png")) {fail("failure capture");return;}
                 p.stage=7;click(button("remoteBack"));return;
             case 8:
                 if (listing["back"].toBool() || rows.size()!=1 || rows.first().toObject()["label"]!="Notes"){fail("DAV parent");return;}
