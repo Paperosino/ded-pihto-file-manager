@@ -1329,6 +1329,27 @@ ApplicationWindow {
                 }
             }
         }
+        ToolbarButton {
+            objectName: "copyRestore"
+            Layout.fillWidth: true
+            visible: copyDialog.minimized && !copyDialog.visible
+            enabled: !window.anyModalOpen
+            symbol: copyDialog.reportJob.busy ? "content_copy" : copyDialog.report.failed ? "warning" : "history"
+            text: copyDialog.reportJob.busy
+                ? qsTr("Copying %1 of %2 · Show details").arg(Format.number(copyDialog.report.processed)).arg(Format.number(copyDialog.report.total))
+                : qsTr("Copy report · Show details")
+            contentColor: Theme.onPrimaryContainer
+            background: Rectangle {
+                radius: Theme.radiusLarge
+                color: Theme.primaryContainer
+                border.color: parent.activeFocus ? Theme.primary : "transparent"
+                border.width: Theme.focusStrokeWidth
+            }
+            onClicked: {
+                copyDialog.returnFocusItem = window.activeFileView
+                copyDialog.open()
+            }
+        }
         ColumnLayout {
             Layout.fillWidth: true
             visible: fileClipboardReader.busy || pasteJob.busy || window.pasteReport.total > 0 || (window.pasteReport.error || "").length > 0

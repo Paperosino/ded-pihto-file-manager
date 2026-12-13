@@ -70,6 +70,14 @@ def check_catalog(path: Path, language: str, problems: list[str]) -> int:
     contents: dict[tuple[str, str, str], set[str]] = {}
     contexts = {message: context.findtext("name", "")
                 for context in root.findall("context") for message in context.findall("message")}
+    # A matching TS/QM pair still fails at runtime if a bridge message was
+    # accidentally appended to a QML component's context. Check simple literals.
+    bridge = path.parent.parent / "crates/hics-fm-qt/cpp/messages.cpp"
+    if bridge.is_file() and language in ("en", "ru"):
+        expected = set(re.findall(r'\btr\("([^"\\]+)"\)', bridge.read_text()))
+        actual = {m.findtext("source") for m, context in contexts.items() if context == "hics"}
+        for source in sorted(expected - actual):
+            problems.append(f"{path}: missing hics context translation for {source!r}")
     for message in root.iter("message"):
         source_el = message.find("source")
         translation_el = message.find("translation")

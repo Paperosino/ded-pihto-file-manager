@@ -77,6 +77,79 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
             fail("draft did not invalidate the previous plan");
         else ++p.stage;
     };
+    const auto scenario = qEnvironmentVariable("HICS_FM_TEST_FLOW");
+    auto* bar = root->findChild<QQuickItem*>("batchUndoBar");
+    static QElapsedTimer observation;
+    if (scenario == "folders" || scenario == "restart") {
+        if (!window->isActive() || !root->property("fontsReady").toBool() || !ready()
+            || model->property("busy").toBool() || model->property("refreshing").toBool()
+            || model->property("creatingDirectory").toBool() || view->property("zoomFolder").toString().isEmpty()) return;
+        auto* empty = view->findChild<QQuickItem*>("emptyState");
+        auto* editor = view->findChild<QQuickItem*>("newFolderName");
+        const int size = view->property("iconSize").toInt();
+        const int count = model->property("count").toInt();
+        const auto loc = view->property("zoomFolder").toString();
+        auto done = [&] { p.stage = -1; std::fprintf(stderr, "PASS: folder state\n"); QCoreApplication::exit(0); };
+        auto checkSize = [&](int expected) {
+            if (size == expected) return true;
+            qWarning() << loc << "expected" << expected << "actual" << size;
+            fail("folder zoom"); return false;
+        };
+        switch (p.stage) {
+        case 0:
+            if (scenario == "restart") {
+                if (count != 1 || !checkSize(48)) return;
+                key(Qt::Key_Home); key(Qt::Key_Return); p.stage = 9; return;
+            }
+            if (!empty || !empty->isVisible() || !checkSize(32)) return;
+            if (!window->grabWindow().save(m_output + ".empty.png")
+                || !pointer(empty->findChild<QQuickItem*>("emptyStatePrimary"), Qt::LeftButton)) fail("empty action");
+            else ++p.stage;
+            return;
+        case 1: {
+            if (!editor || !editor->hasActiveFocus()) return;
+            key(Qt::Key_A, Qt::ControlModifier);
+            QInputMethodEvent input;
+            input.setCommitString("Child");
+            QCoreApplication::sendEvent(window, &input);
+            key(Qt::Key_Return); ++p.stage; return;
+        }
+        case 2:
+            if (count != 1 || view->property("newFolderEditing").toBool() || !view->hasActiveFocus()) return;
+            if (empty->isVisible()) { fail("empty overlay survived creation"); return; }
+            key(Qt::Key_E, Qt::ControlModifier | Qt::ShiftModifier); ++p.stage; return;
+        case 3: {
+            auto* second = root->findChild<QQuickItem*>("folderViewSecondary");
+            if (!second || !second->isVisible() || second->property("zoomFolder").toString() != loc) return;
+            key(Qt::Key_Equal, Qt::ControlModifier); ++p.stage; return;
+        }
+        case 4: {
+            auto* second = root->findChild<QQuickItem*>("folderViewSecondary");
+            if (!checkSize(48)) return;
+            if (!second || second->property("iconSize").toInt() != size) { fail("split sync"); return; }
+            if (second->hasActiveFocus()) key(Qt::Key_F6, Qt::ShiftModifier);
+            if (!view->hasActiveFocus()) { fail("primary focus"); return; }
+            key(Qt::Key_E, Qt::ControlModifier | Qt::ShiftModifier); ++p.stage; return;
+        }
+        case 5:
+            if (!view->hasActiveFocus()) return;
+            key(Qt::Key_Home); key(Qt::Key_Return); ++p.stage; return;
+        case 6:
+        case 9:
+            if (!loc.endsWith("/Child") || count != 0 || !empty->isVisible()) return;
+            if (p.stage == 9) { if (checkSize(24)) done(); return; }
+            if (!checkSize(48)) return;
+            key(Qt::Key_Minus, Qt::ControlModifier); key(Qt::Key_Minus, Qt::ControlModifier);
+            ++p.stage; return;
+        case 7:
+            if (!checkSize(24)) return;
+            key(Qt::Key_Left, Qt::AltModifier); ++p.stage; return;
+        case 8:
+            if (count == 1 && !loc.endsWith("/Child") && checkSize(48)) done();
+            return;
+        }
+        return;
+    }
     if (p.stage == 0) {
         if (!window->isActive() || !root->property("fontsReady").toBool()
             || model->property("busy").toBool() || model->property("count").toInt() != 3) return;
@@ -115,7 +188,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
     case 6:
         if (report["outcome"].toString() != "applied") { fail("apply outcome"); return; }
         if (!checkpoint(".applied")) return;
-        if (qEnvironmentVariableIntValue("HICS_FM_TEST_BATCH_KEY_UNDO") == 1) {
+        if (!scenario.isEmpty() || qEnvironmentVariableIntValue("HICS_FM_TEST_BATCH_KEY_UNDO") == 1) {
             if (!pointer(root->findChild<QQuickItem*>("batchRenameClose"), Qt::LeftButton)) {
                 fail("close"); return;
             }
@@ -127,8 +200,42 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
         ++p.stage; return;
     case 8:
         if (dialog->property("visible").toBool() || !view->hasActiveFocus()) return;
+        if (!bar || !bar->isVisible()) { fail("missing undo offer"); return; }
+        if (!window->grabWindow().save(m_output + ".bar.png")) { fail("bar frame"); return; }
+        if (scenario == "hover") {
+            const auto point = bar->mapToScene(bar->boundingRect().center());
+            QMouseEvent move(QEvent::MouseMove, point, point, Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+            QCoreApplication::sendEvent(window, &move);
+            observation.start(); p.stage = 10; return;
+        }
+        if (scenario == "bar" || scenario == "failure") {
+            if (!pointer(bar->findChild<QQuickItem*>("batchUndoAction"), Qt::LeftButton)) { fail("undo action"); return; }
+            p.stage = scenario == "failure" ? 12 : 7; return;
+        }
         key(Qt::Key_Z, Qt::ControlModifier);
         p.stage = 7; return;
+    case 10: {
+        if (!bar->isVisible() || !bar->property("hovered").toBool()) { fail("hover pause"); return; }
+        if (observation.elapsed() < 10500) return;
+        const QPointF point(1, 1);
+        QMouseEvent move(QEvent::MouseMove, point, point, Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+        QCoreApplication::sendEvent(window, &move);
+        observation.restart(); p.stage = 11; return;
+    }
+    case 11:
+        if (bar->isVisible()) return;
+        if (observation.elapsed() < 8500) { fail("offer expired while hovered"); return; }
+        key(Qt::Key_Z, Qt::ControlModifier); p.stage = 7; return;
+    case 12:
+        if (!bar->isVisible() || bar->property("failure").toString().isEmpty()) { fail("missing error"); return; }
+        if (qEnvironmentVariable("HICS_FM_UI_LANGUAGE") == "ru"
+            && !bar->property("failure").toString().contains(QStringLiteral("Объект изменился"))) {
+            fail("untranslated failure"); return;
+        }
+        if (!observation.isValid()) observation.start();
+        if (observation.elapsed() < 10500) return;
+        if (!window->grabWindow().save(m_output + ".error.png")) { fail("error frame"); return; }
+        p.stage = -1; std::fprintf(stderr, "PASS: preserved failed undo\n"); QCoreApplication::exit(0); return;
     case 7:
         if (report["outcome"].toString() != "undone" || batch->property("canUndo").toBool()) {
             fail("undo outcome"); return;

@@ -20,29 +20,28 @@ use std::{
     },
     time::Duration,
 };
-type TestResult = Result<(), Box<dyn std::error::Error>>;
+type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 type ResultFuture<T> = Pin<Box<dyn Future<Output = Result<T, VfsError>> + Send>>;
 fn context() -> OpContext {
     OpContext::new(DirGeneration(1))
 }
-fn uri(path: &Path) -> Uri {
-    Uri::from_absolute_bytes(path.as_os_str().as_bytes()).expect("absolute fixture")
+fn uri(path: &Path) -> TestResult<Uri> {
+    Ok(Uri::from_absolute_bytes(path.as_os_str().as_bytes())?)
 }
-async fn identity(path: &Path) -> LocalIdentity {
+async fn identity(path: &Path) -> TestResult<LocalIdentity> {
     LocalBackend
-        .stat(&uri(path), Follow::NoFollow, StatSync::Refresh, context())
-        .await
-        .expect("fixture stat")
+        .stat(&uri(path)?, Follow::NoFollow, StatSync::Refresh, context())
+        .await?
         .local_identity
-        .expect("local identity")
+        .ok_or_else(|| "missing local identity".into())
 }
-async fn pair(source: &Path, target: &Path) -> BatchRenameEntry {
-    BatchRenameEntry {
-        source: uri(source),
-        target: uri(target),
-        expected_source: identity(source).await,
-        expected_parent: identity(source.parent().expect("parent")).await,
-    }
+async fn pair(source: &Path, target: &Path) -> TestResult<BatchRenameEntry> {
+    Ok(BatchRenameEntry {
+        source: uri(source)?,
+        target: uri(target)?,
+        expected_source: identity(source).await?,
+        expected_parent: identity(source.parent().ok_or("missing parent")?).await?,
+    })
 }
 async fn close(engine: OperationEngine) {
     assert!(engine.drain(Duration::from_secs(5)).await);
@@ -55,7 +54,7 @@ async fn real_three_cycle_mixed_parents_raw_names_and_one_grouped_undo() -> Test
     let p = dir.path();
     let names = [p.join("a"), p.join("b"), p.join("c")];
     for (i, name) in names.iter().enumerate() {
-        std::fs::write(name, [i as u8])?;
+        std::fs::write(name, [u8::try_from(i)?])?;
     }
     let sub = p.join("sub");
     std::fs::create_dir(&sub)?;
@@ -63,23 +62,23 @@ async fn real_three_cycle_mixed_parents_raw_names_and_one_grouped_undo() -> Test
     let raw_target = sub.join(std::ffi::OsString::from_vec(vec![b'y', 0xfe]));
     std::fs::write(&raw, b"raw")?;
     let plan = vec![
-        pair(&names[0], &names[1]).await,
-        pair(&names[1], &names[2]).await,
-        pair(&names[2], &names[0]).await,
-        pair(&raw, &raw_target).await,
+        pair(&names[0], &names[1]).await?,
+        pair(&names[1], &names[2]).await?,
+        pair(&names[2], &names[0]).await?,
+        pair(&raw, &raw_target).await?,
     ];
     let journal = p.join("state/journal");
     let engine =
         OperationEngine::open(journal.clone(), Arc::new(LocalBackend), Limits::default()).await?;
     let receipt = engine.rename_batch(plan, context()).await?;
-    assert_eq!(receipt.entries[0].source, uri(&names[0]));
+    assert_eq!(receipt.entries[0].source, uri(&names[0])?);
     assert_eq!(std::fs::read(&names[0])?, [2]);
     assert_eq!(std::fs::read(&names[1])?, [0]);
     assert_eq!(std::fs::read(&raw_target)?, b"raw");
     let undo = engine.undo_batch(receipt.op, context()).await?;
     assert_ne!(undo.op, receipt.op);
     for (i, name) in names.iter().enumerate() {
-        assert_eq!(std::fs::read(name)?, [i as u8]);
+        assert_eq!(std::fs::read(name)?, [u8::try_from(i)?]);
     }
     assert_eq!(std::fs::read(&raw)?, b"raw");
     assert!(engine.undo_batch(receipt.op, context()).await.is_err());
@@ -105,11 +104,11 @@ async fn occupied_destination_rolls_back_without_clobber_and_stale_undo_refuses(
     let engine =
         OperationEngine::open(p.join("state/journal"), Arc::new(LocalBackend), Limits::default())
             .await?;
-    assert!(engine.rename_batch(vec![pair(&a, &b).await], context()).await.is_err());
+    assert!(engine.rename_batch(vec![pair(&a, &b).await?], context()).await.is_err());
     assert_eq!(std::fs::read(&a)?, b"a");
     assert_eq!(std::fs::read(&b)?, b"foreign");
     assert!(engine.recovery_entries().await?.is_empty());
-    let receipt = engine.rename_batch(vec![pair(&a, &c).await], context()).await?;
+    let receipt = engine.rename_batch(vec![pair(&a, &c).await?], context()).await?;
     std::fs::rename(&c, p.join("saved"))?;
     std::fs::write(&c, b"replacement")?;
     assert!(engine.undo_batch(receipt.op, context()).await.is_err());
@@ -147,7 +146,7 @@ impl VfsBackend for Fault {
         let index = self.calls.fetch_add(1, Ordering::SeqCst);
         if index == self.fail_at {
             if let Some(path) = &self.foreign {
-                std::fs::write(path, b"foreign").expect("inject conflict");
+                assert!(std::fs::write(path, b"foreign").is_ok(), "inject conflict");
             }
             return Box::pin(async { Err(VfsError::InvalidInput("injected failure".into())) });
         }
@@ -183,7 +182,7 @@ async fn phase_two_failure_and_cancellation_restore_entire_group() -> TestResult
             OperationEngine::open(journal.clone(), Arc::new(backend), Limits::default()).await?;
         assert!(
             engine
-                .rename_batch(vec![pair(&a, &b).await, pair(&b, &a).await], caller)
+                .rename_batch(vec![pair(&a, &b).await?, pair(&b, &a).await?], caller)
                 .await
                 .is_err()
         );
@@ -212,10 +211,10 @@ async fn occupied_rollback_target_retains_foreign_and_original_and_requires_revi
     let journal = p.join("state/journal");
     let engine =
         OperationEngine::open(journal.clone(), Arc::new(backend), Limits::default()).await?;
-    let result = engine.rename_batch(vec![pair(&a, &b).await], context()).await;
+    let result = engine.rename_batch(vec![pair(&a, &b).await?], context()).await;
     let op = match result {
         Err(OperationError::Uncertain { op, .. }) => op,
-        other => panic!("expected uncertain, got {other:?}"),
+        other => return Err(format!("expected uncertain, got {other:?}").into()),
     };
     assert_eq!(std::fs::read(&a)?, b"foreign");
     let review = engine.recovery_entries().await?;
@@ -262,7 +261,7 @@ async fn thousand_entries_use_bounded_records_and_single_commit() -> TestResult 
         let a = p.join(format!("old-{i}"));
         let b = p.join(format!("new-{i}"));
         std::fs::write(&a, b"x")?;
-        entries.push(pair(&a, &b).await);
+        entries.push(pair(&a, &b).await?);
     }
     let journal = p.join("state/journal");
     let engine =
@@ -294,15 +293,15 @@ async fn ancestor_overlap_is_refused_before_intent_and_preserves_namespace() -> 
     let child = ancestor.join("child");
     let child_target = ancestor.join("renamed-child");
     std::fs::write(&child, b"untouched")?;
-    let parent_before = identity(&ancestor).await;
-    let child_before = identity(&child).await;
+    let parent_before = identity(&ancestor).await?;
+    let child_before = identity(&child).await?;
     let journal = p.join("state/journal");
     let engine =
         OperationEngine::open(journal.clone(), Arc::new(LocalBackend), Limits::default()).await?;
     // Reverse order also refuses: detection follows canonical raw path components,
     // independently of display order or lossy Unicode presentation.
     for reversed in [false, true] {
-        let mut plan = vec![pair(&ancestor, &renamed).await, pair(&child, &child_target).await];
+        let mut plan = vec![pair(&ancestor, &renamed).await?, pair(&child, &child_target).await?];
         if reversed {
             plan.reverse();
         }
@@ -310,8 +309,8 @@ async fn ancestor_overlap_is_refused_before_intent_and_preserves_namespace() -> 
             engine.rename_batch(plan, context()).await,
             Err(OperationError::Backend(VfsError::InvalidInput(_)))
         ));
-        assert_eq!(identity(&ancestor).await, parent_before);
-        assert_eq!(identity(&child).await, child_before);
+        assert_eq!(identity(&ancestor).await?, parent_before);
+        assert_eq!(identity(&child).await?, child_before);
         assert_eq!(std::fs::read(&child)?, b"untouched");
         assert!(!renamed.exists());
         assert!(!child_target.exists());
@@ -374,7 +373,7 @@ async fn unsupported_directory_sync_refuses_before_begin_or_rename() -> TestResu
     let journal = p.join("state/journal");
     let engine = OperationEngine::open(journal.clone(), backend.clone(), Limits::default()).await?;
     assert!(matches!(
-        engine.rename_batch(vec![pair(&a, &b).await], context()).await,
+        engine.rename_batch(vec![pair(&a, &b).await?], context()).await,
         Err(OperationError::Backend(VfsError::Unsupported { op: "sync_directory", .. }))
     ));
     assert_eq!(backend.inner.calls.load(Ordering::SeqCst), 0);
@@ -408,7 +407,7 @@ async fn directory_sync_failure_after_forward_or_rollback_never_records_a_false_
         let engine =
             OperationEngine::open(journal.clone(), backend.clone(), Limits::default()).await?;
         assert!(matches!(
-            engine.rename_batch(vec![pair(&a, &b).await], context()).await,
+            engine.rename_batch(vec![pair(&a, &b).await?], context()).await,
             Err(OperationError::Uncertain { .. })
         ));
         assert_eq!(backend.sync_calls.load(Ordering::SeqCst), 2);
@@ -430,12 +429,12 @@ async fn local_directory_sync_checks_captured_identity_and_current_path() -> Tes
     let p = dir.path();
     let original = p.join("original");
     std::fs::create_dir(&original)?;
-    let expected = identity(&original).await;
-    LocalBackend.sync_directory(&uri(&original), expected, context()).await?;
+    let expected = identity(&original).await?;
+    LocalBackend.sync_directory(&uri(&original)?, expected, context()).await?;
     std::fs::rename(&original, p.join("saved"))?;
     std::fs::create_dir(&original)?;
     assert!(matches!(
-        LocalBackend.sync_directory(&uri(&original), expected, context()).await,
+        LocalBackend.sync_directory(&uri(&original)?, expected, context()).await,
         Err(VfsError::DestinationChanged { .. })
     ));
     assert!(p.join("saved").is_dir());

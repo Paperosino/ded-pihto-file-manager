@@ -582,31 +582,35 @@ pub fn preview_batch_rename(
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn item(name: &[u8]) -> BatchRenameItem {
-        BatchRenameItem {
-            name: EntryName::new(name.to_vec()).expect("fixture name"),
+    type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
+    fn item(name: &[u8]) -> TestResult<BatchRenameItem> {
+        Ok(BatchRenameItem {
+            name: EntryName::new(name.to_vec())?,
             parent_key: b"parent-key".to_vec(),
             parent_name: b"folder".to_vec(),
             date: Some("2026-11-30".into()),
             is_directory: false,
-        }
+        })
     }
-    fn preview(names: &[&[u8]], spec: BatchRenameSpec) -> BatchPreview {
-        preview_batch_rename(&names.iter().map(|n| item(n)).collect::<Vec<_>>(), &spec, &[])
-            .expect("valid spec")
+    fn preview(names: &[&[u8]], spec: BatchRenameSpec) -> TestResult<BatchPreview> {
+        Ok(preview_batch_rename(
+            &names.iter().map(|n| item(n)).collect::<TestResult<Vec<_>>>()?,
+            &spec,
+            &[],
+        )?)
     }
-    fn new(row: &BatchPreviewRow) -> &[u8] {
-        row.new.as_ref().expect("valid name").as_bytes()
+    fn new(row: &BatchPreviewRow) -> TestResult<&[u8]> {
+        Ok(row.new.as_ref().ok_or("missing preview name")?.as_bytes())
     }
     #[test]
-    fn tokens_escape_order_reverse_and_padding() {
+    fn tokens_escape_order_reverse_and_padding() -> TestResult {
         let spec = BatchRenameSpec {
             pattern: "{{{name}}}-{ext}-#-##-###-%d-{n}-{nn}-{date}-{parent}".into(),
             apply_to: RenameScope::Both,
             ..Default::default()
         };
-        let p = preview(&[b"z.txt", b"a.txt"], spec);
-        assert_eq!(new(&p.rows[1]), b"{a}-txt-2-02-002-2-2-02-2026-11-30-folder");
+        let p = preview(&[b"z.txt", b"a.txt"], spec)?;
+        assert_eq!(new(&p.rows[1])?, b"{a}-txt-2-02-002-2-2-02-2026-11-30-folder");
         let p = preview(
             &[b"a", b"b"],
             BatchRenameSpec {
@@ -614,28 +618,28 @@ mod tests {
                 numbering: Numbering { start: -2, step: 1, padding: 3, reverse: true },
                 ..Default::default()
             },
-        );
-        assert_eq!(new(&p.rows[0]), b"-01");
-        assert_eq!(new(&p.rows[1]), b"-02");
+        )?;
+        assert_eq!(new(&p.rows[0])?, b"-01");
+        assert_eq!(new(&p.rows[1])?, b"-02");
+        Ok(())
     }
     #[test]
-    fn raw_bytes_scopes_dotfiles_and_directories() {
+    fn raw_bytes_scopes_dotfiles_and_directories() -> TestResult {
         let p = preview(
             &[b"raw\xff.txt", b".bashrc", b"a."],
             BatchRenameSpec { pattern: "{name}-#".into(), ..Default::default() },
-        );
-        assert_eq!(new(&p.rows[0]), b"raw\xff-1.txt");
-        assert_eq!(new(&p.rows[1]), b".bashrc-2");
-        assert_eq!(new(&p.rows[2]), b"a-3.");
-        let mut dir = item(b"dir.ext");
+        )?;
+        assert_eq!(new(&p.rows[0])?, b"raw\xff-1.txt");
+        assert_eq!(new(&p.rows[1])?, b".bashrc-2");
+        assert_eq!(new(&p.rows[2])?, b"a-3.");
+        let mut dir = item(b"dir.ext")?;
         dir.is_directory = true;
         let p = preview_batch_rename(
             &[dir],
             &BatchRenameSpec { pattern: "{name}-#".into(), ..Default::default() },
             &[],
-        )
-        .expect("preview");
-        assert_eq!(new(&p.rows[0]), b"dir.ext-1");
+        )?;
+        assert_eq!(new(&p.rows[0])?, b"dir.ext-1");
         let p = preview(
             &[b"raw\xff.txt"],
             BatchRenameSpec {
@@ -643,12 +647,13 @@ mod tests {
                 case: CaseTransform::Upper,
                 ..Default::default()
             },
-        );
+        )?;
         assert!(!p.can_apply);
         assert_eq!(p.rows[0].verdict, BatchVerdict::Error);
+        Ok(())
     }
     #[test]
-    fn literal_and_regex_groups() {
+    fn literal_and_regex_groups() -> TestResult {
         let p = preview(
             &[b"raw\xff.txt"],
             BatchRenameSpec {
@@ -657,8 +662,8 @@ mod tests {
                 replacement: "new".into(),
                 ..Default::default()
             },
-        );
-        assert_eq!(new(&p.rows[0]), b"new\xff.txt");
+        )?;
+        assert_eq!(new(&p.rows[0])?, b"new\xff.txt");
         let p = preview(
             &[b"12-abc.txt"],
             BatchRenameSpec {
@@ -668,8 +673,8 @@ mod tests {
                 regex: true,
                 ..Default::default()
             },
-        );
-        assert_eq!(new(&p.rows[0]), b"abc-12.txt");
+        )?;
+        assert_eq!(new(&p.rows[0])?, b"abc-12.txt");
         assert!(
             preview_batch_rename(
                 &[],
@@ -683,9 +688,10 @@ mod tests {
             )
             .is_err()
         );
+        Ok(())
     }
     #[test]
-    fn sequence_overflow_and_empty_output_are_explicit() {
+    fn sequence_overflow_and_empty_output_are_explicit() -> TestResult {
         let p = preview(
             &[b"a", b"b"],
             BatchRenameSpec {
@@ -693,17 +699,20 @@ mod tests {
                 numbering: Numbering { start: i64::MAX, step: 1, ..Default::default() },
                 ..Default::default()
             },
-        );
+        )?;
         assert_eq!(p.rows[1].verdict, BatchVerdict::Error);
         assert!(!p.can_apply);
         for pattern in ["", "{bad}", "{", "}", "/"] {
-            let p =
-                preview(&[b"a"], BatchRenameSpec { pattern: pattern.into(), ..Default::default() });
+            let p = preview(
+                &[b"a"],
+                BatchRenameSpec { pattern: pattern.into(), ..Default::default() },
+            )?;
             assert_eq!(p.rows[0].verdict, BatchVerdict::Error);
         }
+        Ok(())
     }
     #[test]
-    fn unicode_locale_and_fixed_transliteration() {
+    fn unicode_locale_and_fixed_transliteration() -> TestResult {
         for (input, case, locale, expected) in [
             ("istanbul", CaseTransform::Upper, "tr", "İSTANBUL"),
             ("I", CaseTransform::Lower, "tr", "ı"),
@@ -718,22 +727,23 @@ mod tests {
                     locale: locale.into(),
                     ..Default::default()
                 },
-            );
-            assert_eq!(new(&p.rows[0]), expected.as_bytes());
+            )?;
+            assert_eq!(new(&p.rows[0])?, expected.as_bytes());
         }
         let p = preview(
             &["ёжик".as_bytes(), "ежик".as_bytes(), "щука".as_bytes(), "ъь".as_bytes()],
             BatchRenameSpec { mode: BatchMode::Case, translit: true, ..Default::default() },
-        );
-        assert_eq!(new(&p.rows[0]), b"ezhik");
-        assert_eq!(new(&p.rows[1]), b"ezhik_2");
-        assert_eq!(new(&p.rows[2]), b"shchuka");
+        )?;
+        assert_eq!(new(&p.rows[0])?, b"ezhik");
+        assert_eq!(new(&p.rows[1])?, b"ezhik_2");
+        assert_eq!(new(&p.rows[2])?, b"shchuka");
         assert_eq!(p.rows[3].verdict, BatchVerdict::Error);
         assert!(!p.can_apply);
+        Ok(())
     }
     #[test]
-    fn cycles_occupancy_suffix_and_exclusion_fixed_point() {
-        let items = vec![item(b"a"), item(b"b")];
+    fn cycles_occupancy_suffix_and_exclusion_fixed_point() -> TestResult {
+        let items = vec![item(b"a")?, item(b"b")?];
         let occupied =
             vec![(b"parent-key".to_vec(), b"a".to_vec()), (b"parent-key".to_vec(), b"b".to_vec())];
         let spec = BatchRenameSpec {
@@ -743,23 +753,22 @@ mod tests {
             regex: true,
             ..Default::default()
         };
-        let p = preview_batch_rename(&items, &spec, &occupied).expect("preview");
+        let p = preview_batch_rename(&items, &spec, &occupied)?;
         assert_eq!(p.unchanged, 2);
         assert!(p.conflicts.is_empty());
         // Reverse numbering swaps selected names; occupied source names are released together.
         let p = preview_batch_rename(
-            &[item(b"1"), item(b"2")],
+            &[item(b"1")?, item(b"2")?],
             &BatchRenameSpec {
                 mode: BatchMode::Numbering,
                 numbering: Numbering { reverse: true, ..Default::default() },
                 ..Default::default()
             },
             &[],
-        )
-        .expect("preview");
+        )?;
         assert!(p.can_apply);
-        assert_eq!(new(&p.rows[0]), b"2");
-        assert_eq!(new(&p.rows[1]), b"1");
+        assert_eq!(new(&p.rows[0])?, b"2");
+        assert_eq!(new(&p.rows[1])?, b"1");
         let occupied = vec![(b"parent-key".to_vec(), b"3".to_vec())];
         let spec = BatchRenameSpec {
             mode: BatchMode::Numbering,
@@ -767,7 +776,7 @@ mod tests {
             conflict_strategy: ConflictStrategy::Exclude,
             ..Default::default()
         };
-        let p = preview_batch_rename(&[item(b"1"), item(b"2")], &spec, &occupied).expect("preview");
+        let p = preview_batch_rename(&[item(b"1")?, item(b"2")?], &spec, &occupied)?;
         assert!(p.rows.iter().all(|r| r.verdict == BatchVerdict::Excluded));
         assert!(!p.can_apply);
         let p = preview(
@@ -777,13 +786,14 @@ mod tests {
                 conflict_strategy: ConflictStrategy::Suffix,
                 ..Default::default()
             },
-        );
-        assert_eq!(new(&p.rows[0]), b"x.txt");
-        assert_eq!(new(&p.rows[1]), b"x (2).txt");
+        )?;
+        assert_eq!(new(&p.rows[0])?, b"x.txt");
+        assert_eq!(new(&p.rows[1])?, b"x (2).txt");
         assert!(p.can_apply);
         let p =
-            preview(&[b"a", b"b"], BatchRenameSpec { pattern: "x".into(), ..Default::default() });
+            preview(&[b"a", b"b"], BatchRenameSpec { pattern: "x".into(), ..Default::default() })?;
         assert_eq!(p.conflicts, vec![0, 1]);
         assert!(!p.can_apply);
+        Ok(())
     }
 }

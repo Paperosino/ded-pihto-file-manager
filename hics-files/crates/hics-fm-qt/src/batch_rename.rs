@@ -221,12 +221,35 @@ impl qobject::BatchRenameModel {
         self.as_mut().rust_mut().busy = true;
         self.as_mut().publish();
         runtime.spawn(async move {
-            let permit=tokio::select! { value=PREVIEW_WORKERS.acquire()=>value.ok(), _=cancellation.cancelled()=>None };
-            if permit.is_none() { return; }
-            let result=tokio::task::spawn_blocking(move || plan(&frozen,&spec,&cancellation)).await.map_err(|error|error.to_string()).and_then(|value|value);
-            let _=qt.queue(move |mut model| {if model.rust().revision!=revision{return;}
-                {let mut rust=model.as_mut().rust_mut();rust.busy=false;
-                 match result {Ok((snapshot,entries))=>{rust.can_apply=!entries.is_empty();rust.preview_json=QString::from(&snapshot);rust.entries=entries;},Err(error)=>rust.error=message(codes::BATCH_RENAME_PREVIEW_FAILED, &[&error])} }
+            let permit = tokio::select! {
+                value = PREVIEW_WORKERS.acquire() => value.ok(),
+                _ = cancellation.cancelled() => None,
+            };
+            if permit.is_none() {
+                return;
+            }
+            let result = tokio::task::spawn_blocking(move || plan(&frozen, &spec, &cancellation))
+                .await
+                .map_err(|error| error.to_string())
+                .and_then(|value| value);
+            let _ = qt.queue(move |mut model| {
+                if model.rust().revision != revision {
+                    return;
+                }
+                {
+                    let mut rust = model.as_mut().rust_mut();
+                    rust.busy = false;
+                    match result {
+                        Ok((snapshot, entries)) => {
+                            rust.can_apply = !entries.is_empty();
+                            rust.preview_json = QString::from(&snapshot);
+                            rust.entries = entries;
+                        },
+                        Err(error) => {
+                            rust.error = message(codes::BATCH_RENAME_PREVIEW_FAILED, &[&error])
+                        },
+                    }
+                }
                 model.publish();
             });
         });
@@ -262,14 +285,21 @@ impl qobject::BatchRenameModel {
         let qt = self.qt_thread();
         runtime.spawn(async move {
             let result = async {
-                let engine =
-                    crate::operations::engine().await.map_err(|error| error.to_string())?;
+                let engine = crate::operations::engine().await?;
                 if undo {
-                    engine.undo_batch(op.ok_or("No batch operation to undo")?, context).await
+                    engine
+                        .undo_batch(
+                            op.ok_or_else(|| {
+                                hics_fm_ops::OperationError::Worker(
+                                    "No batch operation to undo".into(),
+                                )
+                            })?,
+                            context,
+                        )
+                        .await
                 } else {
                     engine.rename_batch(entries, context).await
                 }
-                .map_err(|error| error.to_string())
             }
             .await;
             let _ = qt.queue(move |mut model| {
@@ -301,6 +331,12 @@ impl qobject::BatchRenameModel {
                             model.as_mut().directory_changed(QString::from(&directory));
                         }
                     },
+                    Err(hics_fm_ops::OperationError::Backend(
+                        hics_fm_vfs::VfsError::SourceChanged { uri },
+                    )) if undo => {
+                        model.as_mut().rust_mut().error =
+                            message(codes::BATCH_UNDO_CHANGED, &[uri.as_str()]);
+                    },
                     Err(error) => {
                         model.as_mut().rust_mut().error = message(
                             if undo {
@@ -308,7 +344,7 @@ impl qobject::BatchRenameModel {
                             } else {
                                 codes::BATCH_RENAME_FAILED
                             },
-                            &[&error],
+                            &[&error.to_string()],
                         );
                     },
                 }

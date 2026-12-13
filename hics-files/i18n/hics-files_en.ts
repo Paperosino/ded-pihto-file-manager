@@ -328,6 +328,10 @@
             <source>Close</source>
             <translation>Close</translation>
         </message>
+        <message>
+            <source>Minimize</source>
+            <translation>Minimize</translation>
+        </message>
     </context>
     <context>
         <name>CopyReportDialog</name>
@@ -1316,7 +1320,15 @@
         <source>Close other panel: %1</source>
         <translation>Close other panel: %1</translation>
     </message>
-</context>
+    <message>
+            <source>Copying %1 of %2 · Show details</source>
+            <translation>Copying %1 of %2 · Show details</translation>
+        </message>
+        <message>
+            <source>Copy report · Show details</source>
+            <translation>Copy report · Show details</translation>
+        </message>
+    </context>
     <context>
         <name>ListHeader</name>
         <message>
@@ -2458,6 +2470,30 @@ Details: %2</translation>
             <source>The source changed or disappeared. Your draft was kept; cancel editing and select the object again.</source>
             <translation>The source changed or disappeared. Your draft was kept; cancel editing and select the object again.</translation>
         </message>
+        <message>
+            <source>You do not have permission to create a file here.</source>
+            <translation>You do not have permission to create a file here.</translation>
+        </message>
+        <message>
+            <source>Could not create the file: %1</source>
+            <translation>Could not create the file: %1</translation>
+        </message>
+        <message>
+            <source>Could not preview the selected renames: %1</source>
+            <translation>Could not preview the selected renames: %1</translation>
+        </message>
+        <message>
+            <source>Could not complete the batch rename: %1</source>
+            <translation>Could not complete the batch rename: %1</translation>
+        </message>
+        <message>
+            <source>Could not undo the batch rename: %1</source>
+            <translation>Could not undo the batch rename: %1</translation>
+        </message>
+        <message>
+            <source>Cannot undo the rename because this item changed: %1</source>
+            <translation>Cannot undo the rename because this item changed: %1</translation>
+        </message>
 </context>
     <context>
         <name>PlacesSidebar</name>
@@ -2540,26 +2576,6 @@ Details: %2</translation>
         <message>
             <source>Move %1 to %2</source>
             <translation>Move %1 to %2</translation>
-        </message>
-        <message>
-            <source>You do not have permission to create a file here.</source>
-            <translation>You do not have permission to create a file here.</translation>
-        </message>
-        <message>
-            <source>Could not create the file: %1</source>
-            <translation>Could not create the file: %1</translation>
-        </message>
-        <message>
-            <source>Could not preview the selected renames: %1</source>
-            <translation>Could not preview the selected renames: %1</translation>
-        </message>
-        <message>
-            <source>Could not complete the batch rename: %1</source>
-            <translation>Could not complete the batch rename: %1</translation>
-        </message>
-        <message>
-            <source>Could not undo the batch rename: %1</source>
-            <translation>Could not undo the batch rename: %1</translation>
         </message>
     </context>
     <context>

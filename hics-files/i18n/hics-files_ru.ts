@@ -329,6 +329,10 @@
             <source>Close</source>
             <translation>Закрыть</translation>
         </message>
+        <message>
+            <source>Minimize</source>
+            <translation>Свернуть</translation>
+        </message>
     </context>
     <context>
         <name>CopyReportDialog</name>
@@ -1322,7 +1326,15 @@
         <source>Close other panel: %1</source>
         <translation>Закрыть другую панель: %1</translation>
     </message>
-</context>
+    <message>
+            <source>Copying %1 of %2 · Show details</source>
+            <translation>Копирование: %1 из %2 · Подробнее</translation>
+        </message>
+        <message>
+            <source>Copy report · Show details</source>
+            <translation>Отчёт о копировании · Подробнее</translation>
+        </message>
+    </context>
     <context>
         <name>ListHeader</name>
         <message>
@@ -2471,6 +2483,30 @@ Details: %2</source>
             <source>The source changed or disappeared. Your draft was kept; cancel editing and select the object again.</source>
             <translation>Исходный объект изменился или исчез. Черновик сохранён; отмените ввод и выберите объект заново.</translation>
         </message>
+        <message>
+            <source>You do not have permission to create a file here.</source>
+            <translation>Нет прав на создание файла в этой папке.</translation>
+        </message>
+        <message>
+            <source>Could not create the file: %1</source>
+            <translation>Не удалось создать файл: %1</translation>
+        </message>
+        <message>
+            <source>Could not preview the selected renames: %1</source>
+            <translation>Не удалось подготовить предварительный просмотр переименования выбранных объектов: %1</translation>
+        </message>
+        <message>
+            <source>Could not complete the batch rename: %1</source>
+            <translation>Не удалось завершить групповое переименование: %1</translation>
+        </message>
+        <message>
+            <source>Could not undo the batch rename: %1</source>
+            <translation>Не удалось отменить групповое переименование: %1</translation>
+        </message>
+        <message>
+            <source>Cannot undo the rename because this item changed: %1</source>
+            <translation>Не удалось отменить переименование. Объект изменился: %1</translation>
+        </message>
 </context>
     <context>
         <name>PlacesSidebar</name>
@@ -2553,26 +2589,6 @@ Details: %2</source>
         <message>
             <source>Move %1 to %2</source>
             <translation>Переместить «%1» к «%2»</translation>
-        </message>
-        <message>
-            <source>You do not have permission to create a file here.</source>
-            <translation>Нет прав на создание файла в этой папке.</translation>
-        </message>
-        <message>
-            <source>Could not create the file: %1</source>
-            <translation>Не удалось создать файл: %1</translation>
-        </message>
-        <message>
-            <source>Could not preview the selected renames: %1</source>
-            <translation>Не удалось подготовить предварительный просмотр переименования выбранных объектов: %1</translation>
-        </message>
-        <message>
-            <source>Could not complete the batch rename: %1</source>
-            <translation>Не удалось завершить групповое переименование: %1</translation>
-        </message>
-        <message>
-            <source>Could not undo the batch rename: %1</source>
-            <translation>Не удалось отменить групповое переименование: %1</translation>
         </message>
     </context>
     <context>

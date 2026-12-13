@@ -15,6 +15,7 @@ parser.add_argument('--binary', type=Path, required=True)
 parser.add_argument('--output', type=Path, required=True)
 parser.add_argument('--locale', choices=('en', 'ru'), default='en')
 parser.add_argument('--key-undo', action='store_true')
+parser.add_argument('--flow', choices=('folders', 'bar', 'hover', 'failure'), default='')
 a = parser.parse_args()
 
 
@@ -53,32 +54,7 @@ def check_batch(records, undo_of):
     return op
 
 
-try:
-    case = output / 'case'
-    case.mkdir(mode=0o700)
-    private = {}
-    for name in ('home', 'run', 'config', 'data', 'state', 'cache'):
-        private[name] = case / name
-        private[name].mkdir(mode=0o700)
-    home = private['home']
-    (case / 'batch-fixture').write_text('owned batch rename acceptance fixture\n')
-    names = ('a.txt', 'b.txt', 'c.txt')
-    for name in names:
-        (home / name).write_bytes(name.encode() + b'\x00\xff')
-    (home / '.hidden').symlink_to('missing-destination')
-    before = inventory(home)
-    renamed = {f'doc-{i:02}.txt'.encode(): before[name.encode()] for i, name in enumerate(names, 1)}
-    renamed[b'.hidden'] = before[b'.hidden']
-    journal = private['state'] / 'hics-fm/undo.jsonl'
-    env = base | dict(HICS_FM_TEST_BATCH_KEY_UNDO=str(int(a.key_undo)), HOME=str(home), XDG_CONFIG_HOME=str(private['config']),
-        XDG_DATA_HOME=str(private['data']), XDG_STATE_HOME=str(private['state']),
-        XDG_CACHE_HOME=str(private['cache']), XDG_RUNTIME_DIR=str(private['run']), TMPDIR=str(scratch),
-        DBUS_SESSION_BUS_ADDRESS='unix:path=' + str(case / 'absent-session-bus'),
-        DBUS_SYSTEM_BUS_ADDRESS='unix:path=' + str(case / 'absent-system-bus'),
-        QT_QPA_PLATFORM='offscreen', QT_QUICK_BACKEND='software', QT_FORCE_STDERR_LOGGING='1',
-        LANGUAGE=a.locale, LANG=a.locale + '_RU.UTF-8' if a.locale == 'ru' else 'en_US.UTF-8',
-        LC_ALL='ru_RU.UTF-8' if a.locale == 'ru' else 'en_US.UTF-8', HICS_FM_UI_LANGUAGE=a.locale, HICS_FM_SMOKE_BATCH_RENAME='1',
-        HICS_FM_EXPECTED_ROWS='3', HICS_FM_SMOKE_OUTPUT=str(case / 'frame'))
+def run_batch():
     with (case / 'app.log').open('w') as app_log:
         process = subprocess.Popen([str(binary), '--smoke-test'], env=env, stdout=app_log,
                                    stderr=subprocess.STDOUT)
@@ -96,6 +72,10 @@ try:
                 else:
                     forward = [json.loads(line) for line in journal.read_bytes().splitlines()]
                     original = check_batch(forward, None)
+                    if a.flow == 'failure':
+                        (home / 'doc-02.txt').rename(home / 'kept.txt')
+                        (home / 'doc-02.txt').write_bytes(b'foreign')
+                        preserved = inventory(home)
                 (case / f'frame.{stage}-ok').write_text('verified\n')
             returncode = process.wait(timeout=40)
         finally:
@@ -103,15 +83,67 @@ try:
                 process.kill()
                 process.wait()
     log = (case / 'app.log').read_text(errors='replace')
-    assert returncode == 0 and 'PASS: batch rename and undo' in log, log[-6000:]
+    marker = 'PASS: preserved failed undo' if a.flow == 'failure' else 'PASS: batch rename and undo'
+    assert returncode == 0 and marker in log, log[-6000:]
     assert not any(error in log for error in ('hics-fm-qml:', 'ReferenceError:', 'TypeError:')), log
     restored = inventory(home)
+    if a.flow == 'failure':
+        assert restored == preserved and [json.loads(line) for line in journal.read_bytes().splitlines()] == forward
+        result['status'] = 'passed'
+        print(marker)
+        return
     assert restored == before, (restored, before)
     records = [json.loads(line) for line in journal.read_bytes().splitlines()]
     assert records[:len(forward)] == forward, records
     check_batch(records[len(forward):], original)
     print('PASS: batch rename and undo')
     result['status'] = 'passed'
+
+
+try:
+    case = output / 'case'
+    case.mkdir(mode=0o700)
+    private = {}
+    for name in ('home', 'run', 'config', 'data', 'state', 'cache'):
+        private[name] = case / name
+        private[name].mkdir(mode=0o700)
+    home = private['home']
+    (case / 'batch-fixture').write_text('owned batch rename acceptance fixture\n')
+    names = () if a.flow == 'folders' else ('a.txt', 'b.txt', 'c.txt')
+    for name in names:
+        (home / name).write_bytes(name.encode() + b'\x00\xff')
+    if names:
+        (home / '.hidden').symlink_to('missing-destination')
+    before = inventory(home)
+    renamed = {f'doc-{i:02}.txt'.encode(): before[name.encode()] for i, name in enumerate(names, 1)}
+    if names:
+        renamed[b'.hidden'] = before[b'.hidden']
+    journal = private['state'] / 'hics-fm/undo.jsonl'
+    env = base | dict(HICS_FM_TEST_FLOW=a.flow, HICS_FM_TEST_BATCH_KEY_UNDO=str(int(a.key_undo)), HOME=str(home), XDG_CONFIG_HOME=str(private['config']),
+        XDG_DATA_HOME=str(private['data']), XDG_STATE_HOME=str(private['state']),
+        XDG_CACHE_HOME=str(private['cache']), XDG_RUNTIME_DIR=str(private['run']), TMPDIR=str(scratch),
+        DBUS_SESSION_BUS_ADDRESS='unix:path=' + str(case / 'absent-session-bus'),
+        DBUS_SYSTEM_BUS_ADDRESS='unix:path=' + str(case / 'absent-system-bus'),
+        QT_QPA_PLATFORM='offscreen', QT_QUICK_BACKEND='software', QT_FORCE_STDERR_LOGGING='1',
+        LANGUAGE=a.locale, LANG=a.locale + '_RU.UTF-8' if a.locale == 'ru' else 'en_US.UTF-8',
+        LC_ALL='ru_RU.UTF-8' if a.locale == 'ru' else 'en_US.UTF-8', HICS_FM_UI_LANGUAGE=a.locale, HICS_FM_SMOKE_BATCH_RENAME='1',
+        HICS_FM_EXPECTED_ROWS='3', HICS_FM_SMOKE_OUTPUT=str(case / 'frame'))
+    if a.flow == 'folders':
+        for flow in ('folders', 'restart'):
+            env['HICS_FM_TEST_FLOW'] = flow
+            run = subprocess.run([str(binary), '--smoke-test'], env=env, capture_output=True, timeout=42)
+            (case / (flow + '.log')).write_bytes(run.stderr)
+            assert run.returncode == 0 and b'PASS: folder state' in run.stderr, run.stderr[-2500:]
+            assert b'hics-fm-qml:' not in run.stderr, run.stderr
+            assert list(home.iterdir()) == [home / 'Child'] and (home / 'Child').is_dir()
+            assert not list((home / 'Child').iterdir())
+            views = json.loads((private['config'] / 'hics-fm/views.json').read_text())['views']
+            for path, pixels in ((home, 48), (home / 'Child', 24)):
+                assert views[path.as_uri()]['zoom'] == pixels, views
+        print('PASS: folder creation, split sync, inheritance, per-folder zoom after restart')
+        result['status'] = 'passed'
+    else:
+        run_batch()
 except BaseException as error:
     result['status'] = 'failed'
     result['error'] = dict(type=type(error).__name__, message=str(error))

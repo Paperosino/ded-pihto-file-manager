@@ -42,8 +42,14 @@ Dialog {
         job.startFrozen(sources, target, targetSnapshot, false, false)
         return true
     }
-    onOpened: path.forceActiveFocus()
-    onClosed: { creatingTarget = false; destination.stopWatching(); job.cancel(); if (returnFocusItem) returnFocusItem.forceActiveFocus() }
+    property bool minimized: false
+    onAboutToHide: minimized = job.busy
+    onAboutToShow: minimized = false
+    onOpened: {
+        if (job.busy) minimizeAction.forceActiveFocus()
+        else if (path.enabled && path.visible) path.forceActiveFocus()
+    }
+    onClosed: { creatingTarget = false; destination.stopWatching(); if (returnFocusItem) returnFocusItem.forceActiveFocus() }
     CopyJob { id: job; objectName: "copyJob"; onDirectoryChanged: directory => dialog.directoryChanged(directory) }
     FolderModel {
         id: destination
@@ -342,7 +348,8 @@ Dialog {
             anchors.right: parent.right; anchors.rightMargin: 24; anchors.verticalCenter: parent.verticalCenter
             ToolbarButton { objectName: "copyCompletedReport"; Layout.fillWidth: true; visible: !job.busy && job.hasReport; text: qsTr("Report"); onClicked: dialog.reportRequested() }
             ToolbarButton { objectName: "copyPause"; Layout.fillWidth: true; visible: job.busy && (dialog.report.phase === 1 || dialog.report.phase === 2); text: job.pauseRequested ? qsTr("Resume") : qsTr("Pause"); enabled: !dialog.cancelling; onClicked: job.requestPause(!job.pauseRequested) }
-            ToolbarButton { objectName: "copyStart"; Layout.fillWidth: true; text: dialog.report.phase === 6 ? qsTr("Continue") : qsTr("Copy"); symbol: "content_copy"; enabled: dialog.choosingTarget && !destination.busy && path.text.length > 0 && dialog.sourcesJson.length > 2; onClicked: { dialog.cancelling = false; job.start(dialog.sourcesJson, path.text, dialog.report.phase === 6, keepBoth.checked) } }
+            ToolbarButton { id: minimizeAction; objectName: "copyMinimize"; visible: job.busy; Layout.fillWidth: true; text: qsTr("Minimize"); symbol: "expand_more"; onClicked: dialog.close() }
+            ToolbarButton { objectName: "copyStart"; visible: !job.busy; Layout.fillWidth: true; text: dialog.report.phase === 6 ? qsTr("Continue") : qsTr("Copy"); symbol: "content_copy"; enabled: dialog.choosingTarget && !destination.busy && path.text.length > 0 && dialog.sourcesJson.length > 2; onClicked: { dialog.cancelling = false; job.start(dialog.sourcesJson, path.text, dialog.report.phase === 6, keepBoth.checked) } }
             ToolbarButton { objectName: "copyCancel"; Layout.fillWidth: true; text: job.busy ? qsTr("Cancel") : qsTr("Close"); enabled: !job.busy || !dialog.cancelling; onClicked: { if (job.busy) { dialog.cancelling = true; job.cancel() } else dialog.close() } }
         }
     }

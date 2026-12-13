@@ -202,6 +202,10 @@
             <source>Close</source>
             <translation>Ĥíĉš Fíĺéš: Ĉĺóšé·</translation>
         </message>
+        <message>
+            <source>Minimize</source>
+            <translation>⟦Minimize⟧</translation>
+        </message>
     </context>
     <context>
         <name>CopyReportDialog</name>
@@ -725,6 +729,14 @@
         <message>
             <source>Create file</source>
             <translation>Ĥíĉš: Create file··</translation>
+        </message>
+        <message>
+            <source>Copying %1 of %2 · Show details</source>
+            <translation>⟦Copying %1 of %2 · Show details⟧</translation>
+        </message>
+        <message>
+            <source>Copy report · Show details</source>
+            <translation>⟦Copy report · Show details⟧</translation>
         </message>
     </context>
     <context>
@@ -1382,6 +1394,10 @@
         <message>
             <source>Could not undo the batch rename: %1</source>
             <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ úńđó ţĥé ƀáţĉĥ ŕéńámé: %1············</translation>
+        </message>
+        <message>
+            <source>Cannot undo the rename because this item changed: %1</source>
+            <translation>⟦Cannot undo the rename because this item changed: %1⟧</translation>
         </message>
     </context>
     <context>

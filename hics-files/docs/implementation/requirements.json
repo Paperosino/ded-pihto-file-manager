@@ -15480,9 +15480,9 @@
    "source": "docs/spec/13-interaction.md",
    "line": 1358,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": ["qml/Hics/Files/FileView.qml"],
+   "verification_evidence": ["docs/implementation/FOLDER_AND_UNDO_2026_12_13.md"]
   },
   {
    "id": "REQ-SEL-964",
@@ -15507,54 +15507,54 @@
    "source": "docs/spec/13-interaction.md",
    "line": 1390,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": ["qml/Hics/Files/EmptyState.qml"],
+   "verification_evidence": ["docs/implementation/FOLDER_AND_UNDO_2026_12_13.md"]
   },
   {
    "id": "REQ-SEL-967",
    "source": "docs/spec/13-interaction.md",
    "line": 1391,
    "level": "MUST NOT",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": ["qml/Hics/Files/EmptyState.qml"],
+   "verification_evidence": ["docs/implementation/FOLDER_AND_UNDO_2026_12_13.md"]
   },
   {
    "id": "REQ-SEL-968",
    "source": "docs/spec/13-interaction.md",
    "line": 1392,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": ["qml/Hics/Files/LoadingSkeleton.qml"],
+   "verification_evidence": ["docs/implementation/FOLDER_AND_UNDO_2026_12_13.md"]
   },
   {
    "id": "REQ-SEL-969",
    "source": "docs/spec/13-interaction.md",
    "line": 1408,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": ["qml/Hics/Files/BatchUndoBar.qml"],
+   "verification_evidence": ["docs/implementation/FOLDER_AND_UNDO_2026_12_13.md"]
   },
   {
    "id": "REQ-SEL-970",
    "source": "docs/spec/13-interaction.md",
    "line": 1409,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": ["qml/Hics/Files/BatchUndoBar.qml"],
+   "verification_evidence": ["docs/implementation/FOLDER_AND_UNDO_2026_12_13.md"]
   },
   {
    "id": "REQ-SEL-971",
    "source": "docs/spec/13-interaction.md",
    "line": 1410,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": ["qml/Hics/Files/BatchUndoBar.qml"],
+   "verification_evidence": ["docs/implementation/FOLDER_AND_UNDO_2026_12_13.md"]
   },
   {
    "id": "REQ-SEL-972",
@@ -15597,9 +15597,9 @@
    "source": "docs/spec/13-interaction.md",
    "line": 1451,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": ["qml/Hics/Files/CopyDialog.qml"],
+   "verification_evidence": ["docs/implementation/FOLDER_AND_UNDO_2026_12_13.md"]
   },
   {
    "id": "REQ-SEL-977",
@@ -15615,9 +15615,9 @@
    "source": "docs/spec/13-interaction.md",
    "line": 1453,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": ["qml/Hics/Files/CopyDialog.qml"],
+   "verification_evidence": ["docs/implementation/FOLDER_AND_UNDO_2026_12_13.md"]
   },
   {
    "id": "REQ-SEL-979",

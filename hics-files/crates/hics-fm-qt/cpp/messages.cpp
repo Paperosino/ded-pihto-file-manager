@@ -42,6 +42,7 @@ QString hics_message(const QString& code, const QString& arguments)
         arguments.isEmpty() ? QStringList() : arguments.split(QLatin1String(kArgSeparator));
 
     //: %1 is a technical diagnostic; the user-facing explanation is translated.
+    if (key == QLatin1String("batch_undo_changed")) return tr("Cannot undo the rename because this item changed: %1").arg(parts.value(0));
     if (key == QLatin1String("batch_rename_preview_failed")) return tr("Could not preview the selected renames: %1").arg(parts.value(0));
     if (key == QLatin1String("batch_rename_failed")) return tr("Could not complete the batch rename: %1").arg(parts.value(0));
     if (key == QLatin1String("batch_rename_undo_failed")) return tr("Could not undo the batch rename: %1").arg(parts.value(0));

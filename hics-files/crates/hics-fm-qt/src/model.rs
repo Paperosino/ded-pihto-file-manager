@@ -4586,6 +4586,7 @@ mod tree_listing_tests {
 pub(crate) mod codes {
     pub(crate) const BATCH_RENAME_PREVIEW_FAILED: &str = "batch_rename_preview_failed";
     pub(crate) const BATCH_RENAME_FAILED: &str = "batch_rename_failed";
+    pub(crate) const BATCH_UNDO_CHANGED: &str = "batch_undo_changed";
     pub(crate) const BATCH_RENAME_UNDO_FAILED: &str = "batch_rename_undo_failed";
     pub(crate) const INVALID_ENTRY_NAME: &str = "invalid_entry_name";
     pub(crate) const ENTRY_NAME_TOO_LONG: &str = "entry_name_too_long";

@@ -5635,6 +5635,7 @@ void SmokeProbe::check() {
             connect(destination,SIGNAL(busyChanged()),this,SLOT(check()),Qt::QueuedConnection);
             connect(destination,SIGNAL(sortingChanged()),this,SLOT(check()),Qt::QueuedConnection);
             connect(destination,SIGNAL(refreshingChanged()),this,SLOT(check()),Qt::QueuedConnection);
+            connect(dialog,SIGNAL(closed()),this,SLOT(check()),Qt::QueuedConnection);
             connect(dialog,SIGNAL(opened()),this,SLOT(check()),Qt::QueuedConnection);
             connect(destination,SIGNAL(creatingDirectoryChanged()),this,SLOT(check()),Qt::QueuedConnection);
             if (!QMetaObject::invokeMethod(model,"selectAll")) { QCoreApplication::exit(251);return; }
@@ -5648,6 +5649,27 @@ void SmokeProbe::check() {
                 dialog->setProperty("sourcesJson",QString::fromUtf8(QJsonDocument(sources).toJson(QJsonDocument::Compact)));
             }
             QTimer::singleShot(0,this,&SmokeProbe::check);return;
+        }
+        if (m_copyJobStage == 15) {
+            if (dialog->property("visible").toBool()) return;
+            m_copyJobStage = 16;
+            m_copyJobGrab = window->contentItem()->grabToImage();
+            connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this] {
+                m_copyJobGrab->saveToFile(m_output + ".background.png");
+                m_copyJobGrab.clear(); check();
+            });
+            return;
+        }
+        if (m_copyJobStage == 16) {
+            if (m_copyJobGrab) return;
+            m_copyJobStage = 17;
+            if (!click(root->findChild<QQuickItem*>("copyRestore"))) QCoreApplication::exit(916);
+            return;
+        }
+        if (m_copyJobStage == 17) {
+            if (!dialog->property("opened").toBool()) return;
+            m_copyJobStage = 3;
+            std::fprintf(stderr, "PASS: reopened background copy\n");
         }
         if (destination->property("busy").toBool() || destination->property("sorting").toBool()
             || destination->property("refreshing").toBool() || destination->property("creatingDirectory").toBool()
@@ -5730,7 +5752,17 @@ void SmokeProbe::check() {
                 m_copyJobStage=8;
                 QCoreApplication::sendEvent(window,&enter);return;
             }
-            m_copyJobStage=3;if (!click(root->findChild<QQuickItem*>("copyStart"))) { QCoreApplication::exit(254);return; }return;
+            const bool hide = qEnvironmentVariableIntValue("HICS_FM_SMOKE_COPY_BACKGROUND") == 1;
+            m_copyJobStage = hide ? 15 : 3;
+            if (!click(root->findChild<QQuickItem*>("copyStart"))) { QCoreApplication::exit(254); return; }
+            if (hide) {
+                if (!job->property("busy").toBool()) { QCoreApplication::exit(917); return; }
+                QKeyEvent press(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
+                QKeyEvent release(QEvent::KeyRelease, Qt::Key_Escape, Qt::NoModifier);
+                QCoreApplication::sendEvent(window, &press);
+                QCoreApplication::sendEvent(window, &release);
+            }
+            return;
         }
         const auto report=QJsonDocument::fromJson(job->property("snapshot").toString().toUtf8()).object();
         const int total=m_expected+(qEnvironmentVariableIntValue("HICS_FM_SMOKE_COPY_TREE")==1 ? 2 : 0);
