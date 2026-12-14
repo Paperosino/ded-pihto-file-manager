@@ -18,11 +18,23 @@ Dialog {
     property string folderUri: ""
     property bool walk: false
     property bool byContent: false
-    readonly property bool fullText: byContent || input.text.trim().startsWith("content:")
+    readonly property bool fullText: !recentMode && (byContent || input.text.trim().startsWith("content:"))
     property bool everywhere: false
     readonly property var report: search.snapshot.length ? JSON.parse(search.snapshot) : ({})
     signal reveal(var item, var hit)
+    property bool recentMode: false
+    property bool unavailable: false
+    function showRecent(view) {
+        owner = view
+        recentMode = true
+        byContent = false
+        walk = false
+        unavailable = false
+        input.clear()
+        open()
+    }
     function showFor(view, query) {
+        recentMode = false
         owner = view
         folderUri = view.activeDirectoryModel.canonicalLocation(view.activeLocation)
         byContent = false
@@ -32,23 +44,30 @@ Dialog {
     }
     function submit() {
         debounce.stop()
-        if (!visible || !input.text.trim().length || input.inputMethodComposing) return
+        if (recentMode || !visible || !input.text.trim().length || input.inputMethodComposing) return
         const text = byContent && !input.text.trim().startsWith("content:") ? "content:" + input.text : input.text
         if (text.trim() === "content:") return
         search.run(everywhere ? owner.directoryModel.homeLocation() : folderUri, text, walk && !fullText)
     }
     function restart() {
+        unavailable = false
+        if (recentMode) return
         debounce.stop()
         search.cancel()
         if (visible && input.text.trim().length && !input.inputMethodComposing) debounce.restart()
     }
     function pick(hit) {
         if (search.busy || !hit) return
+        if (recentMode) {
+            unavailable = false
+            search.resolveRecent(hit.uri)
+            return
+        }
         const view = owner
         close()
         reveal(view, hit)
     }
-    onOpened: { input.forceActiveFocus(); input.selectAll(); restart() }
+    onOpened: { input.forceActiveFocus(); input.selectAll(); if (recentMode) search.recent(); else restart() }
     onAboutToHide: { debounce.stop(); search.cancel() }
     Component.onCompleted: search.idle()
     onClosed: {
@@ -56,6 +75,16 @@ Dialog {
         search.idle()
     }
     SearchModel { id: search; objectName: "indexedSearch" }
+    Connections {
+        target: search
+        function onRecentResolved(result) {
+            if (!dialog.visible || !dialog.recentMode) return
+            if (!result) { dialog.unavailable = true; return }
+            const view = dialog.owner
+            dialog.close()
+            dialog.reveal(view, JSON.parse(result))
+        }
+    }
     Timer { id: debounce; interval: 300; onTriggered: dialog.submit() }
     Timer { id: spinnerDelay; interval: 200; running: search.busy; onTriggered: if (search.busy) progress.visible = true }
     Connections { target: search; function onBusyChanged() { if (!search.busy) progress.visible = false } }
@@ -64,10 +93,11 @@ Dialog {
         spacing: Theme.spaceM
         RowLayout {
             Layout.fillWidth: true
-            MaterialIcon { symbol: "search"; color: Theme.primary }
-            Label { text: qsTr("Find files"); font.family: Theme.fontFamily; font.pixelSize: Theme.fontExtraLarge; color: Theme.onSurface; Layout.fillWidth: true }
+            MaterialIcon { symbol: dialog.recentMode ? "history" : "search"; color: Theme.primary }
+            Label { text: dialog.recentMode ? qsTr("Recent files") : qsTr("Find files"); font.family: Theme.fontFamily; font.pixelSize: Theme.fontExtraLarge; color: Theme.onSurface; Layout.fillWidth: true }
             ToolbarButton {
                 objectName: "clearCatalog"
+                visible: !dialog.recentMode
                 text: qsTr("Delete index")
                 symbol: "delete"
                 compact: dialog.width < 560
@@ -102,10 +132,11 @@ Dialog {
             }
             onTextChanged: dialog.restart()
             onInputMethodComposingChanged: dialog.restart()
-            onAccepted: dialog.submit()
+            onAccepted: dialog.recentMode ? dialog.pick(results.model[0]) : dialog.submit()
             Keys.onDownPressed: if (results.count) { results.currentIndex = 0; results.forceActiveFocus() }
         }
         Flow {
+            visible: !dialog.recentMode
             Layout.fillWidth: true
             spacing: Theme.spaceXS
             ToolbarButton { objectName: "searchSubtree"; text: qsTr("This folder and subfolders"); checked: !dialog.everywhere; onClicked: { dialog.everywhere = false; dialog.restart() } }
@@ -131,7 +162,15 @@ Dialog {
             wrapMode: Text.Wrap
             text: dialog.report.cleared ? qsTr("Index deleted.") : qsTr("Text, PDF and office documents up to 8 MiB. The index stays on this device.")
         }
-        Label { id: progress; visible: false; text: dialog.walk ? qsTr("Searching folders…") : qsTr("Searching the index…"); color: Theme.onSurfaceVariant }
+        Label {
+            Layout.fillWidth: true
+            visible: dialog.recentMode && (dialog.unavailable || !!dialog.report.corrupt || !!dialog.report.failed || !!dialog.report.limited || !!dialog.report.omitted)
+            text: dialog.unavailable ? qsTr("This file is unavailable.") : qsTr("Some recent entries could not be displayed.")
+            color: Theme.error
+            font.family: Theme.fontFamily
+            wrapMode: Text.Wrap
+        }
+        Label { id: progress; visible: false; text: dialog.recentMode ? qsTr("Loading…") : dialog.walk ? qsTr("Searching folders…") : qsTr("Searching the index…"); color: Theme.onSurfaceVariant }
         Label {
             Layout.fillWidth: true
             visible: !!dialog.report.partial
@@ -153,7 +192,12 @@ Dialog {
                 anchors.fill: parent
                 clip: true
                 spacing: Theme.spaceXS
-                model: dialog.report.rows || []
+                model: {
+                    const rows = dialog.report.rows || []
+                    if (!dialog.recentMode || !input.text.trim()) return rows
+                    const needle = input.text.trim().toLocaleLowerCase()
+                    return rows.filter(row => row.name.toLocaleLowerCase().includes(needle))
+                }
                 ScrollBar.vertical: ScrollBar {}
                 Keys.onReturnPressed: dialog.pick(model[currentIndex])
                 Keys.onEnterPressed: dialog.pick(model[currentIndex])
@@ -194,7 +238,7 @@ Dialog {
                             }
                             Label { Layout.fillWidth: true; text: hit.modelData.folder; color: Theme.onSurfaceVariant; textFormat: Text.PlainText; elide: Text.ElideMiddle; font.family: Theme.fontFamily }
                         }
-                        Label { visible: dialog.width > 520 && !hit.modelData.directory; text: Format.dataSizeText(hit.modelData.size); color: Theme.onSurfaceVariant }
+                        Label { visible: dialog.width > 520 && !hit.modelData.directory; text: dialog.recentMode ? (hit.modelData.modified == null ? "" : Qt.formatDate(new Date(hit.modelData.modified), Qt.DefaultLocaleShortDate)) : Format.dataSizeText(hit.modelData.size); color: Theme.onSurfaceVariant }
                         MaterialIcon { symbol: "chevron_right"; color: Theme.onSurfaceVariant }
                     }
                 }
@@ -202,10 +246,11 @@ Dialog {
             EmptyState {
                 anchors.fill: parent
                 visible: !!dialog.report.rows && !dialog.report.partial && !results.count && !search.busy
-                reason: dialog.report.needsIndex ? qsTr("Enable indexing in settings to search file contents.") : dialog.report.failed ? qsTr("Search is unavailable.") : dialog.walk ? qsTr("No matching files.") : qsTr("No matches in the index.")
-                primaryText: dialog.fullText ? qsTr("Search by name") : dialog.walk ? qsTr("Try again") : qsTr("Search without the index")
+                reason: dialog.recentMode ? (input.text.trim() ? qsTr("No matching files.") : qsTr("No recent files.")) : dialog.report.needsIndex ? qsTr("Enable indexing in settings to search file contents.") : dialog.report.failed ? qsTr("Search is unavailable.") : dialog.walk ? qsTr("No matching files.") : qsTr("No matches in the index.")
+                primaryText: dialog.recentMode ? qsTr("Try again") : dialog.fullText ? qsTr("Search by name") : dialog.walk ? qsTr("Try again") : qsTr("Search without the index")
                 primarySymbol: "search"
                 onPrimaryRequested: {
+                    if (dialog.recentMode) { input.clear(); search.recent(); return }
                     if (dialog.fullText) {
                         dialog.byContent = false
                         input.text = input.text.trim().replace(/^content:/, "")

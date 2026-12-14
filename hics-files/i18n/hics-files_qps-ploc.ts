@@ -1423,6 +1423,10 @@
     <context>
         <name>PlacesSidebar</name>
         <message>
+            <source>Recent files</source>
+            <translation>⟦Recent files ~~~⟧</translation>
+        </message>
+        <message>
             <source>Network and drives</source>
             <translation>⟦Network and drives⟧</translation>
         </message>
@@ -1840,6 +1844,26 @@
     </context>
     <context>
         <name>SearchDialog</name>
+        <message>
+            <source>Recent files</source>
+            <translation>⟦Recent files ~~~⟧</translation>
+        </message>
+        <message>
+            <source>Some recent entries could not be displayed.</source>
+            <translation>⟦Some recent entries could not be displayed. ~~~⟧</translation>
+        </message>
+        <message>
+            <source>This file is unavailable.</source>
+            <translation>⟦This file is unavailable. ~~~⟧</translation>
+        </message>
+        <message>
+            <source>Loading…</source>
+            <translation>⟦Loading… ~~~⟧</translation>
+        </message>
+        <message>
+            <source>No recent files.</source>
+            <translation>⟦No recent files. ~~~⟧</translation>
+        </message>
         <message>
             <source>Search without the index</source>
             <translation>⟦Search without the index⟧</translation>

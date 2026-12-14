@@ -46,6 +46,7 @@ Rectangle {
         function onActiveChanged() { if (!sidebar.Window.window.active) sidebar.cancelReorder() }
     }
     signal storageRequested()
+    signal recentRequested()
     signal navigateRequested(string uri)
     readonly property alias navigationItem: destinations
     function focusSidebar() { if (destinations.currentIndex < 0 && rows.count) destinations.currentIndex = 0; destinations.forceActiveFocus(Qt.ShortcutFocusReason) }
@@ -167,6 +168,14 @@ Rectangle {
             symbol: "storage"
             wrapText: true
             onClicked: sidebar.storageRequested()
+        }
+        ToolbarButton {
+            objectName: "recentButton"
+            Layout.fillWidth: true
+            text: qsTr("Recent files")
+            symbol: "history"
+            wrapText: true
+            onClicked: sidebar.recentRequested()
         }
         ListView {
             id: destinations

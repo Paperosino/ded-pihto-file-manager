@@ -1,5 +1,7 @@
 //! Local search with private checkpoints and explicit full-text mode.
 mod background;
+mod recent;
+pub use recent::{recent, recent_target};
 mod content;
 pub use background::maintain;
 mod documents;

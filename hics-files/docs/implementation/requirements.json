@@ -20697,9 +20697,14 @@
    "source": "docs/spec/06-vfs.md",
    "line": 2001,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "Recent list reads only XBEL. Metadata is requested on activation of one result."
+   ],
+   "verification_evidence": [
+    "recent::tests::five_thousand_unobserved_targets under strace -f -e trace=%file, zero target path accesses for 5000 rows. See docs/implementation/RECENT.md."
+   ],
+   "remaining": "Indexed search still verifies metadata for hits. Generic search:// and recent:// routing is outstanding."
   },
   {
    "id": "REQ-VFS-081",
@@ -20733,9 +20738,13 @@
    "source": "docs/spec/06-vfs.md",
    "line": 2005,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-search/src/recent.rs retains complete bookmarks on malformed XBEL, logs without paths and reports degradation in SearchDialog via both PlacesSidebar instances."
+   ],
+   "verification_evidence": [
+    "recent::tests::truncated_xbel_keeps_complete_entries_in_time_order and scripts/batch-rename-smoke.py --flow recent (ru/en), including missing target, reveal and unchanged XBEL. See docs/implementation/RECENT.md."
+   ]
   },
   {
    "id": "REQ-VFS-085",

@@ -894,6 +894,39 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
         }
         return;
     }
+    if (scenario == "recent") {
+        if (!window->isActive() || !root->property("fontsReady").toBool() || !ready() || model->property("busy").toBool()) return;
+        auto* search = root->findChild<QObject*>("indexedSearch");
+        auto* popup = root->findChild<QObject*>("searchDialog");
+        if (!search || !popup) { fail("missing recent controls"); return; }
+        if (search->property("busy").toBool()) return;
+        switch (p.stage) {
+        case 0: {
+            auto* sidebar = root->findChild<QQuickItem*>("widePlacesSidebar");
+            if (!sidebar || !pointer(sidebar->findChild<QQuickItem*>("recentButton"), Qt::LeftButton)) {
+                fail("recent button"); return;
+            }
+            ++p.stage; return;
+        }
+        case 1: {
+            if (!popup->property("opened").toBool()) return;
+            const auto result = QJsonDocument::fromJson(search->property("snapshot").toString().toUtf8()).object();
+            if (!result["corrupt"].toBool() || result["rows"].toArray().size()!=2) { fail("partial XBEL"); return; }
+            if (!window->grabWindow().save(m_output + ".recent.png")) { fail("recent frame"); return; }
+            key(Qt::Key_Down); key(Qt::Key_Return); ++p.stage; return;
+        }
+        case 2:
+            if (!popup->property("unavailable").toBool()) return;
+            key(Qt::Key_Down); key(Qt::Key_Return); ++p.stage; return;
+        case 3:
+            if (popup->property("visible").toBool()) return;
+            if (model->property("selectionLeadUri").toString()!=QUrl::fromLocalFile(home + "/b.txt").toString(QUrl::FullyEncoded)) {
+                fail("wrong recent selection"); return;
+            }
+            p.stage=-1; std::fprintf(stderr,"PASS: recent reveal\n"); QCoreApplication::exit(0); return;
+        }
+        return;
+    }
     if (scenario == "search") {
         if (!window->isActive() || !root->property("fontsReady").toBool() || !ready() || model->property("busy").toBool()) return;
         auto* search = root->findChild<QObject*>("indexedSearch");

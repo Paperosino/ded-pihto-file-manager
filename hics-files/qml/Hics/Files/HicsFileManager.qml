@@ -49,6 +49,7 @@ ApplicationWindow {
         PlacesSidebar {
             id: narrowPlacesSidebar
             onStorageRequested: { placesDrawer.close(); storageDialog.showFor(window.activeFileView) }
+            onRecentRequested: { placesDrawer.close(); searchDialog.showRecent(window.activeFileView) }
             objectName: "narrowPlacesSidebar"
             // The modal Drawer owns its key route; window shortcuts outside a
             // modal popup are suppressed by Qt, including the opening F9.
@@ -1126,6 +1127,7 @@ ApplicationWindow {
         PlacesSidebar {
             id: widePlaces
             onStorageRequested: storageDialog.showFor(window.activeFileView)
+            onRecentRequested: searchDialog.showRecent(window.activeFileView)
             objectName: "widePlacesSidebar"
             visible: !window.narrowPlaces && window.placesVisible
             enabled: visible && !window.activeFileView.newFolderEditing

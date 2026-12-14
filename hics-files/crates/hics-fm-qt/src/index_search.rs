@@ -14,6 +14,14 @@ mod qobject {
         #[qproperty(QString, snapshot)]
         type SearchModel = super::SearchModelRust;
         #[qinvokable]
+        fn recent(self: Pin<&mut SearchModel>);
+        #[qinvokable]
+        #[cxx_name = "resolveRecent"]
+        fn resolve_recent(self: Pin<&mut SearchModel>, uri: QString);
+        #[qsignal]
+        #[cxx_name = "recentResolved"]
+        fn recent_resolved(self: Pin<&mut SearchModel>, result: QString);
+        #[qinvokable]
         fn idle(self: Pin<&mut SearchModel>);
         #[qinvokable]
         fn run(self: Pin<&mut SearchModel>, root: QString, text: QString, walk: bool);
@@ -47,6 +55,78 @@ impl Drop for SearchModelRust {
     }
 }
 impl qobject::SearchModel {
+    fn recent(mut self: Pin<&mut Self>) {
+        self.as_mut().cancel();
+        let Some(runtime) = crate::RUNTIME.get() else { return };
+        let token = CancellationToken::new();
+        self.as_mut().rust_mut().token = token.clone();
+        let qt = self.qt_thread();
+        self.set_busy(true);
+        runtime.spawn(async move {
+            let permit = tokio::select! {
+                _=token.cancelled()=>return,
+                Ok(permit)=WORK.acquire()=>permit,
+            };
+            let worker = token.clone();
+            let result = runtime
+                .spawn_blocking(move || {
+                    let _permit = permit;
+                    hics_fm_search::recent(|| worker.is_cancelled())
+                })
+                .await;
+            if token.is_cancelled() {
+                return;
+            }
+            let snapshot = result
+                .ok()
+                .and_then(Result::ok)
+                .unwrap_or_else(|| r#"{"failed":true,"rows":[]}"#.to_owned());
+            let _ = qt.queue(move |mut model| {
+                if token.is_cancelled() {
+                    return;
+                }
+                model.as_mut().set_snapshot(QString::from(&snapshot));
+                if !token.is_cancelled() {
+                    model.set_busy(false);
+                }
+            });
+        });
+    }
+
+    fn resolve_recent(self: Pin<&mut Self>, uri: QString) {
+        if self.rust().busy {
+            return;
+        }
+        let Some(runtime) = crate::RUNTIME.get() else { return };
+        let token = self.rust().token.clone();
+        let qt = self.qt_thread();
+        let address = uri.to_string();
+        self.set_busy(true);
+        runtime.spawn(async move{
+            // A stalled mount must not consume unbounded worker slots or delay
+            // the search index. A running stat retains its permit until it exits.
+            static SLOTS:tokio::sync::Semaphore=tokio::sync::Semaphore::const_new(2);
+            let worker=token.clone();
+            let request=async move{
+                let permit=SLOTS.acquire().await.ok()?;
+                runtime.spawn_blocking(move||{
+                    let _permit=permit;
+                    if worker.is_cancelled(){return None}
+                    hics_fm_search::recent_target(&address).ok()
+                }).await.ok().flatten()
+            };
+            let result=tokio::select!{
+                _=token.cancelled()=>return,
+                value=tokio::time::timeout(std::time::Duration::from_millis(200),request)=>value.ok().flatten(),
+            };
+            let _=qt.queue(move|mut model|{
+                if token.is_cancelled(){return}
+                model.as_mut().set_busy(false);
+                if !token.is_cancelled(){model.recent_resolved(QString::from(&result.unwrap_or_default()));}
+            });
+        });
+    }
+
     fn cancel(mut self: Pin<&mut Self>) {
         self.rust().token.cancel();
         if let Some(thread) = self.rust().sleeper.get() {

@@ -17,7 +17,7 @@ parser.add_argument('--binary', type=Path, required=True)
 parser.add_argument('--output', type=Path, required=True)
 parser.add_argument('--locale', choices=('en', 'ru'), default='en')
 parser.add_argument('--key-undo', action='store_true')
-parser.add_argument('--flow', choices=('s3', 'nfs', 'sftp', 'ftp', 'ftps', 'smb', 'dav', 'storage', 'search', 'empty', 'folders', 'bar', 'hover', 'failure'), default='')
+parser.add_argument('--flow', choices=('s3', 'nfs', 'sftp', 'ftp', 'ftps', 'smb', 'dav', 'storage', 'search', 'recent', 'empty', 'folders', 'bar', 'hover', 'failure'), default='')
 parser.add_argument('--weston-prefix', type=Path)
 parser.add_argument('--reduced-motion', action='store_true')
 a = parser.parse_args()
@@ -148,6 +148,19 @@ try:
         assert final.pop(b'test.txt')[-1] == b'hello\n' and final == before
         result['status'] = 'passed'
         print('PASS: S3 paging, prefix, preview and download')
+    elif a.flow == 'recent':
+        xbel = private['data'] / 'recently-used.xbel'
+        data = (f'<xbel><bookmark href="{(home / "b.txt").as_uri()}"/>'
+                f'<bookmark href="{(home / "missing.txt").as_uri()}" modified="2026-11-01T00:00:00Z"/>'
+                '<bookmark href="file:///unfinished">').encode()
+        xbel.write_bytes(data)
+        run = subprocess.run([binary, '--smoke-test'], env=env, capture_output=True, timeout=35, check=False)
+        transcript = run.stdout + run.stderr
+        assert run.returncode == 0 and b'PASS: recent reveal' in transcript, transcript[-1600:]
+        assert b'incomplete XBEL' in transcript and b'hics-fm-qml:' not in transcript, transcript[-1600:]
+        assert inventory(home) == before and xbel.read_bytes() == data
+        result['status'] = 'passed'
+        print('PASS: partial XBEL, missing target, reveal')
     elif a.flow == 'nfs':
         run = subprocess.run([binary, '--smoke-test'], env=env, capture_output=True, timeout=35, check=False)
         transcript = run.stdout + run.stderr

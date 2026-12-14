@@ -2531,6 +2531,10 @@ Details: %2</source>
     <context>
         <name>PlacesSidebar</name>
         <message>
+            <source>Recent files</source>
+            <translation>Недавние файлы</translation>
+        </message>
+        <message>
             <source>Network and drives</source>
             <translation>Сеть и диски</translation>
         </message>
@@ -2929,6 +2933,26 @@ Details: %2</source>
     </context>
     <context>
         <name>SearchDialog</name>
+        <message>
+            <source>Recent files</source>
+            <translation>Недавние файлы</translation>
+        </message>
+        <message>
+            <source>Some recent entries could not be displayed.</source>
+            <translation>Часть недавних записей не удалось показать.</translation>
+        </message>
+        <message>
+            <source>This file is unavailable.</source>
+            <translation>Файл недоступен.</translation>
+        </message>
+        <message>
+            <source>Loading…</source>
+            <translation>Загрузка…</translation>
+        </message>
+        <message>
+            <source>No recent files.</source>
+            <translation>Нет недавних файлов.</translation>
+        </message>
         <message>
             <source>Search without the index</source>
             <translation>Искать без индекса</translation>
