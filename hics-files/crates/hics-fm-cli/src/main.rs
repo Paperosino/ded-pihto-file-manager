@@ -1,5 +1,7 @@
 //! Local listing, metadata and explicit journal-review CLI.
 #![forbid(unsafe_code)]
+#[cfg(feature = "gvfs")]
+mod gvfs;
 mod watch;
 
 use hics_fm_backend_local::LocalBackend;
@@ -33,7 +35,16 @@ fn run() -> Result<(), Box<dyn Error>> {
             io::stdout().lock(),
             "Usage: hics-fm-cli watch ABSOLUTE_PATH [--depth N [--max-dirs N]]\n       hics-fm-cli list ABSOLUTE_PATH [--json] [--hidden]\n       hics-fm-cli stat ABSOLUTE_PATH [--json] [--follow] [--refresh]\n       hics-fm-cli journal ABSOLUTE_JOURNAL_PATH [--json] [--ack-reviewed ULID]"
         )?;
+        #[cfg(feature = "gvfs")]
+        writeln!(
+            io::stdout().lock(),
+            "       hics-fm-cli gvfs mounts\n       hics-fm-cli gvfs list MOUNT_ID /PATH [--full]\n       hics-fm-cli gvfs stat MOUNT_ID /PATH"
+        )?;
         return Ok(());
+    }
+    #[cfg(feature = "gvfs")]
+    if command == "gvfs" {
+        return gvfs::run(args);
     }
     if command == "watch" {
         return watch::run(args);

@@ -20583,45 +20583,66 @@
    "source": "docs/spec/06-vfs.md",
    "line": 1889,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "New hics-fm-backend-gvfs performs real ListMounts, Enumerate and QueryInfo over zbus without GIO. Available to the CLI for existing mounts."
+   ],
+   "verification_evidence": [
+    "scripts/test-gvfs.sh checks cargo tree, ldd and localtest on an isolated bus."
+   ],
+   "remaining": "The graphical connection path through hics-fm-storage still uses GIO. Migration of mounting and authentication to the new bridge remains open."
   },
   {
    "id": "REQ-VFS-072",
    "source": "docs/spec/06-vfs.md",
    "line": 1890,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "CLI dependency is optional under the gvfs Cargo feature. The network acceptance workflow includes scripts/test-gvfs.sh."
+   ],
+   "verification_evidence": [
+    "Local builds with --no-default-features and --features gvfs passed. Disabled help omits commands. Enabled build used a real mounted fixture."
+   ]
   },
   {
    "id": "REQ-VFS-073",
    "source": "docs/spec/06-vfs.md",
    "line": 1891,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "hics-fm-backend-gvfs/src/info.rs maps wire GFileInfo to StatxLike. Optional data stays absent. Unavailable raw Linux-only data has no valid Linux mask or local identity."
+   ],
+   "verification_evidence": [
+    "Tests distinguish missing fields, real file size zero, directory placeholders, timestamps and unsupported permission hints. Live localtest includes a non-UTF8 name and a symlink."
+   ]
   },
   {
    "id": "REQ-VFS-074",
    "source": "docs/spec/06-vfs.md",
    "line": 1892,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "On the installed push protocol, Mount.Enumerate delivers Enumerator.GotInfo instead of NextFiles. Client::list limits consumer batches to 200. The backend cannot choose the daemon input message size. See GVFS_DBUS.md."
+   ],
+   "verification_evidence": [
+    "452 entries from gvfsd-localtest in batches up to 50; a synthetic oversized callback containing 451 records was split into 200/200/51. Cancellation stops the next batch."
+   ]
   },
   {
    "id": "REQ-VFS-075",
    "source": "docs/spec/06-vfs.md",
    "line": 1893,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "CheapOnly selects the section 10.3 listing fields plus volume identity. Extra metadata is requested for Full enumeration or explicit stat only."
+   ],
+   "verification_evidence": [
+    "scripts/test-gvfs.sh verifies no QueryInfo for two listings. Exactly one occurs for the explicit stat. Mode is absent in cheap and present in full results."
+   ]
   },
   {
    "id": "REQ-VFS-076",
@@ -20646,9 +20667,13 @@
    "source": "docs/spec/06-vfs.md",
    "line": 1896,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Volumes interns nonempty id::filesystem values as distinct VolumeId values within a client session. No local inode or mount name is used for volume identity."
+   ],
+   "verification_evidence": [
+    "Repeated and distinct provider IDs, blank and absent IDs covered in unit tests. Both 452-entry real listings have one volume each."
+   ]
   },
   {
    "id": "REQ-VFS-079",

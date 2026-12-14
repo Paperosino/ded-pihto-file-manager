@@ -18,3 +18,10 @@ serde_json.workspace = true
 tempfile.workspace = true
 [lints]
 workspace = true
+
+[features]
+gvfs = ["dep:hics-fm-backend-gvfs"]
+
+[dependencies.hics-fm-backend-gvfs]
+path = "../hics-fm-backend-gvfs"
+optional = true
