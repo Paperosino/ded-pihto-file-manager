@@ -29,25 +29,27 @@ pub fn unescape(mut bytes: &[u8]) -> Option<Vec<u8>> {
 }
 
 /// Classify using mountinfo without statting a possibly blocked mount point.
-/// The longest component prefix wins, including nested local mounts.
-fn mounted_kind(line: &[u8], path: &Path) -> Option<(usize, Option<MountedKind>)> {
+mod priority;
+pub use priority::{Foreground, Maintenance};
+
+fn mount_record(line: &[u8]) -> Option<(std::path::PathBuf, Option<MountedKind>)> {
     let mut fields = line.split(|b| *b == b' ');
     let mount = unescape(fields.nth(4)?)?;
-    if !path.starts_with(Path::new(OsStr::from_bytes(&mount))) {
-        return None;
-    }
     fields.find(|f| *f == b"-")?;
     let kind = match fields.next()? {
+        b"cifs" | b"smb3" => Some(MountedKind::Smb),
         b"nfs" | b"nfs4" => Some(MountedKind::Nfs),
         fs if fs.starts_with(b"fuse.") => Some(MountedKind::Fuse),
         _ => None,
     };
-    Some((mount.len(), kind))
+    Some((Path::new(OsStr::from_bytes(&mount)).to_owned(), kind))
 }
 
 /// Mounted paths with blocking remote directory operations.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MountedKind {
+    /// Kernel SMB client.
+    Smb,
     /// Kernel NFS client.
     Nfs,
     /// User-space file system including the GVfs bridge.
@@ -97,33 +99,68 @@ pub async fn listing_kind(uri: &hics_fm_core::Uri) -> Option<MountedKind> {
 
 /// Return the classification and mount ID in one mountinfo traversal.
 pub async fn listing_mount(uri: &hics_fm_core::Uri) -> Option<(MountedKind, u64)> {
-    let uri = uri.clone();
-    tokio::task::spawn_blocking(move || {
-        let path = Path::new(OsStr::from_bytes(uri.local_bytes()));
-        let file = File::open("/proc/self/mountinfo").ok()?;
-        let mut best = None;
+    MountPlan::load().await.lookup(uri)
+}
+
+/// One traversal uses one mountinfo snapshot. A nested local mount masks a
+/// remote parent. The snapshot is a scheduling hint, never an identity guard.
+#[derive(Default)]
+pub struct MountPlan(Vec<(std::path::PathBuf, Option<(MountedKind, u64)>)>);
+impl MountPlan {
+    fn read(file: impl Read) -> std::io::Result<Self> {
+        let mut mounts = Vec::new();
         for line in BufReader::new(file.take(8 * 1024 * 1024)).split(b'\n') {
-            let line = line.ok()?;
-            if let Some(candidate) = mounted_kind(&line, path) {
-                if best.is_none_or(|(len, _)| candidate.0 >= len) {
-                    let id = std::str::from_utf8(line.split(|c| *c == b' ').next()?)
-                        .ok()?
-                        .parse()
-                        .ok()?;
-                    best = Some((candidate.0, candidate.1.map(|kind| (kind, id))));
-                }
-            }
+            let line = line?;
+            let Some((path, kind)) = mount_record(&line) else { continue };
+            let Some(id) = line
+                .split(|c| *c == b' ')
+                .next()
+                .and_then(|raw| std::str::from_utf8(raw).ok())
+                .and_then(|s| s.parse().ok())
+            else {
+                continue;
+            };
+            mounts.push((path, kind.map(|k| (k, id))));
         }
-        best?.1
-    })
-    .await
-    .ok()
-    .flatten()
+        Ok(Self(mounts))
+    }
+    /// Read mount metadata off the runtime thread.
+    pub async fn load() -> Self {
+        tokio::task::spawn_blocking(|| File::open("/proc/self/mountinfo").and_then(Self::read))
+            .await
+            .ok()
+            .and_then(Result::ok)
+            .unwrap_or_default()
+    }
+    /// Return the most specific volume and its current Linux mount ID.
+    #[must_use]
+    pub fn lookup(&self, uri: &hics_fm_core::Uri) -> Option<(MountedKind, u64)> {
+        let path = Path::new(OsStr::from_bytes(uri.local_bytes()));
+        self.0
+            .iter()
+            .filter(|(mount, _)| path.starts_with(mount))
+            .max_by_key(|(mount, _)| mount.as_os_str().len())
+            .and_then(|(_, volume)| *volume)
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn mounted_kind(line: &[u8], path: &Path) -> Option<(usize, Option<MountedKind>)> {
+        let (mount, kind) = mount_record(line)?;
+        path.starts_with(&mount).then_some((mount.as_os_str().len(), kind))
+    }
+    #[test]
+    fn local_submount_does_not_join_parent_queue() -> Result<(), Box<dyn std::error::Error>> {
+        let data =
+            b"12 0 0:1 / /share rw - cifs server rw\n13 0 0:2 / /share/cache rw - ext4 disk rw\n";
+        let plan = MountPlan::read(data.as_slice())?;
+        let uri = |s| hics_fm_core::Uri::from_absolute_bytes(s);
+        assert_eq!(plan.lookup(&uri(b"/share/cache/file")?), None);
+        assert_eq!(plan.lookup(&uri(b"/share/cache2/file")?), Some((MountedKind::Smb, 12)));
+        Ok(())
+    }
     #[test]
     fn mounted_path_uses_component_boundaries() {
         let line = br"2 0 0:1 / /mnt/team\040files rw - nfs4 server:/ rw";

@@ -217,43 +217,50 @@ impl VfsBackend for LocalBackend {
         options: ListOptions,
         context: OpContext,
     ) -> Result<DirStream, VfsError> {
-        context.check()?;
-        if !(256..=4096).contains(&options.batch_max) {
-            return Err(VfsError::InvalidInput("batch_max must be between 256 and 4096".into()));
-        }
-        let runtime = tokio::runtime::Handle::try_current().map_err(|_| {
-            VfsError::InvalidInput("listing requires a running Tokio runtime".into())
-        })?;
-        let (sender, receiver) = listing_channel();
-        let context = context.child();
-        let stream_context = context.clone();
-        let uri = uri.clone();
-        let worker = tokio::task::spawn_blocking(move || {
-            let send = |value| -> Result<(), VfsError> {
-                // This block_on runs only on the dedicated blocking FS pool, never a runtime/UI thread.
-                runtime.block_on(async {
-                    let deadline = async {
-                        match context.deadline {
-                            Some(at) => {
-                                tokio::time::sleep_until(tokio::time::Instant::from_std(at)).await
-                            },
-                            None => std::future::pending::<()>().await,
-                        }
-                    };
-                    tokio::select! {
-                        biased;
-                        _ = context.cancellation.cancelled() => Err(VfsError::Cancelled),
-                        _ = deadline => Err(VfsError::Timeout),
-                        result = sender.send(value) => result.map_err(|_| VfsError::Cancelled),
-                    }
-                })
-            };
-            if let Err(error) = list_directory(&uri, &options, &context, &send) {
-                let _ = send(Err(error));
-            }
-        });
-        Ok(DirStream::new(receiver, stream_context, worker))
+        start_listing(uri, options, context, None)
     }
+}
+fn start_listing(
+    uri: &Uri,
+    options: ListOptions,
+    context: OpContext,
+    maintenance: Option<hics_fm_vfs::mounts::Maintenance>,
+) -> Result<DirStream, VfsError> {
+    context.check()?;
+    if !(256..=4096).contains(&options.batch_max) {
+        return Err(VfsError::InvalidInput("batch_max must be between 256 and 4096".into()));
+    }
+    let runtime = tokio::runtime::Handle::try_current()
+        .map_err(|_| VfsError::InvalidInput("listing requires a running Tokio runtime".into()))?;
+    let (sender, receiver) = listing_channel();
+    let context = context.child();
+    let stream_context = context.clone();
+    let uri = uri.clone();
+    let worker = tokio::task::spawn_blocking(move || {
+        let send = |value| -> Result<(), VfsError> {
+            // This block_on runs only on the dedicated blocking FS pool, never a runtime/UI thread.
+            runtime.block_on(async {
+                let deadline = async {
+                    match context.deadline {
+                        Some(at) => {
+                            tokio::time::sleep_until(tokio::time::Instant::from_std(at)).await
+                        },
+                        None => std::future::pending::<()>().await,
+                    }
+                };
+                tokio::select! {
+                    biased;
+                    _ = context.cancellation.cancelled() => Err(VfsError::Cancelled),
+                    _ = deadline => Err(VfsError::Timeout),
+                    result = sender.send(value) => result.map_err(|_| VfsError::Cancelled),
+                }
+            })
+        };
+        if let Err(error) = list_directory(&uri, &options, &context, &send, maintenance.as_ref()) {
+            let _ = send(Err(error));
+        }
+    });
+    Ok(DirStream::new(receiver, stream_context, worker))
 }
 
 /// A child URI from a parent and an entry name.
@@ -271,8 +278,12 @@ fn list_directory(
     options: &ListOptions,
     context: &OpContext,
     send: &impl Fn(Result<DirectoryBatch, VfsError>) -> Result<(), VfsError>,
+    maintenance: Option<&hics_fm_vfs::mounts::Maintenance>,
 ) -> Result<(), VfsError> {
     context.blocking_copy_step()?;
+    if let Some(scan) = maintenance {
+        scan.checkpoint(context)?;
+    }
     // A trailing slash can force symlink resolution before O_NOFOLLOW takes effect.
     // Preserve ordinary navigation spelling; guarded opens use the actual leaf component.
     let path = uri.local_bytes();
@@ -307,6 +318,9 @@ fn list_directory(
     let mut next_id = 0_u64;
     loop {
         context.blocking_copy_step()?;
+        if let Some(scan) = maintenance {
+            scan.checkpoint(context)?;
+        }
         let count =
             sys::read_directory(fd, &mut buffer).map_err(|error| VfsError::from_io(error, uri))?;
         if count == 0 {
@@ -331,6 +345,9 @@ fn list_directory(
                 .ok_or_else(|| VfsError::InvalidInput("entry identity exhausted".into()))?;
             let mut entry = DirEntry::new(EntryId(next_id), name, sys::kind(raw_type));
             if options.stat_all || entry.kind == EntryKind::Unknown {
+                if let Some(scan) = maintenance {
+                    scan.checkpoint(context)?;
+                }
                 // REQ-META-036: a row needs the basic statistics and nothing else; birth
                 // time and mount id are asked for only on the lazy path that compares them.
                 match sys::stat_listing_at(fd, entry.name.as_bytes(), options.stat_sync) {
@@ -382,7 +399,13 @@ impl LocalBackend {
             let mut options = ListOptions::default();
             options.include_hidden = true;
             options.stat_all = false;
-            let mut stream = self.list(&uri, options, context.clone())?;
+            let gate = hics_fm_vfs::mounts::listing_mount(&uri)
+                .await
+                .map(|(_, id)| hics_fm_vfs::mounts::Maintenance::for_mount(id));
+            if let Some(scan) = &gate {
+                scan.wait(&context).await?;
+            }
+            let mut stream = start_listing(&uri, options, context.clone(), gate)?;
             let mut total = 0u64;
             while let Some(batch) = stream.next().await {
                 let batch = batch?;
@@ -429,6 +452,8 @@ impl LocalBackend {
     > {
         let uri = uri.clone();
         Box::pin(async move {
+            context.check()?;
+            let plan = hics_fm_vfs::mounts::MountPlan::load().await;
             let mut tally = hics_fm_core::SizeTally::default();
             let mut pending = vec![uri];
             while let Some(directory) = pending.pop() {
@@ -436,7 +461,13 @@ impl LocalBackend {
                 let mut options = ListOptions::default();
                 options.include_hidden = true;
                 options.stat_all = true;
-                let mut stream = self.list(&directory, options, context.clone())?;
+                let gate = plan
+                    .lookup(&directory)
+                    .map(|(_, id)| hics_fm_vfs::mounts::Maintenance::for_mount(id));
+                if let Some(scan) = &gate {
+                    scan.wait(&context).await?;
+                }
+                let mut stream = start_listing(&directory, options, context.clone(), gate)?;
                 while let Some(batch) = stream.next().await {
                     let batch = batch?;
                     for entry in &batch.entries {

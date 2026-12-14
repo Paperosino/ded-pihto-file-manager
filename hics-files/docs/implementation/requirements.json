@@ -10441,9 +10441,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 1306,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "VFS per-mount foreground guards for interactive opens and visible listings, cooperative checkpoints for directory counts and recursive size before disk work. NFS, CIFS/SMB3 and FUSE identified by mount ID."
+   ],
+   "verification_evidence": [
+    "VFS priority_is_local_nested_and_cancellable, local_submount_does_not_join_parent_queue and backend metadata tests. KVM suspended SSHFS guest observed maintenance paused during actual interactive open, timeout and disconnect."
+   ]
   },
   {
    "id": "REQ-NET-119",

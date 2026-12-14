@@ -3781,6 +3781,7 @@ pub(crate) async fn collect(
     let Some((kind, id)) = mounts::listing_mount(uri).await else {
         return collect_once(uri, context, sort, refresh, false, mime_rows).await;
     };
+    let _visible = mounts::Foreground::start(id);
     let mut child = context.child();
     let now = std::time::Instant::now();
     let limit = now + std::time::Duration::from_secs(30);

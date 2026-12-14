@@ -50,7 +50,33 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let result = if mode.starts_with("mtp")
             || matches!(mode.as_str(), "fuse" | "frozen" | "gone" | "stale")
         {
-            request("open".into(), row.to_string(), token.clone(), &SLOTS).await
+            let operation = request("open".into(), row.to_string(), token.clone(), &SLOTS);
+            if mode == "frozen" {
+                let id = row["id"]
+                    .as_str()
+                    .ok_or("mount id")?
+                    .parse()
+                    .map_err(|_| "invalid mount id")?;
+                let scan = hics_fm_vfs::mounts::Maintenance::for_mount(id);
+                let mut monitor = scan.subscribe();
+                tokio::pin!(operation);
+                tokio::select! {
+                    _=&mut operation=>return Err("open finished before priority was requested"),
+                    result=monitor.changed()=>result.map_err(|_|"closed monitor")?,
+                }
+                let ctx = hics_fm_vfs::OpContext::new(hics_fm_core::DirGeneration(7));
+                let mut waiting = Box::pin(scan.wait(&ctx));
+                std::future::poll_fn(|cx| {
+                    assert!(waiting.as_mut().poll(cx).is_pending());
+                    std::task::Poll::Ready(())
+                })
+                .await;
+                assert_eq!(monitor.borrow().status(), hics_fm_vfs::PauseStatus::Paused);
+                println!("PASS: mounted maintenance paused for interactive open");
+                operation.await
+            } else {
+                operation.await
+            }
         } else {
             if mode == "cancel" {
                 let signal = token.clone();

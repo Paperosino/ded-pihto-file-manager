@@ -332,15 +332,28 @@ pub async fn request(
         None
     };
     let mtp = row.as_ref().is_some_and(|v| v["mtp"] == true);
-    let fuse = mtp || row.is_some_and(|v| v["fuse"] == true);
+    let fuse = mtp || row.as_ref().is_some_and(|v| v["fuse"] == true);
     let deadline = std::time::Duration::from_secs(if fuse { 4 } else { 30 });
     let work = cancel.clone();
     let task = async move {
+        let foreground = if let Some(uri) = row
+            .as_ref()
+            .filter(|v| v["network"] == true)
+            .and_then(|v| v["uri"].as_str())
+            .and_then(|s| hics_fm_core::Uri::parse(s).ok())
+        {
+            hics_fm_vfs::mounts::listing_mount(&uri)
+                .await
+                .map(|(_, id)| hics_fm_vfs::mounts::Foreground::start(id))
+        } else {
+            None
+        };
         let smb = action == "list" && routes::smb_available().await;
         let permit = slots.acquire().await.map_err(|_| "unavailable")?;
         tokio::task::spawn_blocking(protocol::worker(move || {
             let _permit = permit;
             let _admission = admission;
+            let _foreground = foreground;
             let mut value = execute(&action, &input, &work)?;
             if action == "list" {
                 value["routes"] = routes::load(smb);
