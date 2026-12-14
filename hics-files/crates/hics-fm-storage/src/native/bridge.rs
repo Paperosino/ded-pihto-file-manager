@@ -1,12 +1,14 @@
 //! A single explicitly selected SFTP handle is exported, never the credentials.
 use super::*;
 use rustix::fs::{FlockOperation, flock};
+#[cfg(feature = "native-sftp")]
+use std::process::Stdio;
 use std::{
     fs::{self, File, OpenOptions},
     os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt},
     path::{Path, PathBuf},
-    process::Stdio,
 };
+#[cfg(feature = "native-sftp")]
 use tokio::{
     io::{AsyncSeekExt, AsyncWriteExt},
     process::Command,
@@ -93,6 +95,7 @@ pub fn cleanup() {
         let _ = reap(&dir);
     }
 }
+#[cfg(feature = "native-sftp")]
 fn allocate() -> std::io::Result<Mount> {
     let dir = root()?;
     let mut bytes = getrandom::u64().map_err(|_| std::io::ErrorKind::Other)?.to_be_bytes().to_vec();
@@ -142,6 +145,7 @@ impl Browser {
     }
 
     /// Return the path of a read-only single-file view until disconnect or idle expiry.
+    #[cfg(feature = "native-sftp")]
     pub async fn export_read_only(&mut self, index: i32) -> Result<PathBuf> {
         let Transport::Sftp { session, .. } = &self.transport else { return Err("unsupported") };
         let row = self
@@ -244,5 +248,13 @@ impl Browser {
             let _ = tokio::task::spawn_blocking(move || drop(mount)).await;
         });
         Ok(path)
+    }
+}
+
+#[cfg(not(feature = "native-sftp"))]
+impl Browser {
+    /// No native handle is available in a GVfs-only SFTP build.
+    pub async fn export_read_only(&mut self, _index: i32) -> Result<PathBuf> {
+        Err("unsupported")
     }
 }

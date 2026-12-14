@@ -5,6 +5,7 @@ use libsecret::{Schema, SchemaAttributeType, SchemaFlags};
 use std::collections::HashMap;
 
 // Use the same policy for initial connections and every reconnect.
+#[cfg(feature = "native-sftp")]
 pub(super) fn ssh_preferences() -> russh::Preferred {
     use keys::{Algorithm, EcdsaCurve, HashAlg};
     use russh::{cipher, kex, mac};
@@ -42,6 +43,7 @@ pub(super) fn ssh_preferences() -> russh::Preferred {
     }
 }
 
+#[cfg(feature = "native-sftp")]
 pub(super) async fn agent(handle: &mut client::Handle<KnownHost>, user: &str) -> Result<()> {
     use keys::agent::{AgentIdentity, client::AgentClient};
     let mut agent = AgentClient::connect_env().await.map_err(|_| "agent")?;
@@ -65,10 +67,12 @@ pub(super) async fn agent(handle: &mut client::Handle<KnownHost>, user: &str) ->
     Err("agent")
 }
 
+#[cfg(feature = "native-sftp")]
 fn app_hosts() -> std::path::PathBuf {
     gio::glib::user_data_dir().join("hics-files/known_hosts")
 }
 
+#[cfg(feature = "native-sftp")]
 pub(super) fn known_keys(host: &str, port: u16) -> Result<Vec<keys::PublicKey>> {
     if host.is_empty()
         || host.contains([',', '|', '*', '?', '%', '#'])
@@ -98,6 +102,7 @@ pub(super) fn known_keys(host: &str, port: u16) -> Result<Vec<keys::PublicKey>> 
     Ok(known)
 }
 
+#[cfg(feature = "native-sftp")]
 pub(super) fn remember_key(host: &str, port: u16, key: &keys::PublicKey) -> Result<()> {
     use std::io::Write;
     let path = app_hosts();
@@ -200,6 +205,7 @@ pub async fn forget(address: &str, user: &str) -> Result<()> {
 mod tests {
     use super::*;
     #[test]
+    #[cfg(feature = "native-sftp")]
     fn ssh_negotiation_excludes_legacy_algorithms() {
         let p = ssh_preferences();
         let keys: Vec<_> = p.key.iter().map(keys::Algorithm::as_str).collect();

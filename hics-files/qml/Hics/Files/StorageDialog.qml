@@ -27,8 +27,8 @@ Dialog {
         password.clear()
         address.text = place.address
         loginName.text = place.user
-        systemMode.checked = false
-        agentMode.checked = place.auth === "agent" && service.agentAvailable()
+        dialog.applyRoute()
+        agentMode.checked = dialog.useNative && place.auth === "agent" && service.agentAvailable()
         publicMode.checked = place.auth === "anonymous"
         implicitMode.checked = place.implicit || port990
         remember.checked = false
@@ -47,6 +47,18 @@ Dialog {
             }
         }
     }
+    readonly property var routes: service.routes ? JSON.parse(service.routes) : ({})
+    readonly property string scheme: address.text.trim().split(":")[0]
+    function applyRoute() {
+        systemMode.checked = ["sftp", "smb", "davs"].includes(scheme) && routes[scheme] === true
+        if (systemMode.checked) {
+            password.clear()
+            agentMode.checked = false
+            remember.checked = false
+        }
+    }
+    onRoutesChanged: if (opened && !listing) applyRoute()
+    onSchemeChanged: applyRoute()
     readonly property bool s3Address: address.text.trim().startsWith("s3://")
     readonly property bool cameraListing: listing?.scheme === "mtp"
     readonly property bool s3Listing: listing?.scheme === "s3"
@@ -175,7 +187,7 @@ Dialog {
             TextField {
                 id: address
                 enabled: !service.busy
-                onTextChanged: { nfsOptions.checked = false; publicMode.checked = false; dialog.needsLogin = false; password.clear(); implicitMode.checked = /^ftps:\/\/[^/]+:990(\/|$)/.test(text.trim()); if (dialog.ftpFamily || dialog.s3Address) systemMode.checked = false; agentMode.checked = text.trim().startsWith("sftp://") && service.agentAvailable(); remember.checked = false }
+                onTextChanged: { if (!service.busy && !dialog.listing && service.failure) service.cancel(); nfsOptions.checked = false; publicMode.checked = false; dialog.needsLogin = false; password.clear(); implicitMode.checked = /^ftps:\/\/[^/]+:990(\/|$)/.test(text.trim()); if (dialog.ftpFamily || dialog.s3Address) systemMode.checked = false; agentMode.checked = !systemMode.checked && text.trim().startsWith("sftp://") && service.agentAvailable(); remember.checked = false }
                 objectName: "serverAddress"
                 inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhSensitiveData
                 Layout.fillWidth: true
@@ -247,7 +259,7 @@ Dialog {
                 visible: !dialog.ftpFamily && !dialog.s3Address
                 text: qsTr("Use GVfs")
                 checkable: true
-                enabled: !service.busy
+                enabled: !service.busy && !(dialog.scheme === "sftp" && dialog.routes.sftpRequired)
                 onToggled: { password.clear(); agentMode.checked = false; remember.checked = false }
             }
         }
@@ -307,6 +319,13 @@ Dialog {
                 text: qsTr("Forget password")
                 onClicked: { password.clear(); service.forget(address.text.trim(), loginName.text) }
             }
+        }
+        Label {
+            Layout.fillWidth: true
+            visible: dialog.routes.invalid === true && !dialog.listing
+            text: qsTr("Cannot read network.toml. Using default providers.")
+            wrapMode: Text.Wrap
+            color: Theme.onSurfaceVariant
         }
         Label {
             Layout.fillWidth: true
@@ -521,7 +540,7 @@ Dialog {
             }
             Label {
                 Layout.fillWidth: true
-                text: dialog.offline ? (dialog.listing.path || qsTr("Saved listing")) : dialog.document ? dialog.document.title : qsTr("Connected") + " · " + qsTr("Remote folder")
+                text: dialog.offline ? (dialog.listing.path || qsTr("Saved listing")) : dialog.document ? dialog.document.title : dialog.cameraListing ? qsTr("Import files") : qsTr("Connected") + " · " + qsTr("Remote folder")
                 textFormat: Text.PlainText
                 color: Theme.onSurface
                 elide: Text.ElideMiddle

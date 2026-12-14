@@ -1,7 +1,9 @@
 //! Native SFTP and HTTPS WebDAV browsing. Secrets never enter the result model.
 use super::{Result, Value, json};
 use reqwest::{Client, Url};
+#[cfg(feature = "native-sftp")]
 use russh::{client, keys};
+#[cfg(feature = "native-sftp")]
 use russh_sftp::client::SftpSession;
 use std::{sync::Arc, time::Duration};
 use tokio::io::AsyncReadExt;
@@ -10,11 +12,13 @@ use zeroize::Zeroizing;
 const MAX_ROWS: usize = 10000;
 const MAX_PREVIEW: usize = 65536;
 
+#[cfg(feature = "native-sftp")]
 struct KnownHost {
     known: Vec<keys::PublicKey>,
     choice: Option<CertificateChoice>,
     seen: Arc<std::sync::OnceLock<keys::PublicKey>>,
 }
+#[cfg(feature = "native-sftp")]
 impl client::Handler for KnownHost {
     type Error = russh::Error;
     async fn check_server_key(
@@ -50,9 +54,21 @@ enum Transport {
     Camera(camera::Session),
     S3(object_store::aws::AmazonS3),
     Ftp(ftp::Login),
-    Smb { user: String, password: SessionSecret },
-    Dav { client: Client, user: String, password: SessionSecret },
-    Sftp { connection: client::Handle<KnownHost>, session: Arc<SftpSession>, login: Box<SftpLogin> },
+    Smb {
+        user: String,
+        password: SessionSecret,
+    },
+    Dav {
+        client: Client,
+        user: String,
+        password: SessionSecret,
+    },
+    #[cfg(feature = "native-sftp")]
+    Sftp {
+        connection: client::Handle<KnownHost>,
+        session: Arc<SftpSession>,
+        login: Box<SftpLogin>,
+    },
 }
 struct Entry {
     label: String,
@@ -207,17 +223,22 @@ impl Browser {
             }
             Transport::Smb { user, password: SessionSecret(password) }
         } else if url.scheme() == "sftp" {
-            if user.is_empty() || (!agent && password.is_empty()) {
-                return Err("signIn");
+            #[cfg(not(feature = "native-sftp"))]
+            return Err("unsupported");
+            #[cfg(feature = "native-sftp")]
+            {
+                if user.is_empty() || (!agent && password.is_empty()) {
+                    return Err("signIn");
+                }
+                let login = Box::new(SftpLogin {
+                    user,
+                    password: SessionSecret(password),
+                    agent,
+                    pinned: Default::default(),
+                });
+                let (connection, session) = login.open_with_choice(&url, Some(choice)).await?;
+                Transport::Sftp { connection, session, login }
             }
-            let login = Box::new(SftpLogin {
-                user,
-                password: SessionSecret(password),
-                agent,
-                pinned: Default::default(),
-            });
-            let (connection, session) = login.open_with_choice(&url, Some(choice)).await?;
-            Transport::Sftp { connection, session, login }
         } else {
             if user.is_empty() && !password.is_empty() {
                 return Err("invalid");
@@ -283,6 +304,7 @@ impl Browser {
                 smb::run(&row.url, user, password, "preview", &mut data).await?;
                 data
             },
+            #[cfg(feature = "native-sftp")]
             Transport::Sftp { session, .. } => {
                 let file = session.open(decode(row.url.path())?).await.map_err(|_| "connection")?;
                 let mut data = Vec::new();
@@ -361,6 +383,7 @@ impl Browser {
                 recovery = status;
                 (children(&url, names)?, dav::Quota::default())
             },
+            #[cfg(feature = "native-sftp")]
             Transport::Sftp { session, .. } => {
                 let dir =
                     session.read_dir(decode(url.path())?).await.map_err(|_| "missingFolder")?;
@@ -471,7 +494,9 @@ impl Browser {
     }
 }
 
+#[cfg(feature = "native-sftp")]
 mod space;
+#[cfg(feature = "native-sftp")]
 use space::sftp_space;
 
 fn children(url: &Url, names: Vec<(String, bool)>) -> Result<Vec<Entry>> {
@@ -528,12 +553,14 @@ mod transfer;
 pub use auth::forget;
 pub use transfer::pump;
 
+#[cfg(feature = "native-sftp")]
 struct SftpLogin {
     user: String,
     password: SessionSecret,
     agent: bool,
     pinned: Arc<std::sync::OnceLock<keys::PublicKey>>,
 }
+#[cfg(feature = "native-sftp")]
 impl SftpLogin {
     async fn open(&self, url: &Url) -> Result<(client::Handle<KnownHost>, Arc<SftpSession>)> {
         self.open_with_choice(url, None).await

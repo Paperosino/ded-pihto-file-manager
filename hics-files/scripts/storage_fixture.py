@@ -68,6 +68,13 @@ class Manager(dbus.service.Object):
 
 
 def run_storage(env, binary, case):
+    if os.environ.get("HICS_TEST_NO_SFTP") == "1":
+        env["HICS_TEST_NO_SFTP"] = "1"
+    else:
+        policy = case / "config/hics-files/network.toml"
+        policy.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        policy.write_text("[backends]\nsftp='gvfs'\n")
+        policy.chmod(0o600)
     address = 'unix:path=' + str(case / 'mock-bus')
     config = case / 'bus.conf'
     config.write_text(f"""<busconfig><type>session</type><listen>{escape(address)}</listen>

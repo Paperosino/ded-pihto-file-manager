@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 [dependencies]
-hics-fm-qt = { path = "../hics-fm-qt" }
+hics-fm-qt = { default-features = false, path = "../hics-fm-qt" }
 cxx-qt-lib.workspace = true
 tokio.workspace = true
 rustix = { version = "=1.1.2", features = ["process"] }
@@ -13,3 +13,7 @@ rustix = { version = "=1.1.2", features = ["process"] }
 cxx-qt-build.workspace = true
 [lints]
 workspace = true
+
+[features]
+default = ["native-sftp"]
+native-sftp = ["hics-fm-qt/native-sftp"]

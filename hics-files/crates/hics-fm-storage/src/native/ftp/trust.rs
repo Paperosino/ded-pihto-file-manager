@@ -23,6 +23,7 @@ impl CertificateChoice {
     pub fn new(accepted: String, implicit: bool) -> Self {
         Self { implicit, accepted, ..Self::default() }
     }
+    #[cfg(feature = "native-sftp")]
     pub(crate) fn confirm_ssh(&self, fingerprint: String) -> bool {
         if !self.accepted.is_empty() {
             return self.accepted == fingerprint;

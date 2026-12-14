@@ -7,6 +7,7 @@ pub use admission::Admission;
 mod mtp;
 pub mod native;
 pub mod places;
+mod routes;
 mod shares;
 pub use gio::Cancellable;
 use gio::{
@@ -277,7 +278,7 @@ fn with_shares(mut rows: Vec<Value>, cancel: &Cancellable) -> Value {
         rows.extend(shares);
     }
     rows.extend(mtp::devices());
-    json!({"rows":rows,"places":places::action("places","").ok().and_then(|v|v.get("places").cloned()).unwrap_or_else(||json!([]))})
+    json!({"rows":rows,"routes":routes::load(),"places":places::action("places","").ok().and_then(|v|v.get("places").cloned()).unwrap_or_else(||json!([]))})
 }
 fn confirmed_path(before: &Value, path: &Path, rows: &[Value]) -> Result<Value> {
     let uri = local(path).map_err(|_| "unconfirmed")?;

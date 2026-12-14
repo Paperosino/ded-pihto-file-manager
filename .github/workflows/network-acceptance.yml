@@ -12,6 +12,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Native and GVfs provider builds
+        working-directory: hics-files
+        run: bash scripts/test-provider-matrix.sh
       - name: Network clients, SHA-256 recovery, mounted volumes and virtual USB
         working-directory: hics-files
         run: HICS_NET_FULL=1 make test-net

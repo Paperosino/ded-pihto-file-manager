@@ -12,6 +12,7 @@ mod qobject {
         #[qproperty(bool, busy)]
         #[qproperty(bool, implicit_tls, cxx_name = "implicitTls")]
         #[qproperty(QString, nfs_plan, cxx_name = "nfsPlan")]
+        #[qproperty(QString, routes)]
         #[qproperty(QString, places)]
         #[qproperty(QString, devices)]
         #[qproperty(QString, failure)]
@@ -66,6 +67,7 @@ static SLOTS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
 pub struct StorageModelRust {
     busy: bool,
     implicit_tls: bool,
+    routes: QString,
     places: QString,
     devices: QString,
     nfs_plan: QString,
@@ -333,6 +335,9 @@ impl qobject::StorageModel {
                 }
                 match result {
                     Ok(value) => {
+                        if let Some(routes) = value.get("routes") {
+                            model.as_mut().set_routes(QString::from(&routes.to_string()));
+                        }
                         if let Some(places) = value.get("places") {
                             model.as_mut().set_places(QString::from(&places.to_string()));
                         }

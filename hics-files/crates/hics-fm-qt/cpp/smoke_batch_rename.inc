@@ -572,6 +572,19 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
             p.stage=15; click(button("serverConnect")); return;
         case 16:
             if (error!="invalid") { fail("embedded credentials"); return; }
+            address->setProperty("text","sftp://example.invalid/share/");
+            p.stage=83; return;
+        case 83: {
+            const bool forced=qEnvironmentVariableIsSet("HICS_TEST_NO_SFTP");
+            auto *system=button("systemMode");
+            if (!system || !system->property("checked").toBool() || system->isEnabled()==forced ||
+                button("remoteSecret") || !window->grabWindow().save(m_output+".route.png")) {
+                fail("SFTP provider routing");return;
+            }
+            click(button("serverConnect"));return;
+        }
+        case 84:
+            if (error!="unsupported") {fail("SFTP missing system provider");return;}
             key(Qt::Key_Escape); p.stage=17; return;
         case 17:
             if (popup->property("visible").toBool()) return;

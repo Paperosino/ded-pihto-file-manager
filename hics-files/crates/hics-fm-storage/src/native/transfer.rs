@@ -1,6 +1,7 @@
 //! Creation never replaces. Explicit changes to existing DAV files require a strong validator. Local files become visible with one no-clobber link.
 //! A failed remote publication can leave an identifiable staging file.
 use super::*;
+#[cfg(feature = "native-sftp")]
 use russh_sftp::protocol::OpenFlags;
 use rustix::fs::{AtFlags, CWD, Mode, OFlags, ResolveFlags, linkat, openat, openat2};
 use std::{
@@ -11,7 +12,9 @@ use std::{
 use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt};
 
 mod backoff;
+#[cfg(feature = "native-sftp")]
 mod recovery;
+#[cfg(feature = "native-sftp")]
 mod send_sftp;
 pub(super) mod suffix;
 mod upload;
@@ -143,6 +146,7 @@ impl Browser {
             Transport::Dav { client, user, password } => {
                 download_dav(client, user, password, row, &mut retry, &mut out).await?;
             },
+            #[cfg(feature = "native-sftp")]
             Transport::Sftp { connection, session, login } => {
                 recovery::download(connection, session, login, row, &mut retry, &mut out).await?;
             },
@@ -337,6 +341,7 @@ impl Browser {
                         .await?,
                     )?;
                 },
+                #[cfg(feature = "native-sftp")]
                 Transport::Sftp { session, .. } => {
                     session.create_dir(decode(dest.path())?).await.map_err(|_| "transfer")?
                 },
@@ -406,6 +411,7 @@ impl Browser {
                             ));
                         }
                     },
+                    #[cfg(feature = "native-sftp")]
                     Transport::Sftp { .. } => {
                         send_sftp::publish(
                             &mut self.transport,
@@ -452,6 +458,7 @@ impl Browser {
                         let request = conditional(request, row.etag.as_deref());
                         created(send(request, user, password).await?)?;
                     },
+                    #[cfg(feature = "native-sftp")]
                     Transport::Sftp { session, .. } => {
                         let mut file = session
                             .open(decode(row.url.path())?)
@@ -501,6 +508,7 @@ impl Browser {
                 }
                 created(reply)
             },
+            #[cfg(feature = "native-sftp")]
             Transport::Sftp { session, .. } => session
                 .rename(decode(tmp.path())?, decode(dest.path())?)
                 .await
@@ -550,6 +558,7 @@ fn created(reply: reqwest::Response) -> Result<()> {
         _ => Err("unconfirmed"),
     }
 }
+#[cfg(feature = "native-sftp")]
 async fn write_sftp(
     session: &SftpSession,
     tmp: &Url,

@@ -3012,6 +3012,10 @@ Details: %2</translation>
     <context>
         <name>StorageDialog</name>
         <message>
+            <source>Cannot read network.toml. Using default providers.</source>
+            <translation>Cannot read network.toml. Using default providers.</translation>
+        </message>
+        <message>
             <source>Import files</source>
             <translation>Import files</translation>
         </message>

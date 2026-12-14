@@ -8,7 +8,7 @@ license.workspace = true
 build = "build.rs"
 [dependencies]
 hics-fm-search = { path = "../hics-fm-search" }
-hics-fm-storage = { path = "../hics-fm-storage" }
+hics-fm-storage = { default-features = false, path = "../hics-fm-storage" }
 hics-fm-unicode = { path = "../hics-fm-unicode" }
 hics-fm-core.workspace = true
 hics-fm-ops.workspace = true
@@ -30,3 +30,7 @@ pkg-config = "=0.3.32"
 cxx-qt-build.workspace = true
 [lints]
 workspace = true
+
+[features]
+default = ["native-sftp"]
+native-sftp = ["hics-fm-storage/native-sftp"]

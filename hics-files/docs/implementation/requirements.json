@@ -8982,10 +8982,10 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "crates/hics-fm-storage/src/lib.rs + crates/hics-fm-qt/src/storage.rs: GIO provider routing for SMB, SFTP and DAVS. No native protocol drivers or override."
+    "Optional network.toml overrides for SFTP, SMB and DAVS. SMB uses GVfs by default when supported."
    ],
    "verification_evidence": [
-    "scripts/batch-rename-smoke.py --flow storage with private bus, local GIO only. No real devices or remote hosts."
+    "route_matrix and real provider selection via StorageDialog. NFS override pending."
    ]
   },
   {
@@ -8993,9 +8993,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 144,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "StorageDialog routes SFTP through GVfs if the native backend is absent. SMB uses the native worker if the GIO scheme is unavailable. No fallback on authentication failure."
+   ],
+   "verification_evidence": [
+    "Two local builds with and without russh. Checked dependency trees, storage tests and RU/EN GUI selection against an isolated bus. Native branch rechecked after correcting presence of the fixture flag."
+   ]
   },
   {
    "id": "REQ-NET-003",
@@ -9076,9 +9080,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 151,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Optional native-sftp feature propagated from app to storage. The two SFTP-only examples and wire test require the feature. CI invokes scripts/test-provider-matrix.sh."
+   ],
+   "verification_evidence": [
+    "Two local builds with and without russh. Checked dependency trees, storage tests and RU/EN GUI selection against an isolated bus. Native branch rechecked after correcting presence of the fixture flag."
+   ]
   },
   {
    "id": "REQ-NET-010",

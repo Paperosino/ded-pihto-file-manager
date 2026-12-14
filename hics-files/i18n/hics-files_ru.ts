@@ -3025,6 +3025,10 @@ Details: %2</source>
     <context>
         <name>StorageDialog</name>
         <message>
+            <source>Cannot read network.toml. Using default providers.</source>
+            <translation>Не удалось прочитать network.toml. Используются стандартные настройки подключений.</translation>
+        </message>
+        <message>
             <source>Import files</source>
             <translation>Импорт файлов</translation>
         </message>

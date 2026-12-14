@@ -61,7 +61,7 @@ fn atomic(path: &Path, bytes: &[u8]) -> Result<()> {
     tmp.persist(path).map_err(|_| "profile")?;
     fs::File::open(dir).and_then(|f| f.sync_all()).map_err(|_| "profile")
 }
-fn bytes(path: &Path, max: usize) -> Result<Option<Vec<u8>>> {
+pub(crate) fn bytes(path: &Path, max: usize) -> Result<Option<Vec<u8>>> {
     let meta = match fs::symlink_metadata(path) {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Ok(m) if m.is_file() && m.mode() & 0o077 == 0 => m,
