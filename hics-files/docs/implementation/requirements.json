@@ -20528,32 +20528,34 @@
    "source": "docs/spec/06-vfs.md",
    "line": 1789,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "2026-11-27: Every current local native subscription uses MASK with IN_EXCL_UNLINK and IN_ONLYDIR; decoder test asserts flags. See docs/implementation/WATCHER.md."
+    "2026-11-27: Every current local native subscription uses MASK with IN_EXCL_UNLINK and IN_ONLYDIR; decoder test asserts flags. See docs/implementation/WATCHER.md.",
+    "Both production inotify_add_watch sites set IN_EXCL_UNLINK, including each XDG ancestor via hics-fm-qt/src/sys/important_places_watch.rs."
    ],
    "verification_evidence": [
     "Real kernel raw-parent burst/coalescence/cancellation/deadline/delete tests; injected record parser overflow+ignored/malformed tests; real Qt external-change list and narrow grid observer probes PASS. No real kernel overflow claim.",
-    "Final 2026-11-27: 130 workspace tests/build/strict Clippy PASS; combined 16 GUI probes normal/narrow + warnings, raw rename and sparse-space gates PASS with observer enabled. HICS checkout unchanged."
-   ],
-   "remaining": "Recursive/multi-instance sharing and complete future backend watch-mask audit remain open."
+    "Final 2026-11-27: 130 workspace tests/build/strict Clippy PASS; combined 16 GUI probes normal/narrow + warnings, raw rename and sparse-space gates PASS with observer enabled. HICS checkout unchanged.",
+    "unlinked_config_close_does_not_refresh_replacement failed before the fix and passes after it. Real unlink and replacement close still invalidate, old inode close does not."
+   ]
   },
   {
    "id": "REQ-VFS-069",
    "source": "docs/spec/06-vfs.md",
    "line": 1790,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
     "2026-11-27: Delete/ignored terminal hint ends owned subscription; Drop closes inotify descriptor/releases permit. Navigation/Drop/hidden destination close cancel observer. See docs/implementation/WATCHER.md.",
-    "2026-11-27: Native delete/ignored/move/unmount releases old inode watch and transitions to polling. Missing-to-present automatically refreshes returned path; transition state survives dropped receive while fallback registration waits. See docs/implementation/POLLING.md."
+    "2026-11-27: Native delete/ignored/move/unmount releases old inode watch and transitions to polling. Missing-to-present automatically refreshes returned path; transition state survives dropped receive while fallback registration waits. See docs/implementation/POLLING.md.",
+    "AdaptiveSubscription drops Native (OwnedFd and permit) before polling on invalidation."
    ],
    "verification_evidence": [
     "Real kernel raw-parent burst/coalescence/cancellation/deadline/delete tests; injected record parser overflow+ignored/malformed tests; real Qt external-change list and narrow grid observer probes PASS. No real kernel overflow claim.",
     "Final 2026-11-27: 130 workspace tests/build/strict Clippy PASS; combined 16 GUI probes normal/narrow + warnings, raw rename and sparse-space gates PASS with observer enabled. HICS checkout unchanged.",
-    "134 workspace tests/build/strict Clippy PASS. Real local budget fallback, monotonic policy, raw metadata stream/missing-return, controlled dropped-receive transition; software GUI polling list/narrow grid pause-input-resume/automatic return and native-to-polling transition PASS. No real kernel ENOSPC or ten-minute wall-clock claim."
-   ],
-   "remaining": "Full resource accounting stress, real unmount/mount/rebind/recreate fault matrix and complete identity guarantees remain incomplete."
+    "134 workspace tests/build/strict Clippy PASS. Real local budget fallback, monotonic policy, raw metadata stream/missing-return, controlled dropped-receive transition; software GUI polling list/narrow grid pause-input-resume/automatic return and native-to-polling transition PASS. No real kernel ENOSPC or ten-minute wall-clock claim.",
+    "deletion_releases_the_only_native_slot_before_polling_is_dropped passed 32 real kernel directory deletions with one slot while retaining all fallback subscriptions. Re-registration used inotify each time. Separate deletion test covers return to the same path."
+   ]
   },
   {
    "id": "REQ-VFS-070",

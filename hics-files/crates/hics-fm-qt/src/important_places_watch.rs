@@ -246,6 +246,23 @@ mod tests {
     use std::sync::{Arc, Mutex};
     use std::time::Duration;
 
+    #[tokio::test]
+    async fn unlinked_config_close_does_not_refresh_replacement() -> io::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("user-dirs.dirs");
+        let old = std::fs::File::create(&path)?;
+        let watch = Observation::open(&path)?;
+        std::fs::remove_file(&path)?;
+        assert!(watch.drain()?, "unlink must invalidate the policy");
+        let replacement = std::fs::File::create(&path)?;
+        assert!(watch.drain()?, "replacement must be observed");
+        drop(old);
+        assert!(!watch.drain()?, "closing the unlinked inode must be silent");
+        drop(replacement);
+        assert!(watch.drain()?, "close-write on the replacement must still refresh");
+        Ok(())
+    }
+
     #[derive(Default)]
     pub(super) struct ReadGate {
         armed: std::sync::atomic::AtomicBool,

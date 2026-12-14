@@ -416,6 +416,37 @@ mod tests {
         Ok(())
     }
     #[tokio::test]
+    async fn deletion_releases_the_only_native_slot_before_polling_is_dropped()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let temp = tempfile::tempdir()?;
+        let path = temp.path().join("watched");
+        let uri = Uri::from_absolute_bytes(path.as_os_str().as_bytes())?;
+        let slots = Arc::new(Semaphore::new(1));
+        let mut survivors = Vec::new();
+        for generation in 0..32 {
+            std::fs::create_dir(&path)?;
+            let mut watch = watch_with_budget(
+                uri.clone(),
+                WatchMode::Shallow,
+                OpContext::new(DirGeneration(generation)),
+                slots.clone(),
+            )
+            .await?;
+            assert_eq!(watch.mechanism(), hics_fm_vfs::WatchMechanism::Inotify);
+            assert_eq!(slots.available_permits(), 0);
+            std::fs::remove_dir(&path)?;
+            assert_eq!(
+                tokio::time::timeout(Duration::from_secs(3), watch.next_event()).await??,
+                Some(WatchEvent::Rescan { reason: RescanReason::Invalidated })
+            );
+            assert_eq!(watch.mechanism(), hics_fm_vfs::WatchMechanism::Polling);
+            assert_eq!(slots.available_permits(), 1, "leaked slot on cycle {generation}");
+            survivors.push(watch);
+        }
+        Ok(())
+    }
+
+    #[tokio::test]
     async fn deletion_cancellation_deadline_and_unsupported_depth_are_explicit()
     -> Result<(), Box<dyn std::error::Error>> {
         let temp = tempfile::tempdir()?;

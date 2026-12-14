@@ -26,6 +26,7 @@ pub(super) fn add(fd: &OwnedFd, path: &Path) -> io::Result<i32> {
         | libc::IN_ATTRIB
         | libc::IN_DELETE_SELF
         | libc::IN_MOVE_SELF
+        | libc::IN_EXCL_UNLINK
         | libc::IN_ONLYDIR;
     // SAFETY: live descriptor and NUL-terminated path, no retained pointer.
     let wd = unsafe { libc::inotify_add_watch(fd.as_raw_fd(), path.as_ptr(), mask) };
