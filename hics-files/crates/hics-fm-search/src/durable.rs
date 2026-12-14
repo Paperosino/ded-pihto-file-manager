@@ -60,6 +60,7 @@ fn schema() -> Schema {
     b.add_bytes_field("parent", tantivy::schema::INDEXED);
     b.add_bytes_field("path_bytes", STORED);
     b.add_bytes_field("stamp", STORED);
+    b.add_bytes_field("listing", STORED);
     b.add_u64_field("schema_version", STORED);
     b.build()
 }
@@ -291,6 +292,8 @@ fn document(
     doc.add_u64(version, VERSION);
     if full {
         doc.add_bytes(identity, serde_json::to_vec(&stamp(m))?);
+    } else {
+        doc.add_bytes(schema.get_field("listing")?, serde_json::to_vec(&Listing::from(m))?);
     }
     if full && m.is_file() {
         if let Some(text) = content::text(root_fd, p.strip_prefix(root)?, m, cancel)? {

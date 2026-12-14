@@ -28,7 +28,7 @@ use tantivy::{
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
 const MAX_ROWS: usize = 10_000;
 const MAX_DOCS: usize = 2_000_000;
-const VERSION: u64 = 5;
+const VERSION: u64 = 6;
 struct Snapshot {
     index: Index,
     scan: Scan,
@@ -292,13 +292,32 @@ fn walk(
     scan.errors += failed.load(std::sync::atomic::Ordering::Relaxed);
     Ok(scan)
 }
+// Presentation data only. Folder navigation validates the selected identity
+// against the live directory model before moving the cursor.
+#[derive(serde::Serialize, serde::Deserialize)]
+struct Listing {
+    device: u64,
+    inode: u64,
+    size: u64,
+    directory: bool,
+}
+impl From<&fs::Metadata> for Listing {
+    fn from(m: &fs::Metadata) -> Self {
+        Self { device: m.dev(), inode: m.ino(), size: m.len(), directory: m.is_dir() }
+    }
+}
+
 fn hit(path: &Path, m: &fs::Metadata) -> Result<Json> {
+    listing_hit(path, &Listing::from(m))
+}
+
+fn listing_hit(path: &Path, m: &Listing) -> Result<Json> {
     let parent = path.parent().ok_or("missing parent")?;
     let uri = Uri::from_absolute_bytes(path.as_os_str().as_bytes())?;
     Ok(
         json!({"name":display(path)?,"uri":uri.as_str(),"parentUri":Uri::from_absolute_bytes(parent.as_os_str().as_bytes())?.as_str(),
-        "folder":parent.to_string_lossy(),"directory":m.is_dir(),"size":m.len().to_string(),
-        "identity":{"deviceMajor":libc::major(m.dev()),"deviceMinor":libc::minor(m.dev()),"inode":m.ino().to_string(),"mount":null,"birth":null}}),
+        "folder":parent.to_string_lossy(),"directory":m.directory,"size":m.size.to_string(),
+        "identity":{"deviceMajor":libc::major(m.device),"deviceMinor":libc::minor(m.device),"inode":m.inode.to_string(),"mount":null,"birth":null}}),
     )
 }
 fn run(
@@ -338,7 +357,7 @@ fn run(
         let schema = snap.index.schema();
         let name = schema.get_field(if bytes.is_some() { "name_raw" } else { "name_ngram" })?;
         let path = schema.get_field("path_bytes")?;
-        let identity = schema.get_field("stamp")?;
+        let identity = schema.get_field(if full { "stamp" } else { "listing" })?;
         let reader = snap.index.reader()?;
         let searcher = reader.searcher();
         let chars: Vec<char> = needle.chars().collect();
@@ -384,21 +403,27 @@ fn run(
             if !p.starts_with(root) || (!full && !matches(p)?) {
                 continue;
             }
+            if !full {
+                let stored =
+                    doc.get_first(identity).and_then(|v| v.as_bytes()).ok_or("missing listing")?;
+                let listing: Listing = serde_json::from_slice(stored)?;
+                rows.push((p.to_owned(), listing_hit(p, &listing)?));
+                continue;
+            }
             if mount_id(p) != Some(snap.mount) {
                 scan.errors += 1;
                 continue;
             }
             if let Ok(m) = p.symlink_metadata() {
-                if full
-                    && (doc.get_first(identity).and_then(|v| v.as_bytes())
-                        != Some(serde_json::to_vec(&stamp(&m))?.as_slice())
-                        || content::open(&root_fd, p.strip_prefix(root)?, &m).is_none())
+                if doc.get_first(identity).and_then(|v| v.as_bytes())
+                    != Some(serde_json::to_vec(&stamp(&m))?.as_slice())
+                    || content::open(&root_fd, p.strip_prefix(root)?, &m).is_none()
                 {
                     scan.errors += 1;
                     continue;
                 }
                 let mut row = hit(p, &m)?;
-                if full && rows.len() < 20 {
+                if rows.len() < 20 {
                     if let Some(text) = content::text(&root_fd, p.strip_prefix(root)?, &m, &cancel)?
                     {
                         row["snippet"] = Json::String(content::snippet(&text, &needle));
@@ -495,6 +520,26 @@ pub fn search(uri: &str, text: &str, walk_only: bool, cancel: impl Fn() -> bool)
 mod tests {
     use super::*;
     use std::os::unix::{ffi::OsStringExt, fs::symlink};
+    #[test]
+    fn warm_name_index_5000() -> Result<()> {
+        let root = tempfile::tempdir()?;
+        let cache = tempfile::tempdir()?;
+        for i in 0..5000 {
+            fs::write(root.path().join(format!("probe-target-{i}")), b"x")?;
+        }
+        let query = || run(root.path(), "probe-target-", Some(cache.path()), true, || false);
+        let cold = query()?;
+        // File syscall markers isolate query I/O from fixture creation and cleanup.
+        fs::File::create_new(cache.path().join("start-query-marker"))?;
+        let warm = query()?;
+        fs::File::create_new(cache.path().join("end-query-marker"))?;
+        let report: Json = serde_json::from_str(&warm)?;
+        assert_eq!(report["reused"], true);
+        assert_eq!(report["rows"].as_array().map(Vec::len), Some(5000));
+        assert_eq!(report["rows"], serde_json::from_str::<Json>(&cold)?["rows"]);
+        Ok(())
+    }
+
     #[test]
     fn full_text_is_normalized_private_and_invalidated() -> Result<()> {
         let root = tempfile::tempdir()?;
