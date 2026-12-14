@@ -144,7 +144,7 @@ pub struct Bound {
 }
 
 /// A parsed query.
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Query {
     /// Positive terms that must all match.
     pub terms: Vec<TextTerm>,
@@ -156,6 +156,18 @@ pub struct Query {
     pub mtime: Vec<Bound>,
     /// Requested limit; [`DEFAULT_LIMIT`] unless given.
     pub limit: usize,
+}
+
+impl Default for Query {
+    fn default() -> Self {
+        Self {
+            terms: Vec::new(),
+            negated: Vec::new(),
+            size: Vec::new(),
+            mtime: Vec::new(),
+            limit: DEFAULT_LIMIT,
+        }
+    }
 }
 
 impl Query {
@@ -200,7 +212,7 @@ impl Parser<'_> {
     }
 
     fn parse_query(mut self) -> Result<Query, ParseError> {
-        let mut query = Query { limit: DEFAULT_LIMIT, ..Query::default() };
+        let mut query = Query::default();
         loop {
             self.skip_spaces();
             if self.position >= self.input.len() {
@@ -529,6 +541,7 @@ mod tests {
 
     #[test]
     fn an_empty_query_is_valid_and_empty() {
+        assert_eq!(Query::default().limit, 10_000);
         let query = plain("").map(|query| query.is_empty()).unwrap_or(false);
         assert!(query);
         assert!(plain("   ").is_ok_and(|query| query.is_empty()));

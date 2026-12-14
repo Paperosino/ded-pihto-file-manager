@@ -66,3 +66,14 @@ awk '
     }
 ' "$work/trace"
 echo 'PASS resumed scan processes remaining files without revisiting 1000 completed children'
+
+# A bind mount shares st_dev with its parent. Only a mount-id boundary
+# prevents walking into it. The mount dies with the isolated test process.
+mkdir -p "$work/root/nested" "$work/outside"
+printf needle > "$work/root/match.txt"
+printf needle > "$work/outside/match-hidden.txt"
+ln -s "$work/outside" "$work/root/alias"
+HICS_TEST_SEARCH_PRIVATE_MOUNT="$work/root" unshare --user --map-root-user --mount --propagation private \
+    bash -ec 'mount --bind "$1/outside" "$1/root/nested"; exec "$2" --exact acceptance::nested_mount_and_symlink_are_excluded' \
+    bash "$work" "$bin" | tee "$work/mount.log"
+grep -F 'test result: ok. 1 passed' "$work/mount.log"

@@ -1553,13 +1553,28 @@ void SmokeProbe::check() {
                 std::fprintf(stderr, "filter probe: '*' was treated as a wildcard in plain mode\n");
                 QCoreApplication::exit(542); return;
             }
-            // An unavailable regex leaves the previous result and reports why.
-            QMetaObject::invokeMethod(folder, "setFilter",
-                Q_ARG(QString, QStringLiteral(".*")), Q_ARG(int, 2), Q_ARG(bool, false));
-            if (folder->property("filterError").toString().isEmpty()) {
-                std::fprintf(stderr, "filter probe: regex mode did not report unavailability\n");
+            auto* bar = root->findChild<QQuickItem*>("filterBar");
+            auto* errorLabel = bar ? bar->findChild<QQuickItem*>("filterError") : nullptr;
+            if (!bar || !errorLabel || !QMetaObject::invokeMethod(bar, "open")) {
                 QCoreApplication::exit(543); return;
             }
+            std::fprintf(stderr, "FILTER_IO_BEGIN\n");
+            QMetaObject::invokeMethod(folder, "setFilter", Q_ARG(QString, QStringLiteral("file[2].txt")),
+                                      Q_ARG(int, 1), Q_ARG(bool, false));
+            if (folder->property("count").toInt()!=1 || !folder->property("filterError").toString().isEmpty()) {
+                QCoreApplication::exit(543); return;
+            }
+            for (int mode : {1, 2}) {
+                QMetaObject::invokeMethod(folder, "setFilter", Q_ARG(QString, QStringLiteral("file[")),
+                                          Q_ARG(int, mode), Q_ARG(bool, false));
+                if (folder->property("count").toInt()!=1 || !errorLabel->isVisible()
+                    || errorLabel->property("text").toString().isEmpty()
+                    || errorLabel->property("text") != folder->property("filterError")) {
+                    qWarning() << "filter draft lost results or visible error" << mode;
+                    QCoreApplication::exit(543); return;
+                }
+            }
+            std::fprintf(stderr, "FILTER_IO_END\n");
             QMetaObject::invokeMethod(folder, "clearFilter");
             // Compare with the count taken before filtering: the model publishes rows
             // asynchronously, so trusting `m_expected` here would race the listing.
@@ -3873,6 +3888,7 @@ void SmokeProbe::check() {
         const int cursor=view->property("currentIndex").toInt();
         if (m_typeAheadStage==1) {
             if (text()!="f" || match!="file2.txt") return;
+            if (projection->rowCount()!=m_expected) { QCoreApplication::exit(113); return; }
             if (cursor!=1 || model->property("selectedCount").toInt()!=1 || !projection->data(projection->index(0,0),projection->roleNames().key("isSelected")).toBool()) { QCoreApplication::exit(113); return; }
             m_typeAheadStage=2;
             key(Qt::Key_F3);

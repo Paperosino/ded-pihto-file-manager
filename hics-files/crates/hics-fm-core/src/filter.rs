@@ -24,7 +24,7 @@ pub enum MatchMode {
     /// Case-folded substring.
     #[default]
     Plain,
-    /// Whole-name glob with `*` and `?`; `*` never crosses a separator.
+    /// Whole-name glob with `*`, `?` and bracket classes; `*` never crosses a separator.
     Glob,
     /// Regular expression; unavailable in this build.
     Regex,
@@ -39,7 +39,7 @@ pub enum FilterError {
     RegexUnavailable,
     /// ICU rejected or could not normalize a bounded Unicode search key.
     NormalizationFailed,
-    /// A glob ended in an unterminated character class.
+    /// An empty, reversed or unterminated glob character class.
     InvalidGlob,
     /// The needle uses query syntax (`size:`, `mtime:`, quotes, parentheses) and does not
     /// parse. The code and the **byte** range into the needle are what the UI needs to
@@ -453,6 +453,10 @@ enum Matcher {
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum GlobToken {
     Literal(char),
+    Class {
+        inverted: bool,
+        ranges: Vec<(char, char)>,
+    },
     /// `?` — exactly one character, never a separator.
     AnyOne,
     /// `*` — any run that does not contain a separator.
@@ -471,14 +475,33 @@ impl Matcher {
             MatchMode::Regex => Err(FilterError::RegexUnavailable),
             MatchMode::Glob => {
                 let mut tokens = Vec::new();
-                for character in prepared.chars() {
+                let mut chars = prepared.chars().peekable();
+                while let Some(character) = chars.next() {
                     tokens.push(match character {
                         '*' => GlobToken::AnyRun,
                         '?' => GlobToken::AnyOne,
-                        '/' => {
-                            // `*` must not cross a separator, and a name never contains
-                            // one, so a separator in the pattern can never match.
-                            return Ok(Self::Glob(vec![GlobToken::Literal('/')]));
+                        '[' => {
+                            let inverted = chars.next_if(|c| matches!(c, '!' | '^')).is_some();
+                            let mut ranges = Vec::new();
+                            loop {
+                                let start = chars.next().ok_or(FilterError::InvalidGlob)?;
+                                if start == ']' && !ranges.is_empty() {
+                                    break;
+                                }
+                                let mut end = start;
+                                if chars.next_if_eq(&'-').is_some() {
+                                    if chars.peek() == Some(&']') {
+                                        ranges.push(('-', '-'));
+                                    } else {
+                                        end = chars.next().ok_or(FilterError::InvalidGlob)?;
+                                        if end < start {
+                                            return Err(FilterError::InvalidGlob);
+                                        }
+                                    }
+                                }
+                                ranges.push((start, end));
+                            }
+                            GlobToken::Class { inverted, ranges }
                         },
                         other => GlobToken::Literal(other),
                     });
@@ -508,7 +531,7 @@ impl Matcher {
                 }
                 next.is_none()
             },
-            Self::Glob(tokens) => glob_matches(tokens, name),
+            Self::Glob(tokens) => !name.contains('/') && glob_matches(tokens, name),
         }
     }
 }
@@ -525,6 +548,13 @@ fn glob_matches(tokens: &[GlobToken], name: &str) -> bool {
             Some(GlobToken::AnyRun) => {
                 star = Some((token_index, name_index));
                 token_index += 1;
+            },
+            Some(GlobToken::Class { inverted, ranges })
+                if ranges.iter().any(|&(a, b)| (a..=b).contains(&name[name_index]))
+                    != *inverted =>
+            {
+                token_index += 1;
+                name_index += 1;
             },
             Some(GlobToken::AnyOne) => {
                 token_index += 1;
@@ -613,6 +643,28 @@ mod tests {
 
     /// Glob matches the whole name, and `*` does not cross a separator.
     #[test]
+    fn glob_classes_and_invalid_edits() -> Result<(), FilterError> {
+        let list = entries(&["a2", "a3", "я4", "[", "]", "-"]);
+        let mut f = DirFilter::new();
+        f.set_mode(MatchMode::Glob);
+        for (pattern, expected) in [
+            ("a[2-3]", vec![0, 1]),
+            ("*[!34]", vec![0, 3, 4, 5]),
+            ("[А-Я]?", vec![2]),
+            ("[[]", vec![3]),
+            ("[]-]", vec![4, 5]),
+        ] {
+            f.set_needle(pattern);
+            assert_eq!(f.apply(&list)?, expected);
+        }
+        for pattern in ["[", "[]", "[!]", "[z-a]", "a[2-"] {
+            f.set_needle(pattern);
+            assert!(matches!(f.apply(&list), Err(FilterError::InvalidGlob)));
+        }
+        Ok(())
+    }
+
+    #[test]
     fn glob_matches_the_whole_name() {
         let list = entries(&["archive.tar.gz", "archive.tar", "notes.txt"]);
         let mut filter = DirFilter::new();
@@ -631,9 +683,12 @@ mod tests {
         let list = entries(&["a/b", "ab"]);
         let mut filter = DirFilter::new();
         filter.set_mode(MatchMode::Glob);
-        filter.set_needle("a/b");
-        let visible = filter.apply(&list).map(<[u32]>::to_vec).unwrap_or_default();
-        assert!(visible.is_empty(), "a name cannot contain a separator");
+        for pattern in ["a/b", "a?b", "a[/]b", "a[!x]b"] {
+            filter.set_needle(pattern);
+            assert_eq!(filter.apply(&list), Ok(&[][..]), "{pattern}");
+        }
+        filter.set_needle("a*b");
+        assert_eq!(filter.apply(&list), Ok(&[1][..]));
     }
 
     /// REQ-SEARCH-009: filtering keeps the caller's order, and clearing restores it.

@@ -1181,7 +1181,10 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
             key(Qt::Key_Return);
         };
         auto activate = [&](const QString& kind) {
-            if (!empty || !empty->isVisible() || action != kind
+            auto* label = empty ? empty->findChild<QQuickItem*>("emptyStateReason") : nullptr;
+            if (!label || !label->isVisible() || label->property("text").toString().trimmed().isEmpty()
+                || !primary || !primary->isVisible() || !primary->isEnabled()
+                || primary->property("text").toString().trimmed().isEmpty() || action != kind
                 || !window->grabWindow().save(m_output + "." + kind + ".png")
                 || !pointer(primary, Qt::LeftButton)) fail("empty primary");
             else ++p.stage;
@@ -1255,7 +1258,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
         case 17: {
             if (!loc.endsWith("/.vacant") || !empty->isVisible()) return;
             auto* mime = new QMimeData;
-            mime->setUrls({QUrl::fromLocalFile(home + "/a.txt")});
+            mime->setUrls({QUrl::fromLocalFile(home + "/missing.txt"), QUrl::fromLocalFile(home + "/a.txt")});
             auto& tracker = hics::ClipboardIntentTracker::instance();
             tracker.publish(tracker.begin(), mime);
             ++p.stage; return;
@@ -1267,6 +1270,18 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
         case 19:
             if (model->property("count").toInt() != 1 || empty->isVisible()
                 || root->findChild<QObject*>("copyJob")->property("busy").toBool()) return;
+            {
+                auto* copy = root->findChild<QObject*>("copyJob");
+                const auto summary = QJsonDocument::fromJson(copy->property("snapshot").toString().toUtf8()).object();
+                const auto rows = summary["rows"].toArray();
+                if (summary["copied"].toInt() != 1 || summary["failed"].toInt() != 1 || rows.size()!=2
+                    || rows.at(0).toObject()["status"].toString() != "error"
+                    || rows.at(0).toObject()["detail"].toString().isEmpty()
+                    || rows.at(1).toObject()["status"].toString() != "ok") {
+                    qWarning() << "unexpected paste outcomes" << summary;
+                    fail("missing source prevented partial paste"); return;
+                }
+            }
             p.stage = -1; std::fprintf(stderr, "PASS: empty actions\n"); QCoreApplication::exit(0); return;
         }
         return;
@@ -1299,7 +1314,10 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
             return;
         case 1: {
             if (!editor || !editor->hasActiveFocus()) return;
-            key(Qt::Key_A, Qt::ControlModifier);
+            if (editor->property("text").toString().isEmpty()
+                || editor->property("selectedText").toString() != editor->property("text").toString()) {
+                fail("new folder default name not selected"); return;
+            }
             QInputMethodEvent input;
             input.setCommitString("Child");
             QCoreApplication::sendEvent(window, &input);

@@ -240,3 +240,68 @@ fn only_known_schema_and_boolean_flags_can_enable_indexing() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+fn stable_raw_ties_and_first_twenty_excerpts_on_reopen() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let cache = tempfile::tempdir()?;
+    let mut expected = Vec::new();
+    for dir in ["a", "a-", "b"] {
+        let folder = root.path().join(dir);
+        fs::create_dir(&folder)?;
+        for n in (0..8).rev() {
+            let path = folder.join(format!("item-{n}.txt"));
+            fs::write(&path, b"needle")?;
+            expected.push(path);
+        }
+    }
+    expected.sort_by_key(|p| (p.file_name().map(|n| n.to_owned()), p.as_os_str().to_owned()));
+    let expected = expected
+        .iter()
+        .map(|p| Uri::from_absolute_bytes(p.as_os_str().as_bytes()).map(|u| u.to_string()))
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+    for term in ["item-", "content:needle"] {
+        for _ in 0..10 {
+            let response = query(root.path(), Some(cache.path()), term)?;
+            let rows = response["rows"].as_array().ok_or("missing results")?;
+            assert_eq!(rows.len(), expected.len());
+            for (index, row) in rows.iter().enumerate() {
+                assert_eq!(row["uri"], expected[index]);
+                assert_eq!(row["snippet"] == "needle", term == "content:needle" && index < 20);
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn nested_mount_and_symlink_are_excluded() -> Result<()> {
+    let fixture = tempfile::tempdir()?;
+    let cache = tempfile::tempdir()?;
+    let root = if let Some(base) = env::var_os("HICS_TEST_SEARCH_PRIVATE_MOUNT") {
+        let root = PathBuf::from(base);
+        let mount = root.join("nested");
+        assert_ne!(mount_id(&root), mount_id(&mount));
+        assert_eq!(fs::metadata(&root)?.dev(), fs::metadata(&mount)?.dev());
+        assert!(mount.join("match-hidden.txt").is_file());
+        root
+    } else {
+        let root = fixture.path().join("root");
+        let outside = fixture.path().join("outside");
+        fs::create_dir(&root)?;
+        fs::create_dir(&outside)?;
+        fs::write(root.join("match.txt"), b"needle")?;
+        fs::write(outside.join("match-hidden.txt"), b"needle")?;
+        std::os::unix::fs::symlink(outside, root.join("alias"))?;
+        root
+    };
+    for (base, term) in
+        [(None, "match"), (Some(cache.path()), "match"), (Some(cache.path()), "content:needle")]
+    {
+        let report = query(&root, base, term)?;
+        let rows = report["rows"].as_array().ok_or("no rows")?;
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0]["name"], "match.txt");
+    }
+    Ok(())
+}

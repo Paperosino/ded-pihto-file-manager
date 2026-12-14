@@ -361,6 +361,12 @@ fn listing_hit(path: &Path, m: &Listing) -> Result<Json> {
         "identity":{"deviceMajor":libc::major(m.device),"deviceMinor":libc::minor(m.device),"inode":m.inode.to_string(),"mount":null,"birth":null}}),
     )
 }
+// Compare literal Unix bytes, including path separators. Path::cmp compares
+// components, which puts a/z ahead of a-/z despite the raw path order.
+fn result_key(path: &Path) -> (&[u8], &[u8]) {
+    (path.file_name().unwrap_or_default().as_bytes(), path.as_os_str().as_bytes())
+}
+
 fn run(
     root: &Path,
     text: &str,
@@ -443,7 +449,8 @@ fn run(
             searcher.search(&BooleanQuery::new(terms), &TopDocs::with_limit(MAX_ROWS + 1))?;
         scan = snap.scan;
         scan.limited |= docs.len() > MAX_ROWS;
-        for (_, address) in docs.into_iter().take(MAX_ROWS) {
+        let mut ranked = Vec::new();
+        for (score, address) in docs.into_iter().take(MAX_ROWS) {
             if cancel() {
                 return Err("cancelled".into());
             }
@@ -460,10 +467,22 @@ fn run(
                 rows.push((p.to_owned(), listing_hit(p, &listing)?));
                 continue;
             }
+            let stamp_bytes =
+                doc.get_first(identity).and_then(|v| v.as_bytes()).ok_or("missing stamp")?;
+            ranked.push((score, p.to_owned(), stamp_bytes.to_vec()));
+        }
+        // Rank before spending the 20-excerpt budget. Segment order must not
+        // determine which equally relevant documents get a preview.
+        ranked.sort_by(|(a, p, _), (b, q, _)| {
+            b.total_cmp(a).then_with(|| result_key(p).cmp(&result_key(q)))
+        });
+        for (_, path, expected) in ranked {
+            if cancel() {
+                return Err("cancelled".into());
+            }
+            let p = path.as_path();
             if let Ok(m) = p.symlink_metadata() {
-                if doc.get_first(identity).and_then(|v| v.as_bytes())
-                    != Some(serde_json::to_vec(&stamp(&m))?.as_slice())
-                {
+                if expected != serde_json::to_vec(&stamp(&m))? {
                     scan.errors += 1;
                     continue;
                 }
@@ -478,7 +497,7 @@ fn run(
                         row["snippet"] = Json::String(content::snippet(&text, &needle));
                     }
                 }
-                rows.push((p.to_owned(), row));
+                rows.push((path, row));
             } else {
                 scan.errors += 1;
             }
@@ -494,7 +513,9 @@ fn run(
             Ok(true)
         })?;
     }
-    rows.sort_by(|(a, _), (b, _)| (a.file_name(), a).cmp(&(b.file_name(), b)));
+    if !full {
+        rows.sort_by(|(a, _), (b, _)| result_key(a).cmp(&result_key(b)));
+    }
     let rows: Vec<_> = rows.into_iter().map(|(_, row)| row).collect();
     Ok(json!({"rows":rows,"partial":scan.incomplete(),"errors":scan.errors,"skipped":scan.skipped,"denied":scan.denied,"visited":scan.entries,"limited":scan.limited,"excluded":scan.excluded,"indexed":base.is_some(),"reused":reused,"refreshed":refreshed,"resumed":resumed,"content":full}).to_string())
 }

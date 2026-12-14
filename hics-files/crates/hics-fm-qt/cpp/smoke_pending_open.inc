@@ -18,7 +18,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_PENDING_OPEN") == 1) {
         if (!view) { fail("missing real view"); return; }
         const int interval = QGuiApplication::styleHints()->mouseDoubleClickInterval();
         auto pending = [&] { return view->property("pendingOpenRow").toInt(); };
-        auto arm = [&](int index = 0) {
+        auto arm = [&](int index = 0, bool shouldArm = true) {
             if (!viewport) return false;
             QQuickItem* row = nullptr;
             if (!QMetaObject::invokeMethod(viewport, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, row), Q_ARG(int, index)) || !row) return false;
@@ -33,7 +33,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_PENDING_OPEN") == 1) {
             QCoreApplication::sendEvent(window, &press);
             QCoreApplication::sendEvent(window, &release);
             elapsed.restart();
-            return pending() == index;
+            return shouldArm ? pending() == index : pending() < 0;
         };
         auto unchanged = [&] {
             return m_clickActivations == 0 && model->property("location").toString() == home && pending() < 0;
@@ -114,11 +114,20 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_PENDING_OPEN") == 1) {
             }
             stage = 9;
             QMetaObject::invokeMethod(model, "goBack");
-        } else {
+        } else if (stage == 9) {
             if (model->property("location").toString() != home || model->property("count").toInt() != 3) { tick(); return; }
             QVariant disabled;
             QMetaObject::invokeMethod(view, "setSingleClickOpen", Q_RETURN_ARG(QVariant, disabled), Q_ARG(QVariant, false));
             m_clickActivations = 0;
+            if (disabled.toBool() || !arm(1, false) || view->property("currentIndex").toInt()!=1) {
+                fail("disabled click did not move cursor without arming"); return;
+            }
+            stage = 10;
+        } else {
+            if (elapsed.elapsed() < interval + 150) { tick(); return; }
+            if (!unchanged() || model->property("selectedCount").toInt()!=1) {
+                fail("disabled click activated or lost selection"); return;
+            }
             done = true;
             std::fprintf(stderr, "PASS: delayed opening cancels on sort, replacement refresh, mode and navigation; ordinary click still opens exactly once\n");
         }

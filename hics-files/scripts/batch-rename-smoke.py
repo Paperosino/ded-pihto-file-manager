@@ -332,6 +332,8 @@ try:
         for slot in ('catalog-v3', 'text-v3'):
             assert (cache / slot / 'meta.json').is_file()
             assert all(f.stat().st_mode & 0o077 == 0 for f in (cache / slot).iterdir())
+            (cache / slot / "state.db").write_bytes(b"fixture")
+            (cache / slot / "incomplete.tmp").write_bytes(b"fixture")
         env.update(HICS_SEARCH_REOPEN='1', HICS_FM_SMOKE_OUTPUT=str(case / 'warm'))
         warm = subprocess.run([str(binary), '--smoke-test'], env=env, capture_output=True, timeout=42, check=False)
         (case / 'warm.log').write_bytes(warm.stderr)

@@ -12675,14 +12675,16 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 270,
    "level": "SHOULD",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-core/src/query.rs DEFAULT_LIMIT/Query.limit",
-    "crates/hics-fm-core/src/filter.rs apply/refine do not enforce limit",
-    "FilterBar has no increase-limit action"
+    "Parsed and programmatically defaulted queries share DEFAULT_LIMIT = 10000 with walk and index collectors.",
+    "[Historical] crates/hics-fm-core/src/query.rs DEFAULT_LIMIT/Query.limit",
+    "[Historical] crates/hics-fm-core/src/filter.rs apply/refine do not enforce limit",
+    "[Historical] FilterBar has no increase-limit action"
    ],
    "verification_evidence": [
-    "query::tests::an_empty_query_is_valid_and_empty checks only AST default, not result count"
+    "exact_limit_is_not_truncation covers both sides of the boundary and the limit GUI flow shows 10000 out of 10001 with a warning. See docs/implementation/SEARCH_FILTER_INPUT_ACCEPTANCE.md.",
+    "[Historical] query::tests::an_empty_query_is_valid_and_empty checks only AST default, not result count"
    ],
    "previous_evidence": {
     "status": "met",
@@ -12718,15 +12720,17 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 369,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-qt/src/model.rs::apply_filter + visibility insertions make_row",
-    "crates/hics-fm-qt/src/row.rs::make_row→mime_for_path",
-    "core/mime.rs::resolve_path File::open/read"
+    "DirFilter and FolderModel apply name predicates to the loaded projection.",
+    "[Historical] crates/hics-fm-qt/src/model.rs::apply_filter + visibility insertions make_row",
+    "[Historical] crates/hics-fm-qt/src/row.rs::make_row→mime_for_path",
+    "[Historical] core/mime.rs::resolve_path File::open/read"
    ],
    "verification_evidence": [
-    "filter pure slice tests не покрывают Qt caller",
-    "application.cpp HICS_FM_SMOKE_FILTER не проверяет syscalls/thread blocking"
+    "test-filter-io.sh traces the application across a valid character class and invalid glob and regex edits with no path opens or stats. See docs/implementation/SEARCH_FILTER_INPUT_ACCEPTANCE.md.",
+    "[Historical] filter pure slice tests не покрывают Qt caller",
+    "[Historical] application.cpp HICS_FM_SMOKE_FILTER не проверяет syscalls/thread blocking"
    ],
    "previous_evidence": {
     "status": "met",
@@ -12794,12 +12798,14 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 372,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "[63f778d] Regex mode returns FilterError::RegexUnavailable instead of applying a wrong filter."
+    "Glob classes validate their range and closing bracket. Invalid glob and unsupported regex drafts preserve the last projection while FilterBar shows Theme.error.",
+    "[Historical] [63f778d] Regex mode returns FilterError::RegexUnavailable instead of applying a wrong filter."
    ],
    "verification_evidence": [
-    "[63f778d] filter::tests::a_regex_request_reports_unavailable_instead_of_matching_nothing; the UI error bar is not wired yet."
+    "glob_classes_and_invalid_edits covers ranges, inversion, Unicode and literal brackets. FILTER verifies a visible error label and the preceding one-row result for both failures. See docs/implementation/SEARCH_FILTER_INPUT_ACCEPTANCE.md.",
+    "[Historical] [63f778d] filter::tests::a_regex_request_reports_unavailable_instead_of_matching_nothing; the UI error bar is not wired yet."
    ]
   },
   {
@@ -12852,12 +12858,14 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 447,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "qml/Hics/Files/FileView.qml: typeInput/searchPrefix/typeAhead result Connections; FileDelegate.qml: имя без prefix highlight"
+    "Type ahead navigates the existing projection separately from filtering.",
+    "[Historical] qml/Hics/Files/FileView.qml: typeInput/searchPrefix/typeAhead result Connections; FileDelegate.qml: имя без prefix highlight"
    ],
    "verification_evidence": [
-    "application.cpp: HICS_FM_SMOKE_TYPEAHEAD проверяет cursor/match/count; не проверяет visual highlight"
+    "TYPEAHEAD verifies the original projection count, file2 match, cursor and unchanged selected row. VIEWS TYPEAHEAD exercises the grid route. See docs/implementation/SEARCH_FILTER_INPUT_ACCEPTANCE.md.",
+    "[Historical] application.cpp: HICS_FM_SMOKE_TYPEAHEAD проверяет cursor/match/count; не проверяет visual highlight"
    ],
    "previous_evidence": {
     "status": "met",
@@ -12936,12 +12944,14 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 585,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-search/src/lib.rs + qml/Hics/Files/SearchDialog.qml: Linux statx mount IDs checked during traversal and result verification. Same-device bind fixture outstanding."
+    "Walker checks mount IDs at entry boundaries and avoids symlinks. Full-text opens stay on the pinned mount.",
+    "[Historical] crates/hics-fm-search/src/lib.rs + qml/Hics/Files/SearchDialog.qml: Linux statx mount IDs checked during traversal and result verification. Same-device bind fixture outstanding."
    ],
    "verification_evidence": [
-    "crates/hics-fm-search/src/lib.rs index_and_walk_agree_across_changes; scripts/batch-rename-smoke.py --flow search"
+    "test-search-io.sh binds another directory in a private mount namespace and verifies equal st_dev, distinct mount IDs and no foreign matches in walk, name and content search. See docs/implementation/SEARCH_FILTER_INPUT_ACCEPTANCE.md.",
+    "[Historical] crates/hics-fm-search/src/lib.rs index_and_walk_agree_across_changes; scripts/batch-rename-smoke.py --flow search"
    ]
   },
   {
@@ -13351,12 +13361,14 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 1155,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-search/src/lib.rs + qml/Hics/Files/SearchDialog.qml: Ten repeated queries for 1000 entries agree. TopDocs limits oversized candidate sets before final sorting."
+    "Full text sorts by descending score then raw filename and full path before selecting excerpts. Exact name matches use the same raw byte tie keys.",
+    "[Historical] crates/hics-fm-search/src/lib.rs + qml/Hics/Files/SearchDialog.qml: Ten repeated queries for 1000 entries agree. TopDocs limits oversized candidate sets before final sorting."
    ],
    "verification_evidence": [
-    "crates/hics-fm-search/src/lib.rs index_and_walk_agree_across_changes; scripts/batch-rename-smoke.py --flow search"
+    "stable_raw_ties_and_first_twenty_excerpts_on_reopen compares all 24 URIs ten times per mode, including component versus byte order and the 20 snippet cutoff. See docs/implementation/SEARCH_FILTER_INPUT_ACCEPTANCE.md.",
+    "[Historical] crates/hics-fm-search/src/lib.rs index_and_walk_agree_across_changes; scripts/batch-rename-smoke.py --flow search"
    ]
   },
   {
@@ -13364,12 +13376,14 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 1156,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-search/src/lib.rs + qml/Hics/Files/SearchDialog.qml: Stable byte order by basename then path. Full scoring pipeline outstanding."
+    "Full text sorts by descending score then raw filename and full path before selecting excerpts. Exact name matches use the same raw byte tie keys.",
+    "[Historical] crates/hics-fm-search/src/lib.rs + qml/Hics/Files/SearchDialog.qml: Stable byte order by basename then path. Full scoring pipeline outstanding."
    ],
    "verification_evidence": [
-    "crates/hics-fm-search/src/lib.rs index_and_walk_agree_across_changes; scripts/batch-rename-smoke.py --flow search"
+    "stable_raw_ties_and_first_twenty_excerpts_on_reopen compares all 24 URIs ten times per mode, including component versus byte order and the 20 snippet cutoff. See docs/implementation/SEARCH_FILTER_INPUT_ACCEPTANCE.md.",
+    "[Historical] crates/hics-fm-search/src/lib.rs index_and_walk_agree_across_changes; scripts/batch-rename-smoke.py --flow search"
    ]
   },
   {
@@ -13608,12 +13622,14 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 1463,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-search/src/{durable,content,lib}.rs + qml/Hics/Files/SearchDialog.qml: GUI deletion empties both managed slots. Pre-migration cache remnants not tested."
+    "SearchDialog clears owned catalog-v3 and text-v3 directories under exclusive access, preserving unmarked foreign directories.",
+    "[Historical] crates/hics-fm-search/src/{durable,content,lib}.rs + qml/Hics/Files/SearchDialog.qml: GUI deletion empties both managed slots. Pre-migration cache remnants not tested."
    ],
    "verification_evidence": [
-    "cargo test -p hics-fm-search and scripts/batch-rename-smoke.py --flow search (cold and warm)"
+    "search GUI flow adds state.db and incomplete.tmp to each catalog, reopens the application and checks an empty cache after Delete index. Unit coverage checks foreign directory refusal. See docs/implementation/SEARCH_FILTER_INPUT_ACCEPTANCE.md.",
+    "[Historical] cargo test -p hics-fm-search and scripts/batch-rename-smoke.py --flow search (cold and warm)"
    ]
   },
   {
@@ -14300,14 +14316,16 @@
    "source": "docs/spec/13-interaction.md",
    "line": 127,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "[2026-11-29 accepted input integration] Default single-click selects without activation; actual ListView/GridView viewport owns shared BackgroundTap.",
-    "[2026-11-29 preferences] View menu offers persisted single-click activation policy shared by both panels; busy and policy changes cancel pending activation. Production no longer depends on environment-only preference."
+    "FileView only arms its delayed open timer in single-click mode.",
+    "[Historical] [2026-11-29 accepted input integration] Default single-click selects without activation; actual ListView/GridView viewport owns shared BackgroundTap.",
+    "[Historical] [2026-11-29 preferences] View menu offers persisted single-click activation policy shared by both panels; busy and policy changes cancel pending activation. Production no longer depends on environment-only preference."
    ],
    "verification_evidence": [
-    "[2026-11-29] /var/tmp/dpfm/: wave-final-clickopen.log and nb8/result.json: offscreen default mode plus controlled native wl_pointer selection/clear. Other projections, host HICS and physical hardware remain unverified.",
-    "[2026-11-29] pref4/result.json and pref6/result.json prove menu policy persistence, keyboard toggle, restart and failed-save state. pref-final-clickopen.log full PASS. ng3/result.json native Icons selected 0->1->0 and pending cancellation after leaving row; native positive activation/drag/model-replacement and all projections remain incomplete. The native scenario does not isolate background-click cancellation from hover exit."
+    "PENDING_OPEN uses a real pointer press and release after disabling the option and checks selection, location and activation count beyond the double-click interval. See docs/implementation/SEARCH_FILTER_INPUT_ACCEPTANCE.md.",
+    "[Historical] [2026-11-29] /var/tmp/dpfm/: wave-final-clickopen.log and nb8/result.json: offscreen default mode plus controlled native wl_pointer selection/clear. Other projections, host HICS and physical hardware remain unverified.",
+    "[Historical] [2026-11-29] pref4/result.json and pref6/result.json prove menu policy persistence, keyboard toggle, restart and failed-save state. pref-final-clickopen.log full PASS. ng3/result.json native Icons selected 0->1->0 and pending cancellation after leaving row; native positive activation/drag/model-replacement and all projections remain incomplete. The native scenario does not isolate background-click cancellation from hover exit."
    ]
   },
   {
@@ -14905,17 +14923,18 @@
    "source": "docs/spec/13-interaction.md",
    "line": 426,
    "level": "SHOULD",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "qml/Hics/Files/NewFolderEditor.qml: inline draft name with selection, cancel, validation/error state",
-    "FolderModel.createDirectory: real async mkdir, parent-scoped refresh, post-listing selection and directoryCreated signal",
-    "FileView.beginNewFolder: toolbar/context menu/Ctrl+Shift+N/F7"
+    "NewFolderEditor selects the generated name in the focused inline field.",
+    "[Historical] qml/Hics/Files/NewFolderEditor.qml: inline draft name with selection, cancel, validation/error state",
+    "[Historical] FolderModel.createDirectory: real async mkdir, parent-scoped refresh, post-listing selection and directoryCreated signal",
+    "[Historical] FileView.beginNewFolder: toolbar/context menu/Ctrl+Shift+N/F7"
    ],
    "verification_evidence": [
-    "HICS_FM_SMOKE_MKDIR: real private filesystem creation, invalid/conflict handling, cancellation, selection; normal+narrow combined initial PASS",
-    "Final combined GUI normal and narrow/reduced-motion+MKDIR_HIDDEN PASS: Ctrl+Shift+N/F7, pointer toolbar, Escape, invalid/conflict, synthetic IME Return isolation, actual hidden creation and selected row; draft/success frames visually checked"
-   ],
-   "remaining": "Draft editor is a separate row, not file delegate; initial temporary directory followed by rename, full operation engine/journal/undo/crash recovery and native IME/Wayland acceptance remain absent/unverified."
+    "folders checks selectedText before any key, directly replaces the default with Child via IME commit and verifies the resulting directory after restart. See docs/implementation/SEARCH_FILTER_INPUT_ACCEPTANCE.md.",
+    "[Historical] HICS_FM_SMOKE_MKDIR: real private filesystem creation, invalid/conflict handling, cancellation, selection; normal+narrow combined initial PASS",
+    "[Historical] Final combined GUI normal and narrow/reduced-motion+MKDIR_HIDDEN PASS: Ctrl+Shift+N/F7, pointer toolbar, Escape, invalid/conflict, synthetic IME Return isolation, actual hidden creation and selected row; draft/success frames visually checked"
+   ]
   },
   {
    "id": "REQ-SEL-036",
@@ -15576,13 +15595,15 @@
    "source": "docs/spec/13-interaction.md",
    "line": 904,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "docs/implementation/FILE_CLIPBOARD.md: bounded local export, pure codec and Wayland FD reader API; Cut/Move, Paste wiring, native acceptance and delayed rendering remain open. REQ-SEL-905: native text Copy verified, paste not yet accepted."
+    "An unmarked URI list defaults to Copy. PasteJob captures sources individually and CopyJob reports a missing observation without suppressing later successes.",
+    "[Historical] docs/implementation/FILE_CLIPBOARD.md: bounded local export, pure codec and Wayland FD reader API; Cut/Move, Paste wiring, native acceptance and delayed rendering remain open. REQ-SEL-905: native text Copy verified, paste not yet accepted."
    ],
    "verification_evidence": [
-    "crates/hics-fm-core/src/clipboard.rs: four codec tests; scripts/gui-smoke.py file clipboard/reader: offscreen MIME, nine publication lifecycle scenarios, real bounded Unix pipes, eight private libwayland sync wire scenarios; no native cross-app/Paste acceptance.",
-    "docs/implementation/NATIVE_CLIPBOARD.md: native gate remains FAIL on stock Weston 15.0.1; own-MIME ownership notification regression fixed, second offer EOF unresolved."
+    "Private Weston empty flow offers missing.txt followed by a.txt via setUrls, checks one error with detail and one success, then compares source and destination bytes and inode identities. See docs/implementation/SEARCH_FILTER_INPUT_ACCEPTANCE.md.",
+    "[Historical] crates/hics-fm-core/src/clipboard.rs: four codec tests; scripts/gui-smoke.py file clipboard/reader: offscreen MIME, nine publication lifecycle scenarios, real bounded Unix pipes, eight private libwayland sync wire scenarios; no native cross-app/Paste acceptance.",
+    "[Historical] docs/implementation/NATIVE_CLIPBOARD.md: native gate remains FAIL on stock Weston 15.0.1; own-MIME ownership notification regression fixed, second offer EOF unresolved."
    ]
   },
   {
@@ -15744,12 +15765,14 @@
    "source": "docs/spec/13-interaction.md",
    "line": 986,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "PasteJob captures unavailable sources as per-item failures and continues other sources; CopyJob preflight records missing source separately. Native GUI missing-source batch scenario remains to be exercised."
+    "An unmarked URI list defaults to Copy. PasteJob captures sources individually and CopyJob reports a missing observation without suppressing later successes.",
+    "[Historical] PasteJob captures unavailable sources as per-item failures and continues other sources; CopyJob preflight records missing source separately. Native GUI missing-source batch scenario remains to be exercised."
    ],
    "verification_evidence": [
-    "crates/hics-fm-qt/src/copy_job_tests.rs: paste_missing_first_source_records_error_and_copies_next; final full workspace result recorded in IMPLEMENTATION_STATUS."
+    "Private Weston empty flow offers missing.txt followed by a.txt via setUrls, checks one error with detail and one success, then compares source and destination bytes and inode identities. See docs/implementation/SEARCH_FILTER_INPUT_ACCEPTANCE.md.",
+    "[Historical] crates/hics-fm-qt/src/copy_job_tests.rs: paste_missing_first_source_records_error_and_copies_next; final full workspace result recorded in IMPLEMENTATION_STATUS."
    ]
   },
   {
@@ -16376,18 +16399,32 @@
    "source": "docs/spec/13-interaction.md",
    "line": 1390,
    "level": "MUST",
-   "status": "partial",
-   "implementation_evidence": ["qml/Hics/Files/FolderPlaceholder.qml", "qml/Hics/Files/TrashPanel.qml"],
-   "verification_evidence": ["docs/implementation/FOLDER_AND_UNDO_2026_12_13.md"]
+   "status": "met",
+   "implementation_evidence": [
+    "FolderPlaceholder and search empty states pair a textual reason with context actions. Empty Trash has reload. Released columns offer retry.",
+    "[Historical] qml/Hics/Files/FolderPlaceholder.qml",
+    "[Historical] qml/Hics/Files/TrashPanel.qml"
+   ],
+   "verification_evidence": [
+    "empty and folders exercise clear, up, hidden, properties, create, paste and trash reload with real window captures and pointer input. See docs/implementation/SEARCH_FILTER_INPUT_ACCEPTANCE.md.",
+    "[Historical] docs/implementation/FOLDER_AND_UNDO_2026_12_13.md"
+   ]
   },
   {
    "id": "REQ-SEL-967",
    "source": "docs/spec/13-interaction.md",
    "line": 1391,
    "level": "MUST NOT",
-   "status": "partial",
-   "implementation_evidence": ["qml/Hics/Files/FolderPlaceholder.qml", "qml/Hics/Files/TrashPanel.qml"],
-   "verification_evidence": ["docs/implementation/FOLDER_AND_UNDO_2026_12_13.md"]
+   "status": "met",
+   "implementation_evidence": [
+    "FolderPlaceholder and search empty states pair a textual reason with context actions. Empty Trash has reload. Released columns offer retry.",
+    "[Historical] qml/Hics/Files/FolderPlaceholder.qml",
+    "[Historical] qml/Hics/Files/TrashPanel.qml"
+   ],
+   "verification_evidence": [
+    "empty and folders exercise clear, up, hidden, properties, create, paste and trash reload with real window captures and pointer input. See docs/implementation/SEARCH_FILTER_INPUT_ACCEPTANCE.md.",
+    "[Historical] docs/implementation/FOLDER_AND_UNDO_2026_12_13.md"
+   ]
   },
   {
    "id": "REQ-SEL-968",
@@ -16472,9 +16509,15 @@
    "source": "docs/spec/13-interaction.md",
    "line": 1451,
    "level": "MUST",
-   "status": "partial",
-   "implementation_evidence": ["qml/Hics/Files/CopyDialog.qml"],
-   "verification_evidence": ["docs/implementation/FOLDER_AND_UNDO_2026_12_13.md"]
+   "status": "met",
+   "implementation_evidence": [
+    "The copy progress dialog can collapse into background status and reopen while navigation continues.",
+    "[Historical] qml/Hics/Files/CopyDialog.qml"
+   ],
+   "verification_evidence": [
+    "COPY_JOB COPY_BACKGROUND COPY_LONG performs 514 copies with a live folder change and reopening before completion, then verifies data and journal. See docs/implementation/SEARCH_FILTER_INPUT_ACCEPTANCE.md.",
+    "[Historical] docs/implementation/FOLDER_AND_UNDO_2026_12_13.md"
+   ]
   },
   {
    "id": "REQ-SEL-977",
