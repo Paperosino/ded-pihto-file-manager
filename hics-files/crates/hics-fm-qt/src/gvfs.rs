@@ -1,0 +1,168 @@
+//! Bind the lifetime of the registry observer to the open storage dialog.
+use super::*;
+use hics_fm_backend_gvfs::{Client, monitor, mounts};
+use hics_fm_core::{DirGeneration, Uri};
+use hics_fm_vfs::{EntryKind, OpContext, mounts::MountedKind};
+use serde_json::{Value, json};
+use std::{ffi::OsStr, os::unix::ffi::OsStrExt, path::Path};
+
+pub(super) fn start(mut model: Pin<&mut qobject::StorageModel>) {
+    let Some(runtime) = crate::RUNTIME.get() else { return };
+    model.rust().registry.cancel();
+    let cx = OpContext::new(DirGeneration(1));
+    let token = cx.cancellation.clone();
+    model.as_mut().rust_mut().registry = token.clone();
+    let qt = model.qt_thread();
+    runtime.spawn(async move {
+        let (tx, mut rx) = tokio::sync::watch::channel((String::new(), Vec::<String>::new()));
+        let work = monitor(&cx, |result| {
+            let rows = result
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|m| {
+                    m.visible()
+                        && !matches!(
+                            m.kind(),
+                            "mtp" | "gphoto2" | "trash" | "network" | "computer" | "recent"
+                        )
+                })
+                .map(|m| {
+                    json!({"gvfs":true,"network":true,"id":m.key(),
+                    "label":format!("{} · {}",m.kind().to_uppercase(),m.label())})
+                })
+                .collect::<Vec<_>>();
+            let ids = rows.iter().filter_map(|r| r["id"].as_str().map(str::to_owned)).collect();
+            tx.send_replace((json!(rows).to_string(), ids));
+        });
+        let publish = async {
+            while rx.changed().await.is_ok() {
+                let (rows, ids) = rx.borrow_and_update().clone();
+                let active = token.clone();
+                let (sent, received) = tokio::sync::oneshot::channel();
+                if qt
+                    .queue(move |mut model| {
+                        if !active.is_cancelled() {
+                            if model
+                                .rust()
+                                .gvfs_current
+                                .as_ref()
+                                .is_some_and(|key| !ids.contains(key))
+                            {
+                                model.as_mut().rust_mut().gvfs_current = None;
+                                model.as_mut().cancel();
+                                model.as_mut().set_remote(QString::default());
+                                model.as_mut().set_failure(QString::from("backendUnavailable"));
+                            }
+                            if !active.is_cancelled() {
+                                model.as_mut().set_gvfs_rows(QString::from(&rows));
+                            }
+                        }
+                        let _ = sent.send(());
+                    })
+                    .is_err()
+                    || received.await.is_err()
+                {
+                    break;
+                }
+            }
+        };
+        tokio::select! {_=work=>{},_=publish=>{}}
+    });
+}
+
+pub(super) async fn open(input: &str) -> Result<Value, &'static str> {
+    let row: Value = serde_json::from_str(input).map_err(|_| "invalid")?;
+    let id = row["id"].as_str().ok_or("invalid")?;
+    let cx = OpContext::new(DirGeneration(1));
+    let mount = mounts(&cx)
+        .await
+        .map_err(|_| "backendUnavailable")?
+        .into_iter()
+        .find(|m| m.visible() && m.key() == id)
+        .ok_or("changed")?;
+    if row.get("parts").is_some() || mount.fuse_path().is_none() {
+        return browse(&mount, &row, &cx).await;
+    }
+    let bytes = mount.fuse_path().ok_or("noBridge")?;
+    let root = std::env::var_os("XDG_RUNTIME_DIR").ok_or("noBridge")?;
+    let path = Path::new(OsStr::from_bytes(bytes));
+    if path.parent() != Some(Path::new(&root).join("gvfs").as_path()) || path.file_name().is_none()
+    {
+        return Err("noBridge");
+    }
+    let uri = Uri::from_absolute_bytes(bytes).map_err(|_| "invalid")?;
+    let before = hics_fm_vfs::mounts::listing_mount(&uri).await;
+    if !matches!(before, Some((MountedKind::Fuse, _))) {
+        return Err("noBridge");
+    }
+    let info = Client::default().stat(&mount, b"/", &cx).await.map_err(|_| "backendUnavailable")?;
+    if info.metadata.kind != EntryKind::Directory {
+        return Err("missingFolder");
+    }
+    if hics_fm_vfs::mounts::listing_mount(&uri).await != before
+        || !mounts(&cx)
+            .await
+            .map_err(|_| "backendUnavailable")?
+            .iter()
+            .any(|m| m.key() == id && m.fuse_path() == Some(bytes))
+    {
+        return Err("changed");
+    }
+    Ok(json!({"open":uri.as_str()}))
+}
+
+/// Without a FUSE bridge the dialog can still enumerate directories. Preserve
+/// bytes across QML round trips; a display label is never a path component.
+async fn browse(
+    mount: &hics_fm_backend_gvfs::Mount,
+    row: &Value,
+    cx: &OpContext,
+) -> Result<Value, &'static str> {
+    use hics_fm_core::EntryName;
+    use hics_fm_vfs::VfsError;
+    let parts: Vec<Vec<u8>> = match row.get("parts") {
+        None => Vec::new(),
+        Some(raw) => serde_json::from_value(raw.clone()).map_err(|_| "invalid")?,
+    };
+    let mut path = vec![b'/'];
+    let mut title = mount.label().to_string();
+    if parts.len() > 128 {
+        return Err("limit");
+    }
+    for component in &parts {
+        let name = EntryName::new(component.clone()).map_err(|_| "invalid")?;
+        if path.len() > 1 {
+            path.push(b'/');
+        }
+        path.extend_from_slice(name.as_bytes());
+        if path.len() > 4096 {
+            return Err("limit");
+        }
+        title.push('/');
+        title.push_str(&name.display_one_line());
+    }
+    let mut items = Vec::new();
+    let mut bytes = 0usize;
+    let mut limit = false;
+    Client::default().list(mount,&path,hics_fm_backend_gvfs::StatPolicy::CheapOnly,cx,|batch|{
+        for info in batch{
+            let name=EntryName::new(info.name.unwrap_or_default()).map_err(|_|VfsError::InvalidInput("entry".into()))?;
+            bytes=bytes.saturating_add(name.as_bytes().len());
+            if bytes>1024*1024 || items.len()>=10000{
+                limit=true;
+                return Err(VfsError::InvalidInput("limit".into()))
+            }
+            let folder=info.metadata.kind==EntryKind::Directory;
+            items.push(json!({"label":name.display_one_line(),"folder":folder,"raw":folder.then(||name.as_bytes())}));
+        }
+        Ok(())
+    }).await.map_err(|e|if limit{"limit"}else if matches!(e,VfsError::Timeout){"timeout"}else{"backendUnavailable"})?;
+    let id = mount.key();
+    if !mounts(cx).await.map_err(|_| "backendUnavailable")?.iter().any(|m| m.key() == id) {
+        return Err("changed");
+    }
+    items.sort_by_key(|v| v["folder"] != true);
+    Ok(
+        json!({"gvfsListing":{"scheme":"gvfs","id":id,"title":title,"back":!parts.is_empty(),"parts":parts,"items":items}}),
+    )
+}

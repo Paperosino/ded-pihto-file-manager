@@ -107,6 +107,102 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
         }
         static bool sawRecovery = false, sawUploadRetry = false;
         static bool sawRate = false, sawStall = false, sawEarlyRows = false;
+        auto button = [&](const QString& name) -> QQuickItem* {
+            std::function<QQuickItem*(QQuickItem*)> find = [&](QQuickItem* parent) -> QQuickItem* {
+                if (!parent->isVisible()) return nullptr;
+                if (parent->objectName()==name) return parent;
+                for (auto* child : parent->childItems()) if (auto* found=find(child)) return found;
+                return nullptr;
+            };
+            return find(window->contentItem());
+        };
+        if (scenario=="sftp" && qEnvironmentVariableIsSet("HICS_GVFS_GUI_CASE")) {
+            auto* submit=root->findChild<QQuickItem*>("mountSubmit");
+            auto* secret=root->findChild<QQuickItem*>("remoteSecret");
+            auto* user=root->findChild<QQuickItem*>("remoteUser");
+            auto* connectButton=root->findChild<QQuickItem*>("serverConnect");
+            const bool challenge=service->property("mountPrompt").toInt()!=0;
+            const bool busy=service->property("busy").toBool();
+            const auto problem=service->property("failure").toString();
+            auto press=[&](QQuickItem* item) {
+                ++p.stage;
+                if(!pointer(item,Qt::LeftButton)) fail("GVfs button unreachable");
+            };
+            switch (p.stage) {
+            case 0: press(sidebar->findChild<QQuickItem*>("storageButton"));return;
+            case 1:
+                if (!popup->property("opened").toBool() || busy) return;
+                address->setProperty("text",QString("sftp://127.0.0.1:%1/docs/").arg(qEnvironmentVariableIntValue("HICS_SFTP_PORT")));
+                ++p.stage;return;
+            case 2: press(root->findChild<QQuickItem*>("systemMode"));return;
+            case 3:
+                if(!root->findChild<QQuickItem*>("systemMode")->property("checked").toBool()){fail("GVfs provider");return;}
+                press(connectButton);return;
+            case 4:
+            case 6:
+                if (!challenge) {
+                    if (!busy) {qWarning()<<"GVfs result"<<problem;fail("missing GVfs prompt");}
+                    return;
+                }
+                if (!secret || !secret->isVisible() || !secret->isEnabled() || !submit || !submit->isVisible()
+                    || secret->property("echoMode").toInt()!=2 || !secret->property("text").toString().isEmpty()) {
+                    fail("GVfs password field");return;
+                }
+                if (p.stage==4){
+                    if(!window->grabWindow().save(m_output+".challenge.png")){fail("GVfs capture");return;}
+                    secret->setProperty("text","cancel-me");
+                    press(connectButton);return;
+                }
+                if (user && user->isVisible()) user->setProperty("text","fixture");
+                secret->setProperty("text",qEnvironmentVariable("HICS_SFTP_PASSWORD"));
+                if(qEnvironmentVariable("HICS_FM_UI_LANGUAGE")=="ru"){
+                    ++p.stage;secret->forceActiveFocus();key(Qt::Key_Return);
+                }else press(submit);
+                return;
+            case 5:
+                if (busy || challenge || !secret->property("text").toString().isEmpty()){fail("GVfs cancel");return;}
+                press(connectButton);return;
+            case 7:
+                if (busy&&!challenge) return;
+                if (challenge || !secret->property("text").toString().isEmpty() || problem!="noBridge") {
+                    qWarning()<<"GVfs final"<<problem;fail("GVfs response");return;
+                }
+                if(!service->property("gvfsRows").toString().contains("SFTP"))return;
+                if(!window->grabWindow().save(m_output+".mounted.png")){fail("GVfs mount capture");return;}
+                press(button("openVolume-0"));return;
+            case 8: case 9: case 10: {
+                if (busy) return;
+                const auto page=QJsonDocument::fromJson(service->property("remote").toString().toUtf8()).object();
+                const auto items=page["items"].toArray();
+                const bool child=p.stage==9;
+                if(!problem.isEmpty() || page["scheme"]!="gvfs" || items.size()!=1 ||
+                    items[0].toObject()["label"].toString()!=(child?"read me.txt":"docs") ||
+                    button("uploadLocal") || button("createRemoteFolder") || button("downloadDestination") || button("downloadRemote-0")) {
+                    qWarning()<<"GVfs read-only page"<<problem<<items.size();fail("GVfs browse");return;
+                }
+                if (!button("remoteItem-0")) return;
+                if (p.stage==8) {press(button("remoteItem-0"));return;}
+                if (child){
+                    if(!window->grabWindow().save(m_output+".browse.png")){fail("GVfs listing capture");return;}
+                    press(button("remoteBack"));return;
+                }
+                ++p.stage;
+                std::fprintf(stderr,"GVFS_TRACKER_DROP\n");std::fflush(stderr);
+                return;
+            }
+            case 11:
+                if (!service->property("remote").toString().isEmpty())return;
+                if (problem!="backendUnavailable" || busy || !popup->property("visible").toBool()) {
+                    fail("GVfs failed to invalidate listing");return;
+                }
+                ++p.stage;key(Qt::Key_Escape);return;
+            case 12:
+                if (popup->property("visible").toBool()) return;
+                if (!service->property("gvfsRows").toString().isEmpty()) {fail("GVfs stale rows");return;}
+                fprintf(stderr,"PASS: GVfs challenge and mount\n");p.stage=-1;QCoreApplication::exit(0);return;
+            }
+            return;
+        }
         if (service->property("busy").toBool()) {
             if (scenario=="sftp" && p.stage==5 && !sawEarlyRows) {
                 auto rows=QJsonDocument::fromJson(service->property("preliminary").toString().toUtf8()).object();
@@ -150,15 +246,6 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
         auto click = [&](QQuickItem* button) {
             if (!pointer(button, Qt::LeftButton)) { qWarning() << "storage" << error << button; fail("storage action"); }
             else ++p.stage;
-        };
-        auto button = [&](const QString& name) -> QQuickItem* {
-            std::function<QQuickItem*(QQuickItem*)> find = [&](QQuickItem* parent) -> QQuickItem* {
-                if (!parent->isVisible()) return nullptr;
-                if (parent->objectName()==name) return parent;
-                for (auto* child : parent->childItems()) if (auto* found=find(child)) return found;
-                return nullptr;
-            };
-            return find(window->contentItem());
         };
         if (scenario=="s3") {
             const int port=qEnvironmentVariableIntValue("HICS_S3_PORT");

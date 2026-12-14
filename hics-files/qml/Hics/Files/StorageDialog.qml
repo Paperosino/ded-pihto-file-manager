@@ -16,6 +16,7 @@ Dialog {
     property Item owner
     readonly property var nfsPlan: service.nfsPlan.length ? JSON.parse(service.nfsPlan) : null
     readonly property bool showNfs: !!nfsPlan && nfsPlan.address === address.text.trim() && !listing
+    readonly property bool gvfsListing: listing?.scheme === "gvfs"
     readonly property bool offline: !!listing?.offline
     readonly property var savedPlaces: service.places.length ? JSON.parse(service.places) : []
     readonly property bool anonymousAllowed: ftpFamily || s3Address || address.text.trim().startsWith("davs://")
@@ -25,6 +26,22 @@ Dialog {
     property var unavailablePlaces: ({})
     property string activePlace: ""
     property bool needsLogin: false
+    readonly property bool mountChallenge: service.mountPrompt !== 0
+    readonly property bool mountUser: (service.mountPrompt & 5) !== 0
+    readonly property bool mountSecret: (service.mountPrompt & 2) !== 0
+    onMountChallengeChanged: {
+        password.clear()
+        if (mountChallenge) Qt.callLater(function() {
+            if (dialog.mountChallenge && dialog.visible)
+                (dialog.mountUser ? loginName : password).forceActiveFocus()
+        })
+    }
+    function answerMount() {
+        if (!mountChallenge || loginName.inputMethodComposing || password.inputMethodComposing) return
+        if (mountUser && !loginName.text.length) { loginName.forceActiveFocus(); return }
+        service.answerMount(mountUser ? loginName.text : "", mountSecret ? password.text : "")
+        password.clear()
+    }
     function choosePlace(place) {
         password.clear()
         address.text = place.address
@@ -149,6 +166,14 @@ Dialog {
         address.text = uri
     }
     function visitRemote(index) {
+        if (gvfsListing) {
+            const parts = listing.parts.slice()
+            if (index < 0 && parts.length) parts.pop()
+            else if (listing.items[index]?.folder) parts.push(listing.items[index].raw)
+            else return
+            service.request("gvfsOpen", JSON.stringify({id: listing.id, parts: parts}))
+            return
+        }
         if (!offline) { service.visit(index); return }
         const item = listing.items[index]
         if (index < 0 && listing.back) service.request("snapshot", listing.id + "/" + listing.parent)
@@ -248,30 +273,39 @@ Dialog {
             wrapMode: Text.Wrap
         }
         RowLayout {
-            visible: dialog.nativeScheme && !dialog.listing
+            visible: (dialog.nativeScheme || dialog.mountChallenge) && !dialog.listing
             Layout.fillWidth: true
             LoginField {
                 id: loginName
                 onTextChanged: dialog.needsLogin = false
                 objectName: "remoteUser"
-                visible: dialog.useNative
-                enabled: !service.busy && !dialog.anonymous
-                placeholderText: dialog.s3Address ? qsTr("Access key ID") : qsTr("Username")
-                onAccepted: password.forceActiveFocus()
+                visible: dialog.mountChallenge ? dialog.mountUser : dialog.useNative
+                enabled: dialog.mountChallenge || (!service.busy && !dialog.anonymous)
+                placeholderText: (service.mountPrompt & 4) ? qsTr("Domain and username") : dialog.s3Address ? qsTr("Access key ID") : qsTr("Username")
+                onAccepted: if (dialog.mountChallenge && !dialog.mountSecret) dialog.answerMount(); else password.forceActiveFocus()
             }
             LoginField {
                 id: password
                 objectName: "remoteSecret"
-                visible: dialog.useNative && !agentMode.checked && !dialog.anonymous
-                enabled: !service.busy
+                visible: dialog.mountChallenge ? dialog.mountSecret : dialog.useNative && !agentMode.checked && !dialog.anonymous
+                enabled: dialog.mountChallenge || !service.busy
                 placeholderText: dialog.s3Address ? qsTr("Secret access key") : qsTr("Password")
                 echoMode: TextInput.Password
-                onAccepted: dialog.connectServer()
+                onAccepted: if (dialog.mountChallenge) dialog.answerMount(); else dialog.connectServer()
+            }
+            ToolbarButton {
+                objectName: "mountSubmit"
+                visible: dialog.mountChallenge
+                text: qsTr("Connect")
+                symbol: "arrow_forward"
+                compact: dialog.width < 460
+                enabled: !dialog.mountUser || loginName.text.length > 0
+                onClicked: dialog.answerMount()
             }
             ToolbarButton {
                 id: systemMode
                 objectName: "systemMode"
-                visible: !dialog.ftpFamily && !dialog.s3Address
+                visible: !dialog.mountChallenge && !dialog.ftpFamily && !dialog.s3Address
                 text: qsTr("Use GVfs")
                 checkable: true
                 enabled: !service.busy && !(dialog.scheme === "sftp" && dialog.routes.sftpRequired)
@@ -615,7 +649,7 @@ Dialog {
         RowLayout {
             Layout.fillWidth: true
             visible: !dialog.listing && !dialog.showNfs
-            Label { Layout.fillWidth: true; text: service.busy && dialog.useNative ? qsTr("Connecting…") : service.busy ? qsTr("Waiting for the system…") : qsTr("Drives and mounted shares"); color: Theme.onSurface; font.pixelSize: Theme.fontLarge }
+            Label { Layout.fillWidth: true; text: dialog.mountChallenge ? qsTr("Sign in to the server") : service.busy && dialog.useNative ? qsTr("Connecting…") : service.busy ? qsTr("Waiting for the system…") : qsTr("Drives and mounted shares"); color: Theme.onSurface; font.pixelSize: Theme.fontLarge }
             ToolbarButton { objectName: "refreshDrives"; text: qsTr("Refresh"); symbol: "refresh"; compact: true; enabled: !service.busy; onClicked: service.request("list","") }
         }
         RowLayout {
@@ -631,7 +665,7 @@ Dialog {
             }
             Label {
                 Layout.fillWidth: true
-                text: dialog.offline ? (dialog.listing.path || qsTr("Saved listing")) : dialog.document ? dialog.document.title : dialog.cameraListing ? (dialog.listing.title || qsTr("Import files")) : qsTr("Connected") + " · " + qsTr("Remote folder")
+                text: dialog.gvfsListing ? dialog.listing.title : dialog.offline ? (dialog.listing.path || qsTr("Saved listing")) : dialog.document ? dialog.document.title : dialog.cameraListing ? (dialog.listing.title || qsTr("Import files")) : qsTr("Connected") + " · " + qsTr("Remote folder")
                 textFormat: Text.PlainText
                 color: Theme.onSurface
                 elide: Text.ElideMiddle
@@ -660,8 +694,8 @@ Dialog {
             }
             ToolbarButton {
                 objectName: "remoteLeave"
-                text: service.busy ? qsTr("Cancel") : dialog.offline ? qsTr("Close snapshot") : qsTr("Disconnect")
-                onClicked: { dialog.editing = ""; service.leave(); address.forceActiveFocus() }
+                text: service.busy ? qsTr("Cancel") : dialog.gvfsListing ? qsTr("Close") : dialog.offline ? qsTr("Close snapshot") : qsTr("Disconnect")
+                onClicked: { dialog.editing = ""; service.leave(); service.request("list", ""); address.forceActiveFocus() }
             }
         }
         Label {
@@ -703,6 +737,7 @@ Dialog {
             text: {
                 const parts = []
                 if (dialog.listing?.pending) parts.push(qsTr("Checking free space…"))
+                if (dialog.gvfsListing) parts.push(qsTr("GVfs · Folder browsing only"))
                 if (dialog.cameraListing) parts.push(qsTr("MTP · Read-only import · %1 files").arg(dialog.listing.items.filter(item => !item.folder).length))
                 if (dialog.cameraListing && dialog.listing.caps?.deviceMove === false)
                     parts.push(qsTr("This device does not support moving files."))
@@ -729,7 +764,7 @@ Dialog {
             onClicked: service.transfer("importJpeg", -1, dialog.localFolder, "")
         }
         Flow {
-            visible: !service.waiting && !dialog.offline && !dialog.cameraListing && (!dialog.s3Listing || dialog.listing?.caps?.upload) && !!dialog.listing && !dialog.document && !dialog.editing
+            visible: !service.waiting && !dialog.gvfsListing && !dialog.offline && !dialog.cameraListing && (!dialog.s3Listing || dialog.listing?.caps?.upload) && !!dialog.listing && !dialog.document && !dialog.editing
             Layout.fillWidth: true
             spacing: Theme.spaceXS
             ToolbarButton {
@@ -808,7 +843,8 @@ Dialog {
         }
         Label {
             Layout.fillWidth: true
-            visible: !dialog.offline && !!dialog.listing && !dialog.document && !dialog.confirming && dialog.editing !== "rename"
+            objectName: "downloadDestination"
+            visible: !dialog.gvfsListing && !dialog.offline && !!dialog.listing && !dialog.document && !dialog.confirming && dialog.editing !== "rename"
             text: dialog.editing === "upload" && dialog.ftpFamily
                 ? qsTr("FTP adds a unique prefix to avoid overwriting a file.")
                 : dialog.editing === "upload" ? qsTr("Source: %1").arg(dialog.uploadName) : qsTr("Download to %1").arg(dialog.localPath)
@@ -889,7 +925,7 @@ Dialog {
                 width: ListView.view.width
                 readonly property int sourceIndex: remoteList.sourceRow(index)
                 objectName: "remoteItem-" + sourceIndex
-                enabled: !service.busy && (!dialog.offline || !!modelData.cached)
+                enabled: !service.busy && (!dialog.gvfsListing || !!modelData.folder) && (!dialog.offline || !!modelData.cached)
                 Accessible.name: modelData.label
                 onClicked: {
                     remoteList.currentIndex = index
@@ -927,7 +963,7 @@ Dialog {
                     ToolbarButton {
                         id: cameraDownload
                         objectName: "downloadRemote-" + remoteRow.sourceIndex
-                        visible: !dialog.offline && !remoteRow.modelData.folder
+                        visible: !dialog.gvfsListing && !dialog.offline && !remoteRow.modelData.folder
                         symbol: "download"
                         compact: true
                         text: qsTr("Download")
@@ -943,7 +979,7 @@ Dialog {
                     }
                     ToolbarButton {
                         objectName: "copyRemote-" + remoteRow.sourceIndex
-                        visible: !dialog.offline && !dialog.basicTransfer && !remoteRow.modelData.folder
+                        visible: !dialog.gvfsListing && !dialog.offline && !dialog.basicTransfer && !remoteRow.modelData.folder
                         symbol: "content_copy"
                         compact: true
                         text: qsTr("Make a copy")
@@ -965,7 +1001,7 @@ Dialog {
                         text: qsTr("Delete from server")
                         onClicked: dialog.confirmChange("delete", remoteRow.sourceIndex, remoteRow.modelData.label)
                     }
-                    MaterialIcon { visible: (!dialog.cameraListing || remoteRow.modelData.folder) && (!dialog.offline || !!remoteRow.modelData.cached); symbol: "chevron_right"; color: Theme.onSurfaceVariant }
+                    MaterialIcon { visible: ((!dialog.cameraListing && !dialog.gvfsListing) || remoteRow.modelData.folder) && (!dialog.offline || !!remoteRow.modelData.cached); symbol: "chevron_right"; color: Theme.onSurfaceVariant }
                 }
                 background: Rectangle {
                     color: remoteRow.down ? Theme.primaryContainer : remoteRow.hovered ? Theme.surfaceContainerHighest : Theme.surfaceContainer
@@ -1048,7 +1084,7 @@ Dialog {
             Layout.fillHeight: true
             clip: true
             spacing: Theme.spaceXS
-            model: service.devices.length ? JSON.parse(service.devices) : []
+            model: (service.devices.length ? JSON.parse(service.devices) : []).concat(service.gvfsRows.length ? JSON.parse(service.gvfsRows) : [])
             ScrollBar.vertical: ScrollBar {}
             Label { anchors.centerIn: parent; visible: !volumes.count && !service.busy && !service.failure; text: qsTr("No drives or mounted shares found."); color: Theme.onSurfaceVariant; width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap }
             delegate: Rectangle {
@@ -1058,7 +1094,7 @@ Dialog {
                 width: ListView.view.width
                 function perform(action) {
                     dialog.openingVolume = modelData.network ? modelData.id : ""
-                    service.request(action, JSON.stringify(modelData))
+                    service.request(modelData.gvfs ? "gvfsOpen" : action, JSON.stringify(modelData))
                 }
                 function showActions(x = Theme.spaceM, y = height) {
                     if (!service.busy && !modelData.network) volumeMenu.popup(volume, x, y)
@@ -1074,7 +1110,7 @@ Dialog {
                     id: volumeMenu
                     width: Math.min(dialog.width, Math.max(implicitWidth, Theme.space2XL * 10))
                     HicsMenuItem {
-                        text: volume.modelData.uri ? qsTr("Open") : qsTr("Mount")
+                        text: volume.modelData.uri || volume.modelData.gvfs ? qsTr("Open") : qsTr("Mount")
                         symbol: "folder"
                         onTriggered: volume.perform(volume.modelData.uri ? "open" : "mount")
                     }
@@ -1123,7 +1159,7 @@ Dialog {
                     }
                     ToolbarButton {
                         objectName: "openVolume-" + volume.index
-                        text: volume.modelData.uri ? qsTr("Open") : qsTr("Mount")
+                        text: volume.modelData.uri || volume.modelData.gvfs ? qsTr("Open") : qsTr("Mount")
                         symbol: "folder"
                         compact: dialog.width < 460
                         enabled: !service.busy

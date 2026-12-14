@@ -8,6 +8,7 @@ pub mod progress;
 pub mod protocol;
 pub use admission::Admission;
 pub mod goa;
+pub mod mount_prompt;
 mod mtp;
 pub mod native;
 pub mod places;
@@ -163,6 +164,15 @@ fn smb_referral_result(result: Result<Value>) -> Result<Value> {
     }
 }
 fn mount_gvfs(text: &str, scheme: &str, cancel: &Cancellable) -> Result<Value> {
+    mount_interactive(text, scheme, cancel, None)
+}
+
+fn mount_interactive(
+    text: &str,
+    scheme: &str,
+    cancel: &Cancellable,
+    prompt: Option<tokio::sync::mpsc::Sender<mount_prompt::Challenge>>,
+) -> Result<Value> {
     let _connection = connection::ConnectionId::start(scheme);
     if cancel.is_cancelled() {
         return Err("cancelled");
@@ -182,9 +192,10 @@ fn mount_gvfs(text: &str, scheme: &str, cancel: &Cancellable) -> Result<Value> {
             let outcome = std::rc::Rc::new(std::cell::Cell::new(None));
             let success = outcome.clone();
             let done = loop_.clone();
+            let operation = prompt.map(|tx| mount_prompt::operation(tx, cancel.clone()));
             file.mount_enclosing_volume(
                 gio::MountMountFlags::NONE,
-                None::<&gio::MountOperation>,
+                operation.as_ref(),
                 Some(cancel),
                 move |result| {
                     success.set(Some(match result {
@@ -350,6 +361,18 @@ pub async fn request(
     cancel: Cancellable,
     slots: &'static tokio::sync::Semaphore,
 ) -> Result<Value> {
+    request_interactive(action, input, cancel, slots, None).await
+}
+
+/// Optional interactive channel for a user-initiated GVfs mount. GOA accounts
+/// keep their own authorization and are never forwarded to the password fields.
+pub async fn request_interactive(
+    action: String,
+    input: String,
+    cancel: Cancellable,
+    slots: &'static tokio::sync::Semaphore,
+    prompt: Option<tokio::sync::mpsc::Sender<mount_prompt::Challenge>>,
+) -> Result<Value> {
     let row = if action == "open" { serde_json::from_str::<Value>(&input).ok() } else { None };
     let admission = if action == "connect" || row.as_ref().is_some_and(|v| v["network"] == true) {
         Some(Admission::acquire(row.as_ref().and_then(|v| v["uri"].as_str()).unwrap_or(&input))?)
@@ -379,7 +402,17 @@ pub async fn request(
             let _permit = permit;
             let _admission = admission;
             let _foreground = foreground;
-            let mut value = execute(&action, &input, &work)?;
+            let mut value = if action == "connect"
+                && prompt.is_some()
+                && !input.starts_with("nfs://")
+                && cloud(&input)?.is_none()
+            {
+                network_with(&input, &work, |text, scheme, cancel| {
+                    mount_interactive(text, scheme, cancel, prompt)
+                })?
+            } else {
+                execute(&action, &input, &work)?
+            };
             if action == "list" {
                 value["routes"] = routes::load(smb);
             }

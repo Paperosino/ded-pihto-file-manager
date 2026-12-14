@@ -38,7 +38,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         #[cfg(feature = "gvfs")]
         writeln!(
             io::stdout().lock(),
-            "       hics-fm-cli gvfs mounts\n       hics-fm-cli gvfs list MOUNT_ID /PATH [--full]\n       hics-fm-cli gvfs stat MOUNT_ID /PATH"
+            "       hics-fm-cli gvfs mounts\n       hics-fm-cli gvfs monitor\n       hics-fm-cli gvfs list MOUNT_ID /PATH [--full]\n       hics-fm-cli gvfs stat MOUNT_ID /PATH"
         )?;
         return Ok(());
     }

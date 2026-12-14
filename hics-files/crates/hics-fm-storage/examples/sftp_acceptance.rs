@@ -209,13 +209,16 @@ impl russh_sftp::server::Handler for Listing {
         }))
     }
     async fn opendir(&mut self, id: u32, path: String) -> Reply<Handle> {
-        if path != "/docs/" {
+        if path != "/docs/"
+            && !(std::env::var_os("HICS_GVFS_GUI_CASE").is_some()
+                && matches!(path.as_str(), "/" | "/docs"))
+        {
             return Err(StatusCode::NoSuchFile);
         }
         self.done = false;
         Ok(Handle { id, handle: path })
     }
-    async fn readdir(&mut self, id: u32, _: String) -> Reply<Name> {
+    async fn readdir(&mut self, id: u32, handle: String) -> Reply<Name> {
         if MODE.load(SeqCst) == 93 {
             LIST_INFLIGHT.fetch_add(1, SeqCst);
             LIST_STARTED.notify_one();
@@ -227,6 +230,11 @@ impl russh_sftp::server::Handler for Listing {
             return Err(StatusCode::Eof);
         }
         self.done = true;
+        if handle == "/" && std::env::var_os("HICS_GVFS_GUI_CASE").is_some() {
+            let mut attrs = FileAttributes::default();
+            attrs.set_dir(true);
+            return Ok(Name { id, files: vec![File::new("docs", attrs)] });
+        }
         let mut files: Vec<_> = self
             .files
             .lock()
@@ -266,7 +274,20 @@ impl russh_sftp::server::Handler for Listing {
         }
         Ok(Handle { id, handle: filename })
     }
+    async fn stat(&mut self, id: u32, path: String) -> Reply<Attrs> {
+        if std::env::var_os("HICS_GVFS_GUI_CASE").is_none() {
+            return Err(StatusCode::OpUnsupported);
+        }
+        self.lstat(id, path).await
+    }
     async fn lstat(&mut self, id: u32, path: String) -> Reply<Attrs> {
+        if std::env::var_os("HICS_GVFS_GUI_CASE").is_some()
+            && matches!(path.as_str(), "/" | "/docs" | "/docs/")
+        {
+            let mut attrs = FileAttributes::default();
+            attrs.set_dir(true);
+            return Ok(Attrs { id, attrs });
+        }
         self.fstat(id, path).await
     }
     async fn remove(&mut self, id: u32, path: String) -> Reply<Status> {

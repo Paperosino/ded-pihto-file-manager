@@ -3321,6 +3321,18 @@ Details: %2</source>
             <translation>Диски и подключённые сетевые папки не найдены.</translation>
         </message>
         <message>
+            <source>GVfs · Folder browsing only</source>
+            <translation>GVfs · Только просмотр папок</translation>
+        </message>
+        <message>
+            <source>Sign in to the server</source>
+            <translation>Вход на сервер</translation>
+        </message>
+        <message>
+            <source>Domain and username</source>
+            <translation>Домен и имя пользователя</translation>
+        </message>
+        <message>
             <source>Username</source>
             <translation>Имя пользователя</translation>
         </message>

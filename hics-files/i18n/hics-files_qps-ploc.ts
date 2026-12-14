@@ -2232,6 +2232,18 @@
             <translation>No drives or mounted shares found.</translation>
         </message>
         <message>
+            <source>GVfs · Folder browsing only</source>
+            <translation>Ĥíĉš Fíĺéš: ĜṼƒš · Fóĺďéŕ ƀŕóŵšíńĝ óńĺý</translation>
+        </message>
+        <message>
+            <source>Sign in to the server</source>
+            <translation>Ĥíĉš Fíĺéš: Šíĝń íń ţó ţĥé šéŕṽéŕ·······</translation>
+        </message>
+        <message>
+            <source>Domain and username</source>
+            <translation>Ĥíĉš Fíĺéš: Đómáíń áńđ úšéŕńámé······</translation>
+        </message>
+        <message>
             <source>Username</source>
             <translation>Username</translation>
         </message>

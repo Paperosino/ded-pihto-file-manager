@@ -21,10 +21,20 @@ fn entry(info: Info) -> serde_json::Value {
 pub(super) fn run(
     mut args: impl Iterator<Item = std::ffi::OsString>,
 ) -> Result<(), Box<dyn Error>> {
-    let command = args.next().ok_or("expected gvfs mounts, list or stat")?;
+    let command = args.next().ok_or("expected gvfs mounts, monitor, list or stat")?;
     let cx = OpContext::new(DirGeneration(1));
     let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
     let mut out = io::BufWriter::new(io::stdout().lock());
+    if command == "monitor" && args.next().is_none() {
+        runtime.block_on(hics_fm_backend_gvfs::monitor(&cx,|result|{
+            let event=match result {
+                Ok(rows)=>serde_json::json!({"event":"snapshot","mounts":rows.into_iter().map(|m|m.key()).collect::<Vec<_>>()}),
+                Err(_)=>serde_json::json!({"event":"BackendUnavailable"}),
+            };
+            if writeln!(out,"{event}").and_then(|()|out.flush()).is_err(){cx.cancellation.cancel();}
+        }))?;
+        return Ok(());
+    }
     if command == "mounts" && args.next().is_none() {
         for mount in runtime.block_on(mounts(&cx))? {
             writeln!(out, "{}", serde_json::json!({"id":mount.key(),"type":mount.kind()}))?;
@@ -33,7 +43,7 @@ pub(super) fn run(
         return Ok(());
     }
     if command != "list" && command != "stat" {
-        return Err("expected gvfs mounts, list or stat".into());
+        return Err("expected gvfs mounts, monitor, list or stat".into());
     }
     let key = args.next().ok_or("missing mount ID from gvfs mounts")?;
     let path = args.next().ok_or("missing absolute path within the mount")?;

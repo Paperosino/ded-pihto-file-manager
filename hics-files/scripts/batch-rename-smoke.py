@@ -155,6 +155,11 @@ try:
         assert b'hics-fm-qml:' not in transcript and inventory(home) == before, transcript[-900:]
         result['status'] = 'passed'
         print('PASS: NFS mount plan')
+    elif a.flow == 'sftp' and 'HICS_GVFS_GUI_CASE' in env:
+        from gvfs_fixture import exercise
+        exercise(env, binary, private, case)
+        result['status'] = 'passed'
+        print('PASS: GVfs challenge and mount')
     elif a.flow == 'sftp':
         run = subprocess.run([binary, '--smoke-test'], env=env, capture_output=True, timeout=35, check=False)
         transcript = run.stdout + run.stderr

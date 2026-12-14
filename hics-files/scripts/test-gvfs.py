@@ -2,14 +2,59 @@
 
 import json
 import os
+import select
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 
 def run(*args):
     result = subprocess.check_output([sys.argv[1], "gvfs", *args], timeout=12)
     return [json.loads(row) for row in result.splitlines()]
+
+
+def recovery():
+    # Only stop our own direct child on the isolated bus.
+    with subprocess.Popen(["/usr/lib/gvfsd", "--no-fuse"]) as daemon:
+        try:
+            subprocess.run(
+                ["gdbus", "wait", "--session", "--timeout", "4", "org.gtk.vfs.Daemon"],
+                check=True,
+            )
+            with subprocess.Popen(
+                [sys.argv[1], "gvfs", "monitor"], stdout=subprocess.PIPE, bufsize=0
+            ) as monitor:
+
+                def receive():
+                    if not select.select([monitor.stdout], [], [], 8)[0]:
+                        raise RuntimeError("no registry event")
+                    return json.loads(monitor.stdout.readline())
+
+                try:
+                    assert receive()["event"] == "snapshot"
+                    start = time.monotonic()
+                    daemon.kill()
+                    daemon.wait(timeout=3)
+                    assert receive()["event"] == "BackendUnavailable"
+                    event = receive()
+                    elapsed = time.monotonic() - start
+                    assert event["event"] == "snapshot" and 1 <= elapsed < 7, (
+                        event,
+                        elapsed,
+                    )
+                    subprocess.run(
+                        ["gio", "mount", "localtest:///"], timeout=5, check=True
+                    )
+                    assert receive()["mounts"]
+                    print(
+                        f"PASS tracker loss, recovery in {elapsed:.3f}s, subsequent mount"
+                    )
+                finally:
+                    monitor.terminate()
+        finally:
+            if daemon.poll() is None:
+                daemon.terminate()
 
 
 def main():
@@ -24,7 +69,7 @@ def main():
     with open(os.fsencode(directory) + b"/" + raw, "xb") as stream:
         stream.write(b"raw")
     (directory / "link").symlink_to("0")
-    subprocess.run(["gio", "mount", "localtest:///"], check=True, timeout=5)
+    recovery()
     mounts = [m for m in run("mounts") if m["type"] == "localtest"]
     assert len(mounts) == 1, mounts
     key = mounts[0]["id"]

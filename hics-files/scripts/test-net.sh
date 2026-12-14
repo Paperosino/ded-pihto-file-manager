@@ -13,7 +13,7 @@ flock -n 9 || { echo "QA build already running" >&2; exit 1; }
 export TMPDIR="$root/tmp" CARGO_TARGET_DIR="$root/target-base"
 export CARGO_BUILD_JOBS=2 PATH="/usr/lib/qt6/bin:$HOME/.cargo/bin:$PATH"
 export HICS_SMB_PYTHON="${HICS_SMB_PYTHON:-$PWD/build/smb-runtime/bin/python3}"
-unset PYTHONOPTIMIZE HICS_SFTP_LEAVE HICS_SFTP_GUI_CASE HICS_FM_DAV_RESTART_FIRST HICS_FM_DAV_FIXED HICS_SFTP_FREEZE
+unset HICS_GVFS_GUI_CASE PYTHONOPTIMIZE HICS_SFTP_LEAVE HICS_SFTP_GUI_CASE HICS_FM_DAV_RESTART_FIRST HICS_FM_DAV_FIXED HICS_SFTP_FREEZE
 mkdir -p "$TMPDIR" "$CARGO_TARGET_DIR"
 for dir in "$TMPDIR" "$CARGO_TARGET_DIR"; do
     [[ -O "$dir" && ! -L "$dir" && $(stat -c %d "$dir") == "$(stat -c %d "$root")" ]]
@@ -44,6 +44,7 @@ for lang in ru en; do
             --binary "$CARGO_TARGET_DIR/debug/hics-fm-app" --output "$run/$flow-$lang" "${options[@]}"
     done
     HICS_SFTP_LANG="$lang" HICS_SFTP_GUI_CASE="$run/sftp-$lang" "$sftp"
+    HICS_GVFS_GUI_CASE=1 HICS_SFTP_LANG="$lang" HICS_SFTP_GUI_CASE="$run/gvfs-$lang" "$sftp"
 done
 HICS_SFTP_LANG=en HICS_SFTP_GUI_CASE="$run/sftp-leave" HICS_SFTP_LEAVE=1 "$sftp"
 "$sftp"

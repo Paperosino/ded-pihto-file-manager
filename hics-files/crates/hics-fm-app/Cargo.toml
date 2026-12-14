@@ -15,5 +15,6 @@ cxx-qt-build.workspace = true
 workspace = true
 
 [features]
-default = ["native-sftp"]
+gvfs = ["hics-fm-qt/gvfs"]
+default = ["native-sftp", "gvfs"]
 native-sftp = ["hics-fm-qt/native-sftp"]

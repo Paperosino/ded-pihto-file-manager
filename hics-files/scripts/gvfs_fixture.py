@@ -1,0 +1,73 @@
+"""Isolated GVfs SFTP fixture. Pin exactly the generated loopback host key."""
+
+import os
+import subprocess
+import sys
+
+
+def exercise(env, binary, private, case):
+    port = int(env["HICS_SFTP_PORT"])
+    known = case / "known_hosts"
+    known.write_text(f"[127.0.0.1]:{port} {env['HICS_SFTP_PUBLIC']}\n")
+    config = case / "ssh_config"
+    config.write_text(
+        f"Host 127.0.0.1\n  User fixture\n  UserKnownHostsFile {known}\n"
+        "  StrictHostKeyChecking yes\n  IdentityAgent none\n"
+        "  PreferredAuthentications password\n  NumberOfPasswordPrompts 1\n"
+    )
+    helper = case / "ssh"
+    helper.write_text('#!/bin/sh\nexec /usr/bin/ssh -F "$HICS_TEST_SSH_CONFIG" "$@"\n')
+    helper.chmod(0o700)
+    env.update(
+        HICS_TEST_SSH_CONFIG=str(config),
+        PATH=str(case) + os.pathsep + env["PATH"],
+        GIO_USE_VFS="gvfs",
+    )
+    env.pop("DBUS_SESSION_BUS_ADDRESS", None)
+    env.pop("SSH_AUTH_SOCK", None)
+    run = subprocess.run(
+        ["dbus-run-session", "--", sys.executable, "-B", __file__, binary],
+        env=env,
+        capture_output=True,
+        timeout=45,
+        check=False,
+    )
+    transcript = run.stdout + run.stderr
+    assert env["HICS_SFTP_PASSWORD"].encode() not in transcript
+    assert run.returncode == 0 and b"PASS: GVfs challenge and mount" in transcript, (
+        transcript[-1600:]
+    )
+    assert b"hics-fm-qml:" not in transcript
+    for folder in ["config", "state", "data"]:
+        for file in private[folder].rglob("*"):
+            if file.is_file() and not file.is_symlink():
+                assert env["HICS_SFTP_PASSWORD"].encode() not in file.read_bytes()
+
+
+def session():
+    """Stop only this private session's tracker, after the GUI confirms navigation."""
+    with subprocess.Popen(["/usr/lib/gvfsd", "--no-fuse"]) as daemon:
+        try:
+            subprocess.run(
+                ["gdbus", "wait", "--session", "--timeout", "4", "org.gtk.vfs.Daemon"],
+                check=True,
+            )
+            with subprocess.Popen(
+                [sys.argv[1], "--smoke-test"], stderr=subprocess.PIPE
+            ) as app:
+                dropped = False
+                for line in app.stderr:
+                    if line.strip() == b"GVFS_TRACKER_DROP":
+                        daemon.kill()
+                        daemon.wait(timeout=4)
+                        dropped = True
+                    else:
+                        sys.stderr.buffer.write(line)
+                assert app.wait() == 0 and dropped
+        finally:
+            if daemon.poll() is None:
+                daemon.terminate()
+
+
+if __name__ == "__main__":
+    session()

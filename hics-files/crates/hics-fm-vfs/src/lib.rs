@@ -53,6 +53,12 @@ use tokio_util::sync::CancellationToken;
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum VfsError {
+    /// A backing service or its connection disappeared.
+    #[error("backend unavailable: {scheme}")]
+    BackendUnavailable {
+        /// Backend identifier, never the user-supplied address.
+        scheme: &'static str,
+    },
     /// Remote failure without server-controlled text, addresses or credentials.
     #[error("{scheme} {reason}")]
     Protocol {

@@ -3308,6 +3308,18 @@ Details: %2</translation>
             <translation>No drives or mounted shares found.</translation>
         </message>
         <message>
+            <source>GVfs · Folder browsing only</source>
+            <translation>GVfs · Folder browsing only</translation>
+        </message>
+        <message>
+            <source>Sign in to the server</source>
+            <translation>Sign in to the server</translation>
+        </message>
+        <message>
+            <source>Domain and username</source>
+            <translation>Domain and username</translation>
+        </message>
+        <message>
             <source>Username</source>
             <translation>Username</translation>
         </message>

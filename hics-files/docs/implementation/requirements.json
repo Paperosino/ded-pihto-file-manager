@@ -20585,12 +20585,12 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "New hics-fm-backend-gvfs performs real ListMounts, Enumerate and QueryInfo over zbus without GIO. Available to the CLI for existing mounts."
+    "zbus is used by the desktop storage dialog for mount registry updates, validation and FUSE-less folder enumeration as well as the CLI. New hics-fm-backend-gvfs itself does not link GIO."
    ],
    "verification_evidence": [
-    "scripts/test-gvfs.sh checks cargo tree, ldd and localtest on an isolated bus."
+    "scripts/test-gvfs.sh and the bilingual GVfs GUI fixture in scripts/test-net.sh. See GVFS_DBUS.md."
    ],
-   "remaining": "The graphical connection path through hics-fm-storage still uses GIO. Migration of mounting and authentication to the new bridge remains open."
+   "remaining": "Graphical mount creation, GOA and device services still depend on GIO. The desktop is not yet free of libgio/glib."
   },
   {
    "id": "REQ-VFS-072",
@@ -20649,18 +20649,26 @@
    "source": "docs/spec/06-vfs.md",
    "line": 1894,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "tracker.rs publishes BackendUnavailable on loss and re-subscribes with 1/2/4/8/16/30 s capped backoff; the dialog invalidates removed volumes. No replay of mutations."
+   ],
+   "verification_evidence": [
+    "Unit schedule test and real gvfsd child kill on a private bus. scripts/test-gvfs.sh observes loss, recovery and subsequent live mount. An independent SFTP UI test stops gvfsd during folder browsing."
+   ]
   },
   {
    "id": "REQ-VFS-077",
    "source": "docs/spec/06-vfs.md",
    "line": 1895,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "StorageDialog answers MountOperation::ask-password via a per-operation oneshot with explicit refusal on cancellation. PasswordSave::Never. No secret in the JSON bridge."
+   ],
+   "verification_evidence": [
+    "Real GVfs SFTP on an isolated bus. EN mouse and RU Enter submission after cancellation, password cleared and exactly one server authentication. See GVFS_DBUS.md."
+   ]
   },
   {
    "id": "REQ-VFS-078",

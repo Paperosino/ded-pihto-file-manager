@@ -2,11 +2,13 @@
 //! No GIO linkage or OAuth credentials. Never accept a caller-supplied D-Bus destination.
 #![forbid(unsafe_code)]
 mod info;
+mod tracker;
 use futures_util::StreamExt;
 use hics_fm_vfs::{OpContext, VfsError};
 pub use info::Info;
 use info::{Attributes, Volumes};
 use std::{collections::HashMap, future::Future, time::Duration};
+pub use tracker::monitor;
 use zbus::{
     Connection,
     message::{Flags, Type},
@@ -34,7 +36,23 @@ fn invalid() -> VfsError {
     VfsError::InvalidInput("invalid GVfs response or path".into())
 }
 fn unavailable<E>(_: E) -> VfsError {
-    VfsError::Worker("GVfs unavailable or request refused".into())
+    VfsError::BackendUnavailable { scheme: "gvfs" }
+}
+fn call_error(error: zbus::Error) -> VfsError {
+    match error {
+        zbus::Error::MethodError(name, _, _)
+            if !matches!(
+                name.as_str(),
+                "org.freedesktop.DBus.Error.ServiceUnknown"
+                    | "org.freedesktop.DBus.Error.NameHasNoOwner"
+                    | "org.freedesktop.DBus.Error.NoReply"
+                    | "org.freedesktop.DBus.Error.Disconnected"
+            ) =>
+        {
+            VfsError::Worker("GVfs request refused".into())
+        },
+        _ => unavailable(()),
+    }
 }
 
 async fn bounded<T>(
@@ -67,11 +85,26 @@ pub struct Mount {
     owner: String,
     object: OwnedObjectPath,
     kind: String,
+    label: String,
+    visible: bool,
+    fuse: Option<Vec<u8>>,
 }
 impl Mount {
     /// A live mount identifier, not a persistent bookmark.
     pub fn key(&self) -> String {
         format!("{}{}", self.owner, self.object)
+    }
+    /// Local bridge path reported by the daemon, if the mount is visible.
+    pub fn fuse_path(&self) -> Option<&[u8]> {
+        self.fuse.as_deref()
+    }
+    /// A plain-text user-facing label from the provider.
+    pub fn label(&self) -> &str {
+        &self.label
+    }
+    /// Hidden internal mounts must not be offered in a drive picker.
+    pub fn visible(&self) -> bool {
+        self.visible
     }
     /// Protocol type without credentials, host or mount parameters.
     pub fn kind(&self) -> &str {
@@ -83,37 +116,45 @@ impl Mount {
 pub async fn mounts(cx: &OpContext) -> Result<Vec<Mount>, VfsError> {
     bounded(cx, async {
         let bus = Connection::session().await.map_err(unavailable)?;
-        let reply = bus
-            .call_method(
-                Some("org.gtk.vfs.Daemon"),
-                "/org/gtk/vfs/mounttracker",
-                Some("org.gtk.vfs.MountTracker"),
-                "ListMounts",
-                &(),
-            )
-            .await
-            .map_err(unavailable)?;
-        let records: Vec<Record> = reply.body().deserialize().map_err(|_| invalid())?;
-        let mut mounts = Vec::new();
-        for (owner, object, _, _, _, _, _, _, _, _, (_, mut attrs), _) in records {
-            let Some(value) = attrs.remove("type") else { continue };
-            let mut bytes = Vec::<u8>::try_from(value).map_err(|_| invalid())?;
-            if bytes.pop() != Some(0)
-                || bytes.is_empty()
-                || !bytes.iter().all(|b| b.is_ascii_alphanumeric() || b"-_+".contains(b))
-                || !owner.starts_with(':')
-            {
-                continue;
-            }
-            mounts.push(Mount {
-                owner,
-                object,
-                kind: String::from_utf8(bytes).map_err(|_| invalid())?,
-            });
-        }
-        Ok(mounts)
+        read_mounts(&bus).await.map(|(_, mounts)| mounts)
     })
     .await
+}
+const SERVICE: &str = "org.gtk.vfs.Daemon";
+const TRACKER: &str = "/org/gtk/vfs/mounttracker";
+const INTERFACE: &str = "org.gtk.vfs.MountTracker";
+
+async fn read_mounts(bus: &Connection) -> Result<(String, Vec<Mount>), VfsError> {
+    let reply = bus
+        .call_method(Some(SERVICE), TRACKER, Some(INTERFACE), "ListMounts", &())
+        .await
+        .map_err(call_error)?;
+    let owner_id = reply.header().sender().ok_or_else(invalid)?.to_string();
+    let records: Vec<Record> = reply.body().deserialize().map_err(|_| invalid())?;
+    let mut mounts = Vec::new();
+    for (owner, object, label, _, _, _, _, _, visible, mut fuse, (_, mut attrs), _) in records {
+        let Some(value) = attrs.remove("type") else { continue };
+        let mut bytes = Vec::<u8>::try_from(value).map_err(|_| invalid())?;
+        if bytes.pop() != Some(0)
+            || bytes.is_empty()
+            || !bytes.iter().all(|b| b.is_ascii_alphanumeric() || b"-_+".contains(b))
+            || !owner.starts_with(':')
+        {
+            continue;
+        }
+        let fuse =
+            (visible && fuse.pop() == Some(0) && fuse.starts_with(b"/") && !fuse.contains(&0))
+                .then_some(fuse);
+        mounts.push(Mount {
+            label: label.chars().filter(|c| !c.is_control()).take(256).collect(),
+            visible,
+            fuse,
+            owner,
+            object,
+            kind: String::from_utf8(bytes).map_err(|_| invalid())?,
+        });
+    }
+    Ok((owner_id, mounts))
 }
 
 /// A read-only client; volume IDs persist for the lifetime of this session.
@@ -154,7 +195,7 @@ impl Client {
                     &(path, FULL, 1u32, ""),
                 )
                 .await
-                .map_err(unavailable)?;
+                .map_err(call_error)?;
             self.volumes.decode(reply.body().deserialize().map_err(|_| invalid())?)
         })
         .await
@@ -188,7 +229,7 @@ impl Client {
                     &request,
                 )
                 .await
-                .map_err(unavailable)?;
+                .map_err(call_error)?;
                 Ok::<_, VfsError>(())
             };
             let consume = async {

@@ -15,6 +15,8 @@ mod qobject {
         #[qproperty(QString, routes)]
         #[qproperty(QString, places)]
         #[qproperty(QString, devices)]
+        #[qproperty(QString, gvfs_rows, cxx_name = "gvfsRows")]
+        #[qproperty(i32, mount_prompt, cxx_name = "mountPrompt")]
         #[qproperty(bool, waiting)]
         #[qproperty(QString, failure)]
         #[qproperty(QString, protocol_reason, cxx_name = "protocolReason")]
@@ -26,6 +28,9 @@ mod qobject {
         #[qproperty(QString, preliminary)]
         #[qproperty(QString, notice)]
         type StorageModel = super::StorageModelRust;
+        #[qinvokable]
+        #[cxx_name = "answerMount"]
+        fn answer_mount(self: Pin<&mut StorageModel>, user: QString, password: QString);
         #[qinvokable]
         fn request(self: Pin<&mut StorageModel>, action: QString, input: QString);
         #[qinvokable]
@@ -64,6 +69,9 @@ mod qobject {
     }
     impl cxx_qt::Threading for StorageModel {}
 }
+#[cfg(feature = "gvfs")]
+#[path = "gvfs.rs"]
+mod gvfs;
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 use std::{pin::Pin, time::Duration};
@@ -76,6 +84,11 @@ pub struct StorageModelRust {
     routes: QString,
     places: QString,
     devices: QString,
+    gvfs_rows: QString,
+    gvfs_current: Option<String>,
+    registry: CancellationToken,
+    mount_prompt: i32,
+    mount_reply: Option<tokio::sync::oneshot::Sender<hics_fm_storage::mount_prompt::Answer>>,
     nfs_plan: QString,
     waiting: bool,
     pending: Option<Task>,
@@ -93,6 +106,7 @@ pub struct StorageModelRust {
 }
 impl Drop for StorageModelRust {
     fn drop(&mut self) {
+        self.registry.cancel();
         self.token.cancel();
     }
 }
@@ -114,7 +128,17 @@ impl qobject::StorageModel {
             self.remote_task(task);
         }
     }
+    fn answer_mount(mut self: Pin<&mut Self>, user: QString, password: QString) {
+        let Some(reply) = self.as_mut().rust_mut().mount_reply.take() else { return };
+        self.as_mut().set_mount_prompt(0);
+        let _ = reply.send(hics_fm_storage::mount_prompt::Answer {
+            user: user.to_string(),
+            password: zeroize::Zeroizing::new(password.to_string()),
+        });
+    }
     fn cancel(mut self: Pin<&mut Self>) {
+        self.as_mut().rust_mut().mount_reply = None;
+        self.as_mut().set_mount_prompt(0);
         self.as_mut().rust_mut().pending = None;
         self.as_mut().set_waiting(false);
         self.rust().token.cancel();
@@ -127,6 +151,9 @@ impl qobject::StorageModel {
         self.set_busy(false);
     }
     fn leave(mut self: Pin<&mut Self>) {
+        self.as_mut().rust_mut().gvfs_current = None;
+        self.rust().registry.cancel();
+        self.as_mut().set_gvfs_rows(QString::default());
         if self.rust().busy {
             hics_fm_storage::metrics::leaving();
         }
@@ -487,6 +514,8 @@ impl qobject::StorageModel {
         self.as_mut().set_protocol_reason(QString::default());
         self.as_mut().set_failure(QString::default());
         if action == "list" {
+            #[cfg(feature = "gvfs")]
+            gvfs::start(self.as_mut());
             self.as_mut().set_devices(QString::default());
         }
         let qt = self.qt_thread();
@@ -494,14 +523,39 @@ impl qobject::StorageModel {
         runtime.spawn(async move {
             let cancel = hics_fm_storage::Cancellable::new();
             let work = cancel.clone();
-            let (result,cause) = tokio::select! {
-                _=token.cancelled()=>{hics_fm_storage::cancel(&cancel);return;},
-                result=hics_fm_storage::protocol::diagnosed(hics_fm_storage::request(action,input,work,&SLOTS))=>result,
+            let (tx,mut rx)=tokio::sync::mpsc::channel::<hics_fm_storage::mount_prompt::Challenge>(1);
+            let operation=async {
+                #[cfg(feature="gvfs")]
+                if action=="gvfsOpen" {return gvfs::open(&input).await}
+                let interactive=(action=="connect").then_some(tx);
+                hics_fm_storage::request_interactive(action,input,work,&SLOTS,interactive).await
+            };
+            let diagnosed=hics_fm_storage::protocol::diagnosed(operation);
+            tokio::pin!(diagnosed);
+            let mut channel_open=true;
+            let (result,cause)=loop {
+                tokio::select! {
+                    biased;
+                    _=token.cancelled()=>{hics_fm_storage::cancel(&cancel);return;},
+                    result=&mut diagnosed=>break result,
+                    challenge=rx.recv(),if channel_open=>{
+                        let Some(challenge)=challenge else{channel_open=false;continue};
+                        let current=token.clone();
+                        if qt.queue(move|mut model|{
+                            if current.is_cancelled()||!model.rust().busy{return}
+                            let flags=i32::from(challenge.username) | (i32::from(challenge.password)<<1) | (i32::from(challenge.domain)<<2);
+                            model.as_mut().rust_mut().mount_reply=Some(challenge.reply);
+                            model.set_mount_prompt(flags);
+                        }).is_err(){hics_fm_storage::cancel(&cancel);return}
+                    }
+                }
             };
             let _ = qt.queue(move |mut model| {
                 if token.is_cancelled() {
                     return;
                 }
+                model.as_mut().rust_mut().mount_reply=None;
+                model.as_mut().set_mount_prompt(0);
                 match result {
                     Ok(value) => {
                         if let Some(routes) = value.get("routes") {
@@ -509,6 +563,21 @@ impl qobject::StorageModel {
                         }
                         if let Some(places) = value.get("places") {
                             model.as_mut().set_places(QString::from(&places.to_string()));
+                        }
+                        if let Some(folder) = value.get("gvfsListing") {
+                            let key=folder["id"].as_str();
+                            let rows=model.rust().gvfs_rows.to_string();
+                            let present=serde_json::from_str::<Vec<serde_json::Value>>(&rows)
+                                .is_ok_and(|rows|rows.iter().any(|r|r["id"].as_str()==key));
+                            if !present {
+                                model.as_mut().set_failure(QString::from("backendUnavailable"));
+                                model.set_busy(false);
+                                return;
+                            }
+                            model.as_mut().rust_mut().gvfs_current=key.map(str::to_owned);
+                            model.as_mut().rust_mut().browser = None;
+                            model.as_mut().set_preview(QString::default());
+                            model.as_mut().set_remote(QString::from(&folder.to_string()));
                         }
                         if let Some(offline) = value.get("offline") {
                             model.as_mut().rust_mut().browser = None;

@@ -1653,6 +1653,7 @@ dependencies = [
  "cxx-qt",
  "cxx-qt-build",
  "cxx-qt-lib",
+ "hics-fm-backend-gvfs",
  "hics-fm-backend-local",
  "hics-fm-core",
  "hics-fm-ops",
