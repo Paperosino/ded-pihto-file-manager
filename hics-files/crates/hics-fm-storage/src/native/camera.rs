@@ -142,7 +142,7 @@ impl Session {
         // A cancelled or incomplete reply cannot be reused for another object.
         self.valid = false;
         self.tx.write_u32_le(index).await.map_err(|_| GONE)?;
-        let mut data = vec![0; 65536];
+        let mut data = vec![0; usize::try_from(total.min(1024 * 1024)).map_err(|_| "limit")?];
         loop {
             let n = tokio::time::timeout(STALL, async {
                 let n = self.rx.read_u32_le().await.map_err(|_| GONE)? as usize;

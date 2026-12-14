@@ -10142,10 +10142,10 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "StorageDialog.onAboutToHide calls StorageModel.leave and cancels the active token. End-to-end timing across transports outstanding."
+    "StorageModel cancels via token, FTP/FTPS use async connect and cancellation for passive dial, registered sockets shut down on drop. Browser drop cancels concurrent WebDAV ranges."
    ],
    "verification_evidence": [
-    "sftp_acceptance holds READDIR until disconnect. The 100 ms deadline covers token cancellation, client join and peer inflight returning to zero. Loopback passed in 0.417 ms."
+    "SFTP stalled READDIR, FTP greeting, both FTP LIST channels and four stalled WebDAV ranges closed within 100 ms on loopback (20 repetitions of the FTP and DAV tests). End-to-end Qt navigation timing and remaining backends outstanding."
    ]
   },
   {
@@ -10396,9 +10396,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 1301,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Protocol-specific transfer limits: SFTP packet payload cap, 64 KiB FTP, 256 KiB WebDAV ranges/stream (Nextcloud upload parts use their own framing), 8 MiB S3 multipart. SMB signed reader/writer cap at 1 MiB, negotiated limit, credits and remainder. Samba-only fallback uses single-credit reads. Native MTP coalesces libmtp callbacks into 1 MiB IPC frames, with a short tail."
+   ],
+   "verification_evidence": [
+    "scripts/test-smb-credits.py checks both directions, credits, size, remainder and invalid limits. Samba fixture reads back 2097412 bytes exactly. MTP KVM checks 1 MiB first frame on 96 MiB object, small file bytes, cancel/reopen and unplug. SFTP packet tests, DAV range boundaries and S3 part sequence passed."
+   ]
   },
   {
    "id": "REQ-NET-114",

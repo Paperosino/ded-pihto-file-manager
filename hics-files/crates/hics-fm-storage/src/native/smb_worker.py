@@ -254,7 +254,7 @@ def change(
         conn.close(handle)
 
 
-def write_window(connection, remaining):
+def transfer_window(connection, remaining, maximum):
     """smbprotocol debits on send and replenishes on reply, under this lock."""
     with connection.sequence_lock:
         window = connection.sequence_window
@@ -264,7 +264,68 @@ def write_window(connection, remaining):
         # there is no way to earn more credits without exceeding the grant.
         raise ConnectionError("SMB credit window exhausted")
     credits = available if connection.supports_multi_credit else 1
-    return min(remaining, connection.max_write_size, credits * 65536, 1024 * 1024)
+    if maximum <= 0 or remaining <= 0:
+        raise ConnectionError("invalid SMB transfer size")
+    return min(remaining, maximum, credits * 65536, 1024 * 1024)
+
+
+def write_window(connection, remaining):
+    return transfer_window(connection, remaining, connection.max_write_size)
+
+
+def read_window(connection, remaining):
+    return transfer_window(connection, remaining, connection.max_read_size)
+
+
+def download(login, path, security, smb):
+    from samba import ntstatus
+    from smbprotocol.exceptions import SMBException, SMBResponseException
+    from smbprotocol.open import ImpersonationLevel, Open
+
+    try:
+        client = Writer(*login)
+        try:
+            handle = Open(client.tree, path)
+            handle.create(
+                ImpersonationLevel.Impersonation,
+                security.SEC_FILE_READ_DATA,
+                smb.FILE_ATTRIBUTE_NORMAL,
+                1,
+                smb.FILE_OPEN,
+                smb.FILE_NON_DIRECTORY_FILE,
+            )
+            try:
+                length = handle.end_of_file
+                sys.stdout.buffer.write(length.to_bytes(8, "big"))
+                offset = 0
+                while offset < length:
+                    limit = read_window(client.connection, length - offset)
+                    block = handle.read(offset, limit)
+                    if not block or len(block) > limit:
+                        return "changed"
+                    sys.stdout.buffer.write(block)
+                    offset += len(block)
+            finally:
+                handle.close()
+        finally:
+            client.connection.disconnect(close=False)
+    except SMBResponseException as exc:
+        print(f"NTSTATUS={int(exc.status) & 0xffffffff}", file=sys.stderr)
+        return {
+            ntstatus.NT_STATUS_SHARING_VIOLATION: "locked",
+            ntstatus.NT_STATUS_FILE_LOCK_CONFLICT: "locked",
+            ntstatus.NT_STATUS_BAD_NETWORK_NAME: "missingFolder",
+            ntstatus.NT_STATUS_ACCESS_DENIED: "denied",
+            ntstatus.NT_STATUS_LOGON_FAILURE: "signIn",
+            ntstatus.NT_STATUS_OBJECT_NAME_NOT_FOUND: "changed",
+            ntstatus.NT_STATUS_OBJECT_PATH_NOT_FOUND: "changed",
+            ntstatus.NT_STATUS_FILE_IS_A_DIRECTORY: "changed",
+            ntstatus.NT_STATUS_END_OF_FILE: "changed",
+            ntstatus.NT_STATUS_NOT_SUPPORTED: "unsupported",
+        }.get(exc.status, "connection")
+    except SMBException:
+        return "connection"
+    return None
 
 
 class Writer:
@@ -554,6 +615,14 @@ def run():
         def reconnect():
             return smb.Conn(host, share, lp=lp, creds=creds)
 
+        if action == "download":
+            try:
+                import smbprotocol.open  # noqa: F401
+            except ImportError:
+                # Samba-only installations expose no negotiated credit window.
+                pass
+            else:
+                return download((host, port, user, password, share), path, security, smb)
         conn = reconnect()
         scope = (host, port, user, share)
         if isinstance(action, dict) and "replace" in action:

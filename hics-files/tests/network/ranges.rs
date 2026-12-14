@@ -93,3 +93,51 @@ async fn concurrent_ranges_preserve_order_and_validator()
     }
     Ok(())
 }
+
+#[tokio::test]
+async fn leave_drops_all_four_stalled_ranges() -> std::result::Result<(), Box<dyn std::error::Error>>
+{
+    let listener = TcpListener::bind("127.0.0.1:0").await?;
+    let url = Url::parse(&format!("http://{}/file", listener.local_addr()?))?;
+    let row = Entry {
+        url,
+        label: "file".into(),
+        directory: false,
+        confirmed_file: true,
+        etag: Some("\"v1\"".into()),
+        listed_size: None,
+    };
+    let client = Client::builder().no_proxy().build()?;
+    let mut file = tokio::fs::File::from_std(tempfile::tempfile()?);
+    let flow = flow::Flow::new(4, 8);
+    let mut retries = 0;
+    let mut no_retry = || retries += 1;
+    let mut pending =
+        Box::pin(download_dav(&flow, &client, "", "", &row, &mut no_retry, &mut file));
+    let mut peers = Vec::new();
+    tokio::select! {
+        _ = &mut pending => panic!("completed before cancellation"),
+        result = tokio::time::timeout(Duration::from_secs(5), async {
+            let (s,a,b) = accept(&listener).await?;
+            reply(s,a,b,"v1").await?;
+            for _ in 0..4 { peers.push(accept(&listener).await?.0); }
+            Ok::<_,std::io::Error>(())
+        }) => result??,
+    }
+    let start = std::time::Instant::now();
+    drop(pending);
+    assert_eq!(retries, 0);
+    for mut peer in peers {
+        assert_eq!(
+            tokio::time::timeout_at(
+                (start + Duration::from_millis(100)).into(),
+                peer.read(&mut [0])
+            )
+            .await??,
+            0
+        );
+    }
+    assert!(start.elapsed() <= Duration::from_millis(100));
+    println!("four DAV peers closed in {:?}", start.elapsed());
+    Ok(())
+}

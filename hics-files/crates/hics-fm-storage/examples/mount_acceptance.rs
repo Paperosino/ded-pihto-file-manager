@@ -194,7 +194,7 @@ async fn camera(
         tokio::select! {
             biased;
             _=notified.notified()=>{},
-            result=device.download_observing(index("large.bin")?,dest,||{},|_,_|notified.notify_one())=>return Err(format!("cancel failed {result:?}").into())
+            result=device.download_observing(index("large.bin")?,dest,||{},|done,total|{assert_eq!((done,total),(1024*1024,96*1024*1024));notified.notify_one()})=>return Err(format!("cancel failed {result:?}").into())
         }
         drop(device);
         assert!(!std::path::Path::new("/export/large.bin").exists());

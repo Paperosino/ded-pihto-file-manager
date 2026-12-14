@@ -17,12 +17,26 @@ static int send_length(uint32_t value) {
     value = htole32(value);
     return fwrite(&value, sizeof value, 1, wire) == 1;
 }
+// One helper per device, one transfer at a time. Coalesce small USB callbacks
+// into bounded frames. Never emit the tail after an unsuccessful transfer.
+static unsigned char frame[1024 * 1024];
+static uint32_t used;
+static int flush_frame(void) {
+    if (!used) return 1;
+    if (!send_length(used) || fwrite(frame, 1, used, wire) != used || fflush(wire))
+        return 0;
+    used = 0;
+    return 1;
+}
 static uint16_t put(void *params, void *private_data, uint32_t n, unsigned char *bytes, uint32_t *putlen) {
     (void)params; (void)private_data;
     *putlen = 0;
     while (n) {
-        uint32_t part = n > 65536 ? 65536 : n;
-        if (!send_length(part) || fwrite(bytes,1,part,wire)!=part || fflush(wire))
+        uint32_t space = (uint32_t)sizeof frame - used;
+        uint32_t part = n > space ? space : n;
+        memcpy(frame + used, bytes, part);
+        used += part;
+        if (used == sizeof frame && !flush_frame())
             return LIBMTP_HANDLER_RETURN_ERROR;
         *putlen += part;
         n -= part;
@@ -74,7 +88,7 @@ int main(int argc, char **argv) {
     while (fread(&request,sizeof request,1,stdin)==1) {
         uint32_t index=le32toh(request);
         if (index>=total || LIBMTP_Get_File_To_Handler(dev,ids[index],put,NULL,NULL,NULL)
-            || !send_length(0) || fflush(wire)) { result=9; break; }
+            || !flush_frame() || !send_length(0) || fflush(wire)) { result=9; break; }
     }
     LIBMTP_Release_Device(dev);
     return result;

@@ -235,6 +235,9 @@ exec smbd --foreground --no-process-group""".replace(
         sent = send("credit-window", len(payload), payload + b"!")
         assert sent.returncode == 0, sent.stderr[-300:]
         assert conn.loadfile("credit-window") == payload
+        received = send("credit-window", "download", b"")
+        assert received.returncode == 0, received.stderr[-300:]
+        assert received.stdout == len(payload).to_bytes(8, "big") + payload
         conn.unlink("credit-window")
 
         conn.savefile("restart", b"first")

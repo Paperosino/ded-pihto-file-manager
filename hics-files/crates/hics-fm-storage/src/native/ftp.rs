@@ -2,7 +2,7 @@
 use super::*;
 use std::{
     io::Read,
-    net::{Shutdown, SocketAddr, TcpStream, ToSocketAddrs},
+    net::{Shutdown, SocketAddr, TcpStream},
     sync::{
         Mutex,
         atomic::{AtomicBool, Ordering},
@@ -33,8 +33,10 @@ impl Drop for Close {
         }
     }
 }
-fn socket(addr: SocketAddr, sockets: &Sockets) -> std::io::Result<TcpStream> {
-    let stream = TcpStream::connect_timeout(&addr, TIMEOUT)?;
+async fn socket(addr: SocketAddr, sockets: &Sockets) -> std::io::Result<TcpStream> {
+    let stream =
+        tokio::time::timeout(TIMEOUT, tokio::net::TcpStream::connect(addr)).await??.into_std()?;
+    stream.set_nonblocking(false)?;
     stream.set_read_timeout(Some(TIMEOUT))?;
     stream.set_write_timeout(Some(TIMEOUT))?;
     sockets
@@ -101,22 +103,32 @@ impl Login {
         let sockets = Arc::new(Mutex::new(Some(Vec::new())));
         let _close = Close(sockets.clone());
         let lease = self.lease.clone();
+        let addr = tokio::time::timeout(TIMEOUT, tokio::net::lookup_host((host.as_str(), port)))
+            .await
+            .map_err(|_| "timeout")?
+            .map_err(|_| "offline")?
+            .next()
+            .ok_or("offline")?;
+        let stream = socket(addr, &sockets).await.map_err(|_| "connection")?;
+        // A passive connect can still be pending when the control channel closes.
+        let stop = tokio_util::sync::CancellationToken::new();
+        let _cancel = stop.clone().drop_guard();
+        let runtime = tokio::runtime::Handle::current();
         tokio::task::spawn_blocking(crate::protocol::worker(move || {
             let _lease = lease;
-            let addr = (host.as_str(), port)
-                .to_socket_addrs()
-                .map_err(|_| "offline")?
-                .next()
-                .ok_or("offline")?;
-            let stream = socket(addr, &sockets).map_err(|_| "connection")?;
             let ftp = if tls {
                 secure(stream, &host, implicit, choice)?
             } else {
                 FtpStream::connect_with_stream(stream).map_err(|_| "connection")?
             };
             let mut ftp = ftp.passive_stream_builder(move |endpoint| {
-                socket(SocketAddr::new(addr.ip(), endpoint.port()), &sockets)
-                    .map_err(FtpError::ConnectionError)
+                runtime.block_on(async {
+                    tokio::select! {
+                        biased;
+                        _ = stop.cancelled() => Err(std::io::ErrorKind::ConnectionAborted.into()),
+                        result = socket(SocketAddr::new(addr.ip(), endpoint.port()), &sockets) => result,
+                    }
+                }).map_err(FtpError::ConnectionError)
             });
             ftp.set_mode(if pasv { Mode::Passive } else { Mode::ExtendedPassive });
             ftp.login(user.as_str(), password.as_str()).map_err(|e| reply(e, "signIn"))?;
@@ -252,3 +264,7 @@ fn copy_progress(
         }
     }
 }
+
+#[cfg(all(test, feature = "network-acceptance"))]
+#[path = "../../../../tests/network/ftp_cancel.rs"]
+mod cancel;
