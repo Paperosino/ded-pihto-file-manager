@@ -86,6 +86,7 @@ pub(crate) fn cache_hit(address: &str) {
         emit(json!({"scheme":SCHEMES[scheme(address)],"offline_cache_hits":1}));
     }
 }
+#[cfg(feature = "native-sftp")]
 pub(crate) fn bridge(read: bool, elapsed: Duration) {
     if *ENABLED {
         emit(
