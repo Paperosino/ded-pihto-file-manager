@@ -3012,6 +3012,14 @@ Details: %2</translation>
     <context>
         <name>StorageDialog</name>
         <message>
+            <source>Retry</source>
+            <translation>Retry</translation>
+        </message>
+        <message>
+            <source>Waiting for a connection. Retry starts this transfer from the beginning.</source>
+            <translation>Waiting for a connection. Retry starts this transfer from the beginning.</translation>
+        </message>
+        <message>
             <source>Slow connection · No progress for 10 seconds</source>
             <translation>Slow connection · No progress for 10 seconds</translation>
         </message>

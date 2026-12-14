@@ -10645,9 +10645,13 @@
    "source": "docs/spec/01-competitive-analysis.md",
    "line": 1097,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "StorageModel retains the pending download or upload in its single active session on transient transport errors. StorageDialog allows cancel, disconnect or explicit restart. No destructive replay."
+   ],
+   "verification_evidence": [
+    "HTTPS DAV fixture drops two transfers after seven bytes and rejects resume with HTTP 503. GUI cancels the first, retries the second by mouse (ru) or Space (en, 125%, reduced motion), checks the downloaded bytes and subsequent operations."
+   ]
   },
   {
    "id": "REQ-NET-164",

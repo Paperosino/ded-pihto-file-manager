@@ -434,7 +434,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
             auto rows=listing["items"].toArray();
             auto *first=button("remoteItem-0");
             if (!user || !secret) { fail("login controls"); return; }
-            if (p.stage>=4 && p.stage!=37 && p.stage!=22 && p.stage!=23 && p.stage!=60 && p.stage!=14 && p.stage!=71 && p.stage!=76 && p.stage!=85 && !error.isEmpty()) { qWarning()<<"remote error"<<error; fail("DAV error"); return; }
+            if (p.stage>=4 && p.stage!=37 && p.stage!=22 && p.stage!=23 && p.stage!=60 && p.stage!=14 && p.stage!=71 && p.stage!=76 && p.stage!=85 && p.stage!=93 && p.stage!=95 && !error.isEmpty()) { qWarning()<<"remote error"<<error; fail("DAV error"); return; }
             switch(p.stage) {
             case 0:
                 view->forceActiveFocus();
@@ -481,7 +481,21 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
                 }
                 if (!window->grabWindow().save(m_output+".preview.png")) {fail("preview capture");return;}
                 click(button("remoteBack"));return;
-            case 7: p.stage=20;click(button("downloadRemote-0"));return;
+            case 7: p.stage=92;click(button("downloadRemote-0"));return;
+            case 93:
+                if (!service->property("waiting").toBool() || !button("discardTransfer")) {fail("missing pending transfer");return;}
+                click(button("discardTransfer"));return;
+            case 94:
+                if (service->property("waiting").toBool() || button("retryTransfer")) {fail("waiting after cancellation");return;}
+                click(button("downloadRemote-0"));return;
+            case 95:
+                if (!service->property("waiting").toBool() || !button("transferWaiting") || !button("retryTransfer") ||
+                    !window->grabWindow().save(m_output+".waiting.png")) {fail("missing retry");return;}
+                if (qEnvironmentVariableIntValue("HICS_FM_DAV_RESTART_FIRST")) {
+                    button("retryTransfer")->forceActiveFocus();
+                    p.stage=21;key(Qt::Key_Space);return;
+                }
+                p.stage=20;click(button("retryTransfer"));return;
             case 21:
                 if (!sawRate || !sawStall || !sawRecovery || !service->property("transferRate").toString().isEmpty() || service->property("notice").toString()!="download"){fail("download failed");return;}
                 click(button("downloadRemote-0"));return;

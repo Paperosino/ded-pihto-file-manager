@@ -175,6 +175,7 @@ Dialog {
                 safeCancel.forceActiveFocus()
             }
         }
+        onWaitingChanged: if (waiting) { dialog.editing = ""; Qt.callLater(function() { if (service.waiting) retryTransfer.forceActiveFocus() }) }
         onFailureChanged: if (failure && (dialog.confirming || (dialog.editing === "rename" && failure === "s3Version"))) dialog.editing = ""
     }
     background: Rectangle { color: Theme.surfaceContainerHigh; radius: Theme.radiusLarge; border.color: Theme.outlineVariant }
@@ -391,6 +392,40 @@ Dialog {
                 service.notice === "forgotten" ? qsTr("Saved password removed.") :
                 service.notice === "download" ? qsTr("Saved to the local folder.") : qsTr("Created on the server.")
         }
+        ColumnLayout {
+            visible: service.waiting
+            Layout.fillWidth: true
+            spacing: Theme.spaceXS
+            Label {
+                objectName: "transferWaiting"
+                Layout.fillWidth: true
+                text: qsTr("Waiting for a connection. Retry starts this transfer from the beginning.")
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: Theme.onSecondaryContainer
+                padding: Theme.spaceM
+                background: Rectangle { radius: Theme.radiusMedium; color: Theme.secondaryContainer }
+                Accessible.role: Accessible.AlertMessage
+            }
+            RowLayout {
+                Layout.alignment: Qt.AlignRight
+                ToolbarButton {
+                    objectName: "discardTransfer"
+                    text: qsTr("Cancel")
+                    symbol: "close"
+                    compact: true
+                    onClicked: { service.cancel(); remoteList.forceActiveFocus() }
+                }
+                ToolbarButton {
+                    id: retryTransfer
+                    objectName: "retryTransfer"
+                    text: qsTr("Retry")
+                    symbol: "refresh"
+                    enabled: !service.busy
+                    onClicked: service.retry()
+                }
+            }
+        }
         Label {
             objectName: "networkTransferRate"
             Layout.fillWidth: true
@@ -414,7 +449,7 @@ Dialog {
             Layout.fillWidth: true
             objectName: "storageError"
             textFormat: Text.PlainText
-            visible: service.failure.length > 0 || dialog.needsLogin
+            visible: !service.waiting && (service.failure.length > 0 || dialog.needsLogin)
             text: service.protocolReason && !dialog.needsLogin ? message + " · " + service.protocolReason : message
             readonly property string message: {
                 if (dialog.needsLogin) return qsTr("Select anonymous access or enter a username.")
@@ -567,7 +602,7 @@ Dialog {
                 symbol: "arrow_back"
                 text: qsTr("Back")
                 compact: true
-                enabled: !service.busy && !dialog.editing && (!!dialog.document || !!dialog.listing?.back)
+                enabled: !service.busy && !service.waiting && !dialog.editing && (!!dialog.document || !!dialog.listing?.back)
                 onClicked: dialog.visitRemote(-1)
             }
             Label {
@@ -659,7 +694,7 @@ Dialog {
             textFormat: Text.PlainText
         }
         Flow {
-            visible: !dialog.offline && !dialog.cameraListing && (!dialog.s3Listing || dialog.listing?.caps?.upload) && !!dialog.listing && !dialog.document && !dialog.editing
+            visible: !service.waiting && !dialog.offline && !dialog.cameraListing && (!dialog.s3Listing || dialog.listing?.caps?.upload) && !!dialog.listing && !dialog.document && !dialog.editing
             Layout.fillWidth: true
             spacing: Theme.spaceXS
             ToolbarButton {
@@ -760,7 +795,7 @@ Dialog {
         }
         ListView {
             id: remoteList
-            enabled: !dialog.editing && !filterTimer.running
+            enabled: !service.waiting && !dialog.editing && !filterTimer.running
             visible: !!dialog.listing && !dialog.document
             Layout.fillHeight: true
             Layout.fillWidth: true

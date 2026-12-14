@@ -15,6 +15,7 @@ mod qobject {
         #[qproperty(QString, routes)]
         #[qproperty(QString, places)]
         #[qproperty(QString, devices)]
+        #[qproperty(bool, waiting)]
         #[qproperty(QString, failure)]
         #[qproperty(QString, protocol_reason, cxx_name = "protocolReason")]
         #[qproperty(QString, holders)]
@@ -28,6 +29,8 @@ mod qobject {
         fn request(self: Pin<&mut StorageModel>, action: QString, input: QString);
         #[qinvokable]
         fn cancel(self: Pin<&mut StorageModel>);
+        #[qinvokable]
+        fn retry(self: Pin<&mut StorageModel>);
         #[qinvokable]
         fn login(
             self: Pin<&mut StorageModel>,
@@ -73,6 +76,8 @@ pub struct StorageModelRust {
     places: QString,
     devices: QString,
     nfs_plan: QString,
+    waiting: bool,
+    pending: Option<Task>,
     failure: QString,
     protocol_reason: QString,
     holders: QString,
@@ -97,7 +102,18 @@ enum Task {
     Forget(String, String),
 }
 impl qobject::StorageModel {
+    fn retry(mut self: Pin<&mut Self>) {
+        if self.rust().busy {
+            return;
+        }
+        if let Some(task) = self.as_mut().rust_mut().pending.take() {
+            self.as_mut().set_waiting(false);
+            self.remote_task(task);
+        }
+    }
     fn cancel(mut self: Pin<&mut Self>) {
+        self.as_mut().rust_mut().pending = None;
+        self.as_mut().set_waiting(false);
         self.rust().token.cancel();
         self.as_mut().set_notice(QString::default());
         self.as_mut().set_holders(QString::default());
@@ -141,7 +157,7 @@ impl qobject::StorageModel {
         std::env::var_os("SSH_AUTH_SOCK").is_some_and(|v| !v.is_empty())
     }
     fn visit(self: Pin<&mut Self>, index: i32) {
-        if self.rust().busy {
+        if self.rust().busy || self.rust().waiting {
             return;
         }
         if index == -1 && !self.rust().preview.to_string().is_empty() {
@@ -159,7 +175,7 @@ impl qobject::StorageModel {
         ));
     }
     fn remote_task(mut self: Pin<&mut Self>, task: Task) {
-        if self.rust().busy {
+        if self.rust().busy || self.rust().waiting {
             return;
         }
         let Some(runtime) = crate::RUNTIME.get() else { return };
@@ -177,6 +193,14 @@ impl qobject::StorageModel {
         let qt = self.qt_thread();
         self.set_busy(true);
         runtime.spawn(async move {
+            // Keep the immutable row index with its browser. Never copy a login
+            // task, replay a deletion or repeat an uncertain publication.
+            let retry=match &task{
+                Task::Transfer(action,index,source,name) if matches!(action.as_str(),"download"|"upload")=>
+                    Some(Task::Transfer(action.clone(),*index,source.clone(),name.clone())),
+                _=>None,
+            };
+            let download=matches!(&task,Task::Transfer(action,..) if action=="download");
             let writing=matches!(&task,Task::Transfer(..));
             let measured=matches!(&task,Task::Transfer(action,..) if matches!(action.as_str(),"download"|"upload"|"replace"));
             let future=async {
@@ -288,7 +312,7 @@ impl qobject::StorageModel {
             let limit=Duration::from_secs(if writing{300}else{30});
             let (result,cause)=tokio::select!{
                 _=token.cancelled()=>return,
-                result=tokio::time::timeout(limit,hics_fm_storage::protocol::diagnosed(observed))=>result.unwrap_or((Err(if writing{"unconfirmed"}else{"timeout"}),None)),
+                result=tokio::time::timeout(limit,hics_fm_storage::protocol::diagnosed(observed))=>result.unwrap_or((Err(if writing && !download{"unconfirmed"}else{"timeout"}),None)),
             };
             let _=qt.queue(move |mut model|{
                 if token.is_cancelled(){return;}
@@ -323,7 +347,15 @@ impl qobject::StorageModel {
                         if value.get("preview").is_some(){model.as_mut().set_preview(QString::from(&value.to_string()));}
                         if value.get("items").is_some(){model.as_mut().set_remote(QString::from(&value.to_string()));}
                     }
-                    Err(code)=>{model.as_mut().set_notice(QString::default());model.as_mut().set_failure(QString::from(code));},
+                    Err(code)=>{
+                        model.as_mut().set_notice(QString::default());
+                        if matches!(code,"connection"|"timeout"|"offline"|"refused") &&
+                            retry.is_some() && model.rust().browser.is_some() {
+                            model.as_mut().rust_mut().pending=retry;
+                            model.as_mut().set_waiting(true);
+                        }
+                        model.as_mut().set_failure(QString::from(code));
+                    },
                 }
                 model.set_busy(false);
             });
@@ -334,7 +366,7 @@ impl qobject::StorageModel {
             self.remote_task(Task::Camera(input.to_string()));
             return;
         }
-        if self.rust().busy {
+        if self.rust().busy || self.rust().waiting {
             return;
         }
         let Some(runtime) = crate::RUNTIME.get() else { return };

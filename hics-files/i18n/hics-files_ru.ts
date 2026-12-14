@@ -3025,6 +3025,14 @@ Details: %2</source>
     <context>
         <name>StorageDialog</name>
         <message>
+            <source>Retry</source>
+            <translation>Повторить</translation>
+        </message>
+        <message>
+            <source>Waiting for a connection. Retry starts this transfer from the beginning.</source>
+            <translation>Ожидание подключения. При повторе передача начнётся сначала.</translation>
+        </message>
+        <message>
             <source>Slow connection · No progress for 10 seconds</source>
             <translation>Медленное соединение · Нет прогресса 10 секунд</translation>
         </message>

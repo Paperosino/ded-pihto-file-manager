@@ -125,6 +125,19 @@ def exercise(env, binary, case):
             assert self.headers.get('Authorization') == expected
             requested = self.headers.get('Range')
             body = files[self.path]
+            if requested == 'bytes=0-0' and calls.count('offline') < 2:
+                calls.append('drop-manual')
+                self.send_response(200)
+                self.send_header('Content-Length', str(len(body)))
+                self.end_headers()
+                self.wfile.write(body[:7])
+                self.wfile.flush()
+                self.close_connection = True
+                return
+            if requested == 'bytes=7-' and calls[-1] == 'drop-manual':
+                calls.append('offline')
+                self.respond(503)
+                return
             if requested == 'bytes=0-0' and (calls.count('download') == 0) != restart_first:
                 calls.append('probe')
                 self.send_response(206)
@@ -302,7 +315,7 @@ def exercise(env, binary, case):
     transfers.insert(2 if restart_first else 0, 'probe')
     replacement = ['replace'] if fixed_length else ['lock', 'replace', 'unlock']
     verify = ['verify-stage'] if fixed_length else []
-    assert calls == ['denied', '/docs/', '/docs/Notes/', 'read', *transfers,
+    assert calls == ['denied', '/docs/', '/docs/Notes/', 'read', *(['drop-manual', 'offline'] * 2), *transfers,
                      'copy', '/docs/Notes/', 'mkdir', '/docs/Notes/', 'options', 'drop-upload', 'put', *verify, 'move', '/docs/Notes/', 'lock-options', *replacement, '/docs/Notes/',
                      'delete', '/docs/Notes/', 'stale',
                      '/docs/', '/docs/', 'outage'], calls
