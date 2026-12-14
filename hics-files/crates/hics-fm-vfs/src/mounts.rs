@@ -107,6 +107,31 @@ pub async fn listing_mount(uri: &hics_fm_core::Uri) -> Option<(MountedKind, u64)
 #[derive(Default)]
 pub struct MountPlan(Vec<(std::path::PathBuf, Option<(MountedKind, u64)>)>);
 impl MountPlan {
+    /// Bound a read-only preflight request on NFS. Dropping a blocked
+    /// syscall's waiter does not unmount a volume or undo a published write.
+    pub async fn preflight<T, F: Future<Output = Result<T, crate::VfsError>>>(
+        &self,
+        uri: &hics_fm_core::Uri,
+        parent: &crate::OpContext,
+        run: impl FnOnce(crate::OpContext) -> F,
+    ) -> Result<T, crate::VfsError> {
+        let mut context = parent.child();
+        if !matches!(self.lookup(uri), Some((MountedKind::Nfs, _))) {
+            return run(context).await;
+        }
+        let limit = std::time::Instant::now() + std::time::Duration::from_secs(30);
+        let end = context.deadline.map_or(limit, |d| d.min(limit));
+        context.deadline = Some(end);
+        context.check()?;
+        let _cancel = context.cancellation.clone().drop_guard();
+        tokio::select! {
+            biased;
+            _=parent.cancellation.cancelled()=>Err(crate::VfsError::Cancelled),
+            _=tokio::time::sleep_until(end.into())=>Err(crate::VfsError::Timeout),
+            result=run(context)=>result,
+        }
+    }
+
     fn read(file: impl Read) -> std::io::Result<Self> {
         let mut mounts = Vec::new();
         for line in BufReader::new(file.take(8 * 1024 * 1024)).split(b'\n') {

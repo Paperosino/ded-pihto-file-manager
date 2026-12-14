@@ -718,9 +718,14 @@ async fn run_batch(
         report.phase = 4;
         return report;
     }
+    let mounts = hics_fm_vfs::mounts::MountPlan::load().await;
     let target_identity = match preflight_step(
         &context,
-        || backend.stat(&target, Follow::NoFollow, StatSync::Refresh, context.child()),
+        || {
+            mounts.preflight(&target, &context, |ctx| {
+                backend.stat(&target, Follow::NoFollow, StatSync::Refresh, ctx)
+            })
+        },
         &mut report,
         &mut last,
         progress,
@@ -770,7 +775,11 @@ async fn run_batch(
         report.current = source.to_string();
         let observed = preflight_step(
             &context,
-            || backend.stat(source, Follow::NoFollow, StatSync::Refresh, context.child()),
+            || {
+                mounts.preflight(source, &context, |ctx| {
+                    backend.stat(source, Follow::NoFollow, StatSync::Refresh, ctx)
+                })
+            },
             &mut report,
             &mut last,
             progress,
@@ -800,17 +809,19 @@ async fn run_batch(
             if m.kind == EntryKind::Directory {
                 let planned = preflight_step(
                     &context,
-                    || async {
-                        plan_tree_ref(
-                            backend,
-                            source.clone(),
-                            m.local_identity.ok_or_else(|| {
-                                VfsError::InvalidInput("Идентичность папки недоступна.".into())
-                            })?,
-                            TreeLimits::default(),
-                            context.child(),
-                        )
-                        .await
+                    || {
+                        mounts.preflight(source, &context, |ctx| async move {
+                            plan_tree_ref(
+                                backend,
+                                source.clone(),
+                                m.local_identity.ok_or_else(|| {
+                                    VfsError::InvalidInput("Идентичность папки недоступна.".into())
+                                })?,
+                                TreeLimits::default(),
+                                ctx,
+                            )
+                            .await
+                        })
                     },
                     &mut report,
                     &mut last,
@@ -873,13 +884,17 @@ async fn run_batch(
     let mut max_name_bytes = 255;
     let space = preflight_step(
         &context,
-        || backend.filesystem_space(&target, context.child()),
+        || mounts.preflight(&target, &context, |ctx| backend.filesystem_space(&target, ctx)),
         &mut report,
         &mut last,
         progress,
     )
     .await;
     if context.check().is_err() {
+        report.phase = 4;
+        return report;
+    }
+    if matches!(space, Err(VfsError::Cancelled | VfsError::Timeout)) {
         report.phase = 4;
         return report;
     }
@@ -978,11 +993,14 @@ async fn run_batch(
         // re-check must not overrule it, or the confirmation would be meaningless.
         let recheck = if index % SPACE_RECHECK_INTERVAL == 0 { index == 0 } else { false };
         if !batch.allow_low_space && (recheck || next_needed > 0) {
-            let observed = backend
-                .filesystem_space(&target, context.child())
-                .await
-                .ok()
-                .map(|space| space.available_bytes);
+            let space = mounts
+                .preflight(&target, &context, |ctx| backend.filesystem_space(&target, ctx))
+                .await;
+            if matches!(space, Err(VfsError::Cancelled | VfsError::Timeout)) {
+                report.phase = 4;
+                return report;
+            }
+            let observed = space.ok().map(|v| v.available_bytes);
             match hics_fm_core::batch_space(index, SPACE_RECHECK_INTERVAL, next_needed, observed) {
                 hics_fm_core::BatchSpace::Stop => {
                     report.space_warning_kind = "short".into();
