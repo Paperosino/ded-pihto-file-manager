@@ -1623,6 +1623,30 @@
     <context>
         <name>PropertiesDialog</name>
         <message>
+            <source>Calculate space used</source>
+            <translation>Рассчитать занятое место</translation>
+        </message>
+        <message>
+            <source>Cancel calculation</source>
+            <translation>Отменить подсчёт</translation>
+        </message>
+        <message>
+            <source>Space used (unique files): %1 (%2 bytes)</source>
+            <translation>Занято без повторного учёта ссылок: %1 (%2 байт)</translation>
+        </message>
+        <message>
+            <source>Could not measure all items. Try again.</source>
+            <translation>Не удалось учесть все объекты. Повторите попытку.</translation>
+        </message>
+        <message>
+            <source>Calculating space used…</source>
+            <translation>Вычисляется занятое место…</translation>
+        </message>
+        <message>
+            <source>Default ACLs apply only to newly created items. Existing items keep their permissions.</source>
+            <translation>Списки доступа по умолчанию действуют только для новых объектов. Права существующих объектов сохраняются.</translation>
+        </message>
+        <message>
             <source>write</source>
             <translation>запись</translation>
         </message>

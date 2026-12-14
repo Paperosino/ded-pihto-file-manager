@@ -1623,6 +1623,30 @@
     <context>
         <name>PropertiesDialog</name>
         <message>
+            <source>Calculate space used</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáĺĉúĺáţé šṕáĉé úšéđ·······</translation>
+        </message>
+        <message>
+            <source>Cancel calculation</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńĉéĺ ĉáĺĉúĺáţíóń······</translation>
+        </message>
+        <message>
+            <source>Space used (unique files): %1 (%2 bytes)</source>
+            <translation>Ĥíĉš Fíĺéš: Šṕáĉé úšéđ (úńíqúé ƒíĺéš): %1 (%2 ƀýţéš)··············</translation>
+        </message>
+        <message>
+            <source>Could not measure all items. Try again.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ méášúŕé áĺĺ íţémš. Ţŕý áĝáíń.·············</translation>
+        </message>
+        <message>
+            <source>Calculating space used…</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáĺĉúĺáţíńĝ šṕáĉé úšéđ…········</translation>
+        </message>
+        <message>
+            <source>Default ACLs apply only to newly created items. Existing items keep their permissions.</source>
+            <translation>Ĥíĉš Fíĺéš: Đéƒáúĺţ ÁĈĹš áṕṕĺý óńĺý ţó ńéŵĺý ĉŕéáţéđ íţémš. Éẋíšţíńĝ íţémš ķééṕ ţĥéíŕ ṕéŕmíššíóńš.······························</translation>
+        </message>
+        <message>
             <source>write</source>
             <translation>Ĥíĉš Fíĺéš: ŵŕíţé·</translation>
         </message>

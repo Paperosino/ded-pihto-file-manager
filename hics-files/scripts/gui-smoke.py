@@ -156,6 +156,15 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         raise SystemExit("raw destination uses an existing directory; mkdir editing has its own fixture")
     folder_name = os.fsdecode(b"folder-\xff\n") if raw_destination else "folder"
     (home / folder_name).mkdir()
+    if os.environ.get("HICS_FM_SMOKE_PROPERTIES") == "1":
+        (home / folder_name / "sub").mkdir()
+        payload = home / folder_name / "plain"
+        with payload.open("wb") as stream:
+            stream.write(os.urandom(65536))
+            os.fsync(stream.fileno())
+        os.link(payload, home / folder_name / "sub" / "alias")
+        (home / folder_name / ".hidden").touch()
+        (home / folder_name / "broken").symlink_to("missing")
     if active_pane_probe:
         (home / folder_name / "left-note.txt").write_bytes(b"left pane data")
         right = home / folder_name / "right"
@@ -268,6 +277,23 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         with open(os.fsencode(home) + b"/raw-\xff.txt", "wb") as source:
             source.write(b"raw rename contents")
     environment = dict(os.environ)
+    if environment.get("HICS_FM_SMOKE_PROPERTIES") == "1":
+        import grp
+        import pwd
+        stat = (home / "file2.txt").stat()
+        try:
+            owner = pwd.getpwuid(stat.st_uid).pw_name
+        except KeyError:
+            owner = str(stat.st_uid)
+        try:
+            group = grp.getgrgid(stat.st_gid).gr_name
+        except KeyError:
+            group = str(stat.st_gid)
+        environment["HICS_FM_EXPECT_OWNER"] = f"{owner}:{group}"
+        environment["HICS_FM_EXPECT_MODIFIED"] = str(stat.st_mtime_ns)
+        usage = sum(item.lstat().st_blocks * 512 for item in (home / folder_name).iterdir())
+        assert payload.stat().st_blocks > 0
+        environment["HICS_FM_EXPECT_USAGE"] = str(usage)
     live_times = args.live_times or environment.get("HICS_FM_SMOKE_LIVE_TIMES") == "1"
     if live_times:
         incompatible = [key for key, value in environment.items()

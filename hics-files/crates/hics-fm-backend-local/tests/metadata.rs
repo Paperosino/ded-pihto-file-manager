@@ -304,3 +304,30 @@ async fn shared_backend_crosses_threads_with_independent_contexts()
     assert_eq!(Arc::strong_count(&backend), 1);
     Ok(())
 }
+
+#[tokio::test]
+async fn size_walk_cancels_and_never_counts_a_link_target() -> Result<(), Box<dyn std::error::Error>>
+{
+    use std::os::unix::fs::MetadataExt;
+    let root = tempfile::tempdir()?;
+    let folder = root.path().join("folder");
+    fs::create_dir(&folder)?;
+    fs::write(root.path().join("outside"), vec![1; 65536])?;
+    symlink("../outside", folder.join("link"))?;
+    symlink(".", folder.join("loop"))?;
+    symlink("folder", root.path().join("alias"))?;
+    let uri = Uri::from_absolute_bytes(folder.as_os_str().as_bytes())?;
+    let alias = Uri::from_absolute_bytes(root.path().join("alias").as_os_str().as_bytes())?;
+    let context = OpContext::new(DirGeneration(1));
+    let cancelled = context.child();
+    cancelled.cancellation.cancel();
+    assert!(matches!(LocalBackend.directory_size(&uri, cancelled).await, Err(VfsError::Cancelled)));
+    let context = OpContext::new(DirGeneration(2));
+    assert!(LocalBackend.directory_size(&alias, context.child()).await.is_err());
+    let tally = LocalBackend.directory_size(&uri, context).await?;
+    assert_eq!(tally.entries(), 2);
+    let links = fs::symlink_metadata(folder.join("link"))?.blocks()
+        + fs::symlink_metadata(folder.join("loop"))?.blocks();
+    assert_eq!(tally.allocated(), links * 512);
+    Ok(())
+}

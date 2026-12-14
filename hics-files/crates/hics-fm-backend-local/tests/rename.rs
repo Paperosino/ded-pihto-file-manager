@@ -341,3 +341,33 @@ async fn captured_destination_parent_replacement_is_rejected_before_rename()
     assert!(!old.join("source").exists(), "nothing may be written into the old parent");
     Ok(())
 }
+
+#[tokio::test]
+async fn canonical_equivalence_never_rewrites_a_destination()
+-> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    let source = dir.path().join("original");
+    let composed = dir.path().join("ёж.txt");
+    let decomposed = dir.path().join("е\u{308}ж.txt");
+    fs::write(&source, b"changed name")?;
+    fs::write(&composed, b"existing")?;
+    let inode = source.metadata()?.ino();
+    LocalBackend
+        .rename(&uri(&source)?, &uri(&decomposed)?, RenameFlags::NoReplace, context())
+        .await?;
+    assert_eq!(decomposed.metadata()?.ino(), inode);
+    assert_eq!(fs::read(&composed)?, b"existing");
+    assert_eq!(fs::read(&decomposed)?, b"changed name");
+    let names = fs::read_dir(dir.path())?
+        .map(|entry| entry.map(|e| e.file_name()))
+        .collect::<Result<std::collections::BTreeSet<_>, _>>()?;
+    assert_eq!(
+        names,
+        [
+            composed.file_name().ok_or("NFC")?.to_owned(),
+            decomposed.file_name().ok_or("NFD")?.to_owned()
+        ]
+        .into()
+    );
+    Ok(())
+}

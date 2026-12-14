@@ -9,7 +9,13 @@ bool localized_file_types_contract() {
         text = hics_mime_description(QStringLiteral("text/plain"));
         image = hics_mime_description(QStringLiteral("image/png"));
         const QMimeDatabase provider;
-        workerValid = !text.isEmpty() && !image.isEmpty()
+        bool knownTypes = true;
+        for (const auto& id : {QStringLiteral("application/pdf"), QStringLiteral("application/zip"),
+                               QStringLiteral("image/jpeg"), QStringLiteral("audio/mpeg")}) {
+            const auto label = hics_mime_description(id);
+            knownTypes &= !label.isEmpty() && label!=id && label==provider.mimeTypeForName(id).comment();
+        }
+        workerValid = knownTypes && !text.isEmpty() && !image.isEmpty()
             && text != QStringLiteral("text/plain") && image != QStringLiteral("image/png")
             && text == provider.mimeTypeForName(QStringLiteral("text/plain")).comment()
             && image == provider.mimeTypeForName(QStringLiteral("image/png")).comment()

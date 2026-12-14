@@ -277,6 +277,84 @@ fn join_child(parent: &Uri, entry: &DirEntry) -> Result<Uri, VfsError> {
     Uri::from_absolute_bytes(&bytes).map_err(|error| VfsError::InvalidInput(error.to_string()))
 }
 
+// A vanished leaf is skipped without losing the rest of this batch.
+fn populate_listing_metadata(
+    fd: std::os::fd::RawFd,
+    entry: &mut DirEntry,
+    uri: &Uri,
+    options: &ListOptions,
+    maintenance: Option<&hics_fm_vfs::mounts::Maintenance>,
+    context: &OpContext,
+) -> Result<bool, VfsError> {
+    if options.stat_all || entry.kind == EntryKind::Unknown {
+        if let Some(scan) = maintenance {
+            scan.checkpoint(context)?;
+        }
+        // REQ-META-036: a row needs the basic statistics and nothing else; birth
+        // time and mount id are asked for only on the lazy path that compares them.
+        match sys::stat_listing_at(fd, entry.name.as_bytes(), options.stat_sync) {
+            Ok(meta) => {
+                if meta.kind != EntryKind::Unknown {
+                    entry.kind = meta.kind;
+                }
+                entry.size = meta.size;
+                entry.uid = meta.uid;
+                entry.gid = meta.gid;
+                entry.nlink = meta.nlink;
+                // REQ-META-004: the allocated size is what a sparse file actually
+                // occupies; the logical size alone overstates it by the size of
+                // every hole.
+                entry.allocated = meta.blocks.and_then(|blocks| blocks.checked_mul(512));
+                entry.modified = meta.mtime;
+                entry.local_identity = meta.local_identity;
+            },
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+            Err(error) => return Err(VfsError::from_io(error, uri)),
+        }
+    }
+    Ok(true)
+}
+
+#[test]
+fn unknown_dirent_uses_nofollow_stat_even_without_eager_metadata()
+-> Result<(), Box<dyn std::error::Error>> {
+    let root = tempfile::tempdir()?;
+    let directory = std::fs::File::open(root.path())?;
+    let _socket = std::os::unix::net::UnixListener::bind(root.path().join("socket"))?;
+    std::fs::write(root.path().join("regular"), b"abc")?;
+    std::fs::create_dir(root.path().join("folder"))?;
+    std::os::unix::fs::symlink("absent", root.path().join("link"))?;
+    let mut options = ListOptions::default();
+    options.stat_all = false;
+    let uri = Uri::from_absolute_bytes(root.path().as_os_str().as_bytes())?;
+    let context = OpContext::new(hics_fm_core::DirGeneration(1));
+    for (name, kind) in [
+        ("socket", EntryKind::Special),
+        ("regular", EntryKind::File),
+        ("folder", EntryKind::Directory),
+        ("link", EntryKind::Symlink),
+        ("missing", EntryKind::Unknown),
+    ] {
+        let mut entry = DirEntry::new(
+            EntryId(1),
+            EntryName::new(name.as_bytes().to_vec())?,
+            sys::kind(libc::DT_UNKNOWN),
+        );
+        let present = populate_listing_metadata(
+            directory.as_raw_fd(),
+            &mut entry,
+            &uri,
+            &options,
+            None,
+            &context,
+        )?;
+        assert_eq!(present, name != "missing");
+        assert_eq!(entry.kind, kind);
+        assert_eq!(entry.local_identity.is_some(), present);
+    }
+    Ok(())
+}
+
 fn list_directory(
     uri: &Uri,
     options: &ListOptions,
@@ -348,29 +426,8 @@ fn list_directory(
                 .checked_add(1)
                 .ok_or_else(|| VfsError::InvalidInput("entry identity exhausted".into()))?;
             let mut entry = DirEntry::new(EntryId(next_id), name, sys::kind(raw_type));
-            if options.stat_all || entry.kind == EntryKind::Unknown {
-                if let Some(scan) = maintenance {
-                    scan.checkpoint(context)?;
-                }
-                // REQ-META-036: a row needs the basic statistics and nothing else; birth
-                // time and mount id are asked for only on the lazy path that compares them.
-                match sys::stat_listing_at(fd, entry.name.as_bytes(), options.stat_sync) {
-                    Ok(meta) => {
-                        if meta.kind != EntryKind::Unknown {
-                            entry.kind = meta.kind;
-                        }
-                        entry.size = meta.size;
-                        entry.nlink = meta.nlink;
-                        // REQ-META-004: the allocated size is what a sparse file actually
-                        // occupies; the logical size alone overstates it by the size of
-                        // every hole.
-                        entry.allocated = meta.blocks.and_then(|blocks| blocks.checked_mul(512));
-                        entry.modified = meta.mtime;
-                        entry.local_identity = meta.local_identity;
-                    },
-                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
-                    Err(error) => return Err(VfsError::from_io(error, uri)),
-                }
+            if !populate_listing_metadata(fd, &mut entry, uri, options, maintenance, context)? {
+                continue;
             }
             entries.push(entry);
             if entries.len() == options.batch_max {
@@ -459,11 +516,27 @@ impl LocalBackend {
             context.check()?;
             let plan = hics_fm_vfs::mounts::MountPlan::load().await;
             let mut tally = hics_fm_core::SizeTally::default();
-            let mut pending = vec![uri];
-            while let Some(directory) = pending.pop() {
+            let root = LocalBackend
+                .stat(
+                    &uri,
+                    hics_fm_vfs::Follow::NoFollow,
+                    hics_fm_vfs::StatSync::Refresh,
+                    context.child(),
+                )
+                .await?;
+            let root_id =
+                root.local_identity.ok_or_else(|| VfsError::SourceChanged { uri: uri.clone() })?;
+            let mut visited = std::collections::HashSet::from([(
+                root_id.device_major,
+                root_id.device_minor,
+                root_id.inode,
+            )]);
+            let mut pending = vec![(uri, root_id)];
+            while let Some((directory, expected)) = pending.pop() {
                 context.check()?;
                 let mut options = ListOptions::default();
                 options.include_hidden = true;
+                options.expected_directory = Some(expected);
                 options.stat_all = true;
                 let gate = plan
                     .lookup(&directory)
@@ -475,28 +548,23 @@ impl LocalBackend {
                 while let Some(batch) = stream.next().await {
                     let batch = batch?;
                     for entry in &batch.entries {
-                        let identity = entry.local_identity.as_ref().map(|local| {
-                            (
-                                (u64::from(local.device_major) << 32)
-                                    | u64::from(local.device_minor),
-                                local.inode,
-                            )
-                        });
-                        if entry.kind == EntryKind::Directory {
-                            // A directory occupies its own blocks; its contents are counted
-                            // as the walk reaches them.
-                            tally.add(
-                                identity,
-                                entry.allocated.unwrap_or(0),
-                                entry.size.unwrap_or(0),
-                            );
-                            if let Ok(child) = join_child(&directory, entry) {
-                                pending.push(child);
-                            }
-                            continue;
+                        context.check()?;
+                        let id = entry
+                            .local_identity
+                            .ok_or_else(|| VfsError::SourceChanged { uri: directory.clone() })?;
+                        let identity = (
+                            (u64::from(id.device_major) << 32) | u64::from(id.device_minor),
+                            id.inode,
+                        );
+                        let (Some(allocated), Some(logical)) = (entry.allocated, entry.size) else {
+                            return Err(VfsError::InvalidInput("missing size metadata".into()));
+                        };
+                        tally.add(Some(identity), allocated, logical);
+                        if entry.kind == EntryKind::Directory
+                            && visited.insert((id.device_major, id.device_minor, id.inode))
+                        {
+                            pending.push((join_child(&directory, entry)?, id));
                         }
-                        // A symlink is measured as the link itself, never its target.
-                        tally.add(identity, entry.allocated.unwrap_or(0), entry.size.unwrap_or(0));
                     }
                 }
                 stream.close().await.map_err(|error| VfsError::InvalidInput(error.to_string()))?;

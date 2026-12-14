@@ -36,6 +36,13 @@ Dialog {
     }
     contentItem: ScrollView {
         id: scroll
+        Connections {
+            target: metadata
+            function onRequestedUriChanged() {
+                scroll.contentItem.cancelFlick()
+                scroll.contentItem.contentY = scroll.contentItem.originY
+            }
+        }
 
         clip: true
         contentWidth: availableWidth
@@ -91,8 +98,9 @@ Dialog {
             }
             PropertyField {
                 Layout.fillWidth: true
+                objectName: "propertiesTypeField"
                 label: qsTr("Type")
-                value: [qsTr("Unknown"), qsTr("Folder"), qsTr("File"), qsTr("Symbolic link"), qsTr("Special file")][metadata.kind]
+                value: metadata.fileType || [qsTr("Unknown"), qsTr("Folder"), qsTr("File"), qsTr("Symbolic link"), qsTr("Special file")][metadata.kind]
                 visible: !metadata.busy && !metadata.error.length
             }
             // REQ-I18N-012/013: the human-readable size follows the locale, while the exact byte
@@ -109,7 +117,39 @@ Dialog {
                     const human = Format.dataSizeText(metadata.size);
                     return human.length ? qsTr("%1 (%2 bytes)").arg(human).arg(exact) : qsTr("Unavailable");
                 }
-                visible: !metadata.busy && !metadata.error.length
+                visible: !metadata.busy && !metadata.error.length && metadata.kind !== 1
+            }
+            ColumnLayout {
+                visible: !metadata.busy && !metadata.error.length && metadata.kind === 1 && !metadata.cloudFolder
+                Layout.fillWidth: true
+                spacing: Theme.small
+                ToolbarButton {
+                    objectName: "folderMeasure"
+                    text: metadata.measuring ? qsTr("Cancel calculation") : qsTr("Calculate space used")
+                    symbol: metadata.measuring ? "close" : "folder"
+                    onClicked: metadata.measure()
+                }
+                Label {
+                    id: usageLabel
+                    objectName: "folderUsage"
+                    onTextChanged: if (usageLabel.text.length && metadata.kind === 1) Qt.callLater(revealUsage)
+                    function revealUsage() {
+                        if (!visible || !dialog.opened) return
+                        fields.ensurePolished()
+                        const viewport = scroll.contentItem
+                        const top = mapToItem(viewport, 0, 0).y
+                        const bottom = top + height
+                        if (top < 0) viewport.contentY += top
+                        else if (bottom > viewport.height) viewport.contentY += bottom - viewport.height
+                    }
+                    Layout.fillWidth: true
+                    color: metadata.usage === "error" ? Theme.error : Theme.onSurfaceVariant
+                    visible: metadata.measuring || metadata.usage.length > 0
+                    wrapMode: Text.Wrap
+                    text: metadata.measuring ? qsTr("Calculating space used…")
+                        : metadata.usage === "error" ? qsTr("Could not measure all items. Try again.")
+                        : metadata.usage.length ? qsTr("Space used (unique files): %1 (%2 bytes)").arg(Format.dataSizeText(metadata.usage)).arg(Format.exactBytesText(metadata.usage)) : ""
+                }
             }
             PropertyField {
                 Layout.fillWidth: true
@@ -118,7 +158,8 @@ Dialog {
                 HoverHandler { id: modeHover }
                 MetadataTip {
                     visible: modeHover.hovered && metadata.permissions.length > 0 && dialog.opened
-                    text: metadata.permissions
+                    objectName: "propertiesPermissionsTip"
+                    text: metadata.kind === 1 ? metadata.permissions + "\n" + qsTr("Default ACLs apply only to newly created items. Existing items keep their permissions.") : metadata.permissions
                 }
                 value: metadata.permissions || qsTr("Unavailable")
                 visible: !metadata.busy && !metadata.error.length
@@ -379,6 +420,7 @@ Dialog {
             }
             PropertyField {
                 Layout.fillWidth: true
+                objectName: "propertiesOwnerField"
                 label: qsTr("Owner")
                 value: metadata.owner || qsTr("Unavailable")
                 visible: !metadata.busy && !metadata.error.length
@@ -406,6 +448,7 @@ Dialog {
             // which case the link count is the only bound available.
             PropertyField {
                 Layout.fillWidth: true
+                objectName: "propertiesCountField"
                 label: qsTr("Items")
                 value: metadata.itemCount
                 visible: !metadata.busy && !metadata.error.length && metadata.itemCount.length > 0 && metadata.kind === 1

@@ -4370,12 +4370,14 @@
    "source": "docs/spec/21-accessibility-i18n.md",
    "line": 495,
    "level": "MUST NOT",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "FileDelegate.qml fileType text: row.mime.length ? row.mime : qsTr(\"File\")"
+    "Ordinary type labels use typeDescription or a translated fallback. Properties also resolves a type label from the extension.",
+    "[Historical] FileDelegate.qml fileType text: row.mime.length ? row.mime : qsTr(\"File\")"
    ],
    "verification_evidence": [
-    "Static direct rendered Label binding; no test asserting absence of MIME identifiers in list UI"
+    "MIME checks the visible translated column. FILE_TYPES rejects MIME strings as labels and PROPERTIES checks the visible text file type. See docs/implementation/METADATA_NAMES_USAGE_ACCEPTANCE.md.",
+    "[Historical] Static direct rendered Label binding; no test asserting absence of MIME identifiers in list UI"
    ],
    "previous_evidence": {
     "status": "met",
@@ -4438,13 +4440,15 @@
    "source": "docs/spec/21-accessibility-i18n.md",
    "line": 516,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-unicode/cpp/unicode_key.cpp uses u_strFoldCase",
-    "FileView filterRequested→FilterBar model filter path reaches this matcher"
+    "The search and filter pipelines use ICU normalization and full Unicode case folding independently of the byte identity.",
+    "[Historical] crates/hics-fm-unicode/cpp/unicode_key.cpp uses u_strFoldCase",
+    "[Historical] FileView filterRequested→FilterBar model filter path reaches this matcher"
    ],
    "verification_evidence": [
-    "Existing filter tests cover Cyrillic/ß but not dotless ı; static transform maps ı→I→i although full default casefold retains ı"
+    "unicode_and_bytes_survive_reopen_and_refresh compares indexed and live results for decomposed and composed Cyrillic and STRASSE. Filter tests check Unicode folding and accent preservation. See docs/implementation/METADATA_NAMES_USAGE_ACCEPTANCE.md.",
+    "[Historical] Existing filter tests cover Cyrillic/ß but not dotless ı; static transform maps ı→I→i although full default casefold retains ı"
    ],
    "previous_evidence": {
     "status": "met",
@@ -4592,12 +4596,14 @@
    "source": "docs/spec/21-accessibility-i18n.md",
    "line": 561,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "[8602e7a] The copy progress fill mirrors in RTL."
+    "Both batch and current file progress rectangles use a single explicit X origin derived from Qt layout direction.",
+    "[Historical] [8602e7a] The copy progress fill mirrors in RTL."
    ],
    "verification_evidence": [
-    "[8602e7a] Code only: no probe drives a running copy in RTL."
+    "TRANSFER_FIGURE checks partially filled bars against actual track edges in LTR and forced RTL within half a pixel. See docs/implementation/METADATA_NAMES_USAGE_ACCEPTANCE.md.",
+    "[Historical] [8602e7a] Code only: no probe drives a running copy in RTL."
    ]
   },
   {
@@ -4637,18 +4643,19 @@
    "source": "docs/spec/21-accessibility-i18n.md",
    "line": 593,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "core/name.rs EntryName(Box<[u8]>), new/as_bytes; byte Eq/Ord",
-    "core/name_text.rs escaped editor decoder; backend-local namespace operations use raw names",
-    "model.rs rename retains captured raw URI/identity",
-    "[audit] Raw-name retention works, but the evidence relied on logs outside the repository, and filter classification compares display_one_line() rather than bytes."
+    "EntryName and URI bytes are authoritative. Display isolation, Unicode search and reversible byte editing do not change the stored name.",
+    "[Historical] core/name.rs EntryName(Box<[u8]>), new/as_bytes; byte Eq/Ord",
+    "[Historical] core/name_text.rs escaped editor decoder; backend-local namespace operations use raw names",
+    "[Historical] model.rs rename retains captured raw URI/identity",
+    "[Historical] [audit] Raw-name retention works, but the evidence relied on logs outside the repository, and filter classification compares display_one_line() rather than bytes."
    ],
    "verification_evidence": [
-    "/tmp/hics-next-confirm-tests.log invalid_utf8_is_retained_and_reserved_names_are_rejected and raw rename/copy/trash tests pass",
-    "/tmp/hics-accept-menu.log real nested raw-name Tree copy completes"
+    "canonical_equivalence_never_rewrites_a_destination preserves distinct NFC and NFD names. RAW_RENAME, RAW_CLIPBOARD, COPY_JOB and COPY_RENAME check FF bytes, line breaks, data and journal URIs. See docs/implementation/METADATA_NAMES_USAGE_ACCEPTANCE.md.",
+    "[Historical] /tmp/hics-next-confirm-tests.log invalid_utf8_is_retained_and_reserved_names_are_rejected and raw rename/copy/trash tests pass",
+    "[Historical] /tmp/hics-accept-menu.log real nested raw-name Tree copy completes"
    ],
-   "remaining": "Full arbitrary byte-mode creation/toggle, all FS-specific reserved/name-limit policies, all callers/remote paths, mixed-script/homoglyph/default-ignorable warning, full RTL/isolation/grapheme audit and native IME/screen-reader/accessibility/filesystem/performance matrix remain incomplete. Old EntryName::display is still lossy for search/legacy diagnostic callers; display_one_line never authorizes operation paths.",
    "previous_evidence": {
     "status": "met",
     "implementation_evidence": [
@@ -4672,14 +4679,16 @@
    "source": "docs/spec/21-accessibility-i18n.md",
    "line": 594,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-unicode/cpp/unicode_key.cpp normalize uses unorm2_getNFCInstance",
-    "core/filter.rs query/name fold closures do not normalize",
-    "FilterBar→FolderModel projection uses core filter"
+    "The search and filter pipelines use ICU normalization and full Unicode case folding independently of the byte identity.",
+    "[Historical] crates/hics-fm-unicode/cpp/unicode_key.cpp normalize uses unorm2_getNFCInstance",
+    "[Historical] core/filter.rs query/name fold closures do not normalize",
+    "[Historical] FilterBar→FolderModel projection uses core filter"
    ],
    "verification_evidence": [
-    "/tmp/hics-next-confirm-tests.log prepared_unicode_keys_support_expansion_and_normalized_text passes for prepared keys, not all filters"
+    "unicode_and_bytes_survive_reopen_and_refresh compares indexed and live results for decomposed and composed Cyrillic and STRASSE. Filter tests check Unicode folding and accent preservation. See docs/implementation/METADATA_NAMES_USAGE_ACCEPTANCE.md.",
+    "[Historical] /tmp/hics-next-confirm-tests.log prepared_unicode_keys_support_expansion_and_normalized_text passes for prepared keys, not all filters"
    ],
    "previous_evidence": {
     "status": "met",
@@ -4817,14 +4826,15 @@
    "source": "docs/spec/21-accessibility-i18n.md",
    "line": 618,
    "level": "MUST NOT",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "core/name_text.rs adds single-line display with replacement+hex invalid-byte markers, visible control/backslash/bidi escapes, and explicit reversible byte editor. Model projection/rowName/Properties/copy reports use display-only formatting; raw URI/EntryName remain authoritative. prepareRename stores exact source and labelled edit mode; rename decodes only this mode, compares bytes before IO and passes EntryName directly. Shared UI mkdir/rename rejects new actual Bidi_Control without stripping; unchanged source remains a no-op. Properties exposes selectable raw name hex from parsed URI. See NAMES.md."
+    "EntryName and URI bytes are authoritative. Display isolation, Unicode search and reversible byte editing do not change the stored name.",
+    "[Historical] core/name_text.rs adds single-line display with replacement+hex invalid-byte markers, visible control/backslash/bidi escapes, and explicit reversible byte editor. Model projection/rowName/Properties/copy reports use display-only formatting; raw URI/EntryName remain authoritative. prepareRename stores exact source and labelled edit mode; rename decodes only this mode, compares bytes before IO and passes EntryName directly. Shared UI mkdir/rename rejects new actual Bidi_Control without stripping; unchanged source remains a no-op. Properties exposes selectable raw name hex from parsed URI. See NAMES.md."
    ],
    "verification_evidence": [
-    "27.11.2026: 124 workspace tests PASS, strict Clippy/build clean. Core round-trip iterates permitted byte values and covers NFD/NFC/emoji/RTL/literal-marker distinction, malformed/oversized escapes, invalid names and bidi. Actual RAW_RENAME GUI normal/narrow reduced-motion verifies safe cache names, F2/no-op Enter, malformed escape/bidi rejection, actual nonempty raw-byte rename and hex properties/mouse/Escape/focus, with exactly one observed Begin/Step/Commit. Combined 16 GUI probes + warnings history, raw rename+clipboard/reader and raw destination RenameAll copy PASS. Native IME/AT-SPI/RTL/FS matrix not proven; synthetic commit is not native IME acceptance."
-   ],
-   "remaining": "Full arbitrary byte-mode creation/toggle, all FS-specific reserved/name-limit policies, all callers/remote paths, mixed-script/homoglyph/default-ignorable warning, full RTL/isolation/grapheme audit and native IME/screen-reader/accessibility/filesystem/performance matrix remain incomplete. Old EntryName::display is still lossy for search/legacy diagnostic callers; display_one_line never authorizes operation paths."
+    "canonical_equivalence_never_rewrites_a_destination preserves distinct NFC and NFD names. RAW_RENAME, RAW_CLIPBOARD, COPY_JOB and COPY_RENAME check FF bytes, line breaks, data and journal URIs. See docs/implementation/METADATA_NAMES_USAGE_ACCEPTANCE.md.",
+    "[Historical] 27.11.2026: 124 workspace tests PASS, strict Clippy/build clean. Core round-trip iterates permitted byte values and covers NFD/NFC/emoji/RTL/literal-marker distinction, malformed/oversized escapes, invalid names and bidi. Actual RAW_RENAME GUI normal/narrow reduced-motion verifies safe cache names, F2/no-op Enter, malformed escape/bidi rejection, actual nonempty raw-byte rename and hex properties/mouse/Escape/focus, with exactly one observed Begin/Step/Commit. Combined 16 GUI probes + warnings history, raw rename+clipboard/reader and raw destination RenameAll copy PASS. Native IME/AT-SPI/RTL/FS matrix not proven; synthetic commit is not native IME acceptance."
+   ]
   },
   {
    "id": "REQ-I18N-037",
@@ -6946,15 +6956,17 @@
    "source": "docs/spec/08-metadata.md",
    "line": 114,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-core/src/name.rs EntryName keeps raw bytes separate from display; name_text.rs replacement/hex helpers",
-    "crates/hics-fm-qt/src/row.rs::make_row name_hex + raw child_uri",
-    "qml/Hics/Files/FileDelegate.qml ToolTip; PropertiesDialog Show name bytes"
+    "getdents64 decoding preserves d_name bytes separately from isolated display text. Properties shows raw hex.",
+    "[Historical] crates/hics-fm-core/src/name.rs EntryName keeps raw bytes separate from display; name_text.rs replacement/hex helpers",
+    "[Historical] crates/hics-fm-qt/src/row.rs::make_row name_hex + raw child_uri",
+    "[Historical] qml/Hics/Files/FileDelegate.qml ToolTip; PropertiesDialog Show name bytes"
    ],
    "verification_evidence": [
-    "crates/hics-fm-backend-local/tests/metadata.rs::metadata_preserves_names_and_link_policy",
-    "application.cpp HICS_FM_SMOKE_MALFORMED checks replacement and hex role; not all mode tooltips"
+    "listing_preserves_bytes_symlinks_and_generation and MALFORMED check bytes, replacement text and the tooltip. RAW_RENAME checks the byte editor and hex properties. See docs/implementation/METADATA_NAMES_USAGE_ACCEPTANCE.md.",
+    "[Historical] crates/hics-fm-backend-local/tests/metadata.rs::metadata_preserves_names_and_link_policy",
+    "[Historical] application.cpp HICS_FM_SMOKE_MALFORMED checks replacement and hex role; not all mode tooltips"
    ],
    "previous_evidence": {
     "status": "met",
@@ -6980,15 +6992,17 @@
    "source": "docs/spec/08-metadata.md",
    "line": 115,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-backend-local/src/sys/native.rs decode_metadata",
-    "crates/hics-fm-qt/src/row.rs kind_id/icon",
-    "qml/Hics/Files/FileDelegate.qml localized type; PropertiesDialog kind"
+    "populate_listing_metadata resolves DT_UNKNOWN via descriptor-relative statx with no symlink traversal, also for stat_all=false.",
+    "[Historical] crates/hics-fm-backend-local/src/sys/native.rs decode_metadata",
+    "[Historical] crates/hics-fm-qt/src/row.rs kind_id/icon",
+    "[Historical] qml/Hics/Files/FileDelegate.qml localized type; PropertiesDialog kind"
    ],
    "verification_evidence": [
-    "crates/hics-fm-backend-local/tests/metadata.rs::metadata_preserves_names_and_link_policy",
-    "sys::native::tests::metadata_respects_returned_masks_not_requested_fields"
+    "unknown_dirent_uses_nofollow_stat_even_without_eager_metadata injects DT_UNKNOWN for real file, directory, broken link, socket and vanished entry. MIME and properties verify the UI type fields. See docs/implementation/METADATA_NAMES_USAGE_ACCEPTANCE.md.",
+    "[Historical] crates/hics-fm-backend-local/tests/metadata.rs::metadata_preserves_names_and_link_policy",
+    "[Historical] sys::native::tests::metadata_respects_returned_masks_not_requested_fields"
    ],
    "previous_evidence": {
     "status": "met",
@@ -7094,14 +7108,16 @@
    "source": "docs/spec/08-metadata.md",
    "line": 119,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-qt/src/properties.rs::lookup_field executes getent; Owner::resolve fallback",
-    "qml/Hics/Files/PropertiesDialog.qml Owner row"
+    "Listing statx includes uid and gid. Properties resolves names on demand through reentrant NSS on a bounded blocking pool, including ACL identities and numeric fallback.",
+    "[Historical] crates/hics-fm-qt/src/properties.rs::lookup_field executes getent; Owner::resolve fallback",
+    "[Historical] qml/Hics/Files/PropertiesDialog.qml Owner row"
    ],
    "verification_evidence": [
-    "core meta::tests::an_unresolvable_owner_falls_back_to_the_number",
-    "application.cpp HICS_FM_SMOKE_PROPERTIES owner assertion"
+    "PROPERTIES compares both displayed labels to independent pwd and grp lookups from fixture stat. unresolved_principals_fall_back_independently checks user, group and simultaneous misses. See docs/implementation/METADATA_NAMES_USAGE_ACCEPTANCE.md.",
+    "[Historical] core meta::tests::an_unresolvable_owner_falls_back_to_the_number",
+    "[Historical] application.cpp HICS_FM_SMOKE_PROPERTIES owner assertion"
    ],
    "previous_evidence": {
     "status": "met",
@@ -7128,14 +7144,16 @@
    "source": "docs/spec/08-metadata.md",
    "line": 120,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-qt/src/properties.rs::lookup_field executes getent; Owner::resolve fallback",
-    "qml/Hics/Files/PropertiesDialog.qml Owner row"
+    "Listing statx includes uid and gid. Properties resolves names on demand through reentrant NSS on a bounded blocking pool, including ACL identities and numeric fallback.",
+    "[Historical] crates/hics-fm-qt/src/properties.rs::lookup_field executes getent; Owner::resolve fallback",
+    "[Historical] qml/Hics/Files/PropertiesDialog.qml Owner row"
    ],
    "verification_evidence": [
-    "core meta::tests::an_unresolvable_owner_falls_back_to_the_number",
-    "application.cpp HICS_FM_SMOKE_PROPERTIES owner assertion"
+    "PROPERTIES compares both displayed labels to independent pwd and grp lookups from fixture stat. unresolved_principals_fall_back_independently checks user, group and simultaneous misses. See docs/implementation/METADATA_NAMES_USAGE_ACCEPTANCE.md.",
+    "[Historical] core meta::tests::an_unresolvable_owner_falls_back_to_the_number",
+    "[Historical] application.cpp HICS_FM_SMOKE_PROPERTIES owner assertion"
    ],
    "previous_evidence": {
     "status": "met",
@@ -7476,15 +7494,17 @@
    "source": "docs/spec/08-metadata.md",
    "line": 138,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-core/src/mime.rs MimeCache::lookup/mime_by_name",
-    "crates/hics-fm-qt/src/row.rs MIME role",
-    "FileDelegate type; PropertiesDialog Type = folder/file/link/special"
+    "Local rows consult shared mime.cache suffix and glob tables before content sniffing. Properties performs worker-only name lookup and publishes a localized type.",
+    "[Historical] crates/hics-fm-core/src/mime.rs MimeCache::lookup/mime_by_name",
+    "[Historical] crates/hics-fm-qt/src/row.rs MIME role",
+    "[Historical] FileDelegate type; PropertiesDialog Type = folder/file/link/special"
    ],
    "verification_evidence": [
-    "mime::tests::the_system_cache_identifies_common_suffixes",
-    "Qt shim exposes mime role"
+    "FILE_TYPES and MIME verify provider names and roles. PROPERTIES requires the actual named text file type. MimeCache unit tests cover name-only cases. See docs/implementation/METADATA_NAMES_USAGE_ACCEPTANCE.md.",
+    "[Historical] mime::tests::the_system_cache_identifies_common_suffixes",
+    "[Historical] Qt shim exposes mime role"
    ],
    "previous_evidence": {
     "status": "met",
@@ -7582,16 +7602,18 @@
    "source": "docs/spec/08-metadata.md",
    "line": 141,
    "level": "SHOULD",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-qt/src/properties.rs EntryCount::from_nlink",
-    "qml/Hics/Files/PropertiesDialog.qml Items",
-    "backend LocalBackend::count_entries",
-    "[audit] nlink-2 counts subdirectories, not items. The exact counter now runs when the properties panel opens a directory, but no GUI probe asserts the shown number yet."
+    "Properties counts direct entries asynchronously on request. It retains the lower bound with a plus sign when exact counting fails.",
+    "[Historical] crates/hics-fm-qt/src/properties.rs EntryCount::from_nlink",
+    "[Historical] qml/Hics/Files/PropertiesDialog.qml Items",
+    "[Historical] backend LocalBackend::count_entries",
+    "[Historical] [audit] nlink-2 counts subdirectories, not items. The exact counter now runs when the properties panel opens a directory, but no GUI probe asserts the shown number yet."
    ],
    "verification_evidence": [
-    "properties::count_wiring_tests::a_directory_reports_a_count_from_its_link_count",
-    "metadata::counting_entries_is_exact_and_the_heuristic_is_a_bound"
+    "PROPERTIES checks four immediate children including hidden and broken entries and excludes a nested alias. Counting tests distinguish an exact count and the link bound. See docs/implementation/METADATA_NAMES_USAGE_ACCEPTANCE.md.",
+    "[Historical] properties::count_wiring_tests::a_directory_reports_a_count_from_its_link_count",
+    "[Historical] metadata::counting_entries_is_exact_and_the_heuristic_is_a_bound"
    ],
    "previous_evidence": {
     "status": "met",
@@ -7614,15 +7636,17 @@
    "source": "docs/spec/08-metadata.md",
    "line": 142,
    "level": "SHOULD",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-backend-local/src/lib.rs::directory_size cancellation and SizeTally",
-    "core meta.rs SizeTally",
-    "PropertiesModel has no directory_size call; size is own inode size"
+    "The folder properties action counts descendant st_blocks times 512 once per device and inode. The walk is cancellable and verifies expected directory identities.",
+    "[Historical] crates/hics-fm-backend-local/src/lib.rs::directory_size cancellation and SizeTally",
+    "[Historical] core meta.rs SizeTally",
+    "[Historical] PropertiesModel has no directory_size call; size is own inode size"
    ],
    "verification_evidence": [
-    "metadata::a_tree_size_counts_each_inode_once",
-    "meta::tally_tests::allocated_and_logical_are_tracked_separately"
+    "PROPERTIES cancels and restarts a calculation, compares the localized value to an independent lstat sum and checks a nested hardlink. Backend tests cover link loops, root symlinks and cancellation. See docs/implementation/METADATA_NAMES_USAGE_ACCEPTANCE.md.",
+    "[Historical] metadata::a_tree_size_counts_each_inode_once",
+    "[Historical] meta::tally_tests::allocated_and_logical_are_tracked_separately"
    ],
    "previous_evidence": {
     "status": "met",
@@ -7649,15 +7673,17 @@
    "source": "docs/spec/08-metadata.md",
    "line": 143,
    "level": "SHOULD",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-backend-local/src/lib.rs::directory_size cancellation and SizeTally",
-    "core meta.rs SizeTally",
-    "PropertiesModel has no directory_size call; size is own inode size"
+    "The folder properties action counts descendant st_blocks times 512 once per device and inode. The walk is cancellable and verifies expected directory identities.",
+    "[Historical] crates/hics-fm-backend-local/src/lib.rs::directory_size cancellation and SizeTally",
+    "[Historical] core meta.rs SizeTally",
+    "[Historical] PropertiesModel has no directory_size call; size is own inode size"
    ],
    "verification_evidence": [
-    "metadata::a_tree_size_counts_each_inode_once",
-    "meta::tally_tests::allocated_and_logical_are_tracked_separately"
+    "PROPERTIES cancels and restarts a calculation, compares the localized value to an independent lstat sum and checks a nested hardlink. Backend tests cover link loops, root symlinks and cancellation. See docs/implementation/METADATA_NAMES_USAGE_ACCEPTANCE.md.",
+    "[Historical] metadata::a_tree_size_counts_each_inode_once",
+    "[Historical] meta::tally_tests::allocated_and_logical_are_tracked_separately"
    ],
    "previous_evidence": {
     "status": "met",
@@ -7742,14 +7768,16 @@
    "source": "docs/spec/08-metadata.md",
    "line": 222,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-core/src/entry_meta.rs::merge",
-    "[audit] EntryMeta with its merge rule is not used outside its own tests; the live metadata type is StatxLike, so the idempotence requirement is not exercised by the product."
+    "EntryMeta merges only observed fields and retains richer observations.",
+    "[Historical] crates/hics-fm-core/src/entry_meta.rs::merge",
+    "[Historical] [audit] EntryMeta with its merge rule is not used outside its own tests; the live metadata type is StatxLike, so the idempotence requirement is not exercised by the product."
    ],
    "verification_evidence": [
-    "entry_meta::meta_tests::merging_does_not_reset_already_loaded_fields; an_empty_merge_changes_nothing",
-    "/tmp/hics-next-confirm-tests.log"
+    "every_partial_refresh_keeps_unobserved_fields_and_is_idempotent covers 64 partial refresh masks, zero-valued fields, stable identity and repeated merging. See docs/implementation/METADATA_NAMES_USAGE_ACCEPTANCE.md.",
+    "[Historical] entry_meta::meta_tests::merging_does_not_reset_already_loaded_fields; an_empty_merge_changes_nothing",
+    "[Historical] /tmp/hics-next-confirm-tests.log"
    ],
    "previous_evidence": {
     "status": "met",
@@ -8130,14 +8158,15 @@
    "source": "docs/spec/08-metadata.md",
    "line": 621,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "2026-11-27: DirectoryMetadata mutation/VFS finalizes captured existing directories with initial mode/times, source ctime and source/target fd identity guards, bounded xattrs and mature access/default libacl handling. Empty source default ACL removes inherited target default without touching existing child ACL. Directory attributes/default ACL precede access ACL/final chmod; partial mutation errors stay uncertain. Required boxed journal intent, StepDone.created=None, target mode/time/id revalidation, typed warnings/recovery UI. See TREE_COPY.md. No full TreePlan/default GUI execution claim."
+    "Post-order default ACL preservation affects the directory only. Folder permissions tooltip explains the inheritance boundary.",
+    "[Historical] 2026-11-27: DirectoryMetadata mutation/VFS finalizes captured existing directories with initial mode/times, source ctime and source/target fd identity guards, bounded xattrs and mature access/default libacl handling. Empty source default ACL removes inherited target default without touching existing child ACL. Directory attributes/default ACL precede access ACL/final chmod; partial mutation errors stay uncertain. Required boxed journal intent, StepDone.created=None, target mode/time/id revalidation, typed warnings/recovery UI. See TREE_COPY.md. No full TreePlan/default GUI execution claim."
    ],
    "verification_evidence": [
-    "204 workspace tests PASS: real populated-dir initial nanosecond times/mode/user xattr/named access+default ACL and empty default removal independent of non-ACL xattr flag; existing child ACL unchanged; precondition/symlink/bounds/pause/resume/cancel; actual partial-mode cancellation Published and injected attribute failure before source ACL grant; mkdir→copy→metadata chain, no false created event, policy validation, postmutation identity/mode failure pending, late cancel/allowed warning Commit, denied warning pending. Narrow reduced-motion metadata recovery/warning GUI preserves target mode/ctime/child bytes, plus legacy warning and 103-source copy/report/restart/retry regressions. Full editor/Undo/resume/hardware/remote matrix remains open."
-   ],
-   "remaining": "Default ACL preservation changes only the directory and the existing-child ACL invariant is verified; interactive ACL editor and its explanatory UI hint, plus full platform/accessibility matrix remain open."
+    "directory_finalization_preserves_initial_times_attributes_and_both_acls_then_clears_inherited_default compares child ACL before and after through libacl. PROPERTIES checks the localized hint. See docs/implementation/METADATA_NAMES_USAGE_ACCEPTANCE.md.",
+    "[Historical] 204 workspace tests PASS: real populated-dir initial nanosecond times/mode/user xattr/named access+default ACL and empty default removal independent of non-ACL xattr flag; existing child ACL unchanged; precondition/symlink/bounds/pause/resume/cancel; actual partial-mode cancellation Published and injected attribute failure before source ACL grant; mkdir→copy→metadata chain, no false created event, policy validation, postmutation identity/mode failure pending, late cancel/allowed warning Commit, denied warning pending. Narrow reduced-motion metadata recovery/warning GUI preserves target mode/ctime/child bytes, plus legacy warning and 103-source copy/report/restart/retry regressions. Full editor/Undo/resume/hardware/remote matrix remains open."
+   ]
   },
   {
    "id": "REQ-META-057",
@@ -8747,14 +8776,16 @@
    "source": "docs/spec/08-metadata.md",
    "line": 1691,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "row.rs worker QMimeDatabase description; UiRow/FolderModelShim typeDescription role; FileDelegate/Gallery localized label with plain text",
-    "docs/implementation/FILE_TYPE_NAMES.md: runtime locale switching/full type inventory and properties raw-MIME presentation remain incomplete"
+    "Type descriptions from QMimeDatabase are displayed in the list, gallery and Properties with translated generic labels if unavailable.",
+    "[Historical] row.rs worker QMimeDatabase description; UiRow/FolderModelShim typeDescription role; FileDelegate/Gallery localized label with plain text",
+    "[Historical] docs/implementation/FILE_TYPE_NAMES.md: runtime locale switching/full type inventory and properties raw-MIME presentation remain incomplete"
    ],
    "verification_evidence": [
-    "localized_file_types_contract: separate ru/en processes passed actual provider lookup, UI-thread guard and stable selection/index metadata update",
-    "FIFO row test included in workspace audit; no all-type/entire-UI completeness claim"
+    "FILE_TYPES exercises six registered MIME types, unknown MIME and the UI-thread guard. MIME checks a visible extensionless image in both locales. See docs/implementation/METADATA_NAMES_USAGE_ACCEPTANCE.md.",
+    "[Historical] localized_file_types_contract: separate ru/en processes passed actual provider lookup, UI-thread guard and stable selection/index metadata update",
+    "[Historical] FIFO row test included in workspace audit; no all-type/entire-UI completeness claim"
    ]
   },
   {

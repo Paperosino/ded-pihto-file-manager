@@ -4,11 +4,11 @@ use hics_fm_core::{DirGeneration, Uri};
 use hics_fm_vfs::{EntryKind, ListOptions, OpContext, VfsBackend, VfsError};
 use std::{
     collections::BTreeSet,
-    ffi::OsString,
+    ffi::{OsStr, OsString},
     fs,
     os::unix::{
         ffi::{OsStrExt, OsStringExt},
-        fs::symlink,
+        fs::{MetadataExt, symlink},
     },
     time::{Duration, Instant},
 };
@@ -37,6 +37,19 @@ async fn listing_preserves_bytes_symlinks_and_generation() -> Result<(), Box<dyn
     }
     stream.close().await?;
     assert!(completed);
+    for row in &entries {
+        let path = dir.path().join(OsStr::from_bytes(row.name.as_bytes()));
+        let disk = fs::symlink_metadata(path)?;
+        assert_eq!((row.uid, row.gid), (Some(disk.uid()), Some(disk.gid())));
+        assert_eq!(row.allocated, Some(disk.blocks() * 512));
+        let time = row.modified.ok_or("mtime")?;
+        assert_eq!((time.sec, i64::from(time.nsec)), (disk.mtime(), disk.mtime_nsec()));
+        let id = row.local_identity.ok_or("identity")?;
+        assert_eq!(
+            (id.device_major, id.device_minor, id.inode),
+            (libc::major(disk.dev()), libc::minor(disk.dev()), disk.ino())
+        );
+    }
     let names: BTreeSet<_> = entries.iter().map(|e| e.name.as_bytes()).collect();
     assert_eq!(names, BTreeSet::from([raw.as_bytes(), b"folder".as_slice(), b"broken".as_slice()]));
     assert!(entries.iter().any(|e| e.name.as_bytes() == b"broken" && e.kind == EntryKind::Symlink));

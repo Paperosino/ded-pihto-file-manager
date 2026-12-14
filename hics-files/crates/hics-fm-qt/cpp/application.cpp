@@ -883,6 +883,17 @@ void SmokeProbe::check() {
             frame(3);return;
         }
         if(m_transferFigureStage==3) {
+            const bool rtl = QGuiApplication::layoutDirection() == Qt::RightToLeft;
+            for (auto name : {"copyBatchFill", "copyFileFill"}) {
+                auto* fill = root->findChild<QQuickItem*>(name);
+                if (!fill || !fill->isVisible() || !fill->parentItem() || fill->width() <= 0
+                    || fill->width() >= fill->parentItem()->width()
+                    || qAbs(fill->x() - (rtl ? fill->parentItem()->width()-fill->width() : 0)) > 0.5) {
+                    qWarning() << "incorrect progress direction" << name << rtl;
+                    QCoreApplication::exit(376); return;
+                }
+            }
+            std::fprintf(stderr, "PASS: both progress fills rtl=%d\n", int(rtl));
             auto* label=root->findChild<QQuickItem*>("copyTransferProgress");auto* bar=root->findChild<QQuickItem*>("copyTransferBar");
             FormatHelper humanFormat;
             const auto snapshot=QJsonDocument::fromJson(job->property("snapshot").toString().toUtf8()).object();
@@ -3463,7 +3474,7 @@ void SmokeProbe::check() {
         if (!m_rawRenameStage) {
             const int nameRole=projection->roleNames().key("name");
             const int raw=find("/raw-%FF.txt"),line=find("/line%0Abreak.txt");
-            if (raw<0 || line<0 || projection->data(projection->index(raw,0),nameRole).toString()!=QStringLiteral("raw-\uFFFD[FF].txt") || projection->data(projection->index(line,0),nameRole).toString()!=QStringLiteral("line\\nbreak.txt")) { QCoreApplication::exit(291);return; }
+            if (raw<0 || line<0 || projection->data(projection->index(raw,0),nameRole).toString()!=QStringLiteral("\u2068raw-\uFFFD[FF].txt\u2069") || projection->data(projection->index(line,0),nameRole).toString()!=QStringLiteral("\u2068line\\nbreak.txt\u2069")) { QCoreApplication::exit(291);return; }
             for (int i=0;i<projection->rowCount();++i) {
                 const auto text=projection->data(projection->index(i,0),nameRole).toString();
                 if (text.contains('\n') || text.contains('\r') || text.contains('\t')) { QCoreApplication::exit(292);return; }
@@ -3490,7 +3501,7 @@ void SmokeProbe::check() {
             edit(QStringLiteral("raw-\\xG0.txt"));key(Qt::Key_Return);
             if (model->property("creationError").toString().isEmpty() || model->property("creatingDirectory").toBool() || !view->property("newFolderEditing").toBool()) { QCoreApplication::exit(295);return; }
             edit(QStringLiteral("raw-\\u{202E}.txt"));key(Qt::Key_Return);
-            if (!model->property("creationError").toString().contains(QStringLiteral("направления")) || model->property("creatingDirectory").toBool()) { QCoreApplication::exit(296);return; }
+            if (model->property("creationError").toString()!=QCoreApplication::translate("hics","Remove bidirectional control characters from the new name. Ordinary Arabic and Hebrew letters are allowed.") || model->property("creatingDirectory").toBool()) { QCoreApplication::exit(296);return; }
             edit(QStringLiteral("new-\\xFF.txt"));m_rawRenameStage=5;key(Qt::Key_Return);return;
         }
         if (m_rawRenameStage==13) return;
@@ -6468,6 +6479,69 @@ void SmokeProbe::check() {
             return;
         }
         if (metadata->property("busy").toBool() || !dialog->property("opened").toBool()) return;
+        if (m_propertiesStage == 4) {
+            auto* items = root->findChild<QQuickItem*>("propertiesCountField");
+            auto* tip = root->findChild<QObject*>("propertiesPermissionsTip");
+            if (!tip || !tip->property("text").toString().endsWith(QCoreApplication::translate("PropertiesDialog",
+                    "Default ACLs apply only to newly created items. Existing items keep their permissions."))) {
+                QCoreApplication::exit(45); return;
+            }
+            if (!items || !items->isVisible() || items->property("value").toString() != "4"
+                || metadata->property("kind").toInt()!=1) {
+                qWarning() << "unexpected folder count" << metadata->property("itemCount");
+                QCoreApplication::exit(45); return;
+            }
+            std::fprintf(stderr, "PASS: folder properties include hidden and dangling entries\n");
+            auto* button = root->findChild<QQuickItem*>("folderMeasure");
+            if (!button || !button->isVisible() || !button->isEnabled() || !metadata->property("usage").toString().isEmpty()) {
+                QCoreApplication::exit(45); return;
+            }
+            m_propertiesStage = 5;
+            for (bool active : {true, false, true}) {
+                if (!QMetaObject::invokeMethod(button, "click") || metadata->property("measuring").toBool() != active) {
+                    qWarning() << "folder calculation did not transition" << active;
+                    QCoreApplication::exit(45); return;
+                }
+            }
+            connect(metadata,SIGNAL(measuringChanged()),this,SLOT(check()),Qt::QueuedConnection);
+            return;
+        }
+        if (m_propertiesStage == 5) {
+            if (metadata->property("measuring").toBool()) return;
+            // Geometry is meaningful after the label has been laid out and drawn.
+            m_propertiesStage = 6;
+            m_grab = window->contentItem()->grabToImage();
+            if (!m_grab) { QCoreApplication::exit(45); return; }
+            connect(m_grab.data(), &QQuickItemGrabResult::ready, this, [this] {
+                m_grab.clear();
+                m_propertiesStage = 7;
+                check();
+            });
+            return;
+        }
+        if (m_propertiesStage == 6) return;
+        if (m_propertiesStage == 7) {
+            const auto usage = metadata->property("usage").toString();
+            auto* value = root->findChild<QQuickItem*>("folderUsage");
+            if (usage != qEnvironmentVariable("HICS_FM_EXPECT_USAGE") || !value || !value->isVisible()
+                || !value->property("text").toString().contains(QLocale().toString(usage.toULongLong()))) {
+                qWarning() << "bad unique size" << usage << qEnvironmentVariable("HICS_FM_EXPECT_USAGE");
+                QCoreApplication::exit(45); return;
+            }
+            std::fprintf(stderr, "PASS: folder usage cancelled, restarted, deduplicated and localized\n");
+            const auto image = window->grabWindow();
+            auto* scroll = root->findChild<QObject*>("propertiesScroll");
+            auto* viewport = scroll ? scroll->property("contentItem").value<QQuickItem*>() : nullptr;
+            const auto top = value->mapToItem(viewport, QPointF()).y();
+            if (!viewport || value->height() <= 0 || top < -0.5 || top + value->height() > viewport->height()+0.5
+                || !image.save(m_output + ".usage.png")) {
+                qWarning() << "usage label clipped" << top << value->height() << viewport;
+                QCoreApplication::exit(45); return;
+            }
+            m_propertiesStage = 3;
+            QMetaObject::invokeMethod(dialog, "close");
+            return;
+        }
         if (!metadata->property("error").toString().isEmpty()
             || metadata->property("displayName").toString() != "file2.txt"
             || metadata->property("size").toString() != (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PROPERTIES_EXACT") ? "1234567" : "11")
@@ -6494,7 +6568,16 @@ void SmokeProbe::check() {
                     qPrintable(perms));
                 QCoreApplication::exit(44); return;
             }
-            if (!owner.contains(QLatin1Char(':')) || owner.startsWith(QStringLiteral("UID"))) {
+            auto* typeField = root->findChild<QQuickItem*>("propertiesTypeField");
+            const auto fileType = metadata->property("fileType").toString();
+            if (!typeField || !typeField->isVisible() || fileType.isEmpty() || fileType.contains('/')
+                || typeField->property("value").toString() != fileType) {
+                qWarning() << "missing localized file type" << fileType;
+                QCoreApplication::exit(45); return;
+            }
+            auto* ownerField = root->findChild<QQuickItem*>("propertiesOwnerField");
+            if (!ownerField || !ownerField->isVisible() || ownerField->property("value").toString()!=owner
+                || owner != qEnvironmentVariable("HICS_FM_EXPECT_OWNER") || owner.isEmpty()) {
                 std::fprintf(stderr, "properties probe: the owner is not resolved (%s)\n",
                     qPrintable(owner));
                 QCoreApplication::exit(45); return;
@@ -6506,7 +6589,9 @@ void SmokeProbe::check() {
             const auto created = metadata->property("created").toString();
             std::fprintf(stderr, "properties: modified=%s changed=%s created=%s\n",
                 qPrintable(modified), qPrintable(changed), qPrintable(created));
-            if (modified.isEmpty() || changed.isEmpty()) {
+            if (modified.isEmpty() || changed.isEmpty()
+                || modified.toLongLong()*1000000000LL + metadata->property("modifiedNsec").toUInt()
+                    != qEnvironmentVariable("HICS_FM_EXPECT_MODIFIED").toLongLong()) {
                 std::fprintf(stderr, "properties probe: a date is missing\n");
                 QCoreApplication::exit(46); return;
             }
@@ -6560,8 +6645,12 @@ void SmokeProbe::check() {
             }
         }
         if (m_propertiesStage == 2) {
-            m_propertiesStage = 3;
-            QMetaObject::invokeMethod(dialog, "close");
+            m_propertiesStage = 4;
+            QString folder;
+            if (!QMetaObject::invokeMethod(model, "rowUri", Q_RETURN_ARG(QString, folder), Q_ARG(int, 0))
+                || !QMetaObject::invokeMethod(metadata, "inspect", Q_ARG(QString, folder), Q_ARG(QString, QStringLiteral("folder")))) {
+                QCoreApplication::exit(45);
+            }
             return;
         }
     }

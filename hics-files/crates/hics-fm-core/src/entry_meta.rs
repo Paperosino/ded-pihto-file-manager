@@ -343,11 +343,6 @@ impl EntryMeta {
         }
         keep!(device, MetaHave::IDENTITY);
         keep!(inode, MetaHave::IDENTITY);
-        // A field *fetched* in a later pass as "absent" is still fetched: the flag carries
-        // no value, but knowing that the filesystem has no birth time is information.
-        if later.have.contains(MetaHave::BTIME) {
-            self.have = self.have.union(MetaHave::BTIME);
-        }
         debug_assert!(self.consistent(), "a merge must not leave a value without its fetched flag");
     }
 
@@ -418,6 +413,51 @@ mod meta_tests {
         let before = dialog;
         dialog.merge(EntryMeta::empty().with_ctime(stamp(200)));
         assert_eq!(dialog, before);
+    }
+
+    #[test]
+    fn every_partial_refresh_keeps_unobserved_fields_and_is_idempotent() {
+        let base = EntryMeta::empty()
+            .with_owner(11, 12)
+            .with_size(20)
+            .with_blocks(10)
+            .with_ctime(stamp(10))
+            .with_btime(stamp(1))
+            .with_identity((5, 6), 7);
+        for mask in 0..64 {
+            let mut incoming = EntryMeta::empty();
+            if mask & 1 != 0 {
+                incoming = incoming.with_owner(0, 0);
+            }
+            if mask & 2 != 0 {
+                incoming = incoming.with_size(0);
+            }
+            if mask & 4 != 0 {
+                incoming = incoming.with_blocks(0);
+            }
+            if mask & 8 != 0 {
+                incoming = incoming.with_ctime(stamp(11));
+            }
+            if mask & 16 != 0 {
+                incoming = incoming.with_btime(stamp(2));
+            }
+            if mask & 32 != 0 {
+                incoming = incoming.with_mtime(stamp(12));
+            }
+            let mut current = base;
+            current.merge(incoming);
+            assert_eq!(current.owner(), incoming.owner().or(base.owner()));
+            assert_eq!(current.size(), incoming.size().or(base.size()));
+            assert_eq!(current.blocks(), incoming.blocks().or(base.blocks()));
+            assert_eq!(current.ctime(), incoming.ctime().or(base.ctime()));
+            assert_eq!(current.btime(), incoming.btime().or(base.btime()));
+            assert_eq!(current.mtime(), incoming.mtime());
+            assert_eq!(current.identity(), base.identity());
+            let first = current;
+            current.merge(incoming);
+            assert_eq!(current, first);
+            assert!(current.consistent());
+        }
     }
 
     /// A merge never clears a known value, even when the later pass has nothing.

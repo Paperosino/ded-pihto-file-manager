@@ -209,6 +209,10 @@ pub struct DirEntry {
     pub kind: EntryKind,
     /// Logical byte size, absent when not queried or unavailable.
     pub size: Option<u64>,
+    /// Numeric owner only. Name service queries are deferred until requested.
+    pub uid: Option<u32>,
+    /// Numeric owning group, when supplied by this backend.
+    pub gid: Option<u32>,
     /// Number of hard links to this entry, when the backend reports it.
     ///
     /// A count above one means another name for the same file exists somewhere, which a
@@ -234,6 +238,8 @@ impl DirEntry {
             name,
             kind,
             size: None,
+            uid: None,
+            gid: None,
             nlink: None,
             allocated: None,
             modified: None,

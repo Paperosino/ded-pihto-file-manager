@@ -203,10 +203,8 @@ Dialog {
                 Layout.fillWidth: true; height: 4; radius: 2; color: Theme.surfaceContainer
                 visible: job.busy
                 Rectangle { height: parent.height; radius: 2; color: Theme.primary; width: parent.width * (dialog.report.phase === 1 ? (dialog.report.checkedSources || 0) : dialog.report.processed) / Math.max(1, dialog.report.total)
-                    // REQ-I18N-027: in a right-to-left layout the fill starts at the
-                    // right edge; the width always describes progress from the start.
-                    LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
-                    anchors.right: Qt.application.layoutDirection === Qt.RightToLeft ? parent.right : undefined
+                    objectName: "copyBatchFill"
+                    x: Qt.application.layoutDirection === Qt.RightToLeft ? parent.width - width : 0
                 }
             }
             Label { objectName: "copyPreflightProgress"; Layout.fillWidth: true; visible: job.busy && dialog.report.phase === 1; text: qsTr("Sources checked: %1 of %2").arg(dialog.report.checkedSources || 0).arg(dialog.report.total); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
@@ -247,6 +245,8 @@ Dialog {
                     height: parent.height
                     radius: parent.radius
                     color: Theme.primary
+                    objectName: "copyFileFill"
+                    x: Qt.application.layoutDirection === Qt.RightToLeft ? parent.width - width : 0
                     width: parent.width * (Number(dialog.report.currentTotalBytes) > 0 ? Math.max(0, Math.min(1, Number(dialog.report.currentBytes || "0") / Number(dialog.report.currentTotalBytes))) : 0)
                 }
             }

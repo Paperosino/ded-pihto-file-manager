@@ -29,6 +29,13 @@ class CatalogGateTests(unittest.TestCase):
             gate.check_catalog(path, "", problems)
             return problems
 
+    def test_media_and_archive_commands_have_distinct_infinitives(self):
+        good = message("Eject", "Извлечь") + message("Extract here", "Распаковать сюда")
+        self.assertEqual(self.check(good, "ru_RU"), [])
+        for source, wrong in (("Eject device", "Распаковать устройство"),
+                              ("Extract…", "Извлечь…"), ("Extract", "Распакуй")):
+            self.assertTrue(self.check(message(source, wrong), "ru_RU"))
+
     def test_wrong_qml_owner_cannot_pass_by_matching_text(self):
         with tempfile.TemporaryDirectory(dir="/var/tmp/dpfm", prefix="qml-lookup-") as scratch:
             root = Path(scratch)

@@ -25,6 +25,7 @@ serde.workspace = true
 toml_edit = "=0.22.27"
 tempfile.workspace = true
 libc.workspace = true
+nix = { version = "=0.31.1", features = ["user"] }
 zeroize = "=1.8.2"
 [build-dependencies]
 pkg-config = "=0.3.32"

@@ -32,6 +32,9 @@ mod qobject {
         #[qproperty(QString, device, cxx_name = "device")]
         #[qproperty(QString, io_block_size, cxx_name = "ioBlockSize")]
         #[qproperty(QString, item_count, cxx_name = "itemCount")]
+        #[qproperty(QString, file_type, cxx_name = "fileType")]
+        #[qproperty(QString, usage)]
+        #[qproperty(bool, measuring)]
         #[qproperty(i32, kind)]
         // REQ-META-005: the current low-nine-bit mode, which the editor starts from.
         #[qproperty(u32, mode)]
@@ -49,6 +52,8 @@ mod qobject {
         fn inspect(self: Pin<&mut PropertiesModel>, uri: &QString, name: &QString);
         #[qinvokable]
         fn cancel(self: Pin<&mut PropertiesModel>);
+        #[qinvokable]
+        fn measure(self: Pin<&mut PropertiesModel>);
         /// Apply one bit of the nine `rwx` bits (REQ-META-005).
         #[qinvokable]
         #[cxx_name = "togglePermission"]
@@ -98,6 +103,10 @@ pub struct PropertiesModelRust {
     device: QString,
     io_block_size: QString,
     item_count: QString,
+    file_type: QString,
+    usage: QString,
+    measuring: bool,
+    measurement: CancellationToken,
     kind: i32,
     mode: u32,
     special_bits: bool,
@@ -116,7 +125,47 @@ impl Drop for PropertiesModelRust {
     }
 }
 impl qobject::PropertiesModel {
+    pub fn measure(mut self: Pin<&mut Self>) {
+        if *self.measuring() {
+            self.rust().measurement.cancel();
+            self.set_measuring(false);
+            return;
+        }
+        if *self.busy()
+            || *self.kind() != 1
+            || *self.cloud_folder()
+            || self.rust().cancellation.is_cancelled()
+        {
+            return;
+        }
+        let (Some(uri), Some(runtime)) = (self.rust().uri.clone(), crate::RUNTIME.get()) else {
+            return;
+        };
+        let mut context = OpContext::new(DirGeneration(self.rust().generation));
+        context.deadline = Some(Instant::now() + Duration::from_secs(120));
+        let token = self.rust().cancellation.child_token();
+        context.cancellation = token.clone();
+        self.as_mut().rust_mut().measurement = token.clone();
+        self.as_mut().set_usage(QString::default());
+        self.as_mut().set_measuring(true);
+        let qt = self.qt_thread();
+        runtime.spawn(async move {
+            let value = LocalBackend
+                .directory_size(&uri, context)
+                .await
+                .map_or_else(|_| "error".to_owned(), |t| t.allocated().to_string());
+            let _ = qt.queue(move |mut model| {
+                if token.is_cancelled() {
+                    return;
+                }
+                model.as_mut().set_usage(QString::from(&value));
+                model.set_measuring(false);
+            });
+        });
+    }
+
     pub fn cancel(mut self: Pin<&mut Self>) {
+        self.as_mut().set_measuring(false);
         self.rust().cancellation.cancel();
         self.as_mut().set_busy(false);
     }
@@ -143,6 +192,8 @@ impl qobject::PropertiesModel {
         self.as_mut().set_io_block_size(QString::default());
         self.as_mut().set_item_count(QString::default());
         self.as_mut().set_kind(0);
+        self.as_mut().set_usage(QString::default());
+        self.as_mut().set_file_type(QString::default());
         self.as_mut().set_mode(0);
         self.as_mut().set_special_bits(false);
         self.as_mut().set_mode_editable(false);
@@ -190,25 +241,11 @@ impl qobject::PropertiesModel {
                 _ if cloud_folder => None,
                 Ok(meta) if meta.kind == hics_fm_vfs::EntryKind::Directory => {
                     let mut count_context = OpContext::new(DirGeneration(generation));
+                    count_context.cancellation = cancellation.clone();
                     count_context.deadline = Some(Instant::now() + Duration::from_secs(10));
                     LocalBackend.count_entries(&parsed, count_context).await.ok()
                 },
                 _ => None,
-            };
-            // REQ-META-006/007: NSS may be served by a remote directory (sssd, LDAP,
-            // winbind) and take seconds to answer. The two lookups therefore run here, on
-            // the async worker, so a stalled name service delays one row of the dialog
-            // instead of freezing the interface that is waiting for it.
-            let owner = match &result {
-                Ok(meta) => match (meta.uid, meta.gid) {
-                    (Some(uid), Some(gid)) => {
-                        let user = hics_fm_core::Owner::resolve(uid, lookup_user);
-                        let group = hics_fm_core::Owner::resolve(gid, lookup_group);
-                        hics_fm_core::Owner::pair(&user, &group)
-                    },
-                    _ => String::new(),
-                },
-                Err(_) => String::new(),
             };
             let acl = match &result {
                 Ok(meta) if meta.kind == hics_fm_vfs::EntryKind::Symlink => {
@@ -218,6 +255,7 @@ impl qobject::PropertiesModel {
                 },
                 Ok(_) => {
                     let mut acl_context = OpContext::new(DirGeneration(generation));
+                    acl_context.cancellation = cancellation.clone();
                     acl_context.deadline = Some(Instant::now() + Duration::from_secs(5));
                     LocalBackend
                         .access_acl(&parsed, acl_context)
@@ -227,12 +265,28 @@ impl qobject::PropertiesModel {
                 },
                 Err(_) => None,
             };
+            if cancellation.is_cancelled() {
+                return;
+            }
+            let file_type = if matches!(&result, Ok(m) if m.kind == EntryKind::File) {
+                tokio::task::spawn_blocking(move || localized_type(&parsed))
+                    .await.ok().flatten().unwrap_or_default()
+            } else {
+                String::new()
+            };
+            let ids = result.as_ref().ok().and_then(|meta| meta.uid.zip(meta.gid));
+            let extended = acl.is_some();
+            let (owner, acl_display) = tokio::select! {
+                () = cancellation.cancelled() => return,
+                names = resolve_principals(ids, acl) => names,
+            };
             let _ = qt.queue(move |mut model| {
                 if cancellation.is_cancelled() || model.rust().generation != generation {
                     return;
                 }
                 match result {
                     Ok(meta) => {
+                        model.as_mut().set_file_type(QString::from(&file_type));
                         model.as_mut().set_cloud_folder(cloud_folder);
                         model.as_mut().set_size(QString::from(
                             &meta.size.filter(|_| !cloud_folder).map(|n| n.to_string()).unwrap_or_default(),
@@ -249,14 +303,14 @@ impl qobject::PropertiesModel {
                                     "{} ({})",
                                     hics_fm_core::symbolic_mode_with_acl(
                                         n,
-                                        acl.as_ref().is_some_and(|acl| acl.extended)
+                                        extended
                                     ),
                                     hics_fm_core::octal_mode(n)
                                 )
                             },
                         )));
                         model.as_mut().set_acl(QString::from(
-                            &acl.map(|acl| acl_text(&acl, lookup_acl_id)).unwrap_or_default(),
+                            &acl_display,
                         ));
                         // REQ-META-013: the number of names the inode has. Shown for every
                         // kind because a directory's two is also a fact worth having.
@@ -562,32 +616,63 @@ fn lookup_acl_id(group: bool, id: u32) -> Option<String> {
     if group { lookup_group(id) } else { lookup_user(id) }
 }
 
-/// Resolve a uid to a name, or `None` when the system does not know it.
-///
-/// The name comes from the same lookup the shell uses, so a machine with a
-/// directory-backed user database shows the same names here as `ls -l` does. A miss is not
-/// an error: [`hics_fm_core::Owner::resolve`] falls back to the number, which is still
-/// actionable.
+fn localized_type(uri: &Uri) -> Option<String> {
+    let bytes = uri.local_bytes().rsplit(|b| *b == b'/').next()?;
+    let name = hics_fm_core::EntryName::new(bytes.to_vec()).ok()?;
+    let mime = hics_fm_core::MimeCache::shared()?.lookup(&name.display_one_line())?;
+    Some(crate::model::qobject::hics_mime_description(&QString::from(&mime)).to_string())
+}
+
+fn principal_text(
+    ids: Option<(u32, u32)>,
+    acl: Option<&hics_fm_vfs::AclSnapshot>,
+    lookup: impl Fn(bool, u32) -> Option<String>,
+) -> (String, String) {
+    let owner = ids
+        .map(|(uid, gid)| {
+            hics_fm_core::Owner::pair(
+                &hics_fm_core::Owner::resolve(uid, |id| lookup(false, id)),
+                &hics_fm_core::Owner::resolve(gid, |id| lookup(true, id)),
+            )
+        })
+        .unwrap_or_default();
+    (owner, acl.map(|a| acl_text(a, lookup)).unwrap_or_default())
+}
+
+async fn resolve_principals(
+    ids: Option<(u32, u32)>,
+    acl: Option<hics_fm_vfs::AclSnapshot>,
+) -> (String, String) {
+    // A running NSS call cannot be interrupted. Hold the permit in the worker
+    // even after a dialog closes or stops waiting for a remote provider.
+    static SLOTS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(4);
+    if let Ok(permit) = SLOTS.try_acquire() {
+        let snapshot = acl.clone();
+        let worker = tokio::task::spawn_blocking(move || {
+            let _permit = permit;
+            principal_text(ids, snapshot.as_ref(), lookup_acl_id)
+        });
+        if let Ok(Ok(names)) = tokio::time::timeout(Duration::from_secs(2), worker).await {
+            return names;
+        }
+    }
+    principal_text(ids, acl.as_ref(), |_, _| None)
+}
+
+#[test]
+fn unresolved_principals_fall_back_independently() {
+    let ids = Some((21, 42));
+    assert_eq!(principal_text(ids, None, |_, _| None).0, "21:42");
+    assert_eq!(principal_text(ids, None, |group, _| group.then(|| "staff".into())).0, "21:staff");
+    assert_eq!(principal_text(ids, None, |group, _| (!group).then(|| "user".into())).0, "user:42");
+}
+
 fn lookup_user(uid: u32) -> Option<String> {
-    lookup_field("passwd", uid)
+    nix::unistd::User::from_uid(nix::unistd::Uid::from_raw(uid)).ok().flatten().map(|u| u.name)
 }
 
-/// Resolve a gid to a name, or `None` when the system does not know it.
 fn lookup_group(gid: u32) -> Option<String> {
-    lookup_field("group", gid)
-}
-
-/// The first field of `getent <database> <id>`.
-fn lookup_field(database: &str, id: u32) -> Option<String> {
-    let output = std::process::Command::new("getent")
-        .args([database, &id.to_string()])
-        .output()
-        .ok()
-        .filter(|output| output.status.success())?;
-    String::from_utf8(output.stdout)
-        .ok()
-        .and_then(|line| line.split(':').next().map(str::to_owned))
-        .filter(|name| !name.is_empty())
+    nix::unistd::Group::from_gid(nix::unistd::Gid::from_raw(gid)).ok().flatten().map(|g| g.name)
 }
 
 #[cfg(test)]

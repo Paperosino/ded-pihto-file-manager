@@ -143,10 +143,12 @@ def check_catalog(path: Path, language: str, problems: list[str]) -> int:
             for pattern, hint in FORBIDDEN:
                 if pattern.search(translation):
                     problems.append(f"{path}: {translation!r} uses {hint}")
-            if source.strip().lower() == "eject" and "извлеч" not in translation.lower():
-                problems.append(f"{path}: 'eject' must be «извлечь», got {translation!r}")
-            if source.strip().lower().startswith("extract") and "распакуй" not in translation.lower():
-                problems.append(f"{path}: 'extract' must be «распаковать», got {translation!r}")
+            # Check the action verb, including menu mnemonics and ellipses.
+            action = source.replace("&", "").strip().casefold()
+            label = translation.replace("&", "").strip().casefold()
+            for verb, expected in (("eject", "извлечь"), ("extract", "распаковать")):
+                if re.match(rf"^{verb}\b", action) and not re.match(rf"^{expected}\b", label):
+                    problems.append(f"{path}: '{verb}' must be «{expected}», got {translation!r}")
 
         # REQ-I18N-003: a source that is a fragment (leading/trailing space or a bare
         # separator) cannot be translated coherently and usually means concatenation.

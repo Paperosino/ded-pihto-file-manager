@@ -1614,6 +1614,30 @@
     <context>
         <name>PropertiesDialog</name>
         <message>
+            <source>Calculate space used</source>
+            <translation>Calculate space used</translation>
+        </message>
+        <message>
+            <source>Cancel calculation</source>
+            <translation>Cancel calculation</translation>
+        </message>
+        <message>
+            <source>Space used (unique files): %1 (%2 bytes)</source>
+            <translation>Space used (unique files): %1 (%2 bytes)</translation>
+        </message>
+        <message>
+            <source>Could not measure all items. Try again.</source>
+            <translation>Could not measure all items. Try again.</translation>
+        </message>
+        <message>
+            <source>Calculating space used…</source>
+            <translation>Calculating space used…</translation>
+        </message>
+        <message>
+            <source>Default ACLs apply only to newly created items. Existing items keep their permissions.</source>
+            <translation>Default ACLs apply only to newly created items. Existing items keep their permissions.</translation>
+        </message>
+        <message>
             <source>write</source>
             <translation>write</translation>
         </message>
