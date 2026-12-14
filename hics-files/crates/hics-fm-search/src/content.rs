@@ -34,7 +34,17 @@ pub(super) fn text(
     meta: &Metadata,
     cancel: &impl Fn() -> bool,
 ) -> Result<Option<String>> {
-    let Some(mut file) = open(root, relative, meta) else { return Ok(None) };
+    let Some(file) = open(root, relative, meta) else { return Ok(None) };
+    read_verified(file, relative, meta, cancel)
+}
+
+/// Read from the descriptor whose identity and access were just verified.
+pub(super) fn read_verified(
+    mut file: File,
+    relative: &Path,
+    meta: &Metadata,
+    cancel: &impl Fn() -> bool,
+) -> Result<Option<String>> {
     let start = Instant::now();
     let ext =
         relative.extension().and_then(|e| e.to_str()).unwrap_or_default().to_ascii_lowercase();

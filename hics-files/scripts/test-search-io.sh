@@ -38,3 +38,17 @@ echo 'PASS warm name index, 5000 matches, zero target path calls'
 trace recent::tests::five_thousand_unobserved_targets
 awk '/hics-unobserved-targets/ { exit 1 } END { if (!NR) exit 1 }' "$work/trace"
 echo 'PASS recent files, 5000 entries, zero target path calls'
+trace tests::full_text_open_budget
+awk '
+    /start-query-marker/ && /O_CREAT/ { start++; active=1 }
+    /end-query-marker/ && /O_CREAT/ && active { stop++; active=0 }
+    active && /statx\(/ && /probe-target-/ && /STATX_MNT_ID,/ { mount_queries++ }
+    active && /openat2\(/ && /probe-target-/ { opens++ }
+    END {
+        if (start != 1 || stop != 1 || opens != 25 || mount_queries) {
+            print "unexpected full text open or mount query count:", opens+0, mount_queries+0
+            exit 1
+        }
+    }
+' "$work/trace"
+echo 'PASS 25 full text results, 25 verified opens including 20 snippets'

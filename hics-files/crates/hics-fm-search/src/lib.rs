@@ -214,7 +214,7 @@ fn walk(
     cancel: &impl Fn() -> bool,
     after: Option<&Path>,
     depth: usize,
-    mut visit: impl FnMut(&Path, &fs::Metadata) -> Result<bool>,
+    mut visit: impl FnMut(&Path, &fs::Metadata, bool) -> Result<bool>,
 ) -> Result<Scan> {
     let mut scan = Scan::default();
     let mount = mount_id(root).ok_or("mount unavailable")?;
@@ -300,7 +300,11 @@ fn walk(
                 continue;
             },
         };
-        if !visit(entry.path(), &meta)? {
+        // A cursor can only describe a complete prefix. A later restart skips
+        // every earlier path, including any unreadable ones.
+        let clean_prefix =
+            scan.skipped == 0 && failed.load(std::sync::atomic::Ordering::Relaxed) == 0;
+        if !visit(entry.path(), &meta, clean_prefix)? {
             scan.limited = true;
             break;
         }
@@ -372,6 +376,15 @@ fn run(
         refreshed = snap.refreshed;
         resumed = snap.resumed;
         let root_fd = fs::File::open(root)?;
+        if full {
+            // Pin the catalog mount once. Every document open is relative to
+            // this descriptor and enforces RESOLVE_NO_XDEV, including bind mounts.
+            use rustix::fs::{AtFlags, StatxFlags, statx};
+            let info = statx(&root_fd, "", AtFlags::EMPTY_PATH, StatxFlags::MNT_ID)?;
+            if info.stx_mask & StatxFlags::MNT_ID.bits() == 0 || info.stx_mnt_id != snap.mount {
+                return Err("search mount changed".into());
+            }
+        }
         let schema = snap.index.schema();
         let name = schema.get_field(if bytes.is_some() { "name_raw" } else { "name_ngram" })?;
         let path = schema.get_field("path_bytes")?;
@@ -428,22 +441,21 @@ fn run(
                 rows.push((p.to_owned(), listing_hit(p, &listing)?));
                 continue;
             }
-            if mount_id(p) != Some(snap.mount) {
-                scan.errors += 1;
-                continue;
-            }
             if let Ok(m) = p.symlink_metadata() {
                 if doc.get_first(identity).and_then(|v| v.as_bytes())
                     != Some(serde_json::to_vec(&stamp(&m))?.as_slice())
-                    || content::open(&root_fd, p.strip_prefix(root)?, &m).is_none()
                 {
                     scan.errors += 1;
                     continue;
                 }
+                let relative = p.strip_prefix(root)?;
+                let Some(file) = content::open(&root_fd, relative, &m) else {
+                    scan.errors += 1;
+                    continue;
+                };
                 let mut row = hit(p, &m)?;
                 if rows.len() < 20 {
-                    if let Some(text) = content::text(&root_fd, p.strip_prefix(root)?, &m, &cancel)?
-                    {
+                    if let Some(text) = content::read_verified(file, relative, &m, &cancel)? {
                         row["snippet"] = Json::String(content::snippet(&text, &needle));
                     }
                 }
@@ -453,7 +465,7 @@ fn run(
             }
         }
     } else {
-        scan = walk(root, respect, &cancel, None, 32, |p, m| {
+        scan = walk(root, respect, &cancel, None, 32, |p, m, _| {
             if p != root && matches(p)? {
                 rows.push((p.to_owned(), hit(p, m)?));
             }
@@ -577,6 +589,58 @@ mod tests {
         assert_eq!(recovered["rows"].as_array().map(Vec::len), Some(10));
         assert_eq!(recovered["skipped"], 0);
         assert_eq!(recovered["partial"], false);
+        Ok(())
+    }
+    #[test]
+    fn incomplete_checkpoint_cannot_hide_denied_subtree() -> Result<()> {
+        let root = tempfile::tempdir()?;
+        let cache = tempfile::tempdir()?;
+        let blocked = root.path().join("a-denied");
+        fs::create_dir(&blocked)?;
+        fs::write(blocked.join("match"), b"")?;
+        for i in 0..1100 {
+            fs::write(root.path().join(format!("z-match-{i}")), b"")?;
+        }
+        fs::set_permissions(&blocked, fs::Permissions::from_mode(0o000))?;
+        if fs::read_dir(&blocked).is_ok() {
+            fs::set_permissions(&blocked, fs::Permissions::from_mode(0o700))?;
+            hics_fm_core::test_support::skipped("incomplete_checkpoint", "mode 000 readable");
+            return Ok(());
+        }
+        hics_fm_core::test_support::ran();
+        let calls = std::cell::Cell::new(0usize);
+        let interrupted = run(root.path(), "match", Some(cache.path()), true, || {
+            calls.set(calls.get() + 1);
+            // Interrupt after the 1024-entry checkpoint threshold, before EOF.
+            calls.get() >= 1060
+        });
+        let retry = run(root.path(), "match", Some(cache.path()), true, || false);
+        fs::set_permissions(&blocked, fs::Permissions::from_mode(0o700))?;
+        assert!(interrupted.is_err_and(|e| e.to_string() == "cancelled"));
+        let report: Json = serde_json::from_str(&retry?)?;
+        assert_eq!(report["skipped"], 1);
+        assert_eq!(report["partial"], true);
+        assert_eq!(report["rows"].as_array().map(Vec::len), Some(1100));
+        Ok(())
+    }
+
+    #[test]
+    fn full_text_open_budget() -> Result<()> {
+        let root = tempfile::tempdir()?;
+        let cache = tempfile::tempdir()?;
+        for i in 0..25 {
+            fs::write(root.path().join(format!("probe-target-{i}.txt")), b"needle")?;
+        }
+        let query = || run(root.path(), "content:needle", Some(cache.path()), true, || false);
+        query()?;
+        fs::File::create_new(cache.path().join("start-query-marker"))?;
+        let warm = query()?;
+        fs::File::create_new(cache.path().join("end-query-marker"))?;
+        let report: Json = serde_json::from_str(&warm)?;
+        assert_eq!(report["reused"], true);
+        let rows = report["rows"].as_array().ok_or("missing rows")?;
+        assert_eq!(rows.len(), 25);
+        assert_eq!(rows.iter().filter(|row| row["snippet"] == "needle").count(), 20);
         Ok(())
     }
     #[test]
@@ -776,7 +840,7 @@ mod tests {
         }
         let series = query("series-", true)?;
         assert_eq!(series["rows"].as_array().map(Vec::len), Some(1000));
-        let limited = walk(root, true, &|| false, None, 32, |_, _| Ok(false))?;
+        let limited = walk(root, true, &|| false, None, 32, |_, _, _| Ok(false))?;
         assert!(limited.limited);
         assert_eq!(limited.entries, 1);
         fs::rename(root.join("sub"), root.join("moved"))?;

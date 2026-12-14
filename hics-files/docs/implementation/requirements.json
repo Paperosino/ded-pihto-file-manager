@@ -20702,7 +20702,7 @@
     "Recent list reads only XBEL. Name search uses the stored device, inode, size and type from schema 6. The live directory model checks the selected identity."
    ],
    "verification_evidence": [
-    "scripts/test-search-io.sh checks zero target path accesses on 5000 rows each for recent and warm indexed name lookup. See docs/implementation/RECENT.md."
+    "scripts/test-search-io.sh checks zero target path accesses on 5000 rows each for recent and warm indexed name lookup. Full text checks 25 opens for 25 hits including 20 snippets, with no per-hit mount query. See docs/implementation/RECENT.md and docs/implementation/search-storage-acceptance.md."
    ],
    "remaining": "Full-text mode still checks file stamps and access to content. Generic search:// and recent:// routing is outstanding."
   },
@@ -20774,7 +20774,7 @@
     "Recursive search walk reports skipped and denied separately and retains successful rows for both direct and indexed search. SearchDialog displays access refusals and durable indexing invalidates incomplete checkpoints."
    ],
    "verification_evidence": [
-    "unreadable_subtree_preserves_other_hits with real EACCES for 1 of 10 folders and recovery after chmod. scripts/batch-rename-smoke.py --flow denied in ru/en verifies nine results and the visible notice. See docs/implementation/search-storage-acceptance.md."
+    "incomplete_checkpoint_cannot_hide_denied_subtree covers cancellation after the checkpoint threshold. unreadable_subtree_preserves_other_hits with real EACCES for 1 of 10 folders and recovery after chmod. scripts/batch-rename-smoke.py --flow denied in ru/en verifies nine results and the visible notice. See docs/implementation/search-storage-acceptance.md."
    ]
   },
   {

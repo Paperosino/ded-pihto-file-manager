@@ -13,6 +13,9 @@ struct Record {
     content: bool,
     entries: usize,
     cursor: Option<Vec<u8>>,
+    // Older unfinished generations did not track failures before the cursor.
+    #[serde(default)]
+    clean_prefix: bool,
     dirs: std::collections::BTreeSet<Vec<u8>>,
     stamps: Vec<(Vec<u8>, (u64, i64, i64))>,
 }
@@ -32,6 +35,7 @@ impl Record {
     }
     fn valid(&self, params: &Self) -> bool {
         self.version == VERSION
+            && (self.cursor.is_none() || self.clean_prefix)
             && self.root == params.root
             && self.mount == params.mount
             && self.respect == params.respect
@@ -185,6 +189,7 @@ pub(super) fn obtain(
         content: full,
         entries: 0,
         cursor: None,
+        clean_prefix: true,
         dirs: Default::default(),
         stamps: Vec::new(),
     };
@@ -228,7 +233,7 @@ pub(super) fn obtain(
     let mut writer = index.writer_with_num_threads::<TantivyDocument>(1, 20_000_000)?;
     let root_fd = fs::File::open(root)?;
     let mut last = Instant::now();
-    let mut scan = walk(root, respect, cancel, cursor.as_deref(), 32, |p, m| {
+    let mut scan = walk(root, respect, cancel, cursor.as_deref(), 32, |p, m, clean_prefix| {
         if m.is_dir() {
             record.dirs.insert(p.as_os_str().as_bytes().to_vec());
             record.rules(p);
@@ -245,8 +250,11 @@ pub(super) fn obtain(
             writer.add_document(doc)?;
         }
         record.cursor = Some(p.as_os_str().as_bytes().to_vec());
-        if (record.entries == 1024 || record.entries % 50000 == 0)
-            || last.elapsed() >= Duration::from_secs(4)
+        record.clean_prefix = clean_prefix;
+        if clean_prefix
+            && (record.entries == 1024
+                || record.entries % 50000 == 0
+                || last.elapsed() >= Duration::from_secs(4))
         {
             commit(&mut writer, &record, &dir)?;
             last = Instant::now();
@@ -363,7 +371,7 @@ fn refresh(
         let before = stamp(&folder.symlink_metadata()?);
         writer.delete_term(Term::from_field_bytes(parent, folder.as_os_str().as_bytes()));
         let mut seen = 0;
-        let scan = walk(folder, record.respect, cancel, None, 1, |p, m| {
+        let scan = walk(folder, record.respect, cancel, None, 1, |p, m, _| {
             if p == folder {
                 return Ok(true);
             }
