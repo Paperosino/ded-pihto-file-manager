@@ -4208,14 +4208,16 @@
    "source": "docs/spec/21-accessibility-i18n.md",
    "line": 475,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "cpp/format.cpp dataSize: iec ? QLocale::DataSizeTraditionalFormat : QLocale::DataSizeSIFormat",
-    "/usr/include/qt6/QtCore/qlocale.h:915–917 documents IecFormat=1024 KiB and TraditionalFormat=1024 kB",
-    "PropertiesDialog.qml:77/FileDelegate.qml call Format.dataSize"
+    "FormatHelper chooses SI by default or IEC explicitly. Exact counts use decimal strings and locale grouping without a double conversion.",
+    "[Historical] cpp/format.cpp dataSize: iec ? QLocale::DataSizeTraditionalFormat : QLocale::DataSizeSIFormat",
+    "[Historical] /usr/include/qt6/QtCore/qlocale.h:915–917 documents IecFormat=1024 KiB and TraditionalFormat=1024 kB",
+    "[Historical] PropertiesDialog.qml:77/FileDelegate.qml call Format.dataSize"
    ],
    "verification_evidence": [
-    "Read-only actual Qt enum definition and product branch inspection; application.cpp LANGUAGE SIZE assertions cover default SI, not correctly labelled IEC"
+    "FORMAT checks Qt SI/IEC values and synthetic QML properties beyond 2^53 through u64 max. PROPERTIES_EXACT uses a real 1234567-byte file in ru/en and both unit systems. See docs/implementation/PLACES_PALETTE_METADATA_ACCEPTANCE.md.",
+    "[Historical] Read-only actual Qt enum definition and product branch inspection; application.cpp LANGUAGE SIZE assertions cover default SI, not correctly labelled IEC"
    ],
    "previous_evidence": {
     "status": "met",
@@ -4240,13 +4242,15 @@
    "source": "docs/spec/21-accessibility-i18n.md",
    "line": 476,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "PropertiesDialog.qml:77 Format.exactBytes(Number(metadata.size))",
-    "properties.rs supplies size as exact decimal QString; cpp/format.cpp exactBytes takes qint64"
+    "FormatHelper chooses SI by default or IEC explicitly. Exact counts use decimal strings and locale grouping without a double conversion.",
+    "[Historical] PropertiesDialog.qml:77 Format.exactBytes(Number(metadata.size))",
+    "[Historical] properties.rs supplies size as exact decimal QString; cpp/format.cpp exactBytes takes qint64"
    ],
    "verification_evidence": [
-    "Static data-flow: decimal string→JavaScript double→qint64; 9007199254740993 becomes 9007199254740992"
+    "FORMAT checks Qt SI/IEC values and synthetic QML properties beyond 2^53 through u64 max. PROPERTIES_EXACT uses a real 1234567-byte file in ru/en and both unit systems. See docs/implementation/PLACES_PALETTE_METADATA_ACCEPTANCE.md.",
+    "[Historical] Static data-flow: decimal string→JavaScript double→qint64; 9007199254740993 becomes 9007199254740992"
    ],
    "previous_evidence": {
     "status": "met",
@@ -4271,15 +4275,17 @@
    "source": "docs/spec/21-accessibility-i18n.md",
    "line": 477,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-qt/src/relative_time.rs + cpp/format.cpp: independent instant offsets, locale date/month, signed decimal seconds/ns and bounded shared UI clock",
-    "FileDelegate shows exact timestamp tooltip and reacts to shared clock; Gallery/Properties use exact local time without JS rounding",
-    "docs/implementation/FILE_TIMES.md: normative full golden/timezone/suspend matrix remains incomplete"
+    "Relative-time labels use translated bucket codes and independent offsets at the event and reference instants.",
+    "[Historical] crates/hics-fm-qt/src/relative_time.rs + cpp/format.cpp: independent instant offsets, locale date/month, signed decimal seconds/ns and bounded shared UI clock",
+    "[Historical] FileDelegate shows exact timestamp tooltip and reacts to shared clock; Gallery/Properties use exact local time without JS rounding",
+    "[Historical] docs/implementation/FILE_TIMES.md: normative full golden/timezone/suspend matrix remains incomplete"
    ],
    "verification_evidence": [
-    "641-result workspace audit includes threshold/calendar/DST tests; FORMAT Qt GUI assertions passed",
-    "Native Weston live-times gate passed actual hover/30s timer/inactive-active refresh, preserving selection/focus/persistent index/nonzero scroll without modelReset/dataChanged; not a filesystem syscall trace"
+    "relative_time tests cover past/future thresholds. FORMAT checks locale date text and a Berlin DST transition in both languages. See docs/implementation/PLACES_PALETTE_METADATA_ACCEPTANCE.md.",
+    "[Historical] 641-result workspace audit includes threshold/calendar/DST tests; FORMAT Qt GUI assertions passed",
+    "[Historical] Native Weston live-times gate passed actual hover/30s timer/inactive-active refresh, preserving selection/focus/persistent index/nonzero scroll without modelReset/dataChanged; not a filesystem syscall trace"
    ],
    "previous_evidence": {
     "status": "met",
@@ -5465,84 +5471,89 @@
    "source": "docs/spec/18-system-integration.md",
    "line": 177,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-qt/cpp/palette_roles.h: 74-role builtin snapshot from HICS",
-    "crates/hics-fm-qt/cpp/palette.cpp: complete-schema atomic updates, 150ms debounce, per-role invalid HEX fallback",
-    "qml/Hics/Files/Theme.qml: 74 canonical roles and m-prefixed aliases",
-    "Visual contract: Theme.qml now carries the complete HICS token set (spacing/rounding/padding scales, font sizes, all motion curves/durations from Config/tokens.hpp) next to the 74-role palette, so radii/spacing/motion no longer rely on ad-hoc numbers."
+    "File and ancestor watches with a precise 150 ms trailing timer. Read completions superseded by pending changes are discarded. Partial and malformed documents retain the last complete map.",
+    "[Historical] crates/hics-fm-qt/cpp/palette_roles.h: 74-role builtin snapshot from HICS",
+    "[Historical] crates/hics-fm-qt/cpp/palette.cpp: complete-schema atomic updates, 150ms debounce, per-role invalid HEX fallback",
+    "[Historical] qml/Hics/Files/Theme.qml: 74 canonical roles and m-prefixed aliases",
+    "[Historical] Visual contract: Theme.qml now carries the complete HICS token set (spacing/rounding/padding scales, font sizes, all motion curves/durations from Config/tokens.hpp) next to the 74-role palette, so radii/spacing/motion no longer rely on ad-hoc numbers."
    ],
    "verification_evidence": [
-    "bash scripts/test-palette.sh PASS: 74 roles, atomic replacement, malformed/partial retention, recovery, invalid-role fallback and unknown fields"
-   ],
-   "remaining": "Mode/light fallback and metadata preservation not implemented; fallback on missing/inaccessible file after successful load retains previous palette. Effective shell high contrast/transparency/preview and full runtime visual acceptance remain unimplemented/unverified."
+    "test-palette.sh covers atomic bursts, close after in-place write, invalid data, missing parent, deletion and recreation. Places xdg verifies live window color. See docs/implementation/PLACES_PALETTE_METADATA_ACCEPTANCE.md.",
+    "[Historical] bash scripts/test-palette.sh PASS: 74 roles, atomic replacement, malformed/partial retention, recovery, invalid-role fallback and unknown fields"
+   ]
   },
   {
    "id": "REQ-INT-142",
    "source": "docs/spec/18-system-integration.md",
    "line": 178,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-qt/cpp/palette_roles.h: 74-role builtin snapshot from HICS",
-    "crates/hics-fm-qt/cpp/palette.cpp: complete-schema atomic updates, 150ms debounce, per-role invalid HEX fallback",
-    "qml/Hics/Files/Theme.qml: 74 canonical roles and m-prefixed aliases"
+    "File and ancestor watches with a precise 150 ms trailing timer. Read completions superseded by pending changes are discarded. Partial and malformed documents retain the last complete map.",
+    "[Historical] crates/hics-fm-qt/cpp/palette_roles.h: 74-role builtin snapshot from HICS",
+    "[Historical] crates/hics-fm-qt/cpp/palette.cpp: complete-schema atomic updates, 150ms debounce, per-role invalid HEX fallback",
+    "[Historical] qml/Hics/Files/Theme.qml: 74 canonical roles and m-prefixed aliases"
    ],
    "verification_evidence": [
-    "bash scripts/test-palette.sh PASS: 74 roles, atomic replacement, malformed/partial retention, recovery, invalid-role fallback and unknown fields"
-   ],
-   "remaining": "Mode/light fallback and metadata preservation not implemented; fallback on missing/inaccessible file after successful load retains previous palette. Effective shell high contrast/transparency/preview and full runtime visual acceptance remain unimplemented/unverified."
+    "test-palette.sh covers atomic bursts, close after in-place write, invalid data, missing parent, deletion and recreation. Places xdg verifies live window color. See docs/implementation/PLACES_PALETTE_METADATA_ACCEPTANCE.md.",
+    "[Historical] bash scripts/test-palette.sh PASS: 74 roles, atomic replacement, malformed/partial retention, recovery, invalid-role fallback and unknown fields"
+   ]
   },
   {
    "id": "REQ-INT-143",
    "source": "docs/spec/18-system-integration.md",
    "line": 179,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-qt/cpp/palette_roles.h: 74-role builtin snapshot from HICS",
-    "crates/hics-fm-qt/cpp/palette.cpp: complete-schema atomic updates, 150ms debounce, per-role invalid HEX fallback",
-    "qml/Hics/Files/Theme.qml: 74 canonical roles and m-prefixed aliases"
+    "All 74 canonical and m-prefixed Theme roles resolve to the same named source.",
+    "[Historical] crates/hics-fm-qt/cpp/palette_roles.h: 74-role builtin snapshot from HICS",
+    "[Historical] crates/hics-fm-qt/cpp/palette.cpp: complete-schema atomic updates, 150ms debounce, per-role invalid HEX fallback",
+    "[Historical] qml/Hics/Files/Theme.qml: 74 canonical roles and m-prefixed aliases"
    ],
    "verification_evidence": [
-    "bash scripts/test-palette.sh PASS: 74 roles, atomic replacement, malformed/partial retention, recovery, invalid-role fallback and unknown fields",
-    "Final real QML smoke compares every one of 74 canonical/m-prefixed pairs against builtin fixture colours; combined normal+narrow/reduced-motion PASS, visual frame checked after fixing on*-property binding regression"
-   ],
-   "remaining": "Mode/light fallback and metadata preservation not implemented; fallback on missing/inaccessible file after successful load retains previous palette. Effective shell high contrast/transparency/preview and full runtime visual acceptance remain unimplemented/unverified."
+    "Distinct per-role fixture compared to 148 live QML properties and the root window surface. See docs/implementation/PLACES_PALETTE_METADATA_ACCEPTANCE.md.",
+    "[Historical] bash scripts/test-palette.sh PASS: 74 roles, atomic replacement, malformed/partial retention, recovery, invalid-role fallback and unknown fields",
+    "[Historical] Final real QML smoke compares every one of 74 canonical/m-prefixed pairs against builtin fixture colours; combined normal+narrow/reduced-motion PASS, visual frame checked after fixing on*-property binding regression"
+   ]
   },
   {
    "id": "REQ-INT-144",
    "source": "docs/spec/18-system-integration.md",
    "line": 180,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-qt/cpp/palette_roles.h: 74-role builtin snapshot from HICS",
-    "crates/hics-fm-qt/cpp/palette.cpp: complete-schema atomic updates, 150ms debounce, per-role invalid HEX fallback",
-    "qml/Hics/Files/Theme.qml: 74 canonical roles and m-prefixed aliases"
+    "Only six hexadecimal digits are accepted. Invalid complete roles log and use the corresponding built-in value. Missing, unreadable and compact documents select the built-in scheme.",
+    "[Historical] crates/hics-fm-qt/cpp/palette_roles.h: 74-role builtin snapshot from HICS",
+    "[Historical] crates/hics-fm-qt/cpp/palette.cpp: complete-schema atomic updates, 150ms debounce, per-role invalid HEX fallback",
+    "[Historical] qml/Hics/Files/Theme.qml: 74 canonical roles and m-prefixed aliases"
    ],
    "verification_evidence": [
-    "bash scripts/test-palette.sh PASS: 74 roles, atomic replacement, malformed/partial retention, recovery, invalid-role fallback and unknown fields"
-   ],
-   "remaining": "Mode/light fallback and metadata preservation not implemented; fallback on missing/inaccessible file after successful load retains previous palette. Effective shell high contrast/transparency/preview and full runtime visual acceptance remain unimplemented/unverified."
+    "Standalone palette test exercises invalid outline, unrelated extension, both compact layouts, deletion, FIFO refusal and recovery. See docs/implementation/PLACES_PALETTE_METADATA_ACCEPTANCE.md.",
+    "[Historical] bash scripts/test-palette.sh PASS: 74 roles, atomic replacement, malformed/partial retention, recovery, invalid-role fallback and unknown fields"
+   ]
   },
   {
    "id": "REQ-INT-145",
    "source": "docs/spec/18-system-integration.md",
    "line": 181,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-qt/cpp/palette_roles.h: 74-role builtin snapshot from HICS",
-    "crates/hics-fm-qt/cpp/palette.cpp: complete-schema atomic updates, 150ms debounce, per-role invalid HEX fallback",
-    "qml/Hics/Files/Theme.qml: 74 canonical roles and m-prefixed aliases",
-    "palette.cpp: file.open failure atomically supplies complete builtin palette, including deletion after successful load"
+    "Only six hexadecimal digits are accepted. Invalid complete roles log and use the corresponding built-in value. Missing, unreadable and compact documents select the built-in scheme.",
+    "[Historical] crates/hics-fm-qt/cpp/palette_roles.h: 74-role builtin snapshot from HICS",
+    "[Historical] crates/hics-fm-qt/cpp/palette.cpp: complete-schema atomic updates, 150ms debounce, per-role invalid HEX fallback",
+    "[Historical] qml/Hics/Files/Theme.qml: 74 canonical roles and m-prefixed aliases",
+    "[Historical] palette.cpp: file.open failure atomically supplies complete builtin palette, including deletion after successful load"
    ],
    "verification_evidence": [
-    "bash scripts/test-palette.sh PASS: 74 roles, atomic replacement, malformed/partial retention, recovery, invalid-role fallback and unknown fields",
-    "scripts/test-palette.sh: normal and --missing processes PASS; initial missing directory, file deletion/recreation and whole directory deletion/recreation"
-   ],
-   "remaining": "Simplified background/foreground/accent format not yet handled; mode/light via QStyleHints and PermissionDenied fault injection unverified. Missing/open-failure builtin path implemented; malformed/partial retains last valid palette."
+    "Standalone palette test exercises invalid outline, unrelated extension, both compact layouts, deletion, FIFO refusal and recovery. See docs/implementation/PLACES_PALETTE_METADATA_ACCEPTANCE.md.",
+    "[Historical] bash scripts/test-palette.sh PASS: 74 roles, atomic replacement, malformed/partial retention, recovery, invalid-role fallback and unknown fields",
+    "[Historical] scripts/test-palette.sh: normal and --missing processes PASS; initial missing directory, file deletion/recreation and whole directory deletion/recreation"
+   ]
   },
   {
    "id": "REQ-INT-146",
@@ -5558,16 +5569,17 @@
    "source": "docs/spec/18-system-integration.md",
    "line": 183,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-qt/cpp/palette_roles.h: 74-role builtin snapshot from HICS",
-    "crates/hics-fm-qt/cpp/palette.cpp: complete-schema atomic updates, 150ms debounce, per-role invalid HEX fallback",
-    "qml/Hics/Files/Theme.qml: 74 canonical roles and m-prefixed aliases"
+    "Only known roles are consumed. No settings are written back to the palette.",
+    "[Historical] crates/hics-fm-qt/cpp/palette_roles.h: 74-role builtin snapshot from HICS",
+    "[Historical] crates/hics-fm-qt/cpp/palette.cpp: complete-schema atomic updates, 150ms debounce, per-role invalid HEX fallback",
+    "[Historical] qml/Hics/Files/Theme.qml: 74 canonical roles and m-prefixed aliases"
    ],
    "verification_evidence": [
-    "bash scripts/test-palette.sh PASS: 74 roles, atomic replacement, malformed/partial retention, recovery, invalid-role fallback and unknown fields"
-   ],
-   "remaining": "Mode/light fallback and metadata preservation not implemented; fallback on missing/inaccessible file after successful load retains previous palette. Effective shell high contrast/transparency/preview and full runtime visual acceptance remain unimplemented/unverified."
+    "The live QML probe accepts paletteVersion 999, extra role and nested extension. Python requires the original document to remain byte-identical. See docs/implementation/PLACES_PALETTE_METADATA_ACCEPTANCE.md.",
+    "[Historical] bash scripts/test-palette.sh PASS: 74 roles, atomic replacement, malformed/partial retention, recovery, invalid-role fallback and unknown fields"
+   ]
   },
   {
    "id": "REQ-INT-148",
@@ -7045,16 +7057,18 @@
    "source": "docs/spec/08-metadata.md",
    "line": 118,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-core/src/meta.rs symbolic_mode/octal_mode",
-    "crates/hics-fm-qt/src/properties.rs permissions",
-    "qml/Hics/Files/PropertiesDialog.qml Permissions",
-    "sys/native.rs mode Some when STATX_TYPE only"
+    "Properties exposes symbolic and octal permissions, keeps special bits on normal edits, and hides the editor for links with an explanation. Invalid octal input has its own translated diagnostic.",
+    "[Historical] crates/hics-fm-core/src/meta.rs symbolic_mode/octal_mode",
+    "[Historical] crates/hics-fm-qt/src/properties.rs permissions",
+    "[Historical] qml/Hics/Files/PropertiesDialog.qml Permissions",
+    "[Historical] sys/native.rs mode Some when STATX_TYPE only"
    ],
    "verification_evidence": [
-    "core meta::tests::special_bits_are_visible, a_special_bit_without_execute_is_upper_case, real_file_tests",
-    "application.cpp HICS_FM_SMOKE_PROPERTIES inspects symbolic+octal"
+    "PERMISSIONS checks a private file from 4755 via 4751 and 0751 to 0640, rejects 999, and checks that a link toggle cannot start saving. Python independently checks link and target. PROPERTIES and ACL check visible field contents. See docs/implementation/PLACES_PALETTE_METADATA_ACCEPTANCE.md.",
+    "[Historical] core meta::tests::special_bits_are_visible, a_special_bit_without_execute_is_upper_case, real_file_tests",
+    "[Historical] application.cpp HICS_FM_SMOKE_PROPERTIES inspects symbolic+octal"
    ],
    "previous_evidence": {
     "status": "met",
@@ -7876,16 +7890,17 @@
    "source": "docs/spec/08-metadata.md",
    "line": 342,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-backend-local/src/sys/native.rs::decode_metadata mode expression checks TYPE|MODE",
-    "PropertiesModel formats all Some(mode) as permissions"
+    "The local statx decoder now distinguishes TYPE only, MODE only and a real zero mode. Properties disables editing when the mode is unavailable.",
+    "[Historical] crates/hics-fm-backend-local/src/sys/native.rs::decode_metadata mode expression checks TYPE|MODE",
+    "[Historical] PropertiesModel formats all Some(mode) as permissions"
    ],
    "verification_evidence": [
-    "sys::native::tests::metadata_respects_returned_masks_not_requested_fields currently asserts Some(S_IFREG) for TYPE-only; это не проверяет downstream permissions",
-    "mask_tests::the_mask_decides_never_the_value covers timestamps"
+    "metadata_respects_returned_masks_not_requested_fields tests absent fields and present zeros including mode. Local metadata integration exercises kernel statx. See docs/implementation/PLACES_PALETTE_METADATA_ACCEPTANCE.md.",
+    "[Historical] sys::native::tests::metadata_respects_returned_masks_not_requested_fields currently asserts Some(S_IFREG) for TYPE-only; это не проверяет downstream permissions",
+    "[Historical] mask_tests::the_mask_decides_never_the_value covers timestamps"
    ],
-   "remaining": "No full statx_batch/io_uring, remote backend, all-filesystem acceptance, strace or mask performance benchmark. META-036 vs VFS-028 mask conflict documented in IMPLEMENTATION_STATUS.md. GUI properties and selection restoration not wired.",
    "previous_evidence": {
     "status": "met",
     "implementation_evidence": [
@@ -8025,17 +8040,18 @@
    "source": "docs/spec/08-metadata.md",
    "line": 524,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-qt/src/properties.rs",
-    "qml/Hics/Files/PropertiesDialog.qml",
-    "qml/Hics/Files/PropertyField.qml"
+    "Properties exposes symbolic and octal permissions, keeps special bits on normal edits, and hides the editor for links with an explanation. Invalid octal input has its own translated diagnostic.",
+    "[Historical] crates/hics-fm-qt/src/properties.rs",
+    "[Historical] qml/Hics/Files/PropertiesDialog.qml",
+    "[Historical] qml/Hics/Files/PropertyField.qml"
    ],
    "verification_evidence": [
-    "Properties GUI Qt offscreen smoke PASS: file metadata, superseding request, mouse and Alt+Enter open, Escape and focus return, narrow wheel scroll 2026-11-27",
-    "Backend metadata symlink follow/no-follow tests PASS 2026-11-27"
-   ],
-   "remaining": "Read-only single-object dialog only. Full permissions editor and disabled symlink permission explanation, group properties, real Wayland and symlink-specific GUI acceptance remain unimplemented/unverified."
+    "PERMISSIONS checks a private file from 4755 via 4751 and 0751 to 0640, rejects 999, and checks that a link toggle cannot start saving. Python independently checks link and target. PROPERTIES and ACL check visible field contents. See docs/implementation/PLACES_PALETTE_METADATA_ACCEPTANCE.md.",
+    "[Historical] Properties GUI Qt offscreen smoke PASS: file metadata, superseding request, mouse and Alt+Enter open, Escape and focus return, narrow wheel scroll 2026-11-27",
+    "[Historical] Backend metadata symlink follow/no-follow tests PASS 2026-11-27"
+   ]
   },
   {
    "id": "REQ-META-048",
@@ -16589,12 +16605,14 @@
    "source": "docs/spec/15-places-bookmarks-tags.md",
    "line": 105,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "docs/implementation/ENTRY_PASTE_PLACES_2026_11_30.md: connected implementation and explicit remaining scope; not full requirement acceptance"
+    "Places resolves the eight XDG roles under the configured XDG_CONFIG_HOME. Missing entries use Home suffixes. Mapping a role to Home disables it.",
+    "[Historical] docs/implementation/ENTRY_PASTE_PLACES_2026_11_30.md: connected implementation and explicit remaining scope; not full requirement acceptance"
    ],
    "verification_evidence": [
-    "Places en and ru narrow/reduced actual-root write/restart/outside-atomic-watch acceptance, raw unavailable URI retention, non-destructive bookmark Delete, storage bounds/lock/overflow tests. Pointer DnD, multi-instance/canonicalize/full XDG/native coverage remain open. See ENTRY_PASTE_PLACES_2026_11_30.md."
+    "The xdg phase checks Downloads with neither config file present, then a Cyrillic directory, disabled Music, a percent-encoded URI and unchanged home inventory. See docs/implementation/PLACES_PALETTE_METADATA_ACCEPTANCE.md.",
+    "[Historical] Places en and ru narrow/reduced actual-root write/restart/outside-atomic-watch acceptance, raw unavailable URI retention, non-destructive bookmark Delete, storage bounds/lock/overflow tests. Pointer DnD, multi-instance/canonicalize/full XDG/native coverage remain open. See ENTRY_PASTE_PLACES_2026_11_30.md."
    ]
   },
   {
@@ -16602,12 +16620,14 @@
    "source": "docs/spec/15-places-bookmarks-tags.md",
    "line": 106,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "docs/implementation/ENTRY_PASTE_PLACES_2026_11_30.md: connected implementation and explicit remaining scope; not full requirement acceptance"
+    "Places resolves the eight XDG roles under the configured XDG_CONFIG_HOME. Missing entries use Home suffixes. Mapping a role to Home disables it.",
+    "[Historical] docs/implementation/ENTRY_PASTE_PLACES_2026_11_30.md: connected implementation and explicit remaining scope; not full requirement acceptance"
    ],
    "verification_evidence": [
-    "Places en and ru narrow/reduced actual-root write/restart/outside-atomic-watch acceptance, raw unavailable URI retention, non-destructive bookmark Delete, storage bounds/lock/overflow tests. Pointer DnD, multi-instance/canonicalize/full XDG/native coverage remain open. See ENTRY_PASTE_PLACES_2026_11_30.md."
+    "The xdg phase checks Downloads with neither config file present, then a Cyrillic directory, disabled Music, a percent-encoded URI and unchanged home inventory. See docs/implementation/PLACES_PALETTE_METADATA_ACCEPTANCE.md.",
+    "[Historical] Places en and ru narrow/reduced actual-root write/restart/outside-atomic-watch acceptance, raw unavailable URI retention, non-destructive bookmark Delete, storage bounds/lock/overflow tests. Pointer DnD, multi-instance/canonicalize/full XDG/native coverage remain open. See ENTRY_PASTE_PLACES_2026_11_30.md."
    ]
   },
   {
@@ -16615,12 +16635,14 @@
    "source": "docs/spec/15-places-bookmarks-tags.md",
    "line": 107,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "docs/implementation/ENTRY_PASTE_PLACES_2026_11_30.md: connected implementation and explicit remaining scope; not full requirement acceptance"
+    "Places resolves the eight XDG roles under the configured XDG_CONFIG_HOME. Missing entries use Home suffixes. Mapping a role to Home disables it.",
+    "[Historical] docs/implementation/ENTRY_PASTE_PLACES_2026_11_30.md: connected implementation and explicit remaining scope; not full requirement acceptance"
    ],
    "verification_evidence": [
-    "Places en and ru narrow/reduced actual-root write/restart/outside-atomic-watch acceptance, raw unavailable URI retention, non-destructive bookmark Delete, storage bounds/lock/overflow tests. Pointer DnD, multi-instance/canonicalize/full XDG/native coverage remain open. See ENTRY_PASTE_PLACES_2026_11_30.md."
+    "The xdg phase checks Downloads with neither config file present, then a Cyrillic directory, disabled Music, a percent-encoded URI and unchanged home inventory. See docs/implementation/PLACES_PALETTE_METADATA_ACCEPTANCE.md.",
+    "[Historical] Places en and ru narrow/reduced actual-root write/restart/outside-atomic-watch acceptance, raw unavailable URI retention, non-destructive bookmark Delete, storage bounds/lock/overflow tests. Pointer DnD, multi-instance/canonicalize/full XDG/native coverage remain open. See ENTRY_PASTE_PLACES_2026_11_30.md."
    ]
   },
   {
@@ -16628,12 +16650,14 @@
    "source": "docs/spec/15-places-bookmarks-tags.md",
    "line": 108,
    "level": "SHOULD",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "docs/implementation/ENTRY_PASTE_PLACES_2026_11_30.md: connected implementation and explicit remaining scope; not full requirement acceptance"
+    "The Places watcher follows both user-dirs files across replacement and recreation. Configured basenames are used with locale metadata, English defaults without it.",
+    "[Historical] docs/implementation/ENTRY_PASTE_PLACES_2026_11_30.md: connected implementation and explicit remaining scope; not full requirement acceptance"
    ],
    "verification_evidence": [
-    "Places en and ru narrow/reduced actual-root write/restart/outside-atomic-watch acceptance, raw unavailable URI retention, non-destructive bookmark Delete, storage bounds/lock/overflow tests. Pointer DnD, multi-instance/canonicalize/full XDG/native coverage remain open. See ENTRY_PASTE_PLACES_2026_11_30.md."
+    "The same root accepts atomic replacements, locale removal and recreation. The visible Downloads button and its URI match the localized directory in wide and narrow runs. See docs/implementation/PLACES_PALETTE_METADATA_ACCEPTANCE.md.",
+    "[Historical] Places en and ru narrow/reduced actual-root write/restart/outside-atomic-watch acceptance, raw unavailable URI retention, non-destructive bookmark Delete, storage bounds/lock/overflow tests. Pointer DnD, multi-instance/canonicalize/full XDG/native coverage remain open. See ENTRY_PASTE_PLACES_2026_11_30.md."
    ]
   },
   {
@@ -16641,12 +16665,14 @@
    "source": "docs/spec/15-places-bookmarks-tags.md",
    "line": 109,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "docs/implementation/ENTRY_PASTE_PLACES_2026_11_30.md: connected implementation and explicit remaining scope; not full requirement acceptance"
+    "The Places watcher follows both user-dirs files across replacement and recreation. Configured basenames are used with locale metadata, English defaults without it.",
+    "[Historical] docs/implementation/ENTRY_PASTE_PLACES_2026_11_30.md: connected implementation and explicit remaining scope; not full requirement acceptance"
    ],
    "verification_evidence": [
-    "Places en and ru narrow/reduced actual-root write/restart/outside-atomic-watch acceptance, raw unavailable URI retention, non-destructive bookmark Delete, storage bounds/lock/overflow tests. Pointer DnD, multi-instance/canonicalize/full XDG/native coverage remain open. See ENTRY_PASTE_PLACES_2026_11_30.md."
+    "The same root accepts atomic replacements, locale removal and recreation. The visible Downloads button and its URI match the localized directory in wide and narrow runs. See docs/implementation/PLACES_PALETTE_METADATA_ACCEPTANCE.md.",
+    "[Historical] Places en and ru narrow/reduced actual-root write/restart/outside-atomic-watch acceptance, raw unavailable URI retention, non-destructive bookmark Delete, storage bounds/lock/overflow tests. Pointer DnD, multi-instance/canonicalize/full XDG/native coverage remain open. See ENTRY_PASTE_PLACES_2026_11_30.md."
    ]
   },
   {
@@ -16717,12 +16743,14 @@
    "source": "docs/spec/15-places-bookmarks-tags.md",
    "line": 127,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "docs/implementation/ENTRY_PASTE_PLACES_2026_11_30.md: connected implementation and explicit remaining scope; not full requirement acceptance"
+    "Versioned TOML stores stable bookmark IDs, URI, label, optional icon and order. Unknown fields survive edits.",
+    "[Historical] docs/implementation/ENTRY_PASTE_PLACES_2026_11_30.md: connected implementation and explicit remaining scope; not full requirement acceptance"
    ],
    "verification_evidence": [
-    "Places en and ru narrow/reduced actual-root write/restart/outside-atomic-watch acceptance, raw unavailable URI retention, non-destructive bookmark Delete, storage bounds/lock/overflow tests. Pointer DnD, multi-instance/canonicalize/full XDG/native coverage remain open. See ENTRY_PASTE_PLACES_2026_11_30.md."
+    "places-bookmarks-smoke.py and bookmarks Rust tests inspect the actual saved file and reopened model, including optional icon, unknown key, order and raw URI. See docs/implementation/PLACES_PALETTE_METADATA_ACCEPTANCE.md.",
+    "[Historical] Places en and ru narrow/reduced actual-root write/restart/outside-atomic-watch acceptance, raw unavailable URI retention, non-destructive bookmark Delete, storage bounds/lock/overflow tests. Pointer DnD, multi-instance/canonicalize/full XDG/native coverage remain open. See ENTRY_PASTE_PLACES_2026_11_30.md."
    ]
   },
   {
@@ -16730,12 +16758,14 @@
    "source": "docs/spec/15-places-bookmarks-tags.md",
    "line": 128,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "docs/implementation/ENTRY_PASTE_PLACES_2026_11_30.md: connected implementation and explicit remaining scope; not full requirement acceptance"
+    "Versioned TOML stores stable bookmark IDs, URI, label, optional icon and order. Unknown fields survive edits.",
+    "[Historical] docs/implementation/ENTRY_PASTE_PLACES_2026_11_30.md: connected implementation and explicit remaining scope; not full requirement acceptance"
    ],
    "verification_evidence": [
-    "Places en and ru narrow/reduced actual-root write/restart/outside-atomic-watch acceptance, raw unavailable URI retention, non-destructive bookmark Delete, storage bounds/lock/overflow tests. Pointer DnD, multi-instance/canonicalize/full XDG/native coverage remain open. See ENTRY_PASTE_PLACES_2026_11_30.md."
+    "places-bookmarks-smoke.py and bookmarks Rust tests inspect the actual saved file and reopened model, including optional icon, unknown key, order and raw URI. See docs/implementation/PLACES_PALETTE_METADATA_ACCEPTANCE.md.",
+    "[Historical] Places en and ru narrow/reduced actual-root write/restart/outside-atomic-watch acceptance, raw unavailable URI retention, non-destructive bookmark Delete, storage bounds/lock/overflow tests. Pointer DnD, multi-instance/canonicalize/full XDG/native coverage remain open. See ENTRY_PASTE_PLACES_2026_11_30.md."
    ]
   },
   {
@@ -16743,12 +16773,14 @@
    "source": "docs/spec/15-places-bookmarks-tags.md",
    "line": 129,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "docs/implementation/ENTRY_PASTE_PLACES_2026_11_30.md: connected implementation and explicit remaining scope; not full requirement acceptance"
+    "PlacesSidebar snapshots the drag cache extent. Reordering commits the model order. Missing bookmarks retain their entry and unavailable badge.",
+    "[Historical] docs/implementation/ENTRY_PASTE_PLACES_2026_11_30.md: connected implementation and explicit remaining scope; not full requirement acceptance"
    ],
    "verification_evidence": [
-    "Places en and ru narrow/reduced actual-root write/restart/outside-atomic-watch acceptance, raw unavailable URI retention, non-destructive bookmark Delete, storage bounds/lock/overflow tests. Pointer DnD, multi-instance/canonicalize/full XDG/native coverage remain open. See ENTRY_PASTE_PLACES_2026_11_30.md."
+    "Pointer-write and restart verify drag, Escape, order, missing raw name and unchanged disk inventory. Keyboard CRUD verifies outside replacement and removing a bookmark without removing its folder. See docs/implementation/PLACES_PALETTE_METADATA_ACCEPTANCE.md.",
+    "[Historical] Places en and ru narrow/reduced actual-root write/restart/outside-atomic-watch acceptance, raw unavailable URI retention, non-destructive bookmark Delete, storage bounds/lock/overflow tests. Pointer DnD, multi-instance/canonicalize/full XDG/native coverage remain open. See ENTRY_PASTE_PLACES_2026_11_30.md."
    ]
   },
   {
@@ -16756,12 +16788,14 @@
    "source": "docs/spec/15-places-bookmarks-tags.md",
    "line": 130,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "docs/implementation/ENTRY_PASTE_PLACES_2026_11_30.md: connected implementation and explicit remaining scope; not full requirement acceptance"
+    "PlacesSidebar snapshots the drag cache extent. Reordering commits the model order. Missing bookmarks retain their entry and unavailable badge.",
+    "[Historical] docs/implementation/ENTRY_PASTE_PLACES_2026_11_30.md: connected implementation and explicit remaining scope; not full requirement acceptance"
    ],
    "verification_evidence": [
-    "Places en and ru narrow/reduced actual-root write/restart/outside-atomic-watch acceptance, raw unavailable URI retention, non-destructive bookmark Delete, storage bounds/lock/overflow tests. Pointer DnD, multi-instance/canonicalize/full XDG/native coverage remain open. See ENTRY_PASTE_PLACES_2026_11_30.md."
+    "Pointer-write and restart verify drag, Escape, order, missing raw name and unchanged disk inventory. Keyboard CRUD verifies outside replacement and removing a bookmark without removing its folder. See docs/implementation/PLACES_PALETTE_METADATA_ACCEPTANCE.md.",
+    "[Historical] Places en and ru narrow/reduced actual-root write/restart/outside-atomic-watch acceptance, raw unavailable URI retention, non-destructive bookmark Delete, storage bounds/lock/overflow tests. Pointer DnD, multi-instance/canonicalize/full XDG/native coverage remain open. See ENTRY_PASTE_PLACES_2026_11_30.md."
    ]
   },
   {

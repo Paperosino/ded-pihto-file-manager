@@ -152,6 +152,9 @@ QString hics_message(const QString& code, const QString& arguments)
     if (key == QLatin1String("permissions_not_owner")) {
         return tr("Only the owner of this object can change its permissions. Ask the owner or an administrator.");
     }
+    if (key == QLatin1String("permissions_invalid_mode")) {
+        return tr("Enter permissions in octal using digits 0 to 7, for example 640.");
+    }
     if (key == QLatin1String("permissions_refused")) {
         return tr("The filesystem refused the change. The object may be protected by an attribute or by a security policy.");
     }

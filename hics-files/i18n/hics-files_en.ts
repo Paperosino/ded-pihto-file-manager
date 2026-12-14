@@ -2217,6 +2217,10 @@
     <context>
         <name>hics</name>
         <message>
+            <source>Enter permissions in octal using digits 0 to 7, for example 640.</source>
+            <translation>Enter permissions in octal using digits 0 to 7, for example 640.</translation>
+        </message>
+        <message>
             <source>Could not paste this item.
 %1</source>
             <translation>Could not paste this item.

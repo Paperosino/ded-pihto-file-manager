@@ -2229,6 +2229,10 @@
     <context>
         <name>hics</name>
         <message>
+            <source>Enter permissions in octal using digits 0 to 7, for example 640.</source>
+            <translation>Ĥíĉš Fíĺéš: Éńţéŕ ṕéŕmíššíóńš íń óĉţáĺ úšíńĝ đíĝíţš 0 ţó 7, ƒóŕ éẋámṕĺé 640.······················</translation>
+        </message>
+        <message>
             <source>Could not paste this item.
 %1</source>
             <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ ṕášţé ţĥíš íţém.

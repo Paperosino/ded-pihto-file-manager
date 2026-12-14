@@ -184,14 +184,17 @@ Rectangle {
             Layout.fillHeight: true
             clip: true
             // Keep the grabbed source alive while the viewport scrolls.
-            cacheBuffer: sidebar.draggedId.length ? contentHeight : height
+            property real dragExtent: 0
+            cacheBuffer: Math.max(0, sidebar.reorderActive ? dragExtent : height)
             model: rows
             section.property: "group"
             section.delegate: Label {
+                id: groupHeading
                 required property string section
                 width: ListView.view.width
                 // The pane header already names the primary Places group.
-                height: section === "bookmarks" ? implicitHeight : 0
+                height: section === "bookmarks" ? Math.ceil(sectionMetrics.height) + 2 * Theme.spaceS : 0
+                FontMetrics { id: sectionMetrics; font: groupHeading.font }
                 text: section === "bookmarks" ? qsTr("Bookmarks") : ""
                 clip: true
                 color: Theme.mOnSurfaceVariant
@@ -259,6 +262,7 @@ Rectangle {
                         if (active) {
                             releaseObserved = false
                             ++sidebar.reorderGeneration
+                            destinations.dragExtent = Math.max(destinations.height, destinations.contentHeight)
                             sidebar.draggedId = destination.model.bookmarkId
                             sidebar.draggedIndex = destination.model.bookmarkIndex
                             sidebar.draggedLabel = sidebar.labelFor(destination.record)

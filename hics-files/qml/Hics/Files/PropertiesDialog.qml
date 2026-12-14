@@ -14,6 +14,7 @@ Dialog {
 
     function showFor(uri, name) {
         showNameBytes = false;
+        octalField.clear();
         metadata.inspect(uri, name);
         open();
     }
@@ -112,7 +113,13 @@ Dialog {
             }
             PropertyField {
                 Layout.fillWidth: true
+                objectName: "propertiesPermissionsField"
                 label: qsTr("Permissions")
+                HoverHandler { id: modeHover }
+                MetadataTip {
+                    visible: modeHover.hovered && metadata.permissions.length > 0 && dialog.opened
+                    text: metadata.permissions
+                }
                 value: metadata.permissions || qsTr("Unavailable")
                 visible: !metadata.busy && !metadata.error.length
             }

@@ -4735,6 +4735,39 @@ void SmokeProbe::check() {
     }
     // Malformed-name proof (REQ-META-001): a name that is not valid UTF-8 must expose its
     // exact bytes, and an ordinary name must not carry a hex dump at all.
+    // Probe the actual tooltip after hover and its configured delay. A role
+    // in the model alone does not prove that its text reaches the viewport.
+    auto metadataTooltip = [&](int row, bool size, const QString& expected) {
+        static QElapsedTimer timer;
+        static int lastRow = -1;
+        if (row != lastRow) { timer.start(); lastRow = row; }
+        if (timer.elapsed() > 4000) {
+            qWarning() << "metadata tooltip deadline" << row << expected;
+            QCoreApplication::exit(665); return false;
+        }
+        QTimer::singleShot(40, this, &SmokeProbe::check);
+        auto* viewport = root->findChild<QQuickItem*>("listViewport");
+        QQuickItem* card = nullptr;
+        if (!viewport || !QMetaObject::invokeMethod(viewport, "itemAtIndex",
+                Q_RETURN_ARG(QQuickItem*,card), Q_ARG(int,row)) || !card) return false;
+        auto* target = card->findChild<QQuickItem*>(size ? "fileSize" : "cutVisualName");
+        if (!target || !target->isVisible() || target->width() <= 0) return false;
+        const auto rect = target->mapRectToScene(target->boundingRect())
+            .intersected(viewport->mapRectToScene(viewport->boundingRect()));
+        if (rect.width() < 4 || rect.height() < 4) return false;
+        const auto pos = rect.center();
+        QMouseEvent move(QEvent::MouseMove, pos, window->mapToGlobal(pos), Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+        QCoreApplication::sendEvent(window, &move);
+        auto* tip = card->findChild<QObject*>("entryMetadataTip");
+        if (!tip || !tip->property("opened").toBool()) return false;
+        const auto text = tip->property("text").toString();
+        if (!text.contains(expected) || (size && !text.contains(QLocale().toString(1073741824)))) {
+            qWarning() << "unexpected tooltip" << text << expected;
+            QCoreApplication::exit(666); return false;
+        }
+        qInfo() << "PASS visible metadata tooltip" << text;
+        return true;
+    };
     if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_MALFORMED") && !m_malformedChecked) {
         auto* model = root->findChild<QObject*>("folderModel");
         auto* projection = qobject_cast<QAbstractItemModel*>(model);
@@ -4747,13 +4780,14 @@ void SmokeProbe::check() {
             QCoreApplication::exit(661); return;
         }
         QString withHex;
+        int malformedRow = -1;
         QString plainHex;
         for (int row = 0; row < model->property("count").toInt(); ++row) {
             const auto hex = projection->data(projection->index(row, 0), hexRole).toString();
             const auto name = projection->data(projection->index(row, 0), nameRole).toString();
-            std::fprintf(stderr, "malformed: %s -> %s\n", qPrintable(name), qPrintable(hex));
             if (!hex.isEmpty()) {
                 withHex = hex;
+                malformedRow = row;
                 if (!name.contains(QString::fromUtf8("\uFFFD"))) {
                     std::fprintf(stderr, "malformed probe: the display lost its replacement mark\n");
                     QCoreApplication::exit(662); return;
@@ -4762,7 +4796,7 @@ void SmokeProbe::check() {
                 plainHex = hex;
             }
         }
-        if (!withHex.contains(QStringLiteral("FF"))) {
+        if (withHex != QStringLiteral("62 61 64 FF 6E 61 6D 65 2E 74 78 74")) {
             std::fprintf(stderr, "malformed probe: no name reported its bytes\n");
             QCoreApplication::exit(663); return;
         }
@@ -4770,6 +4804,7 @@ void SmokeProbe::check() {
             std::fprintf(stderr, "malformed probe: an ordinary name carried a hex dump\n");
             QCoreApplication::exit(664); return;
         }
+        if (!metadataTooltip(malformedRow, false, withHex)) return;
         std::fprintf(stderr, "PASS: a malformed name shows replacement plus its exact bytes\n");
         m_malformedChecked = true;
     }
@@ -5345,7 +5380,6 @@ void SmokeProbe::check() {
         const int row = model->property("count").toInt() - 1;
         const auto logical = projection->data(projection->index(row, 0), sizeRole).toLongLong();
         const auto allocated = projection->data(projection->index(row, 0), allocatedRole).toLongLong();
-        std::fprintf(stderr, "sparse: logical=%lld allocated=%lld\n", logical, allocated);
         if (logical < 1000000000LL) {
             std::fprintf(stderr, "sparse probe: the fixture is not a sparse file\n");
             QCoreApplication::exit(652); return;
@@ -5355,7 +5389,9 @@ void SmokeProbe::check() {
                 allocated);
             QCoreApplication::exit(653); return;
         }
+        if (!metadataTooltip(row, true, QLocale().toString(allocated))) return;
         std::fprintf(stderr, "PASS: a sparse file reports its size and its disk usage\n");
+        std::fprintf(stderr, "sparse: logical=%lld allocated=%lld\n", logical, allocated);
         m_sparseChecked = true;
     }
     if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEWS") == 1 && m_viewStage < 4) {
@@ -6130,7 +6166,7 @@ void SmokeProbe::check() {
     // result on disk. The fixture is the probe's own (`gui-smoke.py` sets file10.txt to 4755
     // and adds link.txt beside it), so the read-only properties probe is not extended: this
     // one writes.
-    if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_PERMISSIONS") == 1) {
+    if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_PERMISSIONS") == 1 && !m_propertiesReady) {
         auto* metadata = root->findChild<QObject*>("propertiesModel");
         auto* dialog = root->findChild<QObject*>("propertiesDialog");
         auto* view = root->findChild<QQuickItem*>("folderView");
@@ -6186,71 +6222,24 @@ void SmokeProbe::check() {
             auto* scroll = root->findChild<QObject*>("propertiesScroll");
             return scroll ? qobject_cast<QQuickItem*>(scroll->property("contentItem").value<QObject*>()) : nullptr;
         };
-        // Walk the parents up to the flickable: an item inside a nested layout is not a direct
-        // child of it, and `mapToItem` would silently measure against the wrong ancestor.
-        auto inFlick = [&](QQuickItem* item) {
-            auto* flick = viewport();
-            for (auto* parent = item ? item->parentItem() : nullptr; parent && flick; parent = parent->parentItem())
-                if (parent == flick) return true;
-            return false;
-        };
-        // The content of a ScrollView is the Flickable *inside* its ScrollViewContentItem
-        // wrapper, and that wrapper carries the viewport size. Scrolling the wrapper's parent
-        // by the item's height is what a wheel does; the wrapper itself is what moves.
         auto scrollTo = [&](QQuickItem* item) {
             auto* flick = viewport();
-            if (!item || !flick || !inFlick(item)) return false;
-            auto* scroller = flick->parentItem();
-            if (!scroller) return false;
-            auto* scrolled = scroller->parentItem();
-            while (scrolled && scrolled->parentItem()) scrolled = scrolled->parentItem();
-            const auto topNow = item->mapToItem(scrolled, QPointF(0, 0)).y();
-            std::fprintf(stderr, "permissions: scroll %s scroller=%.0fx%.0f implicit=%.0f contentY=%.0f topNow=%.0f contentH=%.0f moveH=%.0f\n",
-                qPrintable(item->objectName()), scroller->width(), scroller->height(), scroller->implicitHeight(),
-                flick->property("contentY").toDouble(), topNow, flick->property("contentHeight").toDouble(),
-                scrolled->height());
-            if (topNow >= 0 && topNow + item->height() <= scroller->height()) return true;
-            // The wrapper's `implicitHeight` is pinned to the viewport; the content height is
-            // the Flickable's, which is what a wheel scrolls through.
-            const auto room = qMax(0.0, flick->property("contentHeight").toDouble() - scroller->height());
-            flick->setProperty("contentY", qBound(0.0, topNow - 16.0, room));
-            return true;
-        };
-        auto scrollToUnused = [&](QQuickItem* item) {
-            auto* flick = viewport();
-            if (!item || !flick || !inFlick(item)) return false;
-            const auto top = item->mapToItem(flick, QPointF(0, 0)).y();
-            const auto bottom = top + item->height();
-            const auto viewTop = flick->property("contentY").toDouble();
-            const auto viewBottom = viewTop + flick->height();
-            if (top >= viewTop && bottom <= viewBottom) return true;
-            const auto limit = qMax(0.0, flick->property("contentHeight").toDouble() - flick->height());
-            const auto target = bottom > viewBottom ? qMin(limit, bottom - flick->height() + 24.0)
-                                                    : qMax(0.0, top - 24.0);
-            flick->setProperty("contentY", target);
+            if (!item || !flick || !flick->isAncestorOf(item)) return false;
+            const auto bounds = item->mapRectToItem(flick, item->boundingRect());
+            if (bounds.top() < 0 || bounds.bottom() > flick->height()) {
+                const auto maxY = qMax(0.0, flick->property("contentHeight").toDouble() - flick->height());
+                flick->setProperty("contentY", qBound(0.0, flick->property("contentY").toDouble()
+                    + bounds.center().y() - flick->height()/2, maxY));
+            }
             return true;
         };
         auto reachable = [&](QQuickItem* item) {
             if (!item || !item->isVisible() || !item->isEnabled() || item->width() <= 0 || item->height() <= 0)
                 return false;
-            auto centre = item->mapToScene(QPointF(item->width() / 2, item->height() / 2));
-            if (auto* flick = viewport(); flick && inFlick(item)) {
-                // A control inside the scrolling panel is on screen only when the panel has
-                // been scrolled to it; its scene position otherwise lies outside the dialog.
-                auto* scroller = flick->parentItem();
-                auto* scrolled = scroller ? scroller->parentItem() : nullptr;
-                while (scrolled && scrolled->parentItem()) scrolled = scrolled->parentItem();
-                if (!scroller || !scrolled) return false;
-                const auto top = item->mapToItem(scrolled, QPointF(0, 0)).y();
-                if (top < 0 || top + item->height() > scroller->height()) return false;
-                // Keep the item's own horizontal position inside the dialog, not the panel's
-                // centre: a control at the right of a row only counts as reachable if that is
-                // where it is, and the probe must fail when a row pushes it off the edge.
-                const auto centreX = item->mapToItem(scrolled, QPointF(item->width() / 2, 0)).x();
-                centre = flick->mapToScene(QPointF(centreX, top + item->height() / 2));
-            }
-            return window->contentItem()->width() > 0 && window->contentItem()->height() > 0
-                && QRectF(0, 0, window->contentItem()->width(), window->contentItem()->height()).contains(centre);
+            const auto centre = item->mapToScene(item->boundingRect().center());
+            for (auto* parent = item->parentItem(); parent; parent = parent->parentItem())
+                if (parent->clip() && !parent->boundingRect().contains(parent->mapFromScene(centre))) return false;
+            return window->contentItem()->boundingRect().contains(centre);
         };
         // Diagnostics that stay with the probe: they name the control and its geometry when a
         // step refuses, which is what turned three layout defects into fixes.
@@ -6356,12 +6345,15 @@ void SmokeProbe::check() {
                     applyScene.left(), applyScene.right(), applyContent.left(), applyContent.right(),
                     content->width(), content->width(), qPrintable(apply->parentItem() ? apply->parentItem()->metaObject()->className() : ""));
             }
-            if (!scrollTo(octal) || !reachable(octal) || !scrollTo(apply) || !reachable(apply)) { QCoreApplication::exit(551); return; }
+            if (!scrollTo(octal) || !reachable(octal)) { QCoreApplication::exit(551); return; }
             // The button is disabled until the field has text, which is the state a person
             // finds it in; setting the text is what a keyboard leaves behind.
             if (apply->isEnabled()) { QCoreApplication::exit(552); return; }
-            octal->setProperty("text", QStringLiteral("640"));
-            if (!apply->isEnabled()) { QCoreApplication::exit(553); return; }
+            octal->forceActiveFocus();
+            QInputMethodEvent typedMode;
+            typedMode.setCommitString(QStringLiteral("640"));
+            QCoreApplication::sendEvent(window, &typedMode);
+            if (!scrollTo(apply) || !reachable(apply)) { QCoreApplication::exit(553); return; }
             m_propertiesStage = 4;
             if (!QMetaObject::invokeMethod(apply, "clicked")) { QCoreApplication::exit(553); return; }
             settle();
@@ -6387,7 +6379,7 @@ void SmokeProbe::check() {
             // REQ-META-048: a mode the field cannot parse is refused with a sentence, and the
             // file keeps the mode it had.
             std::fprintf(stderr, "permissions: invalid input error=%s mode=%04o\n", qPrintable(modeError), mode);
-            if (modeError.isEmpty()) { QCoreApplication::exit(556); return; }
+            if (!modeError.contains("640")) { QCoreApplication::exit(556); return; }
             if (root->findChild<QQuickItem*>("symlinkPermissionsNote")->isVisible()) { QCoreApplication::exit(557); return; }
             m_propertiesStage = 6;
             QMetaObject::invokeMethod(dialog, "close");
@@ -6411,21 +6403,22 @@ void SmokeProbe::check() {
             if (kind != 3 || editable) { QCoreApplication::exit(558); return; }
             if (!note || !note->isVisible() || note->property("text").toString().isEmpty()) { QCoreApplication::exit(559); return; }
             if (editor && editor->isVisible()) { QCoreApplication::exit(560); return; }
+            if (!scrollTo(note) || !reachable(note)) { QCoreApplication::exit(559); return; }
+            // An ineligible target is a no-op, not a failed chmod. Require
+            // no saving transition, including during synchronous dispatch.
             m_propertiesStage = 8;
-            if (!QMetaObject::invokeMethod(metadata, "togglePermission", Q_ARG(int, 0))) { QCoreApplication::exit(561); return; }
-            settle();
+            if (!QMetaObject::invokeMethod(metadata, "togglePermission", Q_ARG(int, 0))
+                || metadata->property("saving").toBool()) { QCoreApplication::exit(561); return; }
+            QTimer::singleShot(0,this,&SmokeProbe::check);
             return;
         }
-        if (m_propertiesStage == 8 && !modeError.isEmpty()) {
-            // The refusal is reported; nothing was saved, so the dialog has no error and the
-            // panel still describes the link.
+        if (m_propertiesStage == 8) {
+            if (!modeError.isEmpty()) { QCoreApplication::exit(561); return; }
             if (!metadata->property("error").toString().isEmpty()) { QCoreApplication::exit(562); return; }
             if (metadata->property("kind").toInt() != 3) { QCoreApplication::exit(563); return; }
             m_propertiesStage = 9;
             m_propertiesReady = true;
-            return;
-        }
-        return;
+        } else return;
     }
     if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_PROPERTIES") == 1) {
         auto* metadata = root->findChild<QObject*>("propertiesModel");
@@ -6458,9 +6451,14 @@ void SmokeProbe::check() {
         if (metadata->property("busy").toBool() || !dialog->property("opened").toBool()) return;
         if (!metadata->property("error").toString().isEmpty()
             || metadata->property("displayName").toString() != "file2.txt"
-            || metadata->property("size").toString() != "11"
+            || metadata->property("size").toString() != (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PROPERTIES_EXACT") ? "1234567" : "11")
             || metadata->property("kind").toInt() != 2) { QCoreApplication::exit(43); return; }
         if (m_propertiesStage == 1 && !m_propertiesMetaChecked) {
+            auto* sizeField = root->findChild<QQuickItem*>("propertiesSizeField");
+            const auto exact = QLocale().toString(metadata->property("size").toLongLong());
+            if (!sizeField || !sizeField->isVisible() || !sizeField->property("value").toString().contains(exact)) {
+                qWarning()<<"missing exact bytes"<<exact; QCoreApplication::exit(670); return;
+            }
             m_propertiesMetaChecked = true;
             // REQ-META-005/006: a symbolic mode with its octal, and a resolved owner name
             // rather than a bare number.
@@ -6468,6 +6466,10 @@ void SmokeProbe::check() {
             const auto owner = metadata->property("owner").toString();
             std::fprintf(stderr, "properties: perms=%s owner=%s\n", qPrintable(perms),
                 qPrintable(owner));
+            auto* permissionField = root->findChild<QQuickItem*>("propertiesPermissionsField");
+            if (!permissionField || !permissionField->isVisible() || permissionField->property("value") != perms) {
+                QCoreApplication::exit(44); return;
+            }
             if (!perms.contains(QStringLiteral("rw")) || !perms.contains(QLatin1Char('('))) {
                 std::fprintf(stderr, "properties probe: the mode is not symbolic (%s)\n",
                     qPrintable(perms));

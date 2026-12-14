@@ -141,13 +141,10 @@ fn decode_metadata(value: &libc::statx) -> StatxLike {
     StatxLike {
         mask: value.stx_mask,
         kind,
-        mode: (value.stx_mask & (libc::STATX_TYPE | libc::STATX_MODE) != 0).then_some(
-            if value.stx_mask & libc::STATX_TYPE != 0 { file_type } else { 0 }
-                | if value.stx_mask & libc::STATX_MODE != 0 {
-                    u32::from(value.stx_mode) & 0o7777
-                } else {
-                    0
-                },
+        // STATX_TYPE describes kind only. Absent permission bits are not mode 0000.
+        mode: (value.stx_mask & libc::STATX_MODE != 0).then_some(
+            (if value.stx_mask & libc::STATX_TYPE != 0 { file_type } else { 0 })
+                | (u32::from(value.stx_mode) & 0o7777),
         ),
         nlink: (value.stx_mask & libc::STATX_NLINK != 0).then_some(value.stx_nlink),
         uid: (value.stx_mask & libc::STATX_UID != 0).then_some(value.stx_uid),
@@ -217,7 +214,14 @@ mod tests {
         raw.stx_mask = libc::STATX_INO | libc::STATX_TYPE;
         let partial = decode_metadata(&raw);
         assert_eq!(partial.kind, EntryKind::File);
-        assert_eq!(partial.mode, Some(libc::S_IFREG));
+        assert_eq!(partial.mode, None);
+        raw.stx_mask = libc::STATX_MODE;
+        let zero = decode_metadata(&raw);
+        assert_eq!(zero.mode, Some(0));
+        assert_eq!(zero.kind, EntryKind::Unknown);
+        raw.stx_mask |= libc::STATX_TYPE | libc::STATX_INO;
+        raw.stx_mode |= 0o4751;
+        assert_eq!(decode_metadata(&raw).mode, Some(libc::S_IFREG | 0o4751));
         assert_eq!(partial.size, None);
         let identity = partial.local_identity;
         assert_eq!(identity.map(|id| id.inode), Some(99));

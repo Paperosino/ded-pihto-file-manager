@@ -111,7 +111,7 @@ pub struct StatxLike {
     pub mask: u32,
     /// File type, Unknown if not returned.
     pub kind: EntryKind,
-    /// Returned permission/type bits; mask identifies which portions are valid.
+    /// Permission bits when returned. Type bits may also be present according to the mask.
     pub mode: Option<u32>,
     /// Number of hard links.
     pub nlink: Option<u32>,

@@ -329,7 +329,7 @@ impl qobject::PropertiesModel {
                         let mode = meta.mode.unwrap_or_default() & 0o7777;
                         model.as_mut().set_mode(mode);
                         model.as_mut().set_special_bits(mode & 0o7000 != 0);
-                        model.as_mut().set_mode_editable(matches!(
+                        model.as_mut().set_mode_editable(meta.mode.is_some() && matches!(
                             meta.kind,
                             EntryKind::File | EntryKind::Directory
                         ));
@@ -388,7 +388,7 @@ impl qobject::PropertiesModel {
         let text = octal.to_string();
         match octal_mode_value(&text) {
             Some(value) => self.as_mut().apply_mode_internal(value, Saving::Change),
-            None => self.as_mut().refuse_change(),
+            None => self.as_mut().set_mode_error(message(codes::PERMISSIONS_INVALID_MODE, &[])),
         }
     }
 
@@ -414,6 +414,7 @@ impl qobject::PropertiesModel {
         // A click on a bit that is already in the requested state changes nothing; firing a
         // syscall for it would only move `ctime` and reload the panel for no reason.
         if requested & 0o777 == current & 0o777 && !clears {
+            self.as_mut().set_mode_error(QString::default());
             return;
         }
         let Some(runtime) = crate::RUNTIME.get() else {
@@ -478,7 +479,7 @@ fn special_clears(current: u32, requested: u32, intent: Saving) -> bool {
     intent == Saving::ClearSpecial && current & 0o7000 != 0 && requested == current & 0o777
 }
 
-/// Parse an octal mode a person typed: two to four digits, never more than `0o7777`.
+/// Parse an octal mode a person typed: two to four digits, never more than `0o777`.
 fn octal_mode_value(text: &str) -> Option<u32> {
     let trimmed = text.trim();
     if !(2..=4).contains(&trimmed.len()) || trimmed.starts_with('+') {

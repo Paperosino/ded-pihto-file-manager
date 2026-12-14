@@ -106,6 +106,85 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PLACES")) {
         if (p.frames <= p.barrier) { window->update(); return false; }
         return true;
     };
+    if (phase == "xdg" && p.stage != 30) {
+        const auto base = QDir::homePath() + "/..";
+        const auto config = base + "/config/";
+        const auto dirs = config + "user-dirs.dirs";
+        const auto locale = config + "user-dirs.locale";
+        const auto scheme = base + "/state/hics/scheme.json";
+        if (!QDir::homePath().startsWith("/var/tmp/dpfm/") || !QFile::exists(base + "/places-fixture")) {
+            fail("not a private XDG fixture"); return;
+        }
+        if (!ready()) return;
+        auto publish = [&](const QString& fileName, const QByteArray& data) {
+            QSaveFile file(fileName);
+            return file.open(QIODevice::WriteOnly) && file.write(data) == data.size() && file.commit();
+        };
+        const auto download = entry("XDG_DOWNLOAD_DIR");
+        const auto label = download.value("label").toString();
+        const auto uri = download.value("uri").toString();
+        auto expected = [](const QString& leaf) {
+            return QUrl::fromLocalFile(QDir::homePath()+"/"+leaf).toString(QUrl::FullyEncoded);
+        };
+        if (p.stage == 0) {
+            if (label != "Downloads" || uri != expected("Downloads") || QFileInfo::exists(dirs)
+                || QFileInfo::exists(locale) || QFileInfo::exists(QDir::homePath()+"/Downloads")) {
+                fail("default XDG place or startup side effects"); return;
+            }
+            if (!publish(dirs, "XDG_DOWNLOAD_DIR=\"$HOME/Загрузки\"\nXDG_MUSIC_DIR=\"$HOME/\"\n")) {
+                fail("write user dirs"); return;
+            }
+            p.stage = 50; return;
+        }
+        if (p.stage == 50) {
+            if (uri != expected("Загрузки")) return;
+            if (label != "Downloads" || !entry("XDG_MUSIC_DIR").isEmpty()) {
+                fail("missing locale fallback or disabled directory"); return;
+            }
+            if (!publish(locale, "ru_RU\n")) { fail("write locale"); return; }
+            p.stage = 51; return;
+        }
+        if (p.stage == 51) {
+            if (label != "Загрузки") return;
+            if (!publish(dirs, "XDG_DOWNLOAD_DIR=\"$HOME/Мои загрузки\"\n")) { fail("replace dirs"); return; }
+            p.stage = 52; return;
+        }
+        if (p.stage == 52) {
+            if (label != "Мои загрузки" || uri != expected(label)) return;
+            if (!QFile::remove(locale)) { fail("remove locale"); return; }
+            p.stage = 53; return;
+        }
+        if (p.stage == 53) {
+            if (label != "Downloads" || uri != expected("Мои загрузки")) return;
+            if (!publish(locale,"ru_RU\n")) { fail("recreate locale"); return; }
+            QFile source(base + "/expected.json");
+            if (!source.open(QIODevice::ReadOnly) || !publish(scheme,source.readAll())) { fail("replace palette"); return; }
+            if (narrow) key(Qt::Key_F9);
+            p.stage = 54; return;
+        }
+        if (label != "Мои загрузки" || (narrow && !drawer->property("opened").toBool())) return;
+        auto* theme = root->property("themeTokens").value<QObject*>();
+        if (!theme) { fail("window Theme singleton"); return; }
+        QFile source(base + "/expected.json");
+        if (!source.open(QIODevice::ReadOnly)) { fail("read reference roles"); return; }
+        const auto roles = QJsonDocument::fromJson(source.readAll()).object().value("colours").toObject();
+        if (root->property("color").value<QColor>() != QColor("#"+roles.value("surface").toString())) return;
+        for (const auto& role : hicsFallbackColours().keys()) {
+            auto prefixed = role;
+            prefixed[0] = prefixed.at(0).toUpper();
+            const auto colour = QColor("#"+roles.value(role).toString());
+            if (theme->property(qPrintable(role)).value<QColor>() != colour
+                || theme->property(qPrintable("m"+prefixed)).value<QColor>() != colour) {
+                qWarning()<<"role mismatch"<<role;
+                fail("canonical and prefixed theme roles"); return;
+            }
+        }
+        if (!focusEntry("XDG_DOWNLOAD_DIR")) { fail("focus Downloads"); return; }
+        auto* button = visualChild(list, "place-XDG_DOWNLOAD_DIR");
+        if (!button || button->property("text").toString()!=label || !frameReady()) return;
+        std::fprintf(stderr,"PASS XDG defaults, replace, disable, locale recreation, 74 live Theme role pairs\n");
+        p.stage = 30; return;
+    }
     if (p.stage == 0) {
         if (!QDir::homePath().startsWith("/var/tmp/dpfm/") || !QFile::exists(QDir::homePath() + "/../places-fixture")) { fail("not a private fixture"); return; }
         if (!ready()) return;

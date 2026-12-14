@@ -1,0 +1,32 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Controls
+import Hics.Files 1.0
+
+ToolTip {
+    id: tip
+    popupType: Popup.Item
+    delay: 600
+    padding: Theme.padM
+    margins: Theme.small
+    width: Math.min(implicitWidth, 480, parent && parent.Window.window
+        ? Math.max(0, parent.Window.window.width - 2 * margins) : 480)
+    font.family: Theme.fontFamily
+    font.pointSize: Theme.bodySmallPointSize
+    contentItem: Text {
+        text: tip.text
+        font: tip.font
+        color: Theme.inverseOnSurface
+        textFormat: Text.PlainText
+        wrapMode: Text.Wrap
+        maximumLineCount: 8
+        elide: Text.ElideRight
+    }
+    background: Rectangle { color: Theme.inverseSurface; radius: Theme.radiusMedium }
+    enter: Transition {
+        NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Motion.popupEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.popupEffectsCurve }
+    }
+    exit: Transition {
+        NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Motion.popupEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.popupEffectsCurve }
+    }
+}

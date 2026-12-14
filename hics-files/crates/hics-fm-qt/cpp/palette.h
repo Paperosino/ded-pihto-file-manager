@@ -19,5 +19,6 @@ private:
     QFileSystemWatcher m_files;
     QFutureWatcher<QVariantMap> m_read;
     QTimer m_debounce;
+    bool m_reading = false;
     bool m_dirty = false;
 };

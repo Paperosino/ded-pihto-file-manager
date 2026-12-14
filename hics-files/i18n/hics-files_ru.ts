@@ -2229,6 +2229,10 @@
     <context>
         <name>hics</name>
         <message>
+            <source>Enter permissions in octal using digits 0 to 7, for example 640.</source>
+            <translation>Введите права цифрами от 0 до 7 в восьмеричной записи, например 640.</translation>
+        </message>
+        <message>
             <source>Could not paste this item.
 %1</source>
             <translation>Не удалось вставить этот объект.

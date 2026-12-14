@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import tomllib
@@ -16,8 +17,11 @@ parser.add_argument('--output', type=Path, required=True)
 parser.add_argument('--language', choices=('en', 'ru'), default='en')
 parser.add_argument('--narrow', action='store_true')
 parser.add_argument('--reduced', action='store_true')
+parser.add_argument('--xdg', action='store_true', help='Live XDG directories, locale and palette replacement')
 parser.add_argument('--pointer', action='store_true', help='native pointer reorder, Escape cancellation and restart')
 a = parser.parse_args()
+if a.pointer and a.xdg:
+    parser.error('pointer and XDG fixtures are separate')
 
 
 def disk(path):
@@ -57,8 +61,21 @@ before_inventory = inventory(home)
 config = output / 'config'
 store = config / 'hics-fm'
 store.mkdir(parents=True)
-(config / 'user-dirs.dirs').write_text('XDG_DOCUMENTS_DIR="$HOME/Documents"\n')
-(config / 'user-dirs.locale').write_text('en_US\n')
+if a.xdg:
+    (output / "state/hics").mkdir(parents=True)
+    header = (Path(__file__).resolve().parents[1] / "crates/hics-fm-qt/cpp/palette_roles.h").read_text()
+    roles = re.findall(r'\{"(\w+)", "#([a-fA-F0-9]{6})"', header)
+    assert len(roles) == 74
+    # Slight, distinct perturbations keep the theme readable and expose swapped aliases.
+    colours = {key: f"{(int(value,16) & 0xf8f8f8) | (idx >> 6) << 16 | ((idx >> 3) & 7) << 8 | (idx & 7):06x}"
+               for idx, (key, value) in enumerate(roles)}
+    assert len(set(colours.values())) == 74
+    colours["futureRole"] = "not a known role"
+    expected = json.dumps(dict(paletteVersion=999, colours=colours, extra={"keep": [1,2,3]})).encode()
+    (output / "expected.json").write_bytes(expected)
+else:
+    (config / 'user-dirs.dirs').write_text('XDG_DOCUMENTS_DIR="$HOME/Documents"\n')
+    (config / 'user-dirs.locale').write_text('en_US\n')
 (output / 'places-fixture').write_text('owned Places fixture\n')
 runtime = output / 'run'
 runtime.mkdir(mode=0o700)
@@ -96,7 +113,9 @@ result = dict(status='running', appSha256=hashlib.sha256(binary.read_bytes()).he
     unproved=['physical compositor input', 'multiple windows', 'sidebar config persistence', 'VFS symlink canonicalization'])
 try:
     saved_id = None
-    for phase in (('pointer-write', 'pointer-read') if a.pointer else ('write', 'read')):
+    phases = ('xdg',) if a.xdg else ('pointer-write', 'pointer-read') if a.pointer else ('write', 'read')
+    initial_bookmarks = bookmark_path.read_bytes()
+    for phase in phases:
         completed = subprocess.run([str(binary), '--smoke-test'], env=env | dict(HICS_FM_SMOKE_PLACES=phase,
             HICS_FM_SMOKE_OUTPUT=str(output / phase)), capture_output=True, text=True, timeout=25)
         log = completed.stdout + completed.stderr
@@ -105,11 +124,23 @@ try:
         assert f'PASS: places {phase} real-root input and committed state' in log, log
         assert not any(error in log for error in ('hics-fm-qml:', 'ReferenceError:', 'TypeError:')), log
         assert (output / (phase + '.png')).read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
+        if a.xdg:
+            assert 'PASS XDG defaults' in log
+            assert inventory(home) == before_inventory, 'XDG settings created or changed a directory'
+            assert (output / "state/hics/scheme.json").read_bytes() == expected
+            assert bookmark_path.read_bytes() == initial_bookmarks
+            snapshot = json.loads((output / (phase + '.json')).read_text())
+            downloads = next(row for row in snapshot if row['id'] == 'XDG_DOWNLOAD_DIR')
+            assert downloads['label'] == 'Мои загрузки' and not downloads['available']
+            assert downloads['uri'] == uri(home / 'Мои загрузки')
+            continue
         doc = tomllib.loads(bookmark_path.read_text())
         assert doc['version'] == 1 and doc['future'] == 'preserved'
         rows = sorted(doc['bookmark'], key=lambda row: (row['order'], row['id']))
         if a.pointer:
             assert [row['id'] for row in rows] == ['fixture-b', 'fixture-a', 'fixture-missing', 'fixture-docs'], rows
+            assert rows[0]['order'] < rows[1]['order']
+            assert all(row['icon'] == 'folder' for row in rows)
             assert rows[0]['uri'] == uri(home / 'Pointer B') and rows[1]['uri'] == uri(home / 'Pointer A')
             assert rows[2]['unknown'] == 42 and rows[2]['label'] == 'Missing fixture'
             assert inventory(home) == before_inventory, 'pointer reorder mutated filesystem leaves'

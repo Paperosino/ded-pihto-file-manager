@@ -2,6 +2,7 @@ singleton Theme 1.0 Theme.qml
 singleton Motion 1.0 Motion.qml
 ToolbarButton 1.0 ToolbarButton.qml
 MaterialIcon 1.0 MaterialIcon.qml
+MetadataTip 1.0 MetadataTip.qml
 PropertyField 1.0 PropertyField.qml
 PropertiesDialog 1.0 PropertiesDialog.qml
 FileView 1.0 FileView.qml

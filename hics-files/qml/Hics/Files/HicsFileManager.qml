@@ -102,8 +102,9 @@ ApplicationWindow {
     LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
     LayoutMirroring.childrenInherit: true
     readonly property bool mirrored: LayoutMirroring.enabled
-    color: Theme.surface
-    background: Rectangle { color: Theme.surface }
+    readonly property QtObject themeTokens: Theme
+    color: themeTokens.surface
+    background: Rectangle { color: window.themeTokens.surface }
     font.family: Theme.fontFamily
     // REQ-A11Y-025/026/027/028: what a screen reader hears, and when. The window keeps
     // one announcement channel; a message is spoken only when it changes, so a copy of

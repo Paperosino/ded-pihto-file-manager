@@ -77,6 +77,9 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
     if os.environ.get("HICS_FM_SMOKE_PENDING_OPEN") == "1":
         (private / "pending-open-fixture").write_text("hics-pending-open-fixture\n")
     (home / "file2.txt").write_text("second file")
+    if os.environ.get("HICS_FM_SMOKE_PROPERTIES_EXACT") == "1":
+        with (home / "file2.txt").open("r+b") as source:
+            source.truncate(1234567)
     (home / "file10.txt").write_text("#!/bin/sh\n")
     # REQ-META-004: the sparse probe needs a file whose holes make it far bigger than it
     # occupies. `truncate` creates one without writing a gigabyte of zeros.
@@ -86,7 +89,10 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
             handle.write(b"x")
     if os.environ.get("HICS_FM_SMOKE_SPARSE") == "1":
         with open(home / "sparse.img", "wb") as handle:
+            handle.write(b"allocated extent")
             handle.truncate(1024 * 1024 * 1024)
+            handle.flush()
+            os.fsync(handle.fileno())
     blob_probe = os.environ.get("HICS_FM_SMOKE_BLOB") == "1"
     gpu_probe = os.environ.get("HICS_FM_SMOKE_GPU") == "1"
     long_copy = os.environ.get("HICS_FM_SMOKE_COPY_LONG") == "1"
@@ -656,6 +662,11 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         assert "PASS: narrow split640 retains live filenames; real horizontal scrollbar mouse drag" in result.stderr, result.stderr
         assert "PASS: narrow scrolled split header corner plates" in result.stderr, result.stderr
         assert Path(str(output) + ".horizontal.png").read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+    if environment.get("HICS_FM_SMOKE_SPARSE") == "1":
+        info = (home / "sparse.img").stat()
+        assert info.st_blocks and f"logical={info.st_size} allocated={info.st_blocks * 512}" in result.stderr
+    if environment.get("HICS_FM_SMOKE_MALFORMED") == "1":
+        assert os.path.isfile(os.fsencode(home) + b"/bad\xffname.txt")
     if thumbnail_gate:
         assert "thumbnail admission foreign_or_shared=true" in result.stderr, result.stderr[-2000:]
         assert "thumbnail probe source generation" not in result.stderr, result.stderr[-2000:]

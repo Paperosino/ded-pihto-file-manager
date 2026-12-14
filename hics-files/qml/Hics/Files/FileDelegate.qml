@@ -123,6 +123,7 @@ Rectangle {
         // own, and `-1` from the model means "not reported", so both show a dash rather
         // than a misleading zero.
         Label {
+            id: sizeCell
             objectName: "fileSize"
             // REQ-A11Y-012: the size is repeated in the row description; the column itself
             // is decoration for AT, which must not read the same number twice.
@@ -142,24 +143,12 @@ Rectangle {
             LayoutMirroring.enabled: false
             textFormat: Text.PlainText
             HoverHandler { id: sizeHover }
-            // REQ-META-004: a sparse file holds far more than it occupies. The exact bytes
-            // are always in the tooltip (§13.1 rule 4), and the allocated size appears when
-            // the two numbers differ, so a copy is never mistaken for its size on disk.
-            ToolTip.visible: sizeHover.hovered && row.sizeBytes.length > 0
-            ToolTip.delay: 600
-            ToolTip.text: {
-                const exact = Format.exactBytesText(row.sizeBytes)
-                if (!exact.length) return ""
-                if (row.allocatedBytes.length && row.allocatedBytes !== row.sizeBytes) {
-                    return qsTr("%1 (%2 bytes) · on disk: %3 (%4 bytes)").arg(Format.dataSizeText(row.sizeBytes)).arg(exact)
-                        .arg(Format.dataSizeText(row.allocatedBytes)).arg(Format.exactBytesText(row.allocatedBytes))
-                }
-                return qsTr("%1 (%2 bytes)").arg(Format.dataSizeText(row.sizeBytes)).arg(exact)
-            }
+
         }
         // REQ-I18N-014: dates follow the current locale through the same helper the
         // properties dialog uses.
         Label {
+            id: timeCell
             objectName: "fileModified"
             // REQ-A11Y-012: the date is repeated in the row description.
             Accessible.ignored: true
@@ -168,9 +157,6 @@ Rectangle {
                 return row.modifiedAvailable ? Format.relativeTimeText(row.modifiedText, now) || "—" : "—"
             }
             HoverHandler { id: modifiedHover }
-            ToolTip.visible: modifiedHover.hovered && row.modifiedAvailable
-            ToolTip.delay: 600
-            ToolTip.text: row.modifiedAvailable ? Format.exactTimeText(row.modifiedText, row.modifiedNsec) : ""
             Accessible.description: row.modifiedAvailable ? Format.exactTimeText(row.modifiedText, row.modifiedNsec) : ""
             horizontalAlignment: Text.AlignRight
             Layout.preferredWidth: row.controller.modifiedColumnWidth
@@ -280,20 +266,30 @@ Rectangle {
             Layout.fillWidth: true
         }
     }
-    ToolTip {
-        id: nameTip
-        visible: pointer.hovered && !row.controller.newFolderEditing && !row.controller.externalModalOpen && !row.controller.contextMenuVisible && (row.name.indexOf("\\") >= 0 || row.nameHex.length > 0)
-        delay: 700
-        width: Math.max(128, Math.min(480, row.controller.width - 24))
-        // REQ-META-001: the name is shown with replacement characters, and the exact bytes
-        // are always recoverable from the tooltip.
-        text: row.nameHex.length > 0
-            ? qsTr("Not valid UTF-8. Bytes: %1").arg(row.nameHex)
-            : qsTr("An unusual name is shown without control characters. Exact bytes are available in the URI and properties: %1").arg(row.entryUri)
-        contentItem: Label { text: nameTip.text; textFormat: Text.PlainText; wrapMode: Text.WrapAnywhere; maximumLineCount: 8; elide: Text.ElideRight; color: Theme.mOnSurface; font.family: Theme.fontFamily }
-        background: Rectangle { color: Theme.surfaceContainerHighest; radius: Theme.radiusSmall; border.color: Theme.outlineVariant; border.width: 1 }
-        enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Motion.popupEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.popupEffectsCurve } }
-        exit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Motion.popupEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.popupEffectsCurve } }
+    // One popup per delegate. Size and date take priority over the name hint.
+    MetadataTip {
+        objectName: "entryMetadataTip"
+        readonly property bool showSize: sizeCell.visible && sizeHover.hovered && row.sizeBytes.length > 0
+        readonly property bool showTime: timeCell.visible && modifiedHover.hovered && row.modifiedAvailable
+        parent: showSize ? sizeCell : showTime ? timeCell : row
+        delay: showSize || showTime ? 600 : 700
+        visible: row.visible && !row.controller.newFolderEditing && !row.controller.externalModalOpen
+            && !row.controller.contextMenuVisible && (showSize || showTime
+                || (pointer.hovered && (row.name.indexOf("\\") >= 0 || row.nameHex.length > 0)))
+        text: {
+            if (showSize) {
+                const exact = Format.exactBytesText(row.sizeBytes)
+                if (!exact.length) return ""
+                if (row.allocatedBytes.length && row.allocatedBytes !== row.sizeBytes) {
+                    return qsTr("%1 (%2 bytes) · on disk: %3 (%4 bytes)").arg(Format.dataSizeText(row.sizeBytes)).arg(exact)
+                        .arg(Format.dataSizeText(row.allocatedBytes)).arg(Format.exactBytesText(row.allocatedBytes))
+                }
+                return qsTr("%1 (%2 bytes)").arg(Format.dataSizeText(row.sizeBytes)).arg(exact)
+            }
+            if (showTime) return Format.exactTimeText(row.modifiedText, row.modifiedNsec)
+            if (row.nameHex.length) return qsTr("Not valid UTF-8. Bytes: %1").arg(row.nameHex)
+            return qsTr("An unusual name is shown without control characters. Exact bytes are available in the URI and properties: %1").arg(row.entryUri)
+        }
     }
     /// What a screen reader says once for this row (spec 21 §3.4, REQ-A11Y-018): the
     /// name, the localized kind, the size in locale units and the modification date —

@@ -8,6 +8,8 @@
 #include <QTimer>
 #include <QDir>
 #include <QFile>
+#include <QElapsedTimer>
+#include <sys/stat.h>
 #include <cstdio>
 
 int main(int argc, char** argv) {
@@ -30,11 +32,12 @@ int main(int argc, char** argv) {
         return QJsonDocument(QJsonObject{{"colours", colours}}).toJson();
     };
     if (!missingAtStart && !write(scheme("123456"))) return 11;
+    QElapsedTimer lastWrite;
     HicsPalette palette;
     int stage = missingAtStart ? -1 : 0;
     QObject::connect(&palette, &HicsPalette::coloursChanged, &app, [&] {
         const auto value = palette.colours().value("surface").toString();
-        const bool fallback = stage == -1 || stage == 6 || stage == 9;
+        const bool fallback = stage == -1 || stage == 6 || stage == 9 || stage == 12 || stage == 14 || stage == 16;
         if (palette.colours().size() != 74 || (fallback ? palette.colours() != hicsFallbackColours()
             : palette.colours().value("term15") != value || palette.colours().value("onPrimaryFixedVariant") != value)) { app.exit(19); return; }
         if (stage == -1 && palette.colours() == hicsFallbackColours()) {
@@ -81,11 +84,41 @@ int main(int argc, char** argv) {
             if (!QDir().mkpath(temporary.path() + "/hics") || !write(scheme("445566"))) app.exit(27);
         } else if (stage == 10 && value == "#445566") {
             stage = 11;
+            if (!write(scheme("999999"))) { app.exit(29); return; }
+            QTimer::singleShot(65, &app, [&] {
+                lastWrite.start();
+                if (!write(scheme("a1B2c3"))) app.exit(30);
+            });
+        } else if (stage == 11 && value == "#a1B2c3") {
+            if (!lastWrite.isValid() || lastWrite.elapsed() < 148) { app.exit(31); return; }
+            std::printf("Trailing update after %lld ms\n",lastWrite.elapsed());
+            stage = 12;
+            if (!write(R"({"background":"000000","foreground":"ffffff","accent":"abcdef"})")) app.exit(32);
+        } else if (stage == 12 && fallback) {
+            stage = 13;
+            QFile current(path);
+            const auto data = scheme("223344");
+            if (!current.open(QIODevice::WriteOnly|QIODevice::Truncate) || current.write(data)!=data.size()) app.exit(33);
+            current.close();
+        } else if (stage == 13 && value == "#223344") {
+            stage = 14;
+            if (!write(R"({"colours":{"background":"000000","foreground":"ffffff","accent":"123456"}})")) app.exit(34);
+        } else if (stage == 14 && fallback) {
+            stage = 15;
+            if (!write(scheme("567890"))) app.exit(35);
+        } else if (stage == 15 && value == "#567890") {
+            stage = 16;
+            if (!QFile::remove(path) || ::mkfifo(QFile::encodeName(path).constData(),0600)!=0) app.exit(36);
+        } else if (stage == 16 && fallback) {
+            stage = 17;
+            if (!QFile::remove(path) || !write(scheme("654abc"))) app.exit(37);
+        } else if (stage == 17 && value == "#654abc") {
+            stage = 18;
             app.exit(0);
         } else app.exit(16);
     });
-    QTimer::singleShot(5000, &app, [&] { app.exit(17); });
+    QTimer::singleShot(9000, &app, [&] { std::fprintf(stderr,"palette deadline stage %d\n",stage); app.exit(17); });
     const int result = app.exec();
-    if (result == 0 && stage == 11) std::puts("PASS: initial palette, atomic replacement, 74 roles, malformed retention, recovery, invalid-role fallback, partial retention, unknown fields, deletion fallback, file/directory recreation");
-    return result == 0 && stage != 11 ? 18 : result;
+    if (result == 0 && stage == 18) std::puts("PASS: initial palette, atomic replacement, 74 roles, malformed retention, recovery, invalid-role fallback, partial retention, unknown fields, deletion fallback, file/directory recreation, debounce, compact palettes, in-place close, FIFO refusal");
+    return result == 0 && stage != 18 ? 18 : result;
 }
