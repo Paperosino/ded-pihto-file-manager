@@ -23,6 +23,7 @@ mod qobject {
         #[qproperty(QString, preview)]
         #[qproperty(QString, bridge_path, cxx_name = "bridgePath")]
         #[qproperty(QString, transfer_rate, cxx_name = "transferRate")]
+        #[qproperty(QString, preliminary)]
         #[qproperty(QString, notice)]
         type StorageModel = super::StorageModelRust;
         #[qinvokable]
@@ -85,6 +86,7 @@ pub struct StorageModelRust {
     preview: QString,
     bridge_path: QString,
     transfer_rate: QString,
+    preliminary: QString,
     notice: QString,
     browser: Option<hics_fm_storage::native::Browser>,
     token: CancellationToken,
@@ -115,6 +117,7 @@ impl qobject::StorageModel {
         self.as_mut().rust_mut().pending = None;
         self.as_mut().set_waiting(false);
         self.rust().token.cancel();
+        self.as_mut().set_preliminary(QString::default());
         self.as_mut().set_notice(QString::default());
         self.as_mut().set_holders(QString::default());
         self.as_mut().set_transfer_rate(QString::default());
@@ -185,6 +188,7 @@ impl qobject::StorageModel {
         }
         let mut browser = self.as_mut().rust_mut().browser.take();
         let token = CancellationToken::new();
+        self.rust().token.cancel();
         self.as_mut().rust_mut().token = token.clone();
         self.as_mut().set_transfer_rate(QString::default());
         self.as_mut().set_protocol_reason(QString::default());
@@ -200,9 +204,21 @@ impl qobject::StorageModel {
                     Some(Task::Transfer(action.clone(),*index,source.clone(),name.clone())),
                 _=>None,
             };
-            let download=matches!(&task,Task::Transfer(action,..) if action=="download");
+            let download=matches!(&task,Task::Transfer(action,..) if matches!(action.as_str(),"download"|"importJpeg"));
             let writing=matches!(&task,Task::Transfer(..));
             let measured=matches!(&task,Task::Transfer(action,..) if matches!(action.as_str(),"download"|"upload"|"replace"));
+            let listing=matches!(&task,Task::Login(..)|Task::Visit(_));
+            let metric=hics_fm_storage::metrics::Scope::new(
+                match &task{
+                    Task::Camera(_)=>"mtp",
+                    Task::Login(url,..)|Task::Forget(url,..)=>url.as_str(),
+                    _=>browser.as_ref().and_then(|b|b.location().ok()).unwrap_or("other"),
+                },
+                match &task{
+                    Task::Transfer(action,..)=>action,
+                    Task::Login(..)|Task::Camera(_)=>"list",
+                    _=>"open",
+                }, browser.as_ref());
             let future=async {
                 let location=match &task{
                     Task::Camera(_)=>"mtp://usb/",
@@ -239,6 +255,13 @@ impl qobject::StorageModel {
                             remote.release_export();
                             return Ok(serde_json::json!({"bridgePath":""}));
                         }
+                        if action=="external" {
+                            let path=remote.open_external(index).await?;
+                            return Ok(match path {
+                                Some(path)=>serde_json::json!({"bridgePath":path.to_str().ok_or("bridgeUnavailable")?}),
+                                None=>serde_json::json!({"notice":"launched"}),
+                            });
+                        }
                         if action=="bridge" {
                             let path=remote.export_read_only(index).await?;
                             return Ok(serde_json::json!({"bridgePath":path.to_str().ok_or("bridgeUnavailable")?}));
@@ -247,6 +270,23 @@ impl qobject::StorageModel {
                             remote.prepare_smb_change(change,index,&name).await?;
                             return Ok(serde_json::json!({"notice":action}));
                         }
+                        if action=="importJpeg" {
+                            let updates=qt.clone();
+                            let cancel=token.clone();
+                            let mut last=None;
+                            let count=remote.import_jpegs(&source,move |done,total|{
+                                let now=std::time::Instant::now();
+                                if done<total && last.is_some_and(|t|now.duration_since(t)<Duration::from_millis(100)){return;}
+                                last=Some(now);
+                                let current=cancel.clone();
+                                let _=updates.queue(move |mut model|{
+                                    if !current.is_cancelled() && model.rust().busy {
+                                        model.as_mut().set_notice(QString::from(&format!("photos:{done}:{total}")));
+                                    }
+                                });
+                            }).await?;
+                            return Ok(serde_json::json!({"notice":format!("photos:{count}:{count}")}));
+                        }
                         if action=="download"{
                             let updates=qt.clone();
                             let cancel=token.clone();
@@ -254,6 +294,7 @@ impl qobject::StorageModel {
                             let live=token.clone();
                             let mut last=None;
                             remote.download_observing(index,&source,move || {
+                                hics_fm_storage::metrics::reconnect();
                                 let current=cancel.clone();
                                 let _=updates.queue(move |mut model|{
                                     if !current.is_cancelled() && model.rust().busy {
@@ -281,6 +322,7 @@ impl qobject::StorageModel {
                         let updates=qt.clone();
                         let cancel=token.clone();
                         let mut value=remote.create_reporting(&action,index,&uri,&name,expected,move |attempt|{
+                            hics_fm_storage::metrics::reconnect();
                             let current=cancel.clone();
                             let _=updates.queue(move |mut model|{
                                 if !current.is_cancelled() && model.rust().busy {
@@ -294,6 +336,18 @@ impl qobject::StorageModel {
                 }
             };
             let observed=async{
+                if listing {
+                    let updates=qt.clone();
+                    let cancel=token.clone();
+                    return hics_fm_storage::native::observe_listing(future,move |rows|{
+                        let current=cancel.clone();
+                        let _=updates.queue(move |model|{
+                            if !current.is_cancelled() && model.rust().busy {
+                                model.set_preliminary(QString::from(&rows));
+                            }
+                        });
+                    }).await;
+                }
                 if !measured{return future.await;}
                 let updates=qt.clone();
                 let cancel=token.clone();
@@ -312,10 +366,11 @@ impl qobject::StorageModel {
             let limit=Duration::from_secs(if writing{300}else{30});
             let (result,cause)=tokio::select!{
                 _=token.cancelled()=>return,
-                result=tokio::time::timeout(limit,hics_fm_storage::protocol::diagnosed(observed))=>result.unwrap_or((Err(if writing && !download{"unconfirmed"}else{"timeout"}),None)),
+                result=tokio::time::timeout(limit,hics_fm_storage::protocol::diagnosed(metric.observe(observed)))=>result.unwrap_or((Err(if writing && !download{"unconfirmed"}else{"timeout"}),None)),
             };
             let _=qt.queue(move |mut model|{
                 if token.is_cancelled(){return;}
+                model.as_mut().set_preliminary(QString::default());
                 model.as_mut().set_transfer_rate(QString::default());
                 if let Some(cause)=cause {
                     model.as_mut().set_protocol_reason(QString::from(&cause.to_string()));
@@ -337,6 +392,23 @@ impl qobject::StorageModel {
                             });
                         }
                     }
+                }
+                if let Some(expiry)=browser.as_ref().and_then(|b|b.camera_expiry()){
+                    let current=token.clone();
+                    let thread=model.qt_thread();
+                    runtime.spawn(async move{
+                        tokio::select! {
+                            _=current.cancelled()=>{},
+                            changed=expiry=>if changed{
+                                let _=thread.queue(move |mut model|{
+                                    if !current.is_cancelled() && !model.rust().busy {
+                                        model.as_mut().leave();
+                                        model.set_failure(QString::from("cameraChanged"));
+                                    }
+                                });
+                            }
+                        }
+                    });
                 }
                 model.as_mut().rust_mut().browser=browser;
                 match result{

@@ -307,6 +307,22 @@ def minio_case(env, binary, case):
             response.close()
             response.release_conn()
         subprocess.run([binary.parent / "examples/s3_race"], env=env, check=True, timeout=25)
+        if os.getenv("HICS_NET_BENCH") == "1":
+            def sample(i):
+                data = b"x" * (65536 if not i else 1)
+                client.put_object("fixture", f"budget/file-{i:04}.txt", io.BytesIO(data), len(data))
+
+            with ThreadPoolExecutor(max_workers=8) as workers:
+                list(workers.map(sample, range(1000)))
+            budget = binary.parent / "examples/network_budget"
+            if os.getenv("HICS_BENCH_RELEASE") == "1":
+                budget = binary.parent.parent / "release/examples/network_budget"
+            subprocess.run(
+                [budget, "s3"],
+                env=dict(env, HICS_BENCH_PORT=str(port), HICS_BENCH_SECRET=secret),
+                check=True,
+                timeout=120,
+            )
         assert not client._list_multipart_uploads("fixture").uploads
         print("PASS: MinIO HTTPS, 10000 keys and private keyring")
     finally:

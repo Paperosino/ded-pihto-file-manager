@@ -3025,6 +3025,46 @@ Details: %2</source>
     <context>
         <name>StorageDialog</name>
         <message>
+            <source>The camera contents changed or the device disconnected. Reopen import to refresh the list.</source>
+            <translation>Содержимое камеры изменилось или устройство отключилось. Откройте импорт снова, чтобы обновить список.</translation>
+        </message>
+        <message>
+            <source>Check the SFTP jump route in sftp-jumps.toml and its file permissions.</source>
+            <translation>Проверьте маршрут SFTP в sftp-jumps.toml и права доступа к файлу.</translation>
+        </message>
+        <message>
+            <source>Read-only MTP import. Moving and renaming objects on the device are unavailable.</source>
+            <translation>MTP работает в режиме импорта. Перемещение и переименование файлов на устройстве недоступны.</translation>
+        </message>
+        <message>
+            <source>JPEG files saved: %1 of %2</source>
+            <translation>Сохранено файлов JPEG: %1 из %2</translation>
+        </message>
+        <message>
+            <source>Import all JPEG files</source>
+            <translation>Импортировать все файлы JPEG</translation>
+        </message>
+        <message>
+            <source>Checking free space…</source>
+            <translation>Проверяем свободное место…</translation>
+        </message>
+        <message>
+            <source>Cannot reach the SMB folder or its DFS target. Check the path and server availability. %1</source>
+            <translation>Папка SMB или целевой сервер DFS недоступны. Проверьте путь и подключение к серверу. %1</translation>
+        </message>
+        <message>
+            <source>Could not open this file. Check the default application for this file type.</source>
+            <translation>Не удалось открыть файл. Проверьте приложение по умолчанию для этого типа файлов.</translation>
+        </message>
+        <message>
+            <source>Sent the address to the default application.</source>
+            <translation>Адрес передан приложению по умолчанию.</translation>
+        </message>
+        <message>
+            <source>Open in the default application</source>
+            <translation>Открыть в приложении по умолчанию</translation>
+        </message>
+        <message>
             <source>Retry</source>
             <translation>Повторить</translation>
         </message>

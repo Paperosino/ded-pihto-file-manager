@@ -1,0 +1,70 @@
+//! End-to-end loopback benchmarks for the private OpenSSH, Samba and MinIO fixtures.
+//! Report cold connect+list, 64 KiB preview and whole-operation throughput.
+use hics_fm_storage::native::Browser;
+use sha2::{Digest, Sha256};
+use std::time::Instant;
+use zeroize::Zeroizing;
+
+#[tokio::main(flavor = "current_thread")]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let port = std::env::var("HICS_BENCH_PORT")?.parse::<u16>()?;
+    let scheme = std::env::args().nth(1).ok_or("scheme")?;
+    let home = std::env::var("HOME")?;
+    let account = std::env::var("USER").unwrap_or_default();
+    let ssh = scheme == "sftp";
+    let (share, user, limits) = match scheme.as_str() {
+        "sftp"
+            if home.starts_with("/var/tmp/dpfm/")
+                && std::path::Path::new(&home).join(".jump-test").is_file() =>
+        {
+            (home.trim_start_matches('/'), account.as_str(), [600., 200., 60., 80.])
+        },
+        "s3" => ("fixture", "fixture", [800., 300., 20., 30.]),
+        "smb" => ("files", "nobody", [400., 150., 80., 90.]),
+        _ => return Err("loopback fixtures only".into()),
+    };
+    let url = format!("{scheme}://127.0.0.1:{port}/{share}/budget/");
+    let secret =
+        Zeroizing::new(if ssh { String::new() } else { std::env::var("HICS_BENCH_SECRET")? });
+    let local = tempfile::tempdir_in("/var/tmp/dpfm")?;
+    let folder = format!("file://{}", local.path().display());
+    let mut data = vec![0u8; 100_000_000];
+    getrandom::fill(&mut data).map_err(|_| "random fixture")?;
+    let digest = Sha256::digest(&data);
+    std::fs::write(local.path().join("source"), data)?;
+    let start = Instant::now();
+    let (mut browser, view) = Browser::login(&url, user.into(), secret, ssh, false).await?;
+    let list = start.elapsed().as_secs_f64() * 1000.;
+    let rows = view["items"].as_array().ok_or("no listing")?;
+    assert_eq!(rows.len(), 1000);
+    for (i, row) in rows.iter().enumerate() {
+        assert_eq!(row["label"], format!("file-{i:04}.txt"));
+    }
+    let start = Instant::now();
+    let preview = browser.select(0).await?;
+    let first = start.elapsed().as_secs_f64() * 1000.;
+    assert_eq!(preview["preview"].as_str().map(str::len), Some(65536));
+    let start = Instant::now();
+    let view =
+        browser.create("upload", -1, &format!("{folder}/source"), "transfer.bin", None).await?;
+    let write = 100. / start.elapsed().as_secs_f64();
+    let index = view["items"]
+        .as_array()
+        .ok_or("missing listing")?
+        .iter()
+        .position(|v| v["label"] == "transfer.bin")
+        .ok_or("missing transfer")?;
+    let start = Instant::now();
+    browser.download(i32::try_from(index)?, &folder).await?;
+    let read = 100. / start.elapsed().as_secs_f64();
+    assert_eq!(Sha256::digest(std::fs::read(local.path().join("transfer.bin"))?), digest);
+    let ok = list <= limits[0] && first <= limits[1] && write >= limits[2] && read >= limits[3];
+    println!(
+        "NET_BUDGET={}",
+        serde_json::json!({"scheme":scheme,"list_ms":list,"preview_ms":first,"write_MBps":write,"read_MBps":read,"within_targets":ok})
+    );
+    if !ok && std::env::var_os("HICS_NET_ENFORCE").is_some() {
+        return Err("§10.1 target missed".into());
+    }
+    Ok(())
+}

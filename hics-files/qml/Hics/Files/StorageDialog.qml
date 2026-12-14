@@ -74,7 +74,7 @@ Dialog {
     readonly property bool smbShare: listing?.scheme === "smb"
     readonly property bool basicTransfer: cameraListing || s3Listing || smbShare || ftpFamily
     readonly property bool useNative: nativeScheme && !systemMode.checked
-    readonly property var listing: service.remote.length ? JSON.parse(service.remote) : null
+    readonly property var listing: service.preliminary.length ? JSON.parse(service.preliminary) : service.remote.length ? JSON.parse(service.remote) : null
     readonly property var document: service.preview.length ? JSON.parse(service.preview) : null
     component LoginField: TextField {
         Layout.fillWidth: true
@@ -381,10 +381,13 @@ Dialog {
             wrapMode: Text.Wrap
             color: Theme.primary
             objectName: "remoteNotice"
-            text: service.notice.startsWith("import:") ?
+            text: service.notice.startsWith("photos:") ?
+                qsTr("JPEG files saved: %1 of %2").arg(service.notice.split(":")[1]).arg(service.notice.split(":")[2]) :
+                service.notice.startsWith("import:") ?
                 qsTr("Importing file 1 of 1 · %1 of %2").arg(Format.dataSizeText(service.notice.split(":")[1])).arg(Format.dataSizeText(service.notice.split(":")[2])) :
                 service.notice.startsWith("uploadRetry")
                 ? qsTr("Connection interrupted. Retrying upload (%1 of 5)…").arg(service.notice.slice(-1)) :
+                service.notice === "launched" ? qsTr("Sent the address to the default application.") :
                 service.notice === "renamed" ? qsTr("Object renamed.") :
                 service.notice === "deleted" ? qsTr("File deleted from the server.") :
                 service.notice === "replaced" ? qsTr("File replaced on the server.") :
@@ -457,8 +460,11 @@ Dialog {
                 if (service.failure.startsWith("certificate:"))
                     return dialog.offeredHash ? qsTr("Verify this SHA-256 fingerprint with the server owner. Re-enter your password before trusting this certificate for this session.") : ""
                 switch (service.failure) {
+                case "smbReferral": return qsTr("Cannot reach the SMB folder or its DFS target. Check the path and server availability. %1").arg(address.text.trim())
                 case "tlsProfile": return qsTr("Check the WebDAV TLS profile and certificate file permissions.")
                 case "profile": return qsTr("Could not update saved places.")
+                case "jumpProfile": return qsTr("Check the SFTP jump route in sftp-jumps.toml and its file permissions.")
+                case "cameraChanged": return qsTr("The camera contents changed or the device disconnected. Reopen import to refresh the list.")
                 case "mtpNative": return qsTr("Camera import is unavailable. Use Open to connect through GVfs.")
                 case "backendUnavailable": return dialog.cameraListing ? qsTr("Device disconnected. Reconnect it and reopen import.") : qsTr("Connection unavailable. Nothing was queued.")
                 case "noSnapshot": return qsTr("No saved listing. Connect to refresh it.")
@@ -468,8 +474,9 @@ Dialog {
                 case "smbWriterUnavailable": return qsTr("SMB writes require the smbprotocol Python package.")
                 case "smbRecovery": return qsTr("Check the server folder before retrying. A backup named hics-backup-… may remain.")
                 case "ftpTls": return qsTr("FTPS requires a trusted certificate and encryption for both connections.")
+                case "noHandler": return qsTr("Could not open this file. Check the default application for this file type.")
                 case "bridgeUnavailable": return qsTr("FUSE is unavailable. Check hics-fm-fuse and fusermount3, or open the file directly here.")
-                case "unsupported": return address.text.trim().startsWith("smb://") && dialog.useNative ? qsTr("Could not negotiate a signed SMB2 or SMB3 connection. SMB1 is disabled.") : qsTr("The GVfs provider for this protocol is unavailable.")
+                case "unsupported": return dialog.cameraListing ? qsTr("Read-only MTP import. Moving and renaming objects on the device are unavailable.") : address.text.trim().startsWith("smb://") && dialog.useNative ? qsTr("Could not negotiate a signed SMB2 or SMB3 connection. SMB1 is disabled.") : qsTr("The GVfs provider for this protocol is unavailable.")
                 case "noBridge": return qsTr("Connected, but the GVfs file bridge is unavailable.")
                 case "connection": return qsTr("Could not connect. Check the address and sign in through the system.")
                 case "unavailable": return qsTr("The system drive service is unavailable.")
@@ -678,6 +685,7 @@ Dialog {
             visible: !!dialog.listing && !dialog.document && !dialog.editing && text.length > 0
             text: {
                 const parts = []
+                if (dialog.listing?.pending) parts.push(qsTr("Checking free space…"))
                 if (dialog.cameraListing) parts.push(qsTr("MTP · Read-only import · %1 files").arg(dialog.listing.items.length))
                 if (dialog.listing?.available != null)
                     parts.push(qsTr("Available ≈ %1").arg(Format.dataSizeText(dialog.listing.available)))
@@ -692,6 +700,14 @@ Dialog {
             color: Theme.onSurfaceVariant
             wrapMode: Text.Wrap
             textFormat: Text.PlainText
+        }
+        ToolbarButton {
+            objectName: "importJpeg"
+            visible: dialog.cameraListing && !!dialog.listing?.items?.some(item => /\.jpe?g$/i.test(item.label))
+            enabled: !service.busy && !!dialog.localFolder
+            text: qsTr("Import all JPEG files")
+            symbol: "download"
+            onClicked: service.transfer("importJpeg", -1, dialog.localFolder, "")
         }
         Flow {
             visible: !service.waiting && !dialog.offline && !dialog.cameraListing && (!dialog.s3Listing || dialog.listing?.caps?.upload) && !!dialog.listing && !dialog.document && !dialog.editing
@@ -795,7 +811,7 @@ Dialog {
         }
         ListView {
             id: remoteList
-            enabled: !service.waiting && !dialog.editing && !filterTimer.running
+            enabled: !service.waiting && !dialog.listing?.pending && !dialog.editing && !filterTimer.running
             visible: !!dialog.listing && !dialog.document
             Layout.fillHeight: true
             Layout.fillWidth: true
@@ -868,6 +884,15 @@ Dialog {
                         font.family: Theme.fontFamily
                         elide: Text.ElideMiddle
                         color: Theme.onSurface
+                    }
+                    ToolbarButton {
+                        objectName: "openExternal-" + remoteRow.sourceIndex
+                        visible: !dialog.offline && dialog.listing?.scheme === "sftp" && !remoteRow.modelData.folder && !service.bridgePath.length
+                        enabled: !service.busy
+                        symbol: "open_in_new"
+                        compact: true
+                        text: qsTr("Open in the default application")
+                        onClicked: service.transfer("external", remoteRow.sourceIndex, "", "")
                     }
                     ToolbarButton {
                         objectName: "mountRemote-" + remoteRow.sourceIndex

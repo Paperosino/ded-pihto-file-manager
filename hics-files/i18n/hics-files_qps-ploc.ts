@@ -1936,6 +1936,46 @@
     <context>
         <name>StorageDialog</name>
         <message>
+            <source>The camera contents changed or the device disconnected. Reopen import to refresh the list.</source>
+            <translation>⟦The camera contents changed or the device disconnected. Reopen import to refresh the list.⟧</translation>
+        </message>
+        <message>
+            <source>Check the SFTP jump route in sftp-jumps.toml and its file permissions.</source>
+            <translation>⟦Check the SFTP jump route in sftp-jumps.toml and its file permissions.⟧</translation>
+        </message>
+        <message>
+            <source>Read-only MTP import. Moving and renaming objects on the device are unavailable.</source>
+            <translation>⟦Read-only MTP import. Moving and renaming objects on the device are unavailable.⟧</translation>
+        </message>
+        <message>
+            <source>JPEG files saved: %1 of %2</source>
+            <translation>⟦JPEG files saved: %1 of %2⟧</translation>
+        </message>
+        <message>
+            <source>Import all JPEG files</source>
+            <translation>⟦Import all JPEG files⟧</translation>
+        </message>
+        <message>
+            <source>Checking free space…</source>
+            <translation>⟦Checking free space…⟧</translation>
+        </message>
+        <message>
+            <source>Cannot reach the SMB folder or its DFS target. Check the path and server availability. %1</source>
+            <translation>⟦Cannot reach the SMB folder or its DFS target. Check the path and server availability. %1⟧</translation>
+        </message>
+        <message>
+            <source>Could not open this file. Check the default application for this file type.</source>
+            <translation>⟦Could not open this file. Check the default application for this file type.⟧</translation>
+        </message>
+        <message>
+            <source>Sent the address to the default application.</source>
+            <translation>⟦Sent the address to the default application.⟧</translation>
+        </message>
+        <message>
+            <source>Open in the default application</source>
+            <translation>⟦Open in the default application⟧</translation>
+        </message>
+        <message>
             <source>Retry</source>
             <translation>⟦Retry⟧</translation>
         </message>

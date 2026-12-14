@@ -88,8 +88,17 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
         auto* sidebar = root->findChild<QQuickItem*>("widePlacesSidebar");
         if (!service || !popup || !address || !sidebar) { fail("storage controls"); return; }
         static bool sawRecovery = false, sawUploadRetry = false;
-        static bool sawRate = false, sawStall = false;
+        static bool sawRate = false, sawStall = false, sawEarlyRows = false;
         if (service->property("busy").toBool()) {
+            if (scenario=="sftp" && p.stage==5 && !sawEarlyRows) {
+                auto rows=QJsonDocument::fromJson(service->property("preliminary").toString().toUtf8()).object();
+                auto* list=root->findChild<QQuickItem*>("remoteList");
+                auto items=rows["items"].toArray();
+                if (list && list->isVisible() && !list->isEnabled() && list->property("count").toInt()>0 &&
+                    !items.isEmpty() && items[0].toObject()["label"]=="read me.txt" &&
+                    items[0].toObject()["folder"].isBool() && !items[0].toObject()["folder"].toBool())
+                    sawEarlyRows=window->grabWindow().save(m_output+".early.png");
+            }
             if (scenario=="dav" && p.stage==29 && !sawUploadRetry && service->property("notice").toString()=="uploadRetry1") {
                 auto* notice=root->findChild<QQuickItem*>("remoteNotice");
                 if (notice && notice->isVisible() && notice->width()>0 && notice->property("text").toString().contains("1"))
@@ -262,7 +271,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
                 click(button("ftpsAccept"));return;
             case 5: {
                 auto listing=QJsonDocument::fromJson(service->property("remote").toString().toUtf8()).object();
-                if (!error.isEmpty() || listing["items"].toArray().isEmpty() || !button("remoteQuota") ||
+                if (!sawEarlyRows || !service->property("preliminary").toString().isEmpty() || !error.isEmpty() || listing["items"].toArray().isEmpty() || !button("remoteQuota") ||
                     listing["available"]!="81920" || listing["used"]!="286720" || button("ftpsAccept") ||
                     !window->grabWindow().save(m_output+".quota.png")) {qWarning()<<error;fail("SFTP listing and space");return;}
                 if (!button("mountRemote-0") || !service->property("bridgePath").toString().isEmpty()) {fail("SFTP explicit mount");return;}
@@ -713,6 +722,19 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
                 !window->grabWindow().save(m_output+".import.png")) {fail("MTP import layout");return;}
             service->setProperty("notice",QString());
             service->setProperty("remote",QStringLiteral(R"({"scheme":"mtp","items":[{"label":"one.txt","folder":false},{"label":"Camera.jpg","folder":false}],"back":false})"));
+            service->setProperty("notice",QStringLiteral("photos:1:2"));
+            p.stage=96;return;
+        case 96:
+            if (!button("importJpeg") || !button("remoteNotice") ||
+                !button("remoteNotice")->property("text").toString().contains("2") ||
+                !window->grabWindow().save(m_output+".photos.png")) {fail("MTP object progress");return;}
+            service->setProperty("notice",QString());
+            service->setProperty("failure",QStringLiteral("unsupported"));
+            ++p.stage;return;
+        case 97:
+            if (!button("storageError") || !button("storageError")->property("text").toString().contains("MTP") ||
+                !window->grabWindow().save(m_output+".mtp-unsupported.png")) {fail("MTP unsupported");return;}
+            service->setProperty("failure",QString());
             p.stage=89;return;
         case 89:
             click(button("remoteFilterButton"));return;

@@ -52,6 +52,23 @@ def launch(env, binary, case, port, secret, unlock=None, swap=None):
         json.loads(line) for line in output.splitlines() if line.startswith(b'{"connection":')
     ]
     assert events
+    from net_metrics import acceptance, samples
+
+    metrics = list(samples(output.splitlines()))
+    (case / "metrics.json").write_text(json.dumps(acceptance(metrics), sort_keys=True))
+    complete = [v for v in metrics if "net_op_duration_us" in v]
+    assert complete and max(v["net_inflight"] for v in metrics) <= 1
+    assert max(v["net_poll_max_us"] for v in complete) <= 10000, complete
+    assert all(0 <= v["net_list_batches"] <= 10000 for v in complete if "net_list_batches" in v)
+    if env.get("HICS_TEST_REFUSAL"):
+        assert any(v.get("net_errors") for v in complete)
+        assert not any("net_list_batches" in v for v in complete)
+    else:
+        assert any(v.get("net_list_batches", 0) for v in complete)
+        if not env.get("HICS_SMB_RESTART"):
+            assert any(v.get("dir") == "in" and v.get("net_bytes", 0) > 0 for v in complete)
+    assert all(v["net_inflight"] == 0 and 0 <= v["net_op_duration_us"] <= 300_000_000
+               for v in complete)
     opened = set()
     closed = set()
     for event in events:
@@ -415,6 +432,19 @@ exec smbd --foreground --no-process-group""".replace(
         check_publication(
             conn, connect, send, runpy.run_path(str(worker)), security, smb
         )
+        if os.getenv("HICS_NET_BENCH") == "1":
+            conn.mkdir("budget")
+            for i in range(1000):
+                conn.savefile(f"budget\\file-{i:04}.txt", b"x" * (65536 if not i else 1))
+            budget = binary.parent / "examples/network_budget"
+            if os.getenv("HICS_BENCH_RELEASE") == "1":
+                budget = binary.parent.parent / "release/examples/network_budget"
+            subprocess.run(
+                [budget, "smb"],
+                env=dict(env, HICS_BENCH_PORT=str(port), HICS_BENCH_SECRET=secret),
+                check=True,
+                timeout=120,
+            )
     finally:
         docker("rm", "-fv", cid)
         os.environ.pop("FIXTURE_SECRET", None)
