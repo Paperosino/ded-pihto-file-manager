@@ -49,6 +49,7 @@ HICS_SFTP_FREEZE=1 "$sftp"
 if [[ ${HICS_NET_FULL:-0} == 1 ]]; then
     : "${HICS_GVFS_MTP_PACKAGE:?Provide the matching gvfs-mtp package for the guest}"
     cargo run --offline --locked -p hics-fm-storage --example openssh_chunks
+    cargo build --offline --locked -p hics-fm-storage --example s3_race
     HICS_TEST_MINIO=1 python3 -B scripts/batch-rename-smoke.py --flow s3 --locale en \
         --reduced-motion --binary "$CARGO_TARGET_DIR/debug/hics-fm-app" --output "$run/minio"
     flock -u 9

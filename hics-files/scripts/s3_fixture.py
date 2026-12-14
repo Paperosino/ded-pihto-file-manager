@@ -98,7 +98,7 @@ def exercise(env, binary, case):
             server.shutdown()
             thread.join()
     verify(run, secret, case)
-    assert len(pages) == 20 and len(reads) == 2
+    assert len(pages) == 20 and len(reads) == 3
 
 
 def verify(run, secret, case):
@@ -197,7 +197,10 @@ def minio_case(env, binary, case):
             region="us-east-1",
             http_client=pool,
         )
+        from minio.versioningconfig import ENABLED, VersioningConfig
+
         client.make_bucket("fixture")
+        client.set_bucket_versioning("fixture", VersioningConfig(ENABLED))
 
         def seed(i):
             name = "docs/test.txt" if i == 9999 else f"key-{i:05}"
@@ -208,6 +211,7 @@ def minio_case(env, binary, case):
                 pass
         assert sum(1 for _ in client.list_objects("fixture", recursive=True)) == 10000
         env.update(
+            HICS_S3_VERSIONED="1",
             HICS_S3_PORT=port,
             HICS_S3_FIXTURE=secret,
             SSL_CERT_FILE=str(ca),
@@ -223,6 +227,15 @@ def minio_case(env, binary, case):
                 check=False,
             )
         verify(run, secret, case)
+        versions = list(client.list_objects("fixture", prefix="docs/", include_version=True))
+        assert [item.object_name for item in versions] == ["docs/new name.txt"]
+        response = client.get_object("fixture", "docs/new name.txt")
+        try:
+            assert response.read() == b"hello\n"
+        finally:
+            response.close()
+            response.release_conn()
+        subprocess.run([binary.parent / "examples/s3_race"], env=env, check=True, timeout=25)
         print("PASS: MinIO HTTPS, 10000 keys and private keyring")
     finally:
         subprocess.run(

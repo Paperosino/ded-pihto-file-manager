@@ -1,0 +1,36 @@
+//! Companion to the disposable MinIO fixture. No external endpoint is accepted.
+use hics_fm_storage::native::Browser;
+use object_store::{ObjectStore, aws::AmazonS3Builder, path::Path};
+use zeroize::Zeroizing;
+
+#[tokio::main(flavor = "current_thread")]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let port = std::env::var("HICS_S3_PORT")?.parse::<u16>()?;
+    let secret = Zeroizing::new(std::env::var("HICS_S3_FIXTURE")?);
+    let endpoint = format!("127.0.0.1:{port}");
+    let bucket = AmazonS3Builder::new()
+        .with_endpoint(format!("https://{endpoint}"))
+        .with_bucket_name("fixture")
+        .with_access_key_id("fixture")
+        .with_secret_access_key(secret.as_str())
+        .with_region("us-east-1")
+        .build()?;
+    let prefix = format!("race-{:016x}", getrandom::u64().map_err(|_| "fixture id")?);
+    let origin = Path::parse(format!("{prefix}/a.txt"))?;
+    let occupied = Path::parse(format!("{prefix}/b.txt"))?;
+    let url = format!("s3://{endpoint}/fixture/{prefix}/");
+    let original = bucket.put(&origin, "alpha".into()).await?;
+    let (mut browser, view) = Browser::connect(&url, "fixture".into(), secret).await?;
+    assert_eq!(view["items"][0]["label"], "a.txt");
+    let other = bucket.put(&occupied, "bravo".into()).await?;
+    assert_eq!(browser.create("rename", 0, "", "b.txt", None).await.err(), Some("exists"));
+    assert_eq!(bucket.head(&origin).await?.version, original.version);
+    assert_eq!(bucket.head(&occupied).await?.version, other.version);
+    let changed = bucket.put(&origin, "gamma".into()).await?;
+    assert_eq!(browser.create("rename", 0, "", "c.txt", None).await.err(), Some("changed"));
+    assert_eq!(bucket.head(&origin).await?.version, changed.version);
+    let third = Path::parse(format!("{prefix}/c.txt"))?;
+    assert!(matches!(bucket.head(&third).await, Err(object_store::Error::NotFound { .. })));
+    println!("PASS: MinIO rejects stale source and occupied target after listing");
+    Ok(())
+}

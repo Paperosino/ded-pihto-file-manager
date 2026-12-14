@@ -3012,6 +3012,42 @@ Details: %2</translation>
     <context>
         <name>StorageDialog</name>
         <message>
+            <source>S3 · Folders are key prefixes. Rename by copying and deleting in versioned buckets only (up to 8 MiB).</source>
+            <translation>S3 · Folders are key prefixes. Rename by copying and deleting in versioned buckets only (up to 8 MiB).</translation>
+        </message>
+        <message>
+            <source>Non-atomic rename. The copy is verified before the source version is permanently deleted. Older versions may reappear. Tags and access rules are not copied.</source>
+            <translation>Non-atomic rename. The copy is verified before the source version is permanently deleted. Older versions may reappear. Tags and access rules are not copied.</translation>
+        </message>
+        <message>
+            <source>Copy and delete</source>
+            <translation>Copy and delete</translation>
+        </message>
+        <message>
+            <source>Rename object</source>
+            <translation>Rename object</translation>
+        </message>
+        <message>
+            <source>Object renamed.</source>
+            <translation>Object renamed.</translation>
+        </message>
+        <message>
+            <source>Rename requires a versioned object. The source was kept.</source>
+            <translation>Rename requires a versioned object. The source was kept.</translation>
+        </message>
+        <message>
+            <source>Only objects up to 8 MiB can be renamed.</source>
+            <translation>Only objects up to 8 MiB can be renamed.</translation>
+        </message>
+        <message>
+            <source>The copy could not be verified or the source changed. The source was not deleted. Check both names.</source>
+            <translation>The copy could not be verified or the source changed. The source was not deleted. Check both names.</translation>
+        </message>
+        <message>
+            <source>The copy was made. Another version is visible under the old name. Refresh the folder.</source>
+            <translation>The copy was made. Another version is visible under the old name. Refresh the folder.</translation>
+        </message>
+        <message>
             <source>Check the WebDAV TLS profile and certificate file permissions.</source>
             <translation>Check the WebDAV TLS profile and certificate file permissions.</translation>
         </message>

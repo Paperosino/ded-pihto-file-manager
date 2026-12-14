@@ -255,7 +255,7 @@ impl qobject::StorageModel {
                                 }
                             });
                         }).await?;
-                        value["notice"]=serde_json::json!(match action.as_str(){"replace"=>"replaced","delete"=>"deleted",_=>"created"});
+                        value["notice"]=serde_json::json!(match action.as_str(){"replace"=>"replaced","delete"=>"deleted","rename"=>"renamed",_=>"created"});
                         Ok(value)
                     }
                 }

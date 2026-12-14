@@ -158,7 +158,18 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
             case 6: click(button("downloadRemote-0"));return;
             case 7:
                 if (service->property("notice").toString()!="download") {fail("S3 download");return;}
-                click(button("remoteLeave"));return;
+                p.stage=29;click(button("renameObject-0"));return;
+            case 30:
+                if (!button("remoteName") || !button("objectStorageBanner") || button("remoteNotice") ||
+                    !window->grabWindow().save(m_output+".s3-rename.png")) {fail("S3 warning");return;}
+                button("remoteName")->setProperty("text",QStringLiteral("new name.txt"));
+                click(button("remoteConfirm"));return;
+            case 31:
+                if (qEnvironmentVariableIsSet("HICS_S3_VERSIONED")) {
+                    if (!error.isEmpty() || rows.size()!=1 || rows.first().toObject()["label"]!="new name.txt" ||
+                        service->property("notice").toString()!="renamed") {qWarning()<<error;fail("S3 rename");return;}
+                } else if (error!="s3Version") {qWarning()<<error;fail("unversioned object");return;}
+                p.stage=7;click(button("remoteLeave"));return;
             case 8:
                 if (!button("remoteSecret") || !button("remoteSecret")->property("text").toString().isEmpty()) {fail("S3 password retained");return;}
                 click(button("serverConnect"));return;

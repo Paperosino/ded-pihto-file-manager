@@ -495,7 +495,7 @@ impl Browser {
         } else {
             "unsupported"
         };
-        let mut view = json!({"space":space,"items":items,"scheme":url_scheme,"recovery":recovery,"caps":if url_scheme=="s3" {s3::caps()} else {json!({"caseSensitive":if smb {Some(false)} else {None}})},"skipped":skipped,"back":self.stack.len()>1,"available":quota.available.map(|v|v.to_string()),"used":quota.used.map(|v|v.to_string())});
+        let mut view = json!({"space":space,"items":items,"scheme":url_scheme,"recovery":recovery,"caps":if url_scheme=="s3" {s3::caps(!self.profile.1.is_empty())} else {json!({"caseSensitive":if smb {Some(false)} else {None}})},"skipped":skipped,"back":self.stack.len()>1,"available":quota.available.map(|v|v.to_string()),"used":quota.used.map(|v|v.to_string())});
         if let (Some(root), Some(current)) = (self.stack.first(), self.stack.last()) {
             if let Some(rel) = current.path().strip_prefix(root.path()) {
                 let path = decode(rel.trim_end_matches('/'))?;

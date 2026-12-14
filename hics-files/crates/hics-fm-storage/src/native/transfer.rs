@@ -304,7 +304,18 @@ impl Browser {
     ) -> Result<Value> {
         self.ensure_live().await?;
         let base = self.stack.last().ok_or("changed")?.clone();
-        if matches!(self.transport, Transport::Camera(_) | Transport::S3(_)) {
+        if let Transport::S3(store) = &self.transport {
+            if action != "rename" || self.profile.1.is_empty() {
+                return Err("unsupported");
+            }
+            if self.entries.iter().any(|r| r.label == name) {
+                return Err("exists");
+            }
+            let dest = target(&base, name)?;
+            s3::rename(store, self.file_entry(index)?, &dest).await?;
+            return self.reload(base).await;
+        }
+        if matches!(self.transport, Transport::Camera(_)) {
             return Err("unsupported");
         }
         let dest = target(&base, name)?;

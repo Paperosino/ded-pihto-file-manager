@@ -168,7 +168,7 @@ Dialog {
         implicitTls: implicitMode.visible && implicitMode.checked
         objectName: "storageModel"
         onMounted: uri => dialog.openUri(uri)
-        onNoticeChanged: if (["created", "replaced", "deleted"].includes(notice)) dialog.editing = ""
+        onNoticeChanged: if (["created", "replaced", "deleted", "renamed"].includes(notice)) dialog.editing = ""
         onBusyChanged: {
             if (!busy && !failure && (notice === "prepare-delete" || notice === "prepare-replace")) {
                 dialog.editing = notice.slice(8)
@@ -376,7 +376,7 @@ Dialog {
         }
         Label {
             Layout.fillWidth: true
-            visible: service.notice.length > 0 && !service.notice.startsWith("prepare-") && !service.failure && !dialog.confirming
+            visible: service.notice.length > 0 && !service.notice.startsWith("prepare-") && !service.failure && !dialog.confirming && dialog.editing !== "rename"
             wrapMode: Text.Wrap
             color: Theme.primary
             objectName: "remoteNotice"
@@ -384,6 +384,7 @@ Dialog {
                 qsTr("Importing file 1 of 1 · %1 of %2").arg(Format.dataSizeText(service.notice.split(":")[1])).arg(Format.dataSizeText(service.notice.split(":")[2])) :
                 service.notice.startsWith("uploadRetry")
                 ? qsTr("Connection interrupted. Retrying upload (%1 of 5)…").arg(service.notice.slice(-1)) :
+                service.notice === "renamed" ? qsTr("Object renamed.") :
                 service.notice === "deleted" ? qsTr("File deleted from the server.") :
                 service.notice === "replaced" ? qsTr("File replaced on the server.") :
                 service.notice === "recovering" ? qsTr("Connection interrupted. Resuming download…") :
@@ -424,6 +425,10 @@ Dialog {
                 case "missingFolder": return qsTr("The remote folder was not found.")
                 case "signIn": return qsTr("Check your username and password.")
                 case "hostKey": return qsTr("SSH host key unknown or changed. Verify the server in known_hosts.")
+                case "s3Version": return qsTr("Rename requires a versioned object. The source was kept.")
+                case "s3Large": return qsTr("Only objects up to 8 MiB can be renamed.")
+                case "s3Kept": return qsTr("The copy could not be verified or the source changed. The source was not deleted. Check both names.")
+                case "s3Older": return qsTr("The copy was made. Another version is visible under the old name. Refresh the folder.")
                 case "limit": return qsTr("The server response is too large.")
                 case "binary": return qsTr("Only UTF-8 text can be previewed.")
                 case "cancelled": return qsTr("Connection cancelled.")
@@ -597,7 +602,9 @@ Dialog {
             padding: Theme.spaceM
             color: Theme.onPrimaryContainer
             background: Rectangle { color: Theme.primaryContainer; radius: Theme.radiusMedium }
-            text: dialog.s3Listing ? qsTr("S3 object storage · Read only. Folders are key prefixes. Renaming requires a non-atomic copy and delete.") : qsTr("s3://server/bucket/ · HTTPS, us-east-1. Select anonymous access for public buckets.")
+            text: dialog.editing === "rename" ? qsTr("Non-atomic rename. The copy is verified before the source version is permanently deleted. Older versions may reappear. Tags and access rules are not copied.")
+                : dialog.s3Listing && dialog.listing.caps.copyDelete ? qsTr("S3 · Folders are key prefixes. Rename by copying and deleting in versioned buckets only (up to 8 MiB).")
+                : dialog.s3Listing ? qsTr("S3 object storage · Read only. Folders are key prefixes. Renaming requires a non-atomic copy and delete.") : qsTr("s3://server/bucket/ · HTTPS, us-east-1. Select anonymous access for public buckets.")
         }
         Label {
             objectName: "smbRecoveryStatus"
@@ -699,7 +706,7 @@ Dialog {
             }
             ToolbarButton {
                 objectName: "remoteConfirm"
-                text: dialog.editing === "upload" ? qsTr("Upload") : qsTr("Create")
+                text: dialog.editing === "rename" ? qsTr("Copy and delete") : dialog.editing === "upload" ? qsTr("Upload") : qsTr("Create")
                 symbol: "check"
                 enabled: !!targetName.text && !service.busy
                 onClicked: dialog.submitTransfer()
@@ -708,7 +715,7 @@ Dialog {
         }
         Label {
             Layout.fillWidth: true
-            visible: !dialog.offline && !!dialog.listing && !dialog.document && !dialog.confirming
+            visible: !dialog.offline && !!dialog.listing && !dialog.document && !dialog.confirming && dialog.editing !== "rename"
             text: dialog.editing === "upload" && dialog.ftpFamily
                 ? qsTr("FTP adds a unique prefix to avoid overwriting a file.")
                 : dialog.editing === "upload" ? qsTr("Source: %1").arg(dialog.uploadName) : qsTr("Download to %1").arg(dialog.localPath)
@@ -823,6 +830,14 @@ Dialog {
                         compact: true
                         text: qsTr("Download")
                         onClicked: service.transfer("download", remoteRow.sourceIndex, dialog.localFolder, "")
+                    }
+                    ToolbarButton {
+                        objectName: "renameObject-" + remoteRow.sourceIndex
+                        visible: !dialog.offline && dialog.s3Listing && dialog.listing.caps.copyDelete && !remoteRow.modelData.folder
+                        symbol: "edit"
+                        compact: true
+                        text: qsTr("Rename object")
+                        onClicked: dialog.edit("rename", remoteRow.sourceIndex, remoteRow.modelData.label)
                     }
                     ToolbarButton {
                         objectName: "copyRemote-" + remoteRow.sourceIndex

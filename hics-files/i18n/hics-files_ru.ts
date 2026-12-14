@@ -3025,6 +3025,42 @@ Details: %2</source>
     <context>
         <name>StorageDialog</name>
         <message>
+            <source>S3 · Folders are key prefixes. Rename by copying and deleting in versioned buckets only (up to 8 MiB).</source>
+            <translation>S3 · Папки — префиксы ключей. Переименование через копирование и удаление доступно только с версионированием, до 8 МиБ.</translation>
+        </message>
+        <message>
+            <source>Non-atomic rename. The copy is verified before the source version is permanently deleted. Older versions may reappear. Tags and access rules are not copied.</source>
+            <translation>Переименование неатомарно. После проверки копии исходная версия удаляется навсегда. Может появиться старая версия. Теги и правила доступа не переносятся.</translation>
+        </message>
+        <message>
+            <source>Copy and delete</source>
+            <translation>Копировать и удалить</translation>
+        </message>
+        <message>
+            <source>Rename object</source>
+            <translation>Переименовать объект</translation>
+        </message>
+        <message>
+            <source>Object renamed.</source>
+            <translation>Объект переименован.</translation>
+        </message>
+        <message>
+            <source>Rename requires a versioned object. The source was kept.</source>
+            <translation>Для переименования нужна версия объекта. Источник сохранён.</translation>
+        </message>
+        <message>
+            <source>Only objects up to 8 MiB can be renamed.</source>
+            <translation>Можно переименовать объекты до 8 МиБ.</translation>
+        </message>
+        <message>
+            <source>The copy could not be verified or the source changed. The source was not deleted. Check both names.</source>
+            <translation>Не удалось проверить копию или источник изменился. Источник не удалён. Проверьте оба имени.</translation>
+        </message>
+        <message>
+            <source>The copy was made. Another version is visible under the old name. Refresh the folder.</source>
+            <translation>Копия создана. Под старым именем видна другая версия. Обновите папку.</translation>
+        </message>
+        <message>
             <source>Check the WebDAV TLS profile and certificate file permissions.</source>
             <translation>Проверьте профиль TLS для WebDAV и права доступа к файлам сертификата и ключа.</translation>
         </message>

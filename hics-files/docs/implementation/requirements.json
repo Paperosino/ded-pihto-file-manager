@@ -9780,9 +9780,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 742,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "native/s3.rs, StorageDialog.qml: explicit non-atomic copy and delete for signed sessions and versioned objects up to 8 MiB. Conditional creation, byte verification, version-specific delete. Native rename capability stays false."
+   ],
+   "verification_evidence": [
+    "scripts/s3_fixture.py: actual MinIO with versioning and 10000 keys. RU and EN GUI snapshots, resulting versions and contents, s3_race checks occupied target and changed source. Unversioned fixture refuses before PUT."
+   ]
   },
   {
    "id": "REQ-NET-066",

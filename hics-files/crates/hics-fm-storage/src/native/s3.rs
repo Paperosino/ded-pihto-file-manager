@@ -9,8 +9,8 @@ use object_store::{
 };
 use tokio::io::{AsyncWrite, AsyncWriteExt};
 
-pub(super) fn caps() -> Value {
-    json!({"caseSensitive":true,"rename":false,"xattr":false,"watch":false,"readOnly":true})
+pub(super) fn caps(signed: bool) -> Value {
+    json!({"caseSensitive":true,"rename":false,"xattr":false,"watch":false,"readOnly":!signed,"copyDelete":signed})
 }
 
 fn parts(url: &Url) -> Result<(&str, &str)> {
@@ -140,4 +140,109 @@ pub(super) async fn read(
         }
     }
     if left == 0 { Ok(()) } else { Err("changed") }
+}
+
+/// Copy a bounded, versioned object without relying on CopyObject's destination
+/// preconditions. Never delete by key alone: some servers ignore DELETE If-Match.
+pub(super) async fn rename(store: &AmazonS3, row: &Entry, dest: &Url) -> Result<()> {
+    use object_store::{
+        PutMode, PutOptions,
+        aws::AwsAuthorizer,
+        client::{HttpRequest, HttpRequestBody},
+    };
+    let key = |url: &Url| Path::parse(decode(parts(url)?.1)?).map_err(|_| "invalid");
+    let source = key(&row.url)?;
+    let target = key(dest)?;
+    if source == target {
+        return Err("exists");
+    }
+    let tag = row.etag.clone().ok_or("changed")?;
+    let response = store
+        .get_opts(&source, GetOptions { if_match: Some(tag.clone()), ..Default::default() })
+        .await
+        .map_err(failure)?;
+    if response.meta.e_tag.as_ref() != Some(&tag) {
+        return Err("changed");
+    }
+    let version = response
+        .meta
+        .version
+        .clone()
+        .filter(|v| !v.is_empty() && v != "null")
+        .ok_or("s3Version")?;
+    let size = response.meta.size;
+    if size > 8 * 1024 * 1024 {
+        return Err("s3Large");
+    }
+    let attrs = response.attributes.clone();
+    let mut bytes = Vec::new();
+    let mut stream = response.into_stream();
+    while let Some(chunk) = stream.try_next().await.map_err(failure)? {
+        if bytes.len() as u64 + chunk.len() as u64 > size {
+            return Err("changed");
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+    if bytes.len() as u64 != size {
+        return Err("changed");
+    }
+    let client = tokio::task::spawn_blocking(|| {
+        Client::builder()
+            .https_only(true)
+            .redirect(reqwest::redirect::Policy::none())
+            .timeout(Duration::from_secs(20))
+            .build()
+    })
+    .await
+    .map_err(|_| "connection")?
+    .map_err(|_| "connection")?;
+    let mut url =
+        Url::parse(&row.url.as_str().replacen("s3://", "https://", 1)).map_err(|_| "invalid")?;
+    url.query_pairs_mut().append_pair("versionId", &version);
+    let mut request = HttpRequest::new(HttpRequestBody::empty());
+    *request.uri_mut() = url.as_str().parse().map_err(|_| "invalid")?;
+    *request.method_mut() = reqwest::Method::DELETE;
+    let credentials = store.credentials().get_credential().await.map_err(failure)?;
+    let receipt = store
+        .put_opts(
+            &target,
+            bytes.clone().into(),
+            PutOptions { mode: PutMode::Create, attributes: attrs, ..Default::default() },
+        )
+        .await
+        .map_err(|e| match e {
+            object_store::Error::AlreadyExists { .. }
+            | object_store::Error::Precondition { .. } => "exists",
+            _ => "unconfirmed",
+        })?;
+    let saved = receipt.version.filter(|v| !v.is_empty() && v != "null").ok_or("s3Kept")?;
+    let copy = store.get(&target).await.map_err(|_| "s3Kept")?;
+    if copy.meta.version.as_ref() != Some(&saved) || copy.meta.size != size {
+        return Err("s3Kept");
+    }
+    let mut stream = copy.into_stream();
+    let mut rest = bytes.as_slice();
+    while let Some(chunk) = stream.try_next().await.map_err(|_| "s3Kept")? {
+        rest = rest.strip_prefix(chunk.as_ref()).ok_or("s3Kept")?;
+    }
+    if !rest.is_empty()
+        || store.head(&source).await.map_err(|_| "s3Kept")?.version.as_ref() != Some(&version)
+    {
+        return Err("s3Kept");
+    }
+    AwsAuthorizer::new(&credentials, "s3", "us-east-1").authorize(&mut request, None);
+    let reply = client
+        .delete(url)
+        .headers(request.headers().clone())
+        .send()
+        .await
+        .map_err(|_| "unconfirmed")?;
+    if reply.status() != 204 {
+        return Err("unconfirmed");
+    }
+    match store.head(&source).await {
+        Err(object_store::Error::NotFound { .. }) => Ok(()),
+        Ok(_) => Err("s3Older"),
+        _ => Err("unconfirmed"),
+    }
 }

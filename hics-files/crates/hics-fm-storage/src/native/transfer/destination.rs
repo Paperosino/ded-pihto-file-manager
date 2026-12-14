@@ -33,7 +33,10 @@ fn protocol_names_are_checked_before_normalization_or_io() -> Result<()> {
 
 #[test]
 fn object_storage_has_no_posix_mutations() {
-    let caps = s3::caps();
+    let caps = s3::caps(false);
+    assert_eq!(caps["copyDelete"], false);
+    assert_eq!(s3::caps(true)["copyDelete"], true);
+    assert_eq!(s3::caps(true)["rename"], false);
     for action in ["rename", "xattr", "watch"] {
         assert_eq!(caps[action], false);
     }
