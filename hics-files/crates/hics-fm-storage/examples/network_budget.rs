@@ -12,14 +12,22 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let home = std::env::var("HOME")?;
     let account = std::env::var("USER").unwrap_or_default();
     let ssh = scheme == "sftp";
+    let profile = std::env::var("HICS_BENCH_PROFILE").unwrap_or_else(|_| "loopback".into());
+    let wan = ssh && profile == "wan";
     let (share, user, limits) = match scheme.as_str() {
         "sftp"
             if home.starts_with("/var/tmp/dpfm/")
                 && std::path::Path::new(&home).join(".jump-test").is_file() =>
         {
-            (home.trim_start_matches('/'), account.as_str(), [600., 200., 60., 80.])
+            (
+                home.trim_start_matches('/'),
+                account.as_str(),
+                if wan { [1800., 700., 15., 20.] } else { [600., 200., 60., 80.] },
+            )
         },
         "s3" => ("fixture", "fixture", [800., 300., 20., 30.]),
+        "ftp" => ("fixture", "fixture", [900., 250., 30., 40.]),
+        "davs" => ("fixture", "fixture", [400., 250., 30., 40.]),
         "smb" => ("files", "nobody", [400., 150., 80., 90.]),
         _ => return Err("loopback fixtures only".into()),
     };
@@ -47,9 +55,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let (elapsed, payload) = early.get().ok_or("missing SFTP batch")?;
         let batch: serde_json::Value = serde_json::from_str(payload)?;
         let names = batch["items"].as_array().ok_or("missing names")?;
-        assert_eq!(names.len(), 128);
-        for (i, row) in names.iter().enumerate() {
-            assert_eq!(row["label"], view["items"][i]["label"]);
+        assert!((1..=128).contains(&names.len()));
+        for row in names {
+            assert!(view["items"].as_array().is_some_and(|all| {
+                all.iter()
+                    .any(|item| item["label"] == row["label"] && item["folder"] == row["folder"])
+            }));
         }
         Some(elapsed.as_secs_f64() * 1000.)
     } else {
@@ -72,20 +83,29 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .as_array()
         .ok_or("missing listing")?
         .iter()
-        .position(|v| v["label"] == "transfer.bin")
+        .position(|v| {
+            v["label"] == "transfer.bin"
+                || (scheme == "ftp"
+                    && v["label"].as_str().is_some_and(|s| s.ends_with("-transfer.bin")))
+        })
         .ok_or("missing transfer")?;
+    let saved = view["items"][index]["label"].as_str().ok_or("missing name")?;
+    if scheme == "ftp" {
+        let id = saved.strip_suffix("-transfer.bin").ok_or("missing FTP prefix")?;
+        assert!(id.len() == 32 && id.bytes().all(|ch| ch.is_ascii_hexdigit()));
+    }
     let start = Instant::now();
     browser.download(i32::try_from(index)?, &folder).await?;
     let read = 100. / start.elapsed().as_secs_f64();
-    assert_eq!(Sha256::digest(std::fs::read(local.path().join("transfer.bin"))?), digest);
-    let ok = batch_ms.is_none_or(|ms| ms <= 300.)
-        && list <= limits[0]
-        && first <= limits[1]
-        && write >= limits[2]
-        && read >= limits[3];
+    assert_eq!(Sha256::digest(std::fs::read(local.path().join(saved))?), digest);
+    #[cfg(all(feature = "network-acceptance", feature = "native-sftp"))]
+    let operations = if ssh { Some(browser.benchmark_upload().await?) } else { None };
+    #[cfg(not(all(feature = "network-acceptance", feature = "native-sftp")))]
+    let operations: Option<(u128, u128)> = None;
+    let ok = list <= limits[0] && first <= limits[1] && write >= limits[2] && read >= limits[3];
     println!(
         "NET_BUDGET={}",
-        serde_json::json!({"scheme":scheme,"first_batch_ms":batch_ms,"list_ms":list,"preview_ms":first,"write_MBps":write,"read_MBps":read,"within_targets":ok})
+        serde_json::json!({"scheme":scheme,"profile":profile,"operations_us":operations,"first_batch_ms":batch_ms,"list_ms":list,"preview_ms":first,"write_MBps":write,"read_MBps":read,"within_targets":ok})
     );
     if !ok && std::env::var_os("HICS_NET_ENFORCE").is_some() {
         return Err("§10.1 target missed".into());

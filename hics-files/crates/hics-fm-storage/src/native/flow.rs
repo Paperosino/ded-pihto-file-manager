@@ -81,11 +81,9 @@ impl Flow {
         let state = self.lock();
         state.link.window(state.window)
     }
-    #[cfg(feature = "native-sftp")]
     pub(super) fn link(&self) -> Link {
         self.lock().link
     }
-    #[cfg(feature = "native-sftp")]
     pub(super) fn set_link(&self, link: Link) {
         self.lock().link = link;
         self.changed.notify_waiters();

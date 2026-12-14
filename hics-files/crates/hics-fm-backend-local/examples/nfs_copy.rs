@@ -1,0 +1,132 @@
+//! Guest-only frozen-server exercise launched by scripts/test-mounted-network.sh.
+use hics_fm_backend_local::LocalBackend;
+use hics_fm_core::{DirGeneration, Uri};
+use hics_fm_vfs::{CopyFileOptions, OpContext, VfsBackend, VfsError, mounts::MountPlan};
+use std::time::{Duration, Instant};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    if std::fs::read_link("/proc/1/exe")? != std::path::Path::new("/usr/bin/bash")
+        || !std::fs::read_to_string("/proc/cmdline")?.split_whitespace().any(|s| s == "init=/init")
+    {
+        return Err("requires isolated mount guest".into());
+    }
+    let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
+    if std::path::Path::new("/nfs-budget").is_file() {
+        return runtime.block_on(benchmark());
+    }
+    let result = runtime.block_on(async {
+        let mounts = MountPlan::load().await;
+        let src = Uri::parse("file:///mnt/probe")?;
+        let dst = Uri::parse("file:///run/hics-frozen-copy")?;
+        let input = Uri::parse("file:///export/probe")?;
+        let output = Uri::parse("file:///mnt/hics-frozen-copy")?;
+        let parent = OpContext::new(DirGeneration(1));
+        let cancelled = parent.child();
+        let copy = |source: &Uri, target: &Uri, ctx: &OpContext| {
+            let child = mounts.copy_context(source, target, ctx);
+            assert!(child.deadline.is_some());
+            LocalBackend.copy_file(source, target, CopyFileOptions::private_data(), child)
+        };
+        let started = Instant::now();
+        let cancel = async {
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            cancelled.cancellation.cancel();
+        };
+        let abort = async {
+            assert!(matches!(copy(&src, &dst, &cancelled).await, Err(VfsError::Cancelled)));
+            assert!(started.elapsed() < Duration::from_secs(2));
+            println!("PASS: frozen NFS copy cancelled {:?}", started.elapsed());
+        };
+        let (read, write, (), ()) =
+            tokio::join!(copy(&src, &dst, &parent), copy(&input, &output, &parent), cancel, abort);
+        assert!(matches!(read, Err(VfsError::Timeout)), "{read:?}");
+        assert!(matches!(write, Err(VfsError::Timeout)), "{write:?}");
+        assert!((30..32).contains(&started.elapsed().as_secs()));
+        assert!(parent.check().is_ok());
+        println!("PASS: frozen NFS copy both directions {:?}", started.elapsed());
+        Ok::<_, Box<dyn std::error::Error>>(())
+    });
+    runtime.shutdown_background();
+    result
+}
+
+async fn benchmark() -> Result<(), Box<dyn std::error::Error>> {
+    use std::io::Read;
+    let mounts = MountPlan::load().await;
+    let dir = Uri::parse("file:///mnt/budget")?;
+    let source = Uri::parse("file:///mnt/budget/large.bin")?;
+    let local = Uri::parse("file:///run/received.bin")?;
+    let target = Uri::parse("file:///mnt/budget/sent.bin")?;
+    let ctx = OpContext::new(DirGeneration(1));
+    let started = Instant::now();
+    let mut stream = LocalBackend.list(&dir, hics_fm_vfs::ListOptions::default(), ctx.child())?;
+    let mut total = 0;
+    let mut done = false;
+    while let Some(page) = stream.next().await {
+        let page = page?;
+        total += page.entries.len();
+        done |= page.complete;
+    }
+    stream.close().await?;
+    assert!(done && total == 1000);
+    let list = started.elapsed();
+    println!("NFS list {list:?}");
+    let started = Instant::now();
+    let mut block = vec![0; 65536];
+    tokio::task::spawn_blocking(move || {
+        std::fs::File::open("/mnt/budget/large.bin")?.read_exact(&mut block)
+    })
+    .await??;
+    let first = started.elapsed();
+    println!("NFS first {first:?}");
+    let mut options = CopyFileOptions::private_data();
+    options.strict_durability = true;
+    let started = Instant::now();
+    LocalBackend
+        .copy_file(&source, &local, options, mounts.copy_context(&source, &local, &ctx))
+        .await?;
+    let read = 100. / started.elapsed().as_secs_f64();
+    println!("NFS read {read:.2} MB/s");
+    let started = Instant::now();
+    LocalBackend
+        .copy_file(&local, &target, options, mounts.copy_context(&local, &target, &ctx))
+        .await?;
+    let write = 100. / started.elapsed().as_secs_f64();
+    let different = Uri::parse("file:///export/probe")?;
+    let conflict = LocalBackend
+        .copy_file(&different, &target, options, mounts.copy_context(&different, &target, &ctx))
+        .await;
+    assert!(
+        matches!(&conflict,Err(VfsError::Io{source,..}) if source.kind()==std::io::ErrorKind::AlreadyExists),
+        "{conflict:?}"
+    );
+    tokio::task::spawn_blocking(|| -> std::io::Result<()> {
+        assert_eq!(std::fs::read_dir("/export/budget")?.count(), 1001);
+        let mut original = std::fs::File::open("/export/budget/large.bin")?;
+        let mut sent = std::fs::File::open("/export/budget/sent.bin")?;
+        assert_eq!(original.metadata()?.len(), 100_000_000);
+        assert_eq!(sent.metadata()?.len(), 100_000_000);
+        let mut a = vec![0; 100_000];
+        let mut b = vec![0; 100_000];
+        for _ in 0..1000 {
+            original.read_exact(&mut a)?;
+            sent.read_exact(&mut b)?;
+            assert!(a == b);
+        }
+        Ok(())
+    })
+    .await??;
+    println!(
+        "PASS: NFS benchmark list={list:?} first_block={first:?} read_MBps={read:.2} write_MBps={write:.2}"
+    );
+    if std::path::Path::new("/enforce-budget").exists() {
+        assert!(
+            list <= Duration::from_millis(300)
+                && first <= Duration::from_millis(100)
+                && read >= 100.
+                && write >= 90.,
+            "NFS §10.1 target missed"
+        );
+    }
+    Ok(())
+}

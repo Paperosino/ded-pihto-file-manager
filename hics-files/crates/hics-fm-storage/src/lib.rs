@@ -7,6 +7,7 @@ pub mod metrics;
 pub mod progress;
 pub mod protocol;
 pub use admission::Admission;
+pub mod goa;
 mod mtp;
 pub mod native;
 pub mod places;

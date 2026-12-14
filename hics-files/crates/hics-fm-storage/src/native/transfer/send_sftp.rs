@@ -160,7 +160,7 @@ pub(super) async fn publish(
     let Transport::Sftp { connection, session, login } = transport else { return Err("invalid") };
     let path = decode(tmp.path())?;
     let destination = decode(dest.path())?;
-    let mut writer = pipeline::Writer::create(connection, &path, login.read_flow.clone()).await?;
+    let mut writer = pipeline::Writer::create(connection, &path, login.write_flow.clone()).await?;
     let mut first = if writer.is_none() {
         Some(
             session
@@ -172,7 +172,7 @@ pub(super) async fn publish(
         None
     };
     let mut guard = Guard(Some(Pending {
-        link: login.read_flow.link(),
+        link: login.write_flow.link(),
         session: session.clone(),
         path,
         source,
@@ -187,7 +187,7 @@ pub(super) async fn publish(
                 biased;
                 _=&mut *connection=>Err("connection"),
                 result=async{
-                    if let Some(writer)=writer.take(){pending.batch(writer,login.read_flow.current()).await}
+                    if let Some(writer)=writer.take(){pending.batch(writer,login.write_flow.current()).await}
                     else{pending.write(first.take()).await}
                 }=>result,
             };
@@ -203,7 +203,7 @@ pub(super) async fn publish(
                     Ok(Ok(pair)) => {
                         (*connection, *session) = pair;
                         pending.session = session.clone();
-                        pending.link=login.read_flow.link();
+                        pending.link=login.write_flow.link();
                         break;
                     },
                     Ok(Err("connection")) | Err(_) => continue,

@@ -107,6 +107,26 @@ pub async fn listing_mount(uri: &hics_fm_core::Uri) -> Option<(MountedKind, u64)
 #[derive(Default)]
 pub struct MountPlan(Vec<(std::path::PathBuf, Option<(MountedKind, u64)>)>);
 impl MountPlan {
+    /// Keep one absolute budget across staging, retries and publication.
+    /// Never abandon a mutation future: only its owner can report a late receipt.
+    #[must_use]
+    pub fn copy_context(
+        &self,
+        source: &hics_fm_core::Uri,
+        target: &hics_fm_core::Uri,
+        parent: &crate::OpContext,
+    ) -> crate::OpContext {
+        let mut child = parent.child();
+        if [source, target]
+            .iter()
+            .any(|uri| matches!(self.lookup(uri), Some((MountedKind::Nfs, _))))
+        {
+            let limit = std::time::Instant::now() + std::time::Duration::from_secs(30);
+            child.deadline = Some(child.deadline.map_or(limit, |end| end.min(limit)));
+        }
+        child
+    }
+
     /// Bound a read-only preflight request on NFS. Dropping a blocked
     /// syscall's waiter does not unmount a volume or undo a published write.
     pub async fn preflight<T, F: Future<Output = Result<T, crate::VfsError>>>(
@@ -176,6 +196,30 @@ mod tests {
         let (mount, kind) = mount_record(line)?;
         path.starts_with(&mount).then_some((mount.as_os_str().len(), kind))
     }
+    #[test]
+    fn nfs_copy_deadline_covers_either_endpoint() -> Result<(), Box<dyn std::error::Error>> {
+        let plan = MountPlan::read(b"12 0 0:1 / /share rw - nfs4 server:/ rw,hard\n13 0 0:2 / /share/cache rw - ext4 disk rw\n".as_slice())?;
+        let remote = hics_fm_core::Uri::parse("file:///share/data")?;
+        let local = hics_fm_core::Uri::parse("file:///share/cache/data")?;
+        let mut parent = crate::OpContext::new(hics_fm_core::DirGeneration(1));
+        assert!(plan.copy_context(&local, &local, &parent).deadline.is_none());
+        for (src, dst) in [(&local, &remote), (&remote, &local)] {
+            let now = std::time::Instant::now();
+            let child = plan.copy_context(src, dst, &parent);
+            assert!(
+                child.deadline.is_some_and(|end| end >= now + std::time::Duration::from_secs(30)
+                    && end <= std::time::Instant::now() + std::time::Duration::from_secs(30))
+            );
+            assert_eq!(child.child().deadline, child.deadline);
+        }
+        parent.deadline = Some(std::time::Instant::now());
+        let child = plan.copy_context(&remote, &local, &parent);
+        assert!(matches!(child.blocking_copy_step(), Err(crate::VfsError::Timeout)));
+        parent.cancellation.cancel();
+        assert!(matches!(child.check(), Err(crate::VfsError::Cancelled)));
+        Ok(())
+    }
+
     #[test]
     fn local_submount_does_not_join_parent_queue() -> Result<(), Box<dyn std::error::Error>> {
         let data =

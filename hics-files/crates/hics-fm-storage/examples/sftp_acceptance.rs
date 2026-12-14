@@ -100,7 +100,7 @@ impl Listing {
             return Self { read_case, peer, files: files.clone(), folder: false, done: false };
         }
         let data = match MODE.load(SeqCst) {
-            0 => b"local preview".to_vec(),
+            0 | 80..=83 => b"local preview".to_vec(),
             4 => {
                 let mut data = payload();
                 data[0] ^= 1;
@@ -109,6 +109,9 @@ impl Listing {
             _ => payload(),
         };
         let mut files = std::collections::BTreeMap::from([("/docs/read me.txt".into(), data)]);
+        if (80..=83).contains(&read_case) {
+            files.insert("/docs/target.txt".into(), b"previous".to_vec());
+        }
         if let Ok(mut saved) = SAVED.lock() {
             if let Some((path, bytes)) = saved.take() {
                 files.insert(path, bytes);
@@ -149,6 +152,15 @@ impl russh_sftp::server::Handler for Listing {
         if SPACE.load(SeqCst) {
             version.extensions.insert("statvfs@openssh.com".into(), "2".into());
         }
+        match self.read_case {
+            80 => {
+                version.extensions.insert("posix-rename@openssh.com".into(), "1".into());
+            },
+            81 | 83 => {
+                version.extensions.insert("hardlink@openssh.com".into(), "1".into());
+            },
+            _ => {},
+        }
         Ok(version)
     }
     async fn extended(
@@ -157,6 +169,30 @@ impl russh_sftp::server::Handler for Listing {
         request: String,
         data: Vec<u8>,
     ) -> Reply<russh_sftp::protocol::Packet> {
+        if request == "posix-rename@openssh.com" || request == "hardlink@openssh.com" {
+            let mut bytes = data.as_slice();
+            let mut path = || {
+                let mut len = [0; 4];
+                std::io::Read::read_exact(&mut bytes, &mut len).map_err(|_| StatusCode::Failure)?;
+                let n = u32::from_be_bytes(len) as usize;
+                let (part, rest) = bytes.split_at_checked(n).ok_or(StatusCode::Failure)?;
+                bytes = rest;
+                String::from_utf8(part.to_vec()).map_err(|_| StatusCode::Failure)
+            };
+            let old = path()?;
+            let new = path()?;
+            assert!(bytes.is_empty());
+            let mut files = self.files.lock().await;
+            let value = if request == "posix-rename@openssh.com" {
+                assert_eq!(self.read_case, 80);
+                files.remove(&old).ok_or(StatusCode::Failure)?
+            } else {
+                assert!(new.starts_with("/docs/HICS-backup-"));
+                files.get(&old).ok_or(StatusCode::Failure)?.clone()
+            };
+            files.insert(new, value);
+            return Ok(russh_sftp::protocol::Packet::Status(success(id)));
+        }
         if request != "statvfs@openssh.com" || data != b"\0\0\0\x06/docs/" {
             return Err(StatusCode::OpUnsupported);
         }
@@ -234,6 +270,12 @@ impl russh_sftp::server::Handler for Listing {
         self.fstat(id, path).await
     }
     async fn remove(&mut self, id: u32, path: String) -> Reply<Status> {
+        if matches!(self.read_case, 81 | 83) && path == "/docs/target.txt" {
+            let mut files = self.files.lock().await;
+            assert!(files.keys().any(|k| k.starts_with("/docs/HICS-backup-")));
+            files.remove(&path).ok_or(StatusCode::NoSuchFile)?;
+            return Ok(success(id));
+        }
         if !path.starts_with("/docs/.hics-") {
             return Err(StatusCode::Failure);
         }
@@ -329,6 +371,9 @@ impl russh_sftp::server::Handler for Listing {
     }
     async fn rename(&mut self, id: u32, old: String, new: String) -> Reply<Status> {
         let mut files = self.files.lock().await;
+        if self.read_case == 83 {
+            return Err(StatusCode::Failure);
+        }
         if files.contains_key(&new) {
             return Err(StatusCode::Failure);
         }
@@ -529,6 +574,32 @@ async fn exercise() -> TestResult {
         );
         return Ok(());
     }
+    for mode in 80..=83 {
+        MODE.store(mode, SeqCst);
+        let (mut browser, view) = login("local-fixture").await?;
+        assert_eq!(view["items"][0]["label"], "read me.txt");
+        assert_eq!(browser.create("rename", 0, "", "target.txt", None).await.err(), Some("exists"));
+        let result = browser.create("renameReplace", 0, "", "target.txt", None).await;
+        if mode == 83 {
+            assert_eq!(result.err(), Some("sftpRecovery"));
+            continue;
+        }
+        let listing = result?;
+        let rows = listing["items"].as_array().ok_or("rows")?;
+        assert_eq!(rows.len(), if mode == 80 { 1 } else { 2 });
+        let i =
+            rows.iter().position(|v| v["label"] == "target.txt").ok_or("missing replacement")?;
+        assert_eq!(browser.select(i32::try_from(i)?).await?["preview"], "local preview");
+        if mode != 80 {
+            let backup = rows
+                .iter()
+                .position(|v| v["label"] == listing["backup"])
+                .ok_or("missing backup")?;
+            assert_eq!(browser.select(i32::try_from(backup)?).await?["preview"], "previous");
+        }
+    }
+    MODE.store(0, SeqCst);
+    println!("PASS: SFTP POSIX rename, hardlink backup, plain v3 and failed final rename");
     let absent = format!("{url}missing/");
     let (result, cause) = hics_fm_storage::protocol::diagnosed(Browser::connect(
         &absent,

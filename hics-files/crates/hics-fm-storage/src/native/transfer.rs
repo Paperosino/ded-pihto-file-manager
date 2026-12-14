@@ -16,6 +16,8 @@ mod locking;
 #[cfg(feature = "native-sftp")]
 mod recovery;
 #[cfg(feature = "native-sftp")]
+mod rename_sftp;
+#[cfg(feature = "native-sftp")]
 mod send_sftp;
 pub(super) mod suffix;
 mod upload;
@@ -24,7 +26,7 @@ pub(super) use upload::Attempts;
 
 const CHUNK: usize = 32768;
 
-fn local_path(uri: &str) -> Result<PathBuf> {
+pub(super) fn local_path(uri: &str) -> Result<PathBuf> {
     use std::{ffi::OsStr, os::unix::ffi::OsStrExt};
     let value = hics_fm_core::Uri::parse(uri).map_err(|_| "invalid")?;
     Ok(PathBuf::from(OsStr::from_bytes(value.local_bytes())))
@@ -253,10 +255,11 @@ impl Browser {
                     return Err("changed");
                 }
                 snapshot.rewind().await.map_err(|_| "local")?;
-                client
-                    .put(row.url.clone())
-                    .header("Content-Length", stamp.2)
-                    .body(upload::body(snapshot, stamp.2))
+                client.put(row.url.clone()).header("Content-Length", stamp.2).body(upload::body(
+                    snapshot,
+                    stamp.2,
+                    self.ranges.link(),
+                ))
             },
             _ => return Err("invalid"),
         };
@@ -316,7 +319,9 @@ impl Browser {
             if action == "upload" {
                 let (file, stamp) = open_source(source, expected).await?;
                 let mut attempts = Attempts::new(&mut report);
-                s3::upload(store, &dest, file, stamp, &mut attempts, &self.host_lease).await?;
+                attempts.link = self.ranges.link();
+                Box::pin(s3::upload(store, &dest, file, stamp, &mut attempts, &self.host_lease))
+                    .await?;
             } else {
                 s3::rename(store, self.file_entry(index)?, &dest).await?;
             }
@@ -326,6 +331,21 @@ impl Browser {
             return Err("unsupported");
         }
         let dest = target(&base, name)?;
+        #[cfg(feature = "native-sftp")]
+        if matches!(action, "rename" | "renameReplace")
+            && matches!(self.transport, Transport::Sftp { .. })
+        {
+            let backup =
+                rename_sftp::rename(self, index, &dest, name, action == "renameReplace").await?;
+            let mut listing = self
+                .reload(base)
+                .await
+                .map_err(|_| if backup.is_some() { "sftpRecovery" } else { "unconfirmed" })?;
+            if let Some(label) = backup {
+                listing["backup"] = json!(label);
+            }
+            return Ok(listing);
+        }
         if matches!(action, "replace" | "delete") {
             self.change_existing(action, index, source, name, expected).await?;
             let listing = self.reload(base).await?;
@@ -415,6 +435,7 @@ impl Browser {
                 let tag;
                 let mut cleanup = None;
                 let mut retries = upload::Attempts::new(&mut report);
+                retries.link = self.ranges.link();
                 match &self.transport {
                     Transport::Camera(_)
                     | Transport::S3(_)
@@ -547,7 +568,7 @@ impl Browser {
     }
 }
 pub(super) type Stamp = (u64, u64, u64, i64, i64);
-async fn open_source(
+pub(super) async fn open_source(
     source: &str,
     expected: Option<hics_fm_vfs::LocalIdentity>,
 ) -> Result<(tokio::fs::File, Stamp)> {
@@ -661,7 +682,7 @@ async fn download_dav(
                 }
                 offset = 1;
                 total = Some(size);
-                if size > 512 * 1024 {
+                if size > 512 * 1024 && !flow.link().slow() {
                     let fetch = |range: std::ops::Range<u64>| async move {
                         let end = range.end - 1;
                         let start = range.start;
@@ -751,7 +772,9 @@ async fn download_dav(
                     if total.is_some_and(|size| offset > size) {
                         return Err("changed");
                     }
-                    out.write_all(&bytes).await.map_err(|_| "local")?;
+                    for block in bytes.chunks(flow.link().chunk(256 * 1024)) {
+                        out.write_all(block).await.map_err(|_| "local")?;
+                    }
                     crate::progress::record(offset, total);
                 },
                 Ok(None) if total.is_none_or(|size| size == offset) => return Ok(()),

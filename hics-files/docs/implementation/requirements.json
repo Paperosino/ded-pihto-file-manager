@@ -9227,12 +9227,12 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 297,
    "level": "SHOULD",
-   "status": "blocked",
+   "status": "met",
    "implementation_evidence": [
-    "New SFTP uploads use non-overwriting publication. POSIX replacement and destructive unlink fallback require a separate, confirmed replacement flow with recovery."
+    "Explicit SFTP rename and separately confirmed replacement in StorageDialog. POSIX rename v1 on advertised servers. Fallback takes a hardlink backup before unlink/rename or moves the original aside on v3-only peers. New uploads and unconfirmed conflicts retain no-clobber semantics."
    ],
    "verification_evidence": [
-    "No-clobber and recovery scenarios passed. The two replacement-server cases have not passed."
+    "sftp_acceptance covers POSIX, hardlink, v3 and failed final rename. Checked new and retained bytes. RU/EN GUI clicked rename, entered occupied name, displayed backup warning, cancelled without mutation."
    ]
   },
   {
@@ -9474,12 +9474,12 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 458,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "NFS preflight deadlines cover source/target stat, tree planning and initial and repeated free space reads. Opening and listing already have independent deadlines. Writes in progress remain outside the new preflight wrapper."
+    "MountPlan applies the earlier of a parent deadline and 30 s on either NFS endpoint, through copy, directory tree, symlink and conflict handling. Source size lookup uses bounded blocking work and publication checks the deadline after forced stat. An already executing kernel mutation must still return a receipt."
    ],
    "verification_evidence": [
-    "KVM NFSv4.2 hard mount with stopped nfsd: preflight expired after 30.001 s, cancel 302 ms, server restart and reopen without remount passed."
+    "KVM hard NFSv4.2 stopped before copy: both directions returned Timeout in 30.002 s, cancellation after 302 ms from start, nfsd restarted and reopened without unmount. Unit tests include local submount and inherited deadline."
    ]
   },
   {
@@ -9669,12 +9669,12 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 659,
    "level": "MUST",
-   "status": "blocked",
+   "status": "met",
    "implementation_evidence": [
-    "libmtp chooses the listing protocol. Added USB command tracing and separate counters in scripts/test-mounted-network.sh."
+    "The native helper opens a cached libmtp session and uses Get_Filelisting_With_Callback. Capable devices return a batched property list, with a compatibility path when the operation is not supported."
    ],
    "verification_evidence": [
-    "QEMU EHCI with nested folders: 316 GetObjectInfo and 415 GetObjectPropValue, zero GetObjectPropList. Batching remains unverified."
+    "scripts/test-mtp-batch.sh: disposable KVM guest with dummy_hcd and a read-only FunctionFS test store advertising both operations. Counted 1 GetObjectPropList and 0 GetObjectPropValue. Decoded and verified all 100 names and sizes. Ordinary QEMU usb-mtp lacks this capability and uses the slower path."
    ]
   },
   {
@@ -9734,12 +9734,12 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 664,
    "level": "SHOULD",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "Added serial JPEG import with completed and total object counts. Writes to the device remain unavailable."
+    "Send selected files from the device row. Export creates a fresh HICS directory, validates captured sources and reports complete objects acknowledged by the libmtp helper. Only one writable store and up to 1000 regular files."
    ],
    "verification_evidence": [
-    "KVM imported 100 JPEG fixtures, checked all 101 counter values, bytes, duplicate and cancel. GUI progress layout snapshots used a synthetic model."
+    "HICS_NATIVE_ONLY=3: real libmtp and QEMU EHCI, steps 0/3 through 3/3, compared all 3 x 131073 bytes and preserved old file. Separate Qt RU/EN snapshots check action and object count with fixture data."
    ]
   },
   {
@@ -10007,12 +10007,12 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 908,
    "level": "SHOULD",
-   "status": "blocked",
+   "status": "partial",
    "implementation_evidence": [
-    "Cloud access is owned by GVfs/GOA. The app may not read provider tokens under REQ-NET-071."
+    "GVfs/GOA retain exclusive control of tokens. A cloud folder watch matches the GOA Files URI and asks Account.EnsureCredentials again at expires_in minus 60 seconds. Timers are shared per account and stop on cancellation, rejection or unknown validity."
    ],
    "verification_evidence": [
-    "The provider refresh time cannot be certified by an app-owned token timer. No tokens were requested for the test."
+    "Boundary and account tests, plus scripts/test-goa.py on a private bus: two watchers, one recheck 1.001 s after 61 s grant, no retry on unknown lifetime. The provider alone chooses whether to actually rotate the token. No real provider token inspected."
    ]
   },
   {
@@ -10163,12 +10163,12 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 1101,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "All 14 LAN and WAN latency limits and the 25 percent tolerance are encoded in net_metrics.py. Real OpenSSH and WebDAV subsystem checks cover a subset."
+    "Network acceptance workflow includes nightly test-net-budget.sh. Isolated netem LAN and WAN. All seven latency dimensions use 25% tolerance. First visible busy frame is measured separately from actual SFTP names."
    ],
    "verification_evidence": [
-    "test-net-metrics.py asserts exact limits and a one-microsecond excess. network_budget on OpenSSH loopback: first 128 rows in 37.51 ms, all 1000 in 38.12 ms, preview 1.53 ms. First frame, WAN and other reference cases remain outstanding."
+    "scripts/test-net-latency.sh, real OpenSSH with 1000 files and private mTLS DAV, Qt offscreen, 5/60 ms target RTT. First pages 100/924 ms, listing 173/1712, DAV 60/384, preview 47/542, stat median 5/60, rename 5/60, busy frame 24/23. Boundary tests in test-net-metrics.py."
    ]
   },
   {
@@ -10176,12 +10176,12 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 1102,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "StorageModel cancels via token, FTP/FTPS use async connect and cancellation for passive dial, registered sockets shut down on drop. Browser drop cancels concurrent WebDAV ranges."
+    "Shared until_leave gives cancellation priority over concurrent completion, drops operation futures and their metrics guards. StorageModel::leave cancels the folder token and clears the model."
    ],
    "verification_evidence": [
-    "Qt Escape during delayed SFTP quota: 1 to 0 in-flight with cancelled in 164/173/187 us, no late UI result. Peer closure in stalled SFTP READDIR, FTP greeting/LIST and four WebDAV ranges within 100 ms. Remaining backends lack end-to-end timing."
+    "tests/network/leave.rs checked active 1 to 0 and actual peer shutdown in less than 100 ms for S3, DAV, SMB, FTP, FTPS. SFTP escaped delayed statvfs from Qt with no stale result. Separate delayed READDIR, 4 DAV ranges and FTP LIST sockets tested."
    ]
   },
   {
@@ -10475,12 +10475,12 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 1304,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "scripts/test-net-budget.sh and network_budget measure local OpenSSH, Samba and MinIO listing of 1000 names, preview and 100 MB upload/download, with SHA-256 verification and optional hard limits."
+    "Nightly scripts/test-net-budget.sh exercises all eight rows of §10.1 with checks on 1000 entries, open, 100 MB read/write and content. Includes SSH network namespaces, local Samba and MinIO, loopback DAV and FTP fixtures and two KVM jobs."
    ],
    "verification_evidence": [
-    "Optimized OpenSSH loopback passed three times with TCP_NODELAY. Samba and MinIO ran on local containers. Fixed RTT and the other protocol rows in §10.1 still need reference runs."
+    "HICS_NET_ENFORCE=1 passed all numeric gates. OpenSSH 5/60 ms RTT, signed Samba, TLS MinIO, DAV/FTP, kernel NFS 4.2 and virtual USB MTP on xHCI. Numbers in search-storage-acceptance.md are local reference measurements, not physical USB or Internet speeds."
    ]
   },
   {
@@ -10566,12 +10566,12 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 1382,
    "level": "SHOULD",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "SFTP and FTP(S) use DNS-independent TCP handshake duration to set the slow profile. Above 300 ms cap blocks at 16 KiB, double transfer timeouts and limit SFTP to one outstanding block. HTTP and SMB do not have this mode yet."
+    "The slow profile caps transport buffers at 16 KiB, disables range read ahead and doubles operation timeouts. SFTP/FTP(S) use TCP handshake, SMB uses TCP_INFO with negotiation fallback. DAV/S3 estimate RTT from cold response time without a probe. Multipart object part sizes are retained."
    ],
    "verification_evidence": [
-    "Network namespace with tc netem 200 ms per direction checked slow-mode selection, window, negotiated smaller caps, timeout and exact threshold."
+    "test-net-latency.sh netem 200 ms each direction. Checked actual SMB socket and credit bounds, DAV and S3 watchdog scaling, and the common SFTP/FTP dial threshold, window, buffer and timeout tests. HTTP classification can include server delay."
    ]
   },
   {
@@ -10724,10 +10724,10 @@
    "level": "SHOULD",
    "status": "partial",
    "implementation_evidence": [
-    "The libmtp import helper lists, transfers and cancels in a session. Metadata batching depends on the device and is not demonstrated."
+    "Native libmtp session, device generation checks, batched metadata on capable devices, bounded framed reads, sequential JPEG import and cancellation. phone_acceptance targets a dedicated 100-object album."
    ],
    "verification_evidence": [
-    "100 emulated camera objects plus conflict, cancellation, unplug, generation invalidation and reopen. No physical phone acceptance."
+    "KVM FunctionFS: 1 property batch for 100 objects. Separate KVM phone_acceptance: 100 synthetic .jpg objects, 101 updates, cancel after first block and reopen. No physical MTP device detected."
    ]
   },
   {

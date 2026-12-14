@@ -5,7 +5,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
         quint64 frame = 0, barrier = 0;
         ulong timestamp = 6200000;
         bool connected = false, dispatching = false, wakePending = false;
-        QElapsedTimer deadline;
+        QElapsedTimer deadline, folderOpen;
+        quint64 folderFrame = 0;
     };
     static BatchProbe p;
     if (!p.deadline.isValid()) p.deadline.start();
@@ -98,6 +99,11 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
             std::fprintf(stderr,"PASS: SFTP leave\n");
             QCoreApplication::exit(0);
             return;
+        }
+        if (scenario=="sftp" && p.folderOpen.isValid() && p.frame > p.folderFrame &&
+            service->property("busy").toBool() && popup->property("visible").toBool()) {
+            std::fprintf(stderr,"SFTP_FIRST_FRAME_US=%lld\n",static_cast<long long>(p.folderOpen.nsecsElapsed()/1000));
+            p.folderOpen.invalidate();
         }
         static bool sawRecovery = false, sawUploadRetry = false;
         static bool sawRate = false, sawStall = false, sawEarlyRows = false;
@@ -286,6 +292,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
                     !button("ftpsAccept") || !button("remoteSecret") || !button("remoteSecret")->property("text").toString().isEmpty() ||
                     !window->grabWindow().save(m_output+".first.png")) {qWarning()<<error;fail("SSH trust challenge");return;}
                 button("remoteSecret")->setProperty("text",qEnvironmentVariable("HICS_SFTP_PASSWORD"));
+                p.folderFrame=p.frame;
+                p.folderOpen.start();
                 click(button("ftpsAccept"));return;
             case 5: {
                 auto listing=QJsonDocument::fromJson(service->property("remote").toString().toUtf8()).object();
@@ -727,10 +735,22 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
         }
         case 11:
             if (!error.isEmpty() || !devices.isEmpty()) { fail("drive eject"); return; }
+            popup->setProperty("captured",QStringLiteral("[{},{},{}]"));
             // Layout probe only. USB transport and cancellation run in the isolated guest.
             service->setProperty("devices",QStringLiteral(R"([{"label":"MTP · Camera","network":true,"mtp":true,"uri":"mtp://[usb:001,002]/","id":"0"}])"));
             ++p.stage;return;
         case 12:
+            if (!button("cameraSend-0")) { fail("MTP export button");return; }
+            service->setProperty("notice",QStringLiteral("sending:2:3"));
+            p.stage=195;return;
+        case 195:
+            if (!button("remoteNotice") || !button("remoteNotice")->property("text").toString().contains("3") ||
+                !window->grabWindow().save(m_output+".sending.png")) {fail("MTP send progress");return;}
+            service->setProperty("notice",QString());
+            popup->setProperty("captured",QStringLiteral("[]"));
+            p.stage=196;return;
+        case 196:
+            p.stage=12;
             if (!button("cameraImport-0") || !window->grabWindow().save(m_output+".camera.png")) {fail("MTP import button");return;}
             service->setProperty("remote",QStringLiteral(R"({"scheme":"mtp","caps":{"deviceMove":false,"readOnly":true},"items":[{"label":"DCIM","folder":true},{"label":"IMG_0123.jpg","folder":false,"guarded":false}],"back":false})"));
             service->setProperty("notice",QStringLiteral("import:524288:1048576"));
@@ -769,6 +789,20 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
             click(button("remoteFilterButton"));return;
         case 92:
             if (!button("downloadRemote-0") || !button("downloadRemote-1")) {fail("clear remote filter");return;}
+            service->setProperty("remote",QStringLiteral(R"({"scheme":"sftp","items":[{"label":"one.txt","folder":false},{"label":"target.txt","folder":false}],"back":false})"));
+            p.stage=191;return;
+        case 191:
+            click(button("renameObject-0"));return;
+        case 192:
+            if (!button("remoteName") || button("objectStorageBanner")) {fail("SFTP rename input");return;}
+            button("remoteName")->setProperty("text","target.txt");
+            click(button("remoteConfirm"));return;
+        case 193:
+            if (!button("remoteApplyChange") || !button("remoteCancelChange") ||
+                !window->grabWindow().save(m_output+".rename-over.png")) {fail("SFTP replace warning");return;}
+            click(button("remoteCancelChange"));return;
+        case 194:
+            if (button("remoteApplyChange") || !button("renameObject-0") || !error.isEmpty()) {fail("SFTP replace cancelled");return;}
             p.stage=-1; std::fprintf(stderr,"PASS: private storage lifecycle\n"); QCoreApplication::exit(0); return;
         }
         return;

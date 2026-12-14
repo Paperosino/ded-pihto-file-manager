@@ -37,7 +37,7 @@ pub(super) fn client(url: &Url, user: String, secret: Zeroizing<String>) -> Resu
     if user.is_empty() != secret.is_empty() {
         return Err("signIn");
     }
-    let builder = builder(url)?;
+    let builder = builder(url, link::Link::default())?;
     let builder = if user.is_empty() {
         builder.with_skip_signature(true)
     } else {
@@ -46,12 +46,35 @@ pub(super) fn client(url: &Url, user: String, secret: Zeroizing<String>) -> Resu
     builder.build().map_err(|_| "invalid")
 }
 
-fn builder(url: &Url) -> Result<AmazonS3Builder> {
+pub(super) async fn retime(
+    store: &AmazonS3,
+    url: Url,
+    anonymous: bool,
+    link: link::Link,
+) -> Result<AmazonS3> {
+    let credentials = store.credentials().clone();
+    tokio::task::spawn_blocking(move || {
+        builder(&url, link)?
+            .with_credentials(credentials)
+            .with_skip_signature(anonymous)
+            .build()
+            .map_err(|_| "connection")
+    })
+    .await
+    .map_err(|_| "connection")?
+}
+
+fn builder(url: &Url, link: link::Link) -> Result<AmazonS3Builder> {
     let (bucket, _) = parts(url)?;
     let endpoint = url.as_str().replacen("s3://", "https://", 1);
     let endpoint = endpoint.strip_suffix(url.path()).ok_or("invalid")?;
     Ok(AmazonS3Builder::new()
-        .with_client_options(object_store::ClientOptions::new().with_pool_max_idle_per_host(0))
+        .with_client_options(
+            object_store::ClientOptions::new()
+                .with_pool_max_idle_per_host(0)
+                .with_timeout(Duration::from_secs(link.seconds(30)))
+                .with_connect_timeout(Duration::from_secs(link.seconds(5))),
+        )
         .with_http_connector(status::Connector)
         .with_endpoint(endpoint)
         .with_bucket_name(bucket)
@@ -69,10 +92,11 @@ fn failure(e: object_store::Error) -> &'static str {
     }
 }
 
-pub(super) async fn list(store: &AmazonS3, url: &Url) -> Result<Vec<Entry>> {
+pub(super) async fn list(store: &AmazonS3, url: &Url) -> Result<(Vec<Entry>, Duration)> {
     let prefix = decode(parts(url)?.1)?;
     let mut rows = Vec::new();
     let mut tokens = std::collections::HashSet::new();
+    let mut first = None;
     let mut next = None;
     loop {
         let opts = PaginatedListOptions {
@@ -81,7 +105,9 @@ pub(super) async fn list(store: &AmazonS3, url: &Url) -> Result<Vec<Entry>> {
             page_token: next,
             ..Default::default()
         };
+        let start = std::time::Instant::now();
         let page = store.list_paginated(Some(&prefix), opts).await.map_err(failure)?;
+        first.get_or_insert_with(|| start.elapsed());
         let dirs = page.result.common_prefixes.into_iter().map(|key| (key, true, None, None));
         let objects =
             page.result.objects.into_iter().map(|o| (o.location, false, o.e_tag, Some(o.size)));
@@ -111,6 +137,7 @@ pub(super) async fn list(store: &AmazonS3, url: &Url) -> Result<Vec<Entry>> {
                 directory,
                 etag,
                 listed_size,
+                sftp_mtime: None,
                 confirmed_file: false,
             });
         }
@@ -122,7 +149,7 @@ pub(super) async fn list(store: &AmazonS3, url: &Url) -> Result<Vec<Entry>> {
         }
         next = Some(token);
     }
-    Ok(rows)
+    Ok((rows, first.ok_or("connection")?))
 }
 
 pub(super) async fn read(
@@ -134,7 +161,9 @@ pub(super) async fn read(
 ) -> Result<()> {
     let key = Path::parse(decode(parts(&row.url)?.1)?).map_err(|_| "invalid")?;
     const PART: u64 = 8 * 1024 * 1024;
-    if let Some(size) = row.listed_size.filter(|size| !preview && *size > PART) {
+    if let Some(size) =
+        row.listed_size.filter(|size| !preview && !flow.link().slow() && *size > PART)
+    {
         let tag = row.etag.as_ref().ok_or("changed")?;
         let path = &key;
         let mut offset = 0;
@@ -178,7 +207,9 @@ pub(super) async fn read(
             return Err("changed");
         }
         let take = usize::try_from(left.min(chunk.len() as u64)).map_err(|_| "limit")?;
-        out.write_all(&chunk[..take]).await.map_err(|_| "local")?;
+        for block in chunk[..take].chunks(flow.link().chunk(256 * 1024)) {
+            out.write_all(block).await.map_err(|_| "local")?;
+        }
         left -= take as u64;
         if !preview {
             crate::progress::record(total - left, Some(total));

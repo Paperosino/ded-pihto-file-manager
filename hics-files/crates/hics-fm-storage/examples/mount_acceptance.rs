@@ -17,11 +17,40 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .iter()
         .find(|v| v["uri"] == uri && v["network"] == true)
         .ok_or("missing mount")?;
+    if mode == "mtp-budget" {
+        return runtime.block_on(usb_budget(row.clone()));
+    }
+    if mode == "mtp-send" {
+        return runtime.block_on(async {
+            let root = tempfile::tempdir_in("/run")?;
+            let mut sources = Vec::new();
+            for i in 0..3 {
+                let path = root.path().join(format!("pic-{i}.txt"));
+                std::fs::write(&path, vec![b'a' + i; 131073])?;
+                sources.push((
+                    hics_fm_core::Uri::from_absolute_bytes(path.as_os_str().as_bytes())?
+                        .to_string(),
+                    None,
+                ));
+            }
+            let mut progress = Vec::new();
+            let result = hics_fm_storage::native::export_camera(row.clone(), sources, |n, t| {
+                progress.push((n, t))
+            })
+            .await?;
+            assert_eq!(progress, [(0, 3), (1, 3), (2, 3), (3, 3)]);
+            println!("PASS: MTP sent {result} {progress:?}");
+            Ok(())
+        });
+    }
     if mode == "preflight" {
         runtime.block_on(async {
             let uri = hics_fm_core::Uri::parse("file:///mnt/probe").map_err(|_| "path")?;
             let mounts = hics_fm_vfs::mounts::MountPlan::load().await;
             let ctx = hics_fm_vfs::OpContext::new(hics_fm_core::DirGeneration(1));
+            let local = hics_fm_core::Uri::parse("file:///run/copy-source").map_err(|_| "path")?;
+            let write = mounts.copy_context(&local, &uri, &ctx);
+            assert!(write.deadline.is_some());
             let start = Instant::now();
             let result = mounts
                 .preflight(&uri, &ctx, |child| async move {
@@ -35,6 +64,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             assert!(matches!(result, Err(hics_fm_vfs::VfsError::Timeout)));
             assert!((30..32).contains(&start.elapsed().as_secs()));
             assert!(ctx.check().is_ok());
+            assert!(matches!(write.blocking_copy_step(), Err(hics_fm_vfs::VfsError::Timeout)));
+            println!("PASS: NFS copy publication deadline expired before commit");
             println!("PASS: NFS hard preflight timeout {:?}", start.elapsed());
             Ok::<_, &'static str>(())
         })?;
@@ -296,5 +327,67 @@ async fn camera(
     assert!(elapsed < Duration::from_secs(5));
     assert!(!std::path::Path::new("/export/large.bin").exists());
     println!("PASS: MTP unplug after first data block {elapsed:?}");
+    Ok(())
+}
+
+async fn usb_budget(row: serde_json::Value) -> Result<(), Box<dyn std::error::Error>> {
+    use hics_fm_storage::native::{Browser, export_camera};
+    if !std::path::Path::new("/usb-budget").is_file() {
+        return Err("missing guest fixture".into());
+    }
+    let started = Instant::now();
+    let (mut camera, view) = Browser::camera(row.clone()).await?;
+    let list = started.elapsed();
+    let entries = view["items"].as_array().ok_or("listing")?;
+    assert_eq!(entries.len(), 1000);
+    let idx =
+        entries.iter().position(|item| item["label"] == "large.bin").ok_or("large fixture")?;
+    let started = Instant::now();
+    let mut first = None;
+    camera
+        .download_observing(
+            i32::try_from(idx)?,
+            "file:///export",
+            || {},
+            |n, total| {
+                assert_eq!(total, 100_000_000);
+                if n > 0 && first.is_none() {
+                    first = Some(started.elapsed());
+                }
+            },
+        )
+        .await?;
+    let read = 100. / started.elapsed().as_secs_f64();
+    let first = first.ok_or("empty read")?;
+    drop(camera);
+    let started = Instant::now();
+    let mut sent = 0;
+    let folder = loop {
+        let result =
+            export_camera(row.clone(), vec![("file:///export/large.bin".into(), None)], |n, _| {
+                sent = n
+            })
+            .await;
+        match result {
+            Err("busy") if started.elapsed() < Duration::from_secs(2) => {
+                tokio::time::sleep(Duration::from_millis(25)).await
+            },
+            other => break other?,
+        }
+    };
+    let write = 100. / started.elapsed().as_secs_f64();
+    assert_eq!(sent, 1);
+    println!(
+        "PASS: MTP benchmark list={list:?} first_block={first:?} read_MBps={read:.2} write_MBps={write:.2} folder={folder}"
+    );
+    if std::path::Path::new("/enforce-budget").exists() {
+        assert!(
+            list <= Duration::from_millis(2500)
+                && first <= Duration::from_millis(400)
+                && read >= 25.
+                && write >= 20.,
+            "MTP §10.1 target missed"
+        );
+    }
     Ok(())
 }

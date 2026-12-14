@@ -1,6 +1,8 @@
 name: Network acceptance
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "23 1 * * *"
 permissions:
   contents: read
 jobs:
@@ -18,3 +20,6 @@ jobs:
       - name: Network clients, SHA-256 recovery, mounted volumes and virtual USB
         working-directory: hics-files
         run: HICS_NET_FULL=1 make test-net
+      - name: Reference latency and throughput
+        working-directory: hics-files
+        run: HICS_NET_ENFORCE=1 bash scripts/test-net-budget.sh

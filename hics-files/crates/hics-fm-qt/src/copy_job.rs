@@ -1101,7 +1101,7 @@ async fn run_batch(
         options.allow_metadata_warnings = true;
         options.strict_durability = true;
         let transfer = Arc::new(CopyProgress::default());
-        let mut copy_context = context.child();
+        let mut copy_context = mounts.copy_context(&source, &destination, &context);
         copy_context.copy_progress = Some(transfer.clone());
         report.current_is_tree = metadata.kind == EntryKind::Directory;
         let tree = trees.remove(source.as_str());

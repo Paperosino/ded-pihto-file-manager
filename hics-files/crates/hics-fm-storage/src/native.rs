@@ -63,6 +63,8 @@ impl std::ops::Deref for SessionSecret {
     }
 }
 mod camera;
+mod export;
+pub use export::export_camera;
 mod s3;
 enum Transport {
     Camera(camera::Session),
@@ -90,6 +92,8 @@ struct Entry {
     url: Url,
     directory: bool,
     etag: Option<String>,
+    #[cfg_attr(not(feature = "native-sftp"), allow(dead_code))]
+    sftp_mtime: Option<u32>,
     confirmed_file: bool,
 }
 
@@ -152,7 +156,68 @@ fn valid_name(s: &str) -> bool {
         && !s.chars().any(char::is_control)
 }
 
+async fn webdav_client(url: &Url, link: link::Link) -> Result<Client> {
+    let origin = url.clone();
+    let config = tokio::task::spawn_blocking(move || tls::webdav(&origin))
+        .await
+        .map_err(|_| "connection")??;
+    Client::builder()
+        .https_only(true)
+        .pool_max_idle_per_host(0)
+        .use_preconfigured_tls(config)
+        .redirect(reqwest::redirect::Policy::none())
+        .connect_timeout(Duration::from_secs(link.seconds(8)))
+        .timeout(Duration::from_secs(link.seconds(20)))
+        .build()
+        .map_err(|_| "connection")
+}
+
 impl Browser {
+    /// Timeout policy for the current connection, including the outer UI watchdog.
+    pub fn operation_seconds(&self, normal: u64) -> u64 {
+        #[cfg(feature = "native-sftp")]
+        if let Transport::Sftp { login, .. } = &self.transport {
+            return login.read_flow.link().seconds(normal);
+        }
+        self.ranges.link().seconds(normal)
+    }
+
+    /// Exercise STAT and no-clobber RENAME on the private benchmark upload.
+    /// No path from the GUI or arbitrary remote endpoint is accepted.
+    #[cfg(all(feature = "network-acceptance", feature = "native-sftp"))]
+    pub async fn benchmark_upload(&self) -> Result<(u128, u128)> {
+        let Transport::Sftp { session, .. } = &self.transport else { return Err("invalid") };
+        let base = self.stack.last().ok_or("invalid")?;
+        let home = std::env::var("HOME").map_err(|_| "invalid")?;
+        if base.host_str() != Some("127.0.0.1")
+            || !home.starts_with("/var/tmp/dpfm/")
+            || decode(base.path())? != format!("{home}/budget/")
+        {
+            return Err("invalid");
+        }
+        let path = format!("{home}/budget/transfer.bin");
+        let other = format!("{home}/budget/renamed.bin");
+        let mut times = [0; 9];
+        for elapsed in &mut times {
+            let start = std::time::Instant::now();
+            let attrs = session.metadata(&path).await.map_err(|_| "missing")?;
+            *elapsed = start.elapsed().as_micros();
+            if attrs.size != Some(100_000_000) {
+                return Err("changed");
+            }
+        }
+        times.sort_unstable();
+        let start = std::time::Instant::now();
+        session.rename(&path, &other).await.map_err(|_| "unconfirmed")?;
+        let rename = start.elapsed().as_micros();
+        if session.metadata(&other).await.map_err(|_| "missing")?.size != Some(100_000_000)
+            || session.try_exists(&path).await.map_err(|_| "unconfirmed")?
+        {
+            return Err("changed");
+        }
+        Ok((times[4], rename))
+    }
+
     pub(crate) fn metric_id(&self) -> String {
         self._connection.id()
     }
@@ -268,6 +333,7 @@ impl Browser {
                 let login = Box::new(SftpLogin {
                     hops,
                     read_flow: Arc::new(flow::Flow::new(windows.transfer(), 64)),
+                    write_flow: Arc::new(flow::Flow::new(windows.transfer(), 64)),
                     preview_flow: Arc::new(flow::Flow::new(windows.preview(), 64)),
                     windows,
                     lease: lease.clone(),
@@ -283,19 +349,7 @@ impl Browser {
             if user.is_empty() && !password.is_empty() {
                 return Err("invalid");
             }
-            let origin = url.clone();
-            let config = tokio::task::spawn_blocking(move || tls::webdav(&origin))
-                .await
-                .map_err(|_| "connection")??;
-            let client = Client::builder()
-                .https_only(true)
-                .pool_max_idle_per_host(0)
-                .use_preconfigured_tls(config)
-                .redirect(reqwest::redirect::Policy::none())
-                .connect_timeout(Duration::from_secs(8))
-                .timeout(Duration::from_secs(20))
-                .build()
-                .map_err(|_| "connection")?;
+            let client = webdav_client(&url, link::Link::default()).await?;
             Transport::Dav { client, user, password: SessionSecret(password) }
         };
         let mut browser = Browser {
@@ -309,7 +363,17 @@ impl Browser {
             entries: vec![],
             smb_pending: None,
         };
-        let mut view = browser.list(url).await?;
+        let mut view = browser.list(url.clone()).await?;
+        let link = browser.ranges.link();
+        if link.slow() {
+            match &mut browser.transport {
+                Transport::Dav { client, .. } => *client = webdav_client(&url, link).await?,
+                Transport::S3(store) => {
+                    *store = s3::retime(store, url, browser.profile.1.is_empty(), link).await?
+                },
+                _ => {},
+            }
+        }
         if let Some((url, user, password)) = save {
             if auth::vault(&url, &user, auth::Operation::Save(password)).await.is_err() {
                 view["warning"] = json!("vault");
@@ -446,18 +510,22 @@ impl Browser {
                 let runtime = tokio::runtime::Handle::current();
                 let stop = tokio_util::sync::CancellationToken::new();
                 let _guard = stop.clone().drop_guard();
-                let entries = tokio::task::spawn_blocking(crate::protocol::worker(move || {
-                    let _lease = lease;
-                    runtime.block_on(async {
-                        tokio::select! {
-                            biased;
-                            _=stop.cancelled()=>Err("cancelled"),
-                            rows=s3::list(&store,&base)=>rows,
-                        }
-                    })
-                }))
-                .await
-                .map_err(|_| "connection")??;
+                let (entries, first) =
+                    tokio::task::spawn_blocking(crate::protocol::worker(move || {
+                        let _lease = lease;
+                        runtime.block_on(async {
+                            tokio::select! {
+                                biased;
+                                _=stop.cancelled()=>Err("cancelled"),
+                                rows=s3::list(&store,&base)=>rows,
+                            }
+                        })
+                    }))
+                    .await
+                    .map_err(|_| "connection")??;
+                if self.stack.is_empty() {
+                    self.ranges.set_link(link::Link::cold_http(first));
+                }
                 (entries, dav::Quota::default())
             },
             Transport::Ftp(login) => {
@@ -473,26 +541,41 @@ impl Browser {
                 (children(&url, names)?, dav::Quota::default())
             },
             #[cfg(feature = "native-sftp")]
-            Transport::Sftp { session, .. } => {
-                let dir = session
-                    .read_dir(decode(url.path())?)
-                    .await
-                    .map_err(|e| crate::protocol::sftp(e, "missingFolder"))?;
+            Transport::Sftp { connection, session, login } => {
                 let base = url.clone();
                 let observing = EARLY_ROWS.try_with(|_| ()).is_ok();
+                let path = decode(url.path())?;
+                let pages = if observing {
+                    pipeline::listing(connection, login.read_flow.link(), &path).await?
+                } else {
+                    None
+                };
+                let fallback = if pages.is_none() {
+                    Some(
+                        session
+                            .read_dir(path)
+                            .await
+                            .map_err(|e| crate::protocol::sftp(e, "missingFolder"))?,
+                    )
+                } else {
+                    None
+                };
                 let (entries, preview) = tokio::task::spawn_blocking(move || {
-                    let mut entries = Vec::new();
-                    for file in dir {
+                    let buffered = fallback.into_iter().flatten().filter_map(|file| {
                         let label = file.file_name();
-                        if !valid_name(&label)
-                            || (!file.file_type().is_dir() && !file.file_type().is_file())
-                        {
-                            continue;
-                        }
+                        let kind = file.file_type();
+                        (valid_name(&label) && (kind.is_dir() || kind.is_file())).then_some((
+                            label,
+                            kind.is_dir(),
+                            file.metadata(),
+                        ))
+                    });
+                    let early = observing && pages.is_none();
+                    let mut entries = Vec::new();
+                    for (label, directory, attrs) in pages.into_iter().flatten().chain(buffered) {
                         if entries.len() >= MAX_ROWS {
                             return Err("limit");
                         }
-                        let directory = file.file_type().is_dir();
                         let mut child = base.clone();
                         child
                             .path_segments_mut()
@@ -507,7 +590,8 @@ impl Browser {
                             url: child,
                             directory,
                             etag: None,
-                            listed_size: None,
+                            listed_size: attrs.size,
+                            sftp_mtime: attrs.mtime,
                             confirmed_file: false,
                         });
                     }
@@ -515,7 +599,7 @@ impl Browser {
                     entries.sort_by(|a: &Entry, b| {
                         b.directory.cmp(&a.directory).then_with(|| a.label.cmp(&b.label))
                     });
-                    let preview = (observing && !entries.is_empty()).then(|| {
+                    let preview = (early && !entries.is_empty()).then(|| {
                         let items: Vec<_> = entries
                             .iter()
                             .take(128)
@@ -550,7 +634,11 @@ impl Browser {
                 let method = reqwest::Method::from_bytes(b"PROPFIND").map_err(|_| "invalid")?;
                 let request=client.request(method,url.clone()).header("Depth","1").header("Content-Type","application/xml")
                     .body(r#"<d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:getetag/><d:quota-available-bytes/><d:quota-used-bytes/></d:prop></d:propfind>"#);
+                let start = std::time::Instant::now();
                 let mut response = send(request, user, password).await?;
+                if self.stack.is_empty() {
+                    self.ranges.set_link(link::Link::cold_http(start.elapsed()));
+                }
                 if response.status().as_u16() != 207 {
                     return Err("connection");
                 }
@@ -636,6 +724,7 @@ fn children(url: &Url, names: Vec<(String, bool)>) -> Result<Vec<Entry>> {
             directory,
             etag: None,
             listed_size: None,
+            sftp_mtime: None,
             confirmed_file: false,
         });
     }
@@ -690,6 +779,7 @@ pub use transfer::pump;
 struct SftpLogin {
     hops: Vec<jump::Hop>,
     read_flow: Arc<flow::Flow>,
+    write_flow: Arc<flow::Flow>,
     preview_flow: Arc<flow::Flow>,
     windows: crate::routes::Windows,
     lease: Arc<crate::admission::HostLease>,
@@ -725,6 +815,8 @@ impl SftpLogin {
         let config = client::Config {
             // Small READ requests and window updates must not wait for a delayed TCP ACK.
             nodelay: true,
+            // Allow 32 concurrent 96 KiB reads plus headroom for SSH framing.
+            window_size: 4 * 1024 * 1024,
             preferred: auth::ssh_preferences(),
             keepalive_interval: Some(Duration::from_secs(15)),
             keepalive_max: 3,
@@ -734,6 +826,7 @@ impl SftpLogin {
         let config = Arc::new(config);
         let (socket, link, parent) = jump::route(&self.hops, &host, port, config.clone()).await?;
         self.read_flow.set_link(link);
+        self.write_flow.set_link(link);
         self.preview_flow.set_link(link);
         let mut handle = client::connect_stream(
             config,

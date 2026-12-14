@@ -18,6 +18,7 @@ async fn dav_denial_is_terminal() -> std::result::Result<(), Box<dyn std::error:
                 directory: false,
                 etag: None,
                 listed_size: None,
+                sftp_mtime: None,
                 confirmed_file: true,
             };
             let operation = async {

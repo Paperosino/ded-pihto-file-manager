@@ -22,13 +22,20 @@ docker info >/dev/null
 run=$(mktemp -d "$base/budget.XXXXXXXX")
 echo "Network measurements in $run"
 cargo build --offline --locked -p hics-fm-app
-cargo build --offline --locked -p hics-fm-storage --example jump_acceptance --example network_budget --example dav_tls --example s3_race
+cargo build --offline --locked -p hics-fm-storage --example sftp_acceptance --example jump_acceptance --example network_budget --example dav_tls --example s3_race
 cargo run --offline --locked -p hics-fm-storage --example openssh_chunks
 python3 -B scripts/test-dav-tls.py
-cargo build --release --offline --locked -p hics-fm-storage --example network_budget
+cargo build --release --features network-acceptance --offline --locked -p hics-fm-storage --example network_budget
 export HICS_NET_BENCH=1 HICS_TEST_MINIO=1 HICS_BENCH_RELEASE=1
-python3 -B scripts/test-jumps.py | tee "$run/sftp.log"
+bash scripts/test-net-latency.sh | tee "$run/latency.log"
+python3 -B scripts/test-transfer-budget.py | tee "$run/ftp-dav.log"
 for scheme in smb s3; do
     python3 -B scripts/batch-rename-smoke.py --flow "$scheme" --locale ru \
         --binary "$CARGO_TARGET_DIR/debug/hics-fm-app" --output "$run/$scheme" | tee "$run/$scheme.log"
 done
+
+# The mounted jobs acquire the same QA lock themselves.
+flock -u 9
+HICS_NFS_BENCH=1 HICS_GVFS_MTP_PACKAGE= HICS_SSHFS_PACKAGE= bash scripts/test-mounted-network.sh | tee "$run/nfs.log"
+: "${HICS_GVFS_MTP_PACKAGE:?Provide the matching gvfs-mtp package for the guest}"
+HICS_NATIVE_ONLY=4 bash scripts/test-mounted-network.sh | tee "$run/mtp.log"

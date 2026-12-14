@@ -1,5 +1,6 @@
 """Three private unprivileged sshd instances. No external destinations or user configuration."""
 import contextlib
+import json
 import os
 import pwd
 import socket
@@ -110,13 +111,29 @@ Subsystem sftp internal-sftp -R
             directory.mkdir()
             for i in range(1000):
                 (directory / f"file-{i:04}.txt").write_bytes(b"x" * (65536 if not i else 1))
+            env["HICS_BENCH_PROFILE"] = os.getenv("HICS_BENCH_PROFILE", "loopback")
             env["HICS_BENCH_PORT"] = env["HICS_JUMP_TARGET"]
             if os.getenv("HICS_NET_ENFORCE"):
                 env["HICS_NET_ENFORCE"] = "1"
             budget = binary.with_name("network_budget")
             if os.getenv("HICS_BENCH_RELEASE") == "1":
                 budget = Path(os.environ["CARGO_TARGET_DIR"]) / "release/examples/network_budget"
-            subprocess.run([budget, "sftp"], env=env, timeout=180, check=True)
+            result = subprocess.run([budget, "sftp"], env=env, timeout=180, check=True,
+                                    stdout=subprocess.PIPE, text=True)
+            print(result.stdout, end="")
+            profile = env["HICS_BENCH_PROFILE"]
+            if profile in ("lan", "wan"):
+                from net_metrics import within_latency_budget
+                row, = [json.loads(line.removeprefix("NET_BUDGET="))
+                        for line in result.stdout.splitlines() if line.startswith("NET_BUDGET=")]
+                stat, rename = row["operations_us"]
+                measurements = {"stat_median": stat, "rename": rename,
+                                "sftp_first_batch": row["first_batch_ms"] * 1000,
+                                "sftp_1000": row["list_ms"] * 1000,
+                                "first_byte": row["preview_ms"] * 1000}
+                assert row["profile"] == profile
+                for op, micros in measurements.items():
+                    assert within_latency_budget(op, profile, micros), (profile, op, micros)
             return
         check(1)
         check(2)

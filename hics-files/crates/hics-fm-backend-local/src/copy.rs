@@ -1,4 +1,5 @@
 //! Atomic no-clobber regular-file copy. Unpublished O_TMPFILE is reclaimed by FD lifetime.
+mod nfs_stage;
 use crate::namespace::opened;
 use hics_fm_core::Uri;
 use hics_fm_vfs::{
@@ -34,8 +35,13 @@ pub(crate) fn copy(
         // write to.
         // The size is read before the worker so the decision describes the real data: a zero
         // here would let a large copy pass the check on a full disk.
-        let source_size =
-            std::fs::symlink_metadata(local_path(&from)).map(|meta| meta.len()).unwrap_or(0);
+        let probe = from.clone();
+        let source_size = crate::blocking::run(context.child(), move || {
+            std::fs::symlink_metadata(local_path(&probe))
+                .map(|meta| meta.len())
+                .map_err(|err| VfsError::from_io(err, &probe))
+        })
+        .await?;
         let decision = crate::space_mode::decide_for(&to, source_size, &context).await;
         crate::blocking::run_mutation(context, move |context| {
             copy_inner(&from, &to, options, decision, context, |_| {})
@@ -79,6 +85,7 @@ fn direct_copy(
 ) -> Result<CopyReceipt, VfsError> {
     let (parent_path, name) = crate::namespace::split(to)?;
     let parent = crate::namespace::open(parent_path, to)?;
+    context.check()?;
     let output = opened(
         &parent,
         &name,
@@ -288,16 +295,25 @@ fn copy_inner(
     if decision.mode == hics_fm_core::CopyMode::Direct {
         return direct_copy(from, to, &source, &before, options, context, &mut checkpoint);
     }
-    let output = opened(&target, c".", libc::O_TMPFILE | libc::O_RDWR, 0o600).map_err(|error| {
-        if matches!(
-            error.raw_os_error(),
-            Some(libc::EOPNOTSUPP | libc::EINVAL | libc::ENOSYS | libc::EISDIR)
-        ) {
-            unsupported("atomic copy requires O_TMPFILE support")
-        } else {
-            map_target(error)
-        }
-    })?;
+    let mut named_stage = None;
+    let output = match opened(&target, c".", libc::O_TMPFILE | libc::O_RDWR, 0o600) {
+        Ok(file) => file,
+        Err(error)
+            if matches!(
+                error.raw_os_error(),
+                Some(libc::EOPNOTSUPP | libc::EINVAL | libc::ENOSYS | libc::EISDIR)
+            ) =>
+        {
+            if !crate::sys::is_nfs(&target) {
+                return Err(unsupported("atomic copy requires O_TMPFILE support"));
+            }
+            context.check()?;
+            let (stage, file) = nfs_stage::Stage::create(&target).map_err(map_target)?;
+            named_stage = Some(stage);
+            file
+        },
+        Err(error) => return Err(map_target(error)),
+    };
     if let Some(progress) = &context.copy_progress {
         progress.begin(initial.size());
     }
@@ -417,7 +433,10 @@ fn copy_inner(
     }
     let descriptor = CString::new(format!("/proc/self/fd/{}", output.as_raw_fd()))
         .map_err(|e| VfsError::InvalidInput(e.to_string()))?;
-    // SAFETY: source is our own live O_TMPFILE FD via procfs. AT_SYMLINK_FOLLOW
+    // The forced refresh above may have blocked on a hard NFS mount.
+    // A deadline or cancellation observed here still precedes publication.
+    context.check()?;
+    // SAFETY: source is our own live stage FD via procfs. AT_SYMLINK_FOLLOW
     // follows only that trusted proc link, NOT the destination leaf. linkat atomically
     // refuses every existing target entry, including a dangling symlink.
     if unsafe {
@@ -434,6 +453,10 @@ fn copy_inner(
     }
     checkpoint(Checkpoint::Published);
     // Cancellation after publication must not conceal a committed namespace change.
+    if let Some(stage) = named_stage {
+        drop(output);
+        stage.finish().map_err(|source| VfsError::Published { uri: to.clone(), source })?;
+    }
     if let Some(directory) = sync_directory {
         directory.sync_all().map_err(|source| VfsError::Published { uri: to.clone(), source })?;
     }

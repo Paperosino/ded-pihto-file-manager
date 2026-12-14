@@ -40,6 +40,68 @@ async fn channel(
     Ok(Some((raw, limits)))
 }
 
+/// The high-level read_dir buffers the entire directory. Use a dedicated
+/// subsystem for incremental listing when available. Dropping it on error
+/// or cancellation also releases the directory handle on the server.
+pub(super) async fn listing(
+    connection: &client::Handle<KnownHost>,
+    link: link::Link,
+    path: &str,
+) -> Result<Option<Vec<(String, bool, FileAttributes)>>> {
+    let channel = match connection.channel_open_session().await {
+        Ok(channel) => channel,
+        Err(_) if !connection.is_closed() => return Ok(None),
+        Err(_) => return Err("connection"),
+    };
+    channel.request_subsystem(true, "sftp").await.map_err(|_| "connection")?;
+    let raw = RawSftpSession::new(channel.into_stream());
+    raw.set_timeout(link.seconds(10)).await;
+    raw.init().await.map_err(failure)?;
+    let handle =
+        raw.opendir(path).await.map_err(|err| crate::protocol::sftp(err, "missingFolder"))?.handle;
+    let mut rows = Vec::new();
+    let mut received = 0;
+    let mut published = false;
+    loop {
+        let page = match raw.readdir(&handle).await {
+            Ok(page) => page.files,
+            Err(Error::Status(s)) if s.status_code == russh_sftp::protocol::StatusCode::Eof => {
+                break;
+            },
+            Err(err) => return Err(failure(err)),
+        };
+        if page.is_empty() {
+            return Err("connection");
+        }
+        received += page.len();
+        if received > MAX_ROWS + 2 {
+            return Err("limit");
+        }
+        for item in page {
+            let kind = item.attrs.file_type();
+            if valid_name(&item.filename) && (kind.is_dir() || kind.is_file()) {
+                rows.push((item.filename, kind.is_dir(), item.attrs));
+            }
+        }
+        if rows.len() > MAX_ROWS {
+            return Err("limit");
+        }
+        if !published && !rows.is_empty() {
+            let items: Vec<_> = rows
+                .iter()
+                .take(128)
+                .map(|(label, folder, _)| json!({"label":label,"folder":folder}))
+                .collect();
+            EARLY_ROWS.with(|send| {
+                send(json!({"items":items,"scheme":"sftp","pending":true,"caps":{}}).to_string())
+            });
+            published = true;
+        }
+    }
+    raw.close(handle).await.map_err(failure)?;
+    Ok(Some(rows))
+}
+
 pub(super) struct Writer {
     flow: Arc<flow::Flow>,
     raw: RawSftpSession,
@@ -172,6 +234,7 @@ fn chunk_size(read: u64, packet: u64, overhead: u64) -> Result<usize> {
     let cap = match read {
         0 => 32768,
         262144.. => 262144,
+        _ if packet > 0 => read.min(96 * 1024),
         _ => read.min(32768),
     };
     let size = payload.min(cap);
@@ -186,6 +249,7 @@ fn read_limits_respect_framing_and_server_ceiling() {
     assert_eq!(chunk_size(0, 0, 9), Ok(32768));
     assert_eq!(chunk_size(524288, 524288, 9), Ok(262144));
     assert_eq!(chunk_size(131072, 0, 9), Ok(32768));
+    assert_eq!(chunk_size(261120, 262144, 277), Ok(98304));
     assert_eq!(chunk_size(16384, 0, 9), Ok(16384));
     assert_eq!(chunk_size(32768, 1024, 9), Ok(1015));
     assert!(chunk_size(4096, 9, 9).is_err());

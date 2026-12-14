@@ -37,7 +37,7 @@ impl Drop for Session {
         self.stop.cancel();
     }
 }
-async fn present(row: Value) -> Result<()> {
+pub(super) async fn present(row: Value) -> Result<()> {
     if tokio::task::spawn_blocking(move || crate::mtp::devices().contains(&row))
         .await
         .map_err(|_| GONE)?
@@ -233,6 +233,7 @@ impl Session {
                 directory,
                 etag: None,
                 listed_size: size,
+                sftp_mtime: None,
                 confirmed_file: false,
             });
         }

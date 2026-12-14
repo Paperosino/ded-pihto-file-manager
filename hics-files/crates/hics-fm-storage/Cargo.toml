@@ -9,7 +9,7 @@ hics-fm-core.workspace = true
 hics-fm-vfs.workspace = true
 gio = { version = "=0.20.12", features = ["v2_66"] }
 serde_json.workspace = true
-rustix = { version = "=1.1.2", features = ["fs","process"] }
+rustix = { version = "=1.1.2", features = ["fs","process","net"] }
 tokio = { workspace = true, features = ["io-util", "fs", "process"] }
 sha2 = "=0.10.9"
 suppaftp = { version = "=6.3.0", features = ["rustls"] }

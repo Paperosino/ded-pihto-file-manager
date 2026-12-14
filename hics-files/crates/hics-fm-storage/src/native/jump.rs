@@ -106,6 +106,12 @@ pub(super) async fn route(
             }
             let (socket, delay) = connected.ok_or("connection")?;
             link = delay;
+            // A cold, high-latency connection can be receive-window limited
+            // before the kernel autotuner sees its first full SFTP burst.
+            if delay.wide() {
+                let _tuning =
+                    rustix::net::sockopt::set_socket_recv_buffer_size(&socket, 4 * 1024 * 1024);
+            }
             if config.nodelay {
                 socket.set_nodelay(true).map_err(|_| "connection")?;
             }

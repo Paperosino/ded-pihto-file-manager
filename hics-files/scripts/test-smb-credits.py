@@ -1,5 +1,8 @@
 """Drive the production write budget with a negotiated SMB2 window."""
+import os
 import runpy
+import socket
+import struct
 import threading
 import unittest
 from pathlib import Path
@@ -10,6 +13,27 @@ write_window = runpy.run_path(str(worker))["write_window"]
 
 
 class Credits(unittest.TestCase):
+    def test_link(self):
+        api = runpy.run_path(str(worker))
+        slow = api["slow_socket"]
+        for delay in (300000, 300001):
+            sock = SimpleNamespace(getsockopt=lambda *_args, us=delay: bytes(68) + struct.pack("=I", us))
+            self.assertEqual(slow(sock, 1), delay > 300000)
+        if os.getenv("HICS_BENCH_PROFILE") == "slow":
+            with (
+                socket.create_server(("127.0.0.1", 0)) as server,
+                socket.create_connection(server.getsockname(), timeout=3) as client,
+            ):
+                self.assertTrue(slow(client, 0))
+        conn = SimpleNamespace(
+            sequence_window={"low": 0, "high": 32}, sequence_lock=threading.Lock(),
+            supports_multi_credit=True, max_read_size=262144, max_write_size=262144,
+            hics_slow=True,
+        )
+        self.assertEqual(api["read_window"](conn, 100000), 16384)
+        self.assertEqual(write_window(conn, 100000), 16384)
+        self.assertEqual(write_window(conn, 100), 100)
+
     def test_read_limits(self):
         read_window = runpy.run_path(str(worker))["read_window"]
         conn = SimpleNamespace(

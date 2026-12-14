@@ -8,7 +8,8 @@ export CARGO_TARGET_DIR="$rootdir/target-base" TMPDIR="$rootdir/tmp" CARGO_BUILD
 exec 9>"$rootdir/qa.lock"
 flock -w 240 9
 make mtp
-cargo build --offline --locked -p hics-fm-storage --example mount_acceptance
+cargo build --offline --locked -p hics-fm-storage --example mount_acceptance --example phone_acceptance
+cargo build --offline --locked -p hics-fm-backend-local --example nfs_copy
 mtp_package=${HICS_GVFS_MTP_PACKAGE:-}
 if [[ -n $mtp_package ]]; then
     mtp_package=$(realpath "$mtp_package")
@@ -33,7 +34,8 @@ ln -sfn usr/bin root/sbin
 for i in rofiles-fuse bash mount umount modprobe ip rpc.mountd rpc.nfsd exportfs mkdir cat sleep sync stat timeout touch rpcbind ls grep kill rm mv;do cp -L /usr/bin/$i root/usr/bin/;done
 ln -sfn bash root/usr/bin/sh
 cp "$CARGO_TARGET_DIR/debug/examples/mount_acceptance" root/usr/bin/check
-strip root/usr/bin/check
+cp "$CARGO_TARGET_DIR/debug/examples/nfs_copy" root/usr/bin/nfs-copy
+strip root/usr/bin/check root/usr/bin/nfs-copy
 cp /etc/{netconfig,services,protocols} root/etc/
 usb=()
 extra=()
@@ -52,7 +54,23 @@ if [[ -n $mtp_package ]]; then
     cp "$CARGO_TARGET_DIR/debug/hics-fm-mtp" root/usr/bin/
     for i in {1..100};do printf 'image-%s' "$i" >"data/photo-$i.jpg";done
     truncate -s 96M data/large.bin
-    usb=(-trace "enable=usb_mtp_command,file=$PWD/containers.log" -device usb-ehci -device "usb-mtp,rootdir=$PWD/data,readonly=on")
+    if [[ ${HICS_NATIVE_ONLY:-0} == 5 ]];then
+        mkdir -p root/var/tmp/dpfm data/HICS-MTP-test
+        cp "$CARGO_TARGET_DIR/debug/examples/phone_acceptance" root/usr/bin/
+        strip root/usr/bin/phone_acceptance
+        for i in {1..100}; do printf 'fixture-%s' "$i" >"data/HICS-MTP-test/test-$i.jpg";done
+        truncate -s 4M data/HICS-MTP-test/test-1.jpg
+    fi
+    writable=on
+    if [[ ${HICS_NATIVE_ONLY:-0} == 3 ]];then writable=off;fi
+    controller=usb-ehci
+    if [[ ${HICS_NATIVE_ONLY:-0} == 4 ]];then
+        controller=qemu-xhci
+        writable=off
+        for i in {1..897};do printf test >"data/file-$i.txt";done
+        dd if=/dev/urandom of=data/large.bin bs=1000000 count=100 status=none
+    fi
+    usb=(-trace "enable=usb_mtp_command,file=$PWD/containers.log" -device "$controller" -device "usb-mtp,rootdir=$PWD/data,readonly=$writable")
     bsdtar xf "$mtp_package" -C root usr
     cp -L /usr/bin/{dbus-daemon,dbus-uuidgen,udevadm} root/usr/bin/
     cp --parents /usr/lib/{gvfsd,gvfsd-fuse,gio/modules/libgvfsdbus.so,udev/mtp-probe,systemd/libsystemd-shared*.so} \
@@ -72,6 +90,13 @@ echo 'root:x:0:' >root/etc/group
 echo '127.0.0.1 localhost' >root/etc/hosts
 echo '/export 127.0.0.1(rw,fsid=0,sync,no_subtree_check)' >root/etc/exports
 touch root/etc/fstab root/export/probe
+if [[ ${HICS_NFS_BENCH:-0} == 1 ]];then
+    touch root/nfs-budget
+    mkdir -m 777 root/export/budget
+    for i in {1..999};do printf test >"root/export/budget/file-$i.txt";done
+    dd if=/dev/urandom of=root/export/budget/large.bin bs=1000000 count=100 status=none
+    chmod 644 root/export/budget/*
+fi
 chmod 755 root/export
 chmod 644 root/export/probe
 cat >root/init <<'GUEST'
@@ -86,6 +111,10 @@ if [[ ! -f /native-only ]];then
 modprobe nfsd
 modprobe nfsv4
 mount -t nfsd nfsd /proc/fs/nfsd
+if [[ -f /nfs-budget ]];then
+    echo 10 >/proc/fs/nfsd/nfsv4leasetime
+    echo 10 >/proc/fs/nfsd/nfsv4gracetime
+fi
 rpcbind -w || true
 rpc.mountd -F -N 3 &
 exportfs -rav
@@ -97,18 +126,30 @@ check stale
 umount /mnt
 timeout 10 mount -i -t nfs -o addr=127.0.0.1,clientaddr=127.0.0.1,vers=4.2,hard,actimeo=0 127.0.0.1:/ /mnt
 stat /mnt/probe
+if [[ -f /nfs-budget ]];then
+    # Separate the server's state recovery period from the first read of the measured file.
+    timeout 25 cat /mnt/probe >/dev/null
+    timeout 40 nfs-copy
+    echo MOUNTS-PASS > /completed
+    sync
+    exit 0
+fi
 grep nfs /proc/self/mountinfo
 check live
 umount /mnt
 timeout 10 mount -i -t nfs -o addr=127.0.0.1,clientaddr=127.0.0.1,vers=4.2,hard,actimeo=0 127.0.0.1:/ /mnt
 rpc.nfsd 0
+nfs-copy &
+copy_pid=$!
 check preflight &
 preflight=$!
 check cancel
 check timeout
 wait "$preflight"
+wait "$copy_pid"
 rpc.nfsd -N 3 4
 check live
+[[ ! -e /export/hics-frozen-copy && ! -e /run/hics-frozen-copy ]]
 umount /mnt
 modprobe fuse
 rofiles-fuse /export /mnt -f -o subtype=rofiles &
@@ -145,6 +186,24 @@ dbus-daemon --fork --config-file=/etc/session.conf
 timeout 4 bash -c "until test -e /dev/bus/usb/001/002 || test -e /dev/bus/usb/002/002; do sleep 0.05;done"
 udevadm trigger --action=add --subsystem-match=usb
 udevadm settle -t 4
+if [[ -f /phone-budget ]];then
+    timeout 30 phone_acceptance
+    echo MOUNTS-PASS > /completed
+    sync
+    exit 0
+fi
+if [[ -f /usb-budget ]];then
+    timeout 45 check mtp-budget
+    echo MOUNTS-PASS > /completed
+    sync
+    exit 0
+fi
+if [[ -f /send-only ]];then
+    timeout 15 check mtp-send
+    echo MOUNTS-PASS > /completed
+    sync
+    exit 0
+fi
 if [[ -f /native-only ]];then
 if [[ ! -f /disconnect ]]; then
     timeout 12 check mtp-native
@@ -182,10 +241,18 @@ echo MOUNTS-PASS
 echo MOUNTS-PASS > /completed
 sync
 GUEST
+if [[ ${HICS_NET_ENFORCE:-0} == 1 ]];then touch root/enforce-budget;fi
 chmod +x root/init
 if [[ ${HICS_NATIVE_ONLY:-0} == 1 ]]; then touch root/native-only; fi
+if [[ ${HICS_NATIVE_ONLY:-0} == 5 ]]; then touch root/native-only root/phone-budget; fi
+if [[ ${HICS_NATIVE_ONLY:-0} == 4 ]]; then touch root/native-only root/usb-budget; fi
+if [[ ${HICS_NATIVE_ONLY:-0} == 3 ]]; then touch root/native-only root/send-only; fi
 if [[ ${HICS_NATIVE_ONLY:-0} == 2 ]]; then touch root/native-only root/disconnect; fi
-mkfs.ext4 -q -F -d root disk 512M
+if [[ ${HICS_NFS_BENCH:-0} == 1 ]];then
+    mkfs.ext4 -q -F -d root disk 1024M
+else
+    mkfs.ext4 -q -F -d root disk 512M
+fi
 if [[ ${HICS_NATIVE_ONLY:-0} == 1 ]];then
     ( timeout 20 bash -c 'until grep -qs MTP-WAIT-EVENT boot.log; do sleep 0.05; done' && printf new >data/new.jpg ) &
     changed=$!
@@ -204,6 +271,20 @@ if [[ -n $mtp_package ]]; then
     fi
     case ${HICS_NATIVE_ONLY:-0} in
         1) wait "$changed"; grep -q '^PASS: MTP cached generation' boot.log ;;
+        5) grep -q '^PASS: 100 JPEG fixtures' boot.log ;;
+        4) cmp data/large.bin data/HICS-*/large.bin
+           echo "PASS: USB round-trip 100 MB"
+           ;;
+        3) python3 -B - <<'VERIFY'
+from pathlib import Path
+folder, = Path("data").glob("HICS-*")
+assert len(list(folder.iterdir())) == 3
+for i in range(3):
+    assert (folder / f"pic-{i}.txt").read_bytes() == bytes([97+i]) * 131073
+assert Path("data/camera.txt").read_bytes() == b"MTP via USB\n"
+print("PASS: USB backing directory, three exact objects and existing file")
+VERIFY
+        ;;
         2) grep -q '^PASS: MTP unplug' boot.log ;;
         *) grep -q '^PASS: mounted mtp-drop ' boot.log ;;
     esac

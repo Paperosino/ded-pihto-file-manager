@@ -3012,6 +3012,34 @@ Details: %2</translation>
     <context>
         <name>StorageDialog</name>
         <message>
+            <source>Renamed. Previous file: %1</source>
+            <translation>Renamed. Previous file: %1</translation>
+        </message>
+        <message>
+            <source>Rename not confirmed. Refresh and check both names and the HICS-backup file.</source>
+            <translation>Rename not confirmed. Refresh and check both names and the HICS-backup file.</translation>
+        </message>
+        <message>
+            <source>Replace “%1” with “%2”? Without atomic rename, the target may temporarily disappear. Its previous contents will stay in an HICS-backup file.</source>
+            <translation>Replace “%1” with “%2”? Without atomic rename, the target may temporarily disappear. Its previous contents will stay in an HICS-backup file.</translation>
+        </message>
+        <message>
+            <source>Sent to device: %1 of %2</source>
+            <translation>Sent to device: %1 of %2</translation>
+        </message>
+        <message>
+            <source>Files sent: %1 · Folder: %2</source>
+            <translation>Files sent: %1 · Folder: %2</translation>
+        </message>
+        <message>
+            <source>Transfer not confirmed. Check the HICS folder on the device before retrying.</source>
+            <translation>Transfer not confirmed. Check the HICS folder on the device before retrying.</translation>
+        </message>
+        <message>
+            <source>Send files (%1)</source>
+            <translation>Send files (%1)</translation>
+        </message>
+        <message>
             <source>This device does not support moving files.</source>
             <translation>This device does not support moving files.</translation>
         </message>

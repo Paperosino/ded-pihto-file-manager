@@ -66,6 +66,7 @@ Dialog {
     onSchemeChanged: applyRoute()
     readonly property bool s3Address: address.text.trim().startsWith("s3://")
     readonly property bool cameraListing: listing?.scheme === "mtp"
+    readonly property bool sftpListing: listing?.scheme === "sftp"
     readonly property bool s3Listing: listing?.scheme === "s3"
     readonly property bool nativeScheme: /^(s3|sftp|davs|smb|ftps?):\/\//.test(address.text.trim())
     readonly property bool port990: /^ftps:\/\/[^/]+:990(\/|$)/.test(address.text.trim())
@@ -98,10 +99,11 @@ Dialog {
     property string localFolder: ""
     property string localPath: ""
     property string captured: ""
+    readonly property int exportCount: captured ? JSON.parse(captured).length : 0
     property string uploadName: ""
     property string editing: ""
     property int editIndex: -1
-    readonly property bool confirming: editing === "delete" || editing === "replace"
+    readonly property bool confirming: editing === "renameReplace" || editing === "delete" || editing === "replace"
     property string confirmedName: ""
     function confirmChange(action, index, name) {
         if (service.busy || editing || !listing?.items[index]?.guarded) return
@@ -133,6 +135,13 @@ Dialog {
     }
     function submitTransfer() {
         if (service.busy || !editing || !targetName.text.length || targetName.inputMethodComposing) return
+        if (sftpListing && editing === "rename" && listing.items.some(item => item.label === targetName.text)) {
+            if (listing.items[editIndex]?.label === targetName.text) return
+            confirmedName = targetName.text
+            editing = "renameReplace"
+            safeCancel.forceActiveFocus()
+            return
+        }
         service.transfer(editing, editIndex, editing === "upload" ? captured : "", targetName.text)
     }
     function showAddress(view, uri) {
@@ -168,7 +177,7 @@ Dialog {
         implicitTls: implicitMode.visible && implicitMode.checked
         objectName: "storageModel"
         onMounted: uri => dialog.openUri(uri)
-        onNoticeChanged: if (["created", "replaced", "deleted", "renamed"].includes(notice)) dialog.editing = ""
+        onNoticeChanged: if (notice.startsWith("backup:") || ["created", "replaced", "deleted", "renamed"].includes(notice)) dialog.editing = ""
         onBusyChanged: {
             if (!busy && !failure && (notice === "prepare-delete" || notice === "prepare-replace")) {
                 dialog.editing = notice.slice(8)
@@ -381,7 +390,13 @@ Dialog {
             wrapMode: Text.Wrap
             color: Theme.primary
             objectName: "remoteNotice"
-            text: service.notice.startsWith("photos:") ?
+            textFormat: Text.PlainText
+            text: service.notice.startsWith("backup:") ? qsTr("Renamed. Previous file: %1").arg(service.notice.slice(7)) :
+                service.notice.startsWith("sending:") ?
+                qsTr("Sent to device: %1 of %2").arg(service.notice.split(":")[1]).arg(service.notice.split(":")[2]) :
+                service.notice.startsWith("sent:") ?
+                qsTr("Files sent: %1 · Folder: %2").arg(service.notice.split(":")[1]).arg(service.notice.split(":")[2]) :
+                service.notice.startsWith("photos:") ?
                 qsTr("JPEG files saved: %1 of %2").arg(service.notice.split(":")[1]).arg(service.notice.split(":")[2]) :
                 service.notice.startsWith("import:") ?
                 qsTr("Importing file 1 of 1 · %1 of %2").arg(Format.dataSizeText(service.notice.split(":")[1])).arg(Format.dataSizeText(service.notice.split(":")[2])) :
@@ -510,6 +525,8 @@ Dialog {
                 case "unconfirmed": return dialog.listing ? qsTr("Check the destination before retrying. The transfer could not be confirmed.") : qsTr("The drive state could not be verified. Refresh before retrying.")
                 case "staleMount": return qsTr("The server lost the file handle. Refresh the mount list and reopen the folder.")
                 case "disconnectedMount": return qsTr("The file system disconnected. Remount it outside the app, then refresh the list.")
+                case "sftpRecovery": return qsTr("Rename not confirmed. Refresh and check both names and the HICS-backup file.")
+                case "mtpPartial": return qsTr("Transfer not confirmed. Check the HICS folder on the device before retrying.")
                 case "mtpProvider": return qsTr("MTP support is missing. Install the GVfs MTP provider and reconnect.")
                 case "mtpUnavailable": return qsTr("The MTP device is unavailable. Unlock it, select file transfer and refresh.")
                 case "changed": return dialog.listing ? qsTr("The file changed. Refresh the folder and try again.") : qsTr("The drive changed. Refresh the list before trying again.")
@@ -740,9 +757,11 @@ Dialog {
                 color: Theme.onSurface
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
-                maximumLineCount: 3
+                maximumLineCount: dialog.editing === "renameReplace" ? 6 : 3
                 elide: Text.ElideMiddle
-                text: dialog.editing === "delete"
+                text: dialog.editing === "renameReplace"
+                    ? qsTr("Replace “%1” with “%2”? Without atomic rename, the target may temporarily disappear. Its previous contents will stay in an HICS-backup file.").arg(dialog.confirmedName).arg(dialog.listing?.items[dialog.editIndex]?.label || "")
+                    : dialog.editing === "delete"
                     ? qsTr("Delete “%1” from the server? This cannot be undone here.").arg(dialog.confirmedName)
                     : qsTr("Replace “%1” on the server with “%2”?").arg(dialog.confirmedName).arg(dialog.uploadName)
             }
@@ -780,7 +799,7 @@ Dialog {
             }
             ToolbarButton {
                 objectName: "remoteConfirm"
-                text: dialog.editing === "rename" ? qsTr("Copy and delete") : dialog.editing === "upload" ? qsTr("Upload") : qsTr("Create")
+                text: dialog.editing === "rename" ? (dialog.sftpListing ? qsTr("Rename object") : qsTr("Copy and delete")) : dialog.editing === "upload" ? qsTr("Upload") : qsTr("Create")
                 symbol: "check"
                 enabled: !!targetName.text && !service.busy
                 onClicked: dialog.submitTransfer()
@@ -916,7 +935,7 @@ Dialog {
                     }
                     ToolbarButton {
                         objectName: "renameObject-" + remoteRow.sourceIndex
-                        visible: !dialog.offline && dialog.s3Listing && dialog.listing.caps.copyDelete && !remoteRow.modelData.folder
+                        visible: !dialog.offline && (dialog.sftpListing || (dialog.s3Listing && dialog.listing.caps.copyDelete)) && !remoteRow.modelData.folder
                         symbol: "edit"
                         compact: true
                         text: qsTr("Rename object")
@@ -1084,6 +1103,15 @@ Dialog {
                         Accessible.name: issue === "staleMount" ? qsTr("The server lost the file handle. Refresh the mount list and reopen the folder.") : qsTr("The file system disconnected. Remount it outside the app, then refresh the list.")
                     }
                     Label { Layout.fillWidth: true; text: volume.modelData.label; textFormat: Text.PlainText; elide: Text.ElideMiddle; color: Theme.onSurface }
+                    ToolbarButton {
+                        objectName: "cameraSend-" + volume.index
+                        visible: !!volume.modelData.mtp && dialog.exportCount > 0
+                        enabled: !service.busy
+                        text: qsTr("Send files (%1)").arg(dialog.exportCount)
+                        symbol: "upload"
+                        compact: dialog.width < 720
+                        onClicked: service.request("sendCamera", JSON.stringify([volume.modelData, dialog.captured]))
+                    }
                     ToolbarButton {
                         objectName: "cameraImport-" + volume.index
                         visible: !!volume.modelData.mtp

@@ -176,6 +176,17 @@ fn decode_metadata(value: &libc::statx) -> StatxLike {
     }
 }
 
+/// Detect the exact target mount through its pinned descriptor.
+pub(crate) fn is_nfs(dir: &std::fs::File) -> bool {
+    use std::os::fd::AsRawFd;
+    let mut info = std::mem::MaybeUninit::<libc::statfs>::uninit();
+    // SAFETY: the directory is live and info is initialized only on success.
+    unsafe {
+        libc::fstatfs(dir.as_raw_fd(), info.as_mut_ptr()) == 0
+            && info.assume_init().f_type == libc::NFS_SUPER_MAGIC
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

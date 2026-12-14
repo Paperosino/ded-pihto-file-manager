@@ -163,7 +163,13 @@ try:
         marker = b'PASS: SFTP leave' if leaving else b'PASS: SFTP trust and quota'
         assert run.returncode == 0 and marker in transcript, transcript[-900:]
         assert b'hics-fm-qml:' not in transcript and inventory(home) == before
-        from net_metrics import check_runtime, check_leave
+        from net_metrics import check_leave, check_runtime, within_latency_budget
+        profile = env.get("HICS_BENCH_PROFILE")
+        if profile in ("lan", "wan"):
+            frame, = [int(line.split(b"=")[1]) for line in transcript.splitlines()
+                      if line.startswith(b"SFTP_FIRST_FRAME_US=")]
+            print(f"{profile}: first busy frame after SFTP confirmation {frame} us")
+            assert within_latency_budget("first_frame", profile, frame)
         if leaving:
             check_leave(transcript, case, 'sftp')
         else:

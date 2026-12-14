@@ -190,7 +190,15 @@ fn dav_child(base: &Url, href: &str, directory: bool) -> Option<Entry> {
     if directory && !url.path().ends_with('/') {
         url.path_segments_mut().ok()?.push("");
     }
-    Some(Entry { label, url, directory, etag: None, listed_size: None, confirmed_file: false })
+    Some(Entry {
+        label,
+        url,
+        directory,
+        etag: None,
+        listed_size: None,
+        sftp_mtime: None,
+        confirmed_file: false,
+    })
 }
 
 #[cfg(test)]

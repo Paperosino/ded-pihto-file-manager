@@ -1,4 +1,4 @@
-// A cancellable, read-only libmtp session. Object IDs stay inside this process.
+// A cancellable libmtp session. Object IDs stay inside this process.
 // MTP2: magic, move support, directory records (parent slot, name), zero, then
 // file records (parent slot, name, size), zero. Root is slot zero.
 // Request by list index. Stream length-prefixed blocks terminated by zero.
@@ -92,9 +92,68 @@ static int write_tree(LIBMTP_folder_t *node, uint32_t parent, unsigned depth) {
     return 1;
 }
 
+// Export only into a fresh, randomly named folder on one writable store.
+// No delete or overwrite request, including on an interrupted stream.
+static uint16_t supply(void *params, void *ctx, uint32_t wanted, unsigned char *data, uint32_t *got) {
+    (void)params;
+    uint64_t *left = ctx;
+    if (*left < wanted) wanted = (uint32_t)*left;
+    *got = fread(data, 1, wanted, stdin);
+    *left -= *got;
+    return *got == wanted ? LIBMTP_HANDLER_RETURN_OK : LIBMTP_HANDLER_RETURN_ERROR;
+}
+
+static int read_name(char name[256]) {
+    uint32_t n;
+    if (fread(&n, sizeof n, 1, stdin) != 1) return 0;
+    n = le32toh(n);
+    if (!n || n > 255 || fread(name, 1, n, stdin) != n) return 0;
+    name[n] = 0;
+    return strlen(name) == n && !strpbrk(name, "/\\") && strcmp(name, ".") && strcmp(name, "..");
+}
+
+static int export_batch(LIBMTP_mtpdevice_t *dev) {
+    if (LIBMTP_Get_Storage(dev, LIBMTP_STORAGE_SORTBY_NOTSORTED) < 0 ||
+        !dev->storage || dev->storage->next || dev->storage->AccessCapability != 0) return 12;
+    char name[256];
+    uint32_t count;
+    if (!read_name(name) || strncmp(name,"HICS-",5) || fread(&count,4,1,stdin)!=1) return 12;
+    count=le32toh(count);
+    if (!count || count > 1000) return 12;
+    const uint32_t store = dev->storage->id;
+    uint32_t *root_entries = NULL;
+    int roots = LIBMTP_Get_Children(dev, store, LIBMTP_FILES_AND_FOLDERS_ROOT, &root_entries);
+    free(root_entries);
+    if (roots < 0) return 13;
+    uint32_t folder = LIBMTP_Create_Folder(dev, name, 0, store);
+    if (!folder || !send_length(0) || fflush(wire)) return 13;
+    uint32_t *children = NULL;
+    int entries = LIBMTP_Get_Children(dev, store, folder, &children);
+    free(children);
+    if (entries != 0) return 13;
+    for (uint32_t i=1; i<=count; ++i) {
+        uint64_t size;
+        if (!read_name(name) || fread(&size,8,1,stdin)!=1) return 13;
+        uint64_t left = le64toh(size);
+        LIBMTP_file_t *file = LIBMTP_new_file_t();
+        if (!file) return 13;
+        file->filename=strdup(name);
+        file->filesize=left;
+        file->parent_id=folder;
+        file->storage_id=store;
+        file->filetype=LIBMTP_FILETYPE_UNKNOWN;
+        int failed = !file->filename ||
+            LIBMTP_Send_File_From_Handler(dev, supply, &left, file, NULL, NULL) != 0 ||
+            left || !file->item_id;
+        LIBMTP_destroy_file_t(file);
+        if (failed || !send_length(i) || fflush(wire)) return 13;
+    }
+    return 0;
+}
+
 int main(int argc, char **argv) {
     pid_t owner=getppid();
-    if (argc!=3 || owner<=1 || prctl(PR_SET_PDEATHSIG,SIGKILL) || getppid()!=owner) return 2;
+    if ((argc!=3 && !(argc==4 && !strcmp(argv[3],"export"))) || owner<=1 || prctl(PR_SET_PDEATHSIG,SIGKILL) || getppid()!=owner) return 2;
     signal(SIGPIPE,SIG_IGN);
     wire=fdopen(dup(STDOUT_FILENO),"wb");
     if (!wire || dup2(STDERR_FILENO,STDOUT_FILENO)<0) return 2;
@@ -105,12 +164,17 @@ int main(int argc, char **argv) {
     LIBMTP_mtpdevice_t *dev=NULL;
     for (int i=0;i<count;i++) {
         if (devices[i].bus_location==strtoul(argv[1],NULL,10) && devices[i].devnum==strtoul(argv[2],NULL,10)){
-            dev=LIBMTP_Open_Raw_Device(&devices[i]);
+            dev=argc==4 ? LIBMTP_Open_Raw_Device_Uncached(&devices[i]) : LIBMTP_Open_Raw_Device(&devices[i]);
             break;
         }
     }
     free(devices);
     if (!dev) return 4;
+    if (argc==4) {
+        int status=export_batch(dev);
+        LIBMTP_Release_Device(dev);
+        return status;
+    }
     int watching = LIBMTP_Read_Event_Async(dev, event_received, NULL) == 0;
     LIBMTP_Clear_Errorstack(dev);
     LIBMTP_folder_t *tree = LIBMTP_Get_Folder_List(dev);
@@ -121,7 +185,7 @@ int main(int argc, char **argv) {
     qsort(folders, folder_count, sizeof folders[0], compare_id);
     for (size_t i=1; i<folder_count; ++i)
         if (folders[i-1].id == folders[i].id) return 6;
-    LIBMTP_file_t *list=LIBMTP_Get_Filelisting(dev);
+    LIBMTP_file_t *list=LIBMTP_Get_Filelisting_With_Callback(dev,NULL,NULL);
     if (!list && LIBMTP_Get_Errorstack(dev)) return 5;
     uint32_t ids[10000];
     size_t total=0;

@@ -98,6 +98,7 @@ impl Drop for StorageModelRust {
 }
 enum Task {
     Camera(String),
+    SendCamera(String),
     Login(String, String, zeroize::Zeroizing<String>, bool, bool, String, bool),
     Visit(i32),
     Transfer(String, i32, String, String),
@@ -208,29 +209,53 @@ impl qobject::StorageModel {
                 _=>None,
             };
             let download=matches!(&task,Task::Transfer(action,..) if matches!(action.as_str(),"download"|"importJpeg"));
-            let writing=matches!(&task,Task::Transfer(..));
+            let writing=matches!(&task,Task::Transfer(..)|Task::SendCamera(_));
             let measured=matches!(&task,Task::Transfer(action,..) if matches!(action.as_str(),"download"|"upload"|"replace"));
             let listing=matches!(&task,Task::Login(..)|Task::Visit(_));
             let metric=hics_fm_storage::metrics::Scope::new(
                 match &task{
-                    Task::Camera(_)=>"mtp",
+                    Task::Camera(_)|Task::SendCamera(_)=>"mtp",
                     Task::Login(url,..)|Task::Forget(url,..)=>url.as_str(),
                     _=>browser.as_ref().and_then(|b|b.location().ok()).unwrap_or("other"),
                 },
                 match &task{
+                    Task::SendCamera(_)=>"upload",
                     Task::Transfer(action,..)=>action,
                     Task::Login(..)|Task::Camera(_)=>"list",
                     _=>"open",
                 }, browser.as_ref());
-            let future=async {
+            let seconds = if writing {300} else {30};
+            let limit=Duration::from_secs(browser.as_ref().map_or(seconds, |b| b.operation_seconds(seconds)));
+            // Keep a single heap allocation for the large, mutually exclusive
+            // protocol futures across progress, tracing and cancellation wrappers.
+            let future=Box::pin(async {
                 let location=match &task{
-                    Task::Camera(_)=>"mtp://usb/",
+                    Task::Camera(_)|Task::SendCamera(_)=>"mtp://usb/",
                     Task::Login(url,..)|Task::Forget(url,..)=>url.as_str(),
                     _=>browser.as_ref().ok_or("backendUnavailable")?.location()?,
                 };
                 let _admission=hics_fm_storage::Admission::acquire(location)?;
                 let _permit=SLOTS.acquire().await.map_err(|_|"unavailable")?;
                 match task{
+                    Task::SendCamera(raw)=>{
+                        let (row,captured):(serde_json::Value,String)=serde_json::from_str(&raw).map_err(|_|"invalid")?;
+                        let selected=crate::copy_sources::decode(&captured).map_err(|_|"changed")?;
+                        let count=selected.len();
+                        let sources=selected.into_iter().map(|entry|{
+                            Ok((entry.uri.to_string(),Some(entry.expected.ok_or("changed")?)))
+                        }).collect::<Result<Vec<_>,&str>>()?;
+                        let updates=qt.clone();
+                        let cancel=token.clone();
+                        let folder=hics_fm_storage::native::export_camera(row,sources,move |done,total|{
+                            let current=cancel.clone();
+                            let _=updates.queue(move |mut model|{
+                                if !current.is_cancelled() && model.rust().busy {
+                                    model.as_mut().set_notice(QString::from(&format!("sending:{done}:{total}")));
+                                }
+                            });
+                        }).await?;
+                        Ok(serde_json::json!({"notice":format!("sent:{count}:{folder}")}))
+                    }
                     Task::Camera(raw)=>{
                         let row=serde_json::from_str(&raw).map_err(|_|"invalid")?;
                         let (session,listing)=hics_fm_storage::native::Browser::camera(row).await?;
@@ -333,11 +358,14 @@ impl qobject::StorageModel {
                                 }
                             });
                         }).await?;
-                        value["notice"]=serde_json::json!(match action.as_str(){"replace"=>"replaced","delete"=>"deleted","rename"=>"renamed",_=>"created"});
+                        value["notice"]=serde_json::json!(match action.as_str(){"replace"=>"replaced","delete"=>"deleted","rename"|"renameReplace"=>"renamed",_=>"created"});
+                        if let Some(backup)=value["backup"].as_str(){
+                            value["notice"]=serde_json::json!(format!("backup:{backup}"));
+                        }
                         Ok(value)
                     }
                 }
-            };
+            });
             let observed=async{
                 if listing {
                     let updates=qt.clone();
@@ -366,11 +394,10 @@ impl qobject::StorageModel {
                     });
                 }).await
             };
-            let limit=Duration::from_secs(if writing{300}else{30});
-            let (result,cause)=tokio::select!{
-                _=token.cancelled()=>return,
-                result=tokio::time::timeout(limit,hics_fm_storage::protocol::diagnosed(metric.observe(observed)))=>result.unwrap_or((Err(if writing && !download{"unconfirmed"}else{"timeout"}),None)),
-            };
+
+            let work = tokio::time::timeout(limit,hics_fm_storage::protocol::diagnosed(metric.observe(observed)));
+            let Some(outcome)=hics_fm_storage::metrics::until_leave(&token,work).await else {return;};
+            let (result,cause)=outcome.unwrap_or((Err(if writing && !download{"unconfirmed"}else{"timeout"}),None));
             let _=qt.queue(move |mut model|{
                 if token.is_cancelled(){return;}
                 model.as_mut().set_preliminary(QString::default());
@@ -437,6 +464,10 @@ impl qobject::StorageModel {
         });
     }
     fn request(mut self: Pin<&mut Self>, action: QString, input: QString) {
+        if action.to_string() == "sendCamera" {
+            self.remote_task(Task::SendCamera(input.to_string()));
+            return;
+        }
         if action.to_string() == "camera" {
             self.remote_task(Task::Camera(input.to_string()));
             return;

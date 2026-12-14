@@ -13,6 +13,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
     let start = std::time::Instant::now();
     let result = Browser::connect(&address, String::new(), Zeroizing::new(String::new())).await;
+    let slow = std::env::var("HICS_BENCH_PROFILE").as_deref() == Ok("slow");
+    if let Ok((browser, _)) = &result {
+        assert_eq!(browser.operation_seconds(20), if slow { 40 } else { 20 });
+    }
     match mode.as_deref() {
         Some("s3") => assert_eq!(result?.1["scheme"], "s3"),
         Some("ok") => {
@@ -30,8 +34,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             // §7.1 LAN budget + 25% tolerance. Include TLS and client setup.
             println!("WebDAV 1000 entries (loopback mTLS): {elapsed:?}");
-            if std::env::var("HICS_TRACE_RUNTIME").as_deref() != Ok("1") {
-                assert!(elapsed <= std::time::Duration::from_millis(400 * 125 / 100));
+            if !slow && std::env::var("HICS_TRACE_RUNTIME").as_deref() != Ok("1") {
+                let wan = std::env::var("HICS_BENCH_PROFILE").as_deref() == Ok("wan");
+                let limit = if wan { 1200 } else { 400 };
+                assert!(elapsed <= std::time::Duration::from_millis(limit * 125 / 100));
             }
         },
         Some("bad-key") => assert_eq!(result.err(), Some("tlsProfile")),

@@ -6,6 +6,7 @@ import ssl
 import subprocess
 import tempfile
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
@@ -90,15 +91,19 @@ def exercise(root):
             command = [binary, expected]
             trace = os.environ.get("HICS_TRACE_RUNTIME") == "1"
             if trace:
-                # Current-thread runtime. Deliberately do not follow blocking workers.
-                log = root / "runtime.trace"
-                command = ["strace", "-qq", "-T", "-e",
-                           "trace=openat,connect,read,write,recvfrom,sendto,newfstatat,statx,getdents64",
+                # Keep per-thread traces. S3 can connect inside its page worker.
+                # Identify the current-thread runtime by execve, never by PID order.
+                log = root / f"runtime-{time.monotonic_ns()}.trace"
+                command = ["strace", "-qq", "-ff", "-T", "-e",
+                           "trace=execve,openat,connect,read,write,recvfrom,sendto,newfstatat,statx,getdents64",
                            "-e", "raw=read,write,recvfrom,sendto", "-o", log, *command]
             subprocess.run(command, env=env, check=True, timeout=10)
             if trace:
-                lines = log.read_text()
-                assert "connect(" in lines or expected == "bad-key"
+                threads = [path.read_text() for path in root.glob(log.name + ".*")]
+                lines, = [data for data in threads if "execve(" in data]
+                assert any("connect(" in data for data in threads) or expected == "bad-key"
+                if expected not in ("s3", "bad-key"):
+                    assert "connect(" in lines
                 assert all(str(root / f) not in lines for f in ("ca.pem", "client.pem", "client.key", "hics-files/tls.toml")), expected
                 longest = max(float(x) for x in re.findall(r"<([0-9.]+)>", lines))
                 print(f"{expected} runtime max selected syscall {longest * 1000:.3f} ms")

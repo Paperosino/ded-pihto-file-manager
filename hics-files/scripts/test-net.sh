@@ -24,6 +24,7 @@ docker info >/dev/null
 run=$(mktemp -d "$root/net.XXXXXXXX")
 echo "Network acceptance output: $run"
 python3 -B scripts/test-smb-credits.py
+python3 -B scripts/test-goa.py
 cargo test --offline --locked -p hics-fm-storage --lib --tests --features network-acceptance
 cargo build --offline --locked -p hics-fm-storage --example dav_tls
 HICS_TRACE_RUNTIME=${HICS_NET_FULL:-0} python3 -B scripts/test-dav-tls.py
@@ -57,6 +58,9 @@ if [[ ${HICS_NET_FULL:-0} == 1 ]]; then
     bash scripts/test-mounted-network.sh
     HICS_NATIVE_ONLY=1 bash scripts/test-mounted-network.sh
     HICS_NATIVE_ONLY=2 bash scripts/test-mounted-network.sh
+    HICS_NATIVE_ONLY=3 bash scripts/test-mounted-network.sh
+    HICS_NATIVE_ONLY=5 bash scripts/test-mounted-network.sh
+    bash scripts/test-mtp-batch.sh
     bash scripts/test-bridge.sh
     echo "PASS: full network job including real MinIO and kernel NFS"
 else

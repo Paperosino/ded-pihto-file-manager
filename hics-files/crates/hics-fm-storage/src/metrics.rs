@@ -145,6 +145,23 @@ impl Drop for Operation {
         emit(self.row(remaining));
     }
 }
+/// A folder change takes precedence over a simultaneously ready result.
+/// Drop all operation-owned futures before returning control to the model.
+pub async fn until_leave<T>(
+    token: &tokio_util::sync::CancellationToken,
+    work: impl Future<Output = T>,
+) -> Option<T> {
+    tokio::select! {
+        biased;
+        _=token.cancelled()=>None,
+        result=work=>Some(result),
+    }
+}
+
+#[cfg(all(test, feature = "network-acceptance"))]
+#[path = "../../../tests/network/leave.rs"]
+mod leave;
+
 /// Scope the native operation, never passing addresses or application data to the sink.
 pub struct Scope(Option<(usize, &'static str, Option<String>)>);
 impl Scope {

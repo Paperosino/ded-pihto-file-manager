@@ -545,7 +545,7 @@ def self_signed(case, env, tls, ip="127.0.0.1"):
     env["HICS_TEST_DIGEST"] = hashlib.sha256(der).hexdigest().upper()
 
 
-def exercise(env, binary, case, protocol):
+def exercise(env, binary, case, protocol, *, benchmark=False):
     if protocol == "smb":
         samba(env.copy(), binary, case, legacy=True)
         return samba(env, binary, case)
@@ -560,6 +560,9 @@ def exercise(env, binary, case, protocol):
     uploads = []
     partial = {}
     files = {"test.txt": b"hello\n"}
+    if benchmark:
+        assert protocol == "ftp"
+        files = {f"file-{i:04}.txt": b"x" * (65536 if not i else 1) for i in range(1000)}
     commands = []
     legacy = env["LANGUAGE"] == "en"
 
@@ -666,10 +669,10 @@ def exercise(env, binary, case, protocol):
                                     and arg not in partial
                                 )
                                 uploads.append(arg)
-                                if len(uploads) == 1:
+                                if len(uploads) == 1 and not benchmark:
                                     partial[arg] = data.makefile("rb").read(2)
                                     return
-                                files[arg] = data.makefile("rb").read()
+                                files[arg] = data.makefile("rb").read(100000001)
                             if tls:
                                 try:
                                     data.unwrap().close()
@@ -687,6 +690,15 @@ def exercise(env, binary, case, protocol):
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
+            if benchmark:
+                subprocess.run(
+                    [binary, "ftp"],
+                    env=dict(env, HICS_BENCH_PORT=str(server.server_address[1])),
+                    check=True,
+                    timeout=120,
+                )
+                assert len(uploads) == 1 and len(files[uploads[0]]) == 100000000
+                return
             if tls:
                 launch(
                     dict(env, HICS_TEST_REFUSAL="1"),

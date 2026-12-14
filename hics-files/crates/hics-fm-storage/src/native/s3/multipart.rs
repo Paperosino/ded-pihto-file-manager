@@ -60,10 +60,11 @@ pub(in crate::native) async fn upload(
     }
     // Only the explicit retry loop may retry an UploadPart. Otherwise the
     // SDK's retries compound with the UI budget and obscure lost replies.
+    let link = retries.link;
     let endpoint = dest.clone();
     let credentials = store.credentials().clone();
     let store = tokio::task::spawn_blocking(move || {
-        builder(&endpoint)?
+        builder(&endpoint, link)?
             .with_credentials(credentials)
             .with_retry(object_store::RetryConfig { max_retries: 0, ..Default::default() })
             .build()
@@ -85,7 +86,16 @@ pub(in crate::native) async fn upload(
             let len = (size - done).min(PART);
             let mut bytes = vec![0; usize::try_from(len).map_err(|_| "limit")?];
             file.read_exact(&mut bytes).await.map_err(|_| "changed")?;
-            let payload = PutPayload::from(bytes);
+            // Keep the protocol part size. Only subdivide its transport buffers.
+            let payload = if link.slow() {
+                let mut payload = object_store::PutPayloadMut::new();
+                for chunk in bytes.chunks(link.chunk(bytes.len())) {
+                    payload.push(chunk.to_vec().into());
+                }
+                payload.freeze()
+            } else {
+                PutPayload::from(bytes)
+            };
             loop {
                 if transfer::identity(&file.metadata().await.map_err(|_| "local")?) != stamp {
                     return Err("changed");

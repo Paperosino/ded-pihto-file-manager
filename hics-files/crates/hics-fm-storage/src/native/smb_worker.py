@@ -6,6 +6,7 @@ import json
 import os
 import re
 import secrets
+import socket
 import stat
 import struct
 import sys
@@ -48,7 +49,7 @@ def file_digest(conn, handle, length):
     digest = hashlib.sha256()
     offset = 0
     while offset < length:
-        block = conn.read(handle, offset, min(65536, length - offset))
+        block = conn.read(handle, offset, min(16384, length - offset))
         if not block:
             raise OSError("short SMB read")
         digest.update(block)
@@ -254,6 +255,19 @@ def change(
         conn.close(handle)
 
 
+def slow_socket(sock, handshake):
+    # Linux tcp_info.tcpi_rtt, in microseconds. smbprotocol negotiates
+    # immediately after TCP. Only use its two-exchange estimate as fallback.
+    try:
+        info = sock.getsockopt(socket.IPPROTO_TCP, socket.TCP_INFO, 72)
+        micros, = struct.unpack_from("=I", info, 68)
+        if micros:
+            return micros > 300000
+    except (AttributeError, OSError, struct.error):
+        pass
+    return handshake > 0.6
+
+
 def transfer_window(connection, remaining, maximum):
     """smbprotocol debits on send and replenishes on reply, under this lock."""
     with connection.sequence_lock:
@@ -266,7 +280,8 @@ def transfer_window(connection, remaining, maximum):
     credits = available if connection.supports_multi_credit else 1
     if maximum <= 0 or remaining <= 0:
         raise ConnectionError("invalid SMB transfer size")
-    return min(remaining, maximum, credits * 65536, 1024 * 1024)
+    limit = 16384 if getattr(connection, "hics_slow", False) else 1024 * 1024
+    return min(remaining, maximum, credits * 65536, limit)
 
 
 def write_window(connection, remaining):
@@ -338,7 +353,11 @@ class Writer:
 
         os.environ["LM_COMPAT_LEVEL"] = "5"
         self.connection = Connection(uuid.uuid4(), host, port, require_signing=True)
+        started = time.monotonic()
         self.connection.connect(timeout=10)
+        self.connection.hics_slow = slow_socket(
+            getattr(self.connection.transport, "_sock", None), time.monotonic() - started
+        )
         session = Session(
             self.connection,
             user,
@@ -355,7 +374,7 @@ class Writer:
         sent = self.connection.send(
             request, self.tree.session.session_id, self.tree.tree_connect_id
         )
-        return self.connection.receive(sent, timeout=12)["data"].get_value()
+        return self.connection.receive(sent, timeout=24 if self.connection.hics_slow else 12)["data"].get_value()
 
     def sfileinfo(self, handle, kind, level, blob):
         from smbprotocol.open import SMB2SetInfoRequest, SMB2SetInfoResponse
@@ -613,7 +632,12 @@ def run():
     try:
 
         def reconnect():
-            return smb.Conn(host, share, lp=lp, creds=creds)
+            started = time.monotonic()
+            connection = smb.Conn(host, share, lp=lp, creds=creds)
+            # TCP, negotiation, two session setup exchanges, tree connect.
+            if time.monotonic() - started > 1.5:
+                connection.settimeout(40000)
+            return connection
 
         if action == "download":
             try:
@@ -691,7 +715,7 @@ def run():
             if action == "preview":
                 length = min(length, 65536)
             while offset < length:
-                block = conn.read(handle, offset, min(65536, length - offset))
+                block = conn.read(handle, offset, min(16384, length - offset))
                 if not block:
                     return "changed"
                 sys.stdout.buffer.write(block)
