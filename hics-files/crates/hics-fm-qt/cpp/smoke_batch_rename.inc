@@ -664,6 +664,24 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
         case 13:
             if (!button("downloadRemote-0") || button("copyRemote-0") || !button("remoteQuota") ||
                 !window->grabWindow().save(m_output+".import.png")) {fail("MTP import layout");return;}
+            service->setProperty("notice",QString());
+            service->setProperty("remote",QStringLiteral(R"({"scheme":"mtp","items":[{"label":"one.txt","folder":false},{"label":"Camera.jpg","folder":false}],"back":false})"));
+            p.stage=89;return;
+        case 89:
+            click(button("remoteFilterButton"));return;
+        case 90:{
+            auto *input=button("remoteFilter");auto *list=button("remoteList");
+            if (!input || !list || list->property("filterDelay").toInt()!=120 || list->property("scrollDelay").toInt()!=150) {fail("network debounce");return;}
+            input->setProperty("text","one");
+            input->setProperty("text","CAMERA");
+            ++p.stage;return;
+        }
+        case 91:
+            if (!button("remoteList") || button("remoteList")->property("count").toInt()!=1) return;
+            if (!button("downloadRemote-1") || button("downloadRemote-0") || !window->grabWindow().save(m_output+".filter.png")) {fail("filtered source identity");return;}
+            click(button("remoteFilterButton"));return;
+        case 92:
+            if (!button("downloadRemote-0") || !button("downloadRemote-1")) {fail("clear remote filter");return;}
             p.stage=-1; std::fprintf(stderr,"PASS: private storage lifecycle\n"); QCoreApplication::exit(0); return;
         }
         return;

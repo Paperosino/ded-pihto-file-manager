@@ -18,7 +18,7 @@ v=$(uname -r)
 mkdir -p root/{usr/{bin,lib},etc,proc,dev,sys,run/user/0,var/tmp/dpfm/test/.ssh}
 for i in bin lib lib64;do ln -sfn usr/${i%64} root/$i;done
 ln -sfn usr/bin root/sbin
-cp -L /usr/bin/{bash,chown,mv,mount,modprobe,ip,cat,timeout,fusermount3,umount,grep,ls,kill,sleep} root/usr/bin/
+cp -L /usr/bin/{bash,sync,chown,mv,mount,modprobe,ip,cat,timeout,fusermount3,umount,grep,ls,kill,sleep} root/usr/bin/
 ln -sfn bash root/usr/bin/sh
 cp "$CARGO_TARGET_DIR/debug/examples/sftp_acceptance" root/usr/bin/check
 cp "$CARGO_TARGET_DIR/debug/hics-fm-fuse" root/usr/bin/
@@ -64,9 +64,12 @@ HICS_BRIDGE_CASE=read timeout 23 check
 mv /usr/bin/short /usr/bin/hics-fm-fuse
 HICS_BRIDGE_CASE=idle timeout 5 check
 echo BRIDGE-PASS
+echo BRIDGE-PASS > /completed
+sync
 GUEST
 chmod +x root/init
 mkfs.ext4 -q -F -d root disk 256M
 timeout 65 qemu-system-x86_64 -accel kvm -cpu host -m 768 -smp 2 -kernel /lib/modules/$v/vmlinuz -drive file=disk,if=virtio,format=raw -net none -display none -serial stdio -no-reboot -append 'root=/dev/vda rw init=/init console=ttyS0 quiet panic=1' >boot.log 2>&1
 tail -15 boot.log
-grep -q '^BRIDGE-PASS' boot.log
+# The VM can reset before its serial console drains. Require durable guest completion.
+debugfs -R 'cat /completed' disk 2>/dev/null | grep -qx 'BRIDGE-PASS'

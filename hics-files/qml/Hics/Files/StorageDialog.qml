@@ -20,6 +20,8 @@ Dialog {
     readonly property var savedPlaces: service.places.length ? JSON.parse(service.places) : []
     readonly property bool anonymousAllowed: ftpFamily || s3Address || address.text.trim().startsWith("davs://")
     readonly property bool anonymous: anonymousAllowed && publicMode.checked
+    property string openingVolume: ""
+    property var mountIssues: ({})
     property var unavailablePlaces: ({})
     property string activePlace: ""
     property bool needsLogin: false
@@ -37,9 +39,12 @@ Dialog {
     Connections {
         target: service
         function onFailureChanged() {
+            if (dialog.openingVolume && ["staleMount","disconnectedMount"].includes(service.failure))
+                dialog.mountIssues = Object.assign({}, dialog.mountIssues, { [dialog.openingVolume]: service.failure })
             if (["connection","offline","timeout","refused"].includes(service.failure)) dialog.unavailablePlaces = Object.assign({}, dialog.unavailablePlaces, { [dialog.activePlace]: true })
         }
         function onRemoteChanged() {
+            filterButton.checked = false
             if (service.remote && !JSON.parse(service.remote).offline) {
                 const updated = Object.assign({}, dialog.unavailablePlaces)
                 delete updated[dialog.activePlace]
@@ -545,6 +550,28 @@ Dialog {
                 color: Theme.onSurface
                 elide: Text.ElideMiddle
             }
+            Label {
+                visible: remoteList.count > 8 && !dialog.document && !dialog.editing
+                color: Theme.onSurfaceVariant
+                font.family: Theme.fontFamily
+                text: (remoteList.settledFirst + 1) + " / " + remoteList.count
+            }
+            ToolbarButton {
+                id: filterButton
+                objectName: "remoteFilterButton"
+                compact: true
+                checkable: true
+                visible: !dialog.document && !dialog.editing
+                enabled: !service.busy
+                symbol: "filter_alt"
+                text: qsTr("Filter by name…")
+                onClicked: if (checked) filterText.forceActiveFocus()
+                onCheckedChanged: if (!checked) {
+                    filterText.clear()
+                    filterTimer.stop()
+                    remoteList.query = ""
+                }
+            }
             ToolbarButton {
                 objectName: "remoteLeave"
                 text: service.busy ? qsTr("Cancel") : dialog.offline ? qsTr("Close snapshot") : qsTr("Disconnect")
@@ -689,39 +716,84 @@ Dialog {
             wrapMode: dialog.ftpFamily && dialog.editing === "upload" ? Text.Wrap : Text.NoWrap
             elide: wrapMode === Text.Wrap ? Text.ElideNone : Text.ElideMiddle
         }
+        LoginField {
+            id: filterText
+            objectName: "remoteFilter"
+            visible: filterButton.checked && !!dialog.listing && !dialog.document && !dialog.editing
+            placeholderText: qsTr("Filter by name…")
+            onTextChanged: if (visible) filterTimer.restart()
+            onAccepted: remoteList.forceActiveFocus()
+            Keys.onEscapePressed: event => {
+                event.accepted = true
+                filterButton.checked = false
+                remoteList.forceActiveFocus()
+            }
+        }
         ListView {
             id: remoteList
-            enabled: !dialog.editing
+            enabled: !dialog.editing && !filterTimer.running
             visible: !!dialog.listing && !dialog.document
             Layout.fillHeight: true
             Layout.fillWidth: true
             clip: true
             spacing: Theme.spaceXS
-            model: dialog.listing?.items || []
+            objectName: "remoteList"
+            property string query: ""
+            readonly property var source: dialog.listing?.items || []
+            readonly property var matches: {
+                if (!query) return null
+                const found = []
+                for (let i=0; i<source.length; ++i) {
+                    if (source[i].label.toLocaleLowerCase().includes(query)) found.push(i)
+                }
+                return found
+            }
+            function sourceRow(i) { return matches ? (matches[i] ?? -1) : i }
+            model: matches ? matches.map(i => source[i]) : source
+            property int settledFirst: 0
+            readonly property int filterDelay: filterTimer.interval
+            readonly property int scrollDelay: rangeTimer.interval
+            onContentYChanged: if (visible) rangeTimer.restart()
+            onCountChanged: { settledFirst = 0; rangeTimer.restart() }
+            Timer {
+                id: filterTimer
+                interval: 120
+                onTriggered: {
+                    remoteList.query = filterText.text.trim().toLocaleLowerCase()
+                    remoteList.currentIndex = remoteList.count ? 0 : -1
+                    remoteList.positionViewAtBeginning()
+                }
+            }
+            Timer {
+                id: rangeTimer
+                interval: 150
+                onTriggered: remoteList.settledFirst = Math.max(0, remoteList.indexAt(1, remoteList.contentY + Theme.spaceXS))
+            }
             ScrollBar.vertical: ScrollBar {}
             Keys.onReturnPressed: if (currentIndex >= 0 && !service.busy) {
-                if (dialog.cameraListing) service.transfer("download", currentIndex, dialog.localFolder, "")
-                else dialog.visitRemote(currentIndex)
+                if (dialog.cameraListing) service.transfer("download", sourceRow(currentIndex), dialog.localFolder, "")
+                else dialog.visitRemote(sourceRow(currentIndex))
             }
             Keys.onPressed: event => { if (event.key === Qt.Key_Backspace && dialog.listing?.back && !service.busy) { event.accepted = true; dialog.visitRemote(-1) } }
             Label {
                 visible: !remoteList.count
                 anchors.centerIn: parent
                 color: Theme.onSurfaceVariant
-                text: qsTr("This folder is empty.")
+                text: remoteList.query ? qsTr("No matches") : qsTr("This folder is empty.")
             }
             delegate: ItemDelegate {
                 id: remoteRow
                 required property var modelData
                 required property int index
                 width: ListView.view.width
-                objectName: "remoteItem-" + index
+                readonly property int sourceIndex: remoteList.sourceRow(index)
+                objectName: "remoteItem-" + sourceIndex
                 enabled: !service.busy && (!dialog.offline || !!modelData.cached)
                 Accessible.name: modelData.label
                 onClicked: {
                     remoteList.currentIndex = index
                     if (dialog.cameraListing) cameraDownload.forceActiveFocus()
-                    else dialog.visitRemote(index)
+                    else dialog.visitRemote(sourceIndex)
                 }
                 contentItem: RowLayout {
                     MaterialIcon { symbol: remoteRow.modelData.folder ? "folder" : "draft"; color: Theme.primary }
@@ -734,46 +806,46 @@ Dialog {
                         color: Theme.onSurface
                     }
                     ToolbarButton {
-                        objectName: "mountRemote-" + remoteRow.index
+                        objectName: "mountRemote-" + remoteRow.sourceIndex
                         visible: !dialog.offline && dialog.listing?.scheme === "sftp" && !remoteRow.modelData.folder && !service.bridgePath.length
                         enabled: !service.busy
                         symbol: "folder_open"
                         compact: true
                         text: qsTr("Mount read-only")
-                        onClicked: service.transfer("bridge", remoteRow.index, "", "")
+                        onClicked: service.transfer("bridge", remoteRow.sourceIndex, "", "")
                     }
                     ToolbarButton {
                         id: cameraDownload
-                        objectName: "downloadRemote-" + remoteRow.index
+                        objectName: "downloadRemote-" + remoteRow.sourceIndex
                         visible: !dialog.offline && !remoteRow.modelData.folder
                         symbol: "download"
                         compact: true
                         text: qsTr("Download")
-                        onClicked: service.transfer("download", remoteRow.index, dialog.localFolder, "")
+                        onClicked: service.transfer("download", remoteRow.sourceIndex, dialog.localFolder, "")
                     }
                     ToolbarButton {
-                        objectName: "copyRemote-" + remoteRow.index
+                        objectName: "copyRemote-" + remoteRow.sourceIndex
                         visible: !dialog.offline && !dialog.basicTransfer && !remoteRow.modelData.folder
                         symbol: "content_copy"
                         compact: true
                         text: qsTr("Make a copy")
-                        onClicked: dialog.edit("copy",remoteRow.index,remoteRow.modelData.label)
+                        onClicked: dialog.edit("copy",remoteRow.sourceIndex,remoteRow.modelData.label)
                     }
                     ToolbarButton {
                         visible: !!remoteRow.modelData.guarded && !!dialog.uploadName
-                        objectName: "replaceRemote-" + remoteRow.index
+                        objectName: "replaceRemote-" + remoteRow.sourceIndex
                         symbol: "upload"
                         compact: true
                         text: qsTr("Replace with selection")
-                        onClicked: dialog.confirmChange("replace", remoteRow.index, remoteRow.modelData.label)
+                        onClicked: dialog.confirmChange("replace", remoteRow.sourceIndex, remoteRow.modelData.label)
                     }
                     ToolbarButton {
                         visible: !!remoteRow.modelData.guarded
-                        objectName: "deleteRemote-" + remoteRow.index
+                        objectName: "deleteRemote-" + remoteRow.sourceIndex
                         symbol: "delete"
                         compact: true
                         text: qsTr("Delete from server")
-                        onClicked: dialog.confirmChange("delete", remoteRow.index, remoteRow.modelData.label)
+                        onClicked: dialog.confirmChange("delete", remoteRow.sourceIndex, remoteRow.modelData.label)
                     }
                     MaterialIcon { visible: !dialog.cameraListing && (!dialog.offline || !!remoteRow.modelData.cached); symbol: "chevron_right"; color: Theme.onSurfaceVariant }
                 }
@@ -866,7 +938,10 @@ Dialog {
                 required property int index
                 required property var modelData
                 width: ListView.view.width
-                function perform(action) { service.request(action, JSON.stringify(modelData)) }
+                function perform(action) {
+                    dialog.openingVolume = modelData.network ? modelData.id : ""
+                    service.request(action, JSON.stringify(modelData))
+                }
                 function showActions(x = Theme.spaceM, y = height) {
                     if (!service.busy && !modelData.network) volumeMenu.popup(volume, x, y)
                 }
@@ -902,6 +977,13 @@ Dialog {
                     id: actions
                     anchors.fill: parent
                     anchors.margins: Theme.spaceM
+                    MaterialIcon {
+                        readonly property string issue: volume.modelData.issue || dialog.mountIssues[volume.modelData.id] || ""
+                        visible: !!volume.modelData.network && !!issue
+                        symbol: "warning"
+                        color: Theme.error
+                        Accessible.name: issue === "staleMount" ? qsTr("The server lost the file handle. Refresh the mount list and reopen the folder.") : qsTr("The file system disconnected. Remount it outside the app, then refresh the list.")
+                    }
                     Label { Layout.fillWidth: true; text: volume.modelData.label; textFormat: Text.PlainText; elide: Text.ElideMiddle; color: Theme.onSurface }
                     ToolbarButton {
                         objectName: "cameraImport-" + volume.index

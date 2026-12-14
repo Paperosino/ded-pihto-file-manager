@@ -10,7 +10,7 @@ use std::{
     path::Path,
 };
 
-use hics_fm_vfs::mounts::unescape;
+use hics_fm_vfs::mounts::{self, MountIssue, unescape};
 pub use hics_fm_vfs::mounts::{MountedKind, listing_kind};
 
 fn entry(line: &[u8]) -> Option<Value> {
@@ -46,7 +46,15 @@ pub(super) fn list(cancel: &Cancellable) -> Result<Vec<Value>> {
         if cancel.is_cancelled() {
             return Err("cancelled");
         }
-        if let Some(row) = entry(&line.map_err(|_| "unavailable")?) {
+        if let Some(mut row) = entry(&line.map_err(|_| "unavailable")?) {
+            if let Some(issue) =
+                row["id"].as_str().and_then(|v| v.parse().ok()).and_then(mounts::issue)
+            {
+                row["issue"] = json!(match issue {
+                    MountIssue::Stale => "staleMount",
+                    MountIssue::Disconnected => "disconnectedMount",
+                });
+            }
             rows.push(row);
         }
     }
@@ -67,7 +75,14 @@ pub(super) fn open(row: &Value, cancel: &Cancellable) -> Result<Value> {
             return Err("cancelled");
         }
         // Re-read mountinfo even on retry. Never follow a substituted mount.
-        if !list(cancel)?.contains(row) {
+        let identity = |mut v: Value| {
+            if let Some(obj) = v.as_object_mut() {
+                obj.remove("issue");
+            }
+            v
+        };
+        let expected = identity(row.clone());
+        if !list(cancel)?.into_iter().any(|v| identity(v) == expected) {
             return Err("changed");
         }
         let uri = row["uri"].as_str().ok_or("invalid")?;
@@ -75,11 +90,15 @@ pub(super) fn open(row: &Value, cancel: &Cancellable) -> Result<Value> {
         let path = Path::new(OsStr::from_bytes(location.local_bytes()));
         let id = row["id"].as_str().and_then(|v| v.parse().ok()).ok_or("invalid")?;
         match probe(path, id) {
-            Ok(true) if !cancel.is_cancelled() => return Ok(json!({"open":uri})),
+            Ok(true) if !cancel.is_cancelled() => {
+                mounts::mark(id, None);
+                return Ok(json!({"open":uri}));
+            },
             Ok(true) => return Err("cancelled"),
             Ok(false) => return Err("changed"),
             Err(error) => match failure(row, error, first) {
                 "retry" => {
+                    mounts::mark(id, Some(MountIssue::Stale));
                     first = false;
                     let (tx, rx) = std::sync::mpsc::channel::<()>();
                     let handler = cancel.connect_cancelled(move |_| drop(tx));
@@ -87,6 +106,10 @@ pub(super) fn open(row: &Value, cancel: &Cancellable) -> Result<Value> {
                     if let Some(id) = handler {
                         cancel.disconnect_cancelled(id);
                     }
+                },
+                "disconnectedMount" => {
+                    mounts::mark(id, Some(MountIssue::Disconnected));
+                    return Err("disconnectedMount");
                 },
                 code => return Err(code),
             },

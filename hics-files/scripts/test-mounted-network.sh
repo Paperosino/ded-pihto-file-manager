@@ -15,6 +15,12 @@ if [[ -n $mtp_package ]]; then
     expected=$(pacman -Sp --print-format '%h' gvfs-mtp | tail -1)
     [[ $(sha256sum "$mtp_package" | cut -d' ' -f1) == "$expected" ]]
 fi
+sshfs_package=${HICS_SSHFS_PACKAGE:-}
+if [[ -n $sshfs_package ]];then
+    sshfs_package=$(realpath "$sshfs_package")
+    digest=$(pacman -Sp --print-format '%h' extra/sshfs | tail -1)
+    [[ $(sha256sum "$sshfs_package" | cut -d' ' -f1) == "$digest" ]]
+fi
 work=$(mktemp -d "$rootdir/mounts.XXXXXXXX")
 echo "Guest output in $work/boot.log"
 cd "$work"
@@ -31,6 +37,13 @@ strip root/usr/bin/check
 cp /etc/{netconfig,services,protocols} root/etc/
 usb=()
 extra=()
+if [[ -n $sshfs_package ]]; then
+    bsdtar xf "$sshfs_package" -C root usr/bin/sshfs
+    cp /usr/lib/ssh/sftp-server root/usr/bin/
+    cp /usr/bin/fusermount3 root/usr/bin/
+    printf '%s\n' '#!/bin/bash' 'exec /usr/bin/sftp-server' >root/usr/bin/loopback
+    chmod +x root/usr/bin/loopback
+fi
 if [[ -n $mtp_package ]]; then
     mkdir -p data root/{root,var/lib/dbus}
     echo 'MTP via USB' >data/camera.txt
@@ -47,7 +60,7 @@ if [[ -n $mtp_package ]]; then
     ln -s ../../bin/udevadm root/usr/lib/systemd/systemd-udevd
     extra=(root/usr/lib/{gvfs*,gio/modules/*.so,udev/mtp-probe})
 fi
-for i in root/usr/bin/* "${extra[@]}";do ldd "$i";done|awk '/=> \//{print $3} /^\s*\//{print $1}'|grep -v ld-linux|sort -u|xargs -r cp -L -t root/usr/lib/
+for i in root/usr/bin/* "${extra[@]}";do [[ $i == root/usr/bin/loopback ]] || ldd "$i";done|awk '/=> \//{print $3} /^\s*\//{print $1}'|grep -v ld-linux|sort -u|xargs -r cp -L -t root/usr/lib/
 cp -L /lib64/ld-linux-x86-64.so.2 root/usr/lib/
 for i in nfsd nfsv4 fuse;do modprobe --show-depends $i |awk '/^insmod/{print $2}'|xargs -r cp --parents -t root/;done
 cp /lib/modules/$v/modules.* root/lib/modules/$v/
@@ -101,6 +114,19 @@ kill -KILL "$daemon"
 wait "$daemon" || true
 check gone
 umount /mnt
+if [[ -x /usr/bin/sshfs ]];then
+    sshfs fixture:/export /mnt -f -o ssh_command=/usr/bin/loopback &
+    daemon=$!
+    timeout 5 bash -c 'until grep -q " /mnt .* - fuse.sshfs" /proc/self/mountinfo;do sleep 0.05;done'
+    check fuse
+    kill -STOP "$daemon"
+    check frozen
+    kill -KILL "$daemon"
+    wait "$daemon" || true
+    check gone
+    umount /mnt
+    echo PASS: sshfs disconnect
+fi
 fi
 if [[ -x /usr/lib/gvfsd-mtp ]];then
 modprobe fuse
@@ -118,6 +144,8 @@ if [[ -f /native-only ]];then
 if [[ ! -f /disconnect ]]; then
     timeout 12 check mtp-native
     echo MOUNTS-PASS
+echo MOUNTS-PASS > /completed
+sync
     exit 0
 fi
 timeout 12 check mtp-disconnect >/run/drop.log 2>&1 &
@@ -127,6 +155,8 @@ echo 1 >/sys/bus/usb/devices/1-1/remove
 wait "$client" || { cat /run/drop.log; exit 1; }
 cat /run/drop.log
 echo MOUNTS-PASS
+echo MOUNTS-PASS > /completed
+sync
 exit 0
 fi
 /usr/lib/gvfsd &
@@ -138,12 +168,14 @@ timeout 10 check mtp
 kill -STOP "$daemon"
 timeout 7 check mtp-drop >/run/drop.log &
 client=$!
-timeout 2 bash -c 'until grep -q MTP-ADMITTED /run/drop.log; do sleep 0.05;done'
+timeout 2 bash -c 'until grep -q MTP-ADMITTED /run/drop.log; do sleep 0.05;done' || { cat /run/drop.log; exit 1; }
 echo 1 >/sys/bus/usb/devices/1-1/remove
 wait "$client"
 cat /run/drop.log
 fi
 echo MOUNTS-PASS
+echo MOUNTS-PASS > /completed
+sync
 GUEST
 chmod +x root/init
 if [[ ${HICS_NATIVE_ONLY:-0} == 1 ]]; then touch root/native-only; fi
@@ -152,7 +184,8 @@ mkfs.ext4 -q -F -d root disk 512M
 timeout 75 qemu-system-x86_64 -accel kvm -cpu host -m 768 -smp 2 -kernel /lib/modules/$v/vmlinuz -drive file=disk,if=virtio,format=raw -net none "${usb[@]}" -display none -serial stdio -no-reboot -append 'root=/dev/vda rw init=/init console=ttyS0 quiet panic=1' >boot.log 2>&1
 
 grep '^PASS:' boot.log
-grep -q '^MOUNTS-PASS' boot.log
+# The VM can reset before its serial console drains. Require durable guest completion.
+debugfs -R 'cat /completed' disk 2>/dev/null | grep -qx 'MOUNTS-PASS'
 if [[ -n $mtp_package ]]; then
     case ${HICS_NATIVE_ONLY:-0} in
         1) grep -q '^PASS: MTP cancel' boot.log ;;

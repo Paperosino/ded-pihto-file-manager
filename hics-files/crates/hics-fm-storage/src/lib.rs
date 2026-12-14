@@ -278,7 +278,7 @@ fn with_shares(mut rows: Vec<Value>, cancel: &Cancellable) -> Value {
         rows.extend(shares);
     }
     rows.extend(mtp::devices());
-    json!({"rows":rows,"routes":routes::load(),"places":places::action("places","").ok().and_then(|v|v.get("places").cloned()).unwrap_or_else(||json!([]))})
+    json!({"rows":rows,"places":places::action("places","").ok().and_then(|v|v.get("places").cloned()).unwrap_or_else(||json!([]))})
 }
 fn confirmed_path(before: &Value, path: &Path, rows: &[Value]) -> Result<Value> {
     let uri = local(path).map_err(|_| "unconfirmed")?;
@@ -307,11 +307,16 @@ pub async fn request(
     let deadline = std::time::Duration::from_secs(if fuse { 4 } else { 30 });
     let work = cancel.clone();
     let task = async move {
+        let smb = action == "list" && routes::smb_available().await;
         let permit = slots.acquire().await.map_err(|_| "unavailable")?;
         tokio::task::spawn_blocking(move || {
             let _permit = permit;
             let _admission = admission;
-            execute(&action, &input, &work)
+            let mut value = execute(&action, &input, &work)?;
+            if action == "list" {
+                value["routes"] = routes::load(smb);
+            }
+            Ok(value)
         })
         .await
         .map_err(|_| "unavailable")?

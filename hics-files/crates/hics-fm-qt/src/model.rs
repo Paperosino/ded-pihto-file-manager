@@ -3776,10 +3776,10 @@ pub(crate) async fn collect(
     refresh: bool,
     mime_rows: Arc<crate::row::MimeRows>,
 ) -> Result<Vec<DirEntry>, VfsError> {
-    use hics_fm_storage::MountedKind;
+    use hics_fm_vfs::mounts::{self, MountIssue, MountedKind};
     context.check()?;
-    let Some(kind) = hics_fm_storage::listing_kind(uri).await else {
-        return collect_once(uri, context, sort, refresh, mime_rows).await;
+    let Some((kind, id)) = mounts::listing_mount(uri).await else {
+        return collect_once(uri, context, sort, refresh, false, mime_rows).await;
     };
     let mut child = context.child();
     let now = std::time::Instant::now();
@@ -3788,12 +3788,27 @@ pub(crate) async fn collect(
     child.deadline = Some(end);
     let token = child.cancellation.clone();
     let work = async {
-        let result = collect_once(uri, child.child(), sort, false, Arc::clone(&mime_rows)).await;
+        let result =
+            collect_once(uri, child.child(), sort, false, true, Arc::clone(&mime_rows)).await;
         if kind == MountedKind::Nfs
             && matches!(&result,Err(VfsError::Io{source,..}) if source.raw_os_error()==Some(libc::ESTALE))
         {
+            mounts::mark(id, Some(MountIssue::Stale));
+            mime_rows.write().unwrap_or_else(std::sync::PoisonError::into_inner).clear();
             tokio::time::sleep(std::time::Duration::from_secs(2)).await;
-            return collect_once(uri, child.child(), sort, false, mime_rows).await;
+            let retry = collect_once(uri, child.child(), sort, false, true, mime_rows).await;
+            if retry.is_ok() {
+                mounts::mark(id, None);
+            }
+            return retry;
+        }
+        if kind == MountedKind::Fuse
+            && matches!(&result, Err(VfsError::Io{source,..}) if matches!(source.raw_os_error(),Some(libc::ENOTCONN|libc::EIO)))
+        {
+            mounts::mark(id, Some(MountIssue::Disconnected));
+            mime_rows.write().unwrap_or_else(std::sync::PoisonError::into_inner).clear();
+        } else if result.is_ok() {
+            mounts::mark(id, None);
         }
         result
     };
@@ -3809,6 +3824,7 @@ async fn collect_once(
     context: OpContext,
     sort: EntrySort,
     refresh: bool,
+    mounted: bool,
     mime_rows: Arc<crate::row::MimeRows>,
 ) -> Result<Vec<DirEntry>, VfsError> {
     let mut options = ListOptions::default();
@@ -3820,7 +3836,17 @@ async fn collect_once(
     let mut stream = LocalBackend.list(uri, options, context.child())?;
     let mut entries = Vec::new();
     let mut complete = false;
-    while let Some(batch) = stream.next().await {
+    let mut first = mounted;
+    loop {
+        let next = if first {
+            first = false;
+            tokio::time::timeout(hics_fm_vfs::mounts::FIRST_BATCH, stream.next())
+                .await
+                .map_err(|_| VfsError::Timeout)?
+        } else {
+            stream.next().await
+        };
+        let Some(batch) = next else { break };
         let batch = batch?;
         complete |= batch.complete;
         entries.extend(batch.entries);

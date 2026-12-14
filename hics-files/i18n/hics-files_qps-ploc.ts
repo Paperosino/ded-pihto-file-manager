@@ -1936,6 +1936,14 @@
     <context>
         <name>StorageDialog</name>
         <message>
+            <source>Filter by name…</source>
+            <translation>⟦Filter by name…⟧</translation>
+        </message>
+        <message>
+            <source>No matches</source>
+            <translation>⟦No matches⟧</translation>
+        </message>
+        <message>
             <source>Cannot read network.toml. Using default providers.</source>
             <translation>⟦Cannot read network.toml. Using default providers.⟧</translation>
         </message>

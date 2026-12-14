@@ -67,6 +67,9 @@ fn plan(address: &str, source: &str) -> Value {
 
 pub(crate) fn resolve(address: &str, cancel: &Cancellable) -> Result<Value> {
     let source = source(address)?;
+    if crate::routes::load(false)["nfs"] == true {
+        return crate::mount_gvfs(address, "nfs", cancel);
+    }
     let file = File::open("/proc/self/mountinfo").map_err(|_| "unavailable")?;
     for line in BufReader::new(file.take(8 * 1024 * 1024)).split(b'\n') {
         if cancel.is_cancelled() {

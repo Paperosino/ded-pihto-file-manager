@@ -13,14 +13,29 @@ use std::{
     pin::Pin,
 };
 
+mod flight;
+
 pub(crate) fn stat(
     uri: Uri,
     follow: Follow,
     sync: StatSync,
     context: OpContext,
 ) -> Pin<Box<dyn Future<Output = Result<StatxLike, VfsError>> + Send>> {
-    crate::blocking::run(context, move || {
-        observe(&uri, follow, sync).map_err(|error| VfsError::from_io(error, &uri))
+    Box::pin(async move {
+        let mut context = context;
+        let limit = std::time::Instant::now() + hics_fm_vfs::mounts::STAT_LIMIT;
+        context.deadline = Some(context.deadline.map_or(limit, |d| d.min(limit)));
+        let work = || {
+            let target = uri.clone();
+            crate::blocking::run(context.child(), move || {
+                observe(&target, follow, sync).map_err(|error| VfsError::from_io(error, &target))
+            })
+        };
+        if sync == StatSync::Cached {
+            flight::lookup(&uri, follow, &context, work).await
+        } else {
+            work().await
+        }
     })
 }
 

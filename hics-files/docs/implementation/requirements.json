@@ -8980,12 +8980,12 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 143,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "Optional network.toml overrides for SFTP, SMB and DAVS. SMB uses GVfs by default when supported."
+    "Storage provider selection uses the supported GIO schemes, build features and private network.toml overrides (sftp, smb, davs, nfs). FTP(S) and S3 are native. Cloud credentials remain with GVfs. Existing external mounts stay local. WebDAV is HTTPS only."
    ],
    "verification_evidence": [
-    "route_matrix and real provider selection via StorageDialog. NFS override pending."
+    "route_matrix tests overrides including kernel vs GVfs. GUI storage opens with a private sftp=gvfs file, checks the actual toggle and hidden credential field, then exercises the isolated missing-provider result."
    ]
   },
   {
@@ -9006,12 +9006,12 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 145,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-storage/src/lib.rs + crates/hics-fm-qt/src/storage.rs: Deadline and cancellable for initial GIO mount request. Live provider cancellation unverified."
+    "StorageModel uses cancellation scopes and 30/300 s outer deadlines. Mount requests use Cancellable plus timeouts, native workers close on drop, MTP and FUSE have separate stall limits. Deadlines bound the caller even if a kernel operation cannot be interrupted."
    ],
    "verification_evidence": [
-    "scripts/batch-rename-smoke.py --flow storage with private bus, local GIO only. No real devices or remote hosts."
+    "SFTP acceptance aborts a live stalled READDIR and requires the peer to observe transport close. Guest hard NFS cancellation, hanging SSHFS and suspended USB provider also exercised."
    ]
   },
   {
@@ -9263,9 +9263,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 301,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Cancelling the owning SFTP task drops its client/session and closes the outstanding channel. The transport does not depend on the server sending a directory reply."
+   ],
+   "verification_evidence": [
+    "sftp_acceptance waits for the server-side READDIR count to reach 1 before cancellation. The session-end event unblocks the peer and the counter must return to 0 within 100 ms."
+   ]
   },
   {
    "id": "REQ-NET-025",
@@ -9385,12 +9389,12 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 453,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "shares.rs and FolderModel classify NFS by the longest matching mount prefix. Bounded listing uses cached statx. Configurable network TTL pending."
+    "Network mount policy follows the kernel mount ID and longest mount prefix. NFS uses network revalidation (5 s active / 30 s background), bounded first batch and individual metadata requests, plus an overall mount deadline."
    ],
    "verification_evidence": [
-    "mounted_path_uses_component_boundaries and scripts/test-mounted-network.sh verify kernel mount and descendant classification."
+    "network_mount_never_uses_local_one_second_ttl, mounted_path_uses_component_boundaries and mount_acceptance compare actual NFS ID and network bounds on guest kernel mounts including hard NFS."
    ]
   },
   {
@@ -9398,12 +9402,12 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 454,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "Storage open re-probes the mount, FolderModel retries an NFS listing once with a fresh stream. Full path cache invalidation and volume-wide stale state pending."
+    "ESTALE marks the mount stale, drops folder MIME observations and retries once after 2 s with a new directory stream or reopened descriptor. Persistent failure reports staleMount or stale. A successful probe clears the issue."
    ],
    "verification_evidence": [
-    "scripts/test-mounted-network.sh removes an exported subdirectory. Real ESTALE on open returns staleMount in 2.001 seconds. Restart also tested."
+    "Guest removes an exported directory, checks real ESTALE, time and the stale marker after re-enumeration. Stops and restarts the kernel server and verifies live open."
    ]
   },
   {
@@ -9729,12 +9733,12 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 693,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "FUSE mount open uses four seconds. FolderModel bounds listing and uses cached statx. Per-operation first-byte timing pending."
+    "FUSE subtype detection selects network scheduling, cached statx with no extra file attribute cache, 4 s single-stat/attach limits and a 5 s first-batch limit."
    ],
    "verification_evidence": [
-    "scripts/test-mounted-network.sh verifies live FUSE and recovery notice after daemon death. Mount tests cover nested local paths."
+    "mount_acceptance checks classification and actual mount ID. Real SSHFS suspended in the KVM guest timed out near 4 s. Nested local mount and remote polling tests run in hics-fm-vfs."
    ]
   },
   {
@@ -9742,12 +9746,12 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 694,
    "level": "SHOULD",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "shares.rs maps EIO and ENOTCONN on opening FUSE to disconnectedMount. StorageDialog recommends remounting externally."
+    "EIO/ENOTCONN from external FUSE marks the volume disconnected. StorageDialog shows a status icon and remount guidance. Only a successful fresh probe clears the backend marker."
    ],
    "verification_evidence": [
-    "scripts/test-mounted-network.sh kills rofiles-fuse after opening. Persistent disconnected row and sshfs test pending."
+    "scripts/test-mounted-network.sh with HICS_SSHFS_PACKAGE kills sshfs and rofiles-fuse. Checks disconnectedMount and the retained marker after refreshing the list. Unit coverage for both errno values."
    ]
   },
   {
@@ -10139,18 +10143,26 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 1105,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "StorageDialog uses a 120 ms filter timer and a 150 ms visible-position timer. Actions resolve display indices to the corresponding source entries."
+   ],
+   "verification_evidence": [
+    "Storage GUI probe in both locales checks the two timer intervals, replaces the query before it settles, verifies the second source row remains actionable, then clears the filter."
+   ]
   },
   {
    "id": "REQ-NET-097",
    "source": "docs/spec/17-network-remote.md",
    "line": 1106,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "metadata/flight.rs joins concurrent cached stat observations by raw name and follow mode. Later observations, explicit refreshes and mutations never reuse a completed result."
+   ],
+   "verification_evidence": [
+    "scroll_profile_joins_overlapping_stats_only performs 100 real observations for 250 requests across 50 files, including a changed result after every write. A separate cancellation test covers independent followers and leader loss."
+   ]
   },
   {
    "id": "REQ-NET-098",

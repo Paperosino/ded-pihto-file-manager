@@ -61,10 +61,12 @@ impl PollPolicy {
             return None;
         }
         match self.state {
-            PollState::Active | PollState::Visible if self.network => Some(Duration::from_secs(10)),
+            PollState::Active | PollState::Visible if self.network => {
+                Some(crate::mounts::ACTIVE_TTL)
+            },
             PollState::Active => Some(Duration::from_secs(1)),
             PollState::Visible => Some(Duration::from_secs(5)),
-            PollState::Background => Some(Duration::from_secs(30)),
+            PollState::Background => Some(crate::mounts::BACKGROUND_TTL),
             PollState::Suspended => None,
         }
     }
@@ -77,7 +79,7 @@ mod tests {
         let now = Instant::now();
         let mut policy = PollPolicy::network(now);
         for (state, seconds) in
-            [(PollState::Active, 10), (PollState::Visible, 10), (PollState::Background, 30)]
+            [(PollState::Active, 5), (PollState::Visible, 5), (PollState::Background, 30)]
         {
             policy.set_state(state, now);
             assert_eq!(policy.interval(now), Some(Duration::from_secs(seconds)));
@@ -95,12 +97,12 @@ mod tests {
         policy.set_state(PollState::Background, start);
         assert_eq!(
             policy.interval(start + Duration::from_secs(599)),
-            Some(Duration::from_secs(30))
+            Some(crate::mounts::BACKGROUND_TTL)
         );
         let later = start + Duration::from_secs(600);
         assert_eq!(policy.interval(later), None);
         policy.touch(later);
-        assert_eq!(policy.interval(later), Some(Duration::from_secs(30)));
+        assert_eq!(policy.interval(later), Some(crate::mounts::BACKGROUND_TTL));
         policy.set_state(PollState::Suspended, later);
         assert_eq!(policy.interval(later), None);
         policy.touch(later);

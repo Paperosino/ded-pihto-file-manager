@@ -3025,6 +3025,14 @@ Details: %2</source>
     <context>
         <name>StorageDialog</name>
         <message>
+            <source>Filter by name…</source>
+            <translation>Фильтр по имени…</translation>
+        </message>
+        <message>
+            <source>No matches</source>
+            <translation>Нет совпадений</translation>
+        </message>
+        <message>
             <source>Cannot read network.toml. Using default providers.</source>
             <translation>Не удалось прочитать network.toml. Используются стандартные настройки подключений.</translation>
         </message>

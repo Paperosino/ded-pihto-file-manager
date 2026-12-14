@@ -29,12 +29,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             use hics_fm_storage::{MountedKind, listing_kind};
             let path =
                 hics_fm_core::Uri::parse("file:///mnt/child").map_err(|_| "invalid location")?;
-            let expected = if matches!(mode.as_str(), "fuse" | "gone") {
+            let expected = if matches!(mode.as_str(), "fuse" | "frozen" | "gone") {
                 MountedKind::Fuse
             } else {
                 MountedKind::Nfs
             };
             assert_eq!(listing_kind(&path).await, Some(expected));
+            let actual = hics_fm_vfs::mounts::listing_mount(&path).await.ok_or("mount id")?;
+            assert_eq!(row["id"], actual.1.to_string());
+            assert_eq!(hics_fm_vfs::mounts::STAT_LIMIT, Duration::from_secs(4));
+            assert_eq!(hics_fm_vfs::mounts::FIRST_BATCH, Duration::from_secs(5));
         }
         if mode == "mtp-drop" {
             tokio::spawn(async {
@@ -43,26 +47,39 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
             });
         }
-        let result =
-            if mode.starts_with("mtp") || matches!(mode.as_str(), "fuse" | "gone" | "stale") {
-                request("open".into(), row.to_string(), token.clone(), &SLOTS).await
-            } else {
-                if mode == "cancel" {
-                    let signal = token.clone();
-                    tokio::spawn(async move {
-                        tokio::time::sleep(Duration::from_millis(300)).await;
-                        cancel(&signal);
-                    });
-                }
-                request("connect".into(), "nfs://127.0.0.1/".into(), token.clone(), &SLOTS).await
-            };
+        let result = if mode.starts_with("mtp")
+            || matches!(mode.as_str(), "fuse" | "frozen" | "gone" | "stale")
+        {
+            request("open".into(), row.to_string(), token.clone(), &SLOTS).await
+        } else {
+            if mode == "cancel" {
+                let signal = token.clone();
+                tokio::spawn(async move {
+                    tokio::time::sleep(Duration::from_millis(300)).await;
+                    cancel(&signal);
+                });
+            }
+            request("connect".into(), "nfs://127.0.0.1/".into(), token.clone(), &SLOTS).await
+        };
         match mode.as_str() {
             "cancel" => {
                 assert_eq!(result, Err("cancelled"));
                 assert!(start.elapsed() < Duration::from_secs(2));
             },
+            "frozen" => {
+                assert_eq!(result, Err("timeout"));
+                assert!((4..5).contains(&start.elapsed().as_secs()));
+            },
             "stale" => {
                 assert_eq!(result, Err("staleMount"));
+                let fresh = execute("list", "", &Cancellable::new())?;
+                assert!(
+                    fresh["rows"]
+                        .as_array()
+                        .ok_or("rows")?
+                        .iter()
+                        .any(|r| r["id"] == row["id"] && r["issue"] == "staleMount")
+                );
                 assert!((2..4).contains(&start.elapsed().as_secs()));
             },
             "timeout" => {
@@ -101,7 +118,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 assert_eq!(result, Err("mtpUnavailable"));
                 assert!(start.elapsed() < Duration::from_secs(5));
             },
-            "gone" => assert_eq!(result, Err("disconnectedMount")),
+            "gone" => {
+                assert_eq!(result, Err("disconnectedMount"));
+                let fresh = execute("list", "", &Cancellable::new())?;
+                assert!(
+                    fresh["rows"]
+                        .as_array()
+                        .ok_or("rows")?
+                        .iter()
+                        .any(|r| r["id"] == row["id"] && r["issue"] == "disconnectedMount")
+                );
+            },
             "live" | "fuse" => assert_eq!(result?["open"], uri),
             _ => return Err("unknown mode"),
         }

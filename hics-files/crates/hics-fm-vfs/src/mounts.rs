@@ -54,17 +54,63 @@ pub enum MountedKind {
     Fuse,
 }
 
+/// Upper bound for individual observations even when the kernel cannot interrupt a syscall.
+pub const STAT_LIMIT: std::time::Duration = std::time::Duration::from_secs(4);
+/// Bound the first listing response from a user-space mount.
+pub const FIRST_BATCH: std::time::Duration = std::time::Duration::from_secs(5);
+/// Foreground attribute revalidation interval for remote volumes.
+pub const ACTIVE_TTL: std::time::Duration = std::time::Duration::from_secs(5);
+/// Background attribute revalidation interval.
+pub const BACKGROUND_TTL: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// Observed volume state, keyed by Linux mount ID, never by server address.
+#[derive(Clone, Copy, Eq, PartialEq, Debug)]
+pub enum MountIssue {
+    /// The exported object no longer has a valid file handle.
+    Stale,
+    /// A userspace filesystem stopped serving requests.
+    Disconnected,
+}
+static ISSUES: std::sync::Mutex<std::collections::BTreeMap<u64, MountIssue>> =
+    std::sync::Mutex::new(std::collections::BTreeMap::new());
+/// Mark the failing mount until a successful fresh probe.
+pub fn mark(id: u64, issue: Option<MountIssue>) {
+    let mut map = ISSUES.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some(issue) = issue {
+        if map.len() >= 256 && !map.contains_key(&id) {
+            map.pop_first();
+        }
+        map.insert(id, issue);
+    } else {
+        map.remove(&id);
+    }
+}
+/// Get the last unresolved issue of a volume.
+pub fn issue(id: u64) -> Option<MountIssue> {
+    ISSUES.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get(&id).copied()
+}
+
 /// Resolve on the blocking pool. A mount type is only a scheduling hint.
 pub async fn listing_kind(uri: &hics_fm_core::Uri) -> Option<MountedKind> {
+    listing_mount(uri).await.map(|(kind, _)| kind)
+}
+
+/// Return the classification and mount ID in one mountinfo traversal.
+pub async fn listing_mount(uri: &hics_fm_core::Uri) -> Option<(MountedKind, u64)> {
     let uri = uri.clone();
     tokio::task::spawn_blocking(move || {
         let path = Path::new(OsStr::from_bytes(uri.local_bytes()));
         let file = File::open("/proc/self/mountinfo").ok()?;
         let mut best = None;
         for line in BufReader::new(file.take(8 * 1024 * 1024)).split(b'\n') {
-            if let Some(candidate) = mounted_kind(&line.ok()?, path) {
+            let line = line.ok()?;
+            if let Some(candidate) = mounted_kind(&line, path) {
                 if best.is_none_or(|(len, _)| candidate.0 >= len) {
-                    best = Some(candidate);
+                    let id = std::str::from_utf8(line.split(|c| *c == b' ').next()?)
+                        .ok()?
+                        .parse()
+                        .ok()?;
+                    best = Some((candidate.0, candidate.1.map(|kind| (kind, id))));
                 }
             }
         }

@@ -15,6 +15,13 @@ struct Overrides {
     sftp: Option<Provider>,
     smb: Option<Provider>,
     davs: Option<Provider>,
+    nfs: Option<NfsProvider>,
+}
+#[derive(Deserialize, Copy, Clone, PartialEq)]
+#[serde(rename_all = "lowercase")]
+enum NfsProvider {
+    Kernel,
+    Gvfs,
 }
 #[derive(Deserialize, Copy, Clone, PartialEq)]
 #[serde(rename_all = "lowercase")]
@@ -30,13 +37,27 @@ fn choose(text: &str, smb_gvfs: bool, sftp: bool) -> Value {
     let system = Some(Provider::Gvfs);
     json!({
         "invalid":invalid,
+        "nfs":routes.nfs==Some(NfsProvider::Gvfs),
         "sftp":!sftp || routes.sftp==system,
         "sftpRequired":!sftp,
         "smb":routes.smb.map_or(smb_gvfs,|v|v==Provider::Gvfs),
         "davs":routes.davs==system
     })
 }
-pub(super) fn load() -> Value {
+/// A suspended GVfs broker must not prevent device enumeration. Only one
+/// blocking discovery may be outstanding, even after caller cancellation.
+pub(super) async fn smb_available() -> bool {
+    static PROBE: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
+    let Ok(permit) = PROBE.try_acquire() else {
+        return false;
+    };
+    let probe = tokio::task::spawn_blocking(move || {
+        let _permit = permit;
+        gio::Vfs::default().supported_uri_schemes().iter().any(|s| s.as_str() == "smb")
+    });
+    matches!(tokio::time::timeout(std::time::Duration::from_millis(750), probe).await, Ok(Ok(true)))
+}
+pub(super) fn load(smb: bool) -> Value {
     let path = gio::glib::user_config_dir().join("hics-files/network.toml");
     let bytes = crate::places::bytes(&path, 16384);
     let text = match &bytes {
@@ -44,12 +65,13 @@ pub(super) fn load() -> Value {
         Ok(Some(data)) => std::str::from_utf8(data).unwrap_or("["),
         Err(_) => "[",
     };
-    let smb = gio::Vfs::default().supported_uri_schemes().iter().any(|s| s.as_str() == "smb");
     choose(text, smb, cfg!(feature = "native-sftp"))
 }
 
 #[test]
 fn route_matrix() {
+    assert_eq!(choose("[backends]\nnfs='gvfs'", true, true)["nfs"], true);
+    assert_eq!(choose("[backends]\nnfs='kernel'", true, true)["nfs"], false);
     for available in [true, false] {
         let routes = choose("", available, true);
         assert_eq!(routes["smb"], available);

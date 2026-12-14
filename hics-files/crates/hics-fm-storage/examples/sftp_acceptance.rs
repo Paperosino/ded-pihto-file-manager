@@ -22,6 +22,9 @@ static SPACE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new
 const HALF: u64 = 512 * 1024;
 static RESUMED_AT: AtomicUsize = AtomicUsize::new(0);
 static PASSWORDS: AtomicUsize = AtomicUsize::new(0);
+static LIST_STARTED: tokio::sync::Notify = tokio::sync::Notify::const_new();
+static LIST_ENDED: tokio::sync::Notify = tokio::sync::Notify::const_new();
+static LIST_INFLIGHT: AtomicUsize = AtomicUsize::new(0);
 static MODE: AtomicUsize = AtomicUsize::new(0);
 static REFUSED: AtomicUsize = AtomicUsize::new(0);
 static DOWN: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
@@ -161,6 +164,13 @@ impl russh_sftp::server::Handler for Listing {
         Ok(Handle { id, handle: path })
     }
     async fn readdir(&mut self, id: u32, _: String) -> Reply<Name> {
+        if MODE.load(SeqCst) == 93 {
+            LIST_INFLIGHT.fetch_add(1, SeqCst);
+            LIST_STARTED.notify_one();
+            LIST_ENDED.notified().await;
+            LIST_INFLIGHT.fetch_sub(1, SeqCst);
+            return Err(StatusCode::Eof);
+        }
         if self.done {
             return Err(StatusCode::Eof);
         }
@@ -341,11 +351,15 @@ async fn exercise() -> TestResult {
             }
             let config = if switch.load(SeqCst) { rotated.clone() } else { config.clone() };
             let approved = approved.clone();
+            let cancellation_probe = MODE.load(SeqCst) == 93;
             tokio::spawn(async move {
                 if let Ok(session) =
                     server::run_stream(config, stream, TestPeer(None, approved)).await
                 {
                     let _ = session.await;
+                    if cancellation_probe {
+                        LIST_ENDED.notify_one();
+                    }
                 }
             });
         }
@@ -419,6 +433,30 @@ async fn exercise() -> TestResult {
     assert_eq!(login("local-fixture").await.err(), Some("hostKey"));
     write_key(&key)?;
     assert_eq!(login("wrong").await.err(), Some("signIn"));
+    MODE.store(93, SeqCst);
+    let pending = tokio::spawn({
+        let url = url.clone();
+        async move {
+            Browser::connect(&url, "fixture".into(), Zeroizing::new("local-fixture".to_owned()))
+                .await
+        }
+    });
+    tokio::time::timeout(Duration::from_secs(3), LIST_STARTED.notified()).await?;
+    assert_eq!(LIST_INFLIGHT.load(SeqCst), 1);
+    let cancelled = std::time::Instant::now();
+    pending.abort();
+    assert!(pending.await.err().is_some_and(|e| e.is_cancelled()));
+    tokio::time::timeout(Duration::from_millis(100), async {
+        while LIST_INFLIGHT.load(SeqCst) > 0 {
+            tokio::task::yield_now().await;
+        }
+    })
+    .await?;
+    println!(
+        "PASS: cancelled READDIR, peer observed transport close, zero in flight in {:?}",
+        cancelled.elapsed()
+    );
+    MODE.store(0, SeqCst);
     let (mut browser, view) = login("local-fixture").await?;
     assert_eq!(view["items"][0]["label"], "read me.txt");
     assert_eq!(browser.select(0).await?["preview"], "local preview");
