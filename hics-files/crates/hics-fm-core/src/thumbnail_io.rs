@@ -310,7 +310,20 @@ impl CacheDir {
         {
             return Err(io::Error::other("cache temporary was replaced"));
         }
-        fs::renameat_with(&self.fd, &temporary, &self.fd, name, RenameFlags::NOREPLACE)?;
+        if let Err(error) =
+            fs::renameat_with(&self.fd, &temporary, &self.fd, name, RenameFlags::NOREPLACE)
+        {
+            // NOREPLACE decides publication. Classify an occupied symlink as
+            // refused input rather than reporting a regular competing publisher.
+            if error == Errno::EXIST
+                && fs::statat(&self.fd, name, AtFlags::SYMLINK_NOFOLLOW).is_ok_and(|stat| {
+                    fs::FileType::from_raw_mode(stat.st_mode) == fs::FileType::Symlink
+                })
+            {
+                return Err(Errno::LOOP.into());
+            }
+            return Err(error.into());
+        }
         fs::fsync(&self.fd)?;
         Ok(())
     }
@@ -409,9 +422,27 @@ mod tests {
         symlink(&victim, root.path().join("entry"))?;
         assert!(
             dir.write(OsStr::new("entry"), b"cached")
-                .is_err_and(|error| error.kind() == io::ErrorKind::AlreadyExists)
+                .is_err_and(|error| error.raw_os_error() == Some(Errno::LOOP.raw_os_error()))
+        );
+        assert!(
+            dir.read(OsStr::new("entry"), 32)
+                .is_err_and(|error| error.raw_os_error() == Some(Errno::LOOP.raw_os_error()))
         );
         assert_eq!(stdfs::read(victim)?, b"secret");
+        Ok(())
+    }
+
+    #[test]
+    fn aborted_publication_leaves_no_final_or_temporary_file() -> io::Result<()> {
+        let root = tempfile::tempdir()?;
+        let dir = directory(root.path())?;
+        let result = dir.write_observed(OsStr::new("entry.png"), b"complete", |temp| {
+            assert_eq!(stdfs::read(root.path().join(temp))?, b"complete");
+            assert!(!root.path().join("entry.png").exists());
+            Err(io::Error::other("injected before publish"))
+        });
+        assert!(result.is_err_and(|e| e.to_string() == "injected before publish"));
+        assert_eq!(stdfs::read_dir(root.path())?.count(), 0);
         Ok(())
     }
 

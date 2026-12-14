@@ -497,6 +497,34 @@ mod tests {
     }
 
     #[test]
+    fn cache_permissions_and_all_freshness_fields() -> Result<(), CacheError> {
+        let root = tempfile::tempdir()?;
+        let base = root.path().join("thumbnails");
+        let cache = ThumbnailCache::new(&base);
+        let uri = "file:///source.png";
+        let facts = meta(uri, 100, 50);
+        let bytes = png_with_metadata(&facts);
+        let path = cache.write(SizeClass::Large, uri, &bytes, &facts)?;
+        let failed = cache.record_failure(uri, &facts, &|| 777)?;
+        for dir in [
+            base,
+            cache.class_directory(SizeClass::Large)?,
+            cache.fail_root(),
+            cache.fail_root().join(ThumbnailCache::FAIL_APP),
+        ] {
+            assert_eq!(fs::metadata(dir)?.permissions().mode() & 0o777, 0o700);
+        }
+        assert_eq!(fs::metadata(&path)?.permissions().mode() & 0o777, 0o600);
+        assert_eq!(fs::metadata(failed)?.permissions().mode() & 0o777, 0o600);
+        for changed in [meta(uri, 101, 50), meta(uri, 100, 51), meta("file:///other.png", 100, 50)]
+        {
+            assert!(cache.read(SizeClass::Large, uri, &changed)?.is_none());
+            assert_eq!(fs::read(&path)?, bytes);
+        }
+        Ok(())
+    }
+
+    #[test]
     fn a_fresh_thumbnail_is_returned() -> Result<(), CacheError> {
         let root = tempfile::tempdir().map_err(CacheError::Io)?;
         let cache = ThumbnailCache::new(root.path().join("thumbnails"));
@@ -656,10 +684,17 @@ impl ThumbnailCache {
                 Err(error) => return Err(error.into()),
             };
             let bytes = match directory
-                .read(OsStr::new(&name), MAX_FAIL_BYTES.min(MAX_PNG_BYTES - total))?
+                .read(OsStr::new(&name), MAX_FAIL_BYTES.min(MAX_PNG_BYTES - total))
             {
-                Some(bytes) => bytes,
-                None => continue,
+                Ok(Some(bytes)) => bytes,
+                Ok(None) => continue,
+                // An unrelated symlink in one namespace must not hide a later valid record.
+                Err(error)
+                    if error.raw_os_error() == Some(rustix::io::Errno::LOOP.raw_os_error()) =>
+                {
+                    continue;
+                },
+                Err(error) => return Err(error.into()),
             };
             total = total
                 .checked_add(bytes.len())
@@ -667,16 +702,19 @@ impl ThumbnailCache {
             if total > MAX_PNG_BYTES {
                 return Err(io::Error::other("fail scan budget exceeded").into());
             }
-            let Some(stored) = parse_metadata(&bytes) else { continue };
-            if stored.uri != uri || stored.mtime != mtime {
-                // A different file, or the source changed since: this failure is void.
+            // Other thumbnailers may omit Size and Mimetype in a failure PNG.
+            // Only a positive cache hit requires the complete size contract.
+            let Some(fields) = png_fields(&bytes) else { continue };
+            if !fields.contains(&("Thumb::URI", uri))
+                || text_field(&bytes, "Thumb::MTime") != Some(mtime)
+            {
                 continue;
             }
             let app_name = app.to_string_lossy().into_owned();
             if app_name == Self::FAIL_APP {
                 // The TTL ages from when the failure was recorded, not from the source's
                 // mtime: the source may not have changed at all since.
-                let failed_at = text_field(&bytes, "Thumb::Failed").unwrap_or(stored.mtime);
+                let failed_at = text_field(&bytes, "Thumb::Failed").unwrap_or(mtime);
                 if policy.expired(failed_at, now) {
                     // Only our namespace is eligible for TTL cleanup. unlinkat never
                     // follows a substituted leaf; same-UID replacement is not atomic.

@@ -95,21 +95,34 @@ fn settings() -> Result<(bool, bool)> {
         .filter(|p| p.is_absolute())
         .unwrap_or_else(|| home.join(".config"))
         .join("hics-fm/config.toml");
-    let text = match fs::metadata(&cfg) {
-        Ok(m) if m.is_file() && m.len() <= 1024 * 1024 => fs::read_to_string(cfg)?,
+    use std::{io::Read, os::unix::fs::OpenOptionsExt};
+    let file = match fs::OpenOptions::new().read(true).custom_flags(libc::O_NONBLOCK).open(cfg) {
+        Ok(file) if file.metadata()?.is_file() => file,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok((true, true)),
         _ => return Err("invalid config".into()),
     };
-    let doc = text.parse::<toml_edit::DocumentMut>()?;
-    let search = doc.get("search");
-    let enabled = search
-        .and_then(|s| s.get("index"))
-        .and_then(|i| i.get("enabled"))
-        .and_then(|v| v.as_bool())
-        .unwrap_or(true);
-    let ignore =
-        search.and_then(|s| s.get("respect_gitignore")).and_then(|v| v.as_bool()).unwrap_or(true);
-    Ok((enabled, ignore))
+    let mut text = String::new();
+    file.take(1024 * 1024 + 1).read_to_string(&mut text)?;
+    if text.len() > 1024 * 1024 {
+        return Err("invalid config".into());
+    }
+    search_policy(&text)
+}
+
+fn search_policy(text: &str) -> Result<(bool, bool)> {
+    let doc = text.parse::<toml_edit::DocumentMut>().map_err(|_| "invalid config")?;
+    // An older indexer must never silently enable indexing for a future schema.
+    if doc.get("version").and_then(toml_edit::Item::as_integer) != Some(1) {
+        return Err("unsupported config version".into());
+    }
+    let Some(search) = doc.get("search") else { return Ok((true, true)) };
+    let table = search.as_table_like().ok_or("invalid search table")?;
+    let index =
+        table.get("index").map(|v| v.as_table_like().ok_or("invalid index table")).transpose()?;
+    let flag = |v: Option<&toml_edit::Item>| {
+        v.map(|item| item.as_bool().ok_or("invalid search flag")).unwrap_or(Ok(true))
+    };
+    Ok((flag(index.and_then(|i| i.get("enabled")))?, flag(table.get("respect_gitignore"))?))
 }
 fn private_cache() -> Result<PathBuf> {
     let base = env::var_os("XDG_CACHE_HOME")

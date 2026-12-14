@@ -141,20 +141,20 @@ ApplicationWindow {
     function progressMessage(stage, processed, total, failed, error) {
         const count = Number(total) || 0
         if (stage === "start") {
-            //% "The copy job started; %n is the number of entries."
+            //: "The copy job started; %n is the number of entries."
             return count > 0 ? qsTr("Copying %n entries started", "", count) : qsTr("Copying started")
         }
         if (stage === "done") {
             const failures = Number(failed) || 0
             if (failures > 0 || (error && error.length))
-                //% "The copy job finished with errors; %n is the number of entries processed."
+                //: "The copy job finished with errors; %n is the number of entries processed."
                 return qsTr("Copying finished with errors, %n entries processed", "", Number(processed) || 0)
-            //% "The copy job finished; %n is the number of entries it processed."
+            //: "The copy job finished; %n is the number of entries it processed."
             return qsTr("Copying finished, %n entries", "", Number(processed) || 0)
         }
         // REQ-A11Y-028: the percentages exist only when the user asked for them.
         if (!verboseProgress) return ""
-        //% "An intermediate copy milestone; %1 is 25, 50 or 75; %n is the number processed."
+        //: "An intermediate copy milestone; %1 is 25, 50 or 75; %n is the number processed."
         return qsTr("Copying %1, %n entries processed", "", Number(processed) || 0).arg(qsTr("%1%").arg(stage))
     }
     function announceProgress(stage, processed, total, failed, error) {
@@ -1296,9 +1296,10 @@ ApplicationWindow {
                     text: {
                         switch (hicsPreferences.error) {
                         case "invalid": return qsTr("Preferences are invalid. Defaults are used; changing this setting will save a backup.")
-                        case "version": return qsTr("Preferences use an unsupported version. Defaults are used; changing this setting will save a backup.")
+                        case "version": return qsTr("Unsupported settings version. A backup was saved. Defaults are active.")
                         case "too_large": return qsTr("Preferences are too large to load. Reduce config.toml to 1 MiB or less.")
                         case "read": return qsTr("Could not read preferences. The previous setting is still active.")
+                        case "backup":
                         case "write": return qsTr("Could not save preferences. The previous setting is still active.")
                         default: return qsTr("Preferences worker is unavailable. Retry loading preferences.")
                         }

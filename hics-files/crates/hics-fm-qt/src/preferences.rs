@@ -288,7 +288,7 @@ impl qobject::PreferencesModel {
     }
 }
 
-fn config_path() -> Option<PathBuf> {
+pub(crate) fn config_path() -> Option<PathBuf> {
     // Reuse the existing XDG policy rather than introducing a second home resolver.
     crate::view_store::views_path().map(|path| path.with_file_name("config.toml"))
 }
@@ -321,6 +321,26 @@ fn read(path: &Path) -> Result<Option<Vec<u8>>, Failure> {
     Ok(Some(bytes))
 }
 
+/// Called on a preview worker on a cache miss. Never open the user's file in tests.
+pub(crate) fn thumbnail_policy(path: Option<&Path>) -> hics_fm_core::FailPolicy {
+    let mut policy = hics_fm_core::FailPolicy::default();
+    let Some(bytes) = path.and_then(|p| read(p).ok().flatten()) else { return policy };
+    let Ok(doc) = decode(&bytes) else { return policy };
+    if let Some(days) =
+        doc.get(FAIL_TTL).and_then(toml_edit::Item::as_integer).and_then(|v| u32::try_from(v).ok())
+    {
+        policy.ttl_days = days;
+    }
+    if let Some(all) = doc.get(WRITE_ALL).and_then(toml_edit::Item::as_bool) {
+        policy.write_all_classes = all;
+    }
+    policy
+}
+
+// Quoted top-level TOML keys preserve the full namespace without deep nesting.
+const FAIL_TTL: &str = "org.hics.files.thumbs.fail_ttl_days";
+const WRITE_ALL: &str = "org.hics.files.thumbs.write_all_classes";
+
 fn decode(bytes: &[u8]) -> Result<DocumentMut, Failure> {
     let text = std::str::from_utf8(bytes).map_err(|error| Failure::new("invalid", error))?;
     let document = text.parse::<DocumentMut>().map_err(|error| {
@@ -328,6 +348,22 @@ fn decode(bytes: &[u8]) -> Result<DocumentMut, Failure> {
     })?;
     if document.get("version").and_then(toml_edit::Item::as_integer) != Some(1) {
         return Err(Failure::new("version", "unsupported or missing config version"));
+    }
+    if let Some(search) = document.get("search") {
+        let table = search
+            .as_table_like()
+            .ok_or_else(|| Failure::new("invalid", "search must be a table"))?;
+        if table.get("respect_gitignore").is_some_and(|v| v.as_bool().is_none()) {
+            return Err(Failure::new("invalid", "search.respect_gitignore must be a boolean"));
+        }
+        if let Some(index) = table.get("index") {
+            let flags = index
+                .as_table_like()
+                .ok_or_else(|| Failure::new("invalid", "search.index must be a table"))?;
+            if flags.get("enabled").is_some_and(|v| v.as_bool().is_none()) {
+                return Err(Failure::new("invalid", "search.index.enabled must be a boolean"));
+            }
+        }
     }
     if let Some(view) = document.get("view") {
         let Some(table) = view.as_table_like() else {
@@ -348,6 +384,18 @@ fn decode(bytes: &[u8]) -> Result<DocumentMut, Failure> {
             ));
         }
     }
+    if document
+        .get(FAIL_TTL)
+        .is_some_and(|v| v.as_integer().and_then(|n| u32::try_from(n).ok()).is_none())
+    {
+        return Err(Failure::new(
+            "invalid",
+            "thumbnail failure lifetime must be an unsigned day count",
+        ));
+    }
+    if document.get(WRITE_ALL).is_some_and(|v| v.as_bool().is_none()) {
+        return Err(Failure::new("invalid", "thumbnail class switch must be a boolean"));
+    }
     Ok(document)
 }
 
@@ -355,7 +403,14 @@ fn load_policies(path: &Path) -> Result<(bool, bool), Failure> {
     let Some(bytes) = read(path)? else {
         return Ok((false, true));
     };
-    let document = decode(&bytes)?;
+    let document = decode(&bytes).map_err(|error| {
+        if error.code == "version" {
+            if let Err(reason) = backup(path, &bytes) {
+                return Failure::new("backup", reason);
+            }
+        }
+        error
+    })?;
     Ok(policies(&document))
 }
 
@@ -388,6 +443,18 @@ fn backup(path: &Path, bytes: &[u8]) -> io::Result<()> {
         } else {
             format!("config.toml.bak.{suffix}")
         };
+        let candidate = parent.join(&name);
+        // Reopening an unsupported version or repairing it must not create
+        // another backup of identical bytes. Never reuse a link as a backup.
+        if let Ok(metadata) = candidate.symlink_metadata() {
+            if metadata.is_file()
+                && metadata.len() == bytes.len() as u64
+                && read(&candidate).ok().flatten().as_deref() == Some(bytes)
+            {
+                return Ok(());
+            }
+            continue;
+        }
         let mut temporary = tempfile::NamedTempFile::new_in(parent)?;
         temporary.write_all(bytes)?;
         temporary.as_file().sync_all()?;
@@ -664,6 +731,11 @@ mod tests {
             fs::write(root.path().join("config.toml.bak"), b"older backup")?;
             assert!(load(&path).is_err());
             assert_eq!(fs::read(&path)?, invalid, "reading must not mutate the config");
+            if invalid.starts_with(b"version = 9") {
+                assert_eq!(fs::read(root.path().join("config.toml.bak.1"))?, invalid);
+                assert!(load(&path).is_err());
+                assert!(!root.path().join("config.toml.bak.2").exists());
+            }
             save(&path, true).map_err(|failure| failure.details)?;
             assert_eq!(fs::read(root.path().join("config.toml.bak"))?, b"older backup");
             assert_eq!(fs::read(root.path().join("config.toml.bak.1"))?, invalid);

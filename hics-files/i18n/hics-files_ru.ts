@@ -524,6 +524,14 @@
     <context>
         <name>FileDelegate</name>
         <message>
+            <source>modified %1</source>
+            <translation>изменён %1</translation>
+        </message>
+        <message>
+            <source>cut</source>
+            <translation>вырезано</translation>
+        </message>
+        <message>
             <source>Cut</source>
             <translation>Вырезано</translation>
         </message>
@@ -574,6 +582,38 @@
     </context>
     <context>
         <name>FileView</name>
+        <message>
+            <source>size</source>
+            <translation>размер</translation>
+        </message>
+        <message>
+            <source>name</source>
+            <translation>имя</translation>
+        </message>
+        <message>
+            <source>modified</source>
+            <translation>изменение</translation>
+        </message>
+        <message>
+            <source>Folder contents</source>
+            <translation>Содержимое папки</translation>
+        </message>
+        <message>
+            <source>Contents of folder %1</source>
+            <translation>Содержимое папки %1</translation>
+        </message>
+        <message numerus="yes">
+            <source>%n entries</source>
+            <translation>
+                <numerusform>%n запись</numerusform>
+                <numerusform>%n записи</numerusform>
+                <numerusform>%n записей</numerusform>
+            </translation>
+        </message>
+        <message>
+            <source>%1, sorted by %2</source>
+            <translation>%1, сортировка по %2</translation>
+        </message>
         <message>
             <source>New folder</source>
             <translation>Новая папка</translation>
@@ -902,6 +942,18 @@
     </context>
     <context>
         <name>HicsFileManager</name>
+        <message>
+            <source>Select only the name when renaming files</source>
+            <translation>Выделять только имя при переименовании файлов</translation>
+        </message>
+        <message>
+            <source>Places</source>
+            <translation>Места</translation>
+        </message>
+        <message>
+            <source>Create file</source>
+            <translation>Создать файл</translation>
+        </message>
         <message>
             <source>Find files</source>
             <translation>Найти файлы</translation>
@@ -1251,8 +1303,8 @@
         <translation>Настройки повреждены. Используются значения по умолчанию; при изменении этой настройки будет сохранена резервная копия.</translation>
     </message>
     <message>
-        <source>Preferences use an unsupported version. Defaults are used; changing this setting will save a backup.</source>
-        <translation>Версия настроек не поддерживается. Используются значения по умолчанию; при изменении этой настройки будет сохранена резервная копия.</translation>
+        <source>Unsupported settings version. A backup was saved. Defaults are active.</source>
+        <translation>Версия настроек не поддерживается. Резервная копия сохранена. Действуют настройки по умолчанию.</translation>
     </message>
     <message>
         <source>Preferences are too large to load. Reduce config.toml to 1 MiB or less.</source>
@@ -1412,6 +1464,22 @@
     <context>
         <name>NewFolderEditor</name>
         <message>
+            <source>New file name</source>
+            <translation>Имя нового файла</translation>
+        </message>
+        <message>
+            <source>Discard file creation</source>
+            <translation>Отменить создание файла</translation>
+        </message>
+        <message>
+            <source>Creating file…</source>
+            <translation>Создание файла…</translation>
+        </message>
+        <message>
+            <source>Create file</source>
+            <translation>Создать файл</translation>
+        </message>
+        <message>
             <source>New name</source>
             <translation>Новое имя</translation>
         </message>
@@ -1440,8 +1508,8 @@
             <translation>Отменить создание папки</translation>
         </message>
         <message>
-            <source>Byte name: \xHH — one byte, \n — newline, \\ — backslash. Escape sequences keep the original bytes.</source>
-            <translation>Байтовое имя: \xHH — один байт, \n — перевод строки, \\ — обратная косая черта. Экранирование сохраняет исходные байты.</translation>
+            <source>Byte name: %1 — one byte, %2 — newline, %3 — backslash. Escape sequences keep the original bytes.</source>
+            <translation>Байтовое имя: %1 — один байт, %2 — перевод строки, %3 — обратная косая черта. Экранирование сохраняет исходные байты.</translation>
         </message>
         <message>
             <source>Renaming…</source>
@@ -1554,6 +1622,18 @@
     </context>
     <context>
         <name>PropertiesDialog</name>
+        <message>
+            <source>write</source>
+            <translation>запись</translation>
+        </message>
+        <message>
+            <source>read</source>
+            <translation>чтение</translation>
+        </message>
+        <message>
+            <source>execute</source>
+            <translation>выполнение</translation>
+        </message>
         <message>
             <source>Properties</source>
             <translation>Свойства</translation>
@@ -1725,6 +1805,14 @@
     </context>
     <context>
         <name>QuickView</name>
+        <message>
+            <source>Quick view: %1</source>
+            <translation>Быстрый просмотр: %1</translation>
+        </message>
+        <message>
+            <source>Quick view</source>
+            <translation>Быстрый просмотр</translation>
+        </message>
         <message>
             <source>A folder. Open it to see what is inside.</source>
             <translation>Папка. Откройте её, чтобы увидеть содержимое.</translation>

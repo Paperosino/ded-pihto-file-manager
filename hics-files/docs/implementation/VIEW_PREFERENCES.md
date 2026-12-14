@@ -37,14 +37,12 @@ There is no interprocess writer lock: independent concurrent applications or
 external editors can race. This slice does not claim full concurrent-writer
 safety.
 
-Malformed, unsupported-version or incorrectly typed configs load defaults
-and display an error without modifying the original file. An explicit setting
-change preserves the exact original bytes in `config.toml.bak`, then
-`.bak.1`–`.bak.999` without overwriting existing backups, before replacement.
-Backup failure prevents replacement. Files larger than the read limit and
-unreadable files are never automatically replaced. This is explicit repair,
-not automatic startup migration; REQ-CFG-001 is not claimed fully covered.
-Other configuration families are outside this slice.
+A version mismatch triggers a no-clobber backup on load and activates defaults.
+The original stays in place until explicit repair. An identical backup can be
+reused. Syntax and type errors trigger defaults and a diagnostic, with backup
+before a later edit. Backup failure prevents replacement. Oversize or unreadable
+files are never automatically replaced. See [the settings table and acceptance
+matrix](THUMBNAIL_PREFERENCES_ACCEPTANCE.md).
 
 ## Integration and acceptance
 

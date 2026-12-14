@@ -2004,14 +2004,16 @@
    "source": "docs/spec/04-architecture.md",
    "line": 259,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "[2026-11-29 preferences] One application-owned async PreferencesModel stores version=1 view.single_click_open boolean (default false) in config.toml, preserves comments/unknown fields, publishes via private temporary file + atomic rename, and updates both panels after successful save. Invalid/unsupported documents use defaults and are backed up without clobber before explicit repair; unsupported version is not automatically migrated/backed up at startup. Only this setting is implemented; other config families and interprocess writer locking remain gaps. See docs/implementation/VIEW_PREFERENCES.md.",
-    "[2026-11-29 view document] views.json validates types/version and duplicate schema keys; preserves opaque RawValue unknown JSON without number coercion. Rejected documents are not replaced. Canonical aliases merge disjoint/byte-identical extras, conflicting extras fail closed. Missing version migrates to1 on write. Backup/migration/repair UI and other config families remain incomplete."
+    "Preferences load checks schema version, backs up unsupported versions without overwriting older copies, logs errors and publishes defaults and visible diagnostics.",
+    "[Historical] [2026-11-29 preferences] One application-owned async PreferencesModel stores version=1 view.single_click_open boolean (default false) in config.toml, preserves comments/unknown fields, publishes via private temporary file + atomic rename, and updates both panels after successful save. Invalid/unsupported documents use defaults and are backed up without clobber before explicit repair; unsupported version is not automatically migrated/backed up at startup. Only this setting is implemented; other config families and interprocess writer locking remain gaps. See docs/implementation/VIEW_PREFERENCES.md.",
+    "[Historical] [2026-11-29 view document] views.json validates types/version and duplicate schema keys; preserves opaque RawValue unknown JSON without number coercion. Rejected documents are not replaced. Canonical aliases merge disjoint/byte-identical extras, conflicting extras fail closed. Missing version migrates to1 on write. Backup/migration/repair UI and other config families remain incomplete."
    ],
    "verification_evidence": [
-    "[2026-11-29] /var/tmp/dpfm/preferences-unit-final.log: 5 unit PASS, including serialized size growth, FIFO/nonregular refusal, unknown preservation, reload, byte-exact backups and failed atomic publication. pref4/result.json and pref6/result.json: real pointer menu + Down/Space, separate-process readback, both split panels, explicit version repair and failed-save UI; en normal/ru 640x480 screenshots inspected. pref5 read process timed out during concurrent suite; cause unproven, serial pref6 passed. Broader configuration and crash/recovery matrix not covered.",
-    "view-integrity-before.log wrong-schema FAIL; view-integrity-precision-before.log rounded unknown2^100+1 FAIL. view-integrity-signed-off/result.json passed actual width edits, independent disk reads/new process UI, schema/version refusal and big-counter preservation. Document unit tests cover exact unknown numeric/object fragments and duplicate-key source preservation; full suite730 PASS. No interprocess CAS claim."
+    "preferences-smoke.py checks unsupported startup, exact backup bytes before repair, invalid TOML and bad thumbnail types in English and Russian. Search rejects unknown versions. See docs/implementation/THUMBNAIL_PREFERENCES_ACCEPTANCE.md.",
+    "[Historical] [2026-11-29] /var/tmp/dpfm/preferences-unit-final.log: 5 unit PASS, including serialized size growth, FIFO/nonregular refusal, unknown preservation, reload, byte-exact backups and failed atomic publication. pref4/result.json and pref6/result.json: real pointer menu + Down/Space, separate-process readback, both split panels, explicit version repair and failed-save UI; en normal/ru 640x480 screenshots inspected. pref5 read process timed out during concurrent suite; cause unproven, serial pref6 passed. Broader configuration and crash/recovery matrix not covered.",
+    "[Historical] view-integrity-before.log wrong-schema FAIL; view-integrity-precision-before.log rounded unknown2^100+1 FAIL. view-integrity-signed-off/result.json passed actual width edits, independent disk reads/new process UI, schema/version refusal and big-counter preservation. Document unit tests cover exact unknown numeric/object fragments and duplicate-key source preservation; full suite730 PASS. No interprocess CAS claim."
    ]
   },
   {
@@ -2019,14 +2021,16 @@
    "source": "docs/spec/04-architecture.md",
    "line": 260,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "[2026-11-29 preferences] One application-owned async PreferencesModel stores version=1 view.single_click_open boolean (default false) in config.toml, preserves comments/unknown fields, publishes via private temporary file + atomic rename, and updates both panels after successful save. Invalid/unsupported documents use defaults and are backed up without clobber before explicit repair; unsupported version is not automatically migrated/backed up at startup. Only this setting is implemented; other config families and interprocess writer locking remain gaps. See docs/implementation/VIEW_PREFERENCES.md.",
-    "[2026-11-29 view document] views.json validates types/version and duplicate schema keys; preserves opaque RawValue unknown JSON without number coercion. Rejected documents are not replaced. Canonical aliases merge disjoint/byte-identical extras, conflicting extras fail closed. Missing version migrates to1 on write. Backup/migration/repair UI and other config families remain incomplete."
+    "Preferences load checks schema version, backs up unsupported versions without overwriting older copies, logs errors and publishes defaults and visible diagnostics.",
+    "[Historical] [2026-11-29 preferences] One application-owned async PreferencesModel stores version=1 view.single_click_open boolean (default false) in config.toml, preserves comments/unknown fields, publishes via private temporary file + atomic rename, and updates both panels after successful save. Invalid/unsupported documents use defaults and are backed up without clobber before explicit repair; unsupported version is not automatically migrated/backed up at startup. Only this setting is implemented; other config families and interprocess writer locking remain gaps. See docs/implementation/VIEW_PREFERENCES.md.",
+    "[Historical] [2026-11-29 view document] views.json validates types/version and duplicate schema keys; preserves opaque RawValue unknown JSON without number coercion. Rejected documents are not replaced. Canonical aliases merge disjoint/byte-identical extras, conflicting extras fail closed. Missing version migrates to1 on write. Backup/migration/repair UI and other config families remain incomplete."
    ],
    "verification_evidence": [
-    "[2026-11-29] /var/tmp/dpfm/preferences-unit-final.log: 5 unit PASS, including serialized size growth, FIFO/nonregular refusal, unknown preservation, reload, byte-exact backups and failed atomic publication. pref4/result.json and pref6/result.json: real pointer menu + Down/Space, separate-process readback, both split panels, explicit version repair and failed-save UI; en normal/ru 640x480 screenshots inspected. pref5 read process timed out during concurrent suite; cause unproven, serial pref6 passed. Broader configuration and crash/recovery matrix not covered.",
-    "view-integrity-before.log wrong-schema FAIL; view-integrity-precision-before.log rounded unknown2^100+1 FAIL. view-integrity-signed-off/result.json passed actual width edits, independent disk reads/new process UI, schema/version refusal and big-counter preservation. Document unit tests cover exact unknown numeric/object fragments and duplicate-key source preservation; full suite730 PASS. No interprocess CAS claim."
+    "preferences-smoke.py checks unsupported startup, exact backup bytes before repair, invalid TOML and bad thumbnail types in English and Russian. Search rejects unknown versions. See docs/implementation/THUMBNAIL_PREFERENCES_ACCEPTANCE.md.",
+    "[Historical] [2026-11-29] /var/tmp/dpfm/preferences-unit-final.log: 5 unit PASS, including serialized size growth, FIFO/nonregular refusal, unknown preservation, reload, byte-exact backups and failed atomic publication. pref4/result.json and pref6/result.json: real pointer menu + Down/Space, separate-process readback, both split panels, explicit version repair and failed-save UI; en normal/ru 640x480 screenshots inspected. pref5 read process timed out during concurrent suite; cause unproven, serial pref6 passed. Broader configuration and crash/recovery matrix not covered.",
+    "[Historical] view-integrity-before.log wrong-schema FAIL; view-integrity-precision-before.log rounded unknown2^100+1 FAIL. view-integrity-signed-off/result.json passed actual width edits, independent disk reads/new process UI, schema/version refusal and big-counter preservation. Document unit tests cover exact unknown numeric/object fragments and duplicate-key source preservation; full suite730 PASS. No interprocess CAS claim."
    ]
   },
   {
@@ -2034,12 +2038,14 @@
    "source": "docs/spec/04-architecture.md",
    "line": 261,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "[2026-11-29 preferences] One application-owned async PreferencesModel stores version=1 view.single_click_open boolean (default false) in config.toml, preserves comments/unknown fields, publishes via private temporary file + atomic rename, and updates both panels after successful save. Invalid/unsupported documents use defaults and are backed up without clobber before explicit repair; unsupported version is not automatically migrated/backed up at startup. Only this setting is implemented; other config families and interprocess writer locking remain gaps. See docs/implementation/VIEW_PREFERENCES.md."
+    "Preferences writes use a same-directory private tempfile, sync and atomic persist.",
+    "[Historical] [2026-11-29 preferences] One application-owned async PreferencesModel stores version=1 view.single_click_open boolean (default false) in config.toml, preserves comments/unknown fields, publishes via private temporary file + atomic rename, and updates both panels after successful save. Invalid/unsupported documents use defaults and are backed up without clobber before explicit repair; unsupported version is not automatically migrated/backed up at startup. Only this setting is implemented; other config families and interprocess writer locking remain gaps. See docs/implementation/VIEW_PREFERENCES.md."
    ],
    "verification_evidence": [
-    "[2026-11-29] /var/tmp/dpfm/preferences-unit-final.log: 5 unit PASS, including serialized size growth, FIFO/nonregular refusal, unknown preservation, reload, byte-exact backups and failed atomic publication. pref4/result.json and pref6/result.json: real pointer menu + Down/Space, separate-process readback, both split panels, explicit version repair and failed-save UI; en normal/ru 640x480 screenshots inspected. pref5 read process timed out during concurrent suite; cause unproven, serial pref6 passed. Broader configuration and crash/recovery matrix not covered."
+    "Unit cases and GUI persistence probe check failed writes, no leaked temporary, unchanged existing target and new-process reload. See docs/implementation/THUMBNAIL_PREFERENCES_ACCEPTANCE.md.",
+    "[Historical] [2026-11-29] /var/tmp/dpfm/preferences-unit-final.log: 5 unit PASS, including serialized size growth, FIFO/nonregular refusal, unknown preservation, reload, byte-exact backups and failed atomic publication. pref4/result.json and pref6/result.json: real pointer menu + Down/Space, separate-process readback, both split panels, explicit version repair and failed-save UI; en normal/ru 640x480 screenshots inspected. pref5 read process timed out during concurrent suite; cause unproven, serial pref6 passed. Broader configuration and crash/recovery matrix not covered."
    ]
   },
   {
@@ -2056,14 +2062,16 @@
    "source": "docs/spec/04-architecture.md",
    "line": 263,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "[2026-11-29 preferences] One application-owned async PreferencesModel stores version=1 view.single_click_open boolean (default false) in config.toml, preserves comments/unknown fields, publishes via private temporary file + atomic rename, and updates both panels after successful save. Invalid/unsupported documents use defaults and are backed up without clobber before explicit repair; unsupported version is not automatically migrated/backed up at startup. Only this setting is implemented; other config families and interprocess writer locking remain gaps. See docs/implementation/VIEW_PREFERENCES.md.",
-    "[2026-11-29 view document] views.json validates types/version and duplicate schema keys; preserves opaque RawValue unknown JSON without number coercion. Rejected documents are not replaced. Canonical aliases merge disjoint/byte-identical extras, conflicting extras fail closed. Missing version migrates to1 on write. Backup/migration/repair UI and other config families remain incomplete."
+    "The config.toml table documents types, bounds, defaults and depth of every owned key. Fully qualified thumbnail keys are literal quoted names.",
+    "[Historical] [2026-11-29 preferences] One application-owned async PreferencesModel stores version=1 view.single_click_open boolean (default false) in config.toml, preserves comments/unknown fields, publishes via private temporary file + atomic rename, and updates both panels after successful save. Invalid/unsupported documents use defaults and are backed up without clobber before explicit repair; unsupported version is not automatically migrated/backed up at startup. Only this setting is implemented; other config families and interprocess writer locking remain gaps. See docs/implementation/VIEW_PREFERENCES.md.",
+    "[Historical] [2026-11-29 view document] views.json validates types/version and duplicate schema keys; preserves opaque RawValue unknown JSON without number coercion. Rejected documents are not replaced. Canonical aliases merge disjoint/byte-identical extras, conflicting extras fail closed. Missing version migrates to1 on write. Backup/migration/repair UI and other config families remain incomplete."
    ],
    "verification_evidence": [
-    "[2026-11-29] /var/tmp/dpfm/preferences-unit-final.log: 5 unit PASS, including serialized size growth, FIFO/nonregular refusal, unknown preservation, reload, byte-exact backups and failed atomic publication. pref4/result.json and pref6/result.json: real pointer menu + Down/Space, separate-process readback, both split panels, explicit version repair and failed-save UI; en normal/ru 640x480 screenshots inspected. pref5 read process timed out during concurrent suite; cause unproven, serial pref6 passed. Broader configuration and crash/recovery matrix not covered.",
-    "view-integrity-before.log wrong-schema FAIL; view-integrity-precision-before.log rounded unknown2^100+1 FAIL. view-integrity-signed-off/result.json passed actual width edits, independent disk reads/new process UI, schema/version refusal and big-counter preservation. Document unit tests cover exact unknown numeric/object fragments and duplicate-key source preservation; full suite730 PASS. No interprocess CAS claim."
+    "Preferences tests verify invalid types, preserved comments and unknown keys, and atomic setting edits. Search policy tests cover both boolean keys. See docs/implementation/THUMBNAIL_PREFERENCES_ACCEPTANCE.md.",
+    "[Historical] [2026-11-29] /var/tmp/dpfm/preferences-unit-final.log: 5 unit PASS, including serialized size growth, FIFO/nonregular refusal, unknown preservation, reload, byte-exact backups and failed atomic publication. pref4/result.json and pref6/result.json: real pointer menu + Down/Space, separate-process readback, both split panels, explicit version repair and failed-save UI; en normal/ru 640x480 screenshots inspected. pref5 read process timed out during concurrent suite; cause unproven, serial pref6 passed. Broader configuration and crash/recovery matrix not covered.",
+    "[Historical] view-integrity-before.log wrong-schema FAIL; view-integrity-precision-before.log rounded unknown2^100+1 FAIL. view-integrity-signed-off/result.json passed actual width edits, independent disk reads/new process UI, schema/version refusal and big-counter preservation. Document unit tests cover exact unknown numeric/object fragments and duplicate-key source preservation; full suite730 PASS. No interprocess CAS claim."
    ]
   },
   {
@@ -2071,12 +2079,14 @@
    "source": "docs/spec/04-architecture.md",
    "line": 264,
    "level": "SHOULD",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "[2026-11-29 preferences] One application-owned async PreferencesModel stores version=1 view.single_click_open boolean (default false) in config.toml, preserves comments/unknown fields, publishes via private temporary file + atomic rename, and updates both panels after successful save. Invalid/unsupported documents use defaults and are backed up without clobber before explicit repair; unsupported version is not automatically migrated/backed up at startup. Only this setting is implemented; other config families and interprocess writer locking remain gaps. See docs/implementation/VIEW_PREFERENCES.md."
+    "Single-click and rename selection policies propagate on save. Preview workers read thumbnail policy on misses. Search rereads settings for new work.",
+    "[Historical] [2026-11-29 preferences] One application-owned async PreferencesModel stores version=1 view.single_click_open boolean (default false) in config.toml, preserves comments/unknown fields, publishes via private temporary file + atomic rename, and updates both panels after successful save. Invalid/unsupported documents use defaults and are backed up without clobber before explicit repair; unsupported version is not automatically migrated/backed up at startup. Only this setting is implemented; other config families and interprocess writer locking remain gaps. See docs/implementation/VIEW_PREFERENCES.md."
    ],
    "verification_evidence": [
-    "[2026-11-29] /var/tmp/dpfm/preferences-unit-final.log: 5 unit PASS, including serialized size growth, FIFO/nonregular refusal, unknown preservation, reload, byte-exact backups and failed atomic publication. pref4/result.json and pref6/result.json: real pointer menu + Down/Space, separate-process readback, both split panels, explicit version repair and failed-save UI; en normal/ru 640x480 screenshots inspected. pref5 read process timed out during concurrent suite; cause unproven, serial pref6 passed. Broader configuration and crash/recovery matrix not covered."
+    "Split preferences and rename-selection-preference GUI probes, live decoder policy changes and search policy tests. See docs/implementation/THUMBNAIL_PREFERENCES_ACCEPTANCE.md.",
+    "[Historical] [2026-11-29] /var/tmp/dpfm/preferences-unit-final.log: 5 unit PASS, including serialized size growth, FIFO/nonregular refusal, unknown preservation, reload, byte-exact backups and failed atomic publication. pref4/result.json and pref6/result.json: real pointer menu + Down/Space, separate-process readback, both split panels, explicit version repair and failed-save UI; en normal/ru 640x480 screenshots inspected. pref5 read process timed out during concurrent suite; cause unproven, serial pref6 passed. Broader configuration and crash/recovery matrix not covered."
    ]
   },
   {
@@ -2084,12 +2094,14 @@
    "source": "docs/spec/04-architecture.md",
    "line": 265,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "[2026-11-29 preferences] One application-owned async PreferencesModel stores version=1 view.single_click_open boolean (default false) in config.toml, preserves comments/unknown fields, publishes via private temporary file + atomic rename, and updates both panels after successful save. Invalid/unsupported documents use defaults and are backed up without clobber before explicit repair; unsupported version is not automatically migrated/backed up at startup. Only this setting is implemented; other config families and interprocess writer locking remain gaps. See docs/implementation/VIEW_PREFERENCES.md."
+    "The config.toml table documents types, bounds, defaults and depth of every owned key. Fully qualified thumbnail keys are literal quoted names.",
+    "[Historical] [2026-11-29 preferences] One application-owned async PreferencesModel stores version=1 view.single_click_open boolean (default false) in config.toml, preserves comments/unknown fields, publishes via private temporary file + atomic rename, and updates both panels after successful save. Invalid/unsupported documents use defaults and are backed up without clobber before explicit repair; unsupported version is not automatically migrated/backed up at startup. Only this setting is implemented; other config families and interprocess writer locking remain gaps. See docs/implementation/VIEW_PREFERENCES.md."
    ],
    "verification_evidence": [
-    "[2026-11-29] /var/tmp/dpfm/preferences-unit-final.log: 5 unit PASS, including serialized size growth, FIFO/nonregular refusal, unknown preservation, reload, byte-exact backups and failed atomic publication. pref4/result.json and pref6/result.json: real pointer menu + Down/Space, separate-process readback, both split panels, explicit version repair and failed-save UI; en normal/ru 640x480 screenshots inspected. pref5 read process timed out during concurrent suite; cause unproven, serial pref6 passed. Broader configuration and crash/recovery matrix not covered."
+    "Preferences tests verify invalid types, preserved comments and unknown keys, and atomic setting edits. Search policy tests cover both boolean keys. See docs/implementation/THUMBNAIL_PREFERENCES_ACCEPTANCE.md.",
+    "[Historical] [2026-11-29] /var/tmp/dpfm/preferences-unit-final.log: 5 unit PASS, including serialized size growth, FIFO/nonregular refusal, unknown preservation, reload, byte-exact backups and failed atomic publication. pref4/result.json and pref6/result.json: real pointer menu + Down/Space, separate-process readback, both split panels, explicit version repair and failed-save UI; en normal/ru 640x480 screenshots inspected. pref5 read process timed out during concurrent suite; cause unproven, serial pref6 passed. Broader configuration and crash/recovery matrix not covered."
    ]
   },
   {
@@ -4051,13 +4063,15 @@
    "source": "docs/spec/21-accessibility-i18n.md",
    "line": 396,
    "level": "SHOULD",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "scripts/check-translations.py check_catalog unfinished/empty checks",
-    "CMakeLists.txt hics-fm target invokes cargo build; build.rs compiles resources without translation audit"
+    "The Qt Cargo build requires check-translations.py, including Qt lupdate lookup context, completeness and compiled catalog checks.",
+    "[Historical] scripts/check-translations.py check_catalog unfinished/empty checks",
+    "[Historical] CMakeLists.txt hics-fm target invokes cargo build; build.rs compiles resources without translation audit"
    ],
    "verification_evidence": [
-    "Read-only build graph inspection: no check-translations invocation in the product build paths"
+    "11 translation regression tests include a wrong-owner fixture. Qt extraction checks 807 QML lookups against both catalogs. See docs/implementation/THUMBNAIL_PREFERENCES_ACCEPTANCE.md.",
+    "[Historical] Read-only build graph inspection: no check-translations invocation in the product build paths"
    ],
    "previous_evidence": {
     "status": "met",
@@ -18196,12 +18210,14 @@
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 271,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "core/md5.rs:thumbnail_name"
+    "Shared and private disk paths use thumbnail_name on the encoded URI.",
+    "[Historical] core/md5.rs:thumbnail_name"
    ],
    "verification_evidence": [
-    "/tmp/hics-next-confirm-tests.log: md5::tests::the_rfc_test_vectors_match; a_thumbnail_name_is_lowercase_hex_plus_png"
+    "Literal MD5 vectors include Unicode, percent-encoded and raw-byte forms. Gallery checks the published path with Python hashlib. See docs/implementation/THUMBNAIL_PREFERENCES_ACCEPTANCE.md.",
+    "[Historical] /tmp/hics-next-confirm-tests.log: md5::tests::the_rfc_test_vectors_match; a_thumbnail_name_is_lowercase_hex_plus_png"
    ],
    "previous_evidence": {
     "status": "met",
@@ -18235,12 +18251,14 @@
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 273,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "core/thumbnails.rs:ThumbnailMeta::matches/ThumbnailCache::read"
+    "Shared and private readers validate URI, modification time and size before use. The runtime also checks a source fingerprint.",
+    "[Historical] core/thumbnails.rs:ThumbnailMeta::matches/ThumbnailCache::read"
    ],
    "verification_evidence": [
-    "/tmp/hics-next-confirm-tests.log: thumbnails::tests::a_stale_thumbnail_is_a_miss_and_stays_on_disk"
+    "cache_permissions_and_all_freshness_fields asserts three individual misses without deletion. Runtime checks same-length edits and hostile IDAT. See docs/implementation/THUMBNAIL_PREFERENCES_ACCEPTANCE.md.",
+    "[Historical] /tmp/hics-next-confirm-tests.log: thumbnails::tests::a_stale_thumbnail_is_a_miss_and_stays_on_disk"
    ],
    "previous_evidence": {
     "status": "met",
@@ -18265,12 +18283,14 @@
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 274,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "core/thumbnails.rs:may_write/write; preview_decode.cpp:setScaledSize"
+    "The helper scales down sanitized pixels only. The runtime and metadata annotator bound dimensions against both source axes.",
+    "[Historical] core/thumbnails.rs:may_write/write; preview_decode.cpp:setScaledSize"
    ],
    "verification_evidence": [
-    "/tmp/hics-next-confirm-tests.log: thumbnails::tests::a_source_smaller_than_the_class_is_not_upscaled"
+    "actual_decoder_classes_and_live_policy measures a 64x64 bitmap through Large and Normal plus six rectangular or larger cases. See docs/implementation/THUMBNAIL_PREFERENCES_ACCEPTANCE.md.",
+    "[Historical] /tmp/hics-next-confirm-tests.log: thumbnails::tests::a_source_smaller_than_the_class_is_not_upscaled"
    ],
    "previous_evidence": {
     "status": "met",
@@ -18295,12 +18315,14 @@
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 275,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "core/thumbnails.rs:create_private_directory/write .mode(0600)"
+    "Pinned cache directories and temporary files use owner-only permissions.",
+    "[Historical] core/thumbnails.rs:create_private_directory/write .mode(0600)"
    ],
    "verification_evidence": [
-    "/tmp/hics-next-confirm-tests.log: thumbnails::tests::the_class_directory_is_private; a_written_thumbnail_is_private_and_records_its_source"
+    "cache_permissions_and_all_freshness_fields run in a separate process under umask 000 checks the cache, large and failure directories and both published files. See docs/implementation/THUMBNAIL_PREFERENCES_ACCEPTANCE.md.",
+    "[Historical] /tmp/hics-next-confirm-tests.log: thumbnails::tests::the_class_directory_is_private; a_written_thumbnail_is_private_and_records_its_source"
    ],
    "previous_evidence": {
     "status": "met",
@@ -18325,12 +18347,14 @@
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 276,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "core/thumbnails.rs:write fs::rename/tempfile create+truncate"
+    "CacheDir syncs an exclusive temporary file then uses descriptor-relative RENAME_NOREPLACE.",
+    "[Historical] core/thumbnails.rs:write fs::rename/tempfile create+truncate"
    ],
    "verification_evidence": [
-    "/tmp/hics-next-confirm-tests.log: thumbnails::tests::a_fresh_thumbnail_is_returned не проверяет exclusive commit/crash"
+    "Injected failure just before publication leaves neither file. Concurrent publishers have one winner and an occupied destination is retained. See docs/implementation/THUMBNAIL_PREFERENCES_ACCEPTANCE.md.",
+    "[Historical] /tmp/hics-next-confirm-tests.log: thumbnails::tests::a_fresh_thumbnail_is_returned не проверяет exclusive commit/crash"
    ],
    "previous_evidence": {
     "status": "met",
@@ -18355,12 +18379,14 @@
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 277,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "core/thumbnails.rs:read/write/refuse_symlink/create_private_directory"
+    "Cache opens components without following links. A symlink at publication returns ELOOP after atomic no-replace refusal.",
+    "[Historical] core/thumbnails.rs:read/write/refuse_symlink/create_private_directory"
    ],
    "verification_evidence": [
-    "/tmp/hics-next-confirm-tests.log: thumbnails::tests::a_symlink_in_the_cache_is_refused проверяет заранее лежащую конечную ссылку"
+    "thumbnail_io tests assert ELOOP on read and write, unchanged victim, pinned ancestor and substituted temporary. See docs/implementation/THUMBNAIL_PREFERENCES_ACCEPTANCE.md.",
+    "[Historical] /tmp/hics-next-confirm-tests.log: thumbnails::tests::a_symlink_in_the_cache_is_refused проверяет заранее лежащую конечную ссылку"
    ],
    "previous_evidence": {
     "status": "met",
@@ -18415,12 +18441,14 @@
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 279,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "core/thumbnails.rs:failed_before; preview.rs:prepare directly run_helper"
+    "The gallery worker checks shared failure PNGs by URI and MTime independently of private admission.",
+    "[Historical] core/thumbnails.rs:failed_before; preview.rs:prepare directly run_helper"
    ],
    "verification_evidence": [
-    "/tmp/hics-next-confirm-tests.log: thumbnails::fail_tests::a_foreign_fail_file_blocks_generation проверяет helperreturn, не generatorcount"
+    "A separate foreign namespace suppresses generation with a held private lock. Gallery probes the same path with no Thumb::Size and checks no source generation. See docs/implementation/THUMBNAIL_PREFERENCES_ACCEPTANCE.md.",
+    "[Historical] /tmp/hics-next-confirm-tests.log: thumbnails::fail_tests::a_foreign_fail_file_blocks_generation проверяет helperreturn, не generatorcount"
    ],
    "previous_evidence": {
     "status": "met",
@@ -18445,12 +18473,14 @@
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 280,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "core/thumbnails.rs:record_failure/failed_before/clear_failure/FailPolicy"
+    "Negative cache lifetime follows the day setting, default 30. Successful source generation clears own failures independently of publication.",
+    "[Historical] core/thumbnails.rs:record_failure/failed_before/clear_failure/FailPolicy"
    ],
    "verification_evidence": [
-    "/tmp/hics-next-confirm-tests.log: thumbnails::fail_tests::our_fail_file_expires_after_the_ttl; success_clears_only_our_own_fail_file"
+    "Core clock tests and actual decoder test cover expiry, stale entries, zero-day retry, private and shared cleanup. See docs/implementation/THUMBNAIL_PREFERENCES_ACCEPTANCE.md.",
+    "[Historical] /tmp/hics-next-confirm-tests.log: thumbnails::fail_tests::our_fail_file_expires_after_the_ttl; success_clears_only_our_own_fail_file"
    ],
    "previous_evidence": {
     "status": "met",
@@ -18475,12 +18505,14 @@
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 281,
    "level": "SHOULD",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "core/thumbnails.rs:should_write(FailPolicy,class,source_edge)"
+    "Versioned flat TOML keys control lifetime and class admission on misses. The helper can produce two bounded PNGs from one raster.",
+    "[Historical] core/thumbnails.rs:should_write(FailPolicy,class,source_edge)"
    ],
    "verification_evidence": [
-    "/tmp/hics-next-confirm-tests.log: thumbnails::fail_tests::the_normal_class_is_skipped_for_large_sources_when_configured"
+    "Live policy tests exercise 64, 192, 256x128, 256x256 and 320, both switch states, one launch per image and a live TTL change. See docs/implementation/THUMBNAIL_PREFERENCES_ACCEPTANCE.md.",
+    "[Historical] /tmp/hics-next-confirm-tests.log: thumbnails::fail_tests::the_normal_class_is_skipped_for_large_sources_when_configured"
    ],
    "previous_evidence": {
     "status": "met",
@@ -18505,12 +18537,14 @@
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 282,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "[872cdcb] FailPolicy carries ttl_days (30 by default) and write_all_classes, both consumed by the cache."
+    "Versioned flat TOML keys control lifetime and class admission on misses. The helper can produce two bounded PNGs from one raster.",
+    "[Historical] [872cdcb] FailPolicy carries ttl_days (30 by default) and write_all_classes, both consumed by the cache."
    ],
    "verification_evidence": [
-    "[872cdcb] The defaults are tested, but reading them from a configuration source is not implemented."
+    "Live policy tests exercise 64, 192, 256x128, 256x256 and 320, both switch states, one launch per image and a live TTL change. See docs/implementation/THUMBNAIL_PREFERENCES_ACCEPTANCE.md.",
+    "[Historical] [872cdcb] The defaults are tested, but reading them from a configuration source is not implemented."
    ]
   },
   {

@@ -49,11 +49,12 @@ def write_bmp(path, rgb):
     path.write_bytes(b"BM" + struct.pack("<IHHI", 54 + len(pixels), 0, 0, 54)
         + struct.pack("<IiiHHIIiiII", 40, width, height, 1, 24, 0, len(pixels), 0, 0, 0, 0) + pixels)
 
-def write_png(path):
+def write_png(path, fields=()):
     def chunk(kind, data):
         return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xffffffff)
     pixels = (b"\x00" + b"\xff\x00\x00" * 32) * 24
     path.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 32, 24, 8, 2, 0, 0, 0))
+        + b"".join(chunk(b"tEXt", field) for field in fields)
         + chunk(b"IDAT", zlib.compress(pixels)) + chunk(b"IEND", b""))
 
 with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
@@ -389,6 +390,20 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
             m = path.lstat()
             return {"uri": path.as_uri(), "identity": {"deviceMajor": os.major(m.st_dev), "deviceMinor": os.minor(m.st_dev), "inode": str(m.st_ino), "mount": None, "birth": None}}
         environment["HICS_FM_TEST_TREE_SOURCES"] = json.dumps([captured(tree_source), captured(tree_link)])
+    thumbnail_gate = gallery_probe and os.environ.get("HICS_FM_TEST_THUMBNAILS") == "1"
+    if thumbnail_gate:
+        import hashlib
+        rejected = home / "file10.txt"
+        environment["HICS_FM_TEST_THUMB_URI"] = rejected.as_uri()
+        def cache_name(path):
+            return hashlib.md5(path.as_uri().encode(), usedforsecurity=False).hexdigest() + ".png"
+        shared = private / "cache/thumbnails"
+        foreign = shared / "fail/peer" / cache_name(rejected)
+        foreign.parent.mkdir(parents=True)
+        write_png(foreign, [b"Thumb::URI\0" + rejected.as_uri().encode(),
+                            b"Thumb::MTime\0" + str(int(rejected.stat().st_mtime)).encode()])
+        foreign.chmod(0o600)
+        original_failure = foreign.read_bytes()
     if environment.get("HICS_FM_SMOKE_QUICKVIEW") == "1":
         # A tiny real RGB PNG outside the visible listing; no dependency on an image library.
         import struct, zlib
@@ -641,6 +656,16 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         assert "PASS: narrow split640 retains live filenames; real horizontal scrollbar mouse drag" in result.stderr, result.stderr
         assert "PASS: narrow scrolled split header corner plates" in result.stderr, result.stderr
         assert Path(str(output) + ".horizontal.png").read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+    if thumbnail_gate:
+        assert "thumbnail admission foreign_or_shared=true" in result.stderr, result.stderr[-2000:]
+        assert "thumbnail probe source generation" not in result.stderr, result.stderr[-2000:]
+        assert foreign.read_bytes() == original_failure
+        for category, edge in [("normal", 128), ("large", 256)]:
+            cached = shared / category / cache_name(home / "image-a.bmp")
+            png = cached.read_bytes()
+            assert struct.unpack(">II", png[16:24]) == (edge, edge * 3 // 4)
+            assert (cached.stat().st_mode & 0o777) == 0o600
+        print("PASS gallery foreign failure suppresses source generation, both URI-MD5 classes published")
     if broken_views:
         assert broken_views_path.read_bytes() == broken_views_body
         assert "preference persistence disabled; original file preserved:" in result.stderr

@@ -208,6 +208,38 @@ def check_compiled_catalog(path: Path, problems: list[str]) -> None:
             problems.append(f"{compiled}: cannot verify compiled catalog: {error}")
 
 
+def lookup_keys(path: Path):
+    return {(context.findtext("name", ""), message.findtext("source", ""),
+             message.findtext("comment", ""), message.get("numerus", "no"))
+            for context in ET.parse(path).findall("context")
+            for message in context.findall("message")
+            if message.find("translation") is None or message.find("translation").get("type") not in ("vanished", "obsolete")}
+
+
+def check_qml_contexts(directory: Path, problems: list[str]) -> None:
+    qml = directory.parent / "qml/Hics/Files"
+    if not qml.is_dir():  # isolated catalog checker fixtures
+        return
+    tool = shutil.which("lupdate6") or shutil.which("lupdate", path="/usr/lib/qt6/bin")
+    if not tool:
+        problems.append("Qt 6 lupdate is required for QML context verification")
+        return
+    with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR", "/var/tmp")) as scratch:
+        source = Path(scratch) / "qml.ts"
+        subprocess.run([tool, str(qml), "-no-obsolete", "-ts", str(source)],
+                       check=True, capture_output=True, timeout=60)
+        required = lookup_keys(source)
+        if not required:
+            problems.append("lupdate found no QML messages")
+        for language in ("en", "ru"):
+            path = directory / ("hics-files_" + language + ".ts")
+            if not path.is_file():
+                problems.append(f"missing {path}")
+                continue
+            for key in sorted(required - lookup_keys(path)):
+                problems.append(f"{path}: missing QML lookup {key!r}")
+
+
 def main(argv: list[str]) -> int:
     directory = Path(argv[1]) if len(argv) > 1 else Path("i18n")
     if not directory.is_dir():
@@ -226,6 +258,8 @@ def main(argv: list[str]) -> int:
         total += check_catalog(catalog, language, problems)
     for catalog in sorted(directory.glob("*.ts")):
         check_compiled_catalog(catalog, problems)
+    if not problems:
+        check_qml_contexts(directory.resolve(), problems)
     if problems:
         print("check-translations: violations\n" + "\n".join(problems))
         return 1

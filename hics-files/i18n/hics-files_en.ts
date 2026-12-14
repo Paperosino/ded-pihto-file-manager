@@ -523,6 +523,14 @@
     <context>
         <name>FileDelegate</name>
         <message>
+            <source>modified %1</source>
+            <translation>modified %1</translation>
+        </message>
+        <message>
+            <source>cut</source>
+            <translation>cut</translation>
+        </message>
+        <message>
             <source>Cut</source>
             <translation>Cut</translation>
         </message>
@@ -573,6 +581,37 @@
     </context>
     <context>
         <name>FileView</name>
+        <message>
+            <source>size</source>
+            <translation>size</translation>
+        </message>
+        <message>
+            <source>name</source>
+            <translation>name</translation>
+        </message>
+        <message>
+            <source>modified</source>
+            <translation>modified</translation>
+        </message>
+        <message>
+            <source>Folder contents</source>
+            <translation>Folder contents</translation>
+        </message>
+        <message>
+            <source>Contents of folder %1</source>
+            <translation>Contents of folder %1</translation>
+        </message>
+        <message numerus="yes">
+            <source>%n entries</source>
+            <translation>
+                <numerusform>%n entry</numerusform>
+                <numerusform>%n entries</numerusform>
+            </translation>
+        </message>
+        <message>
+            <source>%1, sorted by %2</source>
+            <translation>%1, sorted by %2</translation>
+        </message>
         <message>
             <source>New folder</source>
             <translation>New folder</translation>
@@ -901,6 +940,18 @@
     </context>
     <context>
         <name>HicsFileManager</name>
+        <message>
+            <source>Select only the name when renaming files</source>
+            <translation>Select only the name when renaming files</translation>
+        </message>
+        <message>
+            <source>Places</source>
+            <translation>Places</translation>
+        </message>
+        <message>
+            <source>Create file</source>
+            <translation>Create file</translation>
+        </message>
         <message>
             <source>Find files</source>
             <translation>Find files</translation>
@@ -1245,8 +1296,8 @@
         <translation>Preferences are invalid. Defaults are used; changing this setting will save a backup.</translation>
     </message>
     <message>
-        <source>Preferences use an unsupported version. Defaults are used; changing this setting will save a backup.</source>
-        <translation>Preferences use an unsupported version. Defaults are used; changing this setting will save a backup.</translation>
+        <source>Unsupported settings version. A backup was saved. Defaults are active.</source>
+        <translation>Unsupported settings version. A backup was saved. Defaults are active.</translation>
     </message>
     <message>
         <source>Preferences are too large to load. Reduce config.toml to 1 MiB or less.</source>
@@ -1406,6 +1457,22 @@
     <context>
         <name>NewFolderEditor</name>
         <message>
+            <source>New file name</source>
+            <translation>New file name</translation>
+        </message>
+        <message>
+            <source>Discard file creation</source>
+            <translation>Discard file creation</translation>
+        </message>
+        <message>
+            <source>Creating file…</source>
+            <translation>Creating file…</translation>
+        </message>
+        <message>
+            <source>Create file</source>
+            <translation>Create file</translation>
+        </message>
+        <message>
             <source>New name</source>
             <translation>New name</translation>
         </message>
@@ -1434,8 +1501,8 @@
             <translation>Discard folder creation</translation>
         </message>
         <message>
-            <source>Byte name: \xHH — one byte, \n — newline, \\ — backslash. Escape sequences keep the original bytes.</source>
-            <translation>Byte name: \xHH — one byte, \n — newline, \\ — backslash. Escape sequences keep the original bytes.</translation>
+            <source>Byte name: %1 — one byte, %2 — newline, %3 — backslash. Escape sequences keep the original bytes.</source>
+            <translation>Byte name: %1 — one byte, %2 — newline, %3 — backslash. Escape sequences keep the original bytes.</translation>
         </message>
         <message>
             <source>Renaming…</source>
@@ -1546,6 +1613,18 @@
     </context>
     <context>
         <name>PropertiesDialog</name>
+        <message>
+            <source>write</source>
+            <translation>write</translation>
+        </message>
+        <message>
+            <source>read</source>
+            <translation>read</translation>
+        </message>
+        <message>
+            <source>execute</source>
+            <translation>execute</translation>
+        </message>
         <message>
             <source>Properties</source>
             <translation>Properties</translation>
@@ -1717,6 +1796,14 @@
     </context>
     <context>
         <name>QuickView</name>
+        <message>
+            <source>Quick view: %1</source>
+            <translation>Quick view: %1</translation>
+        </message>
+        <message>
+            <source>Quick view</source>
+            <translation>Quick view</translation>
+        </message>
         <message>
             <source>A folder. Open it to see what is inside.</source>
             <translation>A folder. Open it to see what is inside.</translation>

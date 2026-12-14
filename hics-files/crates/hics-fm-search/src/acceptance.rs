@@ -220,3 +220,23 @@ fn gitignore_policy_reopens_in_isolated_home() -> Result<()> {
     check(3)?;
     Ok(())
 }
+
+#[test]
+fn only_known_schema_and_boolean_flags_can_enable_indexing() -> Result<()> {
+    assert_eq!(super::search_policy("version=1")?, (true, true));
+    assert_eq!(
+        super::search_policy(
+            "version=1\nsearch.index.enabled=false\nsearch.respect_gitignore=false"
+        )?,
+        (false, false)
+    );
+    for bad in [
+        "version=2",
+        "search.index.enabled=true",
+        "version=1\nsearch.index.enabled=1",
+        "version=1\nsearch=false",
+    ] {
+        assert!(super::search_policy(bad).is_err(), "{bad}");
+    }
+    Ok(())
+}

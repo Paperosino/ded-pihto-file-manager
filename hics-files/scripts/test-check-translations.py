@@ -29,6 +29,23 @@ class CatalogGateTests(unittest.TestCase):
             gate.check_catalog(path, "", problems)
             return problems
 
+    def test_wrong_qml_owner_cannot_pass_by_matching_text(self):
+        with tempfile.TemporaryDirectory(dir="/var/tmp/dpfm", prefix="qml-lookup-") as scratch:
+            root = Path(scratch)
+            qml = root / "qml/Hics/Files"
+            qml.mkdir(parents=True)
+            (qml / "View.qml").write_text('import QtQuick\nText { text: qsTr("Open") }\n')
+            directory = root / "i18n"
+            directory.mkdir()
+            for lang, owner in [("en", "View"), ("ru", "Other")]:
+                (directory / f"hics-files_{lang}.ts").write_text(
+                    f"<TS><context><name>{owner}</name>{message()}</context></TS>")
+            problems = []
+            gate.check_qml_contexts(directory, problems)
+            self.assertEqual(len(problems), 1, problems)
+            self.assertIn("View", problems[0])
+            self.assertIn("_ru.ts", problems[0])
+
     def test_compiled_catalog_freshness_uses_lookup_contents(self):
         with tempfile.TemporaryDirectory(dir="/var/tmp/dpfm", prefix="catalog-test-") as directory:
             path = Path(directory) / "fixture.ts"

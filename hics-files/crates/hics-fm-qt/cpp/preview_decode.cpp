@@ -207,7 +207,9 @@ int main(int argc, char** argv) {
     closeAmbientDescriptors();
     limit(RLIMIT_NOFILE, 64);
     const bool testing = argc == 2 && QByteArray(argv[1]) == "--self-test-isolation";
-    const bool sourceThumbnail = argc == 2 && QByteArray(argv[1]) == "--thumbnail-source";
+    const bool bothClasses = argc == 2 && QByteArray(argv[1]) == "--thumbnail-source-all";
+    const bool autoClasses = argc == 2 && QByteArray(argv[1]) == "--thumbnail-source-auto";
+    const bool sourceThumbnail = bothClasses || autoClasses || (argc == 2 && QByteArray(argv[1]) == "--thumbnail-source");
     const bool thumbnail = sourceThumbnail || (argc == 2 && QByteArray(argv[1]) == "--thumbnail");
     const QSize target = thumbnail ? QSize(256, 256) : QSize(1600, 1200);
     const bool landlocked = landlock();
@@ -267,5 +269,17 @@ int main(int argc, char** argv) {
     const QByteArray dimensions = sourceThumbnail
         ? QByteArray("D:") + QByteArray::number(originalSize.width()) + ':'
             + QByteArray::number(originalSize.height()) + '\n' : QByteArray();
-    return writeAll(dimensions + QByteArray("P\n") + png) ? 0 : 121;
+    // Optional normal-class raster from the same sanitized pixels, never a second
+    // source decode. Small images can reuse the main output byte-for-byte.
+    QByteArray extra;
+    const bool smallSource = originalSize.width() < 256 && originalSize.height() < 256;
+    if ((bothClasses || (autoClasses && smallSource)) && (image.width() > 128 || image.height() > 128)) {
+        QByteArray normal;
+        QBuffer buffer(&normal);
+        if (buffer.open(QIODevice::WriteOnly)
+            && image.scaled(128, 128, Qt::KeepAspectRatio, Qt::SmoothTransformation).save(&buffer, "PNG")
+            && normal.size() + png.size() + 128 < 512 * 1024)
+            extra = QByteArray("N:") + QByteArray::number(normal.size()) + '\n' + normal;
+    }
+    return writeAll(extra + dimensions + QByteArray("P\n") + png) ? 0 : 121;
 }

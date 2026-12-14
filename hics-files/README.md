@@ -58,6 +58,10 @@ Cargo требует закреплённый Rust 1.85.0, ICU ≥70 (`icu-uc` d
 В «Сеть и диски» прямое подключение SMB2/3 требует `/usr/bin/python3` и системный модуль `samba.samba3.libsmb_samba_internal`. Для записи дополнительно требуется [smbprotocol в том же окружении Python](docs/implementation/search-storage-acceptance.md#окружение-для-записи-smb). Доступ через GVfs остаётся отдельным вариантом. Прямой клиент SMB создаёт новые файлы и папки. Для замены и удаления обычных файлов требуется отдельное подтверждение. Удаление на сервере не использует локальную корзину. При обрыве замены проверьте папку на наличие hics-backup-… и hics-part-… до повторной попытки. Для FTP и FTPS используется suppaftp с rustls. Укажите ftps:// для AUTH TLS или выберите «Неявный TLS» для шифрования с первого байта (автоматически на порту 990). Обычный FTP передаёт данные и пароль без шифрования. Для защищённой передачи используйте FTPS, SFTP или WebDAV через HTTPS. См. [проверки FTP и SMB](docs/implementation/search-storage-acceptance.md#ftp-и-smb).
 
 
+Сборка `hics-fm-qt` проверяет каталоги переводов. Нужны Python 3, `findmnt` (util-linux) и Qt 6 Linguist (`lupdate`, `lrelease`, `lconvert`). Если задан `TMPDIR`, укажите доступный для записи каталог на диске. Проверку можно выполнить отдельно командой `python3 -B scripts/check-translations.py`. После изменения TS обновите соответствующий QM командой Qt 6 `lrelease i18n/hics-files_ru.ts -qm i18n/hics-files_ru.qm` с именем нужной локали.
+
+[Настройки миниатюр, поиск и восстановление config.toml](docs/implementation/THUMBNAIL_PREFERENCES_ACCEPTANCE.md)
+
 Для адаптера жизненного цикла меню нужны также Qt Quick Templates 2 и private
 development headers **той же версии SDK** для Core, Gui, Qml, QmlModels, Quick и
 QuickTemplates2. `build.rs` получает версию и пути через pkg-config и выдаёт явную

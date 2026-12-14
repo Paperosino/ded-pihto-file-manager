@@ -37,6 +37,7 @@ static STATS: LazyLock<RuntimeStats> = LazyLock::new(RuntimeStats::default);
 struct CacheContext<'a> {
     roots: Option<&'a (PathBuf, PathBuf)>,
     stats: &'a RuntimeStats,
+    config: Option<&'a Path>,
 }
 
 fn stamp(metadata: &std::fs::Metadata) -> String {
@@ -87,6 +88,17 @@ fn fits_source(png: &[u8], source: (u32, u32)) -> bool {
             && width.min(height) <= source.0.min(source.1)
     })
 }
+fn split_normal(bytes: &[u8]) -> Result<(Option<&[u8]>, &[u8]), &'static str> {
+    let Some(body) = bytes.strip_prefix(b"N:") else { return Ok((None, bytes)) };
+    let end = body.iter().take(7).position(|b| *b == b'\n').ok_or("invalid_reply")?;
+    let length = std::str::from_utf8(&body[..end])
+        .ok()
+        .and_then(|n| n.parse::<usize>().ok())
+        .filter(|n| (1..=MAX_THUMB_OUTPUT).contains(n))
+        .ok_or("invalid_reply")?;
+    let (normal, rest) = body[end + 1..].split_at_checked(length).ok_or("invalid_reply")?;
+    Ok((Some(normal), rest))
+}
 fn source_reply(payload: &[u8]) -> Result<((u32, u32), &[u8]), &'static str> {
     let end = payload.iter().position(|byte| *byte == b'\n').ok_or("invalid_reply")?;
     if end > 32 {
@@ -121,7 +133,11 @@ pub(super) fn prepare(
         cancel,
         deadline,
         (helper, sandbox),
-        CacheContext { roots: ROOTS.as_ref(), stats: &STATS },
+        CacheContext {
+            roots: ROOTS.as_ref(),
+            stats: &STATS,
+            config: ROOTS.as_ref().and_then(|_| crate::preferences::config_path()).as_deref(),
+        },
     )
 }
 fn prepare_at(
@@ -133,7 +149,7 @@ fn prepare_at(
     decoder: (&Path, bool),
     context: CacheContext<'_>,
 ) -> Result<PreparedReply, &'static str> {
-    let CacheContext { roots, stats } = context;
+    let CacheContext { roots, stats, config } = context;
     let (helper, sandbox) = decoder;
     let meta = ThumbnailMeta {
         uri: uri.as_str().to_owned(),
@@ -146,16 +162,19 @@ fn prepare_at(
     // Busy or inaccessible disk cache is a direct-decode fallback, never a UI-thread wait.
     // Zero nanoseconds can indicate a coarse timestamp filesystem. Do not persist/reuse there.
     let precise = before.mtime_nsec() != 0 && before.ctime_nsec() != 0;
-    let session = private
-        .as_ref()
-        .filter(|_| precise)
-        .and_then(|cache| cache.private_session(DISK_ENTRIES, DISK_BYTES).ok().flatten());
-    if let Some(session) = &session {
+    let admit = || {
+        private
+            .as_ref()
+            .filter(|_| precise)
+            .and_then(|cache| cache.private_session(DISK_ENTRIES, DISK_BYTES).ok().flatten())
+    };
+    if let Some(session) = admit() {
         let shared = roots.map(|(shared, _)| ThumbnailCache::new(shared));
         let cached =
             session.read(SizeClass::Large, uri.as_str(), &meta).ok().flatten().or_else(|| {
                 shared.as_ref()?.read(SizeClass::Large, uri.as_str(), &meta).ok().flatten()
             });
+        drop(session); // A sandbox decode must not hold the cross-process admission lock.
         if let Some(bytes) = cached {
             if let Some((stored_identity, width, height)) = runtime_metadata(&bytes) {
                 if stored_identity == identity && fits_source(&bytes, (width, height)) {
@@ -191,14 +210,33 @@ fn prepare_at(
                 }
             }
         }
-        if session.failed_recently(&meta, &identity, unix_seconds(), 60).unwrap_or(false) {
-            check_current(file, uri, before, cancel, deadline)?;
-            return Err("unsupported");
-        }
+    }
+    let policy = crate::preferences::thumbnail_policy(config);
+    let now = unix_seconds();
+    let shared = roots.map(|(path, _)| ThumbnailCache::new(path));
+    // Foreign failure records also apply on coarse filesystems and when the
+    // private admission lock is occupied. Neither case permits a private write.
+    let blocked = shared.as_ref().is_some_and(|cache| {
+        cache.failed_before(uri.as_str(), meta.mtime, policy, now).ok().flatten().is_some()
+    });
+    let recent = admit().is_some_and(|entry| {
+        entry.failed_recently(&meta, &identity, now, policy.ttl_seconds()).unwrap_or(false)
+    });
+    #[cfg(debug_assertions)]
+    if std::env::var("HICS_FM_TEST_THUMB_URI").as_deref() == Ok(uri.as_str()) {
+        eprintln!("thumbnail admission foreign_or_shared={blocked} private={recent}");
+    }
+    if blocked || recent {
+        check_current(file, uri, before, cancel, deadline)?;
+        return Err("unsupported");
     }
     check_current(file, uri, before, cancel, deadline)?;
     if before.len() == 0 {
         return Err("unsupported");
+    }
+    #[cfg(debug_assertions)]
+    if std::env::var("HICS_FM_TEST_THUMB_URI").as_deref() == Ok(uri.as_str()) {
+        eprintln!("thumbnail probe source generation");
     }
     stats.source_generations.fetch_add(1, Ordering::Relaxed);
     let output = run_helper_observed(
@@ -207,7 +245,11 @@ fn prepare_at(
         cancel,
         deadline,
         sandbox,
-        &["--thumbnail-source"],
+        &[match (precise && private.is_some(), policy.write_all_classes) {
+            (false, _) => "--thumbnail-source",
+            (true, true) => "--thumbnail-source-all",
+            (true, false) => "--thumbnail-source-auto",
+        }],
         |_| {
             stats.helper_launches.fetch_add(1, Ordering::Relaxed);
         },
@@ -217,31 +259,51 @@ fn prepare_at(
     if payload.starts_with(b"E:") {
         let prepared = parse_reply(payload.to_vec());
         if matches!(prepared, Err("unsupported" | "decode_failed")) {
-            if let Some(session) = &session {
+            if let Some(session) = admit() {
                 let _ = session.record_runtime_failure(&meta, &identity, unix_seconds());
             }
         }
         return Ok(PreparedReply { prepared, isolation: isolation.to_owned() });
     }
+    let (normal, payload) = split_normal(payload)?;
     let (source, payload) = source_reply(payload)?;
     let png = payload.strip_prefix(b"P\n").ok_or("invalid_reply")?;
     if png.len() > MAX_THUMB_OUTPUT - 2 || !fits_source(png, source) {
         return Err("invalid_reply");
     }
-    if let Some(session) = &session {
+    if let Some(cache) = &shared {
+        let _ = cache.clear_failure(uri.as_str());
+    }
+    if let Some(session) = admit() {
+        let _ = session.clear_failure(uri.as_str());
         if let Some(annotated) = annotate_thumbnail(png, &meta, &identity, source.0, source.1) {
             check_current(file, uri, before, cancel, deadline)?;
             if session.replace(SizeClass::Large, &annotated, &meta).is_ok() {
-                let _ = session.clear_failure(uri.as_str());
-                if let Some((shared, _)) = roots {
-                    let shared = ThumbnailCache::new(shared);
-                    let _ = shared.store_bounded(
+                if let Some(cache) = &shared {
+                    let _ = cache.store_bounded(
                         SizeClass::Large,
                         &annotated,
                         &meta,
                         DISK_ENTRIES,
                         DISK_BYTES,
                     );
+                    let small = normal.unwrap_or(png);
+                    if (policy.write_all_classes || source.0.max(source.1) < 256)
+                        && fits_source(small, source)
+                        && dimensions(small).is_some_and(|(w, h)| w.max(h) <= 128)
+                    {
+                        if let Some(bytes) =
+                            annotate_thumbnail(small, &meta, &identity, source.0, source.1)
+                        {
+                            let _ = cache.store_bounded(
+                                SizeClass::Normal,
+                                &bytes,
+                                &meta,
+                                DISK_ENTRIES,
+                                DISK_BYTES,
+                            );
+                        }
+                    }
                 }
             }
         }
@@ -291,7 +353,11 @@ mod tests {
             &CancellationToken::new(),
             Instant::now() + Duration::from_secs(3),
             (helper, false),
-            CacheContext { roots: Some(roots), stats },
+            CacheContext {
+                roots: Some(roots),
+                stats,
+                config: Some(&roots.0.with_extension("toml")),
+            },
         )
         .map_err(io::Error::other)?;
         reply.prepared.map_err(|error| io::Error::other(error).into())
@@ -424,6 +490,105 @@ mod tests {
         );
         Ok(())
     }
+    fn bitmap(edge: u32, height: u32) -> Vec<u8> {
+        let mut data = bmp([17, 75, 129]);
+        let size = 54 + edge * height * 3;
+        data.resize(size as usize, 42);
+        data[2..6].copy_from_slice(&size.to_le_bytes());
+        data[18..22].copy_from_slice(&edge.to_le_bytes());
+        data[22..26].copy_from_slice(&height.to_le_bytes());
+        data
+    }
+
+    #[test]
+    fn actual_decoder_classes_and_live_policy() -> Result<(), Box<dyn std::error::Error>> {
+        let temp = tempfile::tempdir()?;
+        let roots = (temp.path().join("shared"), temp.path().join("private"));
+        let helper = helper_path().map_err(io::Error::other)?;
+        let stats = RuntimeStats::default();
+        let cache = ThumbnailCache::new(&roots.0);
+        for (name, edge, height, all, normal) in [
+            ("малый", 64, 64, false, true),
+            ("mid", 192, 192, false, true),
+            ("wide", 256, 128, false, false),
+            ("wide-all", 256, 128, true, true),
+            ("boundary", 256, 256, false, false),
+            ("large", 320, 320, false, false),
+            ("both", 320, 320, true, true),
+        ] {
+            std::fs::write(
+                roots.0.with_extension("toml"),
+                format!("version=1\n\"org.hics.files.thumbs.write_all_classes\"={all}\n"),
+            )?;
+            let path = temp.path().join(format!("{name} #.bmp"));
+            std::fs::write(&path, bitmap(edge, height))?;
+            let uri = Uri::from_absolute_bytes(path.as_os_str().as_bytes())?;
+            request(&path, &roots, &helper, &stats)?;
+            for (class, limit) in [(SizeClass::Large, 256), (SizeClass::Normal, 128)] {
+                let dest = cache.path_for(class, uri.as_str());
+                if class == SizeClass::Normal && !normal {
+                    assert!(!dest.exists());
+                    continue;
+                }
+                let expected = edge.min(limit);
+                let bytes = std::fs::read(dest)?;
+                assert_eq!(dimensions(&bytes), Some((expected, expected * height / edge)));
+                assert_eq!(
+                    hics_fm_core::parse_metadata(&bytes).ok_or("missing metadata")?.uri,
+                    uri.as_str()
+                );
+            }
+        }
+        assert_eq!(stats.helper_launches.load(Ordering::Relaxed), 7);
+        assert!(split_normal(b"N:123\nx").is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn foreign_failure_blocks_generation_and_live_ttl_retries()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let temp = tempfile::tempdir()?;
+        let roots = (temp.path().join("shared"), temp.path().join("private"));
+        let cache = ThumbnailCache::new(&roots.0);
+        let helper = helper_path().map_err(io::Error::other)?;
+        let stats = RuntimeStats::default();
+        let path = temp.path().join("fail.bmp");
+        std::fs::write(&path, b"invalid bitmap")?;
+        let uri = Uri::from_absolute_bytes(path.as_os_str().as_bytes())?;
+        let info = path.metadata()?;
+        let facts = ThumbnailMeta {
+            uri: uri.as_str().to_owned(),
+            mtime: info.mtime(),
+            size: info.len(),
+            mimetype: "image/bmp".into(),
+        };
+        let own = cache.record_failure(uri.as_str(), &facts, &unix_seconds)?;
+        let foreign = cache.fail_root().join("other");
+        std::fs::rename(own.parent().ok_or("fail parent")?, &foreign)?;
+        let held = ThumbnailCache::new(&roots.1).private_session(256, DISK_BYTES)?;
+        assert!(held.is_some());
+        assert!(request(&path, &roots, &helper, &stats).is_err());
+        assert_eq!(stats.source_generations.load(Ordering::Relaxed), 0);
+        drop(held);
+        std::fs::remove_file(foreign.join(own.file_name().ok_or("fail name")?))?;
+        for _ in 0..2 {
+            assert!(request(&path, &roots, &helper, &stats).is_err());
+        }
+        assert_eq!(stats.source_generations.load(Ordering::Relaxed), 1);
+        std::fs::write(
+            roots.0.with_extension("toml"),
+            "version=1\n\"org.hics.files.thumbs.fail_ttl_days\"=0\n",
+        )?;
+        assert!(request(&path, &roots, &helper, &stats).is_err());
+        assert_eq!(stats.source_generations.load(Ordering::Relaxed), 2);
+        cache.record_failure(uri.as_str(), &facts, &unix_seconds)?;
+        std::fs::write(&path, bitmap(64, 64))?;
+        request(&path, &roots, &helper, &stats)?;
+        assert!(!own.exists());
+        assert!(!ThumbnailCache::new(&roots.1).own_fail_path(uri.as_str()).exists());
+        Ok(())
+    }
+
     #[test]
     fn dimension_header_is_bounded() -> Result<(), Box<dyn std::error::Error>> {
         assert!(source_reply(b"D:0:1\nP\n").is_err());

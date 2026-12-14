@@ -222,13 +222,18 @@ mod tests {
         assert!(stem.chars().all(|c| c.is_ascii_digit() || ('a'..='f').contains(&c)), "{stem}");
     }
 
-    /// Percent-encoded and non-ASCII URIs hash their UTF-8 bytes, so the same file always
-    /// yields the same name whatever the URI spelling.
+    // Independent literal vectors. The spelling, including escape case, is significant.
     #[test]
-    fn a_non_ascii_uri_hashes_its_utf8_bytes() {
-        let cyrillic = thumbnail_name("file:///tmp/%D1%84%D0%BE%D1%82%D0%BE.png");
-        let same = thumbnail_name("file:///tmp/%D1%84%D0%BE%D1%82%D0%BE.png");
-        assert_eq!(cyrillic, same);
-        assert_ne!(cyrillic, thumbnail_name("file:///tmp/photo.png"));
+    fn thumbnail_names_match_uri_byte_vectors() {
+        assert_eq!(
+            thumbnail_name("file:///home/anna/photo.png"),
+            "65071bf7bc25e232d50b8d89b78aa9ab.png"
+        );
+        assert_eq!(thumbnail_name("file:///tmp/фото.png"), "7409ddd1aca064f96804ba2552059888.png");
+        assert_eq!(
+            thumbnail_name("file:///tmp/%D1%84%D0%BE%D1%82%D0%BE.png"),
+            "e8706b9554ca79f2083415d071254b73.png"
+        );
+        assert_eq!(thumbnail_name("file:///a%20b%23%FF"), "35422ca201f3ee22299514925d9412a7.png");
     }
 }

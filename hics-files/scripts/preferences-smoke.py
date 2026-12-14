@@ -41,10 +41,10 @@ for key in list(env):
     if key.startswith('HICS_FM_SMOKE_') or key in ('HICS_FM_SINGLE_CLICK_OPEN', 'HICS_FM_PSEUDOLOCALE'):
         del env[key]
 result = dict(status='running', language=a.language, narrow=a.narrow, appSha256=hashlib.sha256(binary.read_bytes()).hexdigest(), phases=[])
-def run(phase, expected, label=None):
+def run(phase, expected, label=None, error=""):
     label = label or phase
     frame = output/(label+'.png')
-    environment = dict(env, HICS_FM_SMOKE_PREFERENCES=phase, HICS_FM_PREF_EXPECTED=str(int(expected)), HICS_FM_SMOKE_OUTPUT=str(frame))
+    environment = dict(env, HICS_FM_PREF_EXPECT_ERROR=error, HICS_FM_SMOKE_PREFERENCES=phase, HICS_FM_PREF_EXPECTED=str(int(expected)), HICS_FM_SMOKE_OUTPUT=str(frame))
     if a.narrow:
         environment['HICS_FM_SMOKE_NARROW'] = '1'
     with (output/(label+'.log')).open('w') as log:
@@ -53,6 +53,8 @@ def run(phase, expected, label=None):
     assert completed.returncode == 0, (phase, completed.returncode, text[-3000:])
     assert 'PASS: preferences '+phase+' through real menu and shared split views' in text, text
     assert 'hics-fm-qml:' not in text and 'ReferenceError:' not in text and 'TypeError:' not in text, text
+    if error:
+        assert 'hics preferences '+error+':' in text, text
     assert frame.read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
     result['phases'].append(dict(phase=label, returncode=0, frameSha256=hashlib.sha256(frame.read_bytes()).hexdigest()))
 try:
@@ -67,8 +69,18 @@ try:
     assert tomllib.loads(config.read_text())['view']['single_click_open'] is False
     run('read', False, 'read-after-keyboard')
     malformed = b'version = 999\n[view]\nsingle_click_open = true\n'
+    for label, contents in [
+        ('syntax', b'version=1\n[view'),
+        ('ttl', b'version=1\n"org.hics.files.thumbs.fail_ttl_days"=-1'),
+        ('classes', b'version=1\n"org.hics.files.thumbs.write_all_classes"=55')
+    ]:
+        config.write_bytes(contents)
+        run('read', False, label, 'invalid')
+        assert config.read_bytes() == contents
     config.write_bytes(malformed)
-    run('write', False, 'repair')
+    run('read', False, 'unsupported-version', 'version')
+    assert config.read_bytes() == config.with_suffix('.toml.bak').read_bytes() == malformed
+    run('write', False, 'repair', 'version')
     assert config.with_suffix('.toml.bak').read_bytes() == malformed
     assert tomllib.loads(config.read_text())['view']['single_click_open'] is True
     # Unreadable-as-TOML destination cannot be silently replaced by a save.

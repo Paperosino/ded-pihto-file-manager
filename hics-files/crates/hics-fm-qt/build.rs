@@ -147,6 +147,21 @@ fn menu_private_includes() -> Result<Vec<std::path::PathBuf>, Box<dyn std::error
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    for input in ["../../i18n", "../../qml/Hics/Files", "../../scripts/check-translations.py"] {
+        println!("cargo:rerun-if-changed={input}");
+    }
+    let translations = Command::new("python3")
+        .current_dir("../..")
+        .args(["-B", "scripts/check-translations.py"])
+        .output()?;
+    if !translations.status.success() {
+        return Err(format!(
+            "translation gate failed: {}{}",
+            String::from_utf8_lossy(&translations.stdout),
+            String::from_utf8_lossy(&translations.stderr)
+        )
+        .into());
+    }
     track_blob_sources();
     let menu_includes = menu_private_includes()?;
     let filename_icu = pkg_config::Config::new().atleast_version("70").probe("icu-i18n")?;

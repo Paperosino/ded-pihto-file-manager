@@ -1,3 +1,5 @@
+[Текущая политика и проверки](THUMBNAIL_PREFERENCES_ACCEPTANCE.md)
+
 # Изолированный слой XDG thumbnail cache
 
 Срез 28.11.2026: `hics-fm-core/src/thumbnails.rs` и `thumbnail_io.rs`.
@@ -98,7 +100,7 @@ are evicted before publication. This is bounded age-based eviction, not the spec
 SQLite/LRU index. Shared export independently stops admitting entries at its scan,
 entry, or byte limit; other applications' shared writes are outside this budget.
 Failures persist only for unsupported/decode failure, use full source identity and
-60-second TTL, and share the private budget. Cancellation, timeouts and cache I/O
+a configurable lifetime (30 days by default), and share the private budget. Cancellation, timeouts and cache I/O
 errors do not become persistent failure records. Read-only/full/unavailable cache
 continues with in-memory source generation. Private unlink retains the documented
 same-UID entry-substitution limitation; it never follows a symlink to write a target.

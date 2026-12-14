@@ -61,6 +61,14 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PREFERENCES")) {
         if (preferences->property("singleClickOpen").toBool() != initial || view->property("singleClickOpen").toBool() != initial) {
             fail("loaded preference differs from disk oracle"); return;
         }
+        const auto expectedError = qEnvironmentVariable("HICS_FM_PREF_EXPECT_ERROR");
+        if (!expectedError.isEmpty()) {
+            auto* label = root->findChild<QQuickItem*>("preferencesErrorLabel");
+            if (preferences->property("error").toString() != expectedError || !label
+                || !label->isVisible() || label->property("text").toString().isEmpty()) {
+                fail("invalid startup config has no visible diagnostic"); return;
+            }
+        }
         stage = 1;
         view->forceActiveFocus();
         QKeyEvent press(QEvent::KeyPress, Qt::Key_E, Qt::ControlModifier | Qt::ShiftModifier);

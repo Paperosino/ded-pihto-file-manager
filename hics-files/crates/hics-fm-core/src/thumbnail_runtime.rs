@@ -21,6 +21,11 @@ fn annotate(
     failed: Option<i64>,
 ) -> Option<Vec<u8>> {
     png_fields(png)?;
+    let w = u32::from_be_bytes(png.get(16..20)?.try_into().ok()?);
+    let h = u32::from_be_bytes(png.get(20..24)?.try_into().ok()?);
+    if w.max(h) > width.max(height) || w.min(h) > width.min(height) {
+        return None;
+    }
     if meta.uri.len() > 16 * 1024
         || meta.mimetype.len() > 1024
         || identity.len() > 256
