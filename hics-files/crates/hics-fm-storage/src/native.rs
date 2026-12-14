@@ -205,7 +205,13 @@ impl Browser {
             },
         );
         let transport = if url.scheme() == "s3" {
-            Transport::S3(s3::client(&url, user, password)?)
+            // object_store builds the HTTP client synchronously, including
+            // filesystem access to native CA roots. Keep it off the I/O loop.
+            let origin = url.clone();
+            let store = tokio::task::spawn_blocking(move || s3::client(&origin, user, password))
+                .await
+                .map_err(|_| "connection")??;
+            Transport::S3(store)
         } else if matches!(url.scheme(), "ftp" | "ftps") {
             if password.chars().any(char::is_control) || user.is_empty() {
                 return Err("invalid");

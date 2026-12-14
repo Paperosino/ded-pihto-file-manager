@@ -1,6 +1,7 @@
 """Local mutual TLS, SPKI rotation and key permission acceptance."""
 import hashlib
 import os
+import re
 import ssl
 import subprocess
 import tempfile
@@ -41,6 +42,15 @@ def exercise(root):
         def log_message(self, *args):
             pass
 
+        def do_GET(self):
+            assert self.path.split("?")[0].rstrip("/") == "/fixture"
+            requests.append("s3")
+            body = b"<ListBucketResult></ListBucketResult>"
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
         def do_PROPFIND(self):
             assert self.connection.getpeercert()["subject"][0][0][1] == "client"
             self.rfile.read(int(self.headers["Content-Length"]))
@@ -71,8 +81,23 @@ def exercise(root):
                                f'client_certificate="{root}/client.pem"\nclient_key="{root}/client.key"\n')
             profile.chmod(0o600)
             before = len(requests)
-            subprocess.run([binary, expected], env=env, check=True, timeout=10)
-            assert len(requests) == before + int(expected == "ok")
+            command = [binary, expected]
+            trace = os.environ.get("HICS_TRACE_RUNTIME") == "1"
+            if trace:
+                # Current-thread runtime. Deliberately do not follow blocking workers.
+                log = root / "runtime.trace"
+                command = ["strace", "-qq", "-T", "-e",
+                           "trace=openat,connect,read,write,recvfrom,sendto,newfstatat,statx,getdents64",
+                           "-e", "raw=read,write,recvfrom,sendto", "-o", log, *command]
+            subprocess.run(command, env=env, check=True, timeout=10)
+            if trace:
+                lines = log.read_text()
+                assert "connect(" in lines or expected == "bad-key"
+                assert all(str(root / f) not in lines for f in ("ca.pem", "client.pem", "client.key", "hics-files/tls.toml")), expected
+                longest = max(float(x) for x in re.findall(r"<([0-9.]+)>", lines))
+                print(f"{expected} runtime max selected syscall {longest * 1000:.3f} ms")
+                assert longest <= .010
+            assert len(requests) == before + int(expected in ("ok", "s3"))
 
         try:
             for file in ("client.pem", "client.key"):
@@ -85,10 +110,12 @@ def exercise(root):
             tls.load_cert_chain(root/"replacement.pem", root/"replacement.key")
             run("reject")
             run("ok", "replacement")
+            tls.verify_mode = ssl.CERT_NONE
+            run("s3")
         finally:
             server.shutdown()
             thread.join()
-    assert requests == ["/docs/", "/docs/"]
+    assert requests == ["/docs/", "/docs/", "s3"]
     print("PASS: WebDAV mutual TLS, SPKI rotation and private files")
 
 

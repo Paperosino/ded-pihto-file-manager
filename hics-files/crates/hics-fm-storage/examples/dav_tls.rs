@@ -5,9 +5,15 @@ use zeroize::Zeroizing;
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let port = std::env::var("HICS_DAV_TEST_PORT")?.parse::<u16>()?;
-    let address = format!("davs://127.0.0.1:{port}/docs/");
+    let mode = std::env::args().nth(1);
+    let address = if mode.as_deref() == Some("s3") {
+        format!("s3://127.0.0.1:{port}/fixture/")
+    } else {
+        format!("davs://127.0.0.1:{port}/docs/")
+    };
     let result = Browser::connect(&address, String::new(), Zeroizing::new(String::new())).await;
-    match std::env::args().nth(1).as_deref() {
+    match mode.as_deref() {
+        Some("s3") => assert_eq!(result?.1["scheme"], "s3"),
         Some("ok") => {
             let (_, listing) = result?;
             assert_eq!(listing["scheme"], "https");

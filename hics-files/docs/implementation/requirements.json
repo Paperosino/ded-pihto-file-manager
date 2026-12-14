@@ -9019,9 +9019,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 146,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "native.rs: S3 client construction (including CA filesystem access) and WebDAV certificate/profile loading use spawn_blocking. Remaining protocols need instrumentation."
+   ],
+   "verification_evidence": [
+    "HICS_TRACE_RUNTIME=1 scripts/test-dav-tls.py: strace on the current-thread runtime detected S3 CA read before fix. After fix no fixture PEM/profile opens and no selected syscall over 10 ms on DAV and S3. Does not measure scheduler stalls or the entire network stack."
+   ]
   },
   {
    "id": "REQ-NET-005",

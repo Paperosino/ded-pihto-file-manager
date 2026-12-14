@@ -13,7 +13,7 @@ flock -n 9 || { echo "QA build already running" >&2; exit 1; }
 export TMPDIR="$root/tmp" CARGO_TARGET_DIR="$root/target-base"
 export CARGO_BUILD_JOBS=2 PATH="/usr/lib/qt6/bin:$HOME/.cargo/bin:$PATH"
 export HICS_SMB_PYTHON="${HICS_SMB_PYTHON:-$PWD/build/smb-runtime/bin/python3}"
-unset PYTHONOPTIMIZE HICS_SFTP_GUI_CASE HICS_FM_DAV_RESTART_FIRST
+unset PYTHONOPTIMIZE HICS_SFTP_GUI_CASE HICS_FM_DAV_RESTART_FIRST HICS_FM_DAV_FIXED HICS_SFTP_FREEZE
 mkdir -p "$TMPDIR" "$CARGO_TARGET_DIR"
 for dir in "$TMPDIR" "$CARGO_TARGET_DIR"; do
     [[ -O "$dir" && ! -L "$dir" && $(stat -c %d "$dir") == "$(stat -c %d "$root")" ]]
@@ -26,7 +26,7 @@ echo "Network acceptance output: $run"
 python3 -B scripts/test-smb-credits.py
 cargo test --offline --locked -p hics-fm-storage --lib --tests --features network-acceptance
 cargo build --offline --locked -p hics-fm-storage --example dav_tls
-python3 -B scripts/test-dav-tls.py
+HICS_TRACE_RUNTIME=${HICS_NET_FULL:-0} python3 -B scripts/test-dav-tls.py
 cargo build --offline --locked -p hics-fm-app
 cargo build --offline --locked -p hics-fm-storage --example sftp_acceptance
 sftp="$CARGO_TARGET_DIR/debug/examples/sftp_acceptance"
