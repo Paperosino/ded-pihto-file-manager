@@ -1,5 +1,6 @@
 //! Path-style S3 endpoints. Never infer credentials from the environment.
 use super::*;
+mod status;
 use futures::TryStreamExt;
 use object_store::{
     GetOptions, ObjectStore,
@@ -37,6 +38,7 @@ pub(super) fn client(url: &Url, user: String, secret: Zeroizing<String>) -> Resu
     let endpoint = url.as_str().replacen("s3://", "https://", 1);
     let endpoint = endpoint.strip_suffix(url.path()).ok_or("invalid")?;
     let mut builder = AmazonS3Builder::new()
+        .with_http_connector(status::Connector)
         .with_endpoint(endpoint)
         .with_bucket_name(bucket)
         .with_region("us-east-1")
@@ -238,7 +240,11 @@ pub(super) async fn rename(store: &AmazonS3, row: &Entry, dest: &Url) -> Result<
         .await
         .map_err(|_| "unconfirmed")?;
     if reply.status() != 204 {
-        return Err("unconfirmed");
+        return Err(crate::protocol::status(
+            "S3",
+            u32::from(reply.status().as_u16()),
+            "unconfirmed",
+        ));
     }
     match store.head(&source).await {
         Err(object_store::Error::NotFound { .. }) => Ok(()),

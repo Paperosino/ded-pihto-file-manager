@@ -9045,12 +9045,12 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 148,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-storage/src/lib.rs + qml/Hics/Files/StorageDialog.qml: 11 GIO errors mapped to presentation codes. Native VfsError protocol reasons outstanding."
+    "VfsError::Protocol and storage/protocol.rs retain numeric reason in task scope, including blocking workers. StorageDialog adds the code to the translated error. SFTP, HTTP, FTP, S3, NTSTATUS and GIO adapters preserve available numeric statuses."
    ],
    "verification_evidence": [
-    "scripts/batch-rename-smoke.py --flow storage (private D-Bus and local GIO); cargo test -p hics-fm-storage"
+    "protocol_causes_are_request_local covers 11 numeric values including extension cases and concurrent tasks. Real SFTP missing path returns SFTP 2, MinIO stale object S3 412, RU/EN DAV authentication snapshots HTTP 401. No fabricated reason when underlying libraries return only a generic error."
    ]
   },
   {

@@ -17,13 +17,20 @@ impl Pending {
         if identity(&self.source.metadata().await.map_err(|_| "local")?) != self.stamp {
             return Err("changed");
         }
-        let attr = self.session.symlink_metadata(&self.path).await.map_err(|_| "connection")?;
+        let attr = self
+            .session
+            .symlink_metadata(&self.path)
+            .await
+            .map_err(|e| crate::protocol::sftp(e, "connection"))?;
         let len = attr.size.ok_or("changed")?;
         if !attr.is_regular() || !(self.confirmed..=self.sent).contains(&len) {
             return Err("changed");
         }
-        let mut file =
-            self.session.open_with_flags(&self.path, flags).await.map_err(|_| "connection")?;
+        let mut file = self
+            .session
+            .open_with_flags(&self.path, flags)
+            .await
+            .map_err(|e| crate::protocol::sftp(e, "connection"))?;
         let stat = file.metadata().await.map_err(|_| "connection")?;
         if !stat.is_regular() || stat.size != Some(len) {
             return Err("changed");
@@ -75,11 +82,18 @@ impl Pending {
     }
     async fn remove(mut self) -> Result<()> {
         let file = self.verified(OpenFlags::READ).await.map_err(|_| "cleanup")?;
-        let attr = self.session.symlink_metadata(&self.path).await.map_err(|_| "cleanup")?;
+        let attr = self
+            .session
+            .symlink_metadata(&self.path)
+            .await
+            .map_err(|e| crate::protocol::sftp(e, "cleanup"))?;
         if !attr.is_regular() || attr.size != Some(self.confirmed) {
             return Err("cleanup");
         }
-        self.session.remove_file(&self.path).await.map_err(|_| "cleanup")?;
+        self.session
+            .remove_file(&self.path)
+            .await
+            .map_err(|e| crate::protocol::sftp(e, "cleanup"))?;
         drop(file);
         Ok(())
     }
@@ -117,7 +131,7 @@ pub(super) async fn publish(
         session
             .open_with_flags(&path, OpenFlags::WRITE | OpenFlags::CREATE | OpenFlags::EXCLUDE)
             .await
-            .map_err(|_| "transfer")?,
+            .map_err(|e| crate::protocol::sftp(e, "transfer"))?,
     );
     let mut guard = Guard(Some(Pending {
         session: session.clone(),

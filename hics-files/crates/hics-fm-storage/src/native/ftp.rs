@@ -101,7 +101,7 @@ impl Login {
         let sockets = Arc::new(Mutex::new(Some(Vec::new())));
         let _close = Close(sockets.clone());
         let lease = self.lease.clone();
-        tokio::task::spawn_blocking(move || {
+        tokio::task::spawn_blocking(crate::protocol::worker(move || {
             let _lease = lease;
             let addr = (host.as_str(), port)
                 .to_socket_addrs()
@@ -119,10 +119,10 @@ impl Login {
                     .map_err(FtpError::ConnectionError)
             });
             ftp.set_mode(if pasv { Mode::Passive } else { Mode::ExtendedPassive });
-            ftp.login(user.as_str(), password.as_str()).map_err(|_| "signIn")?;
-            ftp.cwd(&dir).map_err(|_| "missingFolder")?;
+            ftp.login(user.as_str(), password.as_str()).map_err(|e| reply(e, "signIn"))?;
+            ftp.cwd(&dir).map_err(|e| reply(e, "missingFolder"))?;
             op(&mut ftp)
-        })
+        }))
         .await
         .map_err(|_| "connection")?
     }
@@ -179,11 +179,11 @@ impl Login {
             binary(ftp)?;
             let size = ftp.size(&name).ok();
             binary(ftp)?;
-            let mut data = ftp.retr_as_stream(&name).map_err(|_| "connection")?;
+            let mut data = ftp.retr_as_stream(&name).map_err(|e| reply(e, "connection"))?;
             let mut reader = (&mut data).take(if preview { MAX_PREVIEW as u64 } else { u64::MAX });
             let n = std::io::copy(&mut reader, &mut out).map_err(|_| "transfer")?;
             if !preview {
-                ftp.finalize_retr_stream(data).map_err(|_| "transfer")?;
+                ftp.finalize_retr_stream(data).map_err(|e| reply(e, "transfer"))?;
                 if size.is_some_and(|v| v as u64 != n) {
                     return Err("changed");
                 }
@@ -198,13 +198,13 @@ impl Login {
         let encrypted = base.scheme() == "ftps";
         self.run(base, move |ftp| {
             binary(ftp)?;
-            let mut data = ftp.put_with_stream(&name).map_err(|_| "ftpInterrupted")?;
+            let mut data = ftp.put_with_stream(&name).map_err(|e| reply(e, "ftpInterrupted"))?;
             let n = std::io::copy(&mut src.take(size), &mut data).map_err(|_| "ftpInterrupted")?;
             // TLS must emit close_notify before the underlying TCP half-close.
             if !encrypted {
                 data.get_ref().shutdown(Shutdown::Write).map_err(|_| "ftpInterrupted")?;
             }
-            ftp.finalize_put_stream(data).map_err(|_| "ftpInterrupted")?;
+            ftp.finalize_put_stream(data).map_err(|e| reply(e, "ftpInterrupted"))?;
             if n != size {
                 return Err("ftpInterrupted");
             }
@@ -214,5 +214,13 @@ impl Login {
     }
 }
 fn binary(ftp: &mut FtpStream) -> Result<()> {
-    ftp.transfer_type(FileType::Binary).map_err(|_| "connection")
+    ftp.transfer_type(FileType::Binary).map_err(|e| reply(e, "connection"))
+}
+
+fn reply(err: FtpError, fallback: &'static str) -> &'static str {
+    if let FtpError::UnexpectedResponse(r) = err {
+        crate::protocol::status("FTP", r.status.code(), fallback)
+    } else {
+        fallback
+    }
 }

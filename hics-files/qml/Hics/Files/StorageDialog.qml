@@ -394,8 +394,10 @@ Dialog {
         Label {
             Layout.fillWidth: true
             objectName: "storageError"
+            textFormat: Text.PlainText
             visible: service.failure.length > 0 || dialog.needsLogin
-            text: {
+            text: service.protocolReason && !dialog.needsLogin ? message + " · " + service.protocolReason : message
+            readonly property string message: {
                 if (dialog.needsLogin) return qsTr("Select anonymous access or enter a username.")
                 if (dialog.sshOffer) return qsTr("First SSH connection. Verify this SHA-256 fingerprint with the server owner before saving the key.")
                 if (service.failure.startsWith("certificate:"))

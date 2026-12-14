@@ -1614,6 +1614,7 @@ dependencies = [
 name = "hics-fm-storage"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "futures",
  "getrandom 0.3.4",
  "gio",

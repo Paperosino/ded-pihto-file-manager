@@ -274,7 +274,7 @@ impl Browser {
         })?;
         match response.status().as_u16() {
             200 | 204 => released,
-            412 => Err("changed"),
+            412 => Err(crate::protocol::status("HTTP", 412, "changed")),
             _ => Err("unconfirmed"),
         }
     }
@@ -363,7 +363,10 @@ impl Browser {
                 },
                 #[cfg(feature = "native-sftp")]
                 Transport::Sftp { session, .. } => {
-                    session.create_dir(decode(dest.path())?).await.map_err(|_| "transfer")?
+                    session
+                        .create_dir(decode(dest.path())?)
+                        .await
+                        .map_err(|e| crate::protocol::sftp(e, "transfer"))?
                 },
             },
             "upload" => {
@@ -483,7 +486,7 @@ impl Browser {
                         let mut file = session
                             .open(decode(row.url.path())?)
                             .await
-                            .map_err(|_| "connection")?;
+                            .map_err(|e| crate::protocol::sftp(e, "connection"))?;
                         let before = file.metadata().await.map_err(|_| "connection")?;
                         let tmp = stage(&base)?;
                         write_sftp(session, &tmp, &mut file, before.size.ok_or("changed")?).await?;
@@ -532,7 +535,7 @@ impl Browser {
             Transport::Sftp { session, .. } => session
                 .rename(decode(tmp.path())?, decode(dest.path())?)
                 .await
-                .map_err(|_| "unconfirmed"),
+                .map_err(|e| crate::protocol::sftp(e, "unconfirmed")),
         }
     }
 }
@@ -591,7 +594,7 @@ async fn write_sftp(
             OpenFlags::WRITE | OpenFlags::CREATE | OpenFlags::EXCLUDE,
         )
         .await
-        .map_err(|_| "transfer")?;
+        .map_err(|e| crate::protocol::sftp(e, "transfer"))?;
     if pump(source.take(size), &mut file).await.map_err(|_| "transfer")? != size {
         return Err("transfer");
     }

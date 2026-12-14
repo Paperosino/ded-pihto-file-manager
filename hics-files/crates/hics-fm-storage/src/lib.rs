@@ -3,6 +3,7 @@ mod admission;
 mod connection;
 #[cfg(test)]
 mod host_tests;
+pub mod protocol;
 pub use admission::Admission;
 mod mtp;
 pub mod native;
@@ -62,7 +63,7 @@ fn address(text: &str) -> Result<glib::Uri> {
 }
 fn network_error(error: &glib::Error) -> &'static str {
     use gio::IOErrorEnum as Io;
-    match error.kind::<Io>() {
+    let code = match error.kind::<Io>() {
         Some(Io::PermissionDenied) => "signIn",
         Some(Io::HostNotFound | Io::HostUnreachable | Io::NetworkUnreachable) => "offline",
         Some(Io::ConnectionRefused) => "refused",
@@ -71,6 +72,11 @@ fn network_error(error: &glib::Error) -> &'static str {
         Some(Io::NotSupported) => "unsupported",
         Some(Io::Cancelled) => "cancelled",
         _ => "connection",
+    };
+    use gio::glib::error::ErrorDomain;
+    match error.kind::<Io>().and_then(|e| u32::try_from(e.code()).ok()) {
+        Some(reason) => protocol::status("GIO", reason, code),
+        None => code,
     }
 }
 /// Recognize the mount component, never provider names in a user's subdirectory.
@@ -332,7 +338,7 @@ pub async fn request(
     let task = async move {
         let smb = action == "list" && routes::smb_available().await;
         let permit = slots.acquire().await.map_err(|_| "unavailable")?;
-        tokio::task::spawn_blocking(move || {
+        tokio::task::spawn_blocking(protocol::worker(move || {
             let _permit = permit;
             let _admission = admission;
             let mut value = execute(&action, &input, &work)?;
@@ -340,7 +346,7 @@ pub async fn request(
                 value["routes"] = routes::load(smb);
             }
             Ok(value)
-        })
+        }))
         .await
         .map_err(|_| "unavailable")?
     };

@@ -16,6 +16,7 @@ mod qobject {
         #[qproperty(QString, places)]
         #[qproperty(QString, devices)]
         #[qproperty(QString, failure)]
+        #[qproperty(QString, protocol_reason, cxx_name = "protocolReason")]
         #[qproperty(QString, holders)]
         #[qproperty(QString, remote)]
         #[qproperty(QString, preview)]
@@ -72,6 +73,7 @@ pub struct StorageModelRust {
     devices: QString,
     nfs_plan: QString,
     failure: QString,
+    protocol_reason: QString,
     holders: QString,
     remote: QString,
     preview: QString,
@@ -97,6 +99,7 @@ impl qobject::StorageModel {
         self.rust().token.cancel();
         self.as_mut().set_notice(QString::default());
         self.as_mut().set_holders(QString::default());
+        self.as_mut().set_protocol_reason(QString::default());
         self.as_mut().set_failure(QString::default());
         self.set_busy(false);
     }
@@ -164,6 +167,7 @@ impl qobject::StorageModel {
         let mut browser = self.as_mut().rust_mut().browser.take();
         let token = CancellationToken::new();
         self.as_mut().rust_mut().token = token.clone();
+        self.as_mut().set_protocol_reason(QString::default());
         self.as_mut().set_failure(QString::default());
         self.as_mut().set_notice(QString::default());
         let qt = self.qt_thread();
@@ -261,12 +265,15 @@ impl qobject::StorageModel {
                 }
             };
             let limit=Duration::from_secs(if writing{300}else{30});
-            let result=tokio::select!{
+            let (result,cause)=tokio::select!{
                 _=token.cancelled()=>return,
-                result=tokio::time::timeout(limit,future)=>result.unwrap_or(Err(if writing{"unconfirmed"}else{"timeout"})),
+                result=tokio::time::timeout(limit,hics_fm_storage::protocol::diagnosed(future))=>result.unwrap_or((Err(if writing{"unconfirmed"}else{"timeout"}),None)),
             };
             let _=qt.queue(move |mut model|{
                 if token.is_cancelled(){return;}
+                if let Some(cause)=cause {
+                    model.as_mut().set_protocol_reason(QString::from(&cause.to_string()));
+                }
                 if let Ok(value)=&result {
                     if let Some(path)=value["bridgePath"].as_str(){
                         model.as_mut().set_bridge_path(QString::from(path));
@@ -316,6 +323,7 @@ impl qobject::StorageModel {
         let token = CancellationToken::new();
         self.as_mut().rust_mut().token = token.clone();
         self.as_mut().set_holders(QString::default());
+        self.as_mut().set_protocol_reason(QString::default());
         self.as_mut().set_failure(QString::default());
         if action == "list" {
             self.as_mut().set_devices(QString::default());
@@ -325,9 +333,9 @@ impl qobject::StorageModel {
         runtime.spawn(async move {
             let cancel = hics_fm_storage::Cancellable::new();
             let work = cancel.clone();
-            let result = tokio::select! {
+            let (result,cause) = tokio::select! {
                 _=token.cancelled()=>{hics_fm_storage::cancel(&cancel);return;},
-                result=hics_fm_storage::request(action,input,work,&SLOTS)=>result,
+                result=hics_fm_storage::protocol::diagnosed(hics_fm_storage::request(action,input,work,&SLOTS))=>result,
             };
             let _ = qt.queue(move |mut model| {
                 if token.is_cancelled() {
@@ -370,6 +378,9 @@ impl qobject::StorageModel {
                         }
                     },
                     Err(code) => {
+                        if let Some(cause)=cause {
+                            model.as_mut().set_protocol_reason(QString::from(&cause.to_string()));
+                        }
                         model.as_mut().set_failure(QString::from(code));
                         model.set_busy(false);
                     },

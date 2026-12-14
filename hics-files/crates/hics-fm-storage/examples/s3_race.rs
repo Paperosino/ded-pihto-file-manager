@@ -27,7 +27,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(bucket.head(&origin).await?.version, original.version);
     assert_eq!(bucket.head(&occupied).await?.version, other.version);
     let changed = bucket.put(&origin, "gamma".into()).await?;
-    assert_eq!(browser.create("rename", 0, "", "c.txt", None).await.err(), Some("changed"));
+    let (outcome, cause) =
+        hics_fm_storage::protocol::diagnosed(browser.create("rename", 0, "", "c.txt", None)).await;
+    assert_eq!(outcome.err(), Some("changed"));
+    assert!(matches!(cause, Some(hics_fm_vfs::VfsError::Protocol { scheme: "S3", reason: 412 })));
     assert_eq!(bucket.head(&origin).await?.version, changed.version);
     let third = Path::parse(format!("{prefix}/c.txt"))?;
     assert!(matches!(bucket.head(&third).await, Err(object_store::Error::NotFound { .. })));

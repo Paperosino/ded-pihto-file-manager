@@ -498,6 +498,16 @@ async fn exercise() -> TestResult {
         );
         return Ok(());
     }
+    let absent = format!("{url}missing/");
+    let (result, cause) = hics_fm_storage::protocol::diagnosed(Browser::connect(
+        &absent,
+        "fixture".into(),
+        Zeroizing::new("local-fixture".to_owned()),
+    ))
+    .await;
+    assert_eq!(result.err(), Some("missingFolder"));
+    assert!(matches!(cause, Some(hics_fm_vfs::VfsError::Protocol { scheme: "SFTP", reason: 2 })));
+    println!("PASS: SSH_FX_NO_SUCH_FILE retained as SFTP 2");
     MODE.store(93, SeqCst);
     let pending = tokio::spawn({
         let url = url.clone();

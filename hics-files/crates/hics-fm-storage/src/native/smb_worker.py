@@ -629,6 +629,7 @@ def run():
         finally:
             conn.close(handle)
     except NTSTATUSError as error:
+        print(f"NTSTATUS={int(error.args[0]) & 0xffffffff}", file=sys.stderr)
         if conn is None and error.args[0] in (
             ntstatus.NT_STATUS_CONNECTION_DISCONNECTED,
             ntstatus.NT_STATUS_NOT_SUPPORTED,

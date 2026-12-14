@@ -16,7 +16,8 @@ impl Partial {
         path: &str,
         out: &mut tokio::fs::File,
     ) -> Result<()> {
-        let mut src = session.open(path).await.map_err(|_| "connection")?;
+        let mut src =
+            session.open(path).await.map_err(|e| crate::protocol::sftp(e, "connection"))?;
         let before = src.metadata().await.map_err(|_| "connection")?;
         let size = before.size.ok_or("changed")?;
         let stamp = (size, before.mtime);

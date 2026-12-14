@@ -328,7 +328,10 @@ impl Browser {
             },
             #[cfg(feature = "native-sftp")]
             Transport::Sftp { session, .. } => {
-                let file = session.open(decode(row.url.path())?).await.map_err(|_| "connection")?;
+                let file = session
+                    .open(decode(row.url.path())?)
+                    .await
+                    .map_err(|e| crate::protocol::sftp(e, "connection"))?;
                 let mut data = Vec::new();
                 pump(file.take(MAX_PREVIEW as u64 + 1), &mut data).await?;
                 data
@@ -407,8 +410,10 @@ impl Browser {
             },
             #[cfg(feature = "native-sftp")]
             Transport::Sftp { session, .. } => {
-                let dir =
-                    session.read_dir(decode(url.path())?).await.map_err(|_| "missingFolder")?;
+                let dir = session
+                    .read_dir(decode(url.path())?)
+                    .await
+                    .map_err(|e| crate::protocol::sftp(e, "missingFolder"))?;
                 let mut entries = Vec::new();
                 for file in dir {
                     let label = file.file_name();
@@ -552,14 +557,17 @@ async fn send(
     user: &str,
     password: &str,
 ) -> Result<reqwest::Response> {
+    crate::protocol::clear();
     let request = if user.is_empty() { request } else { request.basic_auth(user, Some(password)) };
     let response =
         request.send().await.map_err(|e| if e.is_timeout() { "timeout" } else { "connection" })?;
+    let failure =
+        |code| Err(crate::protocol::status("HTTP", u32::from(response.status().as_u16()), code));
     match response.status().as_u16() {
-        401 | 403 => Err("signIn"),
-        404 => Err("missingFolder"),
-        423 => Err("locked"),
-        507 => Err("noSpace"),
+        401 | 403 => failure("signIn"),
+        404 => failure("missingFolder"),
+        423 => failure("locked"),
+        507 => failure("noSpace"),
         _ => Ok(response),
     }
 }

@@ -432,6 +432,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
                 user->setProperty("text","fixture");
                 p.stage=2;click(button("serverConnect"));return;
             case 3:
+                if (!button("storageError") || !button("storageError")->property("text").toString().contains("HTTP 401") ||
+                    !window->grabWindow().save(m_output+".protocol.png")) {fail("DAV protocol cause");return;}
                 if (error!="signIn") {qWarning()<<"auth outcome"<<error;fail("DAV denied");return;}
                 p.stage=59; click(button("rememberPassword"));return;
             case 60:

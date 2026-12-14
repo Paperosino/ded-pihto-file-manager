@@ -118,7 +118,8 @@ pub(super) async fn request(
     if result.status.success() {
         return if complete { Ok(()) } else { Err("unconfirmed") };
     }
-    Err(match result.stderr.trim_ascii_end().rsplit(|b| *b == b'\n').next() {
+    let mut lines = result.stderr.trim_ascii_end().rsplit(|b| *b == b'\n');
+    let code = match lines.next() {
         Some(b"restored") => "smbRestored",
         Some(b"writerUnavailable") => "smbWriterUnavailable",
         Some(b"recovery") => "smbRecovery",
@@ -133,7 +134,13 @@ pub(super) async fn request(
         Some(b"limit") => "limit",
         _ if writing => "unconfirmed",
         _ => "connection",
-    })
+    };
+    let status = lines
+        .next()
+        .and_then(|s| s.strip_prefix(b"NTSTATUS="))
+        .and_then(|n| std::str::from_utf8(n).ok())
+        .and_then(|n| n.parse().ok());
+    Err(status.map_or(code, |n| crate::protocol::status("NTSTATUS", n, code)))
 }
 
 #[test]

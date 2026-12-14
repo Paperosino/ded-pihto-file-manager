@@ -53,6 +53,14 @@ use tokio_util::sync::CancellationToken;
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum VfsError {
+    /// Remote failure without server-controlled text, addresses or credentials.
+    #[error("{scheme} {reason}")]
+    Protocol {
+        /// Namespace of the status code.
+        scheme: &'static str,
+        /// Numeric protocol status, preserved even for unknown codes.
+        reason: u32,
+    },
     /// The requested object no longer exists.
     #[error("not found: {uri}")]
     NotFound {
