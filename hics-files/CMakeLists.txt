@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.27)
-project(hics_files VERSION 0.1.0 LANGUAGES CXX)
+project(hics_files VERSION 0.1.0 LANGUAGES C CXX)
 include(GNUInstallDirs)
 find_package(Qt6 6.9 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 Concurrent DBus)
 find_package(ICU 70 REQUIRED COMPONENTS uc)
@@ -29,3 +29,25 @@ enable_testing()
 add_test(NAME rust-contracts COMMAND "${CARGO_EXECUTABLE}" test --locked --workspace
     --manifest-path "${CMAKE_SOURCE_DIR}/Cargo.toml"
     --target-dir "${CARGO_OUTPUT_DIRECTORY}")
+
+option(HICS_FM_FUSE "Read-only FUSE file export" ON)
+if(HICS_FM_FUSE)
+    pkg_check_modules(FUSE3 REQUIRED IMPORTED_TARGET fuse3>=3.5)
+    add_executable(hics-fm-fuse native/hics-fm-fuse.c)
+    target_compile_features(hics-fm-fuse PRIVATE c_std_17)
+    target_link_libraries(hics-fm-fuse PRIVATE PkgConfig::FUSE3)
+    set_target_properties(hics-fm-fuse PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY "${CARGO_OUTPUT_DIRECTORY}/${CARGO_PROFILE_DIRECTORY}")
+    install(TARGETS hics-fm-fuse RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
+endif()
+
+option(HICS_FM_MTP "Native camera import" ON)
+if(HICS_FM_MTP)
+    pkg_check_modules(MTP REQUIRED IMPORTED_TARGET libmtp)
+    add_executable(hics-fm-mtp native/hics-fm-mtp.c)
+    target_compile_features(hics-fm-mtp PRIVATE c_std_17)
+    target_link_libraries(hics-fm-mtp PRIVATE PkgConfig::MTP)
+    set_target_properties(hics-fm-mtp PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY "${CARGO_OUTPUT_DIRECTORY}/${CARGO_PROFILE_DIRECTORY}")
+    install(TARGETS hics-fm-mtp RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
+endif()

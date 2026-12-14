@@ -216,9 +216,15 @@ impl russh_sftp::server::Handler for Listing {
         Ok(success(id))
     }
     async fn fstat(&mut self, id: u32, h: String) -> Reply<Attrs> {
+        if MODE.load(SeqCst) == 91 {
+            std::future::pending::<()>().await;
+        }
         Ok(Attrs { id, attrs: Self::attrs(self.files.get(&h).ok_or(StatusCode::NoSuchFile)?) })
     }
     async fn read(&mut self, id: u32, h: String, offset: u64, len: u32) -> Reply<Data> {
+        if MODE.load(SeqCst) == 92 {
+            std::future::pending::<()>().await;
+        }
         if len > 32768 {
             return Err(StatusCode::Failure);
         }
@@ -324,9 +330,6 @@ async fn exercise() -> TestResult {
     let identity = keys::PrivateKey::random(&mut OsRng, keys::Algorithm::Ed25519)?;
     let approved = identity.public_key().clone();
     let home = std::path::PathBuf::from(std::env::var_os("HOME").ok_or("HOME")?);
-    let socket = home.join("agent.sock");
-    assert_eq!(std::env::var_os("SSH_AUTH_SOCK").as_deref(), Some(socket.as_os_str()));
-    let mut agent = keys::agent::client::AgentClient::connect_uds(socket).await?;
     let rotated = Arc::new(server::Config { keys: vec![other.clone()], ..Default::default() });
     let rotate = Arc::new(std::sync::atomic::AtomicBool::new(false));
     let switch = rotate.clone();
@@ -347,6 +350,13 @@ async fn exercise() -> TestResult {
             });
         }
     });
+    if std::env::var_os("HICS_BRIDGE_CASE").is_some() {
+        write_key(&key)?;
+        return bridge_case(&url).await;
+    }
+    let socket = home.join("agent.sock");
+    assert_eq!(std::env::var_os("SSH_AUTH_SOCK").as_deref(), Some(socket.as_os_str()));
+    let mut agent = keys::agent::client::AgentClient::connect_uds(socket).await?;
     let digest = key.public_key().fingerprint(keys::HashAlg::Sha256).to_string();
     if let Some(output) = std::env::var_os("HICS_SFTP_GUI_CASE") {
         let public = key.public_key().to_openssh()?;
@@ -600,5 +610,90 @@ fn main() -> TestResult {
     println!(
         "PASS: isolated SSH host verification, SFTP authentication, agent, preview, upload, copy, download and no-clobber"
     );
+    Ok(())
+}
+
+async fn bridge_case(url: &str) -> TestResult {
+    use std::os::unix::fs::MetadataExt;
+    let login =
+        || Browser::connect(url, "fixture".into(), Zeroizing::new("local-fixture".to_owned()));
+    use hics_fm_storage::native::bridge::cleanup;
+    cleanup();
+    let mode = std::env::var("HICS_BRIDGE_CASE")?;
+    if mode == "reap" {
+        assert!(std::fs::read_dir("/run/user/0/hics-fm")?.next().is_none());
+        return Ok(());
+    }
+    let (mut one, _) = login().await?;
+    if mode == "missing" {
+        assert_eq!(one.export_read_only(0).await, Err("bridgeUnavailable"));
+        assert_eq!(one.select(0).await?["preview"], "local preview");
+        return Ok(());
+    }
+    let (mut two, _) = login().await?;
+    let path = one.export_read_only(0).await?;
+    let other = two.export_read_only(0).await?;
+    let dir = path.parent().ok_or("no parent")?.to_owned();
+    let other_dir = other.parent().ok_or("no parent")?.to_owned();
+    assert_ne!(dir, other_dir);
+    assert_eq!(dir.parent(), Some(std::path::Path::new("/run/user/0/hics-fm")));
+    assert_eq!(dir.file_name().ok_or("name")?.len(), 36);
+    assert_eq!(tokio::fs::metadata(&dir).await?.mode() & 0o777, 0o700);
+    let read = |file: std::path::PathBuf| async move {
+        let result = tokio::process::Command::new("/usr/bin/cat").arg(file).output().await?;
+        assert!(result.status.success(), "{result:?}");
+        assert_eq!(result.stdout, b"local preview");
+        Ok::<(), std::io::Error>(())
+    };
+    if mode == "lookup" {
+        MODE.store(91, SeqCst);
+        let now = std::time::Instant::now();
+        assert_eq!(
+            tokio::fs::metadata(&path).await.err().ok_or("lookup succeeded")?.kind(),
+            std::io::ErrorKind::NotFound
+        );
+        assert!(now.elapsed() < Duration::from_secs(5));
+        println!("PASS: unavailable lookup {:?}", now.elapsed());
+        return Ok(());
+    }
+    if mode == "read" {
+        MODE.store(92, SeqCst);
+        let now = std::time::Instant::now();
+        assert!(tokio::fs::read(&path).await.is_err());
+        assert!(now.elapsed() < Duration::from_secs(20));
+        println!("PASS: frozen read {:?}", now.elapsed());
+        return Ok(());
+    }
+    read(path.clone()).await?;
+    if mode == "crash" {
+        std::fs::write("/run/ready", b"ready")?;
+        std::future::pending::<()>().await;
+    }
+    if mode == "idle" {
+        tokio::time::timeout(Duration::from_secs(3), async {
+            while tokio::fs::try_exists(&dir).await.unwrap_or(true) {
+                tokio::time::sleep(Duration::from_millis(25)).await;
+            }
+        })
+        .await?;
+        println!("PASS: accelerated idle expiry");
+        return Ok(());
+    }
+    assert!(tokio::fs::write(&path, b"forbidden").await.is_err());
+    read(other.clone()).await?;
+    drop(one);
+    let wait = |path: std::path::PathBuf| async move {
+        tokio::time::timeout(Duration::from_secs(4), async {
+            while tokio::fs::try_exists(&path).await.unwrap_or(true) {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await
+    };
+    wait(dir).await?;
+    read(other).await?;
+    drop(two);
+    wait(other_dir).await?;
+    println!("PASS: two private SFTP mounts, external cat, write refusal and independent release");
     Ok(())
 }

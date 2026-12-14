@@ -44,8 +44,10 @@ impl std::ops::Deref for SessionSecret {
         self.0.as_str()
     }
 }
+mod camera;
 mod s3;
 enum Transport {
+    Camera(camera::Session),
     S3(object_store::aws::AmazonS3),
     Ftp(ftp::Login),
     Smb { user: String, password: SessionSecret },
@@ -69,6 +71,7 @@ impl Entry {
 }
 /// One dialog owns one connection. Only indices from its current listing can be selected.
 pub struct Browser {
+    bridge: Option<bridge::Bridge>,
     profile: (String, String),
     transport: Transport,
     stack: Vec<Url>,
@@ -232,6 +235,7 @@ impl Browser {
             Transport::Dav { client, user, password: SessionSecret(password) }
         };
         let mut browser = Browser {
+            bridge: None,
             _lease: lease,
             _connection: connection_id,
             profile,
@@ -267,6 +271,7 @@ impl Browser {
             return self.list(row.url.clone()).await;
         }
         let bytes = match &self.transport {
+            Transport::Camera(_) => return Err("unsupported"),
             Transport::S3(store) => {
                 let mut data = Vec::new();
                 s3::read(store, row, &mut data, true).await?;
@@ -342,6 +347,7 @@ impl Browser {
         let mut recovery = String::new();
         let mut skipped = 0;
         let (mut rows, quota) = match &self.transport {
+            Transport::Camera(_) => return Err("unsupported"),
             Transport::S3(store) => (s3::list(store, &url).await?, dav::Quota::default()),
             Transport::Ftp(login) => {
                 let (names, count) = login.list(&url).await?;
@@ -512,6 +518,7 @@ async fn send(
 }
 
 mod auth;
+pub mod bridge;
 mod dav;
 mod ftp;
 mod tls;

@@ -3012,6 +3012,46 @@ Details: %2</translation>
     <context>
         <name>StorageDialog</name>
         <message>
+            <source>Import files</source>
+            <translation>Import files</translation>
+        </message>
+        <message>
+            <source>Importing file 1 of 1 · %1 of %2</source>
+            <translation>Importing file 1 of 1 · %1 of %2</translation>
+        </message>
+        <message>
+            <source>MTP · Read-only import · %1 files</source>
+            <translation>MTP · Read-only import · %1 files</translation>
+        </message>
+        <message>
+            <source>Camera import is unavailable. Use Open to connect through GVfs.</source>
+            <translation>Camera import is unavailable. Use Open to connect through GVfs.</translation>
+        </message>
+        <message>
+            <source>Device disconnected. Reconnect it and reopen import.</source>
+            <translation>Device disconnected. Reconnect it and reopen import.</translation>
+        </message>
+        <message>
+            <source>Read-only mount · closes after 10 minutes of inactivity</source>
+            <translation>Read-only mount · closes after 10 minutes of inactivity</translation>
+        </message>
+        <message>
+            <source>Mounted file path</source>
+            <translation>Mounted file path</translation>
+        </message>
+        <message>
+            <source>Copy path</source>
+            <translation>Copy path</translation>
+        </message>
+        <message>
+            <source>FUSE is unavailable. Check hics-fm-fuse and fusermount3, or open the file directly here.</source>
+            <translation>FUSE is unavailable. Check hics-fm-fuse and fusermount3, or open the file directly here.</translation>
+        </message>
+        <message>
+            <source>Mount read-only</source>
+            <translation>Mount read-only</translation>
+        </message>
+        <message>
             <source>Unmount</source>
             <translation>Unmount</translation>
         </message>

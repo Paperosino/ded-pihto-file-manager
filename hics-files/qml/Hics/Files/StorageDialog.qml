@@ -48,13 +48,14 @@ Dialog {
         }
     }
     readonly property bool s3Address: address.text.trim().startsWith("s3://")
+    readonly property bool cameraListing: listing?.scheme === "mtp"
     readonly property bool s3Listing: listing?.scheme === "s3"
     readonly property bool nativeScheme: /^(s3|sftp|davs|smb|ftps?):\/\//.test(address.text.trim())
     readonly property bool port990: /^ftps:\/\/[^/]+:990(\/|$)/.test(address.text.trim())
     readonly property bool plainFtp: address.text.trim().startsWith("ftp://")
     readonly property bool ftpFamily: plainFtp || address.text.trim().startsWith("ftps://")
     readonly property bool smbShare: listing?.scheme === "smb"
-    readonly property bool basicTransfer: s3Listing || smbShare || ftpFamily
+    readonly property bool basicTransfer: cameraListing || s3Listing || smbShare || ftpFamily
     readonly property bool useNative: nativeScheme && !systemMode.checked
     readonly property var listing: service.remote.length ? JSON.parse(service.remote) : null
     readonly property var document: service.preview.length ? JSON.parse(service.preview) : null
@@ -314,13 +315,50 @@ Dialog {
             color: Theme.onSurfaceVariant
             text: qsTr("Leave the password blank to use the saved one. A new password is saved after sign-in.")
         }
+        ColumnLayout {
+            Layout.fillWidth: true
+            visible: service.bridgePath.length > 0
+            spacing: Theme.spaceS
+            Label {
+                Layout.fillWidth: true
+                text: qsTr("Read-only mount · closes after 10 minutes of inactivity")
+                color: Theme.primary
+                font.family: Theme.fontFamily
+                wrapMode: Text.Wrap
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                LoginField {
+                    id: bridgeLocation
+                    text: service.bridgePath
+                    placeholderText: qsTr("Mounted file path")
+                    readOnly: true
+                    selectByMouse: true
+                }
+                ToolbarButton {
+                    symbol: "content_copy"
+                    text: qsTr("Copy path")
+                    compact: true
+                    onClicked: { bridgeLocation.selectAll(); bridgeLocation.copy(); bridgeLocation.deselect() }
+                }
+                ToolbarButton {
+                    symbol: "close"
+                    text: qsTr("Unmount")
+                    compact: true
+                    enabled: !service.busy
+                    onClicked: service.transfer("releaseBridge", -1, "", "")
+                }
+            }
+        }
         Label {
             Layout.fillWidth: true
             visible: service.notice.length > 0 && !service.notice.startsWith("prepare-") && !service.failure && !dialog.confirming
             wrapMode: Text.Wrap
             color: Theme.primary
             objectName: "remoteNotice"
-            text: service.notice.startsWith("uploadRetry")
+            text: service.notice.startsWith("import:") ?
+                qsTr("Importing file 1 of 1 · %1 of %2").arg(Format.dataSizeText(service.notice.split(":")[1])).arg(Format.dataSizeText(service.notice.split(":")[2])) :
+                service.notice.startsWith("uploadRetry")
                 ? qsTr("Connection interrupted. Retrying upload (%1 of 5)…").arg(service.notice.slice(-1)) :
                 service.notice === "deleted" ? qsTr("File deleted from the server.") :
                 service.notice === "replaced" ? qsTr("File replaced on the server.") :
@@ -339,7 +377,8 @@ Dialog {
                     return dialog.offeredHash ? qsTr("Verify this SHA-256 fingerprint with the server owner. Re-enter your password before trusting this certificate for this session.") : ""
                 switch (service.failure) {
                 case "profile": return qsTr("Could not update saved places.")
-                case "backendUnavailable": return qsTr("Connection unavailable. Nothing was queued.")
+                case "mtpNative": return qsTr("Camera import is unavailable. Use Open to connect through GVfs.")
+                case "backendUnavailable": return dialog.cameraListing ? qsTr("Device disconnected. Reconnect it and reopen import.") : qsTr("Connection unavailable. Nothing was queued.")
                 case "noSnapshot": return qsTr("No saved listing. Connect to refresh it.")
                 case "invalidName": return qsTr("Choose a valid name. Check the characters, length and ending.")
                 case "invalid": return qsTr("Enter a server address without credentials or query parameters.")
@@ -347,6 +386,7 @@ Dialog {
                 case "smbWriterUnavailable": return qsTr("SMB writes require the smbprotocol Python package.")
                 case "smbRecovery": return qsTr("Check the server folder before retrying. A backup named hics-backup-… may remain.")
                 case "ftpTls": return qsTr("FTPS requires a trusted certificate and encryption for both connections.")
+                case "bridgeUnavailable": return qsTr("FUSE is unavailable. Check hics-fm-fuse and fusermount3, or open the file directly here.")
                 case "unsupported": return address.text.trim().startsWith("smb://") && dialog.useNative ? qsTr("Could not negotiate a signed SMB2 or SMB3 connection. SMB1 is disabled.") : qsTr("The GVfs provider for this protocol is unavailable.")
                 case "noBridge": return qsTr("Connected, but the GVfs file bridge is unavailable.")
                 case "connection": return qsTr("Could not connect. Check the address and sign in through the system.")
@@ -528,6 +568,7 @@ Dialog {
             visible: !!dialog.listing && !dialog.document && !dialog.editing && text.length > 0
             text: {
                 const parts = []
+                if (dialog.cameraListing) parts.push(qsTr("MTP · Read-only import · %1 files").arg(dialog.listing.items.length))
                 if (dialog.listing?.available != null)
                     parts.push(qsTr("Available ≈ %1").arg(Format.dataSizeText(dialog.listing.available)))
                 if (dialog.listing?.used != null)
@@ -543,7 +584,7 @@ Dialog {
             textFormat: Text.PlainText
         }
         Flow {
-            visible: !dialog.offline && !dialog.s3Listing && !!dialog.listing && !dialog.document && !dialog.editing
+            visible: !dialog.offline && !dialog.cameraListing && !dialog.s3Listing && !!dialog.listing && !dialog.document && !dialog.editing
             Layout.fillWidth: true
             spacing: Theme.spaceXS
             ToolbarButton {
@@ -639,7 +680,10 @@ Dialog {
             spacing: Theme.spaceXS
             model: dialog.listing?.items || []
             ScrollBar.vertical: ScrollBar {}
-            Keys.onReturnPressed: if (currentIndex >= 0 && !service.busy) dialog.visitRemote(currentIndex)
+            Keys.onReturnPressed: if (currentIndex >= 0 && !service.busy) {
+                if (dialog.cameraListing) service.transfer("download", currentIndex, dialog.localFolder, "")
+                else dialog.visitRemote(currentIndex)
+            }
             Keys.onPressed: event => { if (event.key === Qt.Key_Backspace && dialog.listing?.back && !service.busy) { event.accepted = true; dialog.visitRemote(-1) } }
             Label {
                 visible: !remoteList.count
@@ -655,7 +699,11 @@ Dialog {
                 objectName: "remoteItem-" + index
                 enabled: !service.busy && (!dialog.offline || !!modelData.cached)
                 Accessible.name: modelData.label
-                onClicked: { remoteList.currentIndex = index; dialog.visitRemote(index) }
+                onClicked: {
+                    remoteList.currentIndex = index
+                    if (dialog.cameraListing) cameraDownload.forceActiveFocus()
+                    else dialog.visitRemote(index)
+                }
                 contentItem: RowLayout {
                     MaterialIcon { symbol: remoteRow.modelData.folder ? "folder" : "draft"; color: Theme.primary }
                     Label {
@@ -667,6 +715,16 @@ Dialog {
                         color: Theme.onSurface
                     }
                     ToolbarButton {
+                        objectName: "mountRemote-" + remoteRow.index
+                        visible: !dialog.offline && dialog.listing?.scheme === "sftp" && !remoteRow.modelData.folder && !service.bridgePath.length
+                        enabled: !service.busy
+                        symbol: "folder_open"
+                        compact: true
+                        text: qsTr("Mount read-only")
+                        onClicked: service.transfer("bridge", remoteRow.index, "", "")
+                    }
+                    ToolbarButton {
+                        id: cameraDownload
                         objectName: "downloadRemote-" + remoteRow.index
                         visible: !dialog.offline && !remoteRow.modelData.folder
                         symbol: "download"
@@ -698,7 +756,7 @@ Dialog {
                         text: qsTr("Delete from server")
                         onClicked: dialog.confirmChange("delete", remoteRow.index, remoteRow.modelData.label)
                     }
-                    MaterialIcon { visible: !dialog.offline || !!remoteRow.modelData.cached; symbol: "chevron_right"; color: Theme.onSurfaceVariant }
+                    MaterialIcon { visible: !dialog.cameraListing && (!dialog.offline || !!remoteRow.modelData.cached); symbol: "chevron_right"; color: Theme.onSurfaceVariant }
                 }
                 background: Rectangle {
                     color: remoteRow.down ? Theme.primaryContainer : remoteRow.hovered ? Theme.surfaceContainerHighest : Theme.surfaceContainer
@@ -826,6 +884,15 @@ Dialog {
                     anchors.fill: parent
                     anchors.margins: Theme.spaceM
                     Label { Layout.fillWidth: true; text: volume.modelData.label; textFormat: Text.PlainText; elide: Text.ElideMiddle; color: Theme.onSurface }
+                    ToolbarButton {
+                        objectName: "cameraImport-" + volume.index
+                        visible: !!volume.modelData.mtp
+                        text: qsTr("Import files")
+                        symbol: "download"
+                        compact: dialog.width < 520
+                        enabled: !service.busy
+                        onClicked: volume.perform("camera")
+                    }
                     ToolbarButton {
                         objectName: "openVolume-" + volume.index
                         text: volume.modelData.uri ? qsTr("Open") : qsTr("Mount")

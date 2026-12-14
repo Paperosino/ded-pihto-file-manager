@@ -234,6 +234,15 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
                 if (!error.isEmpty() || listing["items"].toArray().isEmpty() || !button("remoteQuota") ||
                     listing["available"]!="81920" || listing["used"]!="286720" || button("ftpsAccept") ||
                     !window->grabWindow().save(m_output+".quota.png")) {qWarning()<<error;fail("SFTP listing and space");return;}
+                if (!button("mountRemote-0") || !service->property("bridgePath").toString().isEmpty()) {fail("SFTP explicit mount");return;}
+                click(button("mountRemote-0"));return;
+            }
+            case 6: {
+                const auto path=service->property("bridgePath").toString();
+                if (path.isEmpty()) {
+                    if (error!="bridgeUnavailable" || !button("remoteItem-0")) {fail("SFTP bridge fallback");return;}
+                } else if (!error.isEmpty() || !QFileInfo(path).isAbsolute()) {fail("SFTP bridge path");return;}
+                if (!window->grabWindow().save(m_output+".bridge.png")) {fail("SFTP bridge snapshot");return;}
                 p.stage=-1;std::fprintf(stderr,"PASS: SFTP trust and quota\n");QCoreApplication::exit(0);return;
             }
             }
@@ -631,6 +640,17 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
         }
         case 11:
             if (!error.isEmpty() || !devices.isEmpty()) { fail("drive eject"); return; }
+            // Layout probe only. USB transport and cancellation run in the isolated guest.
+            service->setProperty("devices",QStringLiteral(R"([{"label":"MTP · Camera","network":true,"mtp":true,"uri":"mtp://[usb:001,002]/","id":"0"}])"));
+            ++p.stage;return;
+        case 12:
+            if (!button("cameraImport-0") || !window->grabWindow().save(m_output+".camera.png")) {fail("MTP import button");return;}
+            service->setProperty("remote",QStringLiteral(R"({"scheme":"mtp","items":[{"label":"IMG_0123.jpg","folder":false,"guarded":false}],"back":false})"));
+            service->setProperty("notice",QStringLiteral("import:524288:1048576"));
+            ++p.stage;return;
+        case 13:
+            if (!button("downloadRemote-0") || button("copyRemote-0") || !button("remoteQuota") ||
+                !window->grabWindow().save(m_output+".import.png")) {fail("MTP import layout");return;}
             p.stage=-1; std::fprintf(stderr,"PASS: private storage lifecycle\n"); QCoreApplication::exit(0); return;
         }
         return;

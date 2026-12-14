@@ -18,6 +18,7 @@ mod qobject {
         #[qproperty(QString, holders)]
         #[qproperty(QString, remote)]
         #[qproperty(QString, preview)]
+        #[qproperty(QString, bridge_path, cxx_name = "bridgePath")]
         #[qproperty(QString, notice)]
         type StorageModel = super::StorageModelRust;
         #[qinvokable]
@@ -72,6 +73,7 @@ pub struct StorageModelRust {
     holders: QString,
     remote: QString,
     preview: QString,
+    bridge_path: QString,
     notice: QString,
     browser: Option<hics_fm_storage::native::Browser>,
     token: CancellationToken,
@@ -82,6 +84,7 @@ impl Drop for StorageModelRust {
     }
 }
 enum Task {
+    Camera(String),
     Login(String, String, zeroize::Zeroizing<String>, bool, bool, String, bool),
     Visit(i32),
     Transfer(String, i32, String, String),
@@ -96,6 +99,7 @@ impl qobject::StorageModel {
         self.set_busy(false);
     }
     fn leave(mut self: Pin<&mut Self>) {
+        self.as_mut().set_bridge_path(QString::default());
         self.as_mut().cancel();
         self.as_mut().set_nfs_plan(QString::default());
         self.as_mut().rust_mut().browser = None;
@@ -166,12 +170,19 @@ impl qobject::StorageModel {
             let writing=matches!(&task,Task::Transfer(..));
             let future=async {
                 let location=match &task{
+                    Task::Camera(_)=>"mtp://usb/",
                     Task::Login(url,..)|Task::Forget(url,..)=>url.as_str(),
                     _=>browser.as_ref().ok_or("backendUnavailable")?.location()?,
                 };
                 let _admission=hics_fm_storage::Admission::acquire(location)?;
                 let _permit=SLOTS.acquire().await.map_err(|_|"unavailable")?;
                 match task{
+                    Task::Camera(raw)=>{
+                        let row=serde_json::from_str(&raw).map_err(|_|"invalid")?;
+                        let (session,listing)=hics_fm_storage::native::Browser::camera(row).await?;
+                        browser=Some(session);
+                        Ok(listing)
+                    }
                     Task::Login(url,user,pass,agent,remember,fingerprint,implicit)=>{
                         let choice=hics_fm_storage::native::CertificateChoice::new(fingerprint,implicit);
                         let login=hics_fm_storage::native::Browser::login_with_certificate(&url,user,pass,agent,remember,choice.clone()).await;
@@ -189,6 +200,14 @@ impl qobject::StorageModel {
                     Task::Visit(index)=>browser.as_mut().ok_or("changed")?.select(index).await,
                     Task::Transfer(action,index,source,name)=>{
                         let remote=browser.as_mut().ok_or("changed")?;
+                        if action=="releaseBridge" {
+                            remote.release_export();
+                            return Ok(serde_json::json!({"bridgePath":""}));
+                        }
+                        if action=="bridge" {
+                            let path=remote.export_read_only(index).await?;
+                            return Ok(serde_json::json!({"bridgePath":path.to_str().ok_or("bridgeUnavailable")?}));
+                        }
                         if let Some(change)=action.strip_prefix("prepare-"){
                             remote.prepare_smb_change(change,index,&name).await?;
                             return Ok(serde_json::json!({"notice":action}));
@@ -196,11 +215,24 @@ impl qobject::StorageModel {
                         if action=="download"{
                             let updates=qt.clone();
                             let cancel=token.clone();
-                            remote.download_reporting(index,&source,move || {
+                            let progress=qt.clone();
+                            let live=token.clone();
+                            let mut last=None;
+                            remote.download_observing(index,&source,move || {
                                 let current=cancel.clone();
                                 let _=updates.queue(move |mut model|{
                                     if !current.is_cancelled() && model.rust().busy {
                                         model.as_mut().set_notice(QString::from("recovering"));
+                                    }
+                                });
+                            },move |done,total|{
+                                let now=std::time::Instant::now();
+                                if done<total && last.is_some_and(|at| now.duration_since(at)<Duration::from_millis(100)){return;}
+                                last=Some(now);
+                                let current=live.clone();
+                                let _=progress.queue(move |mut model|{
+                                    if !current.is_cancelled() && model.rust().busy {
+                                        model.as_mut().set_notice(QString::from(&format!("import:{done}:{total}")));
                                     }
                                 });
                             }).await?;
@@ -233,6 +265,24 @@ impl qobject::StorageModel {
             };
             let _=qt.queue(move |mut model|{
                 if token.is_cancelled(){return;}
+                if let Ok(value)=&result {
+                    if let Some(path)=value["bridgePath"].as_str(){
+                        model.as_mut().set_bridge_path(QString::from(path));
+                        if let Some(remote)=browser.as_ref().filter(|_| !path.is_empty()){
+                            let end=remote.export_ended();
+                            let path=path.to_owned();
+                            let thread=model.qt_thread();
+                            runtime.spawn(async move{
+                                end.await;
+                                let _=thread.queue(move |mut model|{
+                                    if model.rust().bridge_path.to_string()==path {
+                                        model.as_mut().set_bridge_path(QString::default());
+                                    }
+                                });
+                            });
+                        }
+                    }
+                }
                 model.as_mut().rust_mut().browser=browser;
                 match result{
                     Ok(value)=>{
@@ -249,6 +299,10 @@ impl qobject::StorageModel {
         });
     }
     fn request(mut self: Pin<&mut Self>, action: QString, input: QString) {
+        if action.to_string() == "camera" {
+            self.remote_task(Task::Camera(input.to_string()));
+            return;
+        }
         if self.rust().busy {
             return;
         }

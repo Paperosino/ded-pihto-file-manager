@@ -1,8 +1,8 @@
 //! Only connect to a currently enumerated USB device. GVfs owns the MTP session.
 use super::*;
-use std::sync::Mutex;
+use tokio::sync::Semaphore;
 
-static SESSION: Mutex<()> = Mutex::new(());
+pub(crate) static SESSION: Semaphore = Semaphore::const_new(1);
 
 fn device(bus: u16, number: u16, generation: u64, model: &str) -> Option<Value> {
     if !(1..=999).contains(&bus) || !(1..=127).contains(&number) || generation == 0 {
@@ -36,7 +36,7 @@ pub(super) fn devices() -> Vec<Value> {
 }
 
 pub(super) fn open(row: &Value, cancel: &Cancellable) -> Result<Value> {
-    let _guard = SESSION.try_lock().map_err(|_| "busy")?;
+    let _guard = SESSION.try_acquire().map_err(|_| "busy")?;
     if !devices().contains(row) {
         return Err("mtpUnavailable");
     }
@@ -59,7 +59,7 @@ mod tests {
         assert_eq!(row["uri"], "mtp://[usb:002,007]/");
         assert_ne!(device(2, 7, 2, "Phone"), Some(row.clone()));
         assert!(device(1, 128, 1, "bad").is_none());
-        let guard = SESSION.lock().map_err(|_| "busy")?;
+        let guard = SESSION.try_acquire().map_err(|_| "busy")?;
         assert_eq!(open(&row, &Cancellable::new()), Err("busy"));
         drop(guard);
         assert_eq!(open(&Value::Null, &Cancellable::new()), Err("mtpUnavailable"));

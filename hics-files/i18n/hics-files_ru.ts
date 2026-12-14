@@ -3025,6 +3025,46 @@ Details: %2</source>
     <context>
         <name>StorageDialog</name>
         <message>
+            <source>Import files</source>
+            <translation>Импорт файлов</translation>
+        </message>
+        <message>
+            <source>Importing file 1 of 1 · %1 of %2</source>
+            <translation>Импорт файла 1 из 1 · %1 из %2</translation>
+        </message>
+        <message>
+            <source>MTP · Read-only import · %1 files</source>
+            <translation>MTP · Только чтение · Файлов: %1</translation>
+        </message>
+        <message>
+            <source>Camera import is unavailable. Use Open to connect through GVfs.</source>
+            <translation>Импорт недоступен. Нажмите «Открыть», чтобы подключиться через GVfs.</translation>
+        </message>
+        <message>
+            <source>Device disconnected. Reconnect it and reopen import.</source>
+            <translation>Устройство отключено. Подключите его снова и откройте импорт.</translation>
+        </message>
+        <message>
+            <source>Read-only mount · closes after 10 minutes of inactivity</source>
+            <translation>Только чтение · отключится через 10 минут бездействия</translation>
+        </message>
+        <message>
+            <source>Mounted file path</source>
+            <translation>Путь к подключённому файлу</translation>
+        </message>
+        <message>
+            <source>Copy path</source>
+            <translation>Копировать путь</translation>
+        </message>
+        <message>
+            <source>FUSE is unavailable. Check hics-fm-fuse and fusermount3, or open the file directly here.</source>
+            <translation>FUSE недоступна. Проверьте hics-fm-fuse и fusermount3 или откройте файл прямо здесь.</translation>
+        </message>
+        <message>
+            <source>Mount read-only</source>
+            <translation>Подключить только для чтения</translation>
+        </message>
+        <message>
             <source>Unmount</source>
             <translation>Размонтировать</translation>
         </message>

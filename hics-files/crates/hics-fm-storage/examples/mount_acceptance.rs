@@ -17,6 +17,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .iter()
         .find(|v| v["uri"] == uri && v["network"] == true)
         .ok_or("missing mount")?;
+    if mode == "mtp-native" || mode == "mtp-disconnect" {
+        return runtime.block_on(camera(row.clone(), mode == "mtp-disconnect"));
+    }
     for action in ["unmount", "eject"] {
         assert_eq!(execute(action, &row.to_string(), &token), Err("invalid"));
     }
@@ -106,5 +109,73 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     })?;
     runtime.shutdown_background();
     println!("PASS: mounted {mode} {:?}", start.elapsed());
+    Ok(())
+}
+
+async fn camera(
+    row: serde_json::Value,
+    disconnect: bool,
+) -> Result<(), Box<dyn std::error::Error>> {
+    use hics_fm_storage::native::Browser;
+    let start = Instant::now();
+    let (mut device, view) = Browser::camera(row.clone()).await?;
+    let items = view["items"].as_array().ok_or("no items")?;
+    assert_eq!(items.len(), 102);
+    assert_eq!(Browser::camera(row.clone()).await.err(), Some("busy"));
+    assert!(!view.to_string().contains("handle"));
+    let index = |name: &str| -> Result<i32, Box<dyn std::error::Error>> {
+        Ok(i32::try_from(
+            items.iter().position(|item| item["label"] == name).ok_or("missing name")?,
+        )?)
+    };
+    let dest = "file:///export";
+    if !disconnect {
+        println!(
+            "PASS: 100 camera images and 2 files in {:?}, exclusive admission",
+            start.elapsed()
+        );
+        device.download(index("camera.txt")?, dest).await?;
+        assert_eq!(std::fs::read("/export/camera.txt")?, b"MTP via USB\n");
+        assert_eq!(device.download(index("camera.txt")?, dest).await, Err("exists"));
+        let notified = tokio::sync::Notify::new();
+        tokio::select! {
+            biased;
+            _=notified.notified()=>{},
+            result=device.download_observing(index("large.bin")?,dest,||{},|_,_|notified.notify_one())=>return Err(format!("cancel failed {result:?}").into())
+        }
+        drop(device);
+        assert!(!std::path::Path::new("/export/large.bin").exists());
+        let again = tokio::time::timeout(Duration::from_secs(4), async {
+            loop {
+                match Browser::camera(row.clone()).await {
+                    Err("busy") => tokio::time::sleep(Duration::from_millis(25)).await,
+                    other => break other,
+                }
+            }
+        })
+        .await??;
+        assert_eq!(again.1["items"], view["items"]);
+        println!("PASS: MTP cancel with unpublished stage and reopen");
+        return Ok(());
+    }
+    let mut first = None;
+    let result = device
+        .download_observing(
+            index("large.bin")?,
+            dest,
+            || {},
+            |done, total| {
+                if first.is_none() && done > 0 && done < total {
+                    first = Some(Instant::now());
+                    println!("MTP-TRANSFER");
+                }
+            },
+        )
+        .await;
+    let elapsed = first.ok_or("no bytes transferred")?.elapsed();
+    assert_eq!(result, Err("backendUnavailable"));
+    assert!(elapsed < Duration::from_secs(5));
+    assert!(!std::path::Path::new("/export/large.bin").exists());
+    println!("PASS: MTP unplug after first data block {elapsed:?}");
     Ok(())
 }

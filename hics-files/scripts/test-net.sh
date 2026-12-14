@@ -50,6 +50,9 @@ if [[ ${HICS_NET_FULL:-0} == 1 ]]; then
         --reduced-motion --binary "$CARGO_TARGET_DIR/debug/hics-fm-app" --output "$run/minio"
     flock -u 9
     bash scripts/test-mounted-network.sh
+    HICS_NATIVE_ONLY=1 bash scripts/test-mounted-network.sh
+    HICS_NATIVE_ONLY=2 bash scripts/test-mounted-network.sh
+    bash scripts/test-bridge.sh
     echo "PASS: full network job including real MinIO and kernel NFS"
 else
     echo "PASS: network acceptance (NFS command only)"

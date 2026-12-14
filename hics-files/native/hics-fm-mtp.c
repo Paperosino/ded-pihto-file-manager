@@ -1,0 +1,81 @@
+// A cancellable, read-only libmtp session. Object IDs stay inside this process.
+// Wire protocol: little-endian name length, UTF-8 name, size. Zero ends list.
+// Request by list index. Stream length-prefixed blocks terminated by zero.
+#define _GNU_SOURCE
+#include <libmtp.h>
+#include <endian.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <stdio.h>
+#include <unistd.h>
+#include <string.h>
+#include <sys/prctl.h>
+#include <signal.h>
+
+static FILE *wire;
+static int send_length(uint32_t value) {
+    value = htole32(value);
+    return fwrite(&value, sizeof value, 1, wire) == 1;
+}
+static uint16_t put(void *params, void *private_data, uint32_t n, unsigned char *bytes, uint32_t *putlen) {
+    (void)params; (void)private_data;
+    *putlen = 0;
+    while (n) {
+        uint32_t part = n > 65536 ? 65536 : n;
+        if (!send_length(part) || fwrite(bytes,1,part,wire)!=part || fflush(wire))
+            return LIBMTP_HANDLER_RETURN_ERROR;
+        *putlen += part;
+        n -= part;
+        bytes += part;
+    }
+    return LIBMTP_HANDLER_RETURN_OK;
+}
+int main(int argc, char **argv) {
+    pid_t owner=getppid();
+    if (argc!=3 || owner<=1 || prctl(PR_SET_PDEATHSIG,SIGKILL) || getppid()!=owner) return 2;
+    signal(SIGPIPE,SIG_IGN);
+    wire=fdopen(dup(STDOUT_FILENO),"wb");
+    if (!wire || dup2(STDERR_FILENO,STDOUT_FILENO)<0) return 2;
+    LIBMTP_Init();
+    LIBMTP_raw_device_t *devices=NULL;
+    int count=0;
+    if (LIBMTP_Detect_Raw_Devices(&devices,&count)!=LIBMTP_ERROR_NONE) return 3;
+    LIBMTP_mtpdevice_t *dev=NULL;
+    for (int i=0;i<count;i++) {
+        if (devices[i].bus_location==strtoul(argv[1],NULL,10) && devices[i].devnum==strtoul(argv[2],NULL,10)){
+            dev=LIBMTP_Open_Raw_Device(&devices[i]);
+            break;
+        }
+    }
+    free(devices);
+    if (!dev) return 4;
+    LIBMTP_Clear_Errorstack(dev);
+    LIBMTP_file_t *list=LIBMTP_Get_Filelisting(dev);
+    if (!list && LIBMTP_Get_Errorstack(dev)) return 5;
+    uint32_t ids[10000];
+    size_t total=0;
+    while (list) {
+        LIBMTP_file_t *file=list;
+        list=file->next;
+        file->next=NULL;
+        if (file->filetype!=LIBMTP_FILETYPE_FOLDER && file->filename) {
+            size_t n=strlen(file->filename);
+            if (!n || n>4096 || total>=10000) return 6;
+            ids[total++]=file->item_id;
+            uint64_t size=htole64(file->filesize);
+            if (!send_length((uint32_t)n) || fwrite(file->filename,1,n,wire)!=n ||
+                fwrite(&size,sizeof size,1,wire)!=1) return 7;
+        }
+        LIBMTP_destroy_file_t(file);
+    }
+    if (!send_length(0) || fflush(wire)) return 8;
+    int result=0;
+    uint32_t request;
+    while (fread(&request,sizeof request,1,stdin)==1) {
+        uint32_t index=le32toh(request);
+        if (index>=total || LIBMTP_Get_File_To_Handler(dev,ids[index],put,NULL,NULL,NULL)
+            || !send_length(0) || fflush(wire)) { result=9; break; }
+    }
+    LIBMTP_Release_Device(dev);
+    return result;
+}

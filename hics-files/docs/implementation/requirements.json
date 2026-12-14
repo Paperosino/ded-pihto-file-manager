@@ -9642,12 +9642,12 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 660,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "mtp.rs serializes GVfs attach and revalidation with one process-wide lock. Subsequent file operations use GVfs."
+    "One process-wide permit is shared between native camera sessions and GVfs attach. The single libmtp worker serializes object requests until process exit."
    ],
    "verification_evidence": [
-    "device_generation_and_exclusive_admission checks busy refusal. Bulk transfer concurrency not measured."
+    "device_generation_and_exclusive_admission and native guest open a second session while busy and verify refusal, then release and reopen."
    ]
   },
   {
@@ -9695,12 +9695,12 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 665,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "Storage mount requests for MTP are bounded to four seconds, with re-enumeration before and after attach."
+    "Native camera transfer uses a four-second no-progress deadline. EOF on unplug is backendUnavailable. An incomplete local stage cannot be published."
    ],
    "verification_evidence": [
-    "QEMU usb-mtp and a stopped GVfs daemon. No physical mid-transfer disconnect test."
+    "HICS_NATIVE_ONLY=2 scripts/test-mounted-network.sh removed emulated USB during a 96 MiB transfer after first block, returned backendUnavailable in under 5 s with no destination file."
    ]
   },
   {
@@ -9974,81 +9974,117 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 1047,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "native/bridge.rs creates a private per-export UUID v4 directory in XDG_RUNTIME_DIR/hics-fm. The mounted root also reports 0700."
+   ],
+   "verification_evidence": [
+    "scripts/test-bridge.sh in KVM, loopback SFTP server: bridge_case asserts parent, UUID length, mode and distinct paths."
+   ]
   },
   {
    "id": "REQ-NET-084",
    "source": "docs/spec/17-network-remote.md",
    "line": 1048,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "hics-fm-fuse uses a 20 s absolute deadline across all chunks of one read and fails the stream closed on late replies."
+   ],
+   "verification_evidence": [
+    "scripts/test-bridge.sh in KVM, loopback SFTP server: Static deadline assertion. Frozen remote READ returned an error within 10.01 s under the SFTP timeout."
+   ]
   },
   {
    "id": "REQ-NET-085",
    "source": "docs/spec/17-network-remote.md",
    "line": 1049,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Helper polls for activity or parent EOF. Browser drop cancels its bridge and closes the pipe. Production idle limit is 600000 ms."
+   ],
+   "verification_evidence": [
+    "scripts/test-bridge.sh in KVM, loopback SFTP server: Independent disconnect plus separate 500 ms accelerated idle binary, both checked by waiting for directory removal."
+   ]
   },
   {
    "id": "REQ-NET-086",
    "source": "docs/spec/17-network-remote.md",
    "line": 1050,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "libfuse auto_unmount and pipe disconnect, flock-protected UUID markers and startup cleanup of empty unmounted directories."
+   ],
+   "verification_evidence": [
+    "scripts/test-bridge.sh in KVM, loopback SFTP server: Killed owner with SIGKILL. Checked mountinfo then restarted and verified cleanup."
+   ]
   },
   {
    "id": "REQ-NET-087",
    "source": "docs/spec/17-network-remote.md",
    "line": 1051,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Mount options in native/hics-fm-fuse.c omit allow_other, with default_permissions and ro,nodev,noexec,nosuid."
+   ],
+   "verification_evidence": [
+    "scripts/test-bridge.sh in KVM, loopback SFTP server: Guest checks live fuse.hics-fm entries for absence of allow_other."
+   ]
   },
   {
    "id": "REQ-NET-088",
    "source": "docs/spec/17-network-remote.md",
    "line": 1052,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Each helper owns its libfuse session. Startup cleanup never calls unmount or traverses directories."
+   ],
+   "verification_evidence": [
+    "scripts/test-bridge.sh in KVM, loopback SFTP server: After releasing one of two simultaneous bridges the other file remains readable by external cat."
+   ]
   },
   {
    "id": "REQ-NET-089",
    "source": "docs/spec/17-network-remote.md",
    "line": 1053,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Explicit SFTP mount action reports missing fusermount3 or helper and offers direct access."
+   ],
+   "verification_evidence": [
+    "scripts/test-bridge.sh in KVM, loopback SFTP server: Removed fusermount3 in guest and read preview directly. GUI SFTP probe clicked mount and showed fallback on host without mount permission."
+   ]
   },
   {
    "id": "REQ-NET-090",
    "source": "docs/spec/17-network-remote.md",
    "line": 1054,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Remote metadata RPC times out at 4 s, FUSE lookup deadline 4.5 s, negative answer ENOENT."
+   ],
+   "verification_evidence": [
+    "scripts/test-bridge.sh in KVM, loopback SFTP server: Suspended FSTAT returned NotFound in 4.002 s."
+   ]
   },
   {
    "id": "REQ-NET-091",
    "source": "docs/spec/17-network-remote.md",
    "line": 1055,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "direct_io enabled, kernel and automatic file caching disabled, no local payload file. Offset reads use one transient buffer."
+   ],
+   "verification_evidence": [
+    "scripts/test-bridge.sh in KVM, loopback SFTP server: Reviewed FUSE config and read path. External cat reads the remote data and writes fail."
+   ]
   },
   {
    "id": "REQ-NET-092",
@@ -10454,12 +10490,12 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 1386,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "mtp.rs checks the USB generation and lib.rs limits GVfs attach to four seconds."
+    "Native camera transfer uses a four-second no-progress deadline. EOF on unplug is backendUnavailable. An incomplete local stage cannot be published."
    ],
    "verification_evidence": [
-    "USB emulator attachment interrupted with GVfs paused. Mid-transfer unplug still pending."
+    "HICS_NATIVE_ONLY=2 scripts/test-mounted-network.sh removed emulated USB during a 96 MiB transfer after first block, returned backendUnavailable in under 5 s with no destination file."
    ]
   },
   {
@@ -10493,9 +10529,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 1429,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Full network workflow invokes the isolated bridge guest including crash and restart."
+   ],
+   "verification_evidence": [
+    "scripts/test-bridge.sh in KVM, loopback SFTP server: Local crash-restart pass. No remote runner dispatch."
+   ]
   },
   {
    "id": "REQ-NET-131",
@@ -10524,9 +10564,13 @@
    "source": "docs/spec/01-competitive-analysis.md",
    "line": 1096,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Separate hics-fm-fuse process for one explicitly selected SFTP file. StorageDialog exposes a read-only path and unmount action."
+   ],
+   "verification_evidence": [
+    "scripts/test-bridge.sh in KVM, loopback SFTP server: External cat read the file and write failed. GUI click and fallback checked in both languages. No automatic desktop dispatch claimed."
+   ]
   },
   {
    "id": "REQ-NET-163",
@@ -10542,18 +10586,26 @@
    "source": "docs/spec/01-competitive-analysis.md",
    "line": 1098,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "Native libmtp process imports a flat list with cancellation and progress. General browsing remains through GVfs."
+   ],
+   "verification_evidence": [
+    "Guest with 100 emulated image entries and 2 files, cancellation followed by reopen. Physical phone not tested."
+   ]
   },
   {
    "id": "REQ-NET-261",
    "source": "docs/spec/02-history-of-technologies.md",
    "line": 998,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Separate hics-fm-fuse process for one explicitly selected SFTP file. StorageDialog exposes a read-only path and unmount action."
+   ],
+   "verification_evidence": [
+    "scripts/test-bridge.sh in KVM, loopback SFTP server: External cat read the file and write failed. GUI click and fallback checked in both languages. No automatic desktop dispatch claimed."
+   ]
   },
   {
    "id": "REQ-OBS-291",

@@ -7,6 +7,7 @@ rootdir=/var/tmp/dpfm
 export CARGO_TARGET_DIR="$rootdir/target-base" TMPDIR="$rootdir/tmp" CARGO_BUILD_JOBS=2
 exec 9>"$rootdir/qa.lock"
 flock -w 240 9
+make mtp
 cargo build --offline --locked -p hics-fm-storage --example mount_acceptance
 mtp_package=${HICS_GVFS_MTP_PACKAGE:-}
 if [[ -n $mtp_package ]]; then
@@ -17,6 +18,7 @@ fi
 work=$(mktemp -d "$rootdir/mounts.XXXXXXXX")
 echo "Guest output in $work/boot.log"
 cd "$work"
+trap 'rm -r -- "$work/root" "$work/disk" "$work/data" 2>/dev/null || true' EXIT
 export TMPDIR=$PWD
 v=$(uname -r)
 mkdir -p root/{usr/{bin,lib},etc,proc,dev,sys,run,tmp,mnt,export,var/lib/nfs/{v4recovery,nfsdcltrack}}
@@ -32,6 +34,9 @@ extra=()
 if [[ -n $mtp_package ]]; then
     mkdir -p data root/{root,var/lib/dbus}
     echo 'MTP via USB' >data/camera.txt
+    cp "$CARGO_TARGET_DIR/debug/hics-fm-mtp" root/usr/bin/
+    for i in {1..100};do printf 'image-%s' "$i" >"data/photo-$i.jpg";done
+    truncate -s 96M data/large.bin
     usb=(-device qemu-xhci -device "usb-mtp,rootdir=$PWD/data,readonly=on")
     bsdtar xf "$mtp_package" -C root usr
     cp -L /usr/bin/{dbus-daemon,dbus-uuidgen,udevadm} root/usr/bin/
@@ -62,6 +67,7 @@ mount -t sysfs sysfs /sys
 trap 'echo b >/proc/sysrq-trigger' EXIT
 set -ex
 ip link set lo up
+if [[ ! -f /native-only ]];then
 modprobe nfsd
 modprobe nfsv4
 mount -t nfsd nfsd /proc/fs/nfsd
@@ -94,8 +100,10 @@ check fuse
 kill -KILL "$daemon"
 wait "$daemon" || true
 check gone
-if [[ -x /usr/lib/gvfsd-mtp ]];then
 umount /mnt
+fi
+if [[ -x /usr/lib/gvfsd-mtp ]];then
+modprobe fuse
 export HOME=/root XDG_RUNTIME_DIR=/run/user/0
 mkdir -p "$XDG_RUNTIME_DIR"
 export DBUS_SESSION_BUS_ADDRESS=unix:path=/run/session
@@ -106,6 +114,21 @@ dbus-daemon --fork --config-file=/etc/session.conf
 timeout 4 bash -c "until test -e /dev/bus/usb/001/002 || test -e /dev/bus/usb/002/002; do sleep 0.05;done"
 udevadm trigger --action=add --subsystem-match=usb
 udevadm settle -t 4
+if [[ -f /native-only ]];then
+if [[ ! -f /disconnect ]]; then
+    timeout 12 check mtp-native
+    echo MOUNTS-PASS
+    exit 0
+fi
+timeout 12 check mtp-disconnect >/run/drop.log 2>&1 &
+client=$!
+timeout 5 bash -c 'until grep -q MTP-TRANSFER /run/drop.log;do sleep 0.01;done' || { cat /run/drop.log; exit 1; }
+echo 1 >/sys/bus/usb/devices/1-1/remove
+wait "$client" || { cat /run/drop.log; exit 1; }
+cat /run/drop.log
+echo MOUNTS-PASS
+exit 0
+fi
 /usr/lib/gvfsd &
 daemon=$!
 timeout 3 bash -c "until grep -q gvfs /proc/self/mountinfo;do sleep 0.05;done"
@@ -123,12 +146,18 @@ fi
 echo MOUNTS-PASS
 GUEST
 chmod +x root/init
+if [[ ${HICS_NATIVE_ONLY:-0} == 1 ]]; then touch root/native-only; fi
+if [[ ${HICS_NATIVE_ONLY:-0} == 2 ]]; then touch root/native-only root/disconnect; fi
 mkfs.ext4 -q -F -d root disk 512M
 timeout 75 qemu-system-x86_64 -accel kvm -cpu host -m 768 -smp 2 -kernel /lib/modules/$v/vmlinuz -drive file=disk,if=virtio,format=raw -net none "${usb[@]}" -display none -serial stdio -no-reboot -append 'root=/dev/vda rw init=/init console=ttyS0 quiet panic=1' >boot.log 2>&1
 
 grep '^PASS:' boot.log
 grep -q '^MOUNTS-PASS' boot.log
 if [[ -n $mtp_package ]]; then
-    grep -q '^PASS: mounted mtp-drop ' boot.log
+    case ${HICS_NATIVE_ONLY:-0} in
+        1) grep -q '^PASS: MTP cancel' boot.log ;;
+        2) grep -q '^PASS: MTP unplug' boot.log ;;
+        *) grep -q '^PASS: mounted mtp-drop ' boot.log ;;
+    esac
 fi
 rm disk

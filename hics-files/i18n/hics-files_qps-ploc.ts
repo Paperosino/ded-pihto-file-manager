@@ -1936,6 +1936,46 @@
     <context>
         <name>StorageDialog</name>
         <message>
+            <source>Import files</source>
+            <translation>⟦Import files⟧</translation>
+        </message>
+        <message>
+            <source>Importing file 1 of 1 · %1 of %2</source>
+            <translation>⟦Importing file 1 of 1 · %1 of %2⟧</translation>
+        </message>
+        <message>
+            <source>MTP · Read-only import · %1 files</source>
+            <translation>⟦MTP · Read-only import · %1 files⟧</translation>
+        </message>
+        <message>
+            <source>Camera import is unavailable. Use Open to connect through GVfs.</source>
+            <translation>⟦Camera import is unavailable. Use Open to connect through GVfs.⟧</translation>
+        </message>
+        <message>
+            <source>Device disconnected. Reconnect it and reopen import.</source>
+            <translation>⟦Device disconnected. Reconnect it and reopen import.⟧</translation>
+        </message>
+        <message>
+            <source>Read-only mount · closes after 10 minutes of inactivity</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéáđ-óńĺý móúńţ · ĉĺóšéš áƒţéŕ 10 míńúţéš óƒ íńáĉţíṽíţý···················</translation>
+        </message>
+        <message>
+            <source>Mounted file path</source>
+            <translation>Ĥíĉš Fíĺéš: Móúńţéđ ƒíĺé ṕáţĥ·····</translation>
+        </message>
+        <message>
+            <source>Copy path</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóṕý ṕáţĥ···</translation>
+        </message>
+        <message>
+            <source>FUSE is unavailable. Check hics-fm-fuse and fusermount3, or open the file directly here.</source>
+            <translation>Ĥíĉš Fíĺéš: ƑÚŠÉ íš úńáṽáíĺáƀĺé. Ĉĥéĉķ ĥíĉš-ƒm-ƒúšé áńđ ƒúšéŕmóúńţ3, óŕ óṕéń ţĥé ƒíĺé đíŕéĉţĺý ĥéŕé.······························</translation>
+        </message>
+        <message>
+            <source>Mount read-only</source>
+            <translation>Ĥíĉš Fíĺéš: Móúńţ ŕéáđ-óńĺý·····</translation>
+        </message>
+        <message>
             <source>Unmount</source>
             <translation>⟦Unmount⟧</translation>
         </message>

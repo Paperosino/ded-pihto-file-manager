@@ -97,7 +97,18 @@ impl Browser {
         &mut self,
         index: i32,
         folder: &str,
+        retry: impl FnMut() + Send,
+    ) -> Result<()> {
+        self.download_observing(index, folder, retry, |_, _| {}).await
+    }
+
+    /// Report bytes accepted by the local stage while importing a camera object.
+    pub async fn download_observing(
+        &mut self,
+        index: i32,
+        folder: &str,
         mut retry: impl FnMut() + Send,
+        mut report: impl FnMut(u64, u64) + Send,
     ) -> Result<()> {
         let row = self
             .entries
@@ -120,6 +131,7 @@ impl Browser {
         .map_err(|_| "local")??;
         let mut out = tokio::fs::File::from_std(stage);
         match &mut self.transport {
+            Transport::Camera(session) => session.download(index, &mut out, &mut report).await?,
             Transport::S3(store) => s3::read(store, row, &mut out, false).await?,
             Transport::Ftp(login) => {
                 let file = login.read(row, out.into_std().await, false).await?;
@@ -279,7 +291,7 @@ impl Browser {
         mut report: impl FnMut(usize) + Send,
     ) -> Result<Value> {
         let base = self.stack.last().ok_or("changed")?.clone();
-        if matches!(self.transport, Transport::S3(_)) {
+        if matches!(self.transport, Transport::Camera(_) | Transport::S3(_)) {
             return Err("unsupported");
         }
         let dest = target(&base, name)?;
@@ -311,7 +323,9 @@ impl Browser {
                 Transport::Smb { user, password } => {
                     smb::run(&dest, user, password, "folder", &mut tokio::io::sink()).await?
                 },
-                Transport::S3(_) | Transport::Ftp(_) => return Err("unsupported"),
+                Transport::Camera(_) | Transport::S3(_) | Transport::Ftp(_) => {
+                    return Err("unsupported");
+                },
                 Transport::Dav { client, user, password } => {
                     let method = reqwest::Method::from_bytes(b"MKCOL").map_err(|_| "invalid")?;
                     created(
@@ -367,7 +381,10 @@ impl Browser {
                 let mut cleanup = None;
                 let mut retries = upload::Attempts::new(&mut report);
                 match &self.transport {
-                    Transport::S3(_) | Transport::Ftp(_) | Transport::Smb { .. } => {
+                    Transport::Camera(_)
+                    | Transport::S3(_)
+                    | Transport::Ftp(_)
+                    | Transport::Smb { .. } => {
                         return Err("unsupported");
                     },
                     Transport::Dav { client, user, password } => {
@@ -417,7 +434,10 @@ impl Browser {
             "copy" => {
                 let row = self.file_entry(index)?;
                 match &self.transport {
-                    Transport::S3(_) | Transport::Ftp(_) | Transport::Smb { .. } => {
+                    Transport::Camera(_)
+                    | Transport::S3(_)
+                    | Transport::Ftp(_)
+                    | Transport::Smb { .. } => {
                         return Err("unsupported");
                     },
                     Transport::Dav { client, user, password } => {
@@ -460,7 +480,9 @@ impl Browser {
     }
     async fn finalize(&self, tmp: &Url, dest: &Url, tag: Option<&str>) -> Result<()> {
         match &self.transport {
-            Transport::S3(_) | Transport::Ftp(_) | Transport::Smb { .. } => Err("unsupported"),
+            Transport::Camera(_) | Transport::S3(_) | Transport::Ftp(_) | Transport::Smb { .. } => {
+                Err("unsupported")
+            },
             Transport::Dav { client, user, password } => {
                 let request = client
                     .request(
