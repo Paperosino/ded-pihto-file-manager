@@ -168,10 +168,20 @@ fn exclusions() -> Vec<PathBuf> {
 struct Scan {
     entries: usize,
     errors: usize,
+    skipped: usize,
+    denied: usize,
     limited: bool,
     excluded: bool,
 }
 impl Scan {
+    fn skip(&mut self, error: Option<&std::io::Error>) {
+        self.errors += 1;
+        self.skipped += 1;
+        if error.is_some_and(|e| e.kind() == std::io::ErrorKind::PermissionDenied) {
+            self.denied += 1;
+        }
+    }
+
     fn incomplete(self) -> bool {
         self.limited || self.errors != 0 || self.excluded
     }
@@ -276,20 +286,28 @@ fn walk(
             continue;
         }
         scan.entries += 1;
-        let Ok(entry) = result else {
-            scan.errors += 1;
-            continue;
+        let entry = match result {
+            Ok(entry) => entry,
+            Err(error) => {
+                scan.skip(error.io_error());
+                continue;
+            },
         };
-        let Ok(meta) = entry.path().symlink_metadata() else {
-            scan.errors += 1;
-            continue;
+        let meta = match entry.path().symlink_metadata() {
+            Ok(meta) => meta,
+            Err(error) => {
+                scan.skip(Some(&error));
+                continue;
+            },
         };
         if !visit(entry.path(), &meta)? {
             scan.limited = true;
             break;
         }
     }
-    scan.errors += failed.load(std::sync::atomic::Ordering::Relaxed);
+    let unknown_mount = failed.load(std::sync::atomic::Ordering::Relaxed);
+    scan.errors += unknown_mount;
+    scan.skipped += unknown_mount;
     Ok(scan)
 }
 // Presentation data only. Folder navigation validates the selected identity
@@ -444,7 +462,7 @@ fn run(
     }
     rows.sort_by(|(a, _), (b, _)| (a.file_name(), a).cmp(&(b.file_name(), b)));
     let rows: Vec<_> = rows.into_iter().map(|(_, row)| row).collect();
-    Ok(json!({"rows":rows,"partial":scan.incomplete(),"errors":scan.errors,"visited":scan.entries,"limited":scan.limited,"excluded":scan.excluded,"indexed":base.is_some(),"reused":reused,"refreshed":refreshed,"resumed":resumed,"content":full}).to_string())
+    Ok(json!({"rows":rows,"partial":scan.incomplete(),"errors":scan.errors,"skipped":scan.skipped,"denied":scan.denied,"visited":scan.entries,"limited":scan.limited,"excluded":scan.excluded,"indexed":base.is_some(),"reused":reused,"refreshed":refreshed,"resumed":resumed,"content":full}).to_string())
 }
 /// Publish an initial result and refresh the active catalog off the UI thread.
 /// Closing the owner or replacing its request cancels the subscription.
@@ -520,6 +538,47 @@ pub fn search(uri: &str, text: &str, walk_only: bool, cancel: impl Fn() -> bool)
 mod tests {
     use super::*;
     use std::os::unix::{ffi::OsStringExt, fs::symlink};
+    #[test]
+    fn unreadable_subtree_preserves_other_hits() -> Result<()> {
+        let root = tempfile::tempdir()?;
+        let cache = tempfile::tempdir()?;
+        for i in 0..10 {
+            let path = root.path().join(i.to_string());
+            fs::create_dir(&path)?;
+            fs::write(path.join("keep.txt"), b"x")?;
+        }
+        let hidden = root.path().join("3");
+        fs::set_permissions(&hidden, fs::Permissions::from_mode(0o000))?;
+        let query = |base| -> Result<Json> {
+            Ok(serde_json::from_str(&run(root.path(), "keep.txt", base, true, || false)?)?)
+        };
+        let denied =
+            fs::read_dir(&hidden).is_err_and(|e| e.kind() == std::io::ErrorKind::PermissionDenied);
+        let walk = query(None);
+        let indexed = query(Some(cache.path()));
+        fs::set_permissions(&hidden, fs::Permissions::from_mode(0o700))?;
+        if !denied {
+            hics_fm_core::test_support::skipped(
+                "unreadable_subtree_preserves_other_hits",
+                "filesystem permits reading mode 000",
+            );
+            return Ok(());
+        }
+        hics_fm_core::test_support::ran();
+        for report in [walk?, indexed?] {
+            assert_eq!(report["partial"], true);
+            assert_eq!(report["skipped"], 1);
+            assert_eq!(report["denied"], 1);
+            let rows = report["rows"].as_array().ok_or("rows")?;
+            assert_eq!(rows.len(), 9);
+            assert!(rows.iter().all(|r| !r["folder"].as_str().is_some_and(|s| s.ends_with("/3"))));
+        }
+        let recovered = query(Some(cache.path()))?;
+        assert_eq!(recovered["rows"].as_array().map(Vec::len), Some(10));
+        assert_eq!(recovered["skipped"], 0);
+        assert_eq!(recovered["partial"], false);
+        Ok(())
+    }
     #[test]
     fn warm_name_index_5000() -> Result<()> {
         let root = tempfile::tempdir()?;

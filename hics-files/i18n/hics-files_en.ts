@@ -2921,6 +2921,10 @@ Details: %2</translation>
     <context>
         <name>SearchDialog</name>
         <message>
+            <source>Search incomplete. Access denied for %1 items.</source>
+            <translation>Search incomplete. Access denied for %1 items.</translation>
+        </message>
+        <message>
             <source>Recent files</source>
             <translation>Recent files</translation>
         </message>

@@ -20769,9 +20769,13 @@
    "source": "docs/spec/06-vfs.md",
    "line": 2042,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Recursive search walk reports skipped and denied separately and retains successful rows for both direct and indexed search. SearchDialog displays access refusals and durable indexing invalidates incomplete checkpoints."
+   ],
+   "verification_evidence": [
+    "unreadable_subtree_preserves_other_hits with real EACCES for 1 of 10 folders and recovery after chmod. scripts/batch-rename-smoke.py --flow denied in ru/en verifies nine results and the visible notice. See docs/implementation/search-storage-acceptance.md."
+   ]
   },
   {
    "id": "REQ-VFS-088",

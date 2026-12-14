@@ -927,7 +927,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
         }
         return;
     }
-    if (scenario == "search") {
+    if (scenario == "search" || scenario == "denied") {
         if (!window->isActive() || !root->property("fontsReady").toBool() || !ready() || model->property("busy").toBool()) return;
         auto* search = root->findChild<QObject*>("indexedSearch");
         auto* query = root->findChild<QQuickItem*>("searchQuery");
@@ -942,6 +942,26 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
         };
         const auto target = QUrl::fromLocalFile(home + "/Docs/Квартальный.txt").toString(QUrl::FullyEncoded);
         if (result["failed"].toBool()) { fail("search error"); return; }
+        if (scenario == "denied") {
+            if (p.stage == 0) {
+                key(Qt::Key_F, Qt::ControlModifier | Qt::ShiftModifier);
+                ++p.stage; return;
+            }
+            if (p.stage == 1) {
+                if (!popup->property("opened").toBool() || !query->hasActiveFocus()) return;
+                input("keep.txt"); key(Qt::Key_Return); ++p.stage; return;
+            }
+            if (!result.contains("rows") || search->property("busy").toBool()) return;
+            auto* notice = root->findChild<QQuickItem*>("searchIncomplete");
+            if (!result["indexed"].toBool() || result["rows"].toArray().size()!=9 ||
+                result["skipped"].toInt()!=1 || result["denied"].toInt()!=1 ||
+                !notice || !notice->isVisible() || !notice->property("text").toString().contains("1")) {
+                fail("missing partial results or access notice"); return;
+            }
+            if (!window->grabWindow().save(m_output + ".denied.png")) { fail("denied frame"); return; }
+            p.stage=-1; std::fprintf(stderr,"PASS: partial search with access notice\n");
+            QCoreApplication::exit(0); return;
+        }
         switch (p.stage) {
         case 0:
             if (search->property("revision").toUInt()==0) return;

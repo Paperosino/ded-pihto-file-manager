@@ -2934,6 +2934,10 @@ Details: %2</source>
     <context>
         <name>SearchDialog</name>
         <message>
+            <source>Search incomplete. Access denied for %1 items.</source>
+            <translation>Поиск выполнен частично. Нет доступа к объектам (%1).</translation>
+        </message>
+        <message>
             <source>Recent files</source>
             <translation>Недавние файлы</translation>
         </message>

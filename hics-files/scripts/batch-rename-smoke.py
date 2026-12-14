@@ -17,7 +17,7 @@ parser.add_argument('--binary', type=Path, required=True)
 parser.add_argument('--output', type=Path, required=True)
 parser.add_argument('--locale', choices=('en', 'ru'), default='en')
 parser.add_argument('--key-undo', action='store_true')
-parser.add_argument('--flow', choices=('s3', 'nfs', 'sftp', 'ftp', 'ftps', 'smb', 'dav', 'storage', 'search', 'recent', 'empty', 'folders', 'bar', 'hover', 'failure'), default='')
+parser.add_argument('--flow', choices=('s3', 'nfs', 'sftp', 'ftp', 'ftps', 'smb', 'dav', 'storage', 'search', 'denied', 'recent', 'empty', 'folders', 'bar', 'hover', 'failure'), default='')
 parser.add_argument('--weston-prefix', type=Path)
 parser.add_argument('--reduced-motion', action='store_true')
 a = parser.parse_args()
@@ -221,6 +221,25 @@ try:
         assert inventory(home) == before
         result['status'] = 'passed'
         print('PASS: private storage lifecycle')
+    elif a.flow == 'denied':
+        for number in range(10):
+            folder = home / str(number)
+            folder.mkdir()
+            (folder / 'keep.txt').write_bytes(b'preserve')
+        before = inventory(home)
+        blocked = home / '3'
+        original_mode = blocked.stat().st_mode & 0o777
+        blocked.chmod(0)
+        try:
+            assert not os.access(blocked, os.R_OK), 'requires an unprivileged user'
+            run = subprocess.run([binary, '--smoke-test'], env=env, capture_output=True, timeout=35, check=False)
+        finally:
+            blocked.chmod(original_mode)
+        transcript = run.stdout + run.stderr
+        assert run.returncode == 0 and b'PASS: partial search with access notice' in transcript, transcript[-1800:]
+        assert b'hics-fm-qml:' not in transcript and inventory(home) == before, transcript[-1600:]
+        result['status'] = 'passed'
+        print('PASS: nine results and one access notice')
     elif a.flow == 'search':
         (home / "Docs").mkdir()
         (home / "Docs/Квартальный.txt").write_bytes(b"preserve")
