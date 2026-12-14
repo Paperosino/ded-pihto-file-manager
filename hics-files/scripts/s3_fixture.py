@@ -18,6 +18,11 @@ def exercise(env, binary, case):
     secret = secrets.token_hex(24)
     pages = []
     reads = []
+    parts = []
+    events = []
+    original = (case / "home/a.txt").read_bytes()
+    chunk = 8 * 1024 * 1024
+    assert len(original) == 2 * chunk + 6
 
     def obj(key):
         return (
@@ -28,6 +33,62 @@ def exercise(env, binary, case):
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
             pass
+
+        def upload_request(self):
+            check_tls(self.connection, env)
+            assert self.headers["Authorization"].startswith("AWS4-HMAC-SHA256 Credential=fixture/")
+            url = urlsplit(self.path)
+            assert url.path == "/fixture/docs/a.txt"
+            return parse_qs(url.query, keep_blank_values=True)
+
+        def do_POST(self):
+            query = self.upload_request()
+            if query == {"uploads": [""]}:
+                assert not events
+                events.append("start")
+                body = (b"<InitiateMultipartUploadResult><Bucket>fixture</Bucket>"
+                        b"<Key>docs/a.txt</Key><UploadId>case-42</UploadId></InitiateMultipartUploadResult>")
+            else:
+                assert query == {"uploadId": ["case-42"]}
+                assert self.headers["If-None-Match"] == "*"
+                assert parts == [1, 2, 2, 3]
+                payload = self.rfile.read(int(self.headers["Content-Length"]))
+                assert all(f"<PartNumber>{n}</PartNumber>".encode() in payload and
+                           f"tag-{n}".encode() in payload for n in (1, 2, 3))
+                events.append("complete")
+                body = (b'<CompleteMultipartUploadResult><ETag>"uploaded"</ETag>'
+                        b'</CompleteMultipartUploadResult>')
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_PUT(self):
+            query = self.upload_request()
+            assert query["uploadId"] == ["case-42"]
+            n = int(query["partNumber"][0])
+            assert n in (1, 2, 3)
+            data = self.rfile.read(int(self.headers["Content-Length"]))
+            assert data == original[(n-1)*chunk:n*chunk]
+            parts.append(n)
+            if parts == [1, 2]:
+                # Lose the acknowledgement after accepting the full second part.
+                self.close_connection = True
+                return
+            self.send_response(200)
+            self.send_header("ETag", f'"tag-{n}"')
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def do_HEAD(self):
+            assert not self.upload_request()
+            assert events == ["start", "complete"]
+            events.append("head")
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(original)))
+            self.send_header("Last-Modified", "Fri, 02 Jan 2026 00:00:00 GMT")
+            self.send_header("ETag", '"uploaded"')
+            self.end_headers()
 
         def do_GET(self):
             check_tls(self.connection, env)
@@ -48,6 +109,8 @@ def exercise(env, binary, case):
                 if prefix:
                     assert prefix == "docs/" and "continuation-token" not in query
                     items = obj("docs/") + obj("docs/test.txt")
+                    if "head" in events:
+                        items += obj("docs/a.txt").replace("<Size>6</Size>", f"<Size>{len(original)}</Size>")
                 else:
                     page = len(pages) % 10
                     assert len(pages) < 20
@@ -99,6 +162,8 @@ def exercise(env, binary, case):
             thread.join()
     verify(run, secret, case)
     assert len(pages) == 20 and len(reads) == 3
+    assert events == ["start", "complete", "head"] and parts == [1, 2, 2, 3]
+    print("PASS: one UploadId, lost part 2 response, offsets and bytes verified")
 
 
 def verify(run, secret, case):
@@ -228,7 +293,13 @@ def minio_case(env, binary, case):
             )
         verify(run, secret, case)
         versions = list(client.list_objects("fixture", prefix="docs/", include_version=True))
-        assert [item.object_name for item in versions] == ["docs/new name.txt"]
+        assert sorted(item.object_name for item in versions) == ["docs/a.txt", "docs/new name.txt"]
+        response = client.get_object("fixture", "docs/a.txt")
+        try:
+            assert response.read() == (case / "home/a.txt").read_bytes()
+        finally:
+            response.close()
+            response.release_conn()
         response = client.get_object("fixture", "docs/new name.txt")
         try:
             assert response.read() == b"hello\n"
@@ -236,6 +307,7 @@ def minio_case(env, binary, case):
             response.close()
             response.release_conn()
         subprocess.run([binary.parent / "examples/s3_race"], env=env, check=True, timeout=25)
+        assert not client._list_multipart_uploads("fixture").uploads
         print("PASS: MinIO HTTPS, 10000 keys and private keyring")
     finally:
         subprocess.run(

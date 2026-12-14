@@ -20,6 +20,7 @@ mod send_sftp;
 pub(super) mod suffix;
 mod upload;
 use suffix::validate_suffix;
+pub(super) use upload::Attempts;
 
 const CHUNK: usize = 32768;
 
@@ -305,14 +306,20 @@ impl Browser {
         self.ensure_live().await?;
         let base = self.stack.last().ok_or("changed")?.clone();
         if let Transport::S3(store) = &self.transport {
-            if action != "rename" || self.profile.1.is_empty() {
+            if !matches!(action, "rename" | "upload") || self.profile.1.is_empty() {
                 return Err("unsupported");
             }
             if self.entries.iter().any(|r| r.label == name) {
                 return Err("exists");
             }
             let dest = target(&base, name)?;
-            s3::rename(store, self.file_entry(index)?, &dest).await?;
+            if action == "upload" {
+                let (file, stamp) = open_source(source, expected).await?;
+                let mut attempts = Attempts::new(&mut report);
+                s3::upload(store, &dest, file, stamp, &mut attempts, &self.host_lease).await?;
+            } else {
+                s3::rename(store, self.file_entry(index)?, &dest).await?;
+            }
             return self.reload(base).await;
         }
         if matches!(self.transport, Transport::Camera(_)) {

@@ -9823,9 +9823,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 745,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "native/s3/multipart.rs and S3 connector: signed create-only uploads, 8 MiB parts, one UploadId and ordered receipts retained through connection loss. Explicit retry budget, guarded publication, abort on failure and best effort on cancellation. No resume across process restart."
+   ],
+   "verification_evidence": [
+    "RU/EN GUI --flow s3 with dropped part 2 acknowledgement: one session and identical bytes for parts 1,2,2,3. MinIO versioned bucket confirms final bytes and no remaining uploads after name conflict. s3_race checks original version survives."
+   ]
   },
   {
    "id": "REQ-NET-069",

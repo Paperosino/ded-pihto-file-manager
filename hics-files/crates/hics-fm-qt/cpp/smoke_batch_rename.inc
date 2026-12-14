@@ -133,11 +133,11 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
             const auto listing=QJsonDocument::fromJson(service->property("remote").toString().toUtf8()).object();
             const auto rows=listing["items"].toArray();
             if (p.stage>=3 && p.stage<=7 && (!error.isEmpty() || !button("objectStorageBanner") ||
-                button("uploadLocal") || button("createRemoteFolder") || button("copyRemote-0"))) {
-                qWarning()<<error;fail("S3 read-only state");return;
+                (p.stage!=5 && !button("uploadLocal")) || button("createRemoteFolder") || button("copyRemote-0"))) {
+                qWarning()<<error;fail("S3 capabilities");return;
             }
             switch (p.stage) {
-            case 0: key(Qt::Key_L, Qt::ControlModifier);++p.stage;return;
+            case 0: view->forceActiveFocus();key(Qt::Key_Home);key(Qt::Key_L, Qt::ControlModifier);++p.stage;return;
             case 1: {
                 QInputMethodEvent input;
                 input.setCommitString(QString("s3://127.0.0.1:%1/fixture/").arg(port));
@@ -180,6 +180,15 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
                     if (!error.isEmpty() || rows.size()!=1 || rows.first().toObject()["label"]!="new name.txt" ||
                         service->property("notice").toString()!="renamed") {qWarning()<<error;fail("S3 rename");return;}
                 } else if (error!="s3Version") {qWarning()<<error;fail("unversioned object");return;}
+                ++p.stage;return;
+            case 32: click(button("uploadLocal"));return;
+            case 33:
+                if (!button("remoteName") || button("remoteName")->property("text").toString()!="a.txt" ||
+                    !window->grabWindow().save(m_output+".s3-upload.png")) {fail("S3 upload source");return;}
+                click(button("remoteConfirm"));return;
+            case 34:
+                if (!error.isEmpty() || rows.size()!=2 || rows.first().toObject()["label"]!="a.txt" ||
+                    service->property("notice").toString()!="created") {qWarning()<<error;fail("S3 multipart");return;}
                 p.stage=7;click(button("remoteLeave"));return;
             case 8:
                 if (!button("remoteSecret") || !button("remoteSecret")->property("text").toString().isEmpty()) {fail("S3 password retained");return;}

@@ -1,7 +1,9 @@
 //! Path-style S3 endpoints. Never infer credentials from the environment.
 use super::*;
+mod multipart;
 mod status;
 use futures::TryStreamExt;
+pub(super) use multipart::upload;
 use object_store::{
     GetOptions, ObjectStore,
     aws::{AmazonS3, AmazonS3Builder},
@@ -11,7 +13,7 @@ use object_store::{
 use tokio::io::{AsyncWrite, AsyncWriteExt};
 
 pub(super) fn caps(signed: bool) -> Value {
-    json!({"caseSensitive":true,"rename":false,"xattr":false,"watch":false,"readOnly":!signed,"copyDelete":signed})
+    json!({"caseSensitive":true,"rename":false,"xattr":false,"watch":false,"readOnly":!signed,"copyDelete":signed,"upload":signed})
 }
 
 fn parts(url: &Url) -> Result<(&str, &str)> {
@@ -35,20 +37,25 @@ pub(super) fn client(url: &Url, user: String, secret: Zeroizing<String>) -> Resu
     if user.is_empty() != secret.is_empty() {
         return Err("signIn");
     }
-    let endpoint = url.as_str().replacen("s3://", "https://", 1);
-    let endpoint = endpoint.strip_suffix(url.path()).ok_or("invalid")?;
-    let mut builder = AmazonS3Builder::new()
-        .with_http_connector(status::Connector)
-        .with_endpoint(endpoint)
-        .with_bucket_name(bucket)
-        .with_region("us-east-1")
-        .with_allow_http(false);
-    builder = if user.is_empty() {
+    let builder = builder(url)?;
+    let builder = if user.is_empty() {
         builder.with_skip_signature(true)
     } else {
         builder.with_access_key_id(user).with_secret_access_key(secret.as_str())
     };
     builder.build().map_err(|_| "invalid")
+}
+
+fn builder(url: &Url) -> Result<AmazonS3Builder> {
+    let (bucket, _) = parts(url)?;
+    let endpoint = url.as_str().replacen("s3://", "https://", 1);
+    let endpoint = endpoint.strip_suffix(url.path()).ok_or("invalid")?;
+    Ok(AmazonS3Builder::new()
+        .with_http_connector(status::Connector)
+        .with_endpoint(endpoint)
+        .with_bucket_name(bucket)
+        .with_region("us-east-1")
+        .with_allow_http(false))
 }
 
 fn failure(e: object_store::Error) -> &'static str {

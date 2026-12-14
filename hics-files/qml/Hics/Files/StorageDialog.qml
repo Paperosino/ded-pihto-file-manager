@@ -175,7 +175,7 @@ Dialog {
                 safeCancel.forceActiveFocus()
             }
         }
-        onFailureChanged: if (failure && dialog.confirming) dialog.editing = ""
+        onFailureChanged: if (failure && (dialog.confirming || (dialog.editing === "rename" && failure === "s3Version"))) dialog.editing = ""
     }
     background: Rectangle { color: Theme.surfaceContainerHigh; radius: Theme.radiusLarge; border.color: Theme.outlineVariant }
     contentItem: ColumnLayout {
@@ -659,7 +659,7 @@ Dialog {
             textFormat: Text.PlainText
         }
         Flow {
-            visible: !dialog.offline && !dialog.cameraListing && !dialog.s3Listing && !!dialog.listing && !dialog.document && !dialog.editing
+            visible: !dialog.offline && !dialog.cameraListing && (!dialog.s3Listing || dialog.listing?.caps?.upload) && !!dialog.listing && !dialog.document && !dialog.editing
             Layout.fillWidth: true
             spacing: Theme.spaceXS
             ToolbarButton {
@@ -671,7 +671,7 @@ Dialog {
             }
             ToolbarButton {
                 objectName: "createRemoteFolder"
-                visible: !dialog.ftpFamily
+                visible: !dialog.ftpFamily && !dialog.s3Listing
                 text: qsTr("New folder")
                 symbol: "create_new_folder"
                 enabled: !service.busy

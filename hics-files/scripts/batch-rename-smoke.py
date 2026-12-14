@@ -117,7 +117,10 @@ try:
     (case / 'batch-fixture').write_text('owned batch rename acceptance fixture\n')
     names = () if a.flow == 'folders' else ('a.txt', 'b.txt', 'c.txt')
     for name in names:
-        (home / name).write_bytes(name.encode() + b'\x00\xff')
+        payload = name.encode() + b'\x00\xff'
+        if a.flow == 's3' and name == 'a.txt':
+            payload = b'A' * (8 * 1024 * 1024) + b'B' * (8 * 1024 * 1024) + b'ending'
+        (home / name).write_bytes(payload)
     if names:
         (home / '.hidden').symlink_to('missing-destination')
     before = inventory(home)

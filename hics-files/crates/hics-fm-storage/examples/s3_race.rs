@@ -26,6 +26,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(browser.create("rename", 0, "", "b.txt", None).await.err(), Some("exists"));
     assert_eq!(bucket.head(&origin).await?.version, original.version);
     assert_eq!(bucket.head(&occupied).await?.version, other.version);
+    let local = tempfile::tempdir_in("/var/tmp/dpfm")?;
+    let path = local.path().join("payload.bin");
+    std::fs::write(&path, b"must not replace an existing object")?;
+    let uri = format!("file://{}", path.display());
+    let conflict = browser.create("upload", -1, &uri, "b.txt", None).await;
+    assert_eq!(conflict.err(), Some("exists"));
+    assert_eq!(bucket.head(&occupied).await?.version, other.version);
     let changed = bucket.put(&origin, "gamma".into()).await?;
     let (outcome, cause) =
         hics_fm_storage::protocol::diagnosed(browser.create("rename", 0, "", "c.txt", None)).await;

@@ -19,7 +19,7 @@ fn upload_root(base: &Url, capabilities: &str) -> Option<Url> {
     Some(root)
 }
 
-pub(super) struct Attempts<'a> {
+pub(in crate::native) struct Attempts<'a> {
     number: usize,
     report: &'a mut (dyn FnMut(usize) + Send),
 }
@@ -27,7 +27,7 @@ impl<'a> Attempts<'a> {
     pub(super) fn new(report: &'a mut (dyn FnMut(usize) + Send)) -> Self {
         Self { number: 0, report }
     }
-    pub(super) async fn wait(&mut self) -> Result<()> {
+    pub(in crate::native) async fn wait(&mut self) -> Result<()> {
         if self.number >= backoff::INTERACTIVE {
             return Err("transfer");
         }

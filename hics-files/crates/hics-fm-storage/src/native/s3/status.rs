@@ -20,7 +20,20 @@ struct Observed(HttpClient);
 
 #[async_trait::async_trait]
 impl HttpService for Observed {
-    async fn call(&self, request: HttpRequest) -> Result<HttpResponse, HttpError> {
+    async fn call(&self, mut request: HttpRequest) -> Result<HttpResponse, HttpError> {
+        // The public MultipartStore API otherwise completes in overwrite mode.
+        // This client never publishes an object over an existing key.
+        if request.method() == reqwest::Method::POST
+            && request
+                .uri()
+                .query()
+                .is_some_and(|query| query.split('&').any(|field| field.starts_with("uploadId=")))
+        {
+            request.headers_mut().insert(
+                reqwest::header::IF_NONE_MATCH,
+                reqwest::header::HeaderValue::from_static("*"),
+            );
+        }
         crate::protocol::clear();
         let response = self.0.execute(request).await?;
         let status = response.status();
