@@ -88,11 +88,22 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
         auto* sidebar = root->findChild<QQuickItem*>("widePlacesSidebar");
         if (!service || !popup || !address || !sidebar) { fail("storage controls"); return; }
         static bool sawRecovery = false, sawUploadRetry = false;
+        static bool sawRate = false, sawStall = false;
         if (service->property("busy").toBool()) {
             if (scenario=="dav" && p.stage==29 && !sawUploadRetry && service->property("notice").toString()=="uploadRetry1") {
                 auto* notice=root->findChild<QQuickItem*>("remoteNotice");
                 if (notice && notice->isVisible() && notice->width()>0 && notice->property("text").toString().contains("1"))
                     sawUploadRetry=window->grabWindow().save(m_output+".upload-retry.png");
+            }
+            if (scenario=="dav" && p.stage==21) {
+                auto *rate=root->findChild<QQuickItem*>("networkTransferRate");
+                if (rate && rate->isVisible() && !rate->property("text").toString().isEmpty()) {
+                    if (rate->property("stalled").toBool()) {
+                        if (!sawStall) sawStall=window->grabWindow().save(m_output+".slow.png");
+                    } else if (!sawRate && rate->property("text").toString().contains("00:")) {
+                        sawRate=window->grabWindow().save(m_output+".speed.png");
+                    }
+                }
             }
             if (scenario=="dav" && p.stage==21 && !sawRecovery && service->property("notice").toString()=="recovering") {
                 auto* notice=root->findChild<QQuickItem*>("remoteNotice");
@@ -463,7 +474,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
                 click(button("remoteBack"));return;
             case 7: p.stage=20;click(button("downloadRemote-0"));return;
             case 21:
-                if (!sawRecovery || service->property("notice").toString()!="download"){fail("download failed");return;}
+                if (!sawRate || !sawStall || !sawRecovery || !service->property("transferRate").toString().isEmpty() || service->property("notice").toString()!="download"){fail("download failed");return;}
                 click(button("downloadRemote-0"));return;
             case 22:
                 if (error!="exists"){fail("download overwrote existing file");return;}

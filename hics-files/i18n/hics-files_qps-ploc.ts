@@ -1936,6 +1936,14 @@
     <context>
         <name>StorageDialog</name>
         <message>
+            <source>Slow connection · No progress for 10 seconds</source>
+            <translation>⟦Slow connection · No progress for 10 seconds⟧</translation>
+        </message>
+        <message>
+            <source>%1/s · Time remaining: %2</source>
+            <translation>⟦%1/s · Time remaining: %2⟧</translation>
+        </message>
+        <message>
             <source>S3 · Folders are key prefixes. Rename by copying and deleting in versioned buckets only (up to 8 MiB).</source>
             <translation>⟦S3 · Folders are key prefixes. Rename by copying and deleting in versioned buckets only (up to 8 MiB).⟧</translation>
         </message>

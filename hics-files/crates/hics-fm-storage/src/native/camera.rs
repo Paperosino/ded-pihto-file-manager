@@ -159,6 +159,7 @@ impl Session {
             }
             out.write_all(&data[..n]).await.map_err(|_| "local")?;
             remaining -= n as u64;
+            crate::progress::record(total - remaining, Some(total));
             report(total - remaining, total);
         }
         if remaining != 0 {

@@ -617,6 +617,8 @@ def run():
         try:
             offset = 0
             length = info["end_of_file"]
+            if action == "download":
+                sys.stdout.buffer.write(length.to_bytes(8, "big"))
             if action == "preview":
                 length = min(length, 65536)
             while offset < length:

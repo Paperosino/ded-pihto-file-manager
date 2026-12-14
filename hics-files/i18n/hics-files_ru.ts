@@ -3025,6 +3025,14 @@ Details: %2</source>
     <context>
         <name>StorageDialog</name>
         <message>
+            <source>Slow connection · No progress for 10 seconds</source>
+            <translation>Медленное соединение · Нет прогресса 10 секунд</translation>
+        </message>
+        <message>
+            <source>%1/s · Time remaining: %2</source>
+            <translation>%1/с · Осталось: %2</translation>
+        </message>
+        <message>
             <source>S3 · Folders are key prefixes. Rename by copying and deleting in versioned buckets only (up to 8 MiB).</source>
             <translation>S3 · Папки — префиксы ключей. Переименование через копирование и удаление доступно только с версионированием, до 8 МиБ.</translation>
         </message>

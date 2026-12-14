@@ -392,6 +392,25 @@ Dialog {
                 service.notice === "download" ? qsTr("Saved to the local folder.") : qsTr("Created on the server.")
         }
         Label {
+            objectName: "networkTransferRate"
+            Layout.fillWidth: true
+            visible: service.busy && service.transferRate.length > 0
+            readonly property bool stalled: service.transferRate === "slow"
+            readonly property var parts: service.transferRate.split("|")
+            color: stalled ? Theme.onSecondaryContainer : Theme.onSurface
+            background: Rectangle {
+                color: parent.stalled ? Theme.secondaryContainer : Theme.surfaceContainerLow
+                radius: Theme.radiusMedium
+            }
+            padding: Theme.spaceM
+            wrapMode: Text.Wrap
+            textFormat: Text.PlainText
+            text: !visible ? "" : stalled
+                ? qsTr("Slow connection · No progress for 10 seconds")
+                : qsTr("%1/s · Time remaining: %2").arg(Format.dataSizeText(parts[0])).arg(parts[1] || "—")
+            Accessible.name: text
+        }
+        Label {
             Layout.fillWidth: true
             objectName: "storageError"
             textFormat: Text.PlainText

@@ -119,6 +119,20 @@ async fn recover_put(
     Ok(Some(tag))
 }
 
+pub(super) fn body(reader: impl AsyncRead + Send + 'static, size: u64) -> reqwest::Body {
+    use futures::TryStreamExt;
+    let meter = crate::progress::Meter::current();
+    let mut done = 0;
+    let stream =
+        tokio_util::io::ReaderStream::with_capacity(reader, 256 * 1024).inspect_ok(move |bytes| {
+            done += bytes.len() as u64;
+            if let Some(meter) = &meter {
+                meter.record(done, Some(size));
+            }
+        });
+    reqwest::Body::wrap_stream(stream)
+}
+
 pub(super) async fn stage_file(
     client: &Client,
     user: &str,
@@ -159,12 +173,12 @@ pub(super) async fn stage_file(
         if identity(&reader.metadata().await.map_err(|_| "local")?) != stamp {
             return Err("changed");
         }
-        let stream = tokio_util::io::ReaderStream::with_capacity(reader.take(size), CHUNK);
+        let stream = body(reader.take(size), size);
         let mut request = client.put(tmp.clone()).header("If-None-Match", "*");
         if !options.status().is_success() || dav.is_empty() || size == 0 {
             request = request.header("Content-Length", size);
         }
-        let result = send(request.body(reqwest::Body::wrap_stream(stream)), user, password).await;
+        let result = send(request.body(stream), user, password).await;
         if !transient(&result) {
             let reply = result?;
             if retries.number > 0 && reply.status().as_u16() == 412 {
@@ -237,6 +251,7 @@ async fn chunks(
                 break;
             }
             left -= len;
+            crate::progress::record(size - left, Some(size));
         }
         let reply = send(request(b"MOVE", target(&session, ".file")?)?, user, password).await?;
         if reply.status().as_u16() != 201 {

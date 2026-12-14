@@ -88,7 +88,22 @@ pub(super) async fn request(
     let mut complete = source.is_none();
     if let Some((src, before)) = source {
         // A server-side refusal can close the pipe early. Read its typed error below.
-        if let Ok(count) = tokio::io::copy(&mut src.take(before.2), &mut input).await {
+        let copy = async {
+            let mut buf = vec![0; 65536];
+            let mut sent = 0;
+            while sent < before.2 {
+                let cap = usize::try_from((before.2 - sent).min(65536)).map_err(|_| "limit")?;
+                let n = src.read(&mut buf[..cap]).await.map_err(|_| "local")?;
+                if n == 0 {
+                    break;
+                }
+                input.write_all(&buf[..n]).await.map_err(|_| "connection")?;
+                sent += n as u64;
+                crate::progress::record(sent, Some(before.2));
+            }
+            Ok::<_, &str>(sent)
+        };
+        if let Ok(count) = copy.await {
             if count != before.2
                 || transfer::identity(&src.metadata().await.map_err(|_| "local")?) != before
             {
@@ -100,6 +115,7 @@ pub(super) async fn request(
     drop(input);
     let mut stream = child.stdout.take().ok_or("connection")?;
     let mut buf = vec![0; 65536];
+    let total = if action == "download" { stream.read_u64().await.ok() } else { None };
     let mut bytes = 0usize;
     loop {
         let n = stream.read(&mut buf).await.map_err(|_| "connection")?;
@@ -113,9 +129,15 @@ pub(super) async fn request(
             return Err("limit");
         }
         out.write_all(&buf[..n]).await.map_err(|_| "local")?;
+        if action == "download" {
+            crate::progress::record(bytes as u64, total);
+        }
     }
     let result = child.wait_with_output().await.map_err(|_| "connection")?;
     if result.status.success() {
+        if action == "download" && total != Some(bytes as u64) {
+            return Err("changed");
+        }
         return if complete { Ok(()) } else { Err("unconfirmed") };
     }
     let mut lines = result.stderr.trim_ascii_end().rsplit(|b| *b == b'\n');

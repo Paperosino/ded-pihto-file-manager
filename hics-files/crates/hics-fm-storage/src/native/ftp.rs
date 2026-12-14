@@ -174,6 +174,7 @@ impl Login {
         mut out: W,
         preview: bool,
     ) -> Result<W> {
+        let meter = crate::progress::Meter::current();
         let name = row.label.clone();
         self.run(&row.url.join(".").map_err(|_| "invalid")?, move |ftp| {
             binary(ftp)?;
@@ -181,7 +182,8 @@ impl Login {
             binary(ftp)?;
             let mut data = ftp.retr_as_stream(&name).map_err(|e| reply(e, "connection"))?;
             let mut reader = (&mut data).take(if preview { MAX_PREVIEW as u64 } else { u64::MAX });
-            let n = std::io::copy(&mut reader, &mut out).map_err(|_| "transfer")?;
+            let n = copy_progress(&mut reader, &mut out, meter, size.map(|n| n as u64))
+                .map_err(|_| "transfer")?;
             if !preview {
                 ftp.finalize_retr_stream(data).map_err(|e| reply(e, "transfer"))?;
                 if size.is_some_and(|v| v as u64 != n) {
@@ -195,11 +197,13 @@ impl Login {
 
     pub async fn store(&self, base: &Url, name: &str, src: std::fs::File, size: u64) -> Result<()> {
         let name = name.to_owned();
+        let meter = crate::progress::Meter::current();
         let encrypted = base.scheme() == "ftps";
         self.run(base, move |ftp| {
             binary(ftp)?;
             let mut data = ftp.put_with_stream(&name).map_err(|e| reply(e, "ftpInterrupted"))?;
-            let n = std::io::copy(&mut src.take(size), &mut data).map_err(|_| "ftpInterrupted")?;
+            let n = copy_progress(&mut src.take(size), &mut data, meter, Some(size))
+                .map_err(|_| "ftpInterrupted")?;
             // TLS must emit close_notify before the underlying TCP half-close.
             if !encrypted {
                 data.get_ref().shutdown(Shutdown::Write).map_err(|_| "ftpInterrupted")?;
@@ -222,5 +226,29 @@ fn reply(err: FtpError, fallback: &'static str) -> &'static str {
         crate::protocol::status("FTP", r.status.code(), fallback)
     } else {
         fallback
+    }
+}
+
+fn copy_progress(
+    reader: &mut impl Read,
+    writer: &mut impl std::io::Write,
+    meter: Option<crate::progress::Meter>,
+    total: Option<u64>,
+) -> std::io::Result<u64> {
+    let mut bytes = vec![0; 65536];
+    let mut done = 0;
+    loop {
+        let n = match reader.read(&mut bytes) {
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+            other => other?,
+        };
+        if n == 0 {
+            return Ok(done);
+        }
+        writer.write_all(&bytes[..n])?;
+        done += n as u64;
+        if let Some(meter) = &meter {
+            meter.record(done, total);
+        }
     }
 }

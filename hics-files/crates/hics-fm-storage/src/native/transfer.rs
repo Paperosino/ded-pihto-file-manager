@@ -252,11 +252,10 @@ impl Browser {
                     return Err("changed");
                 }
                 snapshot.rewind().await.map_err(|_| "local")?;
-                client.put(row.url.clone()).header("Content-Length", stamp.2).body(
-                    reqwest::Body::wrap_stream(tokio_util::io::ReaderStream::with_capacity(
-                        snapshot, CHUNK,
-                    )),
-                )
+                client
+                    .put(row.url.clone())
+                    .header("Content-Length", stamp.2)
+                    .body(upload::body(snapshot, stamp.2))
             },
             _ => return Err("invalid"),
         };
@@ -649,6 +648,7 @@ async fn download_dav(
                     return Err("changed");
                 }
                 out.write_all(&byte).await.map_err(|_| "local")?;
+                crate::progress::record(1, Some(size));
                 if size == 1 {
                     return Ok(());
                 }
@@ -745,6 +745,7 @@ async fn download_dav(
                         return Err("changed");
                     }
                     out.write_all(&bytes).await.map_err(|_| "local")?;
+                    crate::progress::record(offset, total);
                 },
                 Ok(None) if total.is_none_or(|size| size == offset) => return Ok(()),
                 _ => break,

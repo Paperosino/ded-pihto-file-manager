@@ -166,6 +166,7 @@ impl Flow {
             }
             output.write_all(&data).await.map_err(|_| "local")?;
             *start += data.len() as u64;
+            crate::progress::record(*start, Some(size));
         }
         Ok(())
     }

@@ -157,7 +157,7 @@ def exercise(env, binary, case):
             else:
                 assert requested == 'bytes=7-', requested
                 if calls.count('download') == 1:
-                    time.sleep(5)  # Controlled network stall, not UI synchronization.
+                    time.sleep(11)  # Controlled network stall, not UI synchronization.
                 if (calls.count('download') == 1) != restart_first:
                     calls.append('resume')
                     self.send_response(206)

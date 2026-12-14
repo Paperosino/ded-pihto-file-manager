@@ -71,6 +71,7 @@ impl Pending {
                     self.sent += n as u64;
                 }
                 self.confirmed = writes.try_next().await?.ok_or("transfer")?;
+                crate::progress::record(self.confirmed, Some(size));
             }
         }
         if self.confirmed != size
@@ -96,6 +97,7 @@ impl Pending {
                 .map_err(|_| "timeout")?
                 .map_err(|_| "transfer")?;
             self.confirmed = self.sent;
+            crate::progress::record(self.confirmed, Some(self.stamp.2));
         }
         file.flush().await.map_err(|_| "transfer")?;
         if file.metadata().await.map_err(|_| "connection")?.size != Some(self.stamp.2)

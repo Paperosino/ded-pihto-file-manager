@@ -3,6 +3,7 @@ mod admission;
 mod connection;
 #[cfg(test)]
 mod host_tests;
+pub mod progress;
 pub mod protocol;
 pub use admission::Admission;
 mod mtp;

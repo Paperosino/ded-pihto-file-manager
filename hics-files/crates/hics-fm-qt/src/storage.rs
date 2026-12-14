@@ -21,6 +21,7 @@ mod qobject {
         #[qproperty(QString, remote)]
         #[qproperty(QString, preview)]
         #[qproperty(QString, bridge_path, cxx_name = "bridgePath")]
+        #[qproperty(QString, transfer_rate, cxx_name = "transferRate")]
         #[qproperty(QString, notice)]
         type StorageModel = super::StorageModelRust;
         #[qinvokable]
@@ -78,6 +79,7 @@ pub struct StorageModelRust {
     remote: QString,
     preview: QString,
     bridge_path: QString,
+    transfer_rate: QString,
     notice: QString,
     browser: Option<hics_fm_storage::native::Browser>,
     token: CancellationToken,
@@ -99,6 +101,7 @@ impl qobject::StorageModel {
         self.rust().token.cancel();
         self.as_mut().set_notice(QString::default());
         self.as_mut().set_holders(QString::default());
+        self.as_mut().set_transfer_rate(QString::default());
         self.as_mut().set_protocol_reason(QString::default());
         self.as_mut().set_failure(QString::default());
         self.set_busy(false);
@@ -167,6 +170,7 @@ impl qobject::StorageModel {
         let mut browser = self.as_mut().rust_mut().browser.take();
         let token = CancellationToken::new();
         self.as_mut().rust_mut().token = token.clone();
+        self.as_mut().set_transfer_rate(QString::default());
         self.as_mut().set_protocol_reason(QString::default());
         self.as_mut().set_failure(QString::default());
         self.as_mut().set_notice(QString::default());
@@ -174,6 +178,7 @@ impl qobject::StorageModel {
         self.set_busy(true);
         runtime.spawn(async move {
             let writing=matches!(&task,Task::Transfer(..));
+            let measured=matches!(&task,Task::Transfer(action,..) if matches!(action.as_str(),"download"|"upload"|"replace"));
             let future=async {
                 let location=match &task{
                     Task::Camera(_)=>"mtp://usb/",
@@ -264,13 +269,30 @@ impl qobject::StorageModel {
                     }
                 }
             };
+            let observed=async{
+                if !measured{return future.await;}
+                let updates=qt.clone();
+                let cancel=token.clone();
+                hics_fm_storage::progress::observe(future,move |sample|{
+                    let current=cancel.clone();
+                    let _=updates.queue(move |mut model|{
+                        if current.is_cancelled() || !model.rust().busy{return;}
+                        let rate=if sample.slow{"slow".to_owned()}else{
+                            let eta=sample.remaining.map(|t|format!("{:02}:{:02}:{:02}",t/3600,t/60%60,t%60)).unwrap_or_default();
+                            format!("{}|{eta}",sample.rate)
+                        };
+                        model.as_mut().set_transfer_rate(QString::from(&rate));
+                    });
+                }).await
+            };
             let limit=Duration::from_secs(if writing{300}else{30});
             let (result,cause)=tokio::select!{
                 _=token.cancelled()=>return,
-                result=tokio::time::timeout(limit,hics_fm_storage::protocol::diagnosed(future))=>result.unwrap_or((Err(if writing{"unconfirmed"}else{"timeout"}),None)),
+                result=tokio::time::timeout(limit,hics_fm_storage::protocol::diagnosed(observed))=>result.unwrap_or((Err(if writing{"unconfirmed"}else{"timeout"}),None)),
             };
             let _=qt.queue(move |mut model|{
                 if token.is_cancelled(){return;}
+                model.as_mut().set_transfer_rate(QString::default());
                 if let Some(cause)=cause {
                     model.as_mut().set_protocol_reason(QString::from(&cause.to_string()));
                 }
@@ -323,6 +345,7 @@ impl qobject::StorageModel {
         let token = CancellationToken::new();
         self.as_mut().rust_mut().token = token.clone();
         self.as_mut().set_holders(QString::default());
+        self.as_mut().set_transfer_rate(QString::default());
         self.as_mut().set_protocol_reason(QString::default());
         self.as_mut().set_failure(QString::default());
         if action == "list" {

@@ -159,7 +159,8 @@ pub(super) async fn read(
     let options =
         GetOptions { if_match: Some(row.etag.clone().ok_or("changed")?), ..Default::default() };
     let response = store.get_opts(&key, options).await.map_err(failure)?;
-    let mut left = response.meta.size;
+    let total = response.meta.size;
+    let mut left = total;
     if preview {
         left = left.min(MAX_PREVIEW as u64);
     }
@@ -171,6 +172,9 @@ pub(super) async fn read(
         let take = usize::try_from(left.min(chunk.len() as u64)).map_err(|_| "limit")?;
         out.write_all(&chunk[..take]).await.map_err(|_| "local")?;
         left -= take as u64;
+        if !preview {
+            crate::progress::record(total - left, Some(total));
+        }
         if preview && left == 0 {
             break;
         }

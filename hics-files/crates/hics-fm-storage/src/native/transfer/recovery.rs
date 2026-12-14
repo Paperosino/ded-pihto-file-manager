@@ -33,6 +33,7 @@ impl Partial {
         if end > self.written {
             out.write_all(&buf[overlap..n]).await.map_err(|_| "local")?;
             self.written = end;
+            crate::progress::record(end, Some(size));
         }
 
         Ok(end)
