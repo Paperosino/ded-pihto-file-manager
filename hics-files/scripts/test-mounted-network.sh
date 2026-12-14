@@ -46,6 +46,8 @@ if [[ -n $sshfs_package ]]; then
 fi
 if [[ -n $mtp_package ]]; then
     mkdir -p data root/{root,var/lib/dbus}
+    mkdir -p data/DCIM/Album
+    printf nested >data/DCIM/Album/camera.txt
     echo 'MTP via USB' >data/camera.txt
     cp "$CARGO_TARGET_DIR/debug/hics-fm-mtp" root/usr/bin/
     for i in {1..100};do printf 'image-%s' "$i" >"data/photo-$i.jpg";done

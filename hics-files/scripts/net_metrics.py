@@ -74,5 +74,29 @@ def acceptance(events):
     return result
 
 
+def check_leave(transcript, case, scheme):
+    rows = list(samples(transcript.splitlines()))
+    (case / "leave.json").write_text(json.dumps(rows, sort_keys=True))
+    index, = [i for i, row in enumerate(rows) if row.get("op") == "leave"]
+    before = [r for r in rows[:index] if r["scheme"] == scheme and "net_inflight" in r]
+    after = [r for r in rows[index+1:] if r["scheme"] == scheme and "net_inflight" in r]
+    assert before[-1]["net_inflight"] == 1
+    end, = after
+    assert end["net_inflight"] == 0 and end["kind"] == "cancelled"
+    elapsed = end["at_us"] - rows[index]["at_us"]
+    print(f"{scheme}: leave to zero in-flight in {elapsed} microseconds")
+    assert 0 <= elapsed <= 100000
+
+
+def check_runtime(transcript, case, scheme):
+    rows = [row for row in samples(transcript.splitlines())
+            if row["scheme"] == scheme and "net_poll_max_us" in row]
+    assert rows and any("net_list_batches" in row for row in rows), scheme
+    peak = max(row["net_poll_max_us"] for row in rows)
+    (case / "polls.json").write_text(json.dumps(rows, sort_keys=True))
+    print(f"{scheme}: {len(rows)} operations, max poll {peak} microseconds")
+    assert peak <= 10000, (scheme, peak)
+
+
 if __name__ == "__main__":
     print(json.dumps(acceptance(samples(sys.stdin.buffer)), sort_keys=True))

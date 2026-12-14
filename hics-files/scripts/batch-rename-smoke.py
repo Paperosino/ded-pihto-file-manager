@@ -137,6 +137,8 @@ try:
         'LANGUAGE': a.locale, 'LANG': a.locale + '_RU.UTF-8' if a.locale == 'ru' else 'en_US.UTF-8',
         'LC_ALL': 'ru_RU.UTF-8' if a.locale == 'ru' else 'en_US.UTF-8', 'HICS_FM_UI_LANGUAGE': a.locale, 'HICS_FM_SMOKE_BATCH_RENAME': '1',
         'HICS_FM_EXPECTED_ROWS': '3', 'HICS_FM_SMOKE_OUTPUT': str(case / 'frame')}
+    if a.flow in ('sftp', 'dav', 's3'):
+        env['HICS_FM_NET_TRACE'] = '1'
     if a.reduced_motion:
         env['HICS_FM_REDUCED_MOTION'] = '1'
     if a.flow == 's3':
@@ -157,13 +159,20 @@ try:
         run = subprocess.run([binary, '--smoke-test'], env=env, capture_output=True, timeout=35, check=False)
         transcript = run.stdout + run.stderr
         assert env['HICS_SFTP_PASSWORD'].encode() not in transcript
-        assert run.returncode == 0 and b'PASS: SFTP trust and quota' in transcript, transcript[-900:]
+        leaving = 'HICS_SFTP_LEAVE' in env
+        marker = b'PASS: SFTP leave' if leaving else b'PASS: SFTP trust and quota'
+        assert run.returncode == 0 and marker in transcript, transcript[-900:]
         assert b'hics-fm-qml:' not in transcript and inventory(home) == before
+        from net_metrics import check_runtime, check_leave
+        if leaving:
+            check_leave(transcript, case, 'sftp')
+        else:
+            check_runtime(transcript, case, 'sftp')
         trusted = private['data'] / 'hics-files/known_hosts'
         assert trusted.stat().st_mode & 0o077 == 0
         assert env['HICS_SFTP_PUBLIC'] in trusted.read_text()
         result['status'] = 'passed'
-        print('PASS: SFTP trust and quota')
+        print(marker.decode())
     elif a.flow in ('ftp', 'ftps', 'smb'):
         from protocol_fixture import exercise
         exercise(env, binary, case, a.flow)

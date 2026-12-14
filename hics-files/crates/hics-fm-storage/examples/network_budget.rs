@@ -33,8 +33,28 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let digest = Sha256::digest(&data);
     std::fs::write(local.path().join("source"), data)?;
     let start = Instant::now();
-    let (mut browser, view) = Browser::login(&url, user.into(), secret, ssh, false).await?;
+    let early = std::sync::Arc::new(std::sync::OnceLock::new());
+    let callback = early.clone();
+    let (mut browser, view) = hics_fm_storage::native::observe_listing(
+        Browser::login(&url, user.into(), secret, ssh, false),
+        move |rows| {
+            assert!(callback.set((start.elapsed(), rows)).is_ok(), "duplicate preliminary batch");
+        },
+    )
+    .await?;
     let list = start.elapsed().as_secs_f64() * 1000.;
+    let batch_ms = if ssh {
+        let (elapsed, payload) = early.get().ok_or("missing SFTP batch")?;
+        let batch: serde_json::Value = serde_json::from_str(payload)?;
+        let names = batch["items"].as_array().ok_or("missing names")?;
+        assert_eq!(names.len(), 128);
+        for (i, row) in names.iter().enumerate() {
+            assert_eq!(row["label"], view["items"][i]["label"]);
+        }
+        Some(elapsed.as_secs_f64() * 1000.)
+    } else {
+        None
+    };
     let rows = view["items"].as_array().ok_or("no listing")?;
     assert_eq!(rows.len(), 1000);
     for (i, row) in rows.iter().enumerate() {
@@ -58,10 +78,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     browser.download(i32::try_from(index)?, &folder).await?;
     let read = 100. / start.elapsed().as_secs_f64();
     assert_eq!(Sha256::digest(std::fs::read(local.path().join("transfer.bin"))?), digest);
-    let ok = list <= limits[0] && first <= limits[1] && write >= limits[2] && read >= limits[3];
+    let ok = batch_ms.is_none_or(|ms| ms <= 300.)
+        && list <= limits[0]
+        && first <= limits[1]
+        && write >= limits[2]
+        && read >= limits[3];
     println!(
         "NET_BUDGET={}",
-        serde_json::json!({"scheme":scheme,"list_ms":list,"preview_ms":first,"write_MBps":write,"read_MBps":read,"within_targets":ok})
+        serde_json::json!({"scheme":scheme,"first_batch_ms":batch_ms,"list_ms":list,"preview_ms":first,"write_MBps":write,"read_MBps":read,"within_targets":ok})
     );
     if !ok && std::env::var_os("HICS_NET_ENFORCE").is_some() {
         return Err("§10.1 target missed".into());

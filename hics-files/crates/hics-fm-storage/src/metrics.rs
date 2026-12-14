@@ -29,10 +29,18 @@ static OUTPUT: LazyLock<mpsc::SyncSender<Value>> = LazyLock::new(|| {
     });
     tx
 });
-fn emit(row: Value) {
+/// Monotonic, process-relative timestamps also cover the UI cancellation edge.
+pub fn leaving() {
+    if *ENABLED {
+        emit(json!({"scheme":"other","op":"leave"}));
+    }
+}
+fn emit(mut row: Value) {
     if !*ENABLED {
         return;
     }
+    static EPOCH: LazyLock<Instant> = LazyLock::new(Instant::now);
+    row["at_us"] = json!(EPOCH.elapsed().as_micros());
     // Backpressure from a log reader must not stall transfers.
     let _dropped = OUTPUT.try_send(row);
 }

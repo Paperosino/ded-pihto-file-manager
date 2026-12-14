@@ -173,6 +173,9 @@ def verify(run, secret, case):
         transcript[-900:]
     )
     assert b"hics-fm-qml:" not in transcript
+    from net_metrics import check_runtime
+
+    check_runtime(transcript, case, "s3")
     for folder in ("config", "state"):
         for path in (case / folder).rglob("*"):
             if path.is_file() and not path.is_symlink():

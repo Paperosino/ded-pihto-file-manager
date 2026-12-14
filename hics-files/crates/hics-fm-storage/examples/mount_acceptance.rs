@@ -197,7 +197,7 @@ async fn camera(
     let start = Instant::now();
     let (mut device, view) = Browser::camera(row.clone()).await?;
     let items = view["items"].as_array().ok_or("no items")?;
-    assert_eq!(items.len(), 102);
+    assert_eq!(items.len(), 103);
     assert_eq!(Browser::camera(row.clone()).await.err(), Some("busy"));
     assert!(!view.to_string().contains("handle"));
     let index = |name: &str| -> Result<i32, Box<dyn std::error::Error>> {
@@ -211,6 +211,19 @@ async fn camera(
             "PASS: 100 camera images and 2 files in {:?}, exclusive admission",
             start.elapsed()
         );
+        assert_eq!(view["caps"]["deviceMove"], false);
+        assert_eq!(view["caps"]["rename"], false);
+        let dcim = device.select(index("DCIM")?).await?;
+        assert_eq!(dcim["items"][0]["label"], "Album");
+        let album = device.select(0).await?;
+        assert_eq!(album["title"], "Album");
+        assert_eq!(album["items"][0]["label"], "camera.txt");
+        tokio::fs::create_dir("/export/sub").await?;
+        device.download(0, "file:///export/sub").await?;
+        assert_eq!(tokio::fs::read("/export/sub/camera.txt").await?, b"nested");
+        assert_eq!(device.select(-1).await?, dcim);
+        assert_eq!(device.select(-1).await?, view);
+        println!("PASS: cached MTP hierarchy and back navigation");
         let mut observed = Vec::new();
         let copy_start = Instant::now();
         assert_eq!(device.import_jpegs(dest, |n, total| observed.push((n, total))).await?, 100);

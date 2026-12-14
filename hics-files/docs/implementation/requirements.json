@@ -9019,12 +9019,12 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 146,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "Native network operations use asynchronous APIs or blocking workers. Added net_poll_max_us for synchronous poll time and moved TCP dial into a separate asynchronous module."
+    "Native operations use async clients or workers. S3 page decoding runs in a cancellable worker with the host lease. Sorting, rendering the listing JSON and recording offline places run on a worker."
    ],
    "verification_evidence": [
-    "protocol_fixture.py checks the 10 ms poll ceiling on SMB/FTP/FTPS. test-dav-tls.py measured selected DAV and S3 syscalls under strace. Full protocol coverage outstanding."
+    "scripts/test-net.sh en/ru: 10 ms poll gate on SFTP, DAV, S3, FTP, FTPS and SMB. Max S3 poll 5448 us, real MinIO 5072 us for 10000 keys. Selected DAV/S3 syscalls were separately traced in test-dav-tls.py."
    ]
   },
   {
@@ -9674,7 +9674,7 @@
     "libmtp chooses the listing protocol. Added USB command tracing and separate counters in scripts/test-mounted-network.sh."
    ],
    "verification_evidence": [
-    "QEMU EHCI, three sessions: 307 GetObjectInfo and 411 GetObjectPropValue, zero GetObjectPropList. Fails the batching criterion."
+    "QEMU EHCI with nested folders: 316 GetObjectInfo and 415 GetObjectPropValue, zero GetObjectPropList. Batching remains unverified."
    ]
   },
   {
@@ -9695,12 +9695,12 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 661,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "Session-only object cache and LIBMTP_Read_Event_Async invalidate the full generation. The flat import view has no folder hierarchy yet."
+    "MTP2 ties parent slots, file slots and children to one libmtp session. Native navigation uses the cached tree. Device events invalidate the generation."
    ],
    "verification_evidence": [
-    "QEMU EHCI added new.jpg while idle, invalidated the session and returned the new item on reopen. The same notification was not delivered through emulated xHCI."
+    "scripts/test-mounted-network.sh HICS_NATIVE_ONLY=1 with EHCI: navigated DCIM/Album and back, verified same-name file contents, injected new.jpg and checked invalidation and fresh listing. Mode 2 checked unplug."
    ]
   },
   {
@@ -9721,12 +9721,12 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 663,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "Camera changes return unsupported and StorageDialog explains the read-only MTP restriction. Per-device write capability discovery is outstanding."
+    "Native camera exposes read-only import, reports MoveObject capability and refuses move and rename with unsupported. The dialog explains the missing move capability and read-only restriction. No assumption of writable filename properties."
    ],
    "verification_evidence": [
-    "move/rename rejected on native QEMU camera. Separate ru/en snapshot of the failure state in smoke_batch_rename.inc with injected camera rows."
+    "mount_acceptance in KVM asserted unsupported on move and rename and absent MoveObject. StorageDialog en/ru snapshots checked the read-only error on injected rows. Positive write support is outside this negative case."
    ]
   },
   {
@@ -10168,7 +10168,7 @@
     "All 14 LAN and WAN latency limits and the 25 percent tolerance are encoded in net_metrics.py. Real OpenSSH and WebDAV subsystem checks cover a subset."
    ],
    "verification_evidence": [
-    "test-net-metrics.py asserts exact limits and a one-microsecond excess. Full first-frame, first-page and WAN reference measurements remain outstanding."
+    "test-net-metrics.py asserts exact limits and a one-microsecond excess. network_budget on OpenSSH loopback: first 128 rows in 37.51 ms, all 1000 in 38.12 ms, preview 1.53 ms. First frame, WAN and other reference cases remain outstanding."
    ]
   },
   {
@@ -10181,7 +10181,7 @@
     "StorageModel cancels via token, FTP/FTPS use async connect and cancellation for passive dial, registered sockets shut down on drop. Browser drop cancels concurrent WebDAV ranges."
    ],
    "verification_evidence": [
-    "SFTP stalled READDIR, FTP greeting, both FTP LIST channels and four stalled WebDAV ranges closed within 100 ms on loopback (20 repetitions of the FTP and DAV tests). End-to-end Qt navigation timing and remaining backends outstanding."
+    "Qt Escape during delayed SFTP quota: 1 to 0 in-flight with cancelled in 164/173/187 us, no late UI result. Peer closure in stalled SFTP READDIR, FTP greeting/LIST and four WebDAV ranges within 100 ms. Remaining backends lack end-to-end timing."
    ]
   },
   {

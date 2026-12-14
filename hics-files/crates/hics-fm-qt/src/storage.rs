@@ -126,6 +126,9 @@ impl qobject::StorageModel {
         self.set_busy(false);
     }
     fn leave(mut self: Pin<&mut Self>) {
+        if self.rust().busy {
+            hics_fm_storage::metrics::leaving();
+        }
         self.as_mut().set_bridge_path(QString::default());
         self.as_mut().cancel();
         self.as_mut().set_nfs_plan(QString::default());

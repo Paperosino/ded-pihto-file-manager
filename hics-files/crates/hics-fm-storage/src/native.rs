@@ -331,6 +331,9 @@ impl Browser {
     /// Navigate from an immutable row selection, without accepting user-supplied destination URLs.
     pub async fn select(&mut self, index: i32) -> Result<Value> {
         self.ensure_live().await?;
+        if let Transport::Camera(session) = &mut self.transport {
+            return session.select(index, self.stack.last().ok_or("changed")?, &mut self.entries);
+        }
         if index == -1 {
             let n = self.stack.len();
             if n < 2 {
@@ -432,15 +435,31 @@ impl Browser {
         Ok(json!({"preview":text,"title":row.label}))
     }
     async fn list(&mut self, url: Url) -> Result<Value> {
-        #[cfg(feature = "native-sftp")]
-        let mut sorted = false;
-        #[cfg(not(feature = "native-sftp"))]
-        let sorted = false;
         let mut recovery = String::new();
         let mut skipped = 0;
         let (mut rows, quota) = match &self.transport {
             Transport::Camera(_) => return Err("unsupported"),
-            Transport::S3(store) => (s3::list(store, &url).await?, dav::Quota::default()),
+            Transport::S3(store) => {
+                // object_store decodes each XML page synchronously during poll.
+                // Let cancellation drop its in-flight future even on the worker.
+                let (store, base, lease) = (store.clone(), url.clone(), self.host_lease.clone());
+                let runtime = tokio::runtime::Handle::current();
+                let stop = tokio_util::sync::CancellationToken::new();
+                let _guard = stop.clone().drop_guard();
+                let entries = tokio::task::spawn_blocking(crate::protocol::worker(move || {
+                    let _lease = lease;
+                    runtime.block_on(async {
+                        tokio::select! {
+                            biased;
+                            _=stop.cancelled()=>Err("cancelled"),
+                            rows=s3::list(&store,&base)=>rows,
+                        }
+                    })
+                }))
+                .await
+                .map_err(|_| "connection")??;
+                (entries, dav::Quota::default())
+            },
             Transport::Ftp(login) => {
                 let (names, count) = login.list(&url).await?;
                 skipped = count;
@@ -459,48 +478,57 @@ impl Browser {
                     .read_dir(decode(url.path())?)
                     .await
                     .map_err(|e| crate::protocol::sftp(e, "missingFolder"))?;
-                let mut entries = Vec::new();
-                for file in dir {
-                    let label = file.file_name();
-                    if !valid_name(&label)
-                        || (!file.file_type().is_dir() && !file.file_type().is_file())
-                    {
-                        continue;
+                let base = url.clone();
+                let observing = EARLY_ROWS.try_with(|_| ()).is_ok();
+                let (entries, preview) = tokio::task::spawn_blocking(move || {
+                    let mut entries = Vec::new();
+                    for file in dir {
+                        let label = file.file_name();
+                        if !valid_name(&label)
+                            || (!file.file_type().is_dir() && !file.file_type().is_file())
+                        {
+                            continue;
+                        }
+                        if entries.len() >= MAX_ROWS {
+                            return Err("limit");
+                        }
+                        let directory = file.file_type().is_dir();
+                        let mut child = base.clone();
+                        child
+                            .path_segments_mut()
+                            .map_err(|_| "invalid")?
+                            .pop_if_empty()
+                            .push(&label);
+                        if directory {
+                            child.path_segments_mut().map_err(|_| "invalid")?.push("");
+                        }
+                        entries.push(Entry {
+                            label,
+                            url: child,
+                            directory,
+                            etag: None,
+                            listed_size: None,
+                            confirmed_file: false,
+                        });
                     }
-                    if entries.len() >= MAX_ROWS {
-                        return Err("limit");
-                    }
-                    let directory = file.file_type().is_dir();
-                    let mut child = url.clone();
-                    child.path_segments_mut().map_err(|_| "invalid")?.pop_if_empty().push(&label);
-                    if directory {
-                        child.path_segments_mut().map_err(|_| "invalid")?.push("");
-                    }
-                    entries.push(Entry {
-                        label,
-                        url: child,
-                        directory,
-                        etag: None,
-                        listed_size: None,
-                        confirmed_file: false,
+
+                    entries.sort_by(|a: &Entry, b| {
+                        b.directory.cmp(&a.directory).then_with(|| a.label.cmp(&b.label))
                     });
-                }
-                if !entries.is_empty() {
-                    sorted = EARLY_ROWS
-                        .try_with(|send| {
-                            entries.sort_by(|a, b| {
-                                b.directory.cmp(&a.directory).then_with(|| a.label.cmp(&b.label))
-                            });
-                            let items: Vec<_> = entries
-                                .iter()
-                                .map(|e| json!({"label":e.label,"folder":e.directory}))
-                                .collect();
-                            send(
-                                json!({"items":items,"scheme":"sftp","pending":true,"caps":{}})
-                                    .to_string(),
-                            );
-                        })
-                        .is_ok();
+                    let preview = (observing && !entries.is_empty()).then(|| {
+                        let items: Vec<_> = entries
+                            .iter()
+                            .take(128)
+                            .map(|e| json!({"label":e.label,"folder":e.directory}))
+                            .collect();
+                        json!({"items":items,"scheme":"sftp","pending":true,"caps":{}}).to_string()
+                    });
+                    Ok((entries, preview))
+                })
+                .await
+                .map_err(|_| "connection")??;
+                if let Some(rows) = preview {
+                    EARLY_ROWS.with(|send| send(rows));
                 }
                 let quota = match tokio::time::timeout(
                     Duration::from_secs(3),
@@ -544,44 +572,41 @@ impl Browser {
                 parser.await.map_err(|_| "connection")??
             },
         };
-        if !sorted {
-            rows.sort_by(|a, b| b.directory.cmp(&a.directory).then_with(|| a.label.cmp(&b.label)));
-        }
-        let smb = url.scheme() == "smb";
-        self.smb_pending = None;
-        let items: Vec<_> = rows
-            .iter()
-            .map(|r| {
-                let guarded = r.change_tag().is_some()
-                    || (smb && !r.directory && smb::valid_component(&r.label));
+        // A big listing can take tens of milliseconds to sort, encode and
+        // snapshot. Commit the new generation only once the worker has finished.
+        let profile = self.profile.clone();
+        let relative = url
+            .path()
+            .strip_prefix(self.stack.first().unwrap_or(&url).path())
+            .map(|p| decode(p.trim_end_matches('/')))
+            .transpose()?;
+        let back = !self.stack.is_empty();
+        let (rows,url,view)=tokio::task::spawn_blocking(move ||{
+            if url.scheme() != "sftp" {
+                rows.sort_by(|a,b|b.directory.cmp(&a.directory).then_with(||a.label.cmp(&b.label)));
+            }
+            let smb=url.scheme()=="smb";
+            let items:Vec<_>=rows.iter().map(|r|{
+                let guarded=r.change_tag().is_some() || (smb && !r.directory && smb::valid_component(&r.label));
                 json!({"label":r.label,"folder":r.directory,"guarded":guarded})
-            })
-            .collect();
-        self.entries = rows;
-        let url_scheme = url.scheme().to_owned();
-        self.stack.push(url);
-        let space = if quota.available.is_some() || quota.used.is_some() {
-            "available"
-        } else {
-            "unsupported"
-        };
-        let mut view = json!({"space":space,"items":items,"scheme":url_scheme,"recovery":recovery,"caps":if url_scheme=="s3" {s3::caps(!self.profile.1.is_empty())} else {json!({"caseSensitive":if smb {Some(false)} else {None}})},"skipped":skipped,"back":self.stack.len()>1,"available":quota.available.map(|v|v.to_string()),"used":quota.used.map(|v|v.to_string())});
-        if let (Some(root), Some(current)) = (self.stack.first(), self.stack.last()) {
-            if let Some(rel) = current.path().strip_prefix(root.path()) {
-                let path = decode(rel.trim_end_matches('/'))?;
-                if super::places::record(
-                    self.profile.0.clone(),
-                    self.profile.1.clone(),
-                    path,
-                    view.clone(),
-                )
-                .await
-                .is_err()
-                {
-                    view["warning"] = json!("profile");
+            }).collect();
+            let space=if quota.available.is_some() || quota.used.is_some() {"available"}else{"unsupported"};
+            let caps=if url.scheme()=="s3" {s3::caps(!profile.1.is_empty())}
+                else {json!({"caseSensitive":if smb {Some(false)} else {None}})};
+            let mut view=json!({"space":space,"scheme":url.scheme(),"recovery":recovery,"caps":caps,
+                "skipped":skipped,"back":back,"available":quota.available.map(|v|v.to_string()),
+                "used":quota.used.map(|v|v.to_string())});
+            view["items"]=Value::Array(items);
+            if let Some(path)=relative {
+                if super::places::record(&profile.0,&profile.1,&path,&view).is_err(){
+                    view["warning"]=json!("profile");
                 }
             }
-        }
+            (rows,url,view)
+        }).await.map_err(|_|"connection")?;
+        self.smb_pending = None;
+        self.entries = rows;
+        self.stack.push(url);
         Ok(view)
     }
 }

@@ -614,7 +614,7 @@ Dialog {
             }
             Label {
                 Layout.fillWidth: true
-                text: dialog.offline ? (dialog.listing.path || qsTr("Saved listing")) : dialog.document ? dialog.document.title : dialog.cameraListing ? qsTr("Import files") : qsTr("Connected") + " · " + qsTr("Remote folder")
+                text: dialog.offline ? (dialog.listing.path || qsTr("Saved listing")) : dialog.document ? dialog.document.title : dialog.cameraListing ? (dialog.listing.title || qsTr("Import files")) : qsTr("Connected") + " · " + qsTr("Remote folder")
                 textFormat: Text.PlainText
                 color: Theme.onSurface
                 elide: Text.ElideMiddle
@@ -686,7 +686,9 @@ Dialog {
             text: {
                 const parts = []
                 if (dialog.listing?.pending) parts.push(qsTr("Checking free space…"))
-                if (dialog.cameraListing) parts.push(qsTr("MTP · Read-only import · %1 files").arg(dialog.listing.items.length))
+                if (dialog.cameraListing) parts.push(qsTr("MTP · Read-only import · %1 files").arg(dialog.listing.items.filter(item => !item.folder).length))
+                if (dialog.cameraListing && dialog.listing.caps?.deviceMove === false)
+                    parts.push(qsTr("This device does not support moving files."))
                 if (dialog.listing?.available != null)
                     parts.push(qsTr("Available ≈ %1").arg(Format.dataSizeText(dialog.listing.available)))
                 if (dialog.listing?.used != null)
@@ -703,7 +705,7 @@ Dialog {
         }
         ToolbarButton {
             objectName: "importJpeg"
-            visible: dialog.cameraListing && !!dialog.listing?.items?.some(item => /\.jpe?g$/i.test(item.label))
+            visible: dialog.cameraListing && !!dialog.listing?.items?.some(item => !item.folder && /\.jpe?g$/i.test(item.label))
             enabled: !service.busy && !!dialog.localFolder
             text: qsTr("Import all JPEG files")
             symbol: "download"
@@ -851,7 +853,7 @@ Dialog {
             }
             ScrollBar.vertical: ScrollBar {}
             Keys.onReturnPressed: if (currentIndex >= 0 && !service.busy) {
-                if (dialog.cameraListing) service.transfer("download", sourceRow(currentIndex), dialog.localFolder, "")
+                if (dialog.cameraListing && !remoteList.model[currentIndex].folder) service.transfer("download", sourceRow(currentIndex), dialog.localFolder, "")
                 else dialog.visitRemote(sourceRow(currentIndex))
             }
             Keys.onPressed: event => { if (event.key === Qt.Key_Backspace && dialog.listing?.back && !service.busy) { event.accepted = true; dialog.visitRemote(-1) } }
@@ -872,7 +874,7 @@ Dialog {
                 Accessible.name: modelData.label
                 onClicked: {
                     remoteList.currentIndex = index
-                    if (dialog.cameraListing) cameraDownload.forceActiveFocus()
+                    if (dialog.cameraListing && !modelData.folder) cameraDownload.forceActiveFocus()
                     else dialog.visitRemote(sourceIndex)
                 }
                 contentItem: RowLayout {
@@ -944,7 +946,7 @@ Dialog {
                         text: qsTr("Delete from server")
                         onClicked: dialog.confirmChange("delete", remoteRow.sourceIndex, remoteRow.modelData.label)
                     }
-                    MaterialIcon { visible: !dialog.cameraListing && (!dialog.offline || !!remoteRow.modelData.cached); symbol: "chevron_right"; color: Theme.onSurfaceVariant }
+                    MaterialIcon { visible: (!dialog.cameraListing || remoteRow.modelData.folder) && (!dialog.offline || !!remoteRow.modelData.cached); symbol: "chevron_right"; color: Theme.onSurfaceVariant }
                 }
                 background: Rectangle {
                     color: remoteRow.down ? Theme.primaryContainer : remoteRow.hovered ? Theme.surfaceContainerHighest : Theme.surfaceContainer

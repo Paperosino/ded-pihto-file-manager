@@ -3012,6 +3012,10 @@ Details: %2</translation>
     <context>
         <name>StorageDialog</name>
         <message>
+            <source>This device does not support moving files.</source>
+            <translation>This device does not support moving files.</translation>
+        </message>
+        <message>
             <source>The camera contents changed or the device disconnected. Reopen import to refresh the list.</source>
             <translation>The camera contents changed or the device disconnected. Reopen import to refresh the list.</translation>
         </message>

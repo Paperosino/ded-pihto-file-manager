@@ -12,10 +12,25 @@ const STALL: Duration = Duration::from_secs(4);
 pub(super) struct Session {
     tx: ChildStdin,
     rx: ChildStdout,
-    sizes: Vec<u64>,
+    tree: Vec<Folder>,
+    current: usize,
+    device_move: bool,
     stop: CancellationToken,
     valid: bool,
     invalidated: CancellationToken,
+}
+struct Folder {
+    parent: usize,
+    label: String,
+    children: Vec<Object>,
+}
+struct Object {
+    label: String,
+    kind: Kind,
+}
+enum Kind {
+    Directory(usize),
+    File(u32, u64),
 }
 impl Drop for Session {
     fn drop(&mut self) {
@@ -55,9 +70,11 @@ impl Browser {
         let mut names = std::collections::HashSet::new();
         let mut photos = Vec::new();
         for (index, item) in self.entries.iter().enumerate() {
-            if item.label.rsplit_once('.').is_some_and(|(_, ext)| {
-                ext.eq_ignore_ascii_case("jpg") || ext.eq_ignore_ascii_case("jpeg")
-            }) {
+            if !item.directory
+                && item.label.rsplit_once('.').is_some_and(|(_, ext)| {
+                    ext.eq_ignore_ascii_case("jpg") || ext.eq_ignore_ascii_case("jpeg")
+                })
+            {
                 if !names.insert(item.label.clone()) {
                     return Err("exists");
                 }
@@ -76,7 +93,7 @@ impl Browser {
         Ok(total)
     }
 
-    /// Open a read-only flat import view of the selected USB generation.
+    /// Open a read-only hierarchical import view of the selected USB generation.
     pub async fn camera(row: Value) -> Result<(Self, Value)> {
         tokio::time::timeout(STALL, Self::attach_camera(row)).await.map_err(|_| GONE)?
     }
@@ -120,42 +137,65 @@ impl Browser {
                 _=child.wait()=>{changed.cancel();}
             }
         });
-        let mut session = Session { tx, rx, stop, sizes: Vec::new(), valid: true, invalidated };
-        let mut entries = Vec::new();
-        let mut items = Vec::new();
+        let root = Folder { parent: 0, label: String::new(), children: Vec::new() };
+        let mut session = Session {
+            tx,
+            rx,
+            stop,
+            tree: vec![root],
+            current: 0,
+            device_move: false,
+            valid: true,
+            invalidated,
+        };
+        if session.rx.read_u32_le().await.map_err(|_| GONE)? != 0x3250544d {
+            return Err("mtpNative");
+        }
+        session.device_move = match session.rx.read_u32_le().await.map_err(|_| GONE)? {
+            0 => false,
+            1 => true,
+            _ => return Err("mtpNative"),
+        };
         let mut budget = 4 * 1024 * 1024;
-        loop {
-            let n = session.rx.read_u32_le().await.map_err(|_| GONE)? as usize;
-            if n == 0 {
-                break;
+        for directories in [true, false] {
+            let mut index = 0u32;
+            loop {
+                let n = session.rx.read_u32_le().await.map_err(|_| GONE)? as usize;
+                if n == 0 {
+                    break;
+                }
+                if n > 4096 || n > budget || index as usize >= MAX_ROWS {
+                    return Err("limit");
+                }
+                budget -= n;
+                let parent = session.rx.read_u32_le().await.map_err(|_| GONE)? as usize;
+                if parent >= session.tree.len() {
+                    return Err("invalid");
+                }
+                let mut buf = vec![0; n];
+                session.rx.read_exact(&mut buf).await.map_err(|_| GONE)?;
+                let label = String::from_utf8(buf).map_err(|_| "invalid")?;
+                if !valid_name(&label) {
+                    return Err("invalid");
+                }
+                let kind = if directories {
+                    let slot = session.tree.len();
+                    session.tree.push(Folder {
+                        parent,
+                        label: label.clone(),
+                        children: Vec::new(),
+                    });
+                    Kind::Directory(slot)
+                } else {
+                    Kind::File(index, session.rx.read_u64_le().await.map_err(|_| GONE)?)
+                };
+                session.tree[parent].children.push(Object { label, kind });
+                index += 1;
             }
-            if n > 4096 || n > budget || entries.len() >= MAX_ROWS {
-                return Err("limit");
-            }
-            budget -= n;
-            let mut buf = vec![0; n];
-            session.rx.read_exact(&mut buf).await.map_err(|_| GONE)?;
-            let label = String::from_utf8(buf).map_err(|_| "invalid")?;
-            if !valid_name(&label) {
-                return Err("invalid");
-            }
-            let size = session.rx.read_u64_le().await.map_err(|_| GONE)?;
-            session.sizes.push(size);
-            items.push(
-                json!({"label":label,"folder":false,"guarded":false,"bytes":size.to_string()}),
-            );
-            entries.push(Entry {
-                label,
-                url: url.clone(),
-                directory: false,
-                etag: None,
-                listed_size: None,
-                confirmed_file: false,
-            });
         }
         present(row).await?;
-        let view =
-            json!({"items":items,"scheme":"mtp","caps":{"readOnly":true},"back":false,"skipped":0});
+        let mut entries = Vec::new();
+        let view = session.view(&url, &mut entries)?;
         Ok((
             Self {
                 ranges: flow::Flow::new(1, 1),
@@ -173,6 +213,55 @@ impl Browser {
     }
 }
 impl Session {
+    fn view(&self, url: &Url, entries: &mut Vec<Entry>) -> Result<Value> {
+        if !self.valid || self.invalidated.is_cancelled() {
+            return Err(GONE);
+        }
+        let folder = &self.tree[self.current];
+        let mut items = Vec::with_capacity(folder.children.len());
+        entries.clear();
+        for object in &folder.children {
+            let directory = matches!(object.kind, Kind::Directory(_));
+            let size = match object.kind {
+                Kind::Directory(_) => None,
+                Kind::File(_, n) => Some(n),
+            };
+            items.push(json!({"label":object.label,"folder":directory,"guarded":false,"bytes":size.map(|n|n.to_string())}));
+            entries.push(Entry {
+                label: object.label.clone(),
+                url: url.clone(),
+                directory,
+                etag: None,
+                listed_size: size,
+                confirmed_file: false,
+            });
+        }
+        Ok(
+            json!({"items":items,"scheme":"mtp","caps":{"readOnly":true,"deviceMove":self.device_move,"rename":false,"move":false},"title":folder.label,"back":self.current!=0,"skipped":0}),
+        )
+    }
+    pub(super) fn select(
+        &mut self,
+        index: i32,
+        url: &Url,
+        entries: &mut Vec<Entry>,
+    ) -> Result<Value> {
+        let folder = &self.tree[self.current];
+        self.current = if index == -1 && self.current != 0 {
+            folder.parent
+        } else {
+            match folder
+                .children
+                .get(usize::try_from(index).map_err(|_| "changed")?)
+                .map(|o| &o.kind)
+            {
+                Some(Kind::Directory(slot)) => *slot,
+                _ => return Err("unsupported"),
+            }
+        };
+        self.view(url, entries)
+    }
+
     pub(super) async fn download(
         &mut self,
         index: i32,
@@ -182,8 +271,11 @@ impl Session {
         if !self.valid || self.invalidated.is_cancelled() {
             return Err(GONE);
         }
-        let index = u32::try_from(index).map_err(|_| "invalid")?;
-        let mut remaining = *self.sizes.get(index as usize).ok_or("changed")?;
+        let object = self.tree[self.current]
+            .children
+            .get(usize::try_from(index).map_err(|_| "invalid")?)
+            .ok_or("changed")?;
+        let Kind::File(index, mut remaining) = object.kind else { return Err("invalid") };
         let total = remaining;
         // A cancelled or incomplete reply cannot be reused for another object.
         self.valid = false;

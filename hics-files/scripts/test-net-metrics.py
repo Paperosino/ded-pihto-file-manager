@@ -1,10 +1,37 @@
 """Regression checks for the §12.1 exporter and §7.1 tolerance boundaries."""
+import json
 import unittest
+from unittest.mock import MagicMock
 
-from net_metrics import acceptance, samples, within_latency_budget
+from net_metrics import (
+    acceptance,
+    check_leave,
+    check_runtime,
+    samples,
+    within_latency_budget,
+)
 
 
 class Metrics(unittest.TestCase):
+    def test_leave_and_poll_deadlines(self):
+        def trace(*events):
+            return b"\n".join(b"NET_METRIC " + json.dumps(row).encode() for row in events)
+
+        case = MagicMock()
+        start = {"scheme": "sftp", "net_inflight": 1}
+        leave = {"scheme": "other", "op": "leave", "at_us": 70}
+        end = {"scheme": "sftp", "net_inflight": 0, "kind": "cancelled", "at_us": 100070}
+        check_leave(trace(start, leave, end), case, "sftp")
+        for change in ({"at_us": 100071}, {"kind": "other"}, {"net_inflight": 1}):
+            with self.subTest(change=change), self.assertRaises(AssertionError):
+                check_leave(trace(start, leave, end | change), case, "sftp")
+        listing = {"scheme": "s3", "net_list_batches": 10000, "net_poll_max_us": 10000}
+        check_runtime(trace(listing), case, "s3")
+        with self.assertRaises(AssertionError):
+            check_runtime(trace(listing, listing | {"net_poll_max_us": 10001}), case, "s3")
+        with self.assertRaises(AssertionError):
+            check_runtime(trace(start), case, "sftp")
+
     def test_distributions_and_counters(self):
         rows = list(samples([
             b"unrelated diagnostic\n",

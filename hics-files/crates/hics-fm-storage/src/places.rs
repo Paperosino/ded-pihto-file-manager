@@ -285,25 +285,16 @@ pub(super) fn action(action: &str, input: &str) -> Result<Value> {
     Store::user()?.action(action, input)
 }
 /// Store the most recent directory metadata of a previously saved account.
-pub(super) async fn record(
-    address: String,
-    user: String,
-    path: String,
-    listing: Value,
-) -> Result<()> {
-    tokio::task::spawn_blocking(move || {
-        if !gio::glib::user_config_dir().join("hics-files/connections.toml").exists() {
-            return Ok(());
-        }
-        let store = Store::user()?;
-        let book = store.book()?;
-        if let Some(p) = book.connection.iter().find(|p| p.address == address && p.user == user) {
-            store.record(p, &path, &listing)?;
-        }
-        Ok(())
-    })
-    .await
-    .map_err(|_| "profile")?
+pub(super) fn record(address: &str, user: &str, path: &str, listing: &Value) -> Result<()> {
+    if !gio::glib::user_config_dir().join("hics-files/connections.toml").exists() {
+        return Ok(());
+    }
+    let store = Store::user()?;
+    let book = store.book()?;
+    if let Some(p) = book.connection.iter().find(|p| p.address == address && p.user == user) {
+        store.record(p, path, listing)?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]

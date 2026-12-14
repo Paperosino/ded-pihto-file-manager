@@ -87,6 +87,18 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
         auto* address = root->findChild<QQuickItem*>("serverAddress");
         auto* sidebar = root->findChild<QQuickItem*>("widePlacesSidebar");
         if (!service || !popup || !address || !sidebar) { fail("storage controls"); return; }
+        if (scenario=="sftp" && p.stage==99) {
+            // Stay alive past the delayed quota response to catch stale callbacks.
+            if (observation.elapsed()<1100) return;
+            if (popup->property("visible").toBool() || service->property("busy").toBool() ||
+                !service->property("remote").toString().isEmpty() ||
+                !service->property("preliminary").toString().isEmpty() ||
+                !service->property("failure").toString().isEmpty()) {fail("SFTP stale result");return;}
+            p.stage=-1;
+            std::fprintf(stderr,"PASS: SFTP leave\n");
+            QCoreApplication::exit(0);
+            return;
+        }
         static bool sawRecovery = false, sawUploadRetry = false;
         static bool sawRate = false, sawStall = false, sawEarlyRows = false;
         if (service->property("busy").toBool()) {
@@ -98,6 +110,12 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
                     !items.isEmpty() && items[0].toObject()["label"]=="read me.txt" &&
                     items[0].toObject()["folder"].isBool() && !items[0].toObject()["folder"].toBool())
                     sawEarlyRows=window->grabWindow().save(m_output+".early.png");
+                if (sawEarlyRows && qEnvironmentVariableIsSet("HICS_SFTP_LEAVE")) {
+                    observation.start();
+                    p.stage=99;
+                    key(Qt::Key_Escape);
+                    return;
+                }
             }
             if (scenario=="dav" && p.stage==29 && !sawUploadRetry && service->property("notice").toString()=="uploadRetry1") {
                 auto* notice=root->findChild<QQuickItem*>("remoteNotice");
@@ -714,11 +732,11 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
             ++p.stage;return;
         case 12:
             if (!button("cameraImport-0") || !window->grabWindow().save(m_output+".camera.png")) {fail("MTP import button");return;}
-            service->setProperty("remote",QStringLiteral(R"({"scheme":"mtp","items":[{"label":"IMG_0123.jpg","folder":false,"guarded":false}],"back":false})"));
+            service->setProperty("remote",QStringLiteral(R"({"scheme":"mtp","caps":{"deviceMove":false,"readOnly":true},"items":[{"label":"DCIM","folder":true},{"label":"IMG_0123.jpg","folder":false,"guarded":false}],"back":false})"));
             service->setProperty("notice",QStringLiteral("import:524288:1048576"));
             ++p.stage;return;
         case 13:
-            if (!button("downloadRemote-0") || button("copyRemote-0") || !button("remoteQuota") ||
+            if (button("downloadRemote-0") || !button("downloadRemote-1") || button("copyRemote-1") || !button("remoteQuota") ||
                 !window->grabWindow().save(m_output+".import.png")) {fail("MTP import layout");return;}
             service->setProperty("notice",QString());
             service->setProperty("remote",QStringLiteral(R"({"scheme":"mtp","items":[{"label":"one.txt","folder":false},{"label":"Camera.jpg","folder":false}],"back":false})"));

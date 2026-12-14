@@ -310,6 +310,8 @@ def exercise(env, binary, case):
     (case / 'dav.log').write_bytes(run.stderr)
     assert run.returncode == 0 and b'PASS: local DAV' in run.stderr, run.stderr[-1700:]
     assert b'hics-fm-qml:' not in run.stderr
+    from net_metrics import check_runtime
+    check_runtime(run.stderr, case, 'davs')
     first, second = ('restart', 'resume') if restart_first else ('resume', 'restart')
     transfers = ['download', first, 'download', second]
     transfers.insert(2 if restart_first else 0, 'probe')
