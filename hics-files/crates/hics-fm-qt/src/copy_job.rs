@@ -163,7 +163,7 @@ impl qobject::CopyJob {
                 let errors = report_errors(&archive);
                 Ok(Some((archive, pages, loaded.summary, uri, errors)))
             }).await.map_err(|e| e.to_string()).and_then(|result| result);
-            let _ = qt.queue(move |mut job| {
+            let _ = qt.queue(move |mut job| { crate::require_gui_thread();
                 job.as_mut().set_restoring_report(false);
                 if job.rust().serial != serial || *job.has_report() { return; }
                 match result {
@@ -209,7 +209,7 @@ impl qobject::CopyJob {
                 let uri = Uri::from_absolute_bytes(saved.path.as_os_str().as_bytes()).map_err(|error| error.to_string())?;
                 Ok((uri.to_string(), saved.durability_warning))
             }).await.map_err(|error| error.to_string()).and_then(|result| result);
-            let _ = qt.queue(move |mut job| {
+            let _ = qt.queue(move |mut job| { crate::require_gui_thread();
                 job.as_mut().set_saving_report(false);
                 if job.rust().report_serial != serial { return; }
                 match result {
@@ -279,6 +279,7 @@ impl qobject::CopyJob {
             .await
             .unwrap_or_else(|error| Err(format!("Не удалось прочитать страницу отчёта: {error}")));
             let _ = qt.queue(move |mut job| {
+                crate::require_gui_thread();
                 job.as_mut().set_report_loading(false);
                 if !cancellation.is_cancelled()
                     && job.rust().page_serial == serial
@@ -400,6 +401,7 @@ impl qobject::CopyJob {
                 let snapshot = state.encode(false);
                 let updates = updates.clone();
                 let _ = progress_qt.queue(move |mut job| {
+                    crate::require_gui_thread();
                     updates.store(false, Ordering::Release);
                     if job.rust().serial == serial && *job.busy() {
                         job.as_mut().set_snapshot(QString::from(&snapshot));
@@ -448,6 +450,7 @@ impl qobject::CopyJob {
                 .as_ref()
                 .map(|archive| Arc::new(crate::report_pages::ReportPages::new(archive.clone())));
             let _ = qt.queue(move |mut job| {
+                crate::require_gui_thread();
                 if job.rust().serial != serial {
                     return;
                 }

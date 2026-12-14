@@ -178,11 +178,11 @@ Dialog {
             objectName: "searchIncomplete"
             text: dialog.report.excluded ? qsTr("This folder is excluded from search.")
                 : dialog.report.denied > 0 && !dialog.report.limited && dialog.report.errors === dialog.report.denied
-                    ? qsTr("Search incomplete. Access denied for %1 items.").arg(dialog.report.denied)
+                    ? qsTr("Search incomplete. Access denied for %1 items.").arg(Format.number(dialog.report.denied))
                 : dialog.report.limited ? qsTr("Search limit reached. Checked %1 entries, found %2, errors: %3.")
-                    .arg(dialog.report.visited).arg(results.count).arg(dialog.report.errors)
+                    .arg(Format.number(dialog.report.visited)).arg(Format.number(results.count)).arg(Format.number(dialog.report.errors))
                 : qsTr("Search incomplete. Checked %1 entries, errors: %2.")
-                    .arg(dialog.report.visited).arg(dialog.report.errors)
+                    .arg(Format.number(dialog.report.visited)).arg(Format.number(dialog.report.errors))
             color: Theme.error
             wrapMode: Text.Wrap
         }

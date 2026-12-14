@@ -3022,6 +3022,15 @@ void SmokeProbe::check() {
             QCoreApplication::exit(533);
             return;
         }
+        FormatHelper bidi;
+        const auto name = QStringLiteral("שלום12");
+        const auto wrapped = QChar(0x2068) + name + QChar(0x2069);
+        if (bidi.displayName(wrapped) != wrapped || bidi.displayName(name + QChar(0x2069)) != wrapped
+            || bidi.displayPath("/" + name + "/34") != QChar(0x2066) + QString("/") + wrapped
+                + "/" + QChar(0x2068) + "34" + QChar(0x2069) + QChar(0x2069)) {
+            qWarning() << "RTL name or path isolation failed";
+            QCoreApplication::exit(91); return;
+        }
         std::fprintf(stderr, "PASS: RTL layout mirrored, path stays LTR\n");
         m_rtlChecked = true;
     }
@@ -3098,6 +3107,18 @@ void SmokeProbe::check() {
         }
         std::fprintf(stderr, "PASS: error catalog in %s: %s | %s\n", qPrintable(expected),
             qPrintable(trashText), qPrintable(internalText));
+        if (expected == QLatin1String("ru") || expected == QLatin1String("en")) {
+            FormatHelper localized;
+            const auto eject = QCoreApplication::translate("StorageDialog", "Eject");
+            const auto extract = QCoreApplication::translate("ArchiveActions", "Extract");
+            if (eject == extract || (russian && (eject != QStringLiteral("Извлечь")
+                || extract != QStringLiteral("Распаковать")))
+                || localized.number(1234567) != QLocale().toString(1234567)
+                || localized.number(1234.5, 1) != QLocale().toString(1234.5, 'f', 1)) {
+                qWarning() << "Localization mismatch" << eject << extract << localized.number(1234567);
+                QCoreApplication::exit(521); return;
+            }
+        }
         // Plural forms (REQ-I18N-007/008): Russian must pick 1 / 2-4 / 5+ differently,
         // English must not. A catalog with empty or missing forms would fail here even
         // though lrelease considers it complete.
@@ -5411,7 +5432,11 @@ void SmokeProbe::check() {
 
     if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_MODALFOCUS") && !m_modalFocusDone) {
         auto* folder = root->findChild<QObject*>("folderModel");
-        auto* dialog = root->findChild<QObject*>("propertiesDialog");
+        const auto dialogName = qEnvironmentVariable("HICS_FM_MODAL_TARGET", "propertiesDialog");
+        const bool bookmark = dialogName == QLatin1String("bookmarkEditor");
+        auto* owner = bookmark ? root->findChild<QObject*>(root->property("narrowPlaces").toBool()
+            ? "narrowPlacesSidebar" : "widePlacesSidebar") : static_cast<QObject*>(root);
+        auto* dialog = owner ? owner->findChild<QObject*>(dialogName.toUtf8().constData()) : nullptr;
         auto* view = root->findChild<QQuickItem*>("folderView");
         if (!folder || !dialog || !view) { QCoreApplication::exit(700); return; }
         if (folder->property("busy").toBool() || folder->property("count").toInt() < 2) return;
@@ -5426,7 +5451,12 @@ void SmokeProbe::check() {
         case 0:
             view->forceActiveFocus();
             QMetaObject::invokeMethod(folder, "selectRow", Q_ARG(int, 1), Q_ARG(int, 0));
-            QMetaObject::invokeMethod(dialog, "open");
+            if (bookmark) {
+                auto* places = root->findChild<QObject*>("placesModel");
+                if (!places || !places->property("ready").toBool() || places->property("busy").toBool()) return;
+                QKeyEvent openBookmark(QEvent::KeyPress, Qt::Key_D, Qt::ControlModifier);
+                QCoreApplication::sendEvent(window, &openBookmark);
+            } else QMetaObject::invokeMethod(dialog, "open");
             m_modalFocusStage = 1;
             QTimer::singleShot(200, this, &SmokeProbe::check);
             return;
@@ -5442,13 +5472,15 @@ void SmokeProbe::check() {
             }
             // A popup's own focus scope is the object that owns its content item.
             auto* scope = page->parentItem();
-            for (int i = 0; i < 24; ++i) {
-                sendTab(i >= 12);
+            QSet<QQuickItem*> forward, backward;
+            for (int i = 0; i < 128; ++i) {
+                sendTab(i >= 64);
                 auto* now = qobject_cast<QQuickItem*>(window->activeFocusItem());
                 if (!now) {
                     std::fprintf(stderr, "modalfocus: no focus item after Tab %d\n", i);
                     QCoreApplication::exit(702); return;
                 }
+                (i >= 64 ? backward : forward).insert(now);
                 auto* walk = now;
                 bool within = false;
                 while (walk) { if (walk == page || walk == scope) { within = true; break; } walk = walk->parentItem(); }
@@ -5458,6 +5490,11 @@ void SmokeProbe::check() {
                     QCoreApplication::exit(703); return;
                 }
             }
+            if (forward.isEmpty() || forward != backward) {
+                qWarning() << "Asymmetric modal focus cycle" << dialogName << forward.size() << backward.size();
+                QCoreApplication::exit(703); return;
+            }
+            qInfo() << "Modal focus cycle" << dialogName << forward.size();
             m_modalFocusStage = 2;
             QKeyEvent escape(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
             QCoreApplication::sendEvent(window, &escape);

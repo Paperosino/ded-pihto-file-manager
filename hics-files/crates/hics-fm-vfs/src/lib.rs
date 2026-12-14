@@ -73,6 +73,12 @@ pub enum VfsError {
         /// Requested location.
         uri: Uri,
     },
+    /// The filesystem explicitly reported the immutable flag after EPERM.
+    #[error("immutable: {uri}")]
+    Immutable {
+        /// Requested location.
+        uri: Uri,
+    },
     /// Filesystem access was denied.
     #[error("permission denied: {uri}")]
     PermissionDenied {
@@ -380,6 +386,7 @@ pub struct DirStream {
     context: OpContext,
     terminal: bool,
     worker: Option<JoinHandle<()>>,
+    admission: Option<std::sync::Arc<tokio::sync::SemaphorePermit<'static>>>,
 }
 
 impl DirStream {
@@ -390,7 +397,17 @@ impl DirStream {
         context: OpContext,
         worker: JoinHandle<()>,
     ) -> Self {
-        Self { receiver, context, terminal: false, worker: Some(worker) }
+        Self { receiver, context, terminal: false, worker: Some(worker), admission: None }
+    }
+
+    /// Keep the listing slot until both the producer and its handle are gone.
+    #[must_use]
+    pub fn with_admission(
+        mut self,
+        slot: std::sync::Arc<tokio::sync::SemaphorePermit<'static>>,
+    ) -> Self {
+        self.admission = Some(slot);
+        self
     }
 
     /// Receive the next batch or error without blocking the calling event loop.

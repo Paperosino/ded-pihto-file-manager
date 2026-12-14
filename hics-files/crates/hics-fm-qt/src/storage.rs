@@ -275,7 +275,7 @@ impl qobject::StorageModel {
                         let cancel=token.clone();
                         let folder=hics_fm_storage::native::export_camera(row,sources,move |done,total|{
                             let current=cancel.clone();
-                            let _=updates.queue(move |mut model|{
+                            let _=updates.queue(move |mut model|{ crate::require_gui_thread();
                                 if !current.is_cancelled() && model.rust().busy {
                                     model.as_mut().set_notice(QString::from(&format!("sending:{done}:{total}")));
                                 }
@@ -334,7 +334,7 @@ impl qobject::StorageModel {
                                 if done<total && last.is_some_and(|t|now.duration_since(t)<Duration::from_millis(100)){return;}
                                 last=Some(now);
                                 let current=cancel.clone();
-                                let _=updates.queue(move |mut model|{
+                                let _=updates.queue(move |mut model|{ crate::require_gui_thread();
                                     if !current.is_cancelled() && model.rust().busy {
                                         model.as_mut().set_notice(QString::from(&format!("photos:{done}:{total}")));
                                     }
@@ -351,7 +351,7 @@ impl qobject::StorageModel {
                             remote.download_observing(index,&source,move || {
                                 hics_fm_storage::metrics::reconnect();
                                 let current=cancel.clone();
-                                let _=updates.queue(move |mut model|{
+                                let _=updates.queue(move |mut model|{ crate::require_gui_thread();
                                     if !current.is_cancelled() && model.rust().busy {
                                         model.as_mut().set_notice(QString::from("recovering"));
                                     }
@@ -361,7 +361,7 @@ impl qobject::StorageModel {
                                 if done<total && last.is_some_and(|at| now.duration_since(at)<Duration::from_millis(100)){return;}
                                 last=Some(now);
                                 let current=live.clone();
-                                let _=progress.queue(move |mut model|{
+                                let _=progress.queue(move |mut model|{ crate::require_gui_thread();
                                     if !current.is_cancelled() && model.rust().busy {
                                         model.as_mut().set_notice(QString::from(&format!("import:{done}:{total}")));
                                     }
@@ -379,7 +379,7 @@ impl qobject::StorageModel {
                         let mut value=remote.create_reporting(&action,index,&uri,&name,expected,move |attempt|{
                             hics_fm_storage::metrics::reconnect();
                             let current=cancel.clone();
-                            let _=updates.queue(move |mut model|{
+                            let _=updates.queue(move |mut model|{ crate::require_gui_thread();
                                 if !current.is_cancelled() && model.rust().busy {
                                     model.as_mut().set_notice(QString::from(&format!("uploadRetry{attempt}")));
                                 }
@@ -399,7 +399,7 @@ impl qobject::StorageModel {
                     let cancel=token.clone();
                     return hics_fm_storage::native::observe_listing(future,move |rows|{
                         let current=cancel.clone();
-                        let _=updates.queue(move |model|{
+                        let _=updates.queue(move |model|{ crate::require_gui_thread();
                             if !current.is_cancelled() && model.rust().busy {
                                 model.set_preliminary(QString::from(&rows));
                             }
@@ -411,7 +411,7 @@ impl qobject::StorageModel {
                 let cancel=token.clone();
                 hics_fm_storage::progress::observe(future,move |sample|{
                     let current=cancel.clone();
-                    let _=updates.queue(move |mut model|{
+                    let _=updates.queue(move |mut model|{ crate::require_gui_thread();
                         if current.is_cancelled() || !model.rust().busy{return;}
                         let rate=if sample.slow{"slow".to_owned()}else{
                             let eta=sample.remaining.map(|t|format!("{:02}:{:02}:{:02}",t/3600,t/60%60,t%60)).unwrap_or_default();
@@ -425,7 +425,7 @@ impl qobject::StorageModel {
             let work = tokio::time::timeout(limit,hics_fm_storage::protocol::diagnosed(metric.observe(observed)));
             let Some(outcome)=hics_fm_storage::metrics::until_leave(&token,work).await else {return;};
             let (result,cause)=outcome.unwrap_or((Err(if writing && !download{"unconfirmed"}else{"timeout"}),None));
-            let _=qt.queue(move |mut model|{
+            let _=qt.queue(move |mut model|{ crate::require_gui_thread();
                 if token.is_cancelled(){return;}
                 model.as_mut().set_preliminary(QString::default());
                 model.as_mut().set_transfer_rate(QString::default());
@@ -441,7 +441,7 @@ impl qobject::StorageModel {
                             let thread=model.qt_thread();
                             runtime.spawn(async move{
                                 end.await;
-                                let _=thread.queue(move |mut model|{
+                                let _=thread.queue(move |mut model|{ crate::require_gui_thread();
                                     if model.rust().bridge_path.to_string()==path {
                                         model.as_mut().set_bridge_path(QString::default());
                                     }
@@ -457,7 +457,7 @@ impl qobject::StorageModel {
                         tokio::select! {
                             _=current.cancelled()=>{},
                             changed=expiry=>if changed{
-                                let _=thread.queue(move |mut model|{
+                                let _=thread.queue(move |mut model|{ crate::require_gui_thread();
                                     if !current.is_cancelled() && !model.rust().busy {
                                         model.as_mut().leave();
                                         model.set_failure(QString::from("cameraChanged"));
@@ -541,7 +541,7 @@ impl qobject::StorageModel {
                     challenge=rx.recv(),if channel_open=>{
                         let Some(challenge)=challenge else{channel_open=false;continue};
                         let current=token.clone();
-                        if qt.queue(move|mut model|{
+                        if qt.queue(move|mut model|{ crate::require_gui_thread();
                             if current.is_cancelled()||!model.rust().busy{return}
                             let flags=i32::from(challenge.username) | (i32::from(challenge.password)<<1) | (i32::from(challenge.domain)<<2);
                             model.as_mut().rust_mut().mount_reply=Some(challenge.reply);
@@ -550,7 +550,7 @@ impl qobject::StorageModel {
                     }
                 }
             };
-            let _ = qt.queue(move |mut model| {
+            let _ = qt.queue(move |mut model| { crate::require_gui_thread();
                 if token.is_cancelled() {
                     return;
                 }

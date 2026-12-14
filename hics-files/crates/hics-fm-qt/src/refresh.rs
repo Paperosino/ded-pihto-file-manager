@@ -260,6 +260,7 @@ impl qobject::FolderModel {
             }
             .await;
             let _ = qt.queue(move |mut model| {
+                crate::require_gui_thread();
                 if token.is_cancelled()
                     || model.rust().generation != generation
                     || model.rust().refresh_serial != serial

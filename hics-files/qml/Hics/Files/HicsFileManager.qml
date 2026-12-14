@@ -51,14 +51,14 @@ ApplicationWindow {
             onStorageRequested: { placesDrawer.close(); storageDialog.showFor(window.activeFileView) }
             onRecentRequested: { placesDrawer.close(); searchDialog.showRecent(window.activeFileView) }
             objectName: "narrowPlacesSidebar"
-            // The modal Drawer owns its key route; window shortcuts outside a
-            // modal popup are suppressed by Qt, including the opening F9.
-            Keys.onPressed: event => {
-                if (event.key === Qt.Key_F9 && !window.otherModalOpen
-                        && !window.activeFileView.newFolderEditing) {
-                    window.togglePlaces()
-                    event.accepted = true
-                }
+            // Scope the shortcut to the popup. A focused delegate may be recycled
+            // during model changes, so key bubbling alone cannot own dismissal.
+            Shortcut {
+                sequence: "F9"
+                autoRepeat: false
+                enabled: placesDrawer.visible && !window.otherModalOpen
+                    && !window.activeFileView.newFolderEditing && !narrowPlacesSidebar.reorderActive
+                onActivated: placesDrawer.close()
             }
             anchors.fill: parent
             places: placesModel
@@ -837,7 +837,7 @@ ApplicationWindow {
                         font.family: Theme.fontFamily
                         // Chrome and M03 transitions come from HicsMenu (blob membrane).
                         HicsMenuItem { text: qsTr("Icons"); symbol: "grid_view"; choice: true; firstChoice: true; objectName: "viewMode-icons"; checkable: true; checked: activeFileView.iconsActive; onTriggered: viewMenu.chooseMode("icons") }
-                        HicsMenuItem { text: qsTr("List"); symbol: "view_list"; choice: true; objectName: "viewMode-list"; checkable: true; checked: activeFileView.mode === "list"; onTriggered: viewMenu.chooseMode("list") }
+                        HicsMenuItem { text: qsTr("List"); symbol: "view_list"; choice: true; objectName: "viewMode-list"; searchKeywords: qsTr("Details table"); checkable: true; checked: activeFileView.mode === "list"; onTriggered: viewMenu.chooseMode("list") }
                         HicsMenuItem { text: qsTr("Columns"); symbol: "view_column"; choice: true; objectName: "viewMode-columns"; checkable: true; checked: activeFileView.columnsActive; onTriggered: viewMenu.chooseMode("columns") }
                         HicsMenuItem { text: qsTr("Gallery"); symbol: "gallery_thumbnail"; choice: true; objectName: "viewMode-gallery"; checkable: true; checked: activeFileView.galleryActive; onTriggered: viewMenu.chooseMode("gallery") }
                         HicsMenuItem { text: qsTr("Tree"); symbol: "account_tree"; choice: true; lastChoice: true; objectName: "viewMode-tree"; checkable: true; checked: activeFileView.treeActive; onTriggered: viewMenu.chooseMode("tree") }
@@ -942,7 +942,7 @@ ApplicationWindow {
                     compact: true
                     enabled: !folder.busy && activeFileView.currentIndex >= 0
                     onClicked: openMenu.popup()
-                    Menu {
+                    HicsMenu {
                         id: openMenu
                         palette.window: Theme.surfaceContainerHigh
                         palette.windowText: Theme.mOnSurface
@@ -980,7 +980,7 @@ ApplicationWindow {
                 ToolbarButton {
                     objectName: "splitPanelButton"
                     text: window.splitOpen
-                        ? qsTr("Keep current panel: %1").arg(window.activeFileView.activeLocation)
+                        ? qsTr("Keep current panel: %1").arg(Format.displayPath(window.activeFileView.activeLocation))
                         : qsTr("Split view")
                     Accessible.description: window.splitOpen
                         ? qsTr("Close other panel: %1").arg(window.otherFileView ? window.otherFileView.activeLocation : "") : ""
@@ -1479,7 +1479,7 @@ ApplicationWindow {
             objectName: "retainedSelectionNotice"
             Layout.fillWidth: true
             visible: window.selectionStatusView.offProjectionSelectionCount > 0
-            text: qsTr("Selected outside this view: %1. Actions affect visible selected items only.").arg(window.selectionStatusView.offProjectionSelectionCount)
+            text: qsTr("Selected outside this view: %1. Actions affect visible selected items only.").arg(Format.number(window.selectionStatusView.offProjectionSelectionCount))
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
             font.family: Theme.fontFamily
@@ -1504,8 +1504,8 @@ ApplicationWindow {
             // is false at the default width (REQ-I18N-042).
             readonly property bool truncated: contentWidth > width + 1
             Layout.fillWidth: true; textFormat: Text.PlainText; elide: Text.ElideRight; text: window.selectionStatusView.typeAheadStatus || (window.selectionStatusModel.busy ? qsTr("Reading folder…") : window.selectionStatusModel.clipboardBusy ? qsTr("Preparing clipboard…") : window.selectionStatusModel.sorting ? qsTr("Sorting…") : window.selectionStatusModel.refreshing ? qsTr("Refreshing folder…") : (window.selectionStatusModel.watchMechanism === "polling"
-            ? qsTr("Selected: %1 of %2 · auto-refresh by polling").arg(window.selectionStatusView.selectionCount).arg(window.selectionStatusView.statusTotal)
-            : qsTr("Selected: %1 of %2").arg(window.selectionStatusView.selectionCount).arg(window.selectionStatusView.statusTotal))); color: Theme.mOnSurfaceVariant }
+            ? qsTr("Selected: %1 of %2 · auto-refresh by polling").arg(Format.number(window.selectionStatusView.selectionCount)).arg(Format.number(window.selectionStatusView.statusTotal))
+            : qsTr("Selected: %1 of %2").arg(Format.number(window.selectionStatusView.selectionCount)).arg(Format.number(window.selectionStatusView.statusTotal)))); color: Theme.mOnSurfaceVariant }
     }
     TapHandler { enabled: !window.anyModalOpen; acceptedButtons: Qt.BackButton; onTapped: activeFileView.navigateBack() }
     TapHandler { enabled: !window.anyModalOpen; acceptedButtons: Qt.ForwardButton; onTapped: activeFileView.navigateForward() }
@@ -1570,8 +1570,13 @@ ApplicationWindow {
     }
     Shortcut { sequence: "Ctrl+Z"; autoRepeat: false; enabled: batchRenameModel.canUndo && !batchRenameModel.busy && !batchUndoBar.blocked && (activeFileView.activeFocus || batchUndoBar.actionFocused) && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length; onActivated: batchUndoBar.undo() }
     Shortcut { sequence: "F2"; autoRepeat: false; enabled: !activeFileView.newFolderEditing && activeFileView.activeFocus && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && activeFileView.selectionCount > 0 && !activeFileView.typeAheadComposing; onActivated: activeFileView.beginRename() }
-    Shortcut { sequence: "Ctrl+Shift+M"; autoRepeat: false; enabled: activeFileView.paneActive && activeFileView.activeFocus && !activeFileView.newFolderEditing && !activeFileView.contextMenuShowing && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.typeAheadComposing && !address.inputMethodComposing; onActivated: activeFileView.beginNewFile() }
-    Shortcut { sequences: ["Ctrl+Shift+N", "F7"]; autoRepeat: false; enabled: !activeFileView.newFolderEditing && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.typeAheadComposing && !address.inputMethodComposing; onActivated: activeFileView.beginNewFolder() }
+    readonly property var configuredKeys: JSON.parse(hicsPreferences.bindingsJson)
+    function keysFor(action, defaults) {
+        const keys = configuredKeys[action]
+        return keys === undefined ? defaults : Format.portableKeys(keys, defaults)
+    }
+    Shortcut { sequences: window.keysFor("view.new_file", ["Ctrl+Shift+M"]); autoRepeat: false; enabled: activeFileView.paneActive && activeFileView.activeFocus && !activeFileView.newFolderEditing && !activeFileView.contextMenuShowing && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.typeAheadComposing && !address.inputMethodComposing; onActivated: activeFileView.beginNewFile() }
+    Shortcut { sequences: window.keysFor("view.new_folder", ["Ctrl+Shift+N", "F7"]); autoRepeat: false; enabled: !activeFileView.newFolderEditing && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.typeAheadComposing && !address.inputMethodComposing; onActivated: activeFileView.beginNewFolder() }
     Shortcut { sequence: "F9"; enabled: !activeFileView.newFolderEditing && !window.anyModalOpen; onActivated: window.togglePlaces() }
     Shortcut { sequence: "Ctrl+D"; enabled: !activeFileView.newFolderEditing && !window.anyModalOpen && placesModel.ready && !placesModel.busy; onActivated: { if (window.narrowPlaces) { placesDrawer.open(); narrowPlacesSidebar.addCurrent() } else { window.placesVisible = true; widePlaces.addCurrent() } } }
     Shortcut { sequence: "F5"; enabled: !activeFileView.newFolderEditing && !window.anyModalOpen; onActivated: folder.refresh() }

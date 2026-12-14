@@ -45,6 +45,7 @@ Item {
         Label {
             Layout.fillWidth: true
             text: cell.text
+            horizontalAlignment: cell.field === 0 && Qt.application.layoutDirection === Qt.RightToLeft ? Text.AlignRight : Text.AlignLeft
             verticalAlignment: Text.AlignVCenter
             // The active column is emphasised so the sort source is visible at a glance.
             color: cell.active ? Theme.mOnSurface : Theme.mOnSurfaceVariant

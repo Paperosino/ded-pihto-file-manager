@@ -18,7 +18,7 @@ Dialog {
     width: Math.min(Theme.space2XL * 18, parent ? parent.width - Theme.space3XL : Theme.space2XL * 18)
     padding: Theme.spaceL
     modal: true
-    closePolicy: places.busy ? Popup.NoAutoClose : Popup.CloseOnEscape | Popup.CloseOnPressOutside
+    closePolicy: places.busy ? Popup.CloseOnEscape : Popup.CloseOnEscape | Popup.CloseOnPressOutside
     function showFor(uri, label, id) {
         if (places.busy) return
         bookmarkId = id || ""

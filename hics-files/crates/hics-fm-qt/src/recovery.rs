@@ -109,6 +109,7 @@ impl qobject::RecoveryModel {
                 .await
                 .and_then(|page| serde_json::to_string(&page).map_err(|error| error.to_string()));
             let _ = qt.queue(move |mut model| {
+                crate::require_gui_thread();
                 let mut errors = Vec::new();
                 if let Some(restored) = restored {
                     match restored {

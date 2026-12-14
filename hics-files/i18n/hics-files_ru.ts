@@ -963,6 +963,10 @@
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>Details table</source>
+            <translation>Подробности таблица</translation>
+        </message>
+        <message>
             <source>on disk</source>
             <translation>занято</translation>
         </message>
@@ -2512,6 +2516,10 @@ Last observed location: %2
             <translation>Файловая система доступна только для чтения.</translation>
         </message>
         <message>
+            <source>The immutable flag prevents removing this object.</source>
+            <translation>Удаление невозможно. Для объекта установлен атрибут неизменяемости.</translation>
+        </message>
+        <message>
             <source>Another process is using this object.</source>
             <translation>Объект занят другим процессом.</translation>
         </message>
@@ -2780,6 +2788,14 @@ Details: %2</source>
             <source>Move %1 to %2</source>
             <translation>Переместить «%1» к «%2»</translation>
         </message>
+        <message>
+            <source>%1, unavailable</source>
+            <translation>%1, недоступно</translation>
+        </message>
+        <message>
+            <source>%1 — unavailable</source>
+            <translation>%1 — недоступно</translation>
+        </message>
     </context>
     <context>
         <name>BookmarkEditor</name>
@@ -3029,6 +3045,10 @@ Details: %2</source>
         <message>
             <source>Cancel operation</source>
             <translation>Отменить операцию</translation>
+        </message>
+        <message>
+            <source>Letter case (%1)</source>
+            <translation>Регистр букв (%1)</translation>
         </message>
     </context>
     <context>
@@ -3921,6 +3941,168 @@ Details: %2</source>
         <message>
             <source>Check the destination before retrying. The transfer could not be confirmed.</source>
             <translation>Проверьте папку назначения перед повтором. Результат передачи неизвестен.</translation>
+        </message>
+        <message>
+            <source>Connected · Remote folder</source>
+            <translation>Подключено · Удалённая папка</translation>
+        </message>
+        <message>
+            <source>Offline · %1</source>
+            <translation>Нет подключения · %1</translation>
+        </message>
+        <message>
+            <source>%1 · %2</source>
+            <translation>%1 · %2</translation>
+        </message>
+    </context>
+    <context>
+        <name>ArchiveActions</name>
+        <message>
+            <source>Extract</source>
+            <translation>Распаковать</translation>
+        </message>
+    </context>
+    <context>
+        <name>FormatHelper</name>
+        <message>
+            <source>B</source>
+            <translation>Б</translation>
+        </message>
+        <message>
+            <source>%1/s</source>
+            <translation>%1/с</translation>
+        </message>
+    </context>
+    <context>
+        <name>hics::ClipboardPipeReader</name>
+        <message>
+            <source>Чтение буфера обмена отменено: данные или цель изменились.</source>
+            <translation>Чтение буфера обмена отменено: данные или цель изменились.</translation>
+        </message>
+    </context>
+    <context>
+        <name>hics::FolderModelShim</name>
+        <message>
+            <source>Выделение слишком велико для копирования текста (лимит 4 МиБ).</source>
+            <translation>Выделение слишком велико для копирования текста (лимит 4 МиБ).</translation>
+        </message>
+        <message>
+            <source>Выделение слишком велико для файлового буфера (лимит 4 МиБ или 10000 элементов).</source>
+            <translation>Выделение слишком велико для файлового буфера (лимит 4 МиБ или 10000 элементов).</translation>
+        </message>
+        <message>
+            <source>Не удалось подготовить файловый буфер: %1</source>
+            <translation>Не удалось подготовить файловый буфер: %1</translation>
+        </message>
+        <message>
+            <source>Подготовка отменена: буфер изменился или начато другое копирование.</source>
+            <translation>Подготовка отменена: буфер изменился или начато другое копирование.</translation>
+        </message>
+        <message>
+            <source>Счётчик буфера обмена исчерпан. Перезапустите приложение.</source>
+            <translation>Счётчик буфера обмена исчерпан. Перезапустите приложение.</translation>
+        </message>
+    </context>
+    <context>
+        <name>hics::PortalClient</name>
+        <message>
+            <source>Время ожидания открытия файла истекло</source>
+            <translation>Время ожидания открытия файла истекло</translation>
+        </message>
+        <message>
+            <source>Исчерпан счётчик запросов</source>
+            <translation>Исчерпан счётчик запросов</translation>
+        </message>
+        <message>
+            <source>Не удалось открыть файл в приложении</source>
+            <translation>Не удалось открыть файл в приложении</translation>
+        </message>
+        <message>
+            <source>Не удалось передать дескриптор файла</source>
+            <translation>Не удалось передать дескриптор файла</translation>
+        </message>
+        <message>
+            <source>Не удалось подписаться на ответ службы открытия</source>
+            <translation>Не удалось подписаться на ответ службы открытия</translation>
+        </message>
+        <message>
+            <source>Не удалось проверить поддержку выбора приложения</source>
+            <translation>Не удалось проверить поддержку выбора приложения</translation>
+        </message>
+        <message>
+            <source>Служба не поддерживает выбор приложения</source>
+            <translation>Служба не поддерживает выбор приложения</translation>
+        </message>
+        <message>
+            <source>Служба открытия вернула неверный идентификатор запроса</source>
+            <translation>Служба открытия вернула неверный идентификатор запроса</translation>
+        </message>
+        <message>
+            <source>Служба открытия файлов была остановлена</source>
+            <translation>Служба открытия файлов была остановлена</translation>
+        </message>
+        <message>
+            <source>Служба открытия файлов недоступна</source>
+            <translation>Служба открытия файлов недоступна</translation>
+        </message>
+        <message>
+            <source>Служба открытия файлов: %1</source>
+            <translation>Служба открытия файлов: %1</translation>
+        </message>
+    </context>
+    <context>
+        <name>hics::WaylandClipboardReader</name>
+        <message>
+            <source>External file paste requires a runtime with native clipboard support.</source>
+            <translation>Вставка файлов из других приложений требует поддержки системного буфера обмена.</translation>
+        </message>
+        <message>
+            <source>Буфер обмена пуст или изменился.</source>
+            <translation>Буфер обмена пуст или изменился.</translation>
+        </message>
+        <message>
+            <source>Дайте окну фокус и повторите вставку.</source>
+            <translation>Дайте окну фокус и повторите вставку.</translation>
+        </message>
+        <message>
+            <source>Источник буфера обмена не ответил вовремя.</source>
+            <translation>Источник буфера обмена не ответил вовремя.</translation>
+        </message>
+        <message>
+            <source>Не удалось запросить актуальный буфер обмена.</source>
+            <translation>Не удалось запросить актуальный буфер обмена.</translation>
+        </message>
+        <message>
+            <source>Не удалось начать чтение буфера обмена.</source>
+            <translation>Не удалось начать чтение буфера обмена.</translation>
+        </message>
+        <message>
+            <source>Не удалось создать канал буфера обмена.</source>
+            <translation>Не удалось создать канал буфера обмена.</translation>
+        </message>
+        <message>
+            <source>Ожидание буфера обмена отменено или источник не ответил.</source>
+            <translation>Ожидание буфера обмена отменено или источник не ответил.</translation>
+        </message>
+        <message>
+            <source>Ожидание буфера обмена отменено.</source>
+            <translation>Ожидание буфера обмена отменено.</translation>
+        </message>
+        <message>
+            <source>Ожидание копирования отменено.</source>
+            <translation>Ожидание копирования отменено.</translation>
+        </message>
+        <message>
+            <source>Подготовка буфера обмена не завершилась за 5 секунд. Повторите вставку.</source>
+            <translation>Подготовка буфера обмена не завершилась за 5 секунд. Повторите вставку.</translation>
+        </message>
+        <message>
+            <source>Файловый буфер Wayland недоступен. Дайте окну фокус и повторите вставку.</source>
+            <translation>Файловый буфер Wayland недоступен. Дайте окну фокус и повторите вставку.</translation>
+        </message>
+        <message>
+            <source>Чтение буфера обмена отменено: данные или цель изменились.</source>
+            <translation>Чтение буфера обмена отменено: данные или цель изменились.</translation>
         </message>
     </context>
 </TS>

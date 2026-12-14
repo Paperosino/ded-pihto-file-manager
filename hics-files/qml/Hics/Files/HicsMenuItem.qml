@@ -8,6 +8,7 @@ import QtQuick.Layouts
 // rather than a nested button with a second focus/activation path.
 MenuItem {
     id: control
+    property string searchKeywords: ""
 
     property string symbol: ""
     property bool choice: false

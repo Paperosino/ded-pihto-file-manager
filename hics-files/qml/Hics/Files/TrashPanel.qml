@@ -152,7 +152,7 @@ Dialog {
                             //: %1 is the original path, %2 the trash directory it lives in.
                             Label {
                                 text: row.modelData.scope
-                                    ? qsTr("%1 (in %2)").arg(row.modelData.original).arg(row.modelData.scope)
+                                    ? qsTr("%1 (in %2)").arg(Format.displayPath(row.modelData.original)).arg(row.modelData.scope)
                                     : row.modelData.original
                                 color: Theme.mOnSurfaceVariant
                                 elide: Text.ElideMiddle
@@ -312,7 +312,7 @@ Dialog {
             spacing: Theme.spaceM
             Label {
                 Layout.fillWidth: true
-                text: qsTr("Delete \"%1\" permanently? It cannot be restored.").arg(panel.pendingOriginal)
+                text: qsTr("Delete \"%1\" permanently? It cannot be restored.").arg(Format.displayPath(panel.pendingOriginal))
                 color: Theme.mOnSurface
                 wrapMode: Text.WrapAnywhere
                 maximumLineCount: 6
@@ -352,7 +352,7 @@ Dialog {
             spacing: Theme.spaceM
             Label {
                 Layout.fillWidth: true
-                text: qsTr("\"%1\" already exists. Restore under a different name?").arg(panel.pendingOriginal)
+                text: qsTr("\"%1\" already exists. Restore under a different name?").arg(Format.displayPath(panel.pendingOriginal))
                 color: Theme.mOnSurface
                 wrapMode: Text.WrapAnywhere
                 font.family: Theme.fontFamily

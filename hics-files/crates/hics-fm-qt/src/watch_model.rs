@@ -59,6 +59,7 @@ impl qobject::FolderModel {
                 _ = tokio::time::sleep_until(at.into()) => {}
             }
             let _ = qt.queue(move |mut model| {
+                crate::require_gui_thread();
                 if !token.is_cancelled() && model.rust().watch_serial == serial {
                     model.as_mut().rust_mut().watch_gate.scheduled = false;
                     model.flush_refresh();
@@ -131,7 +132,7 @@ impl qobject::FolderModel {
                 Ok(stream)=>stream,
                 Err(error)=>{
                     let message=format!("Автообновление недоступно: {error}. Обновляйте папку вручную (F5).");
-                    let _=qt.queue(move |mut model| {
+                    let _=qt.queue(move |mut model| { crate::require_gui_thread();
                         if !token.is_cancelled() && model.rust().watch_serial==serial {
                             model.as_mut().set_watch_error(QString::from(&message));
                         }
@@ -151,7 +152,7 @@ impl qobject::FolderModel {
             // Registration and the initial listing may race; request a post-registration read.
             let started=token.clone();
             let (ack,received)=tokio::sync::oneshot::channel();
-            if qt.queue(move |mut model| {
+            if qt.queue(move |mut model| { crate::require_gui_thread();
                 if !started.is_cancelled() && model.rust().watch_serial==serial {
                     model.as_mut().set_watch_mechanism(QString::from(match mechanism {WatchMechanism::Inotify=>"inotify",WatchMechanism::Polling=>"polling"}));
                     model.as_mut().set_watching(true);
@@ -182,7 +183,7 @@ impl qobject::FolderModel {
                 let current_mechanism=stream.mechanism();
                 let ended=event.is_err() || (current_mechanism!=WatchMechanism::Polling && matches!(&event,Ok(WatchEvent::Unmounted|WatchEvent::Rescan{reason:RescanReason::Invalidated})));
                 let active=token.clone();let (ack,received)=tokio::sync::oneshot::channel();
-                if qt.queue(move |mut model| {
+                if qt.queue(move |mut model| { crate::require_gui_thread();
                     if !active.is_cancelled() && model.rust().watch_serial==serial {
                         model.as_mut().set_watch_mechanism(QString::from(match current_mechanism {WatchMechanism::Inotify=>"inotify",WatchMechanism::Polling=>"polling"}));
                         model.as_mut().watch_hint();

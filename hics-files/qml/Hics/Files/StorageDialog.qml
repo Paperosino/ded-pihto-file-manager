@@ -509,7 +509,7 @@ Dialog {
                 if (service.failure.startsWith("certificate:"))
                     return dialog.offeredHash ? qsTr("Verify this SHA-256 fingerprint with the server owner. Re-enter your password before trusting this certificate for this session.") : ""
                 switch (service.failure) {
-                case "smbReferral": return qsTr("Cannot reach the SMB folder or its DFS target. Check the path and server availability. %1").arg(address.text.trim())
+                case "smbReferral": return qsTr("Cannot reach the SMB folder or its DFS target. Check the path and server availability. %1").arg(Format.displayPath(address.text.trim()))
                 case "tlsProfile": return qsTr("Check the WebDAV TLS profile and certificate file permissions.")
                 case "profile": return qsTr("Could not update saved places.")
                 case "jumpProfile": return qsTr("Check the SFTP jump route in sftp-jumps.toml and its file permissions.")
@@ -622,7 +622,12 @@ Dialog {
                         ToolTip.visible: hovered || activeFocus
                         ToolTip.text: text
                         enabled: !service.busy
-                        text: (place.down ? qsTr("Offline") + " · " : "") + (place.modelData.user ? place.modelData.user + " · " : "") + place.modelData.address
+                        text: {
+                            const endpoint = place.modelData.user
+                                ? qsTr("%1 · %2").arg(place.modelData.user).arg(place.modelData.address)
+                                : place.modelData.address
+                            return place.down ? qsTr("Offline · %1").arg(endpoint) : endpoint
+                        }
                         symbol: place.down ? "error" : "folder"
                         contentColor: place.down ? Theme.error : Theme.onSurface
                         onClicked: dialog.choosePlace(place.modelData)
@@ -665,7 +670,7 @@ Dialog {
             }
             Label {
                 Layout.fillWidth: true
-                text: dialog.gvfsListing ? dialog.listing.title : dialog.offline ? (dialog.listing.path || qsTr("Saved listing")) : dialog.document ? dialog.document.title : dialog.cameraListing ? (dialog.listing.title || qsTr("Import files")) : qsTr("Connected") + " · " + qsTr("Remote folder")
+                text: dialog.gvfsListing ? dialog.listing.title : dialog.offline ? (dialog.listing.path || qsTr("Saved listing")) : dialog.document ? dialog.document.title : dialog.cameraListing ? (dialog.listing.title || qsTr("Import files")) : qsTr("Connected · Remote folder")
                 textFormat: Text.PlainText
                 color: Theme.onSurface
                 elide: Text.ElideMiddle
@@ -746,7 +751,7 @@ Dialog {
                 if (dialog.listing?.used != null)
                     parts.push(qsTr("Used ≈ %1").arg(Format.dataSizeText(dialog.listing.used)))
                 if (dialog.listing?.skipped)
-                    parts.push(qsTr("Unrecognized entries: %1").arg(dialog.listing.skipped))
+                    parts.push(qsTr("Unrecognized entries: %1").arg(Format.number(dialog.listing.skipped)))
                 if (dialog.smbShare)
                     parts.push(qsTr("Signed SMB connection"))
                 return parts.join("  ·  ")
@@ -795,10 +800,10 @@ Dialog {
                 maximumLineCount: dialog.editing === "renameReplace" ? 6 : 3
                 elide: Text.ElideMiddle
                 text: dialog.editing === "renameReplace"
-                    ? qsTr("Replace “%1” with “%2”? Without atomic rename, the target may temporarily disappear. Its previous contents will stay in an HICS-backup file.").arg(dialog.confirmedName).arg(dialog.listing?.items[dialog.editIndex]?.label || "")
+                    ? qsTr("Replace “%1” with “%2”? Without atomic rename, the target may temporarily disappear. Its previous contents will stay in an HICS-backup file.").arg(Format.displayName(dialog.confirmedName)).arg(Format.displayName(dialog.listing?.items[dialog.editIndex]?.label || ""))
                     : dialog.editing === "delete"
-                    ? qsTr("Delete “%1” from the server? This cannot be undone here.").arg(dialog.confirmedName)
-                    : qsTr("Replace “%1” on the server with “%2”?").arg(dialog.confirmedName).arg(dialog.uploadName)
+                    ? qsTr("Delete “%1” from the server? This cannot be undone here.").arg(Format.displayName(dialog.confirmedName))
+                    : qsTr("Replace “%1” on the server with “%2”?").arg(Format.displayName(dialog.confirmedName)).arg(Format.displayName(dialog.uploadName))
             }
             RowLayout {
                 Layout.alignment: Qt.AlignRight
@@ -847,7 +852,7 @@ Dialog {
             visible: !dialog.gvfsListing && !dialog.offline && !!dialog.listing && !dialog.document && !dialog.confirming && dialog.editing !== "rename"
             text: dialog.editing === "upload" && dialog.ftpFamily
                 ? qsTr("FTP adds a unique prefix to avoid overwriting a file.")
-                : dialog.editing === "upload" ? qsTr("Source: %1").arg(dialog.uploadName) : qsTr("Download to %1").arg(dialog.localPath)
+                : dialog.editing === "upload" ? qsTr("Source: %1").arg(Format.displayName(dialog.uploadName)) : qsTr("Download to %1").arg(Format.displayPath(dialog.localPath))
             color: Theme.onSurfaceVariant
             textFormat: Text.PlainText
             wrapMode: dialog.ftpFamily && dialog.editing === "upload" ? Text.Wrap : Text.NoWrap
@@ -1143,7 +1148,7 @@ Dialog {
                         objectName: "cameraSend-" + volume.index
                         visible: !!volume.modelData.mtp && dialog.exportCount > 0
                         enabled: !service.busy
-                        text: qsTr("Send files (%1)").arg(dialog.exportCount)
+                        text: qsTr("Send files (%1)").arg(Format.number(dialog.exportCount))
                         symbol: "upload"
                         compact: dialog.width < 720
                         onClicked: service.request("sendCamera", JSON.stringify([volume.modelData, dialog.captured]))

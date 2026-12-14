@@ -176,6 +176,18 @@ fn remove_slot(dir: &Path) -> Result<()> {
     Ok(())
 }
 
+// Leave time for the worst permitted per-document extraction before the
+// five second deadline. An interrupted incremental replacement cannot be
+// reused as a complete snapshot, even if its directory timestamp matches.
+const CHECKPOINT_INTERVAL: Duration = Duration::from_secs(2);
+
+fn interim(writer: &mut tantivy::IndexWriter, record: &mut Record, dir: &Path) -> Result<()> {
+    let version = std::mem::replace(&mut record.version, 0);
+    let result = commit(writer, record, dir);
+    record.version = version;
+    result
+}
+
 fn commit(writer: &mut tantivy::IndexWriter, record: &Record, dir: &Path) -> Result<()> {
     let payload = serde_json::to_string(record)?;
     let mut commit = writer.prepare_commit()?;
@@ -293,12 +305,14 @@ pub(super) fn obtain(
         }
         record.cursor = Some(p.as_os_str().as_bytes().to_vec());
         record.clean_prefix = clean_prefix;
-        if clean_prefix
-            && (record.entries == 1024
-                || record.entries % 50000 == 0
-                || last.elapsed() >= Duration::from_secs(4))
+        if last.elapsed() >= CHECKPOINT_INTERVAL
+            || (clean_prefix && (record.entries == 1024 || record.entries % 50000 == 0))
         {
-            commit(&mut writer, &record, &dir)?;
+            if clean_prefix {
+                commit(&mut writer, &record, &dir)?;
+            } else {
+                interim(&mut writer, &mut record, &dir)?;
+            }
             last = Instant::now();
         }
         Ok(record.entries < MAX_DOCS)
@@ -399,6 +413,7 @@ fn refresh(
     let fd = fs::File::open(&root)?;
     let parent = index.schema().get_field("parent")?;
     let mut writer = index.writer_with_num_threads::<TantivyDocument>(1, 20_000_000)?;
+    let mut last = Instant::now();
     let mut delta = Vec::new();
     for folder in &dirty {
         if mount_id(folder) != Some(record.mount)
@@ -413,7 +428,8 @@ fn refresh(
         let before = stamp(&folder.symlink_metadata()?);
         writer.delete_term(Term::from_field_bytes(parent, folder.as_os_str().as_bytes()));
         let mut seen = 0;
-        let scan = walk(folder, record.respect, cancel, None, 1, |p, m, _| {
+        let respect = record.respect;
+        let scan = walk(folder, respect, cancel, None, 1, |p, m, _| {
             if p == folder {
                 return Ok(true);
             }
@@ -429,6 +445,10 @@ fn refresh(
                 std::thread::park_timeout(Duration::from_millis(5));
             }
             writer.add_document(document(index, &root, &fd, p, m, record.content, cancel)?)?;
+            if last.elapsed() >= CHECKPOINT_INTERVAL {
+                interim(&mut writer, record, dir)?;
+                last = Instant::now();
+            }
             Ok(true)
         })?;
         let expected = record

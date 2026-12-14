@@ -84,7 +84,12 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_CREATE_FILE") == 1) {
         if (menuCase && (p.attempt == 0 || p.attempt == 4)) {
             if (!pointer(view, Qt::RightButton, true)) { fail("background pointer unavailable"); return; }
             p.stage = 2;
-        } else { key(Qt::Key_M, Qt::ControlModifier | Qt::ShiftModifier); p.stage = 3; }
+        } else {
+            if (qEnvironmentVariableIsSet("HICS_FM_TEST_PORTABLE_KEYS"))
+                key(Qt::Key_F12, Qt::ControlModifier | Qt::AltModifier);
+            else key(Qt::Key_M, Qt::ControlModifier | Qt::ShiftModifier);
+            p.stage = 3;
+        }
         return;
     }
     if (p.stage == 2) {

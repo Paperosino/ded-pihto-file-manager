@@ -1846,32 +1846,34 @@
    "source": "docs/spec/05-async-runtime.md",
    "line": 212,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-vfs/src/batch.rs: bounded JoinSet, bounded batch size, child-scope cancellation on completion/failure/drop",
-    "crates/hics-fm-qt/src/model.rs: sorting metadata enrichment admits at most eight requests from each 1024-item chunk",
-    "crates/hics-fm-backend-local/src/blocking.rs: shared eight-permit backend blocking limiter"
+    "LocalBackend reserves one of 64 slots before spawning a listing worker. Worker and DirStream share admission until both are dropped. Batch JoinSet, blocking slots and the places watcher have independent bounds.",
+    "[Historical] crates/hics-fm-vfs/src/batch.rs: bounded JoinSet, bounded batch size, child-scope cancellation on completion/failure/drop",
+    "[Historical] crates/hics-fm-qt/src/model.rs: sorting metadata enrichment admits at most eight requests from each 1024-item chunk",
+    "[Historical] crates/hics-fm-backend-local/src/blocking.rs: shared eight-permit backend blocking limiter"
    ],
    "verification_evidence": [
-    "VFS deterministic fake backend tests observe in-flight maximum, out-of-order completion, input-order results, failure/drop cleanup and no tail admission",
-    "Cancellation/deadline tests include a backend that ignores its supplied OpContext; no forced syscall interruption is claimed"
-   ],
-   "remaining": "Only this metadata batch scheduler has bounded task admission verified. Audit and tests for all future operations, thumbnails, indexing and remote workers remain required. Configurable pool policy, io_uring driver and real blocked-filesystem fault injection remain incomplete."
+    "listing_limit.rs holds 64 finished handles, refuses number 65, closes all and successfully reopens. This is not a global quota on detached futures. See docs/implementation/FILTER_MENU_ACCEPTANCE.md.",
+    "[Historical] VFS deterministic fake backend tests observe in-flight maximum, out-of-order completion, input-order results, failure/drop cleanup and no tail admission",
+    "[Historical] Cancellation/deadline tests include a backend that ignores its supplied OpContext; no forced syscall interruption is claimed"
+   ]
   },
   {
    "id": "REQ-ASY-023",
    "source": "docs/spec/05-async-runtime.md",
    "line": 213,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "2026-11-27: Refresh listing/stat/reconciliation run off UI thread; guarded queued Qt callback applies projection and model state. See docs/implementation/REFRESH.md.",
-    "Watcher consumes AsyncFd on Tokio; bounded acknowledged Qt queue callbacks alone request model updates, with watch serial/cancellation guards."
+    "install_runtime pins the UI thread before QML startup. Every Rust CXX-Qt queued callback verifies the calling thread. C++ row mutations verify both the Qt main thread and owner in release builds.",
+    "[Historical] 2026-11-27: Refresh listing/stat/reconciliation run off UI thread; guarded queued Qt callback applies projection and model state. See docs/implementation/REFRESH.md.",
+    "[Historical] Watcher consumes AsyncFd on Tokio; bounded acknowledged Qt queue callbacks alone request model updates, with watch serial/cancellation guards."
    ],
    "verification_evidence": [
-    "127 workspace tests; refresh GUI list/grid × normal/narrow PASS, persistent index/selection/pixel anchor/draft preservation, controlled replacement, read failure/recovery and owned-copy refresh; software/offscreen acceptance."
-   ],
-   "remaining": "This evidence covers the refresh path; comprehensive audit and native thread-affinity instrumentation across all integrations remain required."
+    "check-test-suite.py check_ui_dispatch covers all 60 queue sites. FILTER_RETAIN, REFRESH, TRASH and COPY_JOB exercised live callbacks. See docs/implementation/FILTER_MENU_ACCEPTANCE.md.",
+    "[Historical] 127 workspace tests; refresh GUI list/grid × normal/narrow PASS, persistent index/selection/pixel anchor/draft preservation, controlled replacement, read failure/recovery and owned-copy refresh; software/offscreen acceptance."
+   ]
   },
   {
    "id": "REQ-ASY-024",
@@ -4045,12 +4047,14 @@
    "source": "docs/spec/21-accessibility-i18n.md",
    "line": 394,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "[8602e7a] QT_TRANSLATE_NOOP with explicit context is used for the two plural literals that go through a trn() wrapper."
+    "Static message table uses QT_TRANSLATE_NOOP with explicit hics context. Both relative minute plurals use QT_TRANSLATE_N_NOOP.",
+    "[Historical] [8602e7a] QT_TRANSLATE_NOOP with explicit context is used for the two plural literals that go through a trn() wrapper."
    ],
    "verification_evidence": [
-    "[8602e7a] lupdate finds both; no static ActionSpec table exists yet, so the requirement is only partly exercised."
+    "check-translations.py runs lupdate on the C++ units and QML and compares contexts, sources, disambiguation and numerus with compiled EN/RU catalogs. See docs/implementation/FILTER_MENU_ACCEPTANCE.md.",
+    "[Historical] [8602e7a] lupdate finds both; no static ActionSpec table exists yet, so the requirement is only partly exercised."
    ]
   },
   {
@@ -4180,14 +4184,16 @@
    "source": "docs/spec/21-accessibility-i18n.md",
    "line": 474,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "cpp/format.cpp QLocale number/date helpers",
-    "PropertiesDialog.qml:88–89,123–124,134–135 uses Date.toLocaleString(Qt.locale()), correcting the initial suspicion that epoch strings are rendered directly",
-    "2026-11-30: CopyReportDialog summary/pagination/completed-step counters and Gallery position use Format.number; data-size decimal strings remain lossless."
+    "QLocale in FormatHelper covers numeric display, sizes, rates, exact bytes and dates. QML transfer, selection, search, history and storage counters now use Format.number. Machine identities and JSON measurements remain raw.",
+    "[Historical] cpp/format.cpp QLocale number/date helpers",
+    "[Historical] PropertiesDialog.qml:88–89,123–124,134–135 uses Date.toLocaleString(Qt.locale()), correcting the initial suspicion that epoch strings are rendered directly",
+    "[Historical] 2026-11-30: CopyReportDialog summary/pagination/completed-step counters and Gallery position use Format.number; data-size decimal strings remain lossless."
    ],
    "verification_evidence": [
-    "Read-only complete Rust→QML data-flow review; current root logs do not assert localized digit/group separators in report counters"
+    "LANGUAGE ru/en checks grouping of 1234567, one fractional digit, SI sizes, exact bytes and relative time. COPY_JOB verifies transfer rendering. See docs/implementation/FILTER_MENU_ACCEPTANCE.md.",
+    "[Historical] Read-only complete Rust→QML data-flow review; current root logs do not assert localized digit/group separators in report counters"
    ],
    "previous_evidence": {
     "status": "met",
@@ -4506,13 +4512,15 @@
    "source": "docs/spec/21-accessibility-i18n.md",
    "line": 558,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "HicsFileManager.qml:32–34 LayoutMirroring; FileDelegate/ListHeader exceptions",
-    "new Columns/Gallery/tree use their own geometry/controllers"
+    "ListHeader and FileDelegate mirror column order and resize direction together. Numeric content, glyphs and the path editor keep their semantic direction.",
+    "[Historical] HicsFileManager.qml:32–34 LayoutMirroring; FileDelegate/ListHeader exceptions",
+    "[Historical] new Columns/Gallery/tree use their own geometry/controllers"
    ],
    "verification_evidence": [
-    "application.cpp RTL checks app/root/address flags only; it does not assert visual positions, all exception icons or new views"
+    "FORCE_RTL with HEADER_GEOMETRY and RTL validates the gap, width deltas and Back/Forward. Compared frames with LTR. See docs/implementation/FILTER_MENU_ACCEPTANCE.md.",
+    "[Historical] application.cpp RTL checks app/root/address flags only; it does not assert visual positions, all exception icons or new views"
    ],
    "previous_evidence": {
     "status": "met",
@@ -4537,14 +4545,16 @@
    "source": "docs/spec/21-accessibility-i18n.md",
    "line": 559,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "src/row.rs make_row wraps display with isolate_name",
-    "core/tree.rs TreeRow.name uses display_one_line, FolderTree.qml displays it without FSI/PDI",
-    "CopyDialog.qml New folder in %1 inserts destination.location directly"
+    "Rust rows isolate names. Format.displayName normalizes directional controls and adds FSI and PDI at mixed-context boundaries in dialogs, sidebar, tooltips and accessibility text.",
+    "[Historical] src/row.rs make_row wraps display with isolate_name",
+    "[Historical] core/tree.rs TreeRow.name uses display_one_line, FolderTree.qml displays it without FSI/PDI",
+    "[Historical] CopyDialog.qml New folder in %1 inserts destination.location directly"
    ],
    "verification_evidence": [
-    "/tmp/hics-next-confirm-tests.log name_text helpers pass; no mixed-RTL Tree or copy-destination sentence assertion"
+    "RTL tests a Hebrew name with digits, a previously isolated value and an unmatched terminator. TRASH exercises the permanent removal summary. See docs/implementation/FILTER_MENU_ACCEPTANCE.md.",
+    "[Historical] /tmp/hics-next-confirm-tests.log name_text helpers pass; no mixed-RTL Tree or copy-destination sentence assertion"
    ],
    "previous_evidence": {
     "status": "met",
@@ -4570,14 +4580,16 @@
    "source": "docs/spec/21-accessibility-i18n.md",
    "line": 560,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "HicsFileManager.qml addressField disables mirroring and isolates path",
-    "ColumnsView.qml header text=folderModel.location or uri",
-    "CopyDialog.qml path and composite destination labels"
+    "Address editing stays raw and left aligned. Format.displayPath gives paths an LTR envelope with independently isolated segments for presentation in mixed labels.",
+    "[Historical] HicsFileManager.qml addressField disables mirroring and isolates path",
+    "[Historical] ColumnsView.qml header text=folderModel.location or uri",
+    "[Historical] CopyDialog.qml path and composite destination labels"
    ],
    "verification_evidence": [
-    "application.cpp RTL asserts address mirroring only; no segment-order assertions for Columns/Copy/Properties paths"
+    "RTL checks the raw address and the exact LRI, FSI and PDI sequence of a mixed Hebrew and numeric path. See docs/implementation/FILTER_MENU_ACCEPTANCE.md.",
+    "[Historical] application.cpp RTL asserts address mirroring only; no segment-order assertions for Columns/Copy/Properties paths"
    ],
    "previous_evidence": {
     "status": "met",
@@ -4893,12 +4905,14 @@
    "source": "docs/spec/21-accessibility-i18n.md",
    "line": 682,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "scripts/check-translations.py check_catalog checks eject contains извлеч and extract contains распакуй"
+    "StorageDialog/Eject and ArchiveActions/Extract have distinct RU translations. This terminology rule does not implement an archiver.",
+    "[Historical] scripts/check-translations.py check_catalog checks eject contains извлеч and extract contains распакуй"
    ],
    "verification_evidence": [
-    "Source inspection only; no current root acceptance log exercises mounted-volume eject and archive extraction UI"
+    "LANGUAGE ru/en validates both runtime translation contexts. test-check-translations.py rejects swapped terms. See docs/implementation/FILTER_MENU_ACCEPTANCE.md.",
+    "[Historical] Source inspection only; no current root acceptance log exercises mounted-volume eject and archive extraction UI"
    ],
    "previous_evidence": {
     "status": "met",
@@ -5817,12 +5831,14 @@
    "source": "docs/spec/14-keyboard.md",
    "line": 80,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "core/keymap.rs:Binding.chord/is_portable; QML Shortcut literals independent table"
+    "config.toml kbd.bindings arrays use canonical QKeySequence PortableText with round-trip verification. view.new_file and view.new_folder accept multiple sequences and kbd.disabled. Existing config edits preserve the keys.",
+    "[Historical] core/keymap.rs:Binding.chord/is_portable; QML Shortcut literals independent table"
    ],
    "verification_evidence": [
-    "/tmp/hics-next-confirm-tests.log:every_chord_is_in_portable_text PASS; не roundtrip пользовательского config"
+    "create-file-smoke.py --portable --case keyboard creates a real file using the second configured shortcut Ctrl+Alt+F12 and checks namespace, bytes and journal. Scope is binding format and multiplicity, not an editor or all actions. See docs/implementation/FILTER_MENU_ACCEPTANCE.md.",
+    "[Historical] /tmp/hics-next-confirm-tests.log:every_chord_is_in_portable_text PASS; не roundtrip пользовательского config"
    ],
    "previous_evidence": {
     "status": "met",
@@ -5944,12 +5960,14 @@
    "source": "docs/spec/14-keyboard.md",
    "line": 143,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "core/keymap.rs:EscapeState; FileView.qml:Key_Escape; Qt Popup closePolicy"
+    "Search inside HicsMenu consumes one Escape to clear its query. Native submenus, dialogs and view layers handle subsequent presses separately.",
+    "[Historical] core/keymap.rs:EscapeState; FileView.qml:Key_Escape; Qt Popup closePolicy"
    ],
    "verification_evidence": [
-    "next-confirm-tests escape_tests PASS; Gallery properties Escape PASS; одноуровневые проверки не доказывают все вложения"
+    "ESCAPE, MODALFOCUS and VIEW_MENU verify preserved parent, restored focus and a surviving window. See docs/implementation/FILTER_MENU_ACCEPTANCE.md.",
+    "[Historical] next-confirm-tests escape_tests PASS; Gallery properties Escape PASS; одноуровневые проверки не доказывают все вложения"
    ],
    "previous_evidence": {
     "status": "met",
@@ -6017,14 +6035,16 @@
    "source": "docs/spec/14-keyboard.md",
    "line": 158,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "qml/Hics/Files/PropertiesDialog.qml: modal=true, closePolicy, onOpened/onClosed",
-    "qml/Hics/Files/CopyDialog.qml: modal=true; job/cancel controls"
+    "Busy bookmark and batch dialogs allow Escape without cancelling their workers. Modal scopes keep focus inside the popup and suppress view changes.",
+    "[Historical] qml/Hics/Files/PropertiesDialog.qml: modal=true, closePolicy, onOpened/onClosed",
+    "[Historical] qml/Hics/Files/CopyDialog.qml: modal=true; job/cancel controls"
    ],
    "verification_evidence": [
-    "crates/hics-fm-qt/cpp/application.cpp HICS_FM_SMOKE_MODALFOCUS: 24 forward/back Tab presses assert focus ancestry; Escape checks opened=false",
-    "/tmp/hics-accept-menu.log: nested Properties reached and dismissed in TREE_COPY; does not assert complete Tab cycle"
+    "MODALFOCUS compares forward and backward focus sets after 64 keys per direction on nine dialog targets and verifies Escape. TRASH exercises permanent confirmation with an actual selection. See docs/implementation/FILTER_MENU_ACCEPTANCE.md.",
+    "[Historical] crates/hics-fm-qt/cpp/application.cpp HICS_FM_SMOKE_MODALFOCUS: 24 forward/back Tab presses assert focus ancestry; Escape checks opened=false",
+    "[Historical] /tmp/hics-accept-menu.log: nested Properties reached and dismissed in TREE_COPY; does not assert complete Tab cycle"
    ],
    "previous_evidence": {
     "status": "met",
@@ -6804,18 +6824,26 @@
    "source": "docs/spec/14-keyboard.md",
    "line": 683,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "config.toml kbd.bindings arrays use canonical QKeySequence PortableText with round-trip verification. view.new_file and view.new_folder accept multiple sequences and kbd.disabled. Existing config edits preserve the keys."
+   ],
+   "verification_evidence": [
+    "create-file-smoke.py --portable --case keyboard creates a real file using the second configured shortcut Ctrl+Alt+F12 and checks namespace, bytes and journal. Scope is binding format and multiplicity, not an editor or all actions. See docs/implementation/FILTER_MENU_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-KBD-078",
    "source": "docs/spec/14-keyboard.md",
    "line": 684,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "config.toml kbd.bindings arrays use canonical QKeySequence PortableText with round-trip verification. view.new_file and view.new_folder accept multiple sequences and kbd.disabled. Existing config edits preserve the keys."
+   ],
+   "verification_evidence": [
+    "create-file-smoke.py --portable --case keyboard creates a real file using the second configured shortcut Ctrl+Alt+F12 and checks namespace, bytes and journal. Scope is binding format and multiplicity, not an editor or all actions. See docs/implementation/FILTER_MENU_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-KBD-079",
@@ -8037,17 +8065,19 @@
    "source": "docs/spec/08-metadata.md",
    "line": 416,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-backend-local/src/sys/native.rs StatSync::Refresh→AT_STATX_FORCE_SYNC",
-    "rename.rs NoReplaceChecked",
-    "crates/hics-fm-qt/src/model.rs guarded_remove_source",
-    "crates/hics-fm-qt/src/move_tree.rs std::fs removal path"
+    "Permanent removal now joins checked rename, trash and retained-tree retirement in requiring refreshed no-follow statx observations. It verifies the pin then the name, strengthening listing identity before unlink.",
+    "[Historical] crates/hics-fm-backend-local/src/sys/native.rs StatSync::Refresh→AT_STATX_FORCE_SYNC",
+    "[Historical] rename.rs NoReplaceChecked",
+    "[Historical] crates/hics-fm-qt/src/model.rs guarded_remove_source",
+    "[Historical] crates/hics-fm-qt/src/move_tree.rs std::fs removal path"
    ],
    "verification_evidence": [
-    "backend rename guarded-source tests",
-    "move_entry removal replacement tests",
-    "Нет теста directory replacement GUI fallback"
+    "sys::removal replacement, symlink and directory test plus guarded rename and retirement tests. There is no atomic compare-and-unlink guarantee. See docs/implementation/FILTER_MENU_ACCEPTANCE.md.",
+    "[Historical] backend rename guarded-source tests",
+    "[Historical] move_entry removal replacement tests",
+    "[Historical] Нет теста directory replacement GUI fallback"
    ],
    "previous_evidence": {
     "status": "met",
@@ -11330,14 +11360,16 @@
    "source": "docs/spec/07-file-operations.md",
    "line": 180,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-backend-local/src/move_entry.rs::is_busy/removal_failed",
-    "crates/hics-fm-qt/src/move_tree.rs: remove_dir_all → String error"
+    "Busy move failures map to an incomplete outcome in both Move and Paste. No fabricated receipt or source deletion. Cross-device publication retains source data for review.",
+    "[Historical] crates/hics-fm-backend-local/src/move_entry.rs::is_busy/removal_failed",
+    "[Historical] crates/hics-fm-qt/src/move_tree.rs: remove_dir_all → String error"
    ],
    "verification_evidence": [
-    "move_entry::tests::busy_removal_reports_a_partial_result_and_keeps_the_source injects ETXTBSY/EBUSY",
-    "/tmp/hics-next-confirm-tests.log: этот тест PASS"
+    "busy_move_is_incomplete_without_a_fictitious_receipt classifies EBUSY and ETXTBSY with EACCES as control. test-removal-guest.sh checks real EBUSY and unchanged bytes. See docs/implementation/FILTER_MENU_ACCEPTANCE.md.",
+    "[Historical] move_entry::tests::busy_removal_reports_a_partial_result_and_keeps_the_source injects ETXTBSY/EBUSY",
+    "[Historical] /tmp/hics-next-confirm-tests.log: этот тест PASS"
    ],
    "previous_evidence": {
     "status": "met",
@@ -11435,14 +11467,16 @@
    "source": "docs/spec/07-file-operations.md",
    "line": 189,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "trash.rs reports EACCES/ENOENT/EROFS per operation with the affected path; immutable-flag (FS_IMMUTABLE_FL) detection and the dedicated UI messages are not implemented yet.",
-    "Trash failures map EACCES/EROFS/EBUSY/EXDEV/ENOENT to distinct Russian messages shown in the trash error banner; FS_IMMUTABLE_FL detection is still missing.",
-    "[2026-11-29 retained fallback] Qt maps Published trash outcome to localized retained-source/incomplete-copy explanation with destination URI and underlying reason; completed count is not incremented."
+    "EPERM checks the pinned descriptor for a supported immutable bit in permanent deletion and checked trash. EACCES, EBUSY and EROFS retain their separate error routes.",
+    "[Historical] trash.rs reports EACCES/ENOENT/EROFS per operation with the affected path; immutable-flag (FS_IMMUTABLE_FL) detection and the dedicated UI messages are not implemented yet.",
+    "[Historical] Trash failures map EACCES/EROFS/EBUSY/EXDEV/ENOENT to distinct Russian messages shown in the trash error banner; FS_IMMUTABLE_FL detection is still missing.",
+    "[Historical] [2026-11-29 retained fallback] Qt maps Published trash outcome to localized retained-source/incomplete-copy explanation with destination URI and underlying reason; completed count is not incremented."
    ],
    "verification_evidence": [
-    "[2026-11-29] /var/tmp/dpfm/: Rust message-route assertion added; overall errno/immutable acceptance and durable partial UI remain incomplete. Current suite result recorded separately in IMPLEMENTATION_STATUS.md."
+    "test-removal-guest.sh tests access, immutable, busy and read-only on disposable ext4. TRASH confirms actual UI deletion and safe confirmation. See docs/implementation/FILTER_MENU_ACCEPTANCE.md.",
+    "[Historical] [2026-11-29] /var/tmp/dpfm/: Rust message-route assertion added; overall errno/immutable acceptance and durable partial UI remain incomplete. Current suite result recorded separately in IMPLEMENTATION_STATUS.md."
    ]
   },
   {
@@ -13184,12 +13218,14 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 870,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-search/src/{lib,durable,documents}.rs: Four-second scan checkpoints and event-driven updates. Hard maximum during blocking extraction not measured."
+    "Tantivy publishes intermediate commits for dirty builds and refreshes at two-second checkpoints. Incremental checkpoints are provisional until the scan finishes.",
+    "[Historical] crates/hics-fm-search/src/{lib,durable,documents}.rs: Four-second scan checkpoints and event-driven updates. Hard maximum during blocking extraction not measured."
    ],
    "verification_evidence": [
-    "cargo test -p hics-fm-search, scripts/batch-rename-smoke.py --flow search"
+    "idle-acceptance.py observes on-disk checkpoints in a 1100-file batch. Intervals 2.17, 2.03, 1.64 s. test-search-io.sh verifies restart after process loss. See docs/implementation/FILTER_MENU_ACCEPTANCE.md.",
+    "[Historical] cargo test -p hics-fm-search, scripts/batch-rename-smoke.py --flow search"
    ]
   },
   {
@@ -13414,12 +13450,14 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 1090,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-search/src/{lib,durable,documents}.rs: 8 MiB input and selected ZIP XML bound, 1 MiB text cap, checks between pages and XML events. Single library calls cannot be interrupted."
+    "Application extracts documents in a reaped child. Shared limits are 8 MiB input, 1 MiB text and a two-second deadline including elapsed read time.",
+    "[Historical] crates/hics-fm-search/src/{lib,durable,documents}.rs: 8 MiB input and selected ZIP XML bound, 1 MiB text cap, checks between pages and XML events. Single library calls cannot be interrupted."
    ],
    "verification_evidence": [
-    "cargo test -p hics-fm-search, scripts/batch-rename-smoke.py --flow search"
+    "test-document-child.py invokes the application with DOCX, oversize and broken inputs. Library tests cover a stalled child, cancellation, large PDF and text. See docs/implementation/FILTER_MENU_ACCEPTANCE.md.",
+    "[Historical] cargo test -p hics-fm-search, scripts/batch-rename-smoke.py --flow search"
    ]
   },
   {
@@ -16002,17 +16040,18 @@
    "source": "docs/spec/13-interaction.md",
    "line": 1065,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "qml/Hics/Files/FileView.qml: Menu/Shift+F10 and identity-bound menu actions",
-    "qml/Hics/Files/FileDelegate.qml: right-button invocation preserving selected group",
-    "qml/Hics/Files/HicsFileManager.qml: open/open-with/properties action routing"
+    "Shared HicsMenu text filtering includes action labels and search keywords. Backspace removes a grapheme, Home/End navigate visible enabled actions. Native submenu and activation keys remain available.",
+    "[Historical] qml/Hics/Files/FileView.qml: Menu/Shift+F10 and identity-bound menu actions",
+    "[Historical] qml/Hics/Files/FileDelegate.qml: right-button invocation preserving selected group",
+    "[Historical] qml/Hics/Files/HicsFileManager.qml: open/open-with/properties action routing"
    ],
    "verification_evidence": [
-    "2026-11-27 build PASS; combined normal and narrow/reduced-motion GUI smoke PASS",
-    "crates/hics-fm-qt/cpp/application.cpp: mouse right-click selection semantics, Menu/Shift+F10 opening and Escape dismissal assertions"
-   ],
-   "remaining": "Only current list/icon views and single panel exist. No menu search, full ActionSpec/provider/submenu system, background menu, group opening/properties, real Wayland acceptance, or dedicated grid-context keyboard/mouse acceptance. Full shell popup animations and localization/accessibility acceptance remain unverified."
+    "VIEW_MENU verifies actual focus, hidden nonmatches at a rendered frame, keyword lookup, Backspace, Escape, submenu arrows and command execution. See docs/implementation/FILTER_MENU_ACCEPTANCE.md.",
+    "[Historical] 2026-11-27 build PASS; combined normal and narrow/reduced-motion GUI smoke PASS",
+    "[Historical] crates/hics-fm-qt/cpp/application.cpp: mouse right-click selection semantics, Menu/Shift+F10 opening and Escape dismissal assertions"
+   ]
   },
   {
    "id": "REQ-SEL-930",
@@ -19711,15 +19750,16 @@
    "source": "docs/spec/11-ui-architecture.md",
    "line": 178,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-qt/src/model.rs: toggle_hidden and RowInsertion plan",
-    "crates/hics-fm-qt/cpp/folder_model_shim.cpp: patch_rows"
+    "FolderModel publishes row deltas for filters and removals. No beginResetModel call remains in the Qt sources.",
+    "[Historical] crates/hics-fm-qt/src/model.rs: toggle_hidden and RowInsertion plan",
+    "[Historical] crates/hics-fm-qt/cpp/folder_model_shim.cpp: patch_rows"
    ],
    "verification_evidence": [
-    "HICS_FM_SMOKE_HIDDEN=1 combined Qt GUI smoke: zero modelReset, persistent index 1→2→1, malformed plan non-mutation, grouped mixed plan and retained SelectedRole PASS 2026-11-27"
-   ],
-   "remaining": "Same-directory reload/F5 still resets the model. Sorting/filter/search/live watcher and cross-generation stable identity paths remain incomplete. Large-catalog worker projection and latency/scroll acceptance unverified."
+    "smoke_filter_retention.inc observes modelReset on the real model while changing filters and refreshing the folder. SORT_ANCHOR checks persistent indexes. See docs/implementation/FILTER_MENU_ACCEPTANCE.md.",
+    "[Historical] HICS_FM_SMOKE_HIDDEN=1 combined Qt GUI smoke: zero modelReset, persistent index 1→2→1, malformed plan non-mutation, grouped mixed plan and retained SelectedRole PASS 2026-11-27"
+   ]
   },
   {
    "id": "REQ-UI-014",
@@ -21134,14 +21174,15 @@
    "source": "docs/spec/06-vfs.md",
    "line": 2001,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "Recent list reads only XBEL. Name search uses the stored device, inode, size and type from schema 6. The live directory model checks the selected identity."
+    "Warm name search and recent listings project stored metadata without stat of each target. Content retrieval separately verifies access before exposing text.",
+    "[Historical] Recent list reads only XBEL. Name search uses the stored device, inode, size and type from schema 6. The live directory model checks the selected identity."
    ],
    "verification_evidence": [
-    "scripts/test-search-io.sh checks zero target path accesses on 5000 rows each for recent and warm indexed name lookup. Full text checks 25 opens for 25 hits including 20 snippets, with no per-hit mount query. See docs/implementation/RECENT.md and docs/implementation/search-storage-acceptance.md."
-   ],
-   "remaining": "Full-text mode still checks file stamps and access to content. Generic search:// and recent:// routing is outstanding."
+    "test-search-io.sh traces 5000 name results and 5000 recent entries with zero target path calls, plus a separate 25-hit full text verification. See docs/implementation/FILTER_MENU_ACCEPTANCE.md.",
+    "[Historical] scripts/test-search-io.sh checks zero target path accesses on 5000 rows each for recent and warm indexed name lookup. Full text checks 25 opens for 25 hits including 20 snippets, with no per-hit mount query. See docs/implementation/RECENT.md and docs/implementation/search-storage-acceptance.md."
+   ]
   },
   {
    "id": "REQ-VFS-081",
@@ -21536,14 +21577,15 @@
    "source": "docs/spec/12-views.md",
    "line": 67,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "view_store.rs: state_body scroll; FileView.qml:captureRefreshAnchor/restoreRefreshAnchor; ColumnsView snapshots"
+    "Live list and grid store first EntryId plus offset across sorting, refresh and filtering with no stale pixel fallback. Columns retain source snapshots. Durable state codec uses EntryId and offset.",
+    "[Historical] view_store.rs: state_body scroll; FileView.qml:captureRefreshAnchor/restoreRefreshAnchor; ColumnsView snapshots"
    ],
    "verification_evidence": [
-    "/tmp/hics-next-confirm-tests.log: scroll_survives_a_round_trip_as_identity_and_offset PASS; Gallery GUI проверяет URI cursor, не persisted scroll"
+    "SORT_ANCHOR on list and grid checks persistent index, identity and offset. View state unit tests round-trip signed offsets. No claim of session-stable EntryId. See docs/implementation/FILTER_MENU_ACCEPTANCE.md.",
+    "[Historical] /tmp/hics-next-confirm-tests.log: scroll_survives_a_round_trip_as_identity_and_offset PASS; Gallery GUI проверяет URI cursor, не persisted scroll"
    ],
-   "remaining": "Sorting/filtering/navigation persistence, tree/columns and hardware/native performance acceptance remain incomplete.",
    "previous_evidence": {
     "status": "met",
     "implementation_evidence": [

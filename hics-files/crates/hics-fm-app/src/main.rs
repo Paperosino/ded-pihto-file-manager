@@ -6,6 +6,9 @@ use std::{
     process::ExitCode,
 };
 fn main() -> ExitCode {
+    if let Some(ok) = hics_fm_qt::document_process() {
+        return if ok { ExitCode::SUCCESS } else { ExitCode::FAILURE };
+    }
     match run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {

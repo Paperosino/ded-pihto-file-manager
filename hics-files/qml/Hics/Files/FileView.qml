@@ -807,7 +807,7 @@ FocusScope {
         return decodeURIComponent(name.length ? name : path)
     }
     readonly property string accessibilityName: accessibilityFolderName.length
-        ? qsTr("Contents of folder %1").arg(accessibilityFolderName)
+        ? qsTr("Contents of folder %1").arg(Format.displayName(accessibilityFolderName))
         : qsTr("Folder contents")
     /// Description for assistive technology (spec 21 §3.2 and REQ-A11Y-018): how many
     /// entries are visible and by which field the view is sorted, so the state of the
@@ -885,7 +885,7 @@ FocusScope {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         padding: Theme.small
-        text: qsTr("Icon size: %1 px").arg(root.iconSize)
+        text: qsTr("Icon size: %1 px").arg(Format.number(root.iconSize))
         color: Theme.mOnSurface
         background: Rectangle { color: Theme.surfaceContainerHigh; radius: Theme.radiusMedium; border.width: 1; border.color: Theme.outlineVariant }
         Accessible.role: Accessible.StaticText
@@ -1441,7 +1441,7 @@ FocusScope {
             const owner = root.activeDirectoryModel
             if (owner.busy || owner.refreshing || owner.sorting) return
             root.filterCursorAnchor = {owner: owner, viewport: loader.item, generation: root.viewGeneration,
-                snapshot: owner.rowSourceSnapshot(root.currentIndex)}
+                snapshot: owner.rowSourceSnapshot(root.currentIndex), scroll: root.scrollReceipt(loader.item)}
         }
         function onFilterStateChanged() {
             const anchor = root.filterCursorAnchor
@@ -1454,6 +1454,7 @@ FocusScope {
             const row = anchor.snapshot.length ? Math.max(-1, anchor.owner.rowForSourceSnapshot(anchor.snapshot)) : -1
             root.currentIndex = row
             anchor.viewport.currentIndex = row
+            root.restoreScroll(anchor.viewport, anchor.scroll)
         }
         function onModelAboutToBeReset() { root.cancelBand() }
         function onLayoutAboutToBeChanged() { root.cancelBand() }
@@ -1498,13 +1499,28 @@ FocusScope {
         if (treeActive || columnsActive || galleryActive) { refreshAnchor = null; return }
         const viewport = loader.item
         if (!viewport) return
+        refreshAnchor = {cursor: activeDirectoryModel.rowIdentity(currentIndex), oldCursor: currentIndex,
+                         scroll: scrollReceipt(viewport), mode: viewGeneration}
+    }
+    function scrollReceipt(viewport) {
         let first = -1
         for (let delta = 1; delta <= 10 && first < 0; ++delta)
             first = viewport.indexAt(1, viewport.contentY + delta)
         const item = first >= 0 ? viewport.itemAtIndex(first) : null
-        refreshAnchor = {cursor: activeDirectoryModel.rowIdentity(currentIndex), oldCursor: currentIndex,
-                         first: activeDirectoryModel.rowIdentity(first), offset: item ? item.y - viewport.contentY : 0,
-                         y: viewport.contentY, mode: viewGeneration}
+        return item ? {id: activeDirectoryModel.rowIdentity(first), offset: item.y - viewport.contentY} : null
+    }
+    function restoreScroll(viewport, receipt) {
+        if (!receipt) return
+        const first = activeDirectoryModel.rowForIdentity(receipt.id)
+        // A vanished anchor cannot authorize restoring an unrelated pixel position.
+        if (first < 0) return
+        viewport.forceLayout()
+        viewport.positionViewAtIndex(first, ListView.Beginning)
+        viewport.forceLayout()
+        const item = viewport.itemAtIndex(first)
+        if (!item) return
+        const bottom = viewport.originY + Math.max(0, viewport.contentHeight - viewport.height)
+        viewport.contentY = Math.max(viewport.originY, Math.min(bottom, item.y - receipt.offset))
     }
     function restoreRefreshAnchor() {
         const anchor = refreshAnchor
@@ -1517,12 +1533,7 @@ FocusScope {
             if (generation !== zoomGeneration || anchor.mode !== viewGeneration || treeActive || columnsActive || galleryActive || !loader.item) return
             const viewport = loader.item
             viewport.currentIndex = currentIndex
-            viewport.forceLayout()
-            const first = activeDirectoryModel.rowForIdentity(anchor.first)
-            if (first >= 0) { viewport.positionViewAtIndex(first, ListView.Beginning); viewport.forceLayout() }
-            const item = first >= 0 ? viewport.itemAtIndex(first) : null
-            const y = item ? item.y - anchor.offset : anchor.y
-            viewport.contentY = Math.max(viewport.originY, Math.min(viewport.originY + Math.max(0, viewport.contentHeight - viewport.height), y))
+            restoreScroll(viewport, anchor.scroll)
         })
     }
     /// One place that performs the switch, whatever the target mode.
@@ -1905,6 +1916,17 @@ FocusScope {
             id: listViewport
             anchors.fill: parent
             objectName: "listViewport"
+            // Start at the name column in RTL even when the canvas overflows.
+            // Preserve the distance from that edge while resizing a split pane.
+            readonly property real horizontalRange: Math.max(0, contentWidth - width)
+            property real previousRange: 0
+            onHorizontalRangeChanged: {
+                if (Qt.application.layoutDirection === Qt.RightToLeft) {
+                    const distance = Math.max(0, previousRange - contentX)
+                    contentX = Math.max(0, horizontalRange - distance)
+                }
+                previousRange = horizontalRange
+            }
             property real previousViewportHeight: 0
             // A first selection reveals footer actions and can shrink this
             // viewport after moveCursor positioned the row in the old geometry.

@@ -1,5 +1,6 @@
 pub(crate) mod acl_wire;
 mod native;
+pub(crate) mod removal;
 
 pub(crate) use native::{
     decode_records, is_nfs, kind, mkdir_at, open_at, read_directory, stat_at, stat_listing_at,

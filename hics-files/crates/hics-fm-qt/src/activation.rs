@@ -121,6 +121,7 @@ impl qobject::FileActivation {
                 return;
             }
             let _ = qt.queue(move |mut model| {
+                crate::require_gui_thread();
                 if cancellation.is_cancelled() || model.rust().generation != generation {
                     return;
                 }

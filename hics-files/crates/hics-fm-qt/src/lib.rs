@@ -8,6 +8,7 @@ mod clipboard;
 mod copy_job;
 mod copy_sources;
 mod index_search;
+pub use hics_fm_search::document_process;
 mod model;
 mod move_tree;
 mod operations;
@@ -28,10 +29,24 @@ mod trash_model;
 mod type_ahead;
 mod view_store;
 use std::sync::OnceLock;
+static GUI_THREAD: OnceLock<std::thread::ThreadId> = OnceLock::new();
+
+/// Called at the entry of every queued CXX-Qt callback, including release builds.
+fn require_gui_thread() {
+    assert_eq!(
+        GUI_THREAD.get(),
+        Some(&std::thread::current().id()),
+        "UI callback outside application thread"
+    );
+}
+
 static RUNTIME: OnceLock<tokio::runtime::Handle> = OnceLock::new();
 
 /// Register the application's runtime before constructing QML objects.
 pub fn install_runtime(handle: tokio::runtime::Handle) -> Result<(), tokio::runtime::Handle> {
+    if GUI_THREAD.set(std::thread::current().id()).is_err() {
+        return Err(handle);
+    }
     RUNTIME.set(handle)
 }
 

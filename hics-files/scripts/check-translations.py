@@ -247,7 +247,10 @@ def check_qml_contexts(directory: Path, problems: list[str]) -> None:
         return
     with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR", "/var/tmp")) as scratch:
         source = Path(scratch) / "qml.ts"
-        subprocess.run([tool, str(qml), "-no-obsolete", "-ts", str(source)],
+        inputs = [str(qml)]
+        cpp = directory.parent / "crates/hics-fm-qt/cpp"
+        inputs.extend(str(unit) for unit in sorted(cpp.glob("*.cpp")) if unit.name != "application.cpp")
+        subprocess.run([tool, *inputs, "-no-obsolete", "-ts", str(source)],
                        check=True, capture_output=True, timeout=60)
         required = lookup_keys(source)
         if not required:

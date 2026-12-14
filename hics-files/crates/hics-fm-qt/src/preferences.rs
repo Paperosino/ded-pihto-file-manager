@@ -17,6 +17,7 @@ mod qobject {
             READ,
             NOTIFY
         )]
+        #[qproperty(QString, bindings_json, cxx_name = "bindingsJson", READ, NOTIFY)]
         #[qproperty(bool, ready, READ, NOTIFY)]
         #[qproperty(bool, busy, READ, NOTIFY)]
         #[qproperty(QString, error, READ, NOTIFY)]
@@ -67,6 +68,7 @@ use toml_edit::{DocumentMut, value};
 
 /// Projection of one application-owned preference store, shared by all panels.
 pub struct PreferencesModelRust {
+    bindings_json: QString,
     rename_presets_json: QString,
     single_click_open: bool,
     rename_select_basename_only: bool,
@@ -81,6 +83,7 @@ pub struct PreferencesModelRust {
 impl Default for PreferencesModelRust {
     fn default() -> Self {
         Self {
+            bindings_json: QString::from("{}"),
             rename_presets_json: QString::from("[]"),
             single_click_open: false,
             rename_select_basename_only: true,
@@ -180,6 +183,7 @@ impl qobject::PreferencesModel {
                 .await
                 .unwrap_or_else(|error| Err(Failure::new("worker", error)));
             let _ = qt.queue(move |mut model| {
+                crate::require_gui_thread();
                 match result {
                     Ok(presets) => {
                         model.as_mut().rust_mut().rename_presets_json = QString::from(&presets);
@@ -244,20 +248,27 @@ impl qobject::PreferencesModel {
                 let path = config_path()
                     .ok_or_else(|| Failure::new("read", "no absolute configuration directory"))?;
                 match requested {
-                    Some(change) => save_setting(&path, change),
-                    None => load_policies(&path),
+                    Some(change) => save_setting(&path, change).map(|values| (values, None)),
+                    None => load_config(&path),
                 }
             })
             .await
             .unwrap_or_else(|error| Err(Failure::new("worker", error)));
             // The Qt queue's weak owner prevents callbacks into a destroyed engine.
-            let _ = qt.queue(move |mut model| model.as_mut().finish(result, requested.is_none()));
+            let _ = qt.queue(move |mut model| {
+                crate::require_gui_thread();
+                model.as_mut().finish(result, requested.is_none())
+            });
         });
     }
 
-    fn finish(mut self: Pin<&mut Self>, result: Result<(bool, bool), Failure>, loading: bool) {
+    fn finish(mut self: Pin<&mut Self>, result: Result<LoadedConfig, Failure>, loading: bool) {
         match result {
-            Ok((single_click, rename_basename)) => {
+            Ok(((single_click, rename_basename), bindings)) => {
+                if let Some(json) = bindings {
+                    self.as_mut().rust_mut().bindings_json = QString::from(&json);
+                    self.as_mut().bindings_json_changed();
+                }
                 self.as_mut().rust_mut().single_click_open = single_click;
                 self.as_mut().rust_mut().rename_select_basename_only = rename_basename;
                 self.as_mut().rust_mut().error = QString::default();
@@ -399,9 +410,16 @@ fn decode(bytes: &[u8]) -> Result<DocumentMut, Failure> {
     Ok(document)
 }
 
+#[cfg(test)]
 fn load_policies(path: &Path) -> Result<(bool, bool), Failure> {
+    load_config(path).map(|config| config.0)
+}
+
+type LoadedConfig = ((bool, bool), Option<String>);
+
+fn load_config(path: &Path) -> Result<LoadedConfig, Failure> {
     let Some(bytes) = read(path)? else {
-        return Ok((false, true));
+        return Ok(((false, true), Some("{}".into())));
     };
     let document = decode(&bytes).map_err(|error| {
         if error.code == "version" {
@@ -411,7 +429,30 @@ fn load_policies(path: &Path) -> Result<(bool, bool), Failure> {
         }
         error
     })?;
-    Ok(policies(&document))
+    let mut map = serde_json::Map::new();
+    if let Some(kbd) = document.get("kbd") {
+        for action in ["view.new_file", "view.new_folder"] {
+            let disabled =
+                kbd.get("disabled").and_then(|t| t.get(action)).and_then(toml_edit::Item::as_bool);
+            if disabled == Some(true) {
+                map.insert(action.to_string(), serde_json::json!([]));
+            } else if let Some(entry) = kbd.get("bindings").and_then(|t| t.get(action)) {
+                let invalid =
+                    || Failure::new("invalid", "expected a list of PortableText shortcuts");
+                let keys = entry.as_array().filter(|a| a.len() <= 16).ok_or_else(invalid)?;
+                let mut values = Vec::new();
+                for key in keys {
+                    values.push(
+                        key.as_str()
+                            .filter(|s| !s.is_empty() && s.len() <= 128)
+                            .ok_or_else(invalid)?,
+                    );
+                }
+                map.insert(action.to_string(), serde_json::json!(values));
+            }
+        }
+    }
+    Ok((policies(&document), Some(serde_json::Value::Object(map).to_string())))
 }
 
 fn policies(document: &DocumentMut) -> (bool, bool) {

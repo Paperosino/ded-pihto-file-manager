@@ -17,6 +17,10 @@
 #include <algorithm>
 
 namespace hics {
+static void requireGuiThread(const QObject* owner) {
+    if (!QThread::isMainThread() || owner->thread() != QThread::currentThread())
+        qFatal("FolderModelShim publication outside the GUI thread");
+}
 QString hics_mime_description(const QString& mime) {
     // Even a name lookup may initialize/check the on-disk shared MIME database.
     // Refuse UI calls before constructing the database (including release builds).
@@ -135,7 +139,7 @@ void FolderModelShim::queueClipboard(ClipboardKind kind) {
     queueClipboardSnapshot(uris, kind);
 }
 void FolderModelShim::queueClipboardSnapshot(const QVector<QString>& uris, ClipboardKind kind) {
-    Q_ASSERT(QThread::currentThread() == thread());
+    requireGuiThread(this);
     constexpr qsizetype limit = 4 * 1024 * 1024;
     QVector<QString> snapshot;
     qsizetype size = 0;
@@ -238,7 +242,7 @@ QHash<int, QByteArray> FolderModelShim::roleNames() const {
     return roles;
 }
 void FolderModelShim::update_selection(::rust::Slice<const SelectionChange> changes) {
-    Q_ASSERT(QThread::currentThread() == thread());
+    requireGuiThread(this);
     int first = count(), last = -1;
     for (const auto& change : changes) {
         if (change.row < 0 || change.row >= count()) continue;
@@ -250,7 +254,7 @@ void FolderModelShim::update_selection(::rust::Slice<const SelectionChange> chan
     if (last >= first) emit dataChanged(index(first), index(last), {SelectedRole});
 }
 bool FolderModelShim::reorder_rows(::rust::Slice<const uint64_t> identities) {
-    Q_ASSERT(QThread::currentThread() == thread());
+    requireGuiThread(this);
     if (identities.size() != static_cast<size_t>(count())) return false;
     QHash<quint64,int> positions;
     for (int row=0; row<count(); ++row) {
@@ -284,7 +288,7 @@ bool FolderModelShim::reorder_rows(::rust::Slice<const uint64_t> identities) {
     return true;
 }
 bool FolderModelShim::update_rows(::rust::Slice<const RowInsertion> updates) {
-    Q_ASSERT(QThread::currentThread() == thread());
+    requireGuiThread(this);
     int previous=-1;
     for(const auto& update:updates) {
         if(update.row<=previous || update.row>=count() || update.entry.id!=m_rows[update.row].id) return false;
@@ -341,7 +345,7 @@ bool FolderModelShim::update_rows(::rust::Slice<const RowInsertion> updates) {
     return true;
 }
 bool FolderModelShim::patch_rows(::rust::Slice<const int32_t> removed, ::rust::Slice<const RowInsertion> inserted) {
-    Q_ASSERT(QThread::currentThread() == thread());
+    requireGuiThread(this);
     if (removed.size() > static_cast<size_t>(count())) return false;
     int previous = -1;
     for (const auto row : removed) {
@@ -396,11 +400,15 @@ bool FolderModelShim::patch_rows(::rust::Slice<const int32_t> removed, ::rust::S
     return true;
 }
 void FolderModelShim::clear_rows() {
-    Q_ASSERT(QThread::currentThread() == thread());
-    beginResetModel(); m_rows.clear(); endResetModel(); emit countChanged();
+    requireGuiThread(this);
+    if (m_rows.isEmpty()) return;
+    beginRemoveRows({},0,count()-1);
+    m_rows.clear();
+    endRemoveRows();
+    emit countChanged();
 }
 void FolderModelShim::append_rows(::rust::Slice<const UiRow> rows) {
-    Q_ASSERT(QThread::currentThread() == thread());
+    requireGuiThread(this);
     if (rows.empty() || rows.size() > static_cast<size_t>(std::numeric_limits<int>::max() - count())) return;
     const int first=count();
     beginInsertRows({}, first, first + static_cast<int>(rows.size()) - 1);

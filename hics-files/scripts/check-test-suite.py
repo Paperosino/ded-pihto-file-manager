@@ -491,9 +491,27 @@ def measure_suite() -> tuple[int, float] | None:
     return passed, elapsed
 
 
+def check_ui_dispatch() -> list[str]:
+    """Every queued Rust callback must check affinity before touching QML."""
+    failures = []
+    checked = 0
+    for path in (CRATES / "hics-fm-qt/src").rglob("*.rs"):
+        source = path.read_text()
+        for call in re.finditer(r"\.queue\s*\(", source):
+            if not re.match(r"\s*(?:move\s*)?\|[^|]*\|\s*\{\s*crate::require_gui_thread\(\);",
+                            source[call.end():call.end() + 256]):
+                line = source.count("\n", 0, call.start()) + 1
+                failures.append(f"{path}:{line}: missing UI thread check before queued work")
+            checked += 1
+    if not checked:
+        failures.append("No CXX-Qt queued callbacks inspected")
+    return failures
+
+
 def main() -> int:
     checks = [
         ("REQ-TEST-001 sleeps/network/display/root", lambda: check_no_sleeps() + check_no_network() + check_no_display() + check_no_root()),
+        ("REQ-ASY-023 queued UI callback affinity", check_ui_dispatch),
         ("REQ-TEST-003 single command", check_single_command),
         ("REQ-TEST-007 generated fixtures", check_fixtures_generated),
         ("REQ-TEST-009 skips are counted", check_skip_reporting),

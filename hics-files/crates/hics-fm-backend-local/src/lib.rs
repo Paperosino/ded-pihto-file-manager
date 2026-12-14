@@ -33,6 +33,7 @@ mod watch;
 mod xattr_fd;
 pub use prepare::{PreparedFile, PreparedOpen};
 mod sys;
+pub use sys::removal::remove_checked;
 
 use std::{
     ffi::OsStr,
@@ -236,11 +237,17 @@ fn start_listing(
     }
     let runtime = tokio::runtime::Handle::try_current()
         .map_err(|_| VfsError::InvalidInput("listing requires a running Tokio runtime".into()))?;
+    static LISTINGS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(64);
+    let slot = std::sync::Arc::new(
+        LISTINGS.try_acquire().map_err(|_| VfsError::BackendUnavailable { scheme: "file" })?,
+    );
+    let producer_slot = slot.clone();
     let (sender, receiver) = listing_channel();
     let context = context.child();
     let stream_context = context.clone();
     let uri = uri.clone();
     let worker = tokio::task::spawn_blocking(move || {
+        let _slot = producer_slot;
         let send = |value| -> Result<(), VfsError> {
             // This block_on runs only on the dedicated blocking FS pool, never a runtime/UI thread.
             runtime.block_on(async {
@@ -264,7 +271,7 @@ fn start_listing(
             let _ = send(Err(error));
         }
     });
-    Ok(DirStream::new(receiver, stream_context, worker))
+    Ok(DirStream::new(receiver, stream_context, worker).with_admission(slot))
 }
 
 /// A child URI from a parent and an entry name.

@@ -142,6 +142,7 @@ impl qobject::PreviewModel {
             }
             .await;
             let _ = qt.queue(move |mut model| {
+                crate::require_gui_thread();
                 if !accept_reply(generation, model.rust().generation, &cancellation) {
                     return;
                 }

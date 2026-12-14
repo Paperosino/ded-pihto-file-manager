@@ -75,18 +75,20 @@ Item {
             anchors.rightMargin: Theme.medium
             readonly property real gap: header.columnGap
             // Same mirroring rule as the rows: the header never flips.
+            readonly property bool rtl: Qt.application.layoutDirection === Qt.RightToLeft
             LayoutMirroring.enabled: false
-            LayoutMirroring.childrenInherit: false
+            LayoutMirroring.childrenInherit: true
             // Match the row's five slots and four gaps, including its icon.
             Item {
                 id: iconSlot
+                x: parent.rtl ? parent.width - width : 0
                 width: header.iconWidth
                 height: parent.height
             }
             Item {
                 id: nameSlot
                 objectName: "headerNameSlot"
-                x: iconSlot.x + iconSlot.width + parent.gap
+                x: parent.rtl ? iconSlot.x - parent.gap - width : iconSlot.x + iconSlot.width + parent.gap
                 width: header.nameWidth
                 implicitHeight: header.implicitHeight
                 HeaderCell {
@@ -106,7 +108,7 @@ Item {
             Item {
                 objectName: "headerSizeSlot"
                 id: sizeSlot
-                x: nameSlot.x + nameSlot.width + parent.gap
+                x: parent.rtl ? nameSlot.x - parent.gap - width : nameSlot.x + nameSlot.width + parent.gap
                 width: header.sizeWidth
                 implicitHeight: header.implicitHeight
                 HeaderCell {
@@ -126,7 +128,7 @@ Item {
             Item {
                 id: modifiedSlot
                 objectName: "headerModifiedSlot"
-                x: sizeSlot.x + sizeSlot.width + parent.gap
+                x: parent.rtl ? sizeSlot.x - parent.gap - width : sizeSlot.x + sizeSlot.width + parent.gap
                 width: header.modifiedWidth
                 implicitHeight: header.implicitHeight
                 HeaderCell {
@@ -146,7 +148,7 @@ Item {
             Item {
                 objectName: "headerTypeSlot"
                 id: typeSlot
-                x: modifiedSlot.x + modifiedSlot.width + parent.gap
+                x: parent.rtl ? modifiedSlot.x - parent.gap - width : modifiedSlot.x + modifiedSlot.width + parent.gap
                 width: header.typeWidth
                 implicitHeight: header.implicitHeight
                 Label {
@@ -174,7 +176,7 @@ Item {
             objectName: "sizeResizeHandle"
             // Read the layout positions explicitly so its later geometry changes invalidate
             // this binding. mapToItem alone does not subscribe to the slot's changing x.
-            x: row.x + modifiedSlot.x - header.columnGap / 2 - header.handleWidth / 2
+            x: row.x + modifiedSlot.x + (row.rtl ? modifiedSlot.width + header.columnGap / 2 : -header.columnGap / 2) - header.handleWidth / 2
             width: header.handleWidth
             height: header.implicitHeight
             z: 1
@@ -199,13 +201,13 @@ Item {
                 // The handle itself may move during resize: measure both events in the
                 // fixed header row, so a second move does not subtract that movement again.
                 onPressed: mouse => {
-                    startX = handle.mapToItem(headerColumnRow, mouse.x, mouse.y).x
+                    startX = handle.mapToItem(header, mouse.x, mouse.y).x
                     startWidth = header.sizeWidth
                 }
                 onPositionChanged: mouse => {
                     if (!pressed) return
-                    const currentX = handle.mapToItem(headerColumnRow, mouse.x, mouse.y).x
-                    header.setColumnWidth(1, startWidth + (currentX - startX))
+                    const currentX = handle.mapToItem(header, mouse.x, mouse.y).x
+                    header.setColumnWidth(1, startWidth + (row.rtl ? startX - currentX : currentX - startX))
                 }
                 onDoubleClicked: header.autoFit(1)
             }

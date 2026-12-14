@@ -29,8 +29,8 @@ Dialog {
         }
     }
     function fullText(row) {
-        const lines = [row.detail || "", "", qsTr("Source: %1").arg(row.uri)]
-        if (row.targetUri) lines.push(qsTr("Destination: %1").arg(row.targetUri))
+        const lines = [row.detail || "", "", qsTr("Source: %1").arg(Format.displayPath(row.uri))]
+        if (row.targetUri) lines.push(qsTr("Destination: %1").arg(Format.displayPath(row.targetUri)))
         if (row.operationId) lines.push(qsTr("Operation: %1").arg(row.operationId))
         if (row.logicalBytes !== undefined) lines.push(qsTr("Data size: %1").arg(Format.dataSizeText(typeof row.logicalBytes === "string" ? row.logicalBytes : "") || qsTr("Unavailable")))
         if (row.metadataWarnings) {
@@ -40,7 +40,7 @@ Dialog {
         }
         if (row.completedSteps) {
             lines.push("", qsTr("Tree steps completed: %1").arg(Format.number(row.completedStepCount || row.completedSteps.length)))
-            for (const step of row.completedSteps) lines.push(step.operationId + " → " + step.targetUri)
+            for (const step of row.completedSteps) lines.push(step.operationId + " → " + Format.displayPath(step.targetUri))
             if (row.completedStepCount > row.completedSteps.length) lines.push(qsTr("The first 25 steps are shown. The full list is in the saved JSON report."))
         }
         return lines.join("\n")
@@ -154,7 +154,7 @@ Dialog {
                 background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusMedium; border.color: Theme.outlineVariant; border.width: 1 }
                 contentItem: ColumnLayout {
                     spacing: Theme.spaceXS
-                    Label { Layout.fillWidth: true; text: resultRow.modelData.name || resultRow.modelData.uri; textFormat: Text.PlainText; color: Theme.mOnSurface; elide: Text.ElideRight }
+                    Label { Layout.fillWidth: true; text: resultRow.modelData.name ? Format.displayName(resultRow.modelData.name) : Format.displayPath(resultRow.modelData.uri); textFormat: Text.PlainText; color: Theme.mOnSurface; elide: Text.ElideRight }
                     Label { Layout.fillWidth: true; text: dialog.statusText(resultRow.modelData); color: resultRow.modelData.status === "error" || resultRow.modelData.uncertain ? Theme.error : Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
                     Label { Layout.fillWidth: true; text: resultRow.modelData.detail || ""; textFormat: Text.PlainText; color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight }
                     ToolbarButton { objectName: "copyReportDetails"; text: resultRow.expanded ? qsTr("Hide details") : qsTr("Details"); onClicked: resultRow.expanded = !resultRow.expanded }
@@ -179,7 +179,7 @@ Dialog {
                             selectionColor: Theme.primaryContainer
                             selectedTextColor: Theme.mOnSurface
                             background: Rectangle { color: Theme.surfaceContainerLow; radius: Theme.radiusSmall }
-                            Accessible.name: qsTr("Result details: %1").arg(resultRow.modelData.name || resultRow.modelData.uri)
+                            Accessible.name: qsTr("Result details: %1").arg(resultRow.modelData.name ? Format.displayName(resultRow.modelData.name) : Format.displayPath(resultRow.modelData.uri))
                         }
                     }
                 }

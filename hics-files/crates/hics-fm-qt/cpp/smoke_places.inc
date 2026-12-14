@@ -307,6 +307,7 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PLACES")) {
     if (p.stage == 2) {
         if (!ready()) return;
         if (model->property("location").toString() != "/") { fail("root destination did not navigate"); return; }
+        if (narrow && drawer->property("visible").toBool()) return;
         if (!pointer(root->findChild<QQuickItem*>("homeButton"))) { fail("cannot return Home"); return; }
         p.stage = 3; return;
     }
@@ -351,6 +352,7 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PLACES")) {
         if (!ready()) return;
         if (!entry("XDG_DOCUMENTS_DIR").value("bookmarkId").toString().isEmpty()) { fail("Delete did not remove only bookmark"); return; }
         if (!QFileInfo(QDir::homePath() + "/Documents").isDir()) { fail("bookmark Delete removed folder"); return; }
+        if (narrow && !drawer->property("opened").toBool()) return;
         key(Qt::Key_F9); p.stage = 11; return;
     }
     if (p.stage == 11) {

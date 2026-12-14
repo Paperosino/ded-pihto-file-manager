@@ -44,6 +44,32 @@ def check(root, env):
             try:
                 committed()
                 assert power.samples >= 2 and meta.exists()
+                # A background pass processes at most 200 files/s. A 1100-file
+                # refresh therefore spans the 5 s checkpoint deadline.
+                import json, time
+                initial = meta.stat().st_ino
+                start = time.monotonic()
+                for i in range(1100):
+                    (root/'home'/f'burst-{i}').touch()
+                seen = initial
+                intervals = []
+                while time.monotonic()-start < 20:
+                    if select.select([proc.stdout], [], [], 0.02)[0]:
+                        assert proc.stdout.readline().strip() == b'committed'
+                        break
+                    if not meta.exists() or meta.stat().st_ino == seen:
+                        continue
+                    seen = meta.stat().st_ino
+                    payload = json.loads(meta.read_bytes()).get("payload")
+                    if payload and json.loads(payload)['version'] == 0:
+                        intervals.append(time.monotonic()-start)
+                else:
+                    raise AssertionError("no final refresh commit")
+                total=time.monotonic()-start
+                ages=[b-a for a,b in zip([0]+intervals,intervals+[total])]
+                assert intervals and max(ages)<5, ages
+                print("PASS incremental checkpoint intervals",ages)
+                assert json.loads(json.loads(meta.read_bytes())['payload'])['version'] > 0
                 config.write_text('version=1\n[search.index]\nenabled=false\n')
                 committed()
                 assert not meta.exists()

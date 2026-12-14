@@ -961,6 +961,10 @@
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>Details table</source>
+            <translation>Details table</translation>
+        </message>
+        <message>
             <source>on disk</source>
             <translation>on disk</translation>
         </message>
@@ -2500,6 +2504,10 @@ Last observed location: %2
             <translation>The filesystem is read-only.</translation>
         </message>
         <message>
+            <source>The immutable flag prevents removing this object.</source>
+            <translation>The immutable flag prevents removing this object.</translation>
+        </message>
+        <message>
             <source>Another process is using this object.</source>
             <translation>Another process is using this object.</translation>
         </message>
@@ -2766,6 +2774,14 @@ Details: %2</translation>
             <source>Move %1 to %2</source>
             <translation>Move %1 to %2</translation>
         </message>
+        <message>
+            <source>%1, unavailable</source>
+            <translation>%1, unavailable</translation>
+        </message>
+        <message>
+            <source>%1 — unavailable</source>
+            <translation>%1 — unavailable</translation>
+        </message>
     </context>
     <context>
         <name>BookmarkEditor</name>
@@ -3015,6 +3031,10 @@ Details: %2</translation>
         <message>
             <source>Cancel operation</source>
             <translation>Cancel operation</translation>
+        </message>
+        <message>
+            <source>Letter case (%1)</source>
+            <translation>Letter case (%1)</translation>
         </message>
     </context>
     <context>
@@ -3907,6 +3927,168 @@ Details: %2</translation>
         <message>
             <source>Check the destination before retrying. The transfer could not be confirmed.</source>
             <translation>Check the destination before retrying. The transfer could not be confirmed.</translation>
+        </message>
+        <message>
+            <source>Connected · Remote folder</source>
+            <translation>Connected · Remote folder</translation>
+        </message>
+        <message>
+            <source>Offline · %1</source>
+            <translation>Offline · %1</translation>
+        </message>
+        <message>
+            <source>%1 · %2</source>
+            <translation>%1 · %2</translation>
+        </message>
+    </context>
+    <context>
+        <name>ArchiveActions</name>
+        <message>
+            <source>Extract</source>
+            <translation>Extract</translation>
+        </message>
+    </context>
+    <context>
+        <name>FormatHelper</name>
+        <message>
+            <source>B</source>
+            <translation>B</translation>
+        </message>
+        <message>
+            <source>%1/s</source>
+            <translation>%1/s</translation>
+        </message>
+    </context>
+    <context>
+        <name>hics::ClipboardPipeReader</name>
+        <message>
+            <source>Чтение буфера обмена отменено: данные или цель изменились.</source>
+            <translation>Clipboard reading was cancelled because the data or destination changed.</translation>
+        </message>
+    </context>
+    <context>
+        <name>hics::FolderModelShim</name>
+        <message>
+            <source>Выделение слишком велико для копирования текста (лимит 4 МиБ).</source>
+            <translation>The selection is too large to copy as text (4 MiB limit).</translation>
+        </message>
+        <message>
+            <source>Выделение слишком велико для файлового буфера (лимит 4 МиБ или 10000 элементов).</source>
+            <translation>The selection exceeds the file clipboard limit of 4 MiB or 10,000 items.</translation>
+        </message>
+        <message>
+            <source>Не удалось подготовить файловый буфер: %1</source>
+            <translation>Could not prepare files for the clipboard: %1</translation>
+        </message>
+        <message>
+            <source>Подготовка отменена: буфер изменился или начато другое копирование.</source>
+            <translation>Clipboard preparation was cancelled because the clipboard changed or another copy started.</translation>
+        </message>
+        <message>
+            <source>Счётчик буфера обмена исчерпан. Перезапустите приложение.</source>
+            <translation>The clipboard counter is exhausted. Restart the application.</translation>
+        </message>
+    </context>
+    <context>
+        <name>hics::PortalClient</name>
+        <message>
+            <source>Время ожидания открытия файла истекло</source>
+            <translation>Opening the file timed out</translation>
+        </message>
+        <message>
+            <source>Исчерпан счётчик запросов</source>
+            <translation>The request counter is exhausted</translation>
+        </message>
+        <message>
+            <source>Не удалось открыть файл в приложении</source>
+            <translation>Could not open the file in the application</translation>
+        </message>
+        <message>
+            <source>Не удалось передать дескриптор файла</source>
+            <translation>Could not transfer the file descriptor</translation>
+        </message>
+        <message>
+            <source>Не удалось подписаться на ответ службы открытия</source>
+            <translation>Could not subscribe to the file opening service response</translation>
+        </message>
+        <message>
+            <source>Не удалось проверить поддержку выбора приложения</source>
+            <translation>Could not check whether application selection is supported</translation>
+        </message>
+        <message>
+            <source>Служба не поддерживает выбор приложения</source>
+            <translation>The service does not support application selection</translation>
+        </message>
+        <message>
+            <source>Служба открытия вернула неверный идентификатор запроса</source>
+            <translation>The file opening service returned an invalid request ID</translation>
+        </message>
+        <message>
+            <source>Служба открытия файлов была остановлена</source>
+            <translation>The file opening service stopped</translation>
+        </message>
+        <message>
+            <source>Служба открытия файлов недоступна</source>
+            <translation>The file opening service is unavailable</translation>
+        </message>
+        <message>
+            <source>Служба открытия файлов: %1</source>
+            <translation>File opening service: %1</translation>
+        </message>
+    </context>
+    <context>
+        <name>hics::WaylandClipboardReader</name>
+        <message>
+            <source>External file paste requires a runtime with native clipboard support.</source>
+            <translation>External file paste requires a runtime with native clipboard support.</translation>
+        </message>
+        <message>
+            <source>Буфер обмена пуст или изменился.</source>
+            <translation>The clipboard is empty or has changed.</translation>
+        </message>
+        <message>
+            <source>Дайте окну фокус и повторите вставку.</source>
+            <translation>Focus the window and try pasting again.</translation>
+        </message>
+        <message>
+            <source>Источник буфера обмена не ответил вовремя.</source>
+            <translation>The clipboard source timed out.</translation>
+        </message>
+        <message>
+            <source>Не удалось запросить актуальный буфер обмена.</source>
+            <translation>Could not request the current clipboard contents.</translation>
+        </message>
+        <message>
+            <source>Не удалось начать чтение буфера обмена.</source>
+            <translation>Could not start reading the clipboard.</translation>
+        </message>
+        <message>
+            <source>Не удалось создать канал буфера обмена.</source>
+            <translation>Could not create the clipboard pipe.</translation>
+        </message>
+        <message>
+            <source>Ожидание буфера обмена отменено или источник не ответил.</source>
+            <translation>The clipboard request was cancelled or the source did not respond.</translation>
+        </message>
+        <message>
+            <source>Ожидание буфера обмена отменено.</source>
+            <translation>Waiting for clipboard data was cancelled.</translation>
+        </message>
+        <message>
+            <source>Ожидание копирования отменено.</source>
+            <translation>Waiting for the copy was cancelled.</translation>
+        </message>
+        <message>
+            <source>Подготовка буфера обмена не завершилась за 5 секунд. Повторите вставку.</source>
+            <translation>The clipboard was not ready after 5 seconds. Try pasting again.</translation>
+        </message>
+        <message>
+            <source>Файловый буфер Wayland недоступен. Дайте окну фокус и повторите вставку.</source>
+            <translation>The Wayland file clipboard is unavailable. Focus the window and try pasting again.</translation>
+        </message>
+        <message>
+            <source>Чтение буфера обмена отменено: данные или цель изменились.</source>
+            <translation>Clipboard reading was cancelled because the data or destination changed.</translation>
         </message>
     </context>
 </TS>

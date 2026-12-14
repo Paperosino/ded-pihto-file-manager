@@ -82,6 +82,7 @@ impl qobject::SearchModel {
                 .and_then(Result::ok)
                 .unwrap_or_else(|| r#"{"failed":true,"rows":[]}"#.to_owned());
             let _ = qt.queue(move |mut model| {
+                crate::require_gui_thread();
                 if token.is_cancelled() {
                     return;
                 }
@@ -119,7 +120,7 @@ impl qobject::SearchModel {
                 _=token.cancelled()=>return,
                 value=tokio::time::timeout(std::time::Duration::from_millis(200),request)=>value.ok().flatten(),
             };
-            let _=qt.queue(move|mut model|{
+            let _=qt.queue(move|mut model|{ crate::require_gui_thread();
                 if token.is_cancelled(){return}
                 model.as_mut().set_busy(false);
                 if !token.is_cancelled(){model.recent_resolved(QString::from(&result.unwrap_or_default()));}
@@ -168,6 +169,7 @@ impl qobject::SearchModel {
                                 let live = token.clone();
                                 if qt
                                     .queue(move |mut model| {
+                                        crate::require_gui_thread();
                                         if !live.is_cancelled() {
                                             let next = model.rust().revision.wrapping_add(1);
                                             model.as_mut().set_revision(next);
@@ -240,6 +242,7 @@ impl qobject::SearchModel {
                                         let current = worker.clone();
                                         updates
                                             .queue(move |mut model| {
+                                                crate::require_gui_thread();
                                                 if current.is_cancelled() {
                                                     return;
                                                 }
@@ -277,6 +280,7 @@ impl qobject::SearchModel {
                 None => r#"{"failed":true,"rows":[]}"#.to_owned(),
             };
             let _ = qt.queue(move |mut model| {
+                crate::require_gui_thread();
                 if token.is_cancelled() {
                     return;
                 }

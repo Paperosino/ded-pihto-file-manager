@@ -41,6 +41,7 @@ pub(super) fn start(mut model: Pin<&mut qobject::StorageModel>) {
                 let (sent, received) = tokio::sync::oneshot::channel();
                 if qt
                     .queue(move |mut model| {
+                        crate::require_gui_thread();
                         if !active.is_cancelled() {
                             if model
                                 .rust()

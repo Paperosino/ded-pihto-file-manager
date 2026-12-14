@@ -148,6 +148,8 @@ pub(crate) async fn create_file(
 /// Journaled GUI move outcome. A copied source is never reported as a completed move.
 pub(crate) enum MoveResult {
     Renamed,
+    /// No copy is implied: the rename or guarded copy refused a busy object.
+    Busy,
     SourceRetained(Box<Receipt>),
 }
 
@@ -157,7 +159,23 @@ pub(crate) async fn move_entry(
     expected: hics_fm_vfs::LocalIdentity,
     context: OpContext,
 ) -> Result<MoveResult, OperationError> {
-    move_entry_with_engine(engine().await?, source, target, expected, context).await
+    classify_move(move_entry_with_engine(engine().await?, source, target, expected, context).await)
+}
+
+fn classify_move(result: Result<MoveResult, OperationError>) -> Result<MoveResult, OperationError> {
+    match result {
+        Err(OperationError::Backend(hics_fm_vfs::VfsError::Io { source, .. }))
+            if matches!(source.raw_os_error(), Some(libc::EBUSY | libc::ETXTBSY)) =>
+        {
+            Ok(MoveResult::Busy)
+        },
+        other => other,
+    }
+}
+
+pub(crate) fn busy_move_detail() -> String {
+    let reason = crate::model::message("trash_busy", &[]).to_string();
+    crate::model::message("move_tree_incomplete", &[&reason]).to_string()
 }
 
 async fn move_entry_with_engine(
@@ -316,6 +334,22 @@ mod move_tests {
     type TestResult = Result<(), Box<dyn std::error::Error>>;
     fn uri(path: &Path) -> Result<Uri, hics_fm_core::UriError> {
         Uri::from_absolute_bytes(path.as_os_str().as_bytes())
+    }
+    #[test]
+    fn busy_move_is_incomplete_without_a_fictitious_receipt() {
+        let classify = |errno| {
+            classify_move(Err(OperationError::Backend(hics_fm_vfs::VfsError::Io {
+                source: std::io::Error::from_raw_os_error(errno),
+                uri: None,
+            })))
+        };
+        for errno in [libc::EBUSY, libc::ETXTBSY] {
+            assert!(
+                matches!(classify(errno), Ok(MoveResult::Busy)),
+                "errno {errno} must retain the source and stop"
+            );
+        }
+        assert!(classify(libc::EACCES).is_err(), "permission failure must not be reported as busy");
     }
     fn context() -> OpContext {
         OpContext::new(DirGeneration(1))

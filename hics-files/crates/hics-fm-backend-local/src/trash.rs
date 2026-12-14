@@ -1490,12 +1490,14 @@ fn trash_impl(original: &Path, expected: Option<LocalIdentity>) -> Result<Trashe
     let target = files_dir.join(&name);
     let moved = (|| {
         let target_dir = open_directory(&files_dir)?;
-        if let Some((parent, source_name, _pin, identity)) = &checked_source {
+        if let Some((parent, source_name, pin, identity)) = &checked_source {
             if observe_source(parent, source_name.as_bytes(), &uri)? != *identity {
                 return Err(VfsError::SourceChanged { uri: uri.clone() });
             }
             rename_noreplace(parent, OsStr::from_bytes(source_name.as_bytes()), &target_dir, &name)
-                .map_err(|error| checked_source_error(io_error(error, &original), &uri))?;
+                .map_err(|error| {
+                    checked_source_error(crate::sys::removal::denied(error, pin, &uri), &uri)
+                })?;
             // Publication has happened: an uncertain post-observation must retain info
             // and report Published, never pretend that the source stayed untouched.
             match observe_source(&target_dir, name.as_bytes(), &uri) {

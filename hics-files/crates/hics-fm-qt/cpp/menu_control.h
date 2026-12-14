@@ -11,15 +11,22 @@
 namespace hics {
 class MenuControl : public QQuickMenu {
     Q_OBJECT
+    Q_PROPERTY(QString searchText READ searchText NOTIFY searchTextChanged FINAL)
     Q_PROPERTY(QQuickItem* exitFocusTarget READ exitFocusTarget WRITE setExitFocusTarget NOTIFY exitFocusTargetChanged)
 public:
+    QString searchText() const { return m_search; }
     explicit MenuControl(QObject* parent = nullptr);
     void setVisible(bool visible) override;
     QQuickItem* exitFocusTarget() const;
     void setExitFocusTarget(QQuickItem* target);
+protected:
+    void keyPressEvent(QKeyEvent* event) override;
 Q_SIGNALS:
+    void searchTextChanged();
     void exitFocusTargetChanged();
 private:
+    QString m_search;
+    void updateSearch(const QString& text);
     QPointer<QQuickItem> m_exitFocusTarget;
 };
 }

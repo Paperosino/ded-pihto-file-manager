@@ -36,6 +36,33 @@ namespace hics {
 QString hics_message(const QString& code, const QString& arguments)
 {
     const QString key = code;
+    static constexpr struct {const char* code; const char* source;} plain[] = {
+        {"trash_immutable", QT_TRANSLATE_NOOP("hics", "The immutable flag prevents removing this object.")},
+        {"invalid_entry_name", QT_TRANSLATE_NOOP("hics", "A name cannot be empty, be “.” or “..”, or contain / or NUL.")},
+        {"rename_permission", QT_TRANSLATE_NOOP("hics", "You do not have permission to rename items in this folder.")},
+        {"create_file_permission", QT_TRANSLATE_NOOP("hics", "You do not have permission to create a file here.")},
+        {"create_directory_permission", QT_TRANSLATE_NOOP("hics", "You do not have permission to create a folder here.")},
+        {"rename_source_changed", QT_TRANSLATE_NOOP("hics", "The source changed or its identity could not be confirmed. The rename was refused. Your draft was kept; cancel editing, refresh the folder and select the object again.")},
+        {"rename_source_missing", QT_TRANSLATE_NOOP("hics", "The item no longer exists. Cancel editing and refresh the folder.")},
+        {"namespace_recovery_required", QT_TRANSLATE_NOOP("hics", "The journal needs recovery. No new file change was started.")},
+        {"rename_draft_stale", QT_TRANSLATE_NOOP("hics", "The source changed or disappeared. Your draft was kept; cancel editing and select the object again.")},
+        {"source_changed", QT_TRANSLATE_NOOP("hics", "The source has changed. Refresh the folder and select the object again.")},
+        {"paste_source_unavailable", QT_TRANSLATE_NOOP("hics", "The source is unavailable or its identity could not be confirmed. This item was skipped.")},
+        {"paste_moved", QT_TRANSLATE_NOOP("hics", "Moved.")},
+        {"move_retained_unknown", QT_TRANSLATE_NOOP("hics", "Not confirmed; inspect the operation journal.")},
+        {"filter_regex_unavailable", QT_TRANSLATE_NOOP("hics", "Regular expressions are not available in this build.")},
+        {"filter_invalid_glob", QT_TRANSLATE_NOOP("hics", "The glob pattern is not valid.")},
+        {"filter_normalization_failed", QT_TRANSLATE_NOOP("hics", "Unicode filter text could not be normalized.")},
+        {"filter_query_unclosed_quote", QT_TRANSLATE_NOOP("hics", "A quoted search term is not closed.")},
+        {"filter_query_unbalanced_paren", QT_TRANSLATE_NOOP("hics", "A bracket is not closed.")},
+        {"filter_query_empty_value", QT_TRANSLATE_NOOP("hics", "A value is required after the colon.")},
+        {"filter_query_bad_number", QT_TRANSLATE_NOOP("hics", "A size needs a number with a known unit, such as 10M.")},
+        {"filter_query_bad_date", QT_TRANSLATE_NOOP("hics", "A date needs the form YYYY-MM-DD or YYYY-MM-DDTHH:MM.")},
+        {"filter_query_bad_range", QT_TRANSLATE_NOOP("hics", "The lower bound of a range is above the upper bound.")},
+        {"filter_query_too_deep", QT_TRANSLATE_NOOP("hics", "The search has too many nested brackets.")},
+    };
+    for (const auto& message : plain)
+        if (key == QLatin1String(message.code)) return tr(message.source);
     // Positional arguments travel as a unit-separator list so a value may itself contain
     // any other character. Each message below is one whole sentence (REQ-I18N-003).
     const QStringList parts =
@@ -46,27 +73,15 @@ QString hics_message(const QString& code, const QString& arguments)
     if (key == QLatin1String("batch_rename_preview_failed")) return tr("Could not preview the selected renames: %1").arg(parts.value(0));
     if (key == QLatin1String("batch_rename_failed")) return tr("Could not complete the batch rename: %1").arg(parts.value(0));
     if (key == QLatin1String("batch_rename_undo_failed")) return tr("Could not undo the batch rename: %1").arg(parts.value(0));
-    if (key == QLatin1String("invalid_entry_name")) return tr("A name cannot be empty, be “.” or “..”, or contain / or NUL.");
     if (key == QLatin1String("entry_name_too_long")) return tr("The name exceeds 255 bytes: %1 bytes, %2 characters.").arg(parts.value(0), parts.value(1));
-    if (key == QLatin1String("rename_permission")) return tr("You do not have permission to rename items in this folder.");
-    if (key == QLatin1String("create_file_permission")) return tr("You do not have permission to create a file here.");
     if (key == QLatin1String("create_file_failed")) return tr("Could not create the file: %1").arg(parts.value(0));
-    if (key == QLatin1String("create_directory_permission")) return tr("You do not have permission to create a folder here.");
-    if (key == QLatin1String("rename_source_changed")) return tr("The source changed or its identity could not be confirmed. The rename was refused. Your draft was kept; cancel editing, refresh the folder and select the object again.");
-    if (key == QLatin1String("rename_source_missing")) return tr("The item no longer exists. Cancel editing and refresh the folder.");
     if (key == QLatin1String("namespace_uncertain")) return tr("The outcome of operation %1 is unconfirmed. Files may have changed. Cancel editing and refresh the folder. %2").arg(parts.value(0), parts.value(1));
     if (key == QLatin1String("namespace_worker_failed")) return tr("The engine did not confirm the outcome. Files may have changed. Cancel editing and refresh the folder. %1").arg(parts.value(0));
-    if (key == QLatin1String("namespace_recovery_required")) return tr("The journal needs recovery. No new file change was started.");
     if (key == QLatin1String("namespace_journal_failed")) return tr("The operation journal is unavailable; no file change was started. %1").arg(parts.value(0));
     if (key == QLatin1String("rename_failed")) return tr("Could not rename: %1").arg(parts.value(0));
     if (key == QLatin1String("create_directory_failed")) return tr("Could not create the folder: %1").arg(parts.value(0));
-    if (key == QLatin1String("rename_draft_stale")) return tr("The source changed or disappeared. Your draft was kept; cancel editing and select the object again.");
     if (key == QLatin1String("paste_failed")) return tr("Could not paste this item.\n%1").arg(parts.value(0));
-    if (key == QLatin1String("source_changed")) return tr("The source has changed. Refresh the folder and select the object again.");
-    if (key == QLatin1String("paste_source_unavailable")) return tr("The source is unavailable or its identity could not be confirmed. This item was skipped.");
-    if (key == QLatin1String("paste_moved")) return tr("Moved.");
     if (key == QLatin1String("paste_retained")) return tr("The copy was created, but the move was not completed. The source was kept. Operation: %1").arg(parts.value(0));
-    if (key == QLatin1String("move_retained_unknown")) return tr("Not confirmed; inspect the operation journal.");
     if (key == QLatin1String("move_retained_review")) return tr("The copy was created, but the move needs review. Source data was retained; nothing was purged.\nSource: %1\nDestination: %2\nRetained location: %3\n%4").arg(parts.value(0), parts.value(1), parts.value(2), parts.value(3));
     if (key == QLatin1String("move_links_incomplete")) return tr("Move stopped. Hard link preservation could not be confirmed. The source was kept at %1. Check the partial copy at %2.\n%3").arg(parts.value(0), parts.value(1), parts.value(2));
     if (key == QLatin1String("move_tree_incomplete")) return tr("The move was not completed. Check the source and destination before retrying.\n%1").arg(parts.value(0));
@@ -74,16 +89,6 @@ QString hics_message(const QString& code, const QString& arguments)
     if (key == QLatin1String("restore_source_done")) return tr("The source was restored to %1. The destination copy was kept.").arg(parts.value(0));
     if (key == QLatin1String("restore_source_failed")) return tr("The source restore was not confirmed. Check the operation journal before retrying.\n%1").arg(parts.value(0));
     if (key == QLatin1String("restore_source_unknown")) return tr("The restore outcome is unknown; no rollback is assumed. Check these locations before reviewing the operation.\nRecorded claim: %1\nLast observed location: %2\n%3").arg(parts.value(0), parts.value(1), parts.value(2));
-    if (key == QLatin1String("filter_regex_unavailable")) return tr("Regular expressions are not available in this build.");
-    if (key == QLatin1String("filter_invalid_glob")) return tr("The glob pattern is not valid.");
-    if (key == QLatin1String("filter_normalization_failed")) return tr("Unicode filter text could not be normalized.");
-    if (key == QLatin1String("filter_query_unclosed_quote")) return tr("A quoted search term is not closed.");
-    if (key == QLatin1String("filter_query_unbalanced_paren")) return tr("A bracket is not closed.");
-    if (key == QLatin1String("filter_query_empty_value")) return tr("A value is required after the colon.");
-    if (key == QLatin1String("filter_query_bad_number")) return tr("A size needs a number with a known unit, such as 10M.");
-    if (key == QLatin1String("filter_query_bad_date")) return tr("A date needs the form YYYY-MM-DD or YYYY-MM-DDTHH:MM.");
-    if (key == QLatin1String("filter_query_bad_range")) return tr("The lower bound of a range is above the upper bound.");
-    if (key == QLatin1String("filter_query_too_deep")) return tr("The search has too many nested brackets.");
     if (key == QLatin1String("invalid_byte_name")) {
         return tr("Invalid byte name. Use \\xHH, \\n, \\r, \\t, \\u{HEX} or \\\\. "
                   "A name cannot contain / or NUL.");
@@ -202,14 +207,14 @@ QString hics_message(const QString& code, const QString& arguments)
         // declared for extraction with its context spelled out (REQ-I18N-004).
         //: %n is the number of minutes since the object changed.
         static const char* const kContext_kMinutesAgo =
-            QT_TRANSLATE_NOOP("hics", "%n minutes ago");
+            QT_TRANSLATE_N_NOOP("hics", "%n minutes ago");
         Q_UNUSED(kContext_kMinutesAgo);
         return trn("%n minutes ago", parts.value(0).toInt());
     }
     if (key == QLatin1String("relative_in_minutes_n")) {
         //: %n is the number of minutes until the object changes.
         static const char* const kContext_kInMinutes =
-            QT_TRANSLATE_NOOP("hics", "in %n minutes");
+            QT_TRANSLATE_N_NOOP("hics", "in %n minutes");
         Q_UNUSED(kContext_kInMinutes);
         return trn("in %n minutes", parts.value(0).toInt());
     }

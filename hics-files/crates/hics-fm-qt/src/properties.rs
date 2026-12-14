@@ -155,6 +155,7 @@ impl qobject::PropertiesModel {
                 .await
                 .map_or_else(|_| "error".to_owned(), |t| t.allocated().to_string());
             let _ = qt.queue(move |mut model| {
+                crate::require_gui_thread();
                 if token.is_cancelled() {
                     return;
                 }
@@ -280,7 +281,7 @@ impl qobject::PropertiesModel {
                 () = cancellation.cancelled() => return,
                 names = resolve_principals(ids, acl) => names,
             };
-            let _ = qt.queue(move |mut model| {
+            let _ = qt.queue(move |mut model| { crate::require_gui_thread();
                 if cancellation.is_cancelled() || model.rust().generation != generation {
                     return;
                 }
@@ -491,6 +492,7 @@ impl qobject::PropertiesModel {
         runtime.spawn(async move {
             let result = LocalBackend.set_mode(&uri, requested, keep_special, context).await;
             let _ = qt.queue(move |mut model| {
+                crate::require_gui_thread();
                 if cancellation.is_cancelled() || model.rust().generation != generation {
                     return;
                 }

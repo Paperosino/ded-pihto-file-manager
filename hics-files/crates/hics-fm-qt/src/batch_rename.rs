@@ -166,6 +166,7 @@ impl qobject::BatchRenameModel {
         runtime.spawn(async move {
             let result = prepare(sources, cancellation).await;
             let _ = qt.queue(move |mut model| {
+                crate::require_gui_thread();
                 if model.rust().revision != revision {
                     return;
                 }
@@ -236,6 +237,7 @@ impl qobject::BatchRenameModel {
                 .map_err(|error| error.to_string())
                 .and_then(|value| value);
             let _ = qt.queue(move |mut model| {
+                crate::require_gui_thread();
                 if model.rust().revision != revision {
                     return;
                 }
@@ -271,6 +273,7 @@ impl qobject::BatchRenameModel {
             let Ok(path) = crate::operations::journal_path() else { return };
             let Ok(Some(id)) = hics_fm_ops::Journal::latest_batch(&path) else { return };
             let _ = qt.queue(move |mut model| {
+                crate::require_gui_thread();
                 if model.rust().revision != revision
                     || model.rust().busy
                     || model.rust().undo_id.is_some()
@@ -329,6 +332,7 @@ impl qobject::BatchRenameModel {
             }
             .await;
             let _ = qt.queue(move |mut model| {
+                crate::require_gui_thread();
                 {
                     let mut rust = model.as_mut().rust_mut();
                     rust.busy = false;

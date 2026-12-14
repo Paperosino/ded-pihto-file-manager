@@ -7,6 +7,8 @@ pub use recent::{recent, recent_target};
 mod content;
 pub use background::maintain;
 mod documents;
+mod extractor;
+pub use extractor::document_process;
 mod durable;
 use hics_fm_core::{EntryName, Uri};
 use ignore::WalkBuilder;

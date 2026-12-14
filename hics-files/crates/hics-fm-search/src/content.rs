@@ -8,7 +8,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-const INPUT: u64 = 8 * 1024 * 1024;
+pub(super) const INPUT: u64 = 8 * 1024 * 1024;
 pub(super) const OUTPUT: usize = 1024 * 1024;
 
 pub(super) fn open(root: &File, relative: &Path, expected: &Metadata) -> Option<File> {
@@ -76,8 +76,7 @@ pub(super) fn read_verified(
         return Ok(None);
     }
     if document {
-        let stop = || cancel() || start.elapsed() >= Duration::from_secs(2);
-        let Some(extracted) = super::documents::extract(&ext, &input, &stop) else {
+        let Some(extracted) = super::extractor::extract(&ext, &input, start, cancel) else {
             return Ok(None);
         };
         input = extracted.into_bytes();

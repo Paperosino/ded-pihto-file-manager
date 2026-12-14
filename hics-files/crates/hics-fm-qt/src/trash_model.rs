@@ -203,6 +203,7 @@ impl qobject::TrashModel {
             let total = tokio::task::spawn_blocking(trash_total_size).await.unwrap_or_default();
             let _ =
                 qt.queue(move |mut model: Pin<&mut qobject::TrashModel>| {
+                    crate::require_gui_thread();
                     match (outcome, snapshot) {
                         (Ok(()), Ok((entries, problems))) => {
                             model.as_mut().set_entries(QString::from(&entries.to_string()));

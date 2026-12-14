@@ -39,6 +39,9 @@ public:
     Q_INVOKABLE QString exactBytesText(const QString& decimal) const;
 
     /// Integer or decimal number in the current locale.
+    Q_INVOKABLE QStringList portableKeys(const QStringList& keys, const QStringList& fallback) const;
+    Q_INVOKABLE QString displayName(const QString& value) const;
+    Q_INVOKABLE QString displayPath(const QString& value) const;
     Q_INVOKABLE QString number(double value, int decimals = 0) const;
 
     /// Truncate `text` to `availableWidth` without splitting a grapheme cluster

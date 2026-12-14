@@ -15,6 +15,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--binary', type=Path, required=True)
 parser.add_argument('--output', type=Path, required=True)
 parser.add_argument('--case', choices=('keyboard', 'menu-errors'))
+parser.add_argument('--portable', action='store_true')
 parser.add_argument('--narrow', action='store_true')
 parser.add_argument('--locale', choices=('en', 'ru'), default='en')
 a = parser.parse_args()
@@ -73,6 +74,11 @@ try:
             LC_ALL='ru_RU.UTF-8' if a.locale == 'ru' else 'en_US.UTF-8', HICS_FM_UI_LANGUAGE=a.locale, HICS_FM_SMOKE_CREATE_FILE='1', HICS_FM_EXPECTED_ROWS='4',
             HICS_FM_TEST_CREATE_FILE_CASE=scenario, HICS_FM_TEST_CREATE_FILE_NARROW=str(int(a.narrow)),
             HICS_FM_TEST_CREATE_FILE_TARGET=target.as_uri(), HICS_FM_SMOKE_OUTPUT=str(case / 'frame'))
+        if a.portable and scenario == 'keyboard':
+            config = private['config'] / 'hics-fm'
+            config.mkdir()
+            (config / 'config.toml').write_text('version = 1\n[kbd.bindings]\n"view.new_file" = ["Ctrl+Alt+F11", "Ctrl+Alt+F12"]\n')
+            env['HICS_FM_TEST_PORTABLE_KEYS'] = '1'
         # File-backed logs avoid a full output pipe blocking the cancellation barrier.
         with (case / 'app.log').open('w') as app_log:
             process = subprocess.Popen([str(binary), '--smoke-test'], env=env, stdout=app_log,

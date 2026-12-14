@@ -239,7 +239,7 @@ Rectangle {
                         x: Math.max(-dragPoint.x + Theme.spaceS, Math.min(Theme.spaceS, destinations.width - width - dragPoint.x - Theme.spaceS))
                         y: -height - Theme.spaceS
                         width: Math.min(implicitWidth, destinations.width - Theme.spaceM)
-                        text: sidebar.dropLabel.length ? qsTr("Move %1 to %2").arg(sidebar.draggedLabel).arg(sidebar.dropLabel) : sidebar.draggedLabel
+                        text: sidebar.dropLabel.length ? qsTr("Move %1 to %2").arg(Format.displayName(sidebar.draggedLabel)).arg(Format.displayName(sidebar.dropLabel)) : sidebar.draggedLabel
                         color: Theme.mOnPrimaryContainer
                         padding: Theme.spaceS
                         wrapMode: Text.Wrap
@@ -328,7 +328,7 @@ Rectangle {
                     objectName: "place-" + destination.model.id
                     anchors.fill: parent
                     text: sidebar.labelFor(destination.record)
-                    toolTipText: destination.model.uri + (destination.model.available ? "" : " — " + qsTr("Unavailable"))
+                    toolTipText: destination.model.available ? destination.model.uri : qsTr("%1 — unavailable").arg(Format.displayPath(destination.model.uri))
                     symbol: sidebar.iconFor(destination.record)
                     trailingSymbol: destination.model.available ? "" : "warning"
                     checked: sidebar.currentUri === destination.model.uri
@@ -339,7 +339,7 @@ Rectangle {
                         MaterialIcon { visible: !destination.model.available; symbol: "warning"; color: Theme.mOnSurfaceVariant }
                     }
                     Accessible.role: Accessible.ListItem
-                    Accessible.name: text + (destination.model.available ? "" : ", " + qsTr("Unavailable"))
+                    Accessible.name: destination.model.available ? text : qsTr("%1, unavailable").arg(Format.displayName(text))
                     onClicked: { destinations.currentIndex = destination.index; destinations.forceActiveFocus(); sidebar.choose(destination.record) }
                     TapHandler { acceptedButtons: Qt.RightButton; onTapped: { destinations.currentIndex = destination.index; sidebar.contextRow = destination.record; placeMenu.popup(button) } }
                     Rectangle { anchors.fill: parent; color: "transparent"; radius: Theme.radiusLarge; border.width: (destinations.activeFocus && destinations.currentIndex === destination.index) || (sidebar.dropId.length && sidebar.dropId === destination.model.bookmarkId) ? Theme.focusStrokeWidth : 0; border.color: Theme.primary }

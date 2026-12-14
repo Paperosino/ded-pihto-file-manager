@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
+import QtQml.Models
 import Hics.Blobs
 import Hics.Native
 
@@ -48,7 +49,51 @@ MenuControl {
     }
     // MenuControl retains native Menu semantics; supply the style's ordinary
     // scrolling viewport explicitly because its base is the Menu template.
+    function matches(entry) {
+        if (!searchText.length) return true
+        if (!entry || !entry.text) return false
+        const text = entry.text + " " + (entry.searchKeywords || "")
+        return text.toLocaleLowerCase().includes(searchText.toLocaleLowerCase())
+    }
+    onSearchTextChanged: {
+        if (!opened) return
+        for (let i = 0; i < count; ++i) {
+            const entry = itemAt(i)
+            if (entry && entry.text && entry.enabled && matches(entry)) {
+                currentIndex = i
+                entry.forceActiveFocus(Qt.TabFocusReason)
+                return
+            }
+        }
+        currentIndex = -1
+        contentItem.forceActiveFocus(Qt.TabFocusReason)
+    }
+    topPadding: padding + (searchText.length ? queryLabel.implicitHeight + Theme.spaceS : 0)
     contentItem: ListView {
+        Label {
+            id: queryLabel
+            parent: control.background
+            x: control.leftPadding
+            y: control.padding
+            width: control.availableWidth
+            text: control.searchText
+            textFormat: Text.PlainText
+            elide: Text.ElideLeft
+            visible: text.length > 0
+            color: Theme.primary
+            font.family: Theme.fontFamily
+        }
+        Instantiator {
+            model: control.searchText.length ? control.count : 0
+            delegate: QtObject {
+                id: matchState
+                required property int index
+                readonly property var entry: control.itemAt(index)
+                readonly property bool hidden: !!entry && !control.matches(entry)
+                readonly property Binding hide: Binding { target: matchState.entry; property: "visible"; value: false; when: matchState.hidden }
+                readonly property Binding collapse: Binding { target: matchState.entry; property: "height"; value: 0; when: matchState.hidden }
+            }
+        }
         implicitHeight: contentHeight
         model: control.contentModel
         currentIndex: control.currentIndex

@@ -10,6 +10,10 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FILTER_RETAIN") == 1) {
     static bool observingRefresh = false;
     if (!observingRefresh) {
         observingRefresh = true;
+        connect(qobject_cast<QAbstractItemModel*>(model), &QAbstractItemModel::modelReset, this, [] {
+            qCritical("unexpected modelReset in filter workflow");
+            QCoreApplication::exit(882);
+        });
         connect(model, SIGNAL(refreshApplied()), this, SLOT(watch_applied()));
     }
     if (!observingFrames) {

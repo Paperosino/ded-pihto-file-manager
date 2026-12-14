@@ -15,6 +15,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_HEADER_GEOMETRY") == 1) {
     static QString horizontalWidths, horizontalSelection;
     static QPointF horizontalPress, horizontalTarget;
     static double horizontalStartX = 0;
+    const bool rtlHeader = QGuiApplication::layoutDirection() == Qt::RightToLeft;
     const bool horizontalProbe = qEnvironmentVariableIntValue("HICS_FM_SMOKE_HEADER_HORIZONTAL") == 1;
     if (!observingFrames) {
         observingFrames = true;
@@ -112,8 +113,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_HEADER_GEOMETRY") == 1) {
     };
     auto geometry = [&] {
         // No copy of the product binding: measure both cell edges in world coordinates.
-        const double left = size->mapToScene(QPointF(size->width(), size->height()/2)).x();
-        const double right = modified->mapToScene(QPointF(0, modified->height()/2)).x();
+        const double left = rtlHeader ? modified->mapToScene(QPointF(modified->width(), 0)).x() : size->mapToScene(QPointF(size->width(), size->height()/2)).x();
+        const double right = rtlHeader ? size->mapToScene(QPointF()).x() : modified->mapToScene(QPointF(0, modified->height()/2)).x();
         const double centre = handleItem->mapToScene(QPointF(handleItem->width()/2, handleItem->height()/2)).x();
         if (right <= left || qAbs(centre - (left + right)/2) > 0.75) {
             std::fprintf(stderr, "header gap scene=[%.2f,%.2f] handle centre=%.2f\n", left, right, centre);
@@ -315,17 +316,17 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_HEADER_GEOMETRY") == 1) {
     }
     if (stage == 3) {
         if (header->property("sizeWidth").toInt() != startWidth) { fail("press without movement resized"); return; }
-        send(QEvent::MouseMove, header->mapToScene(pressInHeader + QPointF(20, 0)), Qt::LeftButton);
+        send(QEvent::MouseMove, header->mapToScene(pressInHeader + QPointF(rtlHeader ? -20 : 20, 0)), Qt::LeftButton);
         stage = 4; return;
     }
     if (stage == 4) {
         if (!widthIs(startWidth + 20) || !geometry()) { fail("first drag movement or stored model width differs"); return; }
-        send(QEvent::MouseMove, header->mapToScene(pressInHeader + QPointF(40, 0)), Qt::LeftButton);
+        send(QEvent::MouseMove, header->mapToScene(pressInHeader + QPointF(rtlHeader ? -40 : 40, 0)), Qt::LeftButton);
         stage = 5; return;
     }
     if (stage == 5) {
         if (!widthIs(startWidth + 40) || !geometry()) { fail("second drag movement differs from fixed-header delta"); return; }
-        send(QEvent::MouseMove, header->mapToScene(pressInHeader + QPointF(40, 0)), Qt::LeftButton);
+        send(QEvent::MouseMove, header->mapToScene(pressInHeader + QPointF(rtlHeader ? -40 : 40, 0)), Qt::LeftButton);
         stage = 6; return;
     }
     if (stage == 6) {
@@ -347,12 +348,12 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_HEADER_GEOMETRY") == 1) {
         }
         // Controlled stress: resize the window during a held drag, then deliver a
         // stationary pointer event. Moving handle-local coordinates must not add width.
-        send(QEvent::MouseMove, header->mapToScene(pressInHeader + QPointF(40, 0)), Qt::LeftButton);
+        send(QEvent::MouseMove, header->mapToScene(pressInHeader + QPointF(rtlHeader ? -40 : 40, 0)), Qt::LeftButton);
         stage = 10; return;
     }
     if (stage == 10) {
         if (!widthIs(startWidth + 40)) { fail("stationary pointer after controlled window resize changed width"); return; }
-        send(QEvent::MouseButtonRelease, header->mapToScene(pressInHeader + QPointF(40, 0)), Qt::NoButton);
+        send(QEvent::MouseButtonRelease, header->mapToScene(pressInHeader + QPointF(rtlHeader ? -40 : 40, 0)), Qt::NoButton);
         monitoringResize = false;
         window->resize(originalWindowWidth, window->height());
         stage = 8; return;
@@ -415,7 +416,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_HEADER_GEOMETRY") == 1) {
         const auto point = header->mapToScene(pressInHeader);
         send(QEvent::MouseMove, point, Qt::NoButton);
         send(QEvent::MouseButtonPress, point, Qt::LeftButton);
-        send(QEvent::MouseMove, header->mapToScene(pressInHeader + QPointF(childDelta, 0)), Qt::LeftButton);
+        send(QEvent::MouseMove, header->mapToScene(pressInHeader + QPointF(rtlHeader ? -childDelta : childDelta, 0)), Qt::LeftButton);
         stage = 14; return;
     }
     if (stage == 14) {
@@ -425,7 +426,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_HEADER_GEOMETRY") == 1) {
             qWarning() << "child geometry" << label << size << (label ? label->mapToScene(QPointF()) : QPointF()) << size->mapToScene(QPointF());
             fail("child resize must establish distinct, aligned model width"); return;
         }
-        send(QEvent::MouseButtonRelease, header->mapToScene(pressInHeader + QPointF(childDelta, 0)), Qt::NoButton);
+        send(QEvent::MouseButtonRelease, header->mapToScene(pressInHeader + QPointF(rtlHeader ? -childDelta : childDelta, 0)), Qt::NoButton);
         monitoringResize = false;
         if (!click("backButton")) { fail("Back unavailable"); return; }
         stage = 15; return;

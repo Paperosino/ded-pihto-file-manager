@@ -227,7 +227,28 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_MENU") == 1) {
             window->activeFocusItem() ? qPrintable(window->activeFocusItem()->objectName()) : "none");
         // Hover already focused List. Move up, then down back to it: native Qt
         // Menu navigation does not wrap at the last row.
-        if (arrows == 0) { ++arrows; key(Qt::Key_Up); return; }
+        if (arrows == 0) {
+            key(Qt::Key_End);
+            if (menu->property("currentIndex").toInt()!=5) {fail("End");return;}
+            key(Qt::Key_Home);
+            if (menu->property("currentIndex").toInt()!=0) {fail("Home");return;}
+            const auto query = other->property("searchKeywords").toString();
+            if(query.isEmpty()){fail("no search keyword");return;}
+            QKeyEvent search(QEvent::KeyPress,Qt::Key_unknown,Qt::NoModifier,query);
+            QCoreApplication::sendEvent(window,&search);
+            if (menu->property("currentIndex").toInt()!=1 || menu->property("searchText").toString()!=query) {fail("keyword search");return;}
+            arrows = -1;
+            frame(".view-search.png", 14); return;
+        }
+        if (arrows == -1) {
+            const auto query = other->property("searchKeywords").toString();
+            if (!other->hasActiveFocus() || !other->isVisible() || item->isVisible()) { fail("filtered actions or focus"); return; }
+            key(Qt::Key_Backspace);
+            if (menu->property("searchText").toString()!=query.chopped(1)) {fail("search edit");return;}
+            key(Qt::Key_Escape);
+            if (!menu->property("opened").toBool() || !menu->property("searchText").toString().isEmpty()) {fail("Escape dismissed two levels");return;}
+            arrows = 1; key(Qt::Key_Home); return;
+        }
         if (other->hasActiveFocus()) {
             if (other->property("checked").toBool()) { fail("focus changed selection"); return; }
             frame(".menu-focus.png", 4); return;

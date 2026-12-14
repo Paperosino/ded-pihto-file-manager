@@ -29,7 +29,7 @@ Dialog {
     palette.text: Theme.mOnSurface
     palette.windowText: Theme.mOnSurface
     palette.placeholderText: Theme.mOnSurfaceVariant
-    closePolicy: renameModel.busy ? Popup.NoAutoClose : Popup.CloseOnEscape | Popup.CloseOnPressOutside
+    closePolicy: renameModel.busy ? Popup.CloseOnEscape : Popup.CloseOnEscape | Popup.CloseOnPressOutside
     font.family: Theme.fontFamily
     font.pixelSize: Theme.fontLarger
     palette.highlight: Theme.primary
@@ -315,7 +315,7 @@ Dialog {
                 GridLayout {
                     Layout.fillWidth: true
                     columns: dialog.width > 720 ? 4 : dialog.width > 450 ? 2 : 1
-                    Label { text: qsTr("Letter case") + (dialog.transformLocale === Qt.locale().name ? "" : " (" + dialog.transformLocale + ")"); textFormat: Text.PlainText; Layout.maximumWidth: settingsColumn.width / 3; elide: Text.ElideRight; color: Theme.mOnSurfaceVariant }
+                    Label { text: dialog.transformLocale === Qt.locale().name ? qsTr("Letter case") : qsTr("Letter case (%1)").arg(dialog.transformLocale); textFormat: Text.PlainText; Layout.maximumWidth: settingsColumn.width / 3; elide: Text.ElideRight; color: Theme.mOnSurfaceVariant }
                     Choice { id: letterCase; objectName: "batchRenameCase"; Layout.fillWidth: true; model: [qsTr("Unchanged"), qsTr("UPPERCASE"), qsTr("lowercase"), qsTr("Title Case"), qsTr("Sentence case")]; onActivated: dialog.updatePreview() }
                     Label { text: qsTr("Conflicts"); color: Theme.mOnSurfaceVariant }
                     Choice { id: conflicts; objectName: "batchRenameConflicts"; Layout.fillWidth: true; model: [qsTr("Block application"), qsTr("Add a suffix"), qsTr("Exclude conflicting items")]; onActivated: dialog.updatePreview() }

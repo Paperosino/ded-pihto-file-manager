@@ -1035,6 +1035,7 @@ impl qobject::FolderModel {
                 crate::operations::execute(source, target, context).await
             };
             let _ = qt.queue(move |mut model| {
+                crate::require_gui_thread();
                 if model.rust().creation_serial != serial {
                     return;
                 }
@@ -1111,6 +1112,7 @@ impl qobject::FolderModel {
                         model.refresh();
                         if let Some((source, target)) = committed_rename {
                             let _ = qt.queue(move |mut model| {
+                                crate::require_gui_thread();
                                 if model.rust().creation_serial != serial
                                     || model.rust().uri.as_ref() != Some(&scope)
                                 {
@@ -1648,6 +1650,7 @@ impl qobject::FolderModel {
                 }
                 let report = (done, failures.join("\n"));
                 let _ = qt.queue(move |mut model: Pin<&mut qobject::FolderModel>| {
+                    crate::require_gui_thread();
                     if model.rust().trash_serial != serial {
                         return;
                     }
@@ -1686,6 +1689,7 @@ impl qobject::FolderModel {
             }
             let summary = failures.join("\n");
             let _ = qt.queue(move |mut model: Pin<&mut qobject::FolderModel>| {
+                crate::require_gui_thread();
                 if model.rust().trash_serial != serial {
                     return;
                 }
@@ -1794,7 +1798,7 @@ impl qobject::FolderModel {
                     break;
                 };
                 let outcome =
-                    tokio::task::spawn_blocking(move || remove_entry_by_path(&attempt, expected)).await;
+                    tokio::task::spawn_blocking(move || hics_fm_backend_local::remove_checked(&attempt, expected)).await;
                 match outcome {
                     Ok(Ok(())) => {
                         done += 1;
@@ -1823,7 +1827,7 @@ impl qobject::FolderModel {
                 }
             }
             let summary = failures.join("\n");
-            let _ = qt.queue(move |mut model: Pin<&mut qobject::FolderModel>| {
+            let _ = qt.queue(move |mut model: Pin<&mut qobject::FolderModel>| { crate::require_gui_thread();
                 if model.rust().trash_serial != serial {
                     return;
                 }
@@ -1964,6 +1968,10 @@ impl qobject::FolderModel {
                         break;
                     },
                     Ok(crate::operations::MoveResult::Renamed) => done += 1,
+                    Ok(crate::operations::MoveResult::Busy) => {
+                        failures.push(format!("{source}: {}",crate::operations::busy_move_detail()));
+                        break;
+                    },
                     Ok(crate::operations::MoveResult::SourceRetained(receipt)) => {
                         source_may_have_changed = true;
                         failures.push(message("move_source_kept", &[
@@ -1984,7 +1992,7 @@ impl qobject::FolderModel {
                 }
             }
             let summary = failures.join("\n");
-            let _ = qt.queue(move |mut model: Pin<&mut qobject::FolderModel>| {
+            let _ = qt.queue(move |mut model: Pin<&mut qobject::FolderModel>| { crate::require_gui_thread();
                 if model.rust().trash_serial != serial {
                     return;
                 }
@@ -2076,6 +2084,7 @@ impl qobject::FolderModel {
             let listed = crate::model::list_tree_children(&uri, context, true).await;
             // The Qt thread delivers the result; the model is not touched from here.
             let _ = qt.queue(move |mut model| {
+                crate::require_gui_thread();
                 if model.rust().generation != generation
                     || model.rust().tree_epoch.load(std::sync::atomic::Ordering::Relaxed)
                         != tree_epoch
@@ -2611,6 +2620,7 @@ impl qobject::FolderModel {
             })
             .await;
             let _ = qt.queue(move |mut model| {
+                crate::require_gui_thread();
                 if !cancellation.is_cancelled()
                     && model.rust().generation == generation
                     && model.rust().type_ahead_serial == serial
@@ -2735,6 +2745,7 @@ impl qobject::FolderModel {
                 Ok(entries) => entries,
                 Err(error) => {
                     let _ = qt.queue(move |mut model| {
+                        crate::require_gui_thread();
                         if !cancellation.is_cancelled() && model.rust().generation == generation {
                             model.as_mut().set_error(QString::from(&error.to_string()));
                             model.as_mut().set_sorting(false);
@@ -2776,6 +2787,7 @@ impl qobject::FolderModel {
                 return;
             }
             let _ = qt.queue(move |mut model| {
+                crate::require_gui_thread();
                 if cancellation.is_cancelled() || model.rust().generation != generation {
                     return;
                 }
@@ -2966,7 +2978,7 @@ impl qobject::FolderModel {
         let previous = std::mem::take(&mut self.as_mut().rust_mut().visible);
         match self.as_mut().rust_mut().filter.apply(&list) {
             Ok(visible) => {
-                let kept: Vec<usize> = visible
+                let mut kept: Vec<usize> = visible
                     .iter()
                     .filter_map(|index| usize::try_from(*index).ok())
                     .filter_map(|index| sources.get(index).copied())
@@ -2977,30 +2989,63 @@ impl qobject::FolderModel {
                     self.as_mut().rust_mut().visible = previous;
                     return;
                 };
-                let kept_len = kept.len();
-                let mut rows = Vec::with_capacity(kept_len);
+                // Filter results are in source order. Reapply the current sort before
+                // computing the delta so persistent indices of survivors remain valid.
+                let state = self.rust();
+                sort_indices(
+                    &state.entries,
+                    &mut kept,
+                    EntrySort {
+                        secondary: secondary_key(state.secondary_sort),
+                        field: decode_sort_field(state.sort_field).unwrap_or_default(),
+                        descending: state.sort_descending,
+                        directories_first: !state.mix_directories,
+                    },
+                );
                 let mut by_id = BTreeMap::new();
-                for (row, source) in kept.iter().enumerate() {
-                    let Some(entry) = self.rust().entries.get(*source) else { continue };
-                    let (Ok(row_index), Ok(entry_uri)) =
-                        (i32::try_from(row), child_uri(&uri, &entry.name))
-                    else {
-                        continue;
+                let mut inserted = Vec::new();
+                let mut order = Vec::with_capacity(kept.len());
+                for (row, &source) in kept.iter().enumerate() {
+                    let entry = &state.entries[source];
+                    let Ok(index) = i32::try_from(row) else {
+                        self.as_mut().rust_mut().visible = previous;
+                        self.set_error(internal_state("filter_index"));
+                        return;
                     };
-                    // One constructor for rows, so a new column cannot be added in one
-                    // place and forgotten in the other.
-                    let _ = entry_uri;
-                    match make_row(&uri, entry, &self.rust().mime_rows) {
-                        Ok(row) => rows.push(row),
-                        Err(_) => continue,
+                    by_id.insert(entry.id, index);
+                    order.push(entry.id.0);
+                    if !state.row_by_id.contains_key(&entry.id) {
+                        let Ok(entry) = make_row(&uri, entry, &state.mime_rows) else {
+                            self.as_mut().rust_mut().visible = previous;
+                            self.set_error(internal_state("filter_row"));
+                            return;
+                        };
+                        inserted.push(qobject::RowInsertion { row: index, entry });
                     }
-                    by_id.insert(entry.id, row_index);
                 }
+                let removed: Vec<_> = previous
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, index)| !by_id.contains_key(&state.entries[**index].id))
+                    .filter_map(|(row, _)| i32::try_from(row).ok())
+                    .collect();
+                let old_map = std::mem::replace(&mut self.as_mut().rust_mut().row_by_id, by_id);
                 self.as_mut().rust_mut().visible = kept;
-                self.as_mut().rust_mut().row_by_id = by_id;
-                // `count` is derived from the published rows, so republishing is enough.
-                self.as_mut().clear_rows();
-                self.as_mut().append_rows(&rows);
+                self.as_mut().rust_mut().projecting = true;
+                let applied = self.as_mut().patch_rows(&removed, &inserted);
+                let ordered = applied && self.as_mut().reorder_rows(&order);
+                self.as_mut().rust_mut().projecting = false;
+                if !applied {
+                    self.as_mut().rust_mut().visible = previous;
+                    self.as_mut().rust_mut().row_by_id = old_map;
+                    self.set_error(internal_state("filter_patch"));
+                    return;
+                }
+                if !ordered {
+                    self.as_mut().start_listing(uri);
+                    self.set_error(internal_state("filter_order"));
+                    return;
+                }
                 self.as_mut().set_filter_error(QString::default());
                 self.as_mut().set_filter_error_span(None);
                 // Filtering changes visibility, not existence: retain hidden identities.
@@ -3709,6 +3754,7 @@ impl qobject::FolderModel {
                         let (ack, received) = tokio::sync::oneshot::channel();
                         if qt_thread
                             .queue(move |mut model| {
+                                crate::require_gui_thread();
                                 if model.rust().generation == generation {
                                     let offset = model.rust().entries.len();
                                     let serial = batch
@@ -3759,6 +3805,7 @@ impl qobject::FolderModel {
                         }
                     }
                     let _ = qt_thread.queue(move |mut model| {
+                        crate::require_gui_thread();
                         if model.rust().generation == generation {
                             model.as_mut().observe_selection_parent();
                             model.as_mut().set_busy(false);
@@ -3773,6 +3820,7 @@ impl qobject::FolderModel {
                     let failure = listing_failure_kind(&error);
                     let message = error.to_string();
                     let _ = qt_thread.queue(move |mut model| {
+                        crate::require_gui_thread();
                         if model.rust().generation == generation {
                             model.as_mut().set_listing_failure(QString::from(failure));
                             model.as_mut().set_error(QString::from(&message));
@@ -4383,104 +4431,6 @@ mod destructive_sources_tests {
     }
 }
 
-/// Guarded permanent deletion of one entry from an already listed directory.
-///
-/// The parent directory is pinned first and the leaf is unlinked through that descriptor,
-/// never through the pathname from the old listing: a parent renamed, replaced or swapped
-/// for a symlink after the listing cannot redirect the deletion. The leaf itself is pinned
-/// with `O_PATH|O_NOFOLLOW` so a symlink is removed as a link and its referent is untouched,
-/// and the entry type is re-observed so a file name reused by a directory is refused
-/// instead of being unlinked.
-fn remove_entry_by_path(uri: &Uri, expected: hics_fm_vfs::LocalIdentity) -> Result<(), VfsError> {
-    let bytes = uri.local_bytes();
-    let Some(at) = bytes.iter().rposition(|byte| *byte == b'/') else {
-        return Err(VfsError::InvalidInput("permanent delete requires an absolute path".into()));
-    };
-    let parent = if at == 0 {
-        std::path::Path::new("/")
-    } else {
-        std::path::Path::new(std::ffi::OsStr::from_bytes(&bytes[..at]))
-    };
-    let name = &bytes[at + 1..];
-    if name.is_empty() || name == b"." || name == b".." {
-        return Err(VfsError::InvalidInput("permanent delete requires a child name".into()));
-    }
-    let name = std::ffi::CString::new(name.to_vec())
-        .map_err(|error| VfsError::InvalidInput(error.to_string()))?;
-    match delete_entry_in(parent, &name, expected).map_err(|error| VfsError::from_io(error, uri))? {
-        true => Ok(()),
-        false => Err(VfsError::SourceChanged { uri: uri.clone() }),
-    }
-}
-
-/// Whether a statx mode describes a directory.
-fn is_directory(mode: u16) -> bool {
-    u32::from(mode) & libc::S_IFMT == libc::S_IFDIR
-}
-
-/// Open `parent` and delete its `name` child through descriptors.
-fn delete_entry_in(
-    parent: &Path,
-    name: &std::ffi::CStr,
-    expected: hics_fm_vfs::LocalIdentity,
-) -> std::io::Result<bool> {
-    use std::os::fd::{AsRawFd, FromRawFd};
-    // A directory descriptor has no protected_regular rules; opening it as read-only is
-    // enough because the child is opened relative to it.
-    let directory = std::fs::File::open(parent)?;
-    // SAFETY: live owned directory descriptor and a NUL-terminated single component. The
-    // returned descriptor is owned by `leaf` exactly once.
-    let leaf_fd = unsafe {
-        libc::openat(
-            directory.as_raw_fd(),
-            name.as_ptr(),
-            libc::O_PATH | libc::O_NOFOLLOW | libc::O_CLOEXEC,
-        )
-    };
-    if leaf_fd < 0 {
-        return Err(std::io::Error::last_os_error());
-    }
-    // SAFETY: openat returned a fresh owned descriptor.
-    let leaf = unsafe { std::fs::File::from_raw_fd(leaf_fd) };
-    let mut observed = std::mem::MaybeUninit::<libc::statx>::uninit();
-    // SAFETY: live leaf descriptor and an uninitialized output written on success only.
-    let status = unsafe {
-        libc::statx(
-            leaf.as_raw_fd(),
-            c"".as_ptr(),
-            libc::AT_EMPTY_PATH | libc::AT_SYMLINK_NOFOLLOW,
-            libc::STATX_TYPE | libc::STATX_INO | libc::STATX_BTIME | libc::STATX_MNT_ID,
-            observed.as_mut_ptr(),
-        )
-    };
-    if status != 0 {
-        return Err(std::io::Error::last_os_error());
-    }
-    // SAFETY: successful statx initialized the structure.
-    let observed = unsafe { observed.assume_init() };
-    let actual = hics_fm_vfs::LocalIdentity {
-        device_major: observed.stx_dev_major,
-        device_minor: observed.stx_dev_minor,
-        inode: observed.stx_ino,
-        mount_id: (observed.stx_mask & libc::STATX_MNT_ID != 0).then_some(observed.stx_mnt_id),
-        birth: (observed.stx_mask & libc::STATX_BTIME != 0)
-            .then_some((observed.stx_btime.tv_sec, observed.stx_btime.tv_nsec)),
-    };
-    if observed.stx_mask & libc::STATX_INO == 0 || !expected.matches_observation(actual) {
-        return Ok(false);
-    }
-    if is_directory(observed.stx_mode) {
-        // Files and links only here: a directory must never be removed by this path.
-        return Err(std::io::Error::from_raw_os_error(libc::EISDIR));
-    }
-    // This identity check is a precondition, not an atomic conditional unlink:
-    // a concurrent namespace replacement between this check and unlinkat remains possible.
-    // SAFETY: live owned directory descriptor and a NUL-terminated component; without
-    // AT_REMOVEDIR the call removes the entry itself and never follows it.
-    let status = unsafe { libc::unlinkat(directory.as_raw_fd(), name.as_ptr(), 0) };
-    if status == 0 { Ok(true) } else { Err(std::io::Error::last_os_error()) }
-}
-
 /// Human-readable reason for a failed move (REQ-OPS-041/043).
 fn describe_move_error(error: &VfsError) -> QString {
     match error {
@@ -4517,12 +4467,13 @@ fn describe_trash_error(error: &VfsError) -> QString {
         VfsError::Published { uri, source } => {
             message(codes::TRASH_COPY_RETAINED, &[uri.as_str(), &source.to_string()])
         },
+        VfsError::Immutable { .. } => message("trash_immutable", &[]),
         VfsError::PermissionDenied { .. } => message(codes::TRASH_PERMISSION, &[]),
         VfsError::NotFound { .. } => message(codes::TRASH_MISSING, &[]),
         VfsError::InvalidInput(_) => message(codes::TRASH_REFUSED, &[error_message(error)]),
         VfsError::Io { source, .. } => match source.raw_os_error() {
             Some(libc::EROFS) => message(codes::TRASH_READ_ONLY, &[]),
-            Some(libc::EBUSY) => message(codes::TRASH_BUSY, &[]),
+            Some(libc::EBUSY | libc::ETXTBSY) => message(codes::TRASH_BUSY, &[]),
             Some(libc::EACCES) => message(codes::TRASH_NO_ACCESS, &[]),
             Some(libc::EXDEV) => message(codes::TRASH_OTHER_FILESYSTEM, &[]),
             _ => message(codes::TRASH_REFUSED, &[&source.to_string()]),

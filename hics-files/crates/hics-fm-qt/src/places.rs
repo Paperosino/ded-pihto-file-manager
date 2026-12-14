@@ -218,12 +218,17 @@ impl qobject::PlacesModel {
         let qt = self.qt_thread();
         runtime.spawn(async move {
             let result = watch(token, || {
-                let _ = qt.queue(|mut model| model.as_mut().refresh());
+                let _ = qt.queue(|mut model| {
+                    crate::require_gui_thread();
+                    model.as_mut().refresh()
+                });
             })
             .await;
             if result.is_err() {
-                let _ =
-                    qt.queue(|mut model| model.as_mut().set_watch_error(QString::from("watch")));
+                let _ = qt.queue(|mut model| {
+                    crate::require_gui_thread();
+                    model.as_mut().set_watch_error(QString::from("watch"))
+                });
             }
         });
         self.as_mut().refresh();
@@ -274,6 +279,7 @@ impl qobject::PlacesModel {
             .map_err(io::Error::other)
             .and_then(|result| result);
             let _ = qt.queue(move |mut model| {
+                crate::require_gui_thread();
                 match result {
                     Ok(entries) => {
                         model.as_mut().set_entries(QString::from(&entries));

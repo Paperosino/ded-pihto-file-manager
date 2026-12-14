@@ -1,3 +1,4 @@
+#include <QKeySequence>
 #include "format.h"
 #include <QFontMetricsF>
 #include <QTextBoundaryFinder>
@@ -301,4 +302,39 @@ QString FormatHelper::relativeTimeText(const QString& text, qint64 now) const
 {
     qint64 seconds;
     return parseSeconds(text, seconds) ? relativeTime(seconds, now) : QString();
+}
+
+// Keep directional formatting out of editable values and filesystem operations.
+QString FormatHelper::displayName(const QString& value) const
+{
+    QString clean;
+    for (auto c : value) {
+        const auto u = c.unicode();
+        if ((u >= 0x2066 && u <= 0x2069) || (u >= 0x202a && u <= 0x202e)
+            || u == 0x200e || u == 0x200f || u == 0x061c)
+            continue;
+        clean += c;
+    }
+    return clean.isEmpty() ? clean : QChar(0x2068) + clean + QChar(0x2069);
+}
+
+QString FormatHelper::displayPath(const QString& value) const
+{
+    if (value.isEmpty()) return {};
+    auto parts = value.split('/');
+    for (auto& part : parts)
+        part = displayName(part);
+    return QChar(0x2066) + parts.join('/') + QChar(0x2069);
+}
+
+QStringList FormatHelper::portableKeys(const QStringList& keys, const QStringList& fallback) const
+{
+    QStringList result;
+    for (const auto& text : keys) {
+        const auto key = QKeySequence::fromString(text, QKeySequence::PortableText);
+        if (key.isEmpty() || key.toString(QKeySequence::PortableText) != text)
+            return fallback;
+        if (!result.contains(text)) result.append(text);
+    }
+    return result;
 }

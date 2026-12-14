@@ -57,12 +57,9 @@ Rectangle {
         anchors.rightMargin: Theme.medium
         // The same gap the header uses, from the same place (REQ-VIEW-031).
         readonly property real gap: row.controller.columnGap
-        // A row always reads icon → name → type, in that order, whichever way the
-        // application layout runs: mirroring the row would put the type label between the
-        // icon and the name it belongs to. The chrome above (toolbar, breadcrumb) still
-        // mirrors through HicsFileManager (REQ-I18N-024).
+        readonly property bool rtl: Qt.application.layoutDirection === Qt.RightToLeft
         LayoutMirroring.enabled: false
-        LayoutMirroring.childrenInherit: false
+        LayoutMirroring.childrenInherit: true
         // The icon teaches the same distinction the label states; a broken link must not
         // look like a document.
         MaterialIcon {
@@ -71,6 +68,7 @@ Rectangle {
             symbol: row.iconSymbol
             anchors.verticalCenter: parent.verticalCenter
             id: iconSlot
+            x: parent.rtl ? parent.width - width : 0
             width: row.controller.rowIconWidth
             color: Theme.primary
             font.pixelSize: Math.min(24, row.controller.rowHeight - 6)
@@ -85,7 +83,7 @@ Rectangle {
             id: nameColumn
             objectName: "rowNameSlot"
             anchors.verticalCenter: parent.verticalCenter
-            x: iconSlot.x + iconSlot.width + parent.gap
+            x: parent.rtl ? iconSlot.x - parent.gap - width : iconSlot.x + iconSlot.width + parent.gap
             width: row.controller.detailsNameWidth
             implicitHeight: nameLayout.implicitHeight
             RowLayout {
@@ -94,6 +92,7 @@ Rectangle {
                 spacing: Theme.small
                 Label {
                     id: nameLabel
+                    horizontalAlignment: Qt.application.layoutDirection === Qt.RightToLeft ? Text.AlignRight : Text.AlignLeft
                     // REQ-A11Y-012: the name is the row's own `Accessible.name`; this label
                     // is the same text drawn once more.
                     Accessible.ignored: true
@@ -128,7 +127,7 @@ Rectangle {
             text: Format.dataSizeText(row.controller.activeDirectoryModel.sortField === 3 ? row.allocatedBytes : row.sizeBytes) || "—"
             horizontalAlignment: Text.AlignRight
             anchors.verticalCenter: parent.verticalCenter
-            x: nameColumn.x + nameColumn.width + parent.gap
+            x: parent.rtl ? nameColumn.x - parent.gap - width : nameColumn.x + nameColumn.width + parent.gap
             width: row.controller.sizeColumnWidth
             color: Theme.mOnSurfaceVariant
             LayoutMirroring.enabled: false
@@ -151,7 +150,7 @@ Rectangle {
             Accessible.description: row.modifiedAvailable ? Format.exactTimeText(row.modifiedText, row.modifiedNsec) : ""
             horizontalAlignment: Text.AlignRight
             anchors.verticalCenter: parent.verticalCenter
-            x: sizeCell.x + sizeCell.width + parent.gap
+            x: parent.rtl ? sizeCell.x - parent.gap - width : sizeCell.x + sizeCell.width + parent.gap
             width: row.controller.modifiedColumnWidth
             elide: Text.ElideRight
             color: Theme.mOnSurfaceVariant
@@ -180,7 +179,7 @@ Rectangle {
             color: Theme.mOnSurfaceVariant
             anchors.verticalCenter: parent.verticalCenter
             id: typeSlot
-            x: timeCell.x + timeCell.width + parent.gap
+            x: parent.rtl ? timeCell.x - parent.gap - width : timeCell.x + timeCell.width + parent.gap
             width: row.controller.typeColumnWidth
             horizontalAlignment: Text.AlignRight
             LayoutMirroring.enabled: false
@@ -247,7 +246,7 @@ Rectangle {
             }
             if (showTime) return Format.exactTimeText(row.modifiedText, row.modifiedNsec)
             if (row.nameHex.length) return qsTr("Not valid UTF-8. Bytes: %1").arg(row.nameHex)
-            return qsTr("An unusual name is shown without control characters. Exact bytes are available in the URI and properties: %1").arg(row.entryUri)
+            return qsTr("An unusual name is shown without control characters. Exact bytes are available in the URI and properties: %1").arg(Format.displayPath(row.entryUri))
         }
     }
     /// What a screen reader says once for this row (spec 21 §3.4, REQ-A11Y-018): the

@@ -136,6 +136,7 @@ impl qobject::PasteJob {
             .await;
             let cancelled = context.check().is_err();
             let _ = qt.queue(move |mut job| {
+                crate::require_gui_thread();
                 if job.rust().serial != serial {
                     return;
                 }
@@ -202,7 +203,7 @@ impl qobject::PasteJob {
                 let mut last_update = std::time::Instant::now();
                 let progress = |processed: usize, copied: usize, failed: usize, warnings: usize| {
                     let snapshot = json!({"phase":2,"total":total,"processed":processed,"copied":copied,"failed":failed,"warnings":warnings,"error":"","rows":[]}).to_string();
-                    let _ = progress_qt.queue(move |mut job| {
+                    let _ = progress_qt.queue(move |mut job| { crate::require_gui_thread();
                         if job.rust().serial == serial && *job.busy() {
                             job.as_mut().set_snapshot(QString::from(&snapshot));
                         }
@@ -260,6 +261,10 @@ impl qobject::PasteJob {
                             changed.push(source.uri.clone());
                             ("ok", crate::model::message("paste_moved", &[]).to_string(), false)
                         },
+                        Ok(crate::operations::MoveResult::Busy) => {
+                            warnings += 1;
+                            ("warning", crate::operations::busy_move_detail(), true)
+                        },
                         Ok(crate::operations::MoveResult::SourceRetained(receipt)) => {
                             warnings += 1;
                             ("warning", crate::model::message("paste_retained", &[&receipt.op.to_string()]).to_string(), true)
@@ -282,7 +287,7 @@ impl qobject::PasteJob {
                 let phase = if context.check().is_err() {4} else if failed > 0 {5} else {3};
                 Ok((None, json!({"phase":phase,"total":total,"processed":rows.len(),"copied":copied,"failed":failed,"warnings":warnings,"error":"","truncated":rows.len()>200,"rows":rows.into_iter().take(200).collect::<Vec<_>>()}).to_string(), changed, completed))
             }.await;
-            let _ = qt.queue(move |mut job| {
+            let _ = qt.queue(move |mut job| { crate::require_gui_thread();
                 if job.rust().serial != serial { return; }
                 job.as_mut().set_busy(false);
                 job.as_mut().rust_mut().target = None;

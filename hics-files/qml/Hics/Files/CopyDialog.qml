@@ -82,7 +82,7 @@ Dialog {
             id: contents
             width: scroll.availableWidth
             spacing: Theme.small
-            Label { Layout.fillWidth: true; text: qsTr("Selected: %1").arg(dialog.sourcesJson.length ? JSON.parse(dialog.sourcesJson).length : 0); color: Theme.mOnSurface; wrapMode: Text.Wrap }
+            Label { Layout.fillWidth: true; text: qsTr("Selected: %1").arg(Format.number(dialog.sourcesJson.length ? JSON.parse(dialog.sourcesJson).length : 0)); color: Theme.mOnSurface; wrapMode: Text.Wrap }
             Label { Layout.fillWidth: true; visible: !dialog.sourcesJson.length; text: qsTr("Could not capture the selection. Refresh the folder or select fewer items: at most 10 000 items and 4 MiB of data per run."); color: Theme.error; wrapMode: Text.Wrap }
             Label { Layout.fillWidth: true; visible: dialog.report.phase === 0; text: qsTr("Files, folders and symbolic links are copied. Existing objects are never overwritten."); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
             Label { text: qsTr("Destination folder"); color: Theme.mOnSurfaceVariant }
@@ -132,7 +132,7 @@ Dialog {
             ColumnLayout {
                 Layout.fillWidth: true
                 visible: dialog.creatingTarget
-                Label { Layout.fillWidth: true; text: qsTr("New folder in %1").arg(destination.location); textFormat: Text.PlainText; wrapMode: Text.Wrap; color: Theme.mOnSurfaceVariant }
+                Label { Layout.fillWidth: true; text: qsTr("New folder in %1").arg(Format.displayPath(destination.location)); textFormat: Text.PlainText; wrapMode: Text.Wrap; color: Theme.mOnSurfaceVariant }
                 TextField {
                     id: targetName
                     objectName: "copyNewFolderName"
@@ -207,7 +207,7 @@ Dialog {
                     x: Qt.application.layoutDirection === Qt.RightToLeft ? parent.width - width : 0
                 }
             }
-            Label { objectName: "copyPreflightProgress"; Layout.fillWidth: true; visible: job.busy && dialog.report.phase === 1; text: qsTr("Sources checked: %1 of %2").arg(dialog.report.checkedSources || 0).arg(dialog.report.total); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
+            Label { objectName: "copyPreflightProgress"; Layout.fillWidth: true; visible: job.busy && dialog.report.phase === 1; text: qsTr("Sources checked: %1 of %2").arg(Format.number(dialog.report.checkedSources || 0)).arg(Format.number(dialog.report.total)); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
             // REQ-OPS-951: a direct copy is named, not folded into the total. "5 copied"
             // must not hide that one of them could be incomplete after an interruption.
             Label {
@@ -230,7 +230,7 @@ Dialog {
                 wrapMode: Text.Wrap
                 Accessible.role: Accessible.AlertMessage
                 text: record ? qsTr("Direct write interrupted. Confirmed data: %1. Check the destination for an incomplete file: %2")
-                    .arg(dialog.sizeText(record.bytes)).arg(record.uri) : ""
+                    .arg(dialog.sizeText(record.bytes)).arg(Format.displayPath(record.uri)) : ""
             }
             RowLayout {
                 Layout.fillWidth: true
@@ -252,7 +252,7 @@ Dialog {
                     wrapMode: Text.Wrap
                 }
             }
-            Label { objectName: "copyHumanSummary"; Layout.fillWidth: true; visible: dialog.report.phase > 0 && dialog.report.phase !== 1 && dialog.report.phase !== 6; text: qsTr("Processed %1 of %2 · Copied %3 · Errors %4 · Warnings %5 · %6").arg(dialog.report.processed).arg(dialog.report.total).arg(dialog.report.copied).arg(dialog.report.failed).arg(dialog.report.warnings).arg(dialog.sizeText(dialog.report.bytes)); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
+            Label { objectName: "copyHumanSummary"; Layout.fillWidth: true; visible: dialog.report.phase > 0 && dialog.report.phase !== 1 && dialog.report.phase !== 6; text: qsTr("Processed %1 of %2 · Copied %3 · Errors %4 · Warnings %5 · %6").arg(Format.number(dialog.report.processed)).arg(Format.number(dialog.report.total)).arg(Format.number(dialog.report.copied)).arg(Format.number(dialog.report.failed)).arg(Format.number(dialog.report.warnings)).arg(dialog.sizeText(dialog.report.bytes)); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
             Label {
                 objectName: "copyTransferProgress"
                 Layout.fillWidth: true
