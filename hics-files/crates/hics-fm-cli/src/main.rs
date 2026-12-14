@@ -1,5 +1,6 @@
 //! Local listing, metadata and explicit journal-review CLI.
 #![forbid(unsafe_code)]
+mod watch;
 
 use hics_fm_backend_local::LocalBackend;
 use hics_fm_core::{DirGeneration, Uri, natural_compare};
@@ -30,9 +31,12 @@ fn run() -> Result<(), Box<dyn Error>> {
     if command == "--help" || command == "-h" {
         writeln!(
             io::stdout().lock(),
-            "Usage: hics-fm-cli list ABSOLUTE_PATH [--json] [--hidden]\n       hics-fm-cli stat ABSOLUTE_PATH [--json] [--follow] [--refresh]\n       hics-fm-cli journal ABSOLUTE_JOURNAL_PATH [--json] [--ack-reviewed ULID]"
+            "Usage: hics-fm-cli watch ABSOLUTE_PATH [--depth N [--max-dirs N]]\n       hics-fm-cli list ABSOLUTE_PATH [--json] [--hidden]\n       hics-fm-cli stat ABSOLUTE_PATH [--json] [--follow] [--refresh]\n       hics-fm-cli journal ABSOLUTE_JOURNAL_PATH [--json] [--ack-reviewed ULID]"
         )?;
         return Ok(());
+    }
+    if command == "watch" {
+        return watch::run(args);
     }
     if command == "journal" {
         return journal_command(args);

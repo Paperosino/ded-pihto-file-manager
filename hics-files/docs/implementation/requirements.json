@@ -20434,53 +20434,52 @@
    "source": "docs/spec/06-vfs.md",
    "line": 1782,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "LocalBackend uses a shared mark semaphore capped at min(max_user_watches/2,65536), 32 instance slots and one queue per tree. WatchMode::recursive and CLI watch --depth default to 2000 marks. See WATCHER.md."
+   ],
+   "verification_evidence": [
+    "recursive_watch.rs exercised 5000 real directories (2000 native + 3000 polling). KVM with max_user_watches=4 confirmed a 2-mark budget."
+   ]
   },
   {
    "id": "REQ-VFS-062",
    "source": "docs/spec/06-vfs.md",
    "line": 1783,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "2026-11-27: Shallow local instance-budget/resource exhaustion selects directory polling instead of losing updates; adaptive native-watch loss releases fd/permit and follows displayed URI via polling. See docs/implementation/POLLING.md."
+    "watch/recursive.rs retains a metadata probe plan for unmarked nodes. Rebuild at the original depth on topology changes. Watch IDs and cancellation survive mechanism changes."
    ],
    "verification_evidence": [
-    "134 workspace tests/build/strict Clippy PASS. Real local budget fallback, monotonic policy, raw metadata stream/missing-return, controlled dropped-receive transition; software GUI polling list/narrow grid pause-input-resume/automatic return and native-to-polling transition PASS. No real kernel ENOSPC or ten-minute wall-clock claim."
-   ],
-   "remaining": "Recursive subtree budget/fallback, real kernel ENOSPC fault injection and whole-backend cache invalidation remain incomplete."
+    "Real file creation below an unmarked grandchild with max_dirs=2. scripts/test-watch-overflow.sh lowered the guest limit after registration, leaving one native mark. A new child in the polled subtree caused a rescan."
+   ]
   },
   {
    "id": "REQ-VFS-063",
    "source": "docs/spec/06-vfs.md",
    "line": 1784,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "2026-11-27: Inotify decoder preserves Overflow even with a terminal event in the same read; Qt treats Overflow as a full fresh reconciliation. One directory per instance bounds invalidation scope. See docs/implementation/WATCHER.md."
+    "The decoder preserves Overflow before the mandatory subsequent full rescan or terminal invalidation. Tree discards stale marks and reconstructs all branches. Qt consumes one authoritative refresh per overflow sequence."
    ],
    "verification_evidence": [
-    "Real kernel raw-parent burst/coalescence/cancellation/deadline/delete tests; injected record parser overflow+ignored/malformed tests; real Qt external-change list and narrow grid observer probes PASS. No real kernel overflow claim.",
-    "Final 2026-11-27: 130 workspace tests/build/strict Clippy PASS; combined 16 GUI probes normal/narrow + warnings, raw rename and sparse-space gates PASS with observer enabled. HICS checkout unchanged."
-   ],
-   "remaining": "Real kernel queue overflow and end-to-end injected overflow gate, multi-directory instances and future caches still require validation."
+    "scripts/test-watch-overflow.sh used an actual guest kernel max_queued_events=1 with the shipped CLI. Both shallow and recursive streams emitted overflow then rescan, tree coverage recovered from 2 to 5, then 6 and 7 on new mutations. Separate GUI list/grid probes validated external reconciliation and directory return."
+   ]
   },
   {
    "id": "REQ-VFS-064",
    "source": "docs/spec/06-vfs.md",
    "line": 1785,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "2026-11-27: Fixed first-event 200 ms window coalesces native dirty hints; one queued Qt callback per subscription with acknowledgment; existing refresh queue bounded to one active/one pending. See docs/implementation/WATCHER.md."
+    "A fixed leading-event deadline coalesces notifications. The Qt WatchGate bounds watcher-triggered applications after slow refreshes, with one pending flag and one timer per model. Explicit refresh bypasses the gate."
    ],
    "verification_evidence": [
-    "Real kernel raw-parent burst/coalescence/cancellation/deadline/delete tests; injected record parser overflow+ignored/malformed tests; real Qt external-change list and narrow grid observer probes PASS. No real kernel overflow claim.",
-    "Final 2026-11-27: 130 workspace tests/build/strict Clippy PASS; combined 16 GUI probes normal/narrow + warnings, raw rename and sparse-space gates PASS with observer enabled. HICS checkout unchanged."
-   ],
-   "remaining": "Full event algebra/create-delete cancellation and strict model-mutation rate across overlapping slow scans/owned hints remain unverified; dirty full reads are still used."
+    "Real 100-file burst, deterministic Qt gate counter across four 200 ms windows and slow completion, and real application refresh probes for list/grid/poll. See WATCHER.md."
+   ]
   },
   {
    "id": "REQ-VFS-065",

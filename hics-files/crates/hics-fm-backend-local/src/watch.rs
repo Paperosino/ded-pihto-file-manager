@@ -1,4 +1,5 @@
 //! Linux shallow inotify, bounded registration and cancellation-aware reactor waits.
+mod recursive;
 use crate::LocalBackend;
 use hics_fm_core::Uri;
 use hics_fm_vfs::{
@@ -19,8 +20,7 @@ use tokio::{
     time::Instant,
 };
 
-// One kernel instance per subscription isolates overflow scope. Share instances when
-// implementing recursive/multi-tab budgets; never silently allocate unlimited instances.
+// One instance per subscription; recursive descendants share that instance.
 static WATCH_SLOTS: LazyLock<Arc<Semaphore>> = LazyLock::new(|| Arc::new(Semaphore::new(32)));
 const MASK: u32 = libc::IN_CREATE
     | libc::IN_DELETE
@@ -38,12 +38,14 @@ struct Native {
     fd: OwnedFd,
     wd: i32,
     _permit: OwnedSemaphorePermit,
+    marks: Vec<OwnedSemaphorePermit>,
 }
 struct Subscription {
     native: AsyncFd<Native>,
     context: OpContext,
     pending: Option<Instant>,
     terminal: bool,
+    topology_changed: bool,
     after_overflow: Option<WatchEvent>,
     buffer: Box<[u8; 65536]>,
 }
@@ -73,11 +75,12 @@ fn watch_with_budget(
     slots: Arc<Semaphore>,
 ) -> hics_fm_vfs::WatchRegistration {
     Box::pin(async move {
-        if matches!(mode, WatchMode::Recursive { .. }) {
-            return Err(VfsError::Unsupported { op: "recursive watch", scheme: "file" });
-        }
         context.check()?;
-        if hics_fm_vfs::mounts::listing_kind(&target).await.is_some() {
+        let network = hics_fm_vfs::mounts::listing_kind(&target).await.is_some();
+        if let WatchMode::Recursive { depth, max_dirs } = mode {
+            return recursive::open(target, context, slots, depth, max_dirs, network).await;
+        }
+        if network {
             return crate::poll::open_with_policy(
                 target,
                 context,
@@ -97,19 +100,12 @@ fn watch_with_budget(
             let target = observed;
             let path = CString::new(target.local_bytes())
                 .map_err(|_| VfsError::InvalidInput("watch path contains NUL".into()))?;
-            // SAFETY: no pointers, returned owned descriptor checked before adoption.
-            let fd = unsafe { libc::inotify_init1(libc::IN_NONBLOCK | libc::IN_CLOEXEC) };
-            if fd < 0 {
-                return Err(VfsError::from_io(io::Error::last_os_error(), &target));
-            }
-            // SAFETY: unique successful syscall result transfers ownership once.
-            let fd = unsafe { OwnedFd::from_raw_fd(fd) };
-            // SAFETY: live fd and NUL-terminated path; mask restricts to directories.
-            let wd = unsafe { libc::inotify_add_watch(fd.as_raw_fd(), path.as_ptr(), MASK) };
-            if wd < 0 {
-                return Err(VfsError::from_io(io::Error::last_os_error(), &target));
-            }
-            Ok(Native { fd, wd, _permit: permit })
+            let mark = recursive::reserve().ok_or_else(|| {
+                VfsError::from_io(io::Error::from_raw_os_error(libc::ENOSPC), &target)
+            })?;
+            let fd = instance(&target)?;
+            let wd = add(&fd, &path, &target)?;
+            Ok(Native { fd, wd, _permit: permit, marks: vec![mark] })
         })
         .await;
         let native = match native {
@@ -126,6 +122,7 @@ fn watch_with_budget(
             context: context.clone(),
             pending: None,
             terminal: false,
+            topology_changed: false,
             after_overflow: None,
             buffer: Box::new([0; 65536]),
         });
@@ -207,16 +204,32 @@ impl WatchSubscription for AdaptiveSubscription {
         })
     }
 }
+fn instance(target: &Uri) -> Result<OwnedFd, VfsError> {
+    // SAFETY: no pointers, returned owned descriptor checked before adoption.
+    let fd = unsafe { libc::inotify_init1(libc::IN_NONBLOCK | libc::IN_CLOEXEC) };
+    if fd < 0 {
+        return Err(VfsError::from_io(io::Error::last_os_error(), target));
+    }
+    // SAFETY: unique successful syscall result transfers ownership once.
+    Ok(unsafe { OwnedFd::from_raw_fd(fd) })
+}
+fn add(fd: &OwnedFd, path: &std::ffi::CStr, target: &Uri) -> Result<i32, VfsError> {
+    // SAFETY: live fd and NUL-terminated path; mask restricts to directories.
+    let wd = unsafe { libc::inotify_add_watch(fd.as_raw_fd(), path.as_ptr(), MASK) };
+    if wd < 0 { Err(VfsError::from_io(io::Error::last_os_error(), target)) } else { Ok(wd) }
+}
 fn fallback_error(error: &VfsError) -> bool {
     matches!(error, VfsError::Io { source, .. } if matches!(source.raw_os_error(), Some(libc::ENOSPC | libc::EMFILE | libc::ENFILE | libc::ENOMEM | libc::ENOSYS | libc::EOPNOTSUPP)))
 }
 /// Decode with unaligned byte reads: native records need not align with Rust structs.
 struct Decoded {
+    topology_changed: bool,
     event: Option<WatchEvent>,
     after_overflow: Option<WatchEvent>,
 }
 fn decode(bytes: &[u8], wd: i32) -> Result<Decoded, VfsError> {
     let mut offset = 0usize;
+    let mut topology_changed = false;
     let mut dirty = false;
     let mut overflow = false;
     let mut invalid = false;
@@ -241,9 +254,12 @@ fn decode(bytes: &[u8], wd: i32) -> Result<Decoded, VfsError> {
             overflow = true;
             continue;
         }
-        if record_wd != wd {
+        if record_wd < 0 || (wd >= 0 && record_wd != wd) {
             return Err(VfsError::InvalidInput("unknown inotify watch descriptor".into()));
         }
+        topology_changed |= mask & libc::IN_ISDIR != 0
+            && mask & (libc::IN_CREATE | libc::IN_DELETE | libc::IN_MOVED_FROM | libc::IN_MOVED_TO)
+                != 0;
         dirty = true;
         invalid |= mask & (libc::IN_IGNORED | libc::IN_MOVE_SELF | libc::IN_DELETE_SELF) != 0;
         unmounted |= mask & libc::IN_UNMOUNT != 0;
@@ -256,13 +272,15 @@ fn decode(bytes: &[u8], wd: i32) -> Result<Decoded, VfsError> {
         None
     };
     Ok(Decoded {
+        topology_changed,
         event: if overflow {
             Some(WatchEvent::Overflow)
         } else {
             terminal
                 .or_else(|| dirty.then_some(WatchEvent::Rescan { reason: RescanReason::Changed }))
         },
-        after_overflow: if overflow { terminal } else { None },
+        after_overflow: overflow
+            .then_some(terminal.unwrap_or(WatchEvent::Rescan { reason: RescanReason::Changed })),
     })
 }
 impl WatchSubscription for Subscription {
@@ -279,7 +297,8 @@ impl WatchSubscription for Subscription {
                     return Ok(None);
                 }
                 if let Some(event) = self.after_overflow.take() {
-                    self.terminal = true;
+                    self.terminal =
+                        !matches!(event, WatchEvent::Rescan { reason: RescanReason::Changed });
                     return Ok(Some(event));
                 }
                 let window = self.pending;
@@ -300,6 +319,7 @@ impl WatchSubscription for Subscription {
                         let size=match result {Err(_)=>continue,Ok(Err(error)) if error.kind()==io::ErrorKind::Interrupted=>continue,Ok(Err(source))=>return Err(VfsError::Io{source,uri:None}),Ok(Ok(size))=>size};
                         if size==0 {return Err(VfsError::InvalidInput("unexpected inotify EOF".into()));}
                         let decoded=decode(&self.buffer[..size],self.native.get_ref().wd)?;
+                        self.topology_changed |= decoded.topology_changed;
                         self.after_overflow=decoded.after_overflow;
                         match decoded.event {
                             Some(WatchEvent::Rescan{reason:RescanReason::Changed})=>{self.pending.get_or_insert_with(||Instant::now()+WINDOW);},
@@ -477,7 +497,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn deletion_cancellation_deadline_and_unsupported_depth_are_explicit()
+    async fn deletion_cancellation_and_deadline_are_explicit()
     -> Result<(), Box<dyn std::error::Error>> {
         let temp = tempfile::tempdir()?;
         let path = temp.path().join("watched");
@@ -491,19 +511,6 @@ mod tests {
             "a cancelled watch must report Cancelled"
         );
         drop(watch);
-        assert!(
-            matches!(
-                LocalBackend
-                    .watch(
-                        &uri,
-                        WatchMode::Recursive { depth: 2, max_dirs: 2000 },
-                        OpContext::new(DirGeneration(1))
-                    )
-                    .await,
-                Err(VfsError::Unsupported { .. })
-            ),
-            "a depth above the inotify limit must be Unsupported, not a silent shallow watch"
-        );
         let mut expired = OpContext::new(DirGeneration(2));
         expired.deadline = Some(std::time::Instant::now());
         assert!(

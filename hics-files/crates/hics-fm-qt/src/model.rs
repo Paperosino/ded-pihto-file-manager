@@ -721,6 +721,7 @@ pub struct FolderModelRust {
     watch_state_sender: Option<tokio::sync::watch::Sender<(hics_fm_vfs::PollState, u64)>>,
     watch_error: QString,
     watch_serial: u64,
+    watch_gate: watch_model::WatchGate,
     watch_cancellation: CancellationToken,
     refresh_pending: bool,
     refresh_serial: u64,
@@ -3563,6 +3564,7 @@ impl qobject::FolderModel {
         self.as_mut().rust_mut().generation = generation;
         self.rust().refresh_cancellation.cancel();
         self.as_mut().rust_mut().refresh_pending = false;
+        self.as_mut().rust_mut().watch_gate = Default::default();
         self.as_mut().set_refreshing(false);
         self.as_mut().rust_mut().entry_serial = 0;
         let observation = self

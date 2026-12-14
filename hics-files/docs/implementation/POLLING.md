@@ -1,6 +1,6 @@
 # Адаптивный polling-fallback открытого каталога
 
-Продолжение WATCHER.md и §9.4 `06-vfs.md`. Таблица ниже относится к локальным каталогам. На распознанных сетевых монтированиях Active и Visible используют 5 с, Background — 30 с. Рекурсивный обход пока не поддерживается.
+Продолжение WATCHER.md и §9.4 `06-vfs.md`. Таблица ниже относится к локальным каталогам. На распознанных сетевых монтированиях Active и Visible используют 5 с, Background — 30 с. Опрос неподписанных веток дерева описан в [WATCHER.md](WATCHER.md).
 
 ## Выбор механизма и переходы
 
@@ -33,7 +33,7 @@ Probe — existing LocalBackend.stat(Follow, Cached/DONT_SYNC) в bounded blocki
 
 Fingerprint содержит kind/dev/inode/mount/birth/mtime/ctime/size с сохранением optional полей; NotFound — отдельное Missing. Смена fingerprint вызывает полный authoritative stable refresh. Никакого обхода детей/рекурсивного размера/диска в Qt thread. Это detection hint, не pinned capability и не разрешение на destructive operation.
 
-**Directory-only polling может пропустить изменение содержимого дочернего файла, если parent fingerprint не изменился.** Последовательные операции с одинаковым итоговым fingerprint, coarse timestamps/атрибутный кэш сети также могут скрыть изменения. Полный content/child-metadata freshness контракт этим не доказан. Не заявляются NFS/SMB/SFTP/DAV freshness, per-mount intervals, полный event algebra/rename-cookie following, recursive polling или whole-desktop idle detection. Используются только реальные доступные backend observations.
+**Directory-only polling может пропустить изменение содержимого дочернего файла, если parent fingerprint не изменился.** Последовательные операции с одинаковым итоговым fingerprint, coarse timestamps/атрибутный кэш сети также могут скрыть изменения. Полный content/child-metadata freshness контракт этим не доказан. Не заявляются NFS/SMB/SFTP/DAV freshness, per-mount intervals, полный event algebra/rename-cookie following, whole-desktop idle detection. Используются только реальные доступные backend observations.
 
 ## Проверки
 

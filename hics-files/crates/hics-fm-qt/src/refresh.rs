@@ -127,7 +127,7 @@ impl qobject::FolderModel {
         }
     }
     pub fn flush_refresh(mut self: Pin<&mut Self>) {
-        if !self.rust().refresh_pending
+        if (!self.rust().refresh_pending && !self.rust().watch_gate.pending)
             || self.rust().uri.is_none()
             || self.rust().busy
             || self.rust().sorting
@@ -140,6 +140,9 @@ impl qobject::FolderModel {
         let Some(runtime) = crate::RUNTIME.get() else {
             return;
         };
+        if !self.as_mut().admit_refresh() {
+            return;
+        }
         let Some(serial) = self.rust().refresh_serial.checked_add(1) else {
             self.set_error(QString::from("Refresh serial exhausted"));
             return;
@@ -380,6 +383,7 @@ impl qobject::FolderModel {
                         }
                         model.as_mut().set_listing_failure(QString::default());
                         model.as_mut().set_error(QString::default());
+                        model.as_mut().rust_mut().watch_gate.applied(std::time::Instant::now());
                         model.as_mut().refresh_applied();
                         model.as_mut().publish_pending_created(generation);
                     },

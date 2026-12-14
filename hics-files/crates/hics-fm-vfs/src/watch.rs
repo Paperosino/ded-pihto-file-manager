@@ -18,6 +18,12 @@ pub enum WatchMode {
         max_dirs: u32,
     },
 }
+impl WatchMode {
+    /// Recursive watch budget from VFS §9.2. Depth zero covers the root only.
+    pub const fn recursive(depth: u8) -> Self {
+        Self::Recursive { depth, max_dirs: 2000 }
+    }
+}
 /// Why exact events are unavailable and a fresh listing is needed.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum RescanReason {
@@ -52,6 +58,10 @@ pub enum WatchMechanism {
 pub trait WatchSubscription: Send {
     /// Process-wide diagnostic identity for registered observers.
     fn watch_id(&self) -> Option<u64> {
+        None
+    }
+    /// Directory counts (native, polled) for tree observers.
+    fn tree_coverage(&self) -> Option<(usize, usize)> {
         None
     }
     /// Report the current mechanism; observation loss may switch it to polling.
@@ -105,6 +115,13 @@ impl RegisteredWatch {
         if self.debug {
             use std::io::Write;
             let _ = writeln!(std::io::stderr().lock(), "watch {}: {:?}", self.id, self.reported);
+            if let Some((native, polling)) = self.tree_coverage() {
+                let _ = writeln!(
+                    std::io::stderr().lock(),
+                    "tree {} native={native} polling={polling}",
+                    self.id
+                );
+            }
         }
     }
 }
@@ -116,6 +133,9 @@ impl WatchSubscription for RegisteredWatch {
     fn mechanism(&self) -> WatchMechanism {
         self.inner.mechanism()
     }
+    fn tree_coverage(&self) -> Option<(usize, usize)> {
+        self.inner.tree_coverage()
+    }
     fn touch(&mut self) {
         self.inner.touch();
     }
@@ -126,9 +146,10 @@ impl WatchSubscription for RegisteredWatch {
         &mut self,
     ) -> Pin<Box<dyn Future<Output = Result<Option<WatchEvent>, VfsError>> + Send + '_>> {
         Box::pin(async move {
+            let old = self.tree_coverage();
             let event = self.inner.next_event().await;
             let mechanism = self.inner.mechanism();
-            if mechanism != self.reported {
+            if mechanism != self.reported || old != self.tree_coverage() {
                 self.reported = mechanism;
                 self.report();
             }
