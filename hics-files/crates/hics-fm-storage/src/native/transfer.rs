@@ -136,7 +136,7 @@ impl Browser {
         let mut out = tokio::fs::File::from_std(stage);
         match &mut self.transport {
             Transport::Camera(session) => session.download(index, &mut out, &mut report).await?,
-            Transport::S3(store) => s3::read(store, row, &mut out, false).await?,
+            Transport::S3(store) => s3::read(store, row, &mut out, false, &self.ranges).await?,
             Transport::Ftp(login) => {
                 let file = login.read(row, out.into_std().await, false).await?;
                 out = tokio::fs::File::from_std(file);
@@ -145,7 +145,8 @@ impl Browser {
                 smb::run(&row.url, user, password, "download", &mut out).await?
             },
             Transport::Dav { client, user, password } => {
-                download_dav(client, user, password, row, &mut retry, &mut out).await?;
+                download_dav(&self.ranges, client, user, password, row, &mut retry, &mut out)
+                    .await?;
             },
             #[cfg(feature = "native-sftp")]
             Transport::Sftp { connection, session, login } => {
@@ -602,6 +603,7 @@ async fn write_sftp(
 }
 
 async fn download_dav(
+    flow: &flow::Flow,
     client: &Client,
     user: &str,
     password: &str,
@@ -652,6 +654,42 @@ async fn download_dav(
                 }
                 offset = 1;
                 total = Some(size);
+                if size > 512 * 1024 {
+                    let fetch = |range: std::ops::Range<u64>| async move {
+                        let end = range.end - 1;
+                        let start = range.start;
+                        let get = request().header("Range", format!("bytes={start}-{end}"));
+                        let mut response = send(get, user, password).await?;
+                        match response.status().as_u16() {
+                            206 => (),
+                            200 => return Err("unsupported"),
+                            412 => return Err(crate::protocol::status("HTTP", 412, "changed")),
+                            _ => return Err("connection"),
+                        }
+                        if response.headers().get("content-range").and_then(|v| v.to_str().ok())
+                            != Some(format!("bytes {start}-{end}/{size}").as_str())
+                            || response
+                                .headers()
+                                .get("etag")
+                                .is_some_and(|v| v.as_bytes() != tag.as_bytes())
+                        {
+                            return Err("changed");
+                        }
+                        let mut data = Vec::new();
+                        while let Some(chunk) = response.chunk().await.map_err(|_| "connection")? {
+                            if data.len() + chunk.len() > 256 * 1024 {
+                                return Err("changed");
+                            }
+                            data.extend_from_slice(&chunk);
+                        }
+                        Ok(data)
+                    };
+                    match flow.ranges(&mut offset, size, 256 * 1024, out, fetch).await {
+                        Err("unsupported") => (),
+                        Err("connection" | "timeout") => retry(),
+                        result => return result,
+                    }
+                }
             }
             None
         },
@@ -723,3 +761,7 @@ async fn download_dav(
 #[cfg(all(test, feature = "network-acceptance"))]
 #[path = "../../../../tests/network/dav_denial.rs"]
 mod denial;
+
+#[cfg(all(test, feature = "network-acceptance"))]
+#[path = "../../../../tests/network/ranges.rs"]
+mod ranges;

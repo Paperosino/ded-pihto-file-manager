@@ -17,6 +17,7 @@ async fn dav_denial_is_terminal() -> std::result::Result<(), Box<dyn std::error:
                 url,
                 directory: false,
                 etag: None,
+                listed_size: None,
                 confirmed_file: true,
             };
             let operation = async {
@@ -33,7 +34,16 @@ async fn dav_denial_is_terminal() -> std::result::Result<(), Box<dyn std::error:
                     .await
                     .map(|_| ())
                 } else {
-                    download_dav(&client, "test", "", &row, &mut || repeats += 1, &mut file).await
+                    download_dav(
+                        &flow::Flow::new(4, 8),
+                        &client,
+                        "test",
+                        "",
+                        &row,
+                        &mut || repeats += 1,
+                        &mut file,
+                    )
+                    .await
                 }
             };
             let mut methods = Vec::new();

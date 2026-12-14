@@ -20,7 +20,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let occupied = Path::parse(format!("{prefix}/b.txt"))?;
     let url = format!("s3://{endpoint}/fixture/{prefix}/");
     let original = bucket.put(&origin, "alpha".into()).await?;
-    let (mut browser, view) = Browser::connect(&url, "fixture".into(), secret).await?;
+    let (mut browser, view) = Browser::connect(&url, "fixture".into(), secret.clone()).await?;
     assert_eq!(view["items"][0]["label"], "a.txt");
     let other = bucket.put(&occupied, "bravo".into()).await?;
     assert_eq!(browser.create("rename", 0, "", "b.txt", None).await.err(), Some("exists"));
@@ -34,6 +34,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(bucket.head(&origin).await?.version, changed.version);
     let third = Path::parse(format!("{prefix}/c.txt"))?;
     assert!(matches!(bucket.head(&third).await, Err(object_store::Error::NotFound { .. })));
+    drop(browser);
+    let body: Vec<u8> = (0..=250_u8).cycle().take(17 * 1024 * 1024 + 7).collect();
+    bucket.put(&origin, body.clone().into()).await?;
+    let (mut large, _) = Browser::connect(&url, "fixture".into(), secret).await?;
+    let temp = tempfile::tempdir_in("/var/tmp/dpfm")?;
+    large.download(0, &format!("file://{}", temp.path().display())).await?;
+    assert!(std::fs::read(temp.path().join("a.txt"))? == body);
+    println!("PASS: conditional S3 ranges, 17 MiB and 7 bytes");
     println!("PASS: MinIO rejects stale source and occupied target after listing");
     Ok(())
 }

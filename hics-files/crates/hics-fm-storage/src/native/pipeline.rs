@@ -8,6 +8,7 @@ use russh_sftp::{
 };
 
 pub(super) struct Reader {
+    flow: Arc<flow::Flow>,
     raw: RawSftpSession,
     chunk: usize,
     handle: String,
@@ -39,6 +40,7 @@ async fn channel(
 }
 
 pub(super) struct Writer {
+    flow: Arc<flow::Flow>,
     raw: RawSftpSession,
     handle: String,
     pub(super) chunk: usize,
@@ -47,6 +49,7 @@ impl Writer {
     pub(super) async fn create(
         connection: &client::Handle<KnownHost>,
         path: &str,
+        flow: Arc<flow::Flow>,
     ) -> Result<Option<Self>> {
         let Some((raw, limits)) = channel(connection).await? else { return Ok(None) };
         let (limit, packet) = limits.map_or((0, 0), |l| (l.max_write_len, l.max_packet_len));
@@ -59,15 +62,21 @@ impl Writer {
             .await
             .map_err(|e| crate::protocol::sftp(e, "transfer"))?
             .handle;
-        Ok(Some(Self { raw, handle, chunk }))
+        Ok(Some(Self { flow, raw, handle, chunk }))
     }
     pub(super) async fn write(&self, offset: u64, data: Vec<u8>) -> Result<u64> {
         let end = offset + data.len() as u64;
-        self.raw.write(&self.handle, offset, data).await.map_err(|e| match e {
-            Error::Timeout => "timeout",
-            Error::Status(s) => crate::protocol::status("SFTP", s.status_code as u32, "transfer"),
-            _ => "connection",
-        })?;
+        self.flow
+            .run(async {
+                self.raw.write(&self.handle, offset, data).await.map_err(|e| match e {
+                    Error::Timeout => "timeout",
+                    Error::Status(s) => {
+                        crate::protocol::status("SFTP", s.status_code as u32, "transfer")
+                    },
+                    _ => "connection",
+                })
+            })
+            .await?;
         Ok(end)
     }
     pub(super) async fn finish(self, size: u64) -> Result<()> {
@@ -85,6 +94,7 @@ impl Reader {
     pub(super) async fn open(
         connection: &client::Handle<KnownHost>,
         path: &str,
+        flow: Arc<flow::Flow>,
     ) -> Result<Option<Self>> {
         let Some((raw, limits)) = channel(connection).await? else { return Ok(None) };
         let (limit, packet) = limits.map_or((0, 0), |l| (l.max_read_len, l.max_packet_len));
@@ -93,7 +103,7 @@ impl Reader {
             raw.open(path, OpenFlags::READ, FileAttributes::empty()).await.map_err(failure)?.handle;
         let before = raw.fstat(&handle).await.map_err(failure)?.attrs;
         let Some(size) = before.size else { return Ok(None) };
-        Ok(Some(Self { raw, chunk, handle, size, mtime: before.mtime }))
+        Ok(Some(Self { flow, raw, chunk, handle, size, mtime: before.mtime }))
     }
 
     async fn range(&self, start: u64, end: u64) -> Result<Vec<u8>> {
@@ -101,7 +111,11 @@ impl Reader {
         let mut data = Vec::with_capacity(self.chunk);
         while pos < end {
             let need = u32::try_from(end - pos).map_err(|_| "limit")?;
-            let block = self.raw.read(&self.handle, pos, need).await.map_err(failure)?.data;
+            let block = self
+                .flow
+                .run(async { self.raw.read(&self.handle, pos, need).await.map_err(failure) })
+                .await?
+                .data;
             if block.is_empty() || block.len() > need as usize {
                 return Err("changed");
             }
@@ -126,7 +140,7 @@ impl Reader {
             .map(move |offset| {
                 self.range(offset, offset.saturating_add(self.chunk as u64).min(size))
             })
-            .buffered(window)
+            .buffered(window.max(self.flow.current()))
     }
 
     pub(super) async fn finish(self) -> Result<()> {
@@ -217,7 +231,14 @@ fn requests_are_in_flight_and_reordered_before_delivery() -> std::io::Result<()>
             let raw = RawSftpSession::new(stream);
             raw.set_timeout(2).await;
             raw.init().await.map_err(std::io::Error::other)?;
-            let reader = Reader { raw, chunk: 1, handle: "h".to_owned(), size: 16, mtime: None };
+            let reader = Reader {
+                flow: Arc::new(flow::Flow::new(8, 8)),
+                raw,
+                chunk: 1,
+                handle: "h".to_owned(),
+                size: 16,
+                mtime: None,
+            };
             let blocks: Vec<Vec<u8>> =
                 reader.blocks(0, 16, 8).try_collect().await.map_err(std::io::Error::other)?;
             assert_eq!(blocks.concat(), (0_u8..16).collect::<Vec<_>>());

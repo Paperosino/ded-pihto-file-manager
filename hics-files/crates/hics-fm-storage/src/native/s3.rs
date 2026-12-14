@@ -74,9 +74,10 @@ pub(super) async fn list(store: &AmazonS3, url: &Url) -> Result<Vec<Entry>> {
             ..Default::default()
         };
         let page = store.list_paginated(Some(&prefix), opts).await.map_err(failure)?;
-        let dirs = page.result.common_prefixes.into_iter().map(|key| (key, true, None));
-        let objects = page.result.objects.into_iter().map(|o| (o.location, false, o.e_tag));
-        for (key, directory, etag) in dirs.chain(objects) {
+        let dirs = page.result.common_prefixes.into_iter().map(|key| (key, true, None, None));
+        let objects =
+            page.result.objects.into_iter().map(|o| (o.location, false, o.e_tag, Some(o.size)));
+        for (key, directory, etag, listed_size) in dirs.chain(objects) {
             // object_store strips the trailing slash from a directory marker.
             if !directory && prefix.strip_suffix('/') == Some(key.as_ref()) {
                 continue;
@@ -101,6 +102,7 @@ pub(super) async fn list(store: &AmazonS3, url: &Url) -> Result<Vec<Entry>> {
                 url: child,
                 directory,
                 etag,
+                listed_size,
                 confirmed_file: false,
             });
         }
@@ -120,8 +122,40 @@ pub(super) async fn read(
     row: &Entry,
     out: &mut (impl AsyncWrite + Unpin),
     preview: bool,
+    flow: &flow::Flow,
 ) -> Result<()> {
     let key = Path::parse(decode(parts(&row.url)?.1)?).map_err(|_| "invalid")?;
+    const PART: u64 = 8 * 1024 * 1024;
+    if let Some(size) = row.listed_size.filter(|size| !preview && *size > PART) {
+        let tag = row.etag.as_ref().ok_or("changed")?;
+        let path = &key;
+        let mut offset = 0;
+        return flow
+            .ranges(&mut offset, size, PART, out, |range| async move {
+                let opts = GetOptions {
+                    if_match: Some(tag.clone()),
+                    range: Some(range.clone().into()),
+                    ..Default::default()
+                };
+                let result = store.get_opts(path, opts).await.map_err(failure)?;
+                if result.range != range
+                    || result.meta.size != size
+                    || result.meta.e_tag.as_ref() != Some(tag)
+                {
+                    return Err("changed");
+                }
+                let mut body = result.into_stream();
+                let mut data = Vec::new();
+                while let Some(bytes) = body.try_next().await.map_err(failure)? {
+                    if (data.len() + bytes.len()) as u64 > range.end - range.start {
+                        return Err("changed");
+                    }
+                    data.extend_from_slice(&bytes);
+                }
+                Ok(data)
+            })
+            .await;
+    }
     let options =
         GetOptions { if_match: Some(row.etag.clone().ok_or("changed")?), ..Default::default() };
     let response = store.get_opts(&key, options).await.map_err(failure)?;

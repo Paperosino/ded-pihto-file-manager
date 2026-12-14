@@ -72,6 +72,7 @@ enum Transport {
     },
 }
 struct Entry {
+    listed_size: Option<u64>,
     label: String,
     url: Url,
     directory: bool,
@@ -88,6 +89,7 @@ impl Entry {
 }
 /// One dialog owns one connection. Only indices from its current listing can be selected.
 pub struct Browser {
+    ranges: flow::Flow,
     bridge: Option<bridge::Bridge>,
     profile: (String, String),
     transport: Transport,
@@ -241,6 +243,8 @@ impl Browser {
                     .await
                     .map_err(|_| "connection")?;
                 let login = Box::new(SftpLogin {
+                    read_flow: Arc::new(flow::Flow::new(windows.transfer(), 64)),
+                    preview_flow: Arc::new(flow::Flow::new(windows.preview(), 64)),
                     windows,
                     lease: lease.clone(),
                     user,
@@ -270,6 +274,7 @@ impl Browser {
             Transport::Dav { client, user, password: SessionSecret(password) }
         };
         let mut browser = Browser {
+            ranges: flow::Flow::new(4, if url.scheme() == "s3" { 16 } else { 8 }).with_host(&lease),
             bridge: None,
             host_lease: lease,
             _connection: connection_id,
@@ -321,7 +326,7 @@ impl Browser {
             Transport::Camera(_) => return Err("unsupported"),
             Transport::S3(store) => {
                 let mut data = Vec::new();
-                s3::read(store, row, &mut data, true).await?;
+                s3::read(store, row, &mut data, true, &self.ranges).await?;
                 data
             },
             Transport::Ftp(login) => login.read(row, Vec::new(), true).await?,
@@ -333,7 +338,9 @@ impl Browser {
             #[cfg(feature = "native-sftp")]
             Transport::Sftp { session, connection, login } => {
                 let path = decode(row.url.path())?;
-                if let Some(reader) = pipeline::Reader::open(connection, &path).await? {
+                if let Some(reader) =
+                    pipeline::Reader::open(connection, &path, login.preview_flow.clone()).await?
+                {
                     reader.preview(login.windows.preview()).await?
                 } else {
                     let file = session
@@ -445,6 +452,7 @@ impl Browser {
                         url: child,
                         directory,
                         etag: None,
+                        listed_size: None,
                         confirmed_file: false,
                     });
                 }
@@ -549,7 +557,14 @@ fn children(url: &Url, names: Vec<(String, bool)>) -> Result<Vec<Entry>> {
         if directory {
             child.path_segments_mut().map_err(|_| "invalid")?.push("");
         }
-        entries.push(Entry { label, url: child, directory, etag: None, confirmed_file: false });
+        entries.push(Entry {
+            label,
+            url: child,
+            directory,
+            etag: None,
+            listed_size: None,
+            confirmed_file: false,
+        });
     }
     Ok(entries)
 }
@@ -584,6 +599,7 @@ async fn send(
 mod auth;
 pub mod bridge;
 mod dav;
+mod flow;
 mod ftp;
 #[cfg(feature = "native-sftp")]
 mod pipeline;
@@ -596,6 +612,8 @@ pub use transfer::pump;
 
 #[cfg(feature = "native-sftp")]
 struct SftpLogin {
+    read_flow: Arc<flow::Flow>,
+    preview_flow: Arc<flow::Flow>,
     windows: crate::routes::Windows,
     lease: Arc<crate::admission::HostLease>,
     user: String,

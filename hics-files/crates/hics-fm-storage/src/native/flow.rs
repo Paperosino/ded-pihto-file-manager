@@ -1,0 +1,172 @@
+//! Congestion feedback is scoped to one connection and traffic class.
+//! A dropped future releases admission even while its peer is unresponsive.
+use super::Result;
+use std::{
+    sync::Mutex,
+    time::{Duration, Instant},
+};
+use tokio::sync::{Notify, Semaphore};
+
+static REQUESTS: Semaphore = Semaphore::const_new(64);
+pub(super) struct Flow {
+    host: Option<std::sync::Arc<Semaphore>>,
+    state: Mutex<State>,
+    changed: Notify,
+    max: usize,
+}
+struct State {
+    active: usize,
+    window: usize,
+    successes: u8,
+    baseline: Option<Duration>,
+    epoch: u64,
+}
+impl State {
+    fn feedback(&mut self, max: usize, epoch: u64, delay: Duration, success: bool) {
+        // Only one decrease per burst of requests admitted at the old rate.
+        if self.epoch != epoch {
+            return;
+        }
+        let slow = self.baseline.is_some_and(|base| {
+            delay > base.saturating_mul(3) && delay > base + Duration::from_millis(100)
+        });
+        if !success || slow {
+            self.window = (self.window / 2).max(1);
+            self.successes = 0;
+            self.epoch = self.epoch.wrapping_add(1);
+            return;
+        }
+        self.baseline = Some(self.baseline.map_or(delay, |d| d.min(delay)));
+        self.successes += 1;
+        if self.successes == 32 {
+            self.window = (self.window + 1).min(max);
+            self.successes = 0;
+        }
+    }
+}
+struct Active<'a>(&'a Flow, u64);
+impl Drop for Active<'_> {
+    fn drop(&mut self) {
+        self.0.lock().active -= 1;
+        self.0.changed.notify_waiters();
+    }
+}
+impl Flow {
+    pub(super) fn new(initial: usize, max: usize) -> Self {
+        Self {
+            host: None,
+            state: Mutex::new(State {
+                active: 0,
+                window: initial,
+                successes: 0,
+                baseline: None,
+                epoch: 0,
+            }),
+            max,
+            changed: Notify::new(),
+        }
+    }
+    pub(super) fn with_host(mut self, host: &crate::admission::HostLease) -> Self {
+        self.host = Some(host.1.clone());
+        self
+    }
+    fn lock(&self) -> std::sync::MutexGuard<'_, State> {
+        self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+    pub(super) fn current(&self) -> usize {
+        self.lock().window
+    }
+    async fn enter(&self) -> Active<'_> {
+        loop {
+            let changed = self.changed.notified();
+            {
+                let mut s = self.lock();
+                if s.active < s.window {
+                    s.active += 1;
+                    return Active(self, s.epoch);
+                }
+            }
+            changed.await;
+        }
+    }
+    pub(super) async fn run<T>(&self, request: impl Future<Output = Result<T>>) -> Result<T> {
+        let active = self.enter().await;
+        let _host = if let Some(host) = &self.host {
+            Some(host.acquire().await.map_err(|_| "unavailable")?)
+        } else {
+            None
+        };
+        let _process = REQUESTS.acquire().await.map_err(|_| "unavailable")?;
+        let start = Instant::now();
+        let result = request.await;
+        if result.is_ok() || matches!(&result, Err("connection" | "timeout" | "transfer")) {
+            self.lock().feedback(self.max, active.1, start.elapsed(), result.is_ok());
+        }
+        result
+    }
+}
+
+#[test]
+fn adaptive_windows_are_bounded_and_cancellation_releases_slots() -> std::io::Result<()> {
+    tokio::runtime::Builder::new_current_thread().build()?.block_on(async {
+        for (start, cap) in [(4, 8), (4, 16), (32, 64)] {
+            let f = Flow::new(start, cap);
+            for _ in 0..32 * cap {
+                f.lock().feedback(cap, 0, Duration::from_millis(5), true);
+            }
+            assert_eq!(f.current(), cap);
+            for _ in 0..cap {
+                f.lock().feedback(cap, 0, Duration::from_millis(205), true);
+            }
+            assert_eq!(f.current(), cap / 2);
+            let _ = f.run(async { Err::<(), _>("timeout") }).await;
+            assert_eq!(f.current(), cap / 4);
+            let pending = f.run(std::future::pending::<Result<()>>());
+            use futures::FutureExt;
+            assert!(pending.now_or_never().is_none());
+            assert_eq!(f.lock().active, 0);
+        }
+    });
+    Ok(())
+}
+
+#[cfg(all(test, feature = "network-acceptance"))]
+#[path = "../../../../tests/network/netem.rs"]
+mod netem;
+
+impl Flow {
+    /// At most four HTTP range requests per host. Ordered delivery
+    /// bounds memory even if the first range is delayed.
+    pub(super) async fn ranges<F, R, W>(
+        &self,
+        start: &mut u64,
+        size: u64,
+        step: u64,
+        output: &mut W,
+        fetch: F,
+    ) -> Result<()>
+    where
+        F: Fn(std::ops::Range<u64>) -> R,
+        R: Future<Output = Result<Vec<u8>>>,
+        W: tokio::io::AsyncWrite + Unpin,
+    {
+        use futures::{TryStreamExt, stream::FuturesOrdered};
+        use tokio::io::AsyncWriteExt;
+        let mut pending = FuturesOrdered::new();
+        let mut next = *start;
+        while *start < size {
+            while next < size && pending.len() < self.current().min(4) {
+                let end = next.saturating_add(step).min(size);
+                pending.push_back(self.run(fetch(next..end)));
+                next = end;
+            }
+            let data = pending.try_next().await?.ok_or("connection")?;
+            if data.len() as u64 != step.min(size - *start) {
+                return Err("changed");
+            }
+            output.write_all(&data).await.map_err(|_| "local")?;
+            *start += data.len() as u64;
+        }
+        Ok(())
+    }
+}

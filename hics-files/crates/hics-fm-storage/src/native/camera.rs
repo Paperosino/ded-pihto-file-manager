@@ -103,6 +103,7 @@ impl Browser {
                 url: url.clone(),
                 directory: false,
                 etag: None,
+                listed_size: None,
                 confirmed_file: false,
             });
         }
@@ -111,6 +112,7 @@ impl Browser {
             json!({"items":items,"scheme":"mtp","caps":{"readOnly":true},"back":false,"skipped":0});
         Ok((
             Self {
+                ranges: flow::Flow::new(1, 1),
                 profile: (String::new(), String::new()),
                 transport: Transport::Camera(session),
                 stack: vec![url],

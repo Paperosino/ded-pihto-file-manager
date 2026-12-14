@@ -55,12 +55,13 @@ impl Drop for Admission {
 // recovery/cleanup on the other native transports. Two SFTP sessions at most.
 #[derive(Default)]
 struct HostCounts {
+    ranges: Option<std::sync::Arc<tokio::sync::Semaphore>>,
     sessions: usize,
     #[cfg(feature = "native-sftp")]
     ssh: usize,
 }
 static HOSTS: LazyLock<Mutex<HashMap<String, HostCounts>>> = LazyLock::new(Mutex::default);
-pub(crate) struct HostLease(String);
+pub(crate) struct HostLease(String, pub(crate) std::sync::Arc<tokio::sync::Semaphore>);
 impl HostLease {
     pub(crate) fn reserve(url: &reqwest::Url) -> Result<std::sync::Arc<Self>> {
         let host = url.host_str().ok_or("invalid")?.trim_end_matches('.').to_ascii_lowercase();
@@ -73,7 +74,9 @@ impl HostLease {
             return Err("backendUnavailable");
         }
         count.sessions += 1;
-        Ok(std::sync::Arc::new(Self(host)))
+        let ranges =
+            count.ranges.get_or_insert_with(|| std::sync::Arc::new(tokio::sync::Semaphore::new(4)));
+        Ok(std::sync::Arc::new(Self(host, ranges.clone())))
     }
 }
 impl Drop for HostLease {

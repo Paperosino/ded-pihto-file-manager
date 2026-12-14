@@ -10393,9 +10393,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 1302,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "native/flow.rs: connection-level AIMD gates SFTP offset reads and writes, conditional DAV and S3 range downloads. Add one every 32 successes, halve on loss or measured latency increase. HTTP range pool respects four per host. SMB keeps negotiated credit ceiling."
+   ],
+   "verification_evidence": [
+    "adaptive_windows_are_bounded_and_cancellation_releases_slots and test-smb-credits.py, four out-of-order DAV ranges with stale validator rejection, 17 MiB+7 byte MinIO comparison, SFTP stall and reconnect."
+   ]
   },
   {
    "id": "REQ-NET-115",
@@ -10424,9 +10428,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 1305,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "native/flow.rs measures each admitted request, halves once per congested generation on sustained latency relative to baseline or timeout. Cancellation releases permits."
+   ],
+   "verification_evidence": [
+    "tests/network/netem.rs: real loopback packet under tc netem delay 200ms in a disposable network namespace, admission window 8 to 4. Unit coverage of timeouts and concurrent slow replies."
+   ]
   },
   {
    "id": "REQ-NET-118",

@@ -132,7 +132,7 @@ pub(super) async fn download(
         }
         let reader = match tokio::time::timeout(
             Duration::from_secs(8),
-            pipeline::Reader::open(connection, &path),
+            pipeline::Reader::open(connection, &path, login.read_flow.clone()),
         )
         .await
         {
