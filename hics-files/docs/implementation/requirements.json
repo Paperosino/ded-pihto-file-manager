@@ -9021,10 +9021,10 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "native.rs: S3 client construction (including CA filesystem access) and WebDAV certificate/profile loading use spawn_blocking. Remaining protocols need instrumentation."
+    "Native network operations use asynchronous APIs or blocking workers. Added net_poll_max_us for synchronous poll time and moved TCP dial into a separate asynchronous module."
    ],
    "verification_evidence": [
-    "HICS_TRACE_RUNTIME=1 scripts/test-dav-tls.py: strace on the current-thread runtime detected S3 CA read before fix. After fix no fixture PEM/profile opens and no selected syscall over 10 ms on DAV and S3. Does not measure scheduler stalls or the entire network stack."
+    "protocol_fixture.py checks the 10 ms poll ceiling on SMB/FTP/FTPS. test-dav-tls.py measured selected DAV and S3 syscalls under strace. Full protocol coverage outstanding."
    ]
   },
   {
@@ -9032,12 +9032,12 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 147,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "HostLease limits native sessions per normalized host. SSH handler owns a further per-transport reservation (max two across connecting, stalled and recovering sessions). FTP workers and detached DAV unlock operations retain the host slot."
+    "HostLease reserves two of four slots per normalized host per session. HTTP ranges borrow free slots. SFTP transports have a separate ceiling of two even on recovery. GVfs mount requests also reserve capacity. Internal traffic of other processes is outside this counter."
    ],
    "verification_evidence": [
-    "host_budget_survives_worker_and_ignores_port_path_and_scheme, stalled_ssh_keeps_its_host_and_socket_reservations and loopback SFTP recovery passed. GVfs and raw sockets in HTTP pools and helper processes not measured."
+    "mixed_transports_share_four_slots, host_budget_survives_worker_and_ignores_port_path_and_scheme, stalled_ssh_keeps_its_host_and_socket_reservations, concurrent range and live transport tests."
    ]
   },
   {
@@ -9227,9 +9227,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 297,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "blocked",
+   "implementation_evidence": [
+    "New SFTP uploads use non-overwriting publication. POSIX replacement and destructive unlink fallback require a separate, confirmed replacement flow with recovery."
+   ],
+   "verification_evidence": [
+    "No-clobber and recovery scenarios passed. The two replacement-server cases have not passed."
+   ]
   },
   {
    "id": "REQ-NET-021",
@@ -9249,9 +9253,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 299,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "native/jump.rs uses direct-tcpip, exact user and target matching, one or two hosts from private sftp-jumps.toml and independent pretrusted keys pinned on reconnect. Proxy authentication uses the SSH agent only."
+   ],
+   "verification_evidence": [
+    "scripts/test-jumps.py launches three private sshd instances. Listing and preview passed with one and two hops. A third hop and mismatched keys at each individual host were rejected."
+   ]
   },
   {
    "id": "REQ-NET-023",
@@ -9323,9 +9331,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 379,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "network_with delegates the full SMB namespace to GVfs. On unavailable targets StorageDialog shows the requested path and SMB/DFS explanation without a second login or native fallback."
+   ],
+   "verification_evidence": [
+    "dfs_keeps_namespace_and_distinguishes_provider_failures uses a mock GVfs boundary, checks resolved output, encoded paths, failure mappings, rejected userinfo, access refusal and cancellation. No live AD domain."
+   ]
   },
   {
    "id": "REQ-NET-029",
@@ -9464,10 +9476,10 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "Opening and FolderModel listing use 30-second deadlines. Kernel work may remain blocked. Copy/write coverage pending."
+    "NFS preflight deadlines cover source/target stat, tree planning and initial and repeated free space reads. Opening and listing already have independent deadlines. Writes in progress remain outside the new preflight wrapper."
    ],
    "verification_evidence": [
-    "scripts/test-mounted-network.sh: hard mount, nfsd stop, cancellation, timeout, restart and reopen. No Qt event-loop measurement in guest."
+    "KVM NFSv4.2 hard mount with stopped nfsd: preflight expired after 30.001 s, cancel 302 ms, server restart and reopen without remount passed."
    ]
   },
   {
@@ -9657,9 +9669,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 659,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "blocked",
+   "implementation_evidence": [
+    "libmtp chooses the listing protocol. Added USB command tracing and separate counters in scripts/test-mounted-network.sh."
+   ],
+   "verification_evidence": [
+    "QEMU EHCI, three sessions: 307 GetObjectInfo and 411 GetObjectPropValue, zero GetObjectPropList. Fails the batching criterion."
+   ]
   },
   {
    "id": "REQ-NET-055",
@@ -9679,9 +9695,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 661,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "Session-only object cache and LIBMTP_Read_Event_Async invalidate the full generation. The flat import view has no folder hierarchy yet."
+   ],
+   "verification_evidence": [
+    "QEMU EHCI added new.jpg while idle, invalidated the session and returned the new item on reopen. The same notification was not delivered through emulated xHCI."
+   ]
   },
   {
    "id": "REQ-NET-057",
@@ -9701,18 +9721,26 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 663,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "Camera changes return unsupported and StorageDialog explains the read-only MTP restriction. Per-device write capability discovery is outstanding."
+   ],
+   "verification_evidence": [
+    "move/rename rejected on native QEMU camera. Separate ru/en snapshot of the failure state in smoke_batch_rename.inc with injected camera rows."
+   ]
   },
   {
    "id": "REQ-NET-059",
    "source": "docs/spec/17-network-remote.md",
    "line": 664,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "Added serial JPEG import with completed and total object counts. Writes to the device remain unavailable."
+   ],
+   "verification_evidence": [
+    "KVM imported 100 JPEG fixtures, checked all 101 counter values, bytes, duplicate and cancel. GUI progress layout snapshots used a synthetic model."
+   ]
   },
   {
    "id": "REQ-NET-060",
@@ -9979,9 +10007,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 908,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "blocked",
+   "implementation_evidence": [
+    "Cloud access is owned by GVfs/GOA. The app may not read provider tokens under REQ-NET-071."
+   ],
+   "verification_evidence": [
+    "The provider refresh time cannot be certified by an app-owned token timer. No tokens were requested for the test."
+   ]
   },
   {
    "id": "REQ-NET-081",
@@ -10001,9 +10033,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 1046,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "The SFTP action resolves the default MIME application with GIO. URI-capable handlers receive the direct address. File-only handlers receive a read-only FUSE export. Explicit mounting remains available."
+   ],
+   "verification_evidence": [
+    "scripts/test-bridge.sh captured exact argv for both %u and %f handlers in KVM, read the exported data, verified crash cleanup, idle expiry and missing helper handling."
+   ]
   },
   {
    "id": "REQ-NET-083",
@@ -10129,10 +10165,10 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "Local §7.1 thresholds with 25% tolerance in dav_tls and openssh_chunks. WAN, GUI frame, first batch and reference nightly runs outstanding."
+    "All 14 LAN and WAN latency limits and the 25 percent tolerance are encoded in net_metrics.py. Real OpenSSH and WebDAV subsystem checks cover a subset."
    ],
    "verification_evidence": [
-    "Checked 1000 distinct WebDAV labels over mTLS and OpenSSH subsystem listing, open/read, median of 21 stats and rename. The subsystem runs over pipes."
+    "test-net-metrics.py asserts exact limits and a one-microsecond excess. Full first-frame, first-page and WAN reference measurements remain outstanding."
    ]
   },
   {
@@ -10166,9 +10202,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 1104,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "SFTP publishes names and types from READDIR before requesting optional filesystem attributes. The provisional model has no active actions and is cleared on completion or cancellation."
+   ],
+   "verification_evidence": [
+    "SFTP GUI fixture delays statvfs 900 ms. ru/en snapshots verify the first filename, file type, disabled preliminary rows and subsequent published quota. No separate file-attribute request is needed for SFTP READDIR."
+   ]
   },
   {
    "id": "REQ-NET-096",
@@ -10435,9 +10475,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 1304,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "scripts/test-net-budget.sh and network_budget measure local OpenSSH, Samba and MinIO listing of 1000 names, preview and 100 MB upload/download, with SHA-256 verification and optional hard limits."
+   ],
+   "verification_evidence": [
+    "Optimized OpenSSH loopback passed three times with TCP_NODELAY. Samba and MinIO ran on local containers. Fixed RTT and the other protocol rows in §10.1 still need reference runs."
+   ]
   },
   {
    "id": "REQ-NET-117",
@@ -10522,9 +10566,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 1382,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "SFTP and FTP(S) use DNS-independent TCP handshake duration to set the slow profile. Above 300 ms cap blocks at 16 KiB, double transfer timeouts and limit SFTP to one outstanding block. HTTP and SMB do not have this mode yet."
+   ],
+   "verification_evidence": [
+    "Network namespace with tc netem 200 ms per direction checked slow-mode selection, window, negotiated smaller caps, timeout and exact threshold."
+   ]
   },
   {
    "id": "REQ-NET-124",
@@ -10622,9 +10670,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 1430,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "HICS_FM_NET_TRACE exports bounded structured NET_METRIC samples. scripts/net_metrics.py aggregates counters, peak gauges and histograms. Listing sizes refer to batches delivered to the client UI, not raw server pages."
+   ],
+   "verification_evidence": [
+    "test-net-metrics.py checks all metric families and rejects excessive queue, window, list and bridge observations. Native GUI traces check inflight, errors, list, bytes and operation times. Rust cancellation/balance test passed."
+   ]
   },
   {
    "id": "REQ-NET-161",
@@ -10672,10 +10724,10 @@
    "level": "SHOULD",
    "status": "partial",
    "implementation_evidence": [
-    "Native libmtp process imports a flat list with cancellation and progress. General browsing remains through GVfs."
+    "The libmtp import helper lists, transfers and cancels in a session. Metadata batching depends on the device and is not demonstrated."
    ],
    "verification_evidence": [
-    "Guest with 100 emulated image entries and 2 files, cancellation followed by reopen. Physical phone not tested."
+    "100 emulated camera objects plus conflict, cancellation, unplug, generation invalidation and reopen. No physical phone acceptance."
    ]
   },
   {
