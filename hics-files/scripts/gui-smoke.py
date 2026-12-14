@@ -560,6 +560,13 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         return {str(path.relative_to(home)): (path.stat().st_ino,
                     path.read_bytes() if path.is_file() else None)
                 for path in home.rglob('*')}
+    if environment.get("HICS_FM_SMOKE_FORMAT") == "1" and not args.weston_prefix:
+        runtime = private / "cloud-runtime"
+        runtime.mkdir(mode=0o700)
+        folder = runtime / "gvfs/google-drive:host=fixture/Cloud"
+        folder.mkdir(parents=True)
+        (folder / "child").write_bytes(b"fixture")
+        environment.update(XDG_RUNTIME_DIR=str(runtime), HICS_FM_CLOUD_FIXTURE=folder.as_uri())
     original_selection_inventory = selection_inventory() if shared_selection_probe else None
     if args.weston_prefix:
         prefix = args.weston_prefix.resolve(strict=True)

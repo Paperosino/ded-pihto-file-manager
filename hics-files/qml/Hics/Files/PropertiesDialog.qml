@@ -101,6 +101,7 @@ Dialog {
                 label: qsTr("Size")
                 objectName: "propertiesSizeField"
                 value: {
+                    if (metadata.cloudFolder) return "—";
                     const exact = Format.exactBytesText(metadata.size);
                     if (!exact.length)
                         return qsTr("Unavailable");

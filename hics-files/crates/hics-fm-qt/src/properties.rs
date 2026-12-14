@@ -14,6 +14,7 @@ mod qobject {
         #[qproperty(QString, name_bytes, cxx_name = "nameBytes")]
         #[qproperty(QString, error)]
         #[qproperty(bool, busy)]
+        #[qproperty(bool, cloud_folder, cxx_name = "cloudFolder")]
         #[qproperty(QString, size)]
         #[qproperty(QString, permissions)]
         // REQ-META-118: the entries of an extended access ACL, one per line, empty when the
@@ -82,6 +83,7 @@ pub struct PropertiesModelRust {
     name_bytes: QString,
     error: QString,
     busy: bool,
+    cloud_folder: bool,
     size: QString,
     permissions: QString,
     acl: QString,
@@ -125,6 +127,7 @@ impl qobject::PropertiesModel {
         self.as_mut().set_requested_uri(uri.clone());
         self.as_mut().set_name_bytes(QString::default());
         self.as_mut().set_error(QString::default());
+        self.as_mut().set_cloud_folder(false);
         self.as_mut().set_size(QString::default());
         self.as_mut().set_permissions(QString::default());
         self.as_mut().set_acl(QString::default());
@@ -181,7 +184,10 @@ impl qobject::PropertiesModel {
             // REQ-META-028: the link count bounds only the number of *subdirectories*, so a
             // directory shown as "2+" was never reporting its items. The exact count is
             // read here, in the async part, and replaces the bound below.
+            let cloud_folder = matches!(&result, Ok(meta) if meta.kind == hics_fm_vfs::EntryKind::Directory)
+                && hics_fm_storage::cloud_mount(parsed.local_bytes());
             let exact_entries = match &result {
+                _ if cloud_folder => None,
                 Ok(meta) if meta.kind == hics_fm_vfs::EntryKind::Directory => {
                     let mut count_context = OpContext::new(DirGeneration(generation));
                     count_context.deadline = Some(Instant::now() + Duration::from_secs(10));
@@ -227,8 +233,9 @@ impl qobject::PropertiesModel {
                 }
                 match result {
                     Ok(meta) => {
+                        model.as_mut().set_cloud_folder(cloud_folder);
                         model.as_mut().set_size(QString::from(
-                            &meta.size.map(|n| n.to_string()).unwrap_or_default(),
+                            &meta.size.filter(|_| !cloud_folder).map(|n| n.to_string()).unwrap_or_default(),
                         ));
                         // REQ-META-005: the symbolic form is what people read; the octal
                         // stays available in the same string so a tooltip needs no second
@@ -298,6 +305,7 @@ impl qobject::PropertiesModel {
                         // REQ-META-028: a directory reports its link count as a lower
                         // bound immediately; the exact count arrives below, when it does.
                         model.as_mut().set_item_count(QString::from(&match exact_entries {
+                            _ if cloud_folder => String::new(),
                             Some(count) => count.to_string(),
                             None => hics_fm_core::EntryCount::from_nlink(meta.nlink.unwrap_or(0))
                                 .map(|count| count.display())

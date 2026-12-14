@@ -297,6 +297,30 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FORMAT") == 1) {
             if (!formatSmoke.grab->saveToFile(m_output + ".synthetic-format.png")) { fail(841, "cannot save synthetic screenshot"); return; }
             formatSmoke.grab.clear();
             QLocale::setDefault(formatSmoke.previousLocale);
+            const auto uri = qEnvironmentVariable("HICS_FM_CLOUD_FIXTURE");
+            if (!uri.isEmpty()) {
+                if (!QMetaObject::invokeMethod(metadata, "inspect", Q_ARG(QString, uri), Q_ARG(QString, QStringLiteral("Cloud")))) {
+                    fail(849, "cannot inspect cloud path"); return;
+                }
+                formatSmoke.stage = 5; tick(); return;
+            }
+            QMetaObject::invokeMethod(properties, "close");
+            formatSmoke.stage = 4; tick(); return;
+        }
+        if (formatSmoke.stage == 5) {
+            if (metadata->property("busy").toBool()) { tick(); return; }
+            if (!metadata->property("cloudFolder").toBool() || !metadata->property("itemCount").toString().isEmpty()
+                || sizeField->property("value").toString() != QStringLiteral("—")) {
+                fail(850, "cloud folder must not report bytes or count"); return;
+            }
+            formatSmoke.grab = window->contentItem()->grabToImage();
+            if (!formatSmoke.grab) { fail(851, "cannot capture cloud properties"); return; }
+            formatSmoke.stage = 6; tick(); return;
+        }
+        if (formatSmoke.stage == 6) {
+            if (formatSmoke.grab->image().isNull()) { tick(); return; }
+            if (!formatSmoke.grab->saveToFile(m_output + ".cloud.png")) { fail(852, "cloud snapshot unavailable"); return; }
+            formatSmoke.grab.clear();
             QMetaObject::invokeMethod(properties, "close");
             formatSmoke.stage = 4; tick(); return;
         }

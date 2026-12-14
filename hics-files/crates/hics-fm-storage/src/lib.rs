@@ -73,6 +73,29 @@ fn network_error(error: &glib::Error) -> &'static str {
         _ => "connection",
     }
 }
+/// Recognize the mount component, never provider names in a user's subdirectory.
+/// DAV(S) may be a GOA cloud account, so avoid enumerating those folders too.
+pub fn cloud_mount(path: &[u8]) -> bool {
+    use std::os::unix::ffi::OsStrExt;
+    let root = glib::user_runtime_dir().join("gvfs");
+    cloud_under(std::path::Path::new(std::ffi::OsStr::from_bytes(path)), &root)
+}
+
+fn cloud_under(path: &std::path::Path, root: &std::path::Path) -> bool {
+    let Some(name) = path
+        .strip_prefix(root)
+        .ok()
+        .and_then(|p| p.iter().next())
+        .and_then(std::ffi::OsStr::to_str)
+    else {
+        return false;
+    };
+    matches!(
+        name.split_once(':'),
+        Some(("google-drive" | "onedrive" | "owncloud" | "nextcloud" | "dav" | "davs", _))
+    )
+}
+
 fn cloud(text: &str) -> Result<Option<&str>> {
     let Some((scheme, rest)) = text.split_once("://") else {
         return Ok(None);
@@ -430,6 +453,18 @@ pub fn cancel(token: &Cancellable) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn cloud_mount_components() {
+        use std::path::Path;
+        let root = Path::new("/run/user/42/gvfs");
+        for provider in ["google-drive", "onedrive", "owncloud", "nextcloud", "dav", "davs"] {
+            assert!(cloud_under(&root.join(format!("{provider}:host=example/folder")), root));
+        }
+        for other in ["smb-share:server=x/onedrive:id=x", "google-drive-backup:x", "local"] {
+            assert!(!cloud_under(&root.join(other), root));
+        }
+        assert!(!cloud_under(Path::new("/home/onedrive:id=x"), root));
+    }
     #[test]
     fn cloud_routes_only_to_gvfs() {
         let cancel = Cancellable::new();

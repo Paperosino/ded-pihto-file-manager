@@ -9859,9 +9859,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 773,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "PropertiesModel skips directory enumeration, nlink estimates and byte sizes under recognized GVfs cloud mounts. PropertiesDialog uses a dash. Directory list already omits byte sizes via row.rs."
+   ],
+   "verification_evidence": [
+    "cloud_mount_components and cloud_routes_only_to_gvfs passed. HICS_FM_SMOKE_FORMAT=1 HICS_FM_SMOKE_NARROW=1 scripts/gui-smoke.py, RU and EN 1.25 reduced motion: actual model and QML on synthetic GVfs path with child, itemCount empty, visible em dash in both snapshots. No cloud account used."
+   ]
   },
   {
    "id": "REQ-NET-073",
