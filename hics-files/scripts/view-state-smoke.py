@@ -14,6 +14,7 @@ parser.add_argument('--language', choices=('en', 'ru'), default='en')
 parser.add_argument('--narrow', action='store_true')
 parser.add_argument('--large-text', action='store_true', help='Controlled 200%% notice text stress, not a global font setting')
 parser.add_argument('--raw-config', action='store_true', help='Private non-UTF-8 config directory')
+parser.add_argument('--session', action='store_true', help='Verify split, per-folder modes and tree expansion across restart')
 a = parser.parse_args()
 output = a.output.resolve()
 if not str(output).startswith('/var/tmp/dpfm/') or output.exists():
@@ -43,6 +44,33 @@ result = dict(status='running', appSha256=hashlib.sha256(binary.read_bytes()).he
               language=a.language, narrow=a.narrow, controlledLargeText=a.large_text,
               rawConfig=a.raw_config, phases=[])
 config = config_home/'hics-fm/views.json'
+
+if a.session:
+    child = home / 'folder'
+    (child / 'leaf').write_bytes(b'child')
+    for phase in ('save', 'restore'):
+        result = subprocess.run([str(binary), '--smoke-test'], env=dict(env,
+            HICS_FM_SMOKE_SESSION=phase, HICS_FM_SMOKE_OUTPUT=str(output/(phase+'.png'))),
+            text=True, capture_output=True, timeout=25)
+        print(result.stderr)
+        result.check_returncode()
+        assert 'PASS pane session' in result.stderr
+        from PIL import Image
+        with Image.open(output / (phase + '.png')) as frame:
+            w, h = frame.size
+            # Interior of the first icon cell on the right, excluding toolbar and frame.
+            cell = frame.crop((int(.62*w), int(.25*h), int(.77*w), int(.42*h))).convert('L')
+            low, high = cell.getextrema()
+            assert high - low > 45, (phase, 'empty right pane', low, high)
+        state = json.loads(config.read_text())
+        session = state['paneSession']
+        assert session['use_modes'] and state['global']['mode'] == 'tree', state
+        assert session['trees'][home.as_uri()] == [child.as_uri()], session
+        assert state['views'][child.as_uri()]['mode'] == 'icons', state
+        assert session['split'] == (child.as_uri() if phase == 'save' else ''), session
+        assert (child/'leaf').read_bytes() == b'child'
+    print('PASS: persisted split, URI expansion, default mode and override, then closed split')
+    raise SystemExit(0)
 
 def run(phase, label, initial=90, target=137, notice=False):
     log_path = output/(label+'.log')

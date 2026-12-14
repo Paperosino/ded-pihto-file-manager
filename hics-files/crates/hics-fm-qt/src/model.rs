@@ -225,6 +225,18 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "autoFitColumn"]
         fn auto_fit_column(self: &FolderModel, index: i32) -> i32;
+        #[qinvokable]
+        #[cxx_name = "splitFolder"]
+        fn split_folder(self: &FolderModel) -> QString;
+        #[qinvokable]
+        #[cxx_name = "rememberSplit"]
+        fn remember_split(self: &FolderModel, path: &QString);
+        #[qinvokable]
+        #[cxx_name = "preferredMode"]
+        fn preferred_mode(self: &FolderModel) -> QString;
+        #[qinvokable]
+        #[cxx_name = "rememberMode"]
+        fn remember_mode(self: &FolderModel, mode: &QString, global: bool);
         /// Set the global view default that untouched folders follow (REQ-VIEW-003).
         #[qinvokable]
         #[cxx_name = "setGlobalView"]
@@ -1241,6 +1253,36 @@ impl qobject::FolderModel {
         }
     }
 
+    pub fn split_folder(&self) -> QString {
+        QString::from(crate::view_store::split_folder())
+    }
+    pub fn remember_split(&self, path: &QString) {
+        if path.is_empty() {
+            crate::view_store::set_split_folder(String::new());
+        } else if let Ok(uri) = canonical_location_uri(&path.to_string()) {
+            crate::view_store::set_split_folder(crate::view_store::folder_key(&uri));
+        }
+    }
+    pub fn preferred_mode(&self) -> QString {
+        self.rust()
+            .uri
+            .as_ref()
+            .map(|uri| QString::from(crate::view_store::mode_preference(uri, None)))
+            .unwrap_or_default()
+    }
+    pub fn remember_mode(&self, mode: &QString, global: bool) {
+        use hics_fm_core::ViewMode;
+        let Some(uri) = self.rust().uri.as_ref() else { return };
+        let mode = match mode.to_string().as_str() {
+            "list" => ViewMode::Details,
+            "icons" => ViewMode::Icons,
+            "tree" => ViewMode::Tree,
+            "gallery" => ViewMode::Gallery,
+            "columns" => ViewMode::Columns,
+            _ => return,
+        };
+        crate::view_store::mode_preference(uri, Some((mode, global)));
+    }
     pub fn canonical_location(&self, path: &QString) -> QString {
         canonical_location_uri(&path.to_string())
             .map(|uri| QString::from(uri.as_str()))
@@ -3317,7 +3359,7 @@ impl qobject::FolderModel {
             }
         }
         let mut fresh = hics_fm_core::TreeState::new_raw(root.clone(), children);
-        let expanded = tree_state(state).expanded_uris();
+        let expanded = crate::view_store::expanded(&root);
         fresh.restore_expanded(&expanded);
         // `state.tree` is a OnceLock, so writing a fresh state with `set` succeeds only the
         // first time; every later reset was silently dropped by `let _ =`, and the tree then
@@ -3338,13 +3380,22 @@ impl qobject::FolderModel {
     /// Open a directory row in the tree; `true` means its listing has to be fetched.
     pub fn tree_expand(&self, path: &QString) -> bool {
         let Ok(uri) = Uri::parse(&path.to_string()) else { return false };
-        tree_state(self.rust()).begin_expand(&uri)
+        let mut tree = tree_state(self.rust());
+        let fetch = tree.begin_expand(&uri);
+        if let Some(root) = self.rust().uri.as_ref() {
+            crate::view_store::remember_tree(root, &tree.expanded_uris());
+        }
+        fetch
     }
 
     /// Close a directory row in the tree.
     pub fn tree_collapse(&self, path: &QString) {
         if let Ok(uri) = Uri::parse(&path.to_string()) {
-            tree_state(self.rust()).collapse(&uri);
+            let mut tree = tree_state(self.rust());
+            tree.collapse(&uri);
+            if let Some(root) = self.rust().uri.as_ref() {
+                crate::view_store::remember_tree(root, &tree.expanded_uris());
+            }
         }
     }
 

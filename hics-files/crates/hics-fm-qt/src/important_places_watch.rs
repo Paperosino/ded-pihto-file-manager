@@ -355,8 +355,11 @@ mod tests {
             &ViewState { zoom: 77, ..ViewState::default() },
         );
         let snapshot = views.snapshot();
-        let state =
-            Arc::new(Mutex::new(super::super::RuntimeStore { views, protected: BTreeSet::new() }));
+        let state = Arc::new(Mutex::new(super::super::RuntimeStore {
+            views,
+            protected: BTreeSet::new(),
+            session: Default::default(),
+        }));
         let observed = state.clone();
         let (sender, mut receiver) = tokio::sync::watch::channel(BTreeSet::new());
         let guard = start_with(source, move |places| {

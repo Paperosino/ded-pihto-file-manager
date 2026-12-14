@@ -25,6 +25,10 @@ pub enum ViewMode {
     Icons,
     /// A single-column detail list.
     Details,
+    /// Miller columns.
+    Columns,
+    /// Preview with a filmstrip.
+    Gallery,
     /// The two-pane tree.
     Tree,
 }
@@ -489,6 +493,8 @@ impl ViewStore {
                     ViewMode::Icons => "icons",
                     ViewMode::Details => "details",
                     ViewMode::Tree => "tree",
+                    ViewMode::Columns => "columns",
+                    ViewMode::Gallery => "gallery",
                 },
                 state.zoom,
                 state.sort_field,

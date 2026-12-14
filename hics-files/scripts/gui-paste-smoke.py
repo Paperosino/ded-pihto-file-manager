@@ -51,7 +51,7 @@ target = destination / source.name
 runtime = output / "run"
 runtime.mkdir(mode=0o700)
 environment = dict(
-    PATH="/usr/bin:/bin", LANG="C.UTF-8", HOME=str(home),
+    PATH="/usr/bin:/bin", LANG="C.UTF-8", HOME=str(home), TMPDIR=str(runtime),
     XDG_RUNTIME_DIR=str(runtime), XDG_CONFIG_HOME=str(output / "config"),
     XDG_DATA_HOME=str(output / "data"), XDG_CACHE_HOME=str(output / "cache"),
     XDG_STATE_HOME=str(output / "state"), WAYLAND_DISPLAY="hics-fm-private-clipboard",
@@ -113,6 +113,7 @@ try:
     operation = begins[-1]["op"]
     assert any(event.get("k") == "op.commit" and event.get("op") == operation for event in events), "Paste was not committed"
     if args.cut:
+        assert "PASS committed own Cut consumed exact clipboard receipt" in log, log[-3000:]
         assert not source.exists(), "committed Cut Paste left the original path"
         assert (target.stat().st_dev, target.stat().st_ino) == source_identity, "same-filesystem move lost identity"
     else:

@@ -344,11 +344,17 @@ impl DirFilter {
 }
 
 /// Current time in seconds since the epoch.
+#[cfg(not(test))]
 fn now_seconds() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|elapsed| i64::try_from(elapsed.as_secs()).unwrap_or(i64::MAX))
         .unwrap_or(0)
+}
+
+#[cfg(test)]
+fn now_seconds() -> i64 {
+    1_700_000_000
 }
 
 /// Whether `entry` satisfies the query's size and time bounds.

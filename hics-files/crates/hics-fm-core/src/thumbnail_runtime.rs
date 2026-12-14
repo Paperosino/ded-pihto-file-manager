@@ -101,7 +101,7 @@ pub fn runtime_metadata(png: &[u8]) -> Option<(String, u32, u32)> {
 /// Holds a nonblocking interprocess admission lock for one private, owner-0700 namespace.
 /// All mutation is descriptor-relative. Processes of the same UID can still race unlink.
 pub struct PrivateThumbnailSession {
-    _root: CacheDir,
+    index: CacheDir,
     large: CacheDir,
     fail: CacheDir,
     _lock: File,
@@ -126,7 +126,9 @@ impl ThumbnailCache {
             root.ensure_child(OsStr::new("fail"))?.ensure_child(OsStr::new(Self::FAIL_APP))?;
         large.require_private()?;
         fail.require_private()?;
-        Ok(Some(PrivateThumbnailSession { _root: root, large, fail, _lock: lock, entries, bytes }))
+        let index = root.ensure_child(OsStr::new("managed-v1"))?;
+        index.require_private()?;
+        Ok(Some(PrivateThumbnailSession { index, large, fail, _lock: lock, entries, bytes }))
     }
     /// Best-effort shared publication with bounded admission and NOREPLACE, no shared eviction.
     pub fn store_bounded(
@@ -182,6 +184,41 @@ impl PrivateThumbnailSession {
             parse_metadata(png).is_some_and(|stored| stored.matches(meta)) && fits_class(png, class)
         }))
     }
+    fn index_key(&self, dir: &CacheDir, name: &OsStr) -> std::ffi::OsString {
+        let mut key = std::ffi::OsString::from(if std::ptr::eq(dir, &self.fail) {
+            "fail-"
+        } else {
+            "large-"
+        });
+        key.push(name);
+        key
+    }
+
+    // The index is private and written after publication. An interrupted write
+    // leaves an unindexed file, which is deliberately never removed by admission.
+    fn publish(&self, dir: &CacheDir, name: &OsStr, png: &[u8]) -> io::Result<()> {
+        let key = self.index_key(dir, name);
+        dir.write(name, png)?;
+        self.index.remove(&key)?;
+        self.index.write(&key, &crate::md5::md5(png))
+    }
+
+    fn retire(&self, dir: &CacheDir, name: &OsStr) -> io::Result<bool> {
+        let key = self.index_key(dir, name);
+        let Some(record) = self.index.read(&key, 16)? else { return Ok(false) };
+        let Some(bytes) = dir.read(name, MAX_PNG_BYTES)? else { return Ok(false) };
+        if record != crate::md5::md5(&bytes)
+            || !png_fields(&bytes).is_some_and(|fields| {
+                fields.iter().any(|(k, v)| *k == "Software" && ThumbnailMeta::software_is_ours(v))
+            })
+        {
+            return Ok(false);
+        }
+        dir.remove(name)?;
+        self.index.remove(&key)?;
+        Ok(true)
+    }
+
     fn make_room(
         &self,
         directory: &CacheDir,
@@ -209,7 +246,12 @@ impl PrivateThumbnailSession {
             }
         }
         // Refresh the URI-MD5 entry, not a fingerprint-named alternate entry.
-        directory.remove(name)?;
+        if files.iter().any(|(_, _, which, entry, _)| {
+            *which == std::ptr::eq(directory, &self.fail) && entry == name
+        }) && !self.retire(directory, name)?
+        {
+            return Err(io::Error::from(io::ErrorKind::AlreadyExists).into());
+        }
         files.retain(|(_, _, which, entry, _)| {
             !((std::ptr::eq(directory, &self.fail) == *which) && entry == name)
         });
@@ -223,13 +265,14 @@ impl PrivateThumbnailSession {
             if count < self.entries && size.saturating_add(incoming as u64) <= self.bytes {
                 break;
             }
-            if failure {
-                self.fail.remove(&name)?;
-            } else {
-                self.large.remove(&name)?;
+            if !self.retire(if failure { &self.fail } else { &self.large }, &name)? {
+                continue;
             }
             size = size.saturating_sub(bytes);
             count -= 1;
+        }
+        if count >= self.entries || size.saturating_add(incoming as u64) > self.bytes {
+            return Err(io::Error::other("no managed entry available for eviction").into());
         }
         Ok(())
     }
@@ -248,7 +291,7 @@ impl PrivateThumbnailSession {
         }
         let name = thumbnail_name(&meta.uri);
         self.make_room(&self.large, OsStr::new(&name), png.len())?;
-        self.large.write(OsStr::new(&name), png)?;
+        self.publish(&self.large, OsStr::new(&name), png)?;
         Ok(())
     }
     /// Strong-identity negative cache; expiry is checked without touching other apps' failures.
@@ -283,12 +326,12 @@ impl PrivateThumbnailSession {
             .ok_or_else(|| io::Error::other("invalid failure metadata"))?;
         let name = thumbnail_name(&meta.uri);
         self.make_room(&self.fail, OsStr::new(&name), png.len())?;
-        self.fail.write(OsStr::new(&name), &png)?;
+        self.publish(&self.fail, OsStr::new(&name), &png)?;
         Ok(())
     }
     /// Clear only this application's private failure.
     pub fn clear_failure(&self, uri: &str) -> Result<(), CacheError> {
-        self.fail.remove(OsStr::new(&thumbnail_name(uri)))?;
+        self.retire(&self.fail, OsStr::new(&thumbnail_name(uri)))?;
         Ok(())
     }
 }
@@ -321,6 +364,37 @@ mod tests {
         assert!(annotate_thumbnail(&bad, &old, "stamp", 1, 1).is_none());
         Ok(())
     }
+    #[test]
+    fn eviction_requires_both_matching_index_and_software() -> Result<(), Box<dyn std::error::Error>>
+    {
+        for indexed in [false, true] {
+            let root = tempfile::tempdir()?;
+            let cache = ThumbnailCache::new(root.path().join("private"));
+            let session = cache.private_session(1, 16384)?.ok_or("busy")?;
+            let a = facts("file:///guard");
+            let b = facts("file:///new");
+            let name = thumbnail_name(&a.uri);
+            let key = OsStr::new(&name);
+            let mut bytes = image(&a, "a")?;
+            if indexed {
+                let start =
+                    bytes.windows(9).position(|w| w == b"Software\0").ok_or("no Software")?;
+                let end = start + 9 + SOFTWARE.len();
+                bytes[start + 9..end].fill(b'X');
+                let crc = crc32(&bytes[start - 4..end]);
+                bytes[end..end + 4].copy_from_slice(&crc.to_be_bytes());
+                assert!(png_fields(&bytes).is_some());
+                session.publish(&session.large, key, &bytes)?;
+            } else {
+                session.large.write(key, &bytes)?;
+            }
+            assert!(session.replace(SizeClass::Large, &image(&b, "b")?, &b).is_err());
+            assert!(session.replace(SizeClass::Large, &image(&a, "a")?, &a).is_err());
+            assert_eq!(session.large.read(key, MAX_PNG_BYTES)?, Some(bytes));
+        }
+        Ok(())
+    }
+
     #[test]
     fn private_admission_refresh_eviction_and_fail_ttl() -> Result<(), Box<dyn std::error::Error>> {
         let temp = tempfile::tempdir()?;

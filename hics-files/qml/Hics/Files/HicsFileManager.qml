@@ -446,15 +446,25 @@ ApplicationWindow {
     onSplitOpenChanged: {
         ++splitFocusGeneration
         if (splitOpen && !secondaryCreated) {
-            secondaryLocation = activeFileView.activeLocation
+            if (!secondaryLocation.length) secondaryLocation = activeFileView.activeLocation
             secondaryCreated = true
         }
         syncWatchActivity()
+        saveSplit()
     }
     onSecondaryActiveChanged: syncWatchActivity()
+    function saveSplit() {
+        if (!splitOpen) folder.rememberSplit("")
+        else if (secondaryLoader.item && secondaryLoader.item.fileView.activeLocation.length)
+            folder.rememberSplit(secondaryLoader.item.fileView.activeLocation)
+    }
     onActiveChanged: syncWatchActivity()
     onVisibilityChanged: syncWatchActivity()
-    Component.onCompleted: syncWatchActivity()
+    Component.onCompleted: {
+        secondaryLocation = folder.splitFolder()
+        if (secondaryLocation.length) splitOpen = true
+        syncWatchActivity()
+    }
     Connections {
         target: primaryFolder
         function onTrashErrorChanged() { if (target.trashError.length) trashErrorBanner.show(target.trashError) }
@@ -835,6 +845,18 @@ ApplicationWindow {
                             id: viewOptionsMenu
                             objectName: "viewOptionsMenu"
                             title: qsTr("View options")
+                            HicsMenuItem {
+                                objectName: "defaultViewAction"
+                                text: qsTr("Use this view by default")
+                                symbol: "view_list"
+                                onTriggered: activeFileView.activeDirectoryModel.rememberMode(activeFileView.mode, true)
+                            }
+                            HicsMenuItem {
+                                objectName: "folderViewAction"
+                                text: qsTr("Remember view for this folder")
+                                symbol: "folder"
+                                onTriggered: activeFileView.activeDirectoryModel.rememberMode(activeFileView.mode, false)
+                            }
                             HicsMenuItem { objectName: "zoomInAction"; text: qsTr("Increase icon size"); symbol: "zoom_in"; enabled: activeFileView.zoomLevel < Theme.iconSizes.length - 1; onTriggered: activeFileView.changeZoom(1) }
                             HicsMenuItem { text: qsTr("Decrease icon size"); symbol: "zoom_out"; enabled: activeFileView.zoomLevel > 0; onTriggered: activeFileView.changeZoom(-1) }
                             HicsMenuItem { text: qsTr("Default icon size"); symbol: "restart_alt"; enabled: activeFileView.zoomLevel !== Theme.defaultZoom; onTriggered: activeFileView.resetZoom() }
@@ -1209,6 +1231,9 @@ ApplicationWindow {
                 property alias fileView: secondaryView
                 FileView {
                     id: secondaryView
+                    // The software renderer can leave a restored second texture black even at 1x.
+                    softwareDirectRendering: true
+                    onActiveLocationChanged: if (window.splitOpen) window.saveSplit()
                     paneActive: window.secondaryActive
                     externalInputRevision: window.inputIntentRevision
                     paneFrameRadius: window.splitOpen ? Theme.radiusMedium : 0

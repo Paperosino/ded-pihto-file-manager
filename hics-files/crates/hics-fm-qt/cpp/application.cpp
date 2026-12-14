@@ -695,6 +695,7 @@ void SmokeProbe::check() {
     if (!root) return;
     if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_NARROW") == 1) { root->setProperty("width", 640); root->setProperty("height", 480); }
     if (!model || !window) { QCoreApplication::exit(2); return; }
+#include "smoke_session.inc"
 #include "smoke_native_background.inc"
 #include "smoke_create_file.inc"
 #include "smoke_batch_rename.inc"

@@ -58,14 +58,27 @@ pub fn save_with(
     let Some(path) = views_path() else {
         return Err(io::Error::new(io::ErrorKind::NotFound, "no configuration directory"));
     };
-    save_at(&path, entries, global, overrides)
+    let session =
+        runtime_store().lock().unwrap_or_else(std::sync::PoisonError::into_inner).session.clone();
+    write_at(&path, entries, global, overrides, Some(&session))
 }
 
+#[cfg(test)]
 fn save_at(
     path: &std::path::Path,
     entries: &[(String, ViewState)],
     global: &ViewState,
     overrides: &[(String, u16)],
+) -> io::Result<()> {
+    write_at(path, entries, global, overrides, None)
+}
+
+fn write_at(
+    path: &std::path::Path,
+    entries: &[(String, ViewState)],
+    global: &ViewState,
+    overrides: &[(String, u16)],
+    session: Option<&Session>,
 ) -> io::Result<()> {
     // Re-read on the blocking worker: retain unknown values from the current
     // document, and refuse to overwrite an invalid or unsupported replacement.
@@ -75,6 +88,16 @@ fn save_at(
         None => JsonObject::new(),
     };
     merge_document(&mut document, entries, global, overrides)?;
+    if let Some(session) = session {
+        if session == &Session::default() {
+            document.remove("paneSession");
+        } else {
+            document.insert(
+                "paneSession".into(),
+                serde_json::value::to_raw_value(session).map_err(invalid)?,
+            );
+        }
+    }
     let encoded = serde_json::to_vec(&document).map_err(invalid)?;
     if encoded.len() > VIEWS_BUDGET {
         return Err(invalid("view configuration exceeds byte budget"));
@@ -167,6 +190,8 @@ fn parse_state(text: &str) -> io::Result<ViewState> {
             "icons" => ViewMode::Icons,
             "details" => ViewMode::Details,
             "tree" => ViewMode::Tree,
+            "gallery" => ViewMode::Gallery,
+            "columns" => ViewMode::Columns,
             _ => return Err(invalid("invalid view mode")),
         };
     }
@@ -332,6 +357,8 @@ fn mode_name(mode: ViewMode) -> &'static str {
         ViewMode::Icons => "icons",
         ViewMode::Details => "details",
         ViewMode::Tree => "tree",
+        ViewMode::Gallery => "gallery",
+        ViewMode::Columns => "columns",
     }
 }
 
@@ -458,7 +485,122 @@ fn read_important_places() -> io::Result<std::collections::BTreeSet<String>> {
     important_places_watch::Source::environment().read()
 }
 
+#[derive(Clone, Debug, Default, PartialEq, serde::Deserialize, serde::Serialize)]
+#[serde(default)]
+struct Session {
+    split: String,
+    use_modes: bool,
+    trees: std::collections::BTreeMap<String, Vec<String>>,
+}
+
+const TREE_ROOTS: usize = 64;
+const TREE_NODES: usize = 256;
+const TREE_BYTES: usize = 128 * 1024;
+
+impl Session {
+    fn validate(&mut self) {
+        self.split = canonical_folder_key(&self.split).unwrap_or_default();
+        self.trees.retain(|root, nodes| {
+            if canonical_folder_key(root).as_ref() != Some(root) {
+                return false;
+            }
+            let prefix = format!("{}/", root.trim_end_matches('/'));
+            nodes.retain(|v| {
+                v.starts_with(&prefix) && canonical_folder_key(v).as_ref() == Some(v) && v != root
+            });
+            nodes.truncate(TREE_NODES);
+            !nodes.is_empty() && nodes.iter().map(String::len).sum::<usize>() <= TREE_BYTES
+        });
+        while self.trees.len() > TREE_ROOTS {
+            self.trees.pop_last();
+        }
+    }
+}
+
+pub(crate) fn split_folder() -> String {
+    runtime_store().lock().unwrap_or_else(std::sync::PoisonError::into_inner).session.split.clone()
+}
+
+pub(crate) fn set_split_folder(value: String) {
+    let mut state = runtime_store().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if state.session.split != value {
+        state.session.split = value;
+        request_save();
+    }
+}
+
+pub(crate) fn expanded(root: &hics_fm_core::Uri) -> Vec<hics_fm_core::Uri> {
+    let state = runtime_store().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    state
+        .session
+        .trees
+        .get(&folder_key(root))
+        .into_iter()
+        .flatten()
+        .filter_map(|v| hics_fm_core::Uri::parse(v).ok())
+        .collect()
+}
+
+pub(crate) fn remember_tree(root: &hics_fm_core::Uri, nodes: &[hics_fm_core::Uri]) {
+    let key = folder_key(root);
+    let mut budget = TREE_BYTES;
+    let mut paths: Vec<_> = nodes.iter().map(ToString::to_string).collect();
+    paths.sort_unstable_by_key(String::len);
+    paths.truncate(TREE_NODES);
+    paths.retain(|v| {
+        if v.len() > budget {
+            return false;
+        }
+        budget -= v.len();
+        true
+    });
+    paths.sort_unstable();
+    let mut state = runtime_store().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let trees = &mut state.session.trees;
+    if trees.get(&key).is_some_and(|old| *old == paths) {
+        return;
+    }
+    if paths.is_empty() {
+        if trees.remove(&key).is_none() {
+            return;
+        }
+    } else {
+        if trees.len() >= TREE_ROOTS && !trees.contains_key(&key) {
+            trees.pop_first();
+        }
+        trees.insert(key, paths);
+    }
+    request_save();
+}
+
+pub(crate) fn mode_preference(uri: &hics_fm_core::Uri, change: Option<(ViewMode, bool)>) -> String {
+    let path = folder_key(uri);
+    let mut state = runtime_store().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let key = hics_fm_core::FolderKey { path: &path, important: state.protected.contains(&path) };
+    if let Some((mode, global)) = change {
+        if global {
+            let mut defaults = state.views.global().clone();
+            defaults.mode = mode;
+            state.views.set_global(&defaults);
+        }
+        let mut local = state.views.resolve(&key);
+        local.mode = mode;
+        state.views.remember(&key, &local);
+        state.session.use_modes = true;
+        request_save();
+    }
+    if !state.session.use_modes {
+        return String::new();
+    }
+    match state.views.resolve(&key).mode {
+        ViewMode::Details => "list",
+        mode => mode_name(mode),
+    }
+    .to_owned()
+}
+
 struct RuntimeStore {
+    session: Session,
     views: hics_fm_core::ViewStore,
     protected: std::collections::BTreeSet<String>,
 }
@@ -467,7 +609,7 @@ impl RuntimeStore {
         let mut views = hics_fm_core::ViewStore::default();
         // The resolver produces at most nine distinct keys; the production limit is 5000.
         views.set_important_paths(protected.iter().cloned());
-        Self { views, protected }
+        Self { views, protected, session: Session::default() }
     }
     fn memory_default() -> Self {
         Self::with_places(important_places(home_bytes().as_deref(), &[]))
@@ -558,6 +700,10 @@ fn read_store_at(
 }
 
 fn import_document(runtime: &mut RuntimeStore, document: &JsonObject) -> io::Result<()> {
+    if let Some(raw) = document.get("paneSession") {
+        runtime.session = serde_json::from_str(raw.get()).map_err(invalid)?;
+        runtime.session.validate();
+    }
     if let Some(global) = document.get("global") {
         runtime.views.set_global(&parse_state(global.get())?);
     }

@@ -51,6 +51,17 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_PENDING_OPEN") == 1) {
                 fail("cannot configure or observe real click route"); return;
             }
             m_clickActivations = 0;
+            if (!arm(1) || !arm(0)) { fail("second click did not replace target"); return; }
+            QKeyEvent key(QEvent::KeyPress, Qt::Key_F9, Qt::NoModifier);
+            QCoreApplication::sendEvent(window, &key);
+            if (!unchanged() || !arm(1)) { fail("key cancellation"); return; }
+            const auto point = viewport->mapToScene(QPointF(120, 10));
+            QMouseEvent move(QEvent::MouseMove, point, point, Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+            QCoreApplication::sendEvent(window, &move);
+            if (!unchanged() || !arm(1)) { fail("leave cancellation"); return; }
+            QWheelEvent wheel(point, point, QPoint(), QPoint(0,120), Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+            QCoreApplication::sendEvent(window, &wheel);
+            if (!unchanged()) { fail("wheel cancellation"); return; }
             QMetaObject::invokeMethod(model, "rowUri", Q_RETURN_ARG(QString, sortSource), Q_ARG(int, 1));
             if (!arm(1)) { fail("click did not arm"); return; }
             stage = 1;

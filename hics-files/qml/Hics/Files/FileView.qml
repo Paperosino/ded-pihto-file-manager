@@ -97,6 +97,8 @@ FocusScope {
     }
     Connections {
         target: root.directoryModel
+        function onLocationChanged() { Qt.callLater(root.applyPreferredMode) }
+        function onBusyChanged() { if (!root.directoryModel.busy) Qt.callLater(root.applyPreferredMode) }
         function onSelectionLeadUriChanged() {
             if (root.representationCursorUri.length && root.directoryModel.selectionLeadUri !== root.representationLeadAtStage)
                 root.cancelRepresentationCursor()
@@ -1571,14 +1573,26 @@ FocusScope {
         viewport.positionViewAtIndex(root.currentIndex, ListView.Contain)
     }
     onCurrentIndexChanged: if (!root.columnsActive && !root.treeActive && loader.item && loader.item.currentIndex !== currentIndex) loader.item.currentIndex = currentIndex
-    Component.onCompleted: reloadColumnWidths()
+    property string appliedLocation: ""
+    function applyPreferredMode() {
+        if (!directoryModel || directoryModel.busy || !directoryModel.location.length
+            || appliedLocation === directoryModel.location) return
+        appliedLocation = directoryModel.location
+        const preferred = directoryModel.preferredMode()
+        if (preferred.length) setMode(preferred)
+    }
+    Component.onCompleted: {
+        reloadColumnWidths()
+        Qt.callLater(root.applyPreferredMode)
+    }
     // M06: a live texture displays the sole input/model projection. On replacement
     // its last rendered texture freezes; the second slot displays the new projection.
     // Recursive rendering is off: these layers never request idle animation frames.
+    property bool softwareDirectRendering: false
     readonly property bool viewEffectsVisible: visible && width > 0 && height > 0 && Motion.viewDuration > 0
         // Software ShaderEffectSource can produce an opaque black viewport
         // on scaled displays. Render the live surface directly in that case.
-        && !(GraphicsInfo.api === GraphicsInfo.Software && Screen.devicePixelRatio > 1)
+        && !(GraphicsInfo.api === GraphicsInfo.Software && (softwareDirectRendering || Screen.devicePixelRatio > 1))
         && root.Window.window && root.Window.window.visible
         && root.Window.window.visibility !== Window.Minimized
     property int activeViewTexture: 0

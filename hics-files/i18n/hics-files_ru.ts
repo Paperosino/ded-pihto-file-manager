@@ -943,6 +943,14 @@
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>Remember view for this folder</source>
+            <translation>Запомнить вид для этой папки</translation>
+        </message>
+        <message>
+            <source>Use this view by default</source>
+            <translation>Использовать этот вид по умолчанию</translation>
+        </message>
+        <message>
             <source>Select only the name when renaming files</source>
             <translation>Выделять только имя при переименовании файлов</translation>
         </message>

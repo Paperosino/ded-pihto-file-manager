@@ -5119,18 +5119,19 @@
    "source": "docs/spec/18-system-integration.md",
    "line": 81,
    "level": "SHOULD",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-qt/cpp/portal_client.cpp: async OpenURI.OpenFile with pinned FD, request lifecycle and capability checks",
-    "crates/hics-fm-qt/src/activation.rs: cancellable preparation, default/open-with routing and explicit risk chooser",
-    "crates/hics-fm-backend-local/src/prepare.rs: bounded descriptor preparation without shell execution"
+    "Sandbox file activation goes through the OpenURI portal OpenFile method with a prepared descriptor.",
+    "[Historical] crates/hics-fm-qt/cpp/portal_client.cpp: async OpenURI.OpenFile with pinned FD, request lifecycle and capability checks",
+    "[Historical] crates/hics-fm-qt/src/activation.rs: cancellable preparation, default/open-with routing and explicit risk chooser",
+    "[Historical] crates/hics-fm-backend-local/src/prepare.rs: bounded descriptor preparation without shell execution"
    ],
    "verification_evidence": [
-    "2026-11-27 scripts/test-portal.sh PASS: private D-Bus peer verifies descriptor transfer, response ordering, cancellation, capability refusal and errors",
-    "2026-11-27 combined GUI smoke PASS at normal and narrow/reduced-motion sizes: activation, chooser confirm/cancel, folder open-with versus internal navigation",
-    "2026-11-27 cargo test --workspace --locked --quiet PASS; strict all-target/all-feature Clippy and fmt PASS"
-   ],
-   "remaining": "Real sandbox-to-portal launch and actual Wayland application readiness/focus are unverified. No xdg_foreign parent export or activation token. Native MIME resolver, hics-launch fallback and full MIME/trust policy remain separate required work; a passing mock transport test does not establish full integration."
+    "T9 runs the production PortalClient inside bubblewrap against a private D-Bus portal, including cancellation, missing service and late response. See docs/implementation/SESSION_CACHE_ACCEPTANCE.md.",
+    "[Historical] 2026-11-27 scripts/test-portal.sh PASS: private D-Bus peer verifies descriptor transfer, response ordering, cancellation, capability refusal and errors",
+    "[Historical] 2026-11-27 combined GUI smoke PASS at normal and narrow/reduced-motion sizes: activation, chooser confirm/cancel, folder open-with versus internal navigation",
+    "[Historical] 2026-11-27 cargo test --workspace --locked --quiet PASS; strict all-target/all-feature Clippy and fmt PASS"
+   ]
   },
   {
    "id": "REQ-INT-020",
@@ -5191,12 +5192,14 @@
    "source": "docs/spec/18-system-integration.md",
    "line": 98,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-storage/src/{lib,shares}.rs + qml/Hics/Files/StorageDialog.qml: UDisks2 Mount, denial and retry, post-Mount revalidation. Actual polkit pending."
+    "StorageDialog and UDisks2 use interactive Mount, busy holder lookup, retry and Drive.Eject through Places, volume menu and keyboard.",
+    "[Historical] crates/hics-fm-storage/src/{lib,shares}.rs + qml/Hics/Files/StorageDialog.qml: UDisks2 Mount, denial and retry, post-Mount revalidation. Actual polkit pending."
    ],
    "verification_evidence": [
-    "cargo test -p hics-fm-storage and scripts/batch-rename-smoke.py --flow storage (private service)"
+    "batch-rename-smoke.py --flow storage in ru/en against private service, denial then success, busy with real holder, unmount retry and eject. See docs/implementation/SESSION_CACHE_ACCEPTANCE.md.",
+    "[Historical] cargo test -p hics-fm-storage and scripts/batch-rename-smoke.py --flow storage (private service)"
    ]
   },
   {
@@ -5204,12 +5207,14 @@
    "source": "docs/spec/18-system-integration.md",
    "line": 99,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-storage/src/lib.rs + qml/Hics/Files/StorageDialog.qml: Bounded /proc FD and cwd check on DeviceBusy. Shows PID hints and close or wait advice. Real device test outstanding."
+    "StorageDialog and UDisks2 use interactive Mount, busy holder lookup, retry and Drive.Eject through Places, volume menu and keyboard.",
+    "[Historical] crates/hics-fm-storage/src/lib.rs + qml/Hics/Files/StorageDialog.qml: Bounded /proc FD and cwd check on DeviceBusy. Shows PID hints and close or wait advice. Real device test outstanding."
    ],
    "verification_evidence": [
-    "scripts/batch-rename-smoke.py --flow storage (private D-Bus and local GIO); cargo test -p hics-fm-storage"
+    "batch-rename-smoke.py --flow storage in ru/en against private service, denial then success, busy with real holder, unmount retry and eject. See docs/implementation/SESSION_CACHE_ACCEPTANCE.md.",
+    "[Historical] scripts/batch-rename-smoke.py --flow storage (private D-Bus and local GIO); cargo test -p hics-fm-storage"
    ]
   },
   {
@@ -5235,12 +5240,14 @@
    "source": "docs/spec/18-system-integration.md",
    "line": 102,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-storage/src/lib.rs + qml/Hics/Files/StorageDialog.qml: UDisks2 Drive.Eject via drives picker and volume context menu for an unmounted ejectable drive. Physical device check outstanding."
+    "StorageDialog and UDisks2 use interactive Mount, busy holder lookup, retry and Drive.Eject through Places, volume menu and keyboard.",
+    "[Historical] crates/hics-fm-storage/src/lib.rs + qml/Hics/Files/StorageDialog.qml: UDisks2 Drive.Eject via drives picker and volume context menu for an unmounted ejectable drive. Physical device check outstanding."
    ],
    "verification_evidence": [
-    "scripts/batch-rename-smoke.py --flow storage (private D-Bus and local GIO); cargo test -p hics-fm-storage"
+    "batch-rename-smoke.py --flow storage in ru/en against private service, denial then success, busy with real holder, unmount retry and eject. See docs/implementation/SESSION_CACHE_ACCEPTANCE.md.",
+    "[Historical] scripts/batch-rename-smoke.py --flow storage (private D-Bus and local GIO); cargo test -p hics-fm-storage"
    ]
   },
   {
@@ -10111,12 +10118,14 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 908,
    "level": "SHOULD",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "GVfs/GOA retain exclusive control of tokens. A cloud folder watch matches the GOA Files URI and asks Account.EnsureCredentials again at expires_in minus 60 seconds. Timers are shared per account and stop on cancellation, rejection or unknown validity."
+    "GOA owns token lifetime. The application schedules EnsureCredentials at expiry minus 60 seconds without retrieving or persisting the bearer token.",
+    "[Historical] GVfs/GOA retain exclusive control of tokens. A cloud folder watch matches the GOA Files URI and asks Account.EnsureCredentials again at expires_in minus 60 seconds. Timers are shared per account and stop on cancellation, rejection or unknown validity."
    ],
    "verification_evidence": [
-    "Boundary and account tests, plus scripts/test-goa.py on a private bus: two watchers, one recheck 1.001 s after 61 s grant, no retry on unknown lifetime. The provider alone chooses whether to actually rotate the token. No real provider token inspected."
+    "test-goa.py private bus, 61 seconds validity, one recheck after one second across two tabs. See docs/implementation/SESSION_CACHE_ACCEPTANCE.md.",
+    "[Historical] Boundary and account tests, plus scripts/test-goa.py on a private bus: two watchers, one recheck 1.001 s after 61 s grant, no retry on unknown lifetime. The provider alone chooses whether to actually rotate the token. No real provider token inspected."
    ]
   },
   {
@@ -10826,12 +10835,14 @@
    "source": "docs/spec/01-competitive-analysis.md",
    "line": 1098,
    "level": "SHOULD",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "Native libmtp session, device generation checks, batched metadata on capable devices, bounded framed reads, sequential JPEG import and cancellation. phone_acceptance targets a dedicated 100-object album."
+    "libmtp metadata batching with cancellation and reopening the device.",
+    "[Historical] Native libmtp session, device generation checks, batched metadata on capable devices, bounded framed reads, sequential JPEG import and cancellation. phone_acceptance targets a dedicated 100-object album."
    ],
    "verification_evidence": [
-    "KVM FunctionFS: 1 property batch for 100 objects. Separate KVM phone_acceptance: 100 synthetic .jpg objects, 101 updates, cancel after first block and reopen. No physical MTP device detected."
+    "KVM software USB device, 100 objects one batch and zero individual property requests. Independent 100 JPEG import plus cancellation and reopen. See docs/implementation/SESSION_CACHE_ACCEPTANCE.md.",
+    "[Historical] KVM FunctionFS: 1 property batch for 100 objects. Separate KVM phone_acceptance: 100 synthetic .jpg objects, 101 updates, cancel after first block and reopen. No physical MTP device detected."
    ]
   },
   {
@@ -14402,14 +14413,16 @@
    "source": "docs/spec/13-interaction.md",
    "line": 128,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "[2026-11-29 accepted input integration] Delayed activation captures model plus raw URI/identity snapshot and resolves the matching row at timeout; inside-row hover updates keep it armed, leaving bounds cancels. Model/location/sort/refresh/mode changes cancel.",
-    "[2026-11-29 preferences] View menu offers persisted single-click activation policy shared by both panels; busy and policy changes cancel pending activation. Production no longer depends on environment-only preference."
+    "FileView cancels the deferred target on key, pointer departure, scroll, replacement click or projection change.",
+    "[Historical] [2026-11-29 accepted input integration] Delayed activation captures model plus raw URI/identity snapshot and resolves the matching row at timeout; inside-row hover updates keep it armed, leaving bounds cancels. Model/location/sort/refresh/mode changes cancel.",
+    "[Historical] [2026-11-29 preferences] View menu offers persisted single-click activation policy shared by both panels; busy and policy changes cancel pending activation. Production no longer depends on environment-only preference."
    ],
    "verification_evidence": [
-    "[2026-11-29] /var/tmp/dpfm/: Supersedes earlier FAIL 835 and row-index-only diagnosis: wave-final-clickopen.log and wave-final-pending_open.log PASS cancellation and positive exactly-once activation. nb9/result.json proves native selection/clear and pending cancellation after pointer leaves row; does not isolate BackgroundTap cancellation from hover exit. Settings UI, all projections and replacement before model refresh remain gaps.",
-    "[2026-11-29] pref4/result.json and pref6/result.json prove menu policy persistence, keyboard toggle, restart and failed-save state. pref-final-clickopen.log full PASS. ng3/result.json native Icons selected 0->1->0 and pending cancellation after leaving row; native positive activation/drag/model-replacement and all projections remain incomplete. The native scenario does not isolate background-click cancellation from hover exit."
+    "T6 PENDING_OPEN drives key, mouse, wheel and directory model changes, checking pending state and activation count. See docs/implementation/SESSION_CACHE_ACCEPTANCE.md.",
+    "[Historical] [2026-11-29] /var/tmp/dpfm/: Supersedes earlier FAIL 835 and row-index-only diagnosis: wave-final-clickopen.log and wave-final-pending_open.log PASS cancellation and positive exactly-once activation. nb9/result.json proves native selection/clear and pending cancellation after pointer leaves row; does not isolate BackgroundTap cancellation from hover exit. Settings UI, all projections and replacement before model refresh remain gaps.",
+    "[Historical] [2026-11-29] pref4/result.json and pref6/result.json prove menu policy persistence, keyboard toggle, restart and failed-save state. pref-final-clickopen.log full PASS. ng3/result.json native Icons selected 0->1->0 and pending cancellation after leaving row; native positive activation/drag/model-replacement and all projections remain incomplete. The native scenario does not isolate background-click cancellation from hover exit."
    ]
   },
   {
@@ -15705,12 +15718,14 @@
    "source": "docs/spec/13-interaction.md",
    "line": 921,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-qt/src/paste_job.rs, qml/Hics/Files/{HicsFileManager,FileView}.qml: Cut uses journaled Move. Resetting Cut flag after successful paste and full highlighting/owner lifecycle not yet implemented."
+    "Paste consumes only the committed own Cut receipt. Manager-retained URIs are reread, and replacement owners supply their own action.",
+    "[Historical] crates/hics-fm-qt/src/paste_job.rs, qml/Hics/Files/{HicsFileManager,FileView}.qml: Cut uses journaled Move. Resetting Cut flag after successful paste and full highlighting/owner lifecycle not yet implemented."
    ],
    "verification_evidence": [
-    "scripts/gui-paste-smoke.py --cut: actual context Paste and CtrlV created committed same-FS Rename; source absent afterward, destination retained source inode and exact bytes."
+    "Private Weston keyboard and context paste with exact receipt assertion, stock Qt peer replacing own Cut with Copy and Cut, filesystem and journal verification. See docs/implementation/SESSION_CACHE_ACCEPTANCE.md.",
+    "[Historical] scripts/gui-paste-smoke.py --cut: actual context Paste and CtrlV created committed same-FS Rename; source absent afterward, destination retained source inode and exact bytes."
    ]
   },
   {
@@ -15823,12 +15838,14 @@
    "source": "docs/spec/13-interaction.md",
    "line": 984,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "docs/implementation/CUT_LIFECYCLE.md: global exact own Cut receipt state; five-view 55% name + text badge; Escape preserves selection and downgrades flags; owner-loss clears highlight; intent is process-local. Full requirement-by-requirement promotion remains pending independent audit."
+    "Paste consumes only the committed own Cut receipt. Manager-retained URIs are reread, and replacement owners supply their own action.",
+    "[Historical] docs/implementation/CUT_LIFECYCLE.md: global exact own Cut receipt state; five-view 55% name + text badge; Escape preserves selection and downgrades flags; owner-loss clears highlight; intent is process-local. Full requirement-by-requirement promotion remains pending independent audit."
    ],
    "verification_evidence": [
-    "/tmp/hics-cut-visuals-final: actual five views, Cut/Escape, exact URI and selection; /tmp/hics-cut-ownerloss-{copy,cut}-{context,keyboard}-final: actual own Cut -> stock foreign owner -> user Paste -> bytes+Commit; /tmp/hics-own-cut-manager-final: exact own consume and retained manager offer decoded as Copy. Private Weston evidence, not host Hyprland or all clipboard-manager/window lifecycle acceptance."
+    "Private Weston keyboard and context paste with exact receipt assertion, stock Qt peer replacing own Cut with Copy and Cut, filesystem and journal verification. See docs/implementation/SESSION_CACHE_ACCEPTANCE.md.",
+    "[Historical] /tmp/hics-cut-visuals-final: actual five views, Cut/Escape, exact URI and selection; /tmp/hics-cut-ownerloss-{copy,cut}-{context,keyboard}-final: actual own Cut -> stock foreign owner -> user Paste -> bytes+Commit; /tmp/hics-own-cut-manager-final: exact own consume and retained manager offer decoded as Copy. Private Weston evidence, not host Hyprland or all clipboard-manager/window lifecycle acceptance."
    ]
   },
   {
@@ -16532,9 +16549,15 @@
    "source": "docs/spec/13-interaction.md",
    "line": 1408,
    "level": "MUST",
-   "status": "partial",
-   "implementation_evidence": ["qml/Hics/Files/BatchUndoBar.qml"],
-   "verification_evidence": ["docs/implementation/FOLDER_AND_UNDO_2026_12_13.md"]
+   "status": "met",
+   "implementation_evidence": [
+    "Window shortcut dispatches Undo after the visible offer expires. Editing and modal contexts retain their own key handling.",
+    "[Historical] qml/Hics/Files/BatchUndoBar.qml"
+   ],
+   "verification_evidence": [
+    "batch-rename-smoke.py hover and selection exercise Ctrl+Z after expiry and selection changes. See docs/implementation/SESSION_CACHE_ACCEPTANCE.md.",
+    "[Historical] docs/implementation/FOLDER_AND_UNDO_2026_12_13.md"
+   ]
   },
   {
    "id": "REQ-SEL-970",
@@ -17193,13 +17216,15 @@
    "source": "docs/spec/22-testing-qa.md",
    "line": 132,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "scripts/check-test-suite.py check_no_network/display/root are source heuristics, no write-boundary isolation",
-    "Cargo.toml workspace; core tests include host-dependent metadata/mime tests"
+    "scripts/test_level.py confines core unit execution via an unprivileged bwrap namespace with read-only runtime and only TMPDIR writable. filter.rs uses a fixed test clock. Full-disk integration runs separately in T4.",
+    "[Historical] scripts/check-test-suite.py check_no_network/display/root are source heuristics, no write-boundary isolation",
+    "[Historical] Cargo.toml workspace; core tests include host-dependent metadata/mime tests"
    ],
    "verification_evidence": [
-    "/tmp/hics-next-confirm-tests.log records Rust tests passing, but does not establish TMPDIR-only writes/network/display/root isolation for normative T0"
+    "make test-t0, no network/display/session, plus source audit for sleeps and timers. See docs/implementation/SESSION_CACHE_ACCEPTANCE.md.",
+    "[Historical] /tmp/hics-next-confirm-tests.log records Rust tests passing, but does not establish TMPDIR-only writes/network/display/root isolation for normative T0"
    ],
    "previous_evidence": {
     "status": "met",
@@ -17256,13 +17281,15 @@
    "source": "docs/spec/22-testing-qa.md",
    "line": 134,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "Cargo/CMake rust-contracts; scripts/gui-smoke.py for individual GUI probes",
-    "scripts/check-test-suite.py check_single_command only checks Cargo.toml and two script filenames"
+    "Makefile provides test-t0 through test-t9. scripts/test_level.py counts outer libtest results, deduplicates conditional skips per test and counts external scenarios by exit status.",
+    "[Historical] Cargo/CMake rust-contracts; scripts/gui-smoke.py for individual GUI probes",
+    "[Historical] scripts/check-test-suite.py check_single_command only checks Cargo.toml and two script filenames"
    ],
    "verification_evidence": [
-    "Static command graph inspection; no one-command entrypoint inventory for all normative T0–T8 levels"
+    "All ten entry points exercised. T2 reports unsupported missing-btime branch as skipped. test-check-test-suite.py covers nested harness output and duplicate skip reasons. See docs/implementation/SESSION_CACHE_ACCEPTANCE.md.",
+    "[Historical] Static command graph inspection; no one-command entrypoint inventory for all normative T0–T8 levels"
    ],
    "previous_evidence": {
     "status": "met",
@@ -17346,13 +17373,15 @@
    "source": "docs/spec/22-testing-qa.md",
    "line": 139,
    "level": "MUST NOT",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "scripts/check-test-suite.py SLEEP_PATTERN exempts sleep_until; does not reject all timeout/interval primitives",
-    "T0 is not independently enumerated by a runner"
+    "scripts/test_level.py confines core unit execution via an unprivileged bwrap namespace with read-only runtime and only TMPDIR writable. filter.rs uses a fixed test clock. Full-disk integration runs separately in T4.",
+    "[Historical] scripts/check-test-suite.py SLEEP_PATTERN exempts sleep_until; does not reject all timeout/interval primitives",
+    "[Historical] T0 is not independently enumerated by a runner"
    ],
    "verification_evidence": [
-    "Read-only guard inspection; workspace PASS is not a no-real-timer assertion for a separately defined T0"
+    "make test-t0, no network/display/session, plus source audit for sleeps and timers. See docs/implementation/SESSION_CACHE_ACCEPTANCE.md.",
+    "[Historical] Read-only guard inspection; workspace PASS is not a no-real-timer assertion for a separately defined T0"
    ],
    "previous_evidence": {
     "status": "met",
@@ -17377,15 +17406,17 @@
    "source": "docs/spec/22-testing-qa.md",
    "line": 140,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "core/test_support.rs skipped() increments SKIPPED and eprintln; report() is opt-in",
-    "core mime/meta/thumbnails tests call skipped() then return Ok",
-    "No test_support::report caller found"
+    "Makefile provides test-t0 through test-t9. scripts/test_level.py counts outer libtest results, deduplicates conditional skips per test and counts external scenarios by exit status.",
+    "[Historical] core/test_support.rs skipped() increments SKIPPED and eprintln; report() is opt-in",
+    "[Historical] core mime/meta/thumbnails tests call skipped() then return Ok",
+    "[Historical] No test_support::report caller found"
    ],
    "verification_evidence": [
-    "/tmp/hics-next-confirm-tests.log contains ordinary test result passed/ignored counts, not a per-level aggregate of custom skips",
-    "Static check_skip_reporting rejects raw SKIPPED spelling but does not verify reporting visibility"
+    "All ten entry points exercised. T2 reports unsupported missing-btime branch as skipped. test-check-test-suite.py covers nested harness output and duplicate skip reasons. See docs/implementation/SESSION_CACHE_ACCEPTANCE.md.",
+    "[Historical] /tmp/hics-next-confirm-tests.log contains ordinary test result passed/ignored counts, not a per-level aggregate of custom skips",
+    "[Historical] Static check_skip_reporting rejects raw SKIPPED spelling but does not verify reporting visibility"
    ],
    "previous_evidence": {
     "status": "met",
@@ -18610,12 +18641,14 @@
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 278,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "core/thumbnails.rs:ThumbnailMeta::software_is_ours; runtime callers отсутствуют"
+    "PrivateThumbnailSession eviction requires both an indexed content receipt and a HICS Files Software marker. Shared cache is not an eviction source.",
+    "[Historical] core/thumbnails.rs:ThumbnailMeta::software_is_ours; runtime callers отсутствуют"
    ],
    "verification_evidence": [
-    "/tmp/hics-next-confirm-tests.log: thumbnails::software_tests::only_our_software_counts_as_ours"
+    "eviction_requires_both_matching_index_and_software tests unindexed and foreign PNG retention. See docs/implementation/SESSION_CACHE_ACCEPTANCE.md.",
+    "[Historical] /tmp/hics-next-confirm-tests.log: thumbnails::software_tests::only_our_software_counts_as_ours"
    ],
    "previous_evidence": {
     "status": "met",
@@ -18751,12 +18784,14 @@
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 283,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "core/thumbnails.rs:store/IncidentLog; preview.rs direct ephemeral helper output"
+    "Qt cache publication treats lack of space as nonfatal. IncidentLog deduplicates by cache directory. Existing decoded pixels remain usable, otherwise the type icon remains.",
+    "[Historical] core/thumbnails.rs:store/IncidentLog; preview.rs direct ephemeral helper output"
    ],
    "verification_evidence": [
-    "/tmp/hics-next-confirm-tests.log: thumbnails::space_tests::* PASS log; real_full_disk test может self-skip без HICS_FM_TEST_FULL_FS"
+    "test-thumbnail-full.sh fills a dedicated guest ext4 and forbids a skipped test. Core space tests cover reporting. UI fallback reviewed separately. See docs/implementation/SESSION_CACHE_ACCEPTANCE.md.",
+    "[Historical] /tmp/hics-next-confirm-tests.log: thumbnails::space_tests::* PASS log; real_full_disk test может self-skip без HICS_FM_TEST_FULL_FS"
    ],
    "previous_evidence": {
     "status": "met",
@@ -20888,15 +20923,16 @@
    "source": "docs/spec/06-vfs.md",
    "line": 1788,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "2026-11-27: Unprivileged inotify-only path; no fanotify permission dependency. Real kernel watcher integration and software Qt tests pass without privileged APIs. See docs/implementation/WATCHER.md."
+    "The watcher uses unprivileged inotify with polling fallback. No privileged fanotify path is requested.",
+    "[Historical] 2026-11-27: Unprivileged inotify-only path; no fanotify permission dependency. Real kernel watcher integration and software Qt tests pass without privileged APIs. See docs/implementation/WATCHER.md."
    ],
    "verification_evidence": [
-    "Real kernel raw-parent burst/coalescence/cancellation/deadline/delete tests; injected record parser overflow+ignored/malformed tests; real Qt external-change list and narrow grid observer probes PASS. No real kernel overflow claim.",
-    "Final 2026-11-27: 130 workspace tests/build/strict Clippy PASS; combined 16 GUI probes normal/narrow + warnings, raw rename and sparse-space gates PASS with observer enabled. HICS checkout unchanged."
-   ],
-   "remaining": "Privileged optional fanotify and complete mount/capability selection policy are not implemented."
+    "Four recursive_watch tests in a separate unprivileged bwrap namespace including 5000 directories, suspension and zero budget. See docs/implementation/SESSION_CACHE_ACCEPTANCE.md.",
+    "[Historical] Real kernel raw-parent burst/coalescence/cancellation/deadline/delete tests; injected record parser overflow+ignored/malformed tests; real Qt external-change list and narrow grid observer probes PASS. No real kernel overflow claim.",
+    "[Historical] Final 2026-11-27: 130 workspace tests/build/strict Clippy PASS; combined 16 GUI probes normal/narrow + warnings, raw rename and sparse-space gates PASS with observer enabled. HICS checkout unchanged."
+   ]
   },
   {
    "id": "REQ-VFS-068",
@@ -21405,12 +21441,14 @@
    "source": "docs/spec/12-views.md",
    "line": 65,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "view_state.rs: set_global/Overrides/resolve; model.rs:setGlobalView; QML вызовов setGlobalView нет"
+    "FileView and HicsFileManager wire global and directory mode actions, secondary location and expanded directory URIs to the atomic view store. Session state is optional and bounded.",
+    "[Historical] view_state.rs: set_global/Overrides/resolve; model.rs:setGlobalView; QML вызовов setGlobalView нет"
    ],
    "verification_evidence": [
-    "/tmp/hics-next-confirm-tests.log: override_tests PASS; application.cpp globalview probe вызывает backend напрямую"
+    "view-state-smoke.py --session uses two app processes, real twisty click, model counts, modes, disk state and closing split. See docs/implementation/SESSION_CACHE_ACCEPTANCE.md.",
+    "[Historical] /tmp/hics-next-confirm-tests.log: override_tests PASS; application.cpp globalview probe вызывает backend напрямую"
    ],
    "previous_evidence": {
     "status": "met",
@@ -21812,12 +21850,14 @@
    "source": "docs/spec/12-views.md",
    "line": 169,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "model.rs:tree_reset expanded_uris/restore_expanded; tree_expanded_paths_json; view_store не содержит expanded"
+    "FileView and HicsFileManager wire global and directory mode actions, secondary location and expanded directory URIs to the atomic view store. Session state is optional and bounded.",
+    "[Historical] model.rs:tree_reset expanded_uris/restore_expanded; tree_expanded_paths_json; view_store не содержит expanded"
    ],
    "verification_evidence": [
-    "next-confirm-tests tree roundtrip/path tests PASS; это core serialization, не reopen/session"
+    "view-state-smoke.py --session uses two app processes, real twisty click, model counts, modes, disk state and closing split. See docs/implementation/SESSION_CACHE_ACCEPTANCE.md.",
+    "[Historical] next-confirm-tests tree roundtrip/path tests PASS; это core serialization, не reopen/session"
    ],
    "previous_evidence": {
     "status": "met",
@@ -21920,12 +21960,14 @@
    "source": "docs/spec/12-views.md",
    "line": 216,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "HicsFileManager.qml:property splitOpen:false,toggleSplit,secondaryLoader"
+    "FileView and HicsFileManager wire global and directory mode actions, secondary location and expanded directory URIs to the atomic view store. Session state is optional and bounded.",
+    "[Historical] HicsFileManager.qml:property splitOpen:false,toggleSplit,secondaryLoader"
    ],
    "verification_evidence": [
-    "application.cpp:HICS_FM_SMOKE_SPLIT проверяет открытие, не session restore"
+    "view-state-smoke.py --session uses two app processes, real twisty click, model counts, modes, disk state and closing split. See docs/implementation/SESSION_CACHE_ACCEPTANCE.md.",
+    "[Historical] application.cpp:HICS_FM_SMOKE_SPLIT проверяет открытие, не session restore"
    ],
    "previous_evidence": {
     "status": "met",

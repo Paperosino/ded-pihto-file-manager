@@ -87,13 +87,13 @@ class AuditTests(unittest.TestCase):
     def test_skip_debt_and_phase_reporting_are_visible(self):
         measured, run, output = self.measure([
             subprocess.CompletedProcess([], 0, "", ""),
-            subprocess.CompletedProcess([], 0, "running 2 tests\nSKIPPED fixture: unavailable\n" + result(), ""),
+            subprocess.CompletedProcess([], 0, "running 2 tests\n---- fixture stdout ----\nSKIPPED fixture: unavailable\nSKIPPED fixture: second reason\n" + result(), ""),
         ])
-        self.assertEqual(measured[0], 2)
+        self.assertEqual(measured[0], 1)
         self.assertIn("--show-output", run.call_args.args[0])
         self.assertIn("prebuild wall time", output)
         self.assertIn("includes any rebuild", output)
-        self.assertIn("exact conditional skip count unavailable", output)
+        self.assertIn("passed=1 skipped=1 failed=0", output)
         self.assertNotIn("PASS", output)
 
 

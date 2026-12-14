@@ -20,6 +20,8 @@ import subprocess
 import sys
 import time
 
+from test_level import parse_test_results, summarize
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CRATES = ROOT / "crates"
 
@@ -442,37 +444,9 @@ def check_single_command() -> list[str]:
     if not (ROOT / "Cargo.toml").is_file():
         problems.append("no workspace Cargo.toml: the Rust level has no single entry point")
     scripts = [p.name for p in (ROOT / "scripts").glob("*.py")]
-    missing = [name for name in ("gui-smoke.py", "check-requirements.py") if name not in scripts]
+    missing = [name for name in ("gui-smoke.py", "check-requirements.py", "test_level.py") if name not in scripts]
     problems.extend(f"missing script: {name}" for name in missing)
     return problems
-
-
-def parse_test_results(output: str) -> tuple[int, int, int]:
-    """Count outer libtest summaries, not watchdog subprocesses inside a test.
-
-    Successful test output is visible with --show-output. Child harness blocks can
-    therefore appear inside the parent block; only its final summary counts.
-    """
-    depth = passed = failed = ignored = 0
-    summaries = 0
-    for line in output.splitlines():
-        if re.search(r"\brunning \d+ tests?\s*$", line):
-            depth += 1
-        match = re.match(
-            r"test result: \w+\. (\d+) passed; (\d+) failed; (\d+) ignored", line
-        )
-        if match:
-            if depth == 0:
-                raise ValueError("test summary without a harness start")
-            depth -= 1
-            if depth == 0:
-                summaries += 1
-                passed += int(match[1])
-                failed += int(match[2])
-                ignored += int(match[3])
-    if depth or not summaries:
-        raise ValueError("missing or unfinished test harness results")
-    return passed, failed, ignored
 
 
 def measure_suite() -> tuple[int, float] | None:
@@ -499,7 +473,7 @@ def measure_suite() -> tuple[int, float] | None:
         print(result.stdout[-2000:])
         return None
     try:
-        passed, failed, ignored = parse_test_results(result.stdout)
+        passed, skipped, failed = summarize(result.stdout)
     except ValueError as error:
         print(f"FAIL REQ-TEST-002 {error}")
         print("--- raw cargo stdout for parser diagnosis ---")
@@ -507,12 +481,7 @@ def measure_suite() -> tuple[int, float] | None:
         print("--- raw cargo stderr for parser diagnosis ---")
         print(result.stderr)
         return None
-    # These are observed helper messages, not a reliable count of skipped tests:
-    # one test may emit several, and the helper's own unit test emits one too.
-    skips = len(re.findall(r"^SKIPPED ", result.stdout, re.MULTILINE))
-    print(f"INFO REQ-TEST-009 libtest ignored={ignored}; observed SKIPPED messages={skips}")
-    if skips:
-        print("INFO REQ-TEST-009 helper messages include its self-test; exact conditional skip count unavailable")
+    print(f"INFO workspace passed={passed} skipped={skipped} failed={failed}")
     if failed or passed == 0:
         print(f"FAIL REQ-TEST-002 passed={passed}, failed={failed}")
         return None
@@ -565,12 +534,12 @@ def main() -> int:
         print("FAIL REQ-TEST-002 the suite does not pass")
         return 1
     passed, elapsed = measured
-    # REQ-TEST-002: 20 s on reference CI hardware. This machine is slower than CI is
-    # assumed to be, so the budget here is deliberately loose and reported, not asserted
-    # against a claim the specification makes about different hardware.
-    print(f"INFO REQ-TEST-002 {passed} libtest ok results in {elapsed:.1f} s (budget 20 s on CI hardware)")
+    print(f"INFO workspace {passed} passed in {elapsed:.1f} s")
+    if subprocess.run([sys.executable, "-B", "scripts/test_level.py", "0"], cwd=ROOT).returncode:
+        print("FAIL REQ-TEST-002 isolated T0 gate")
+        return 1
     if elapsed > 60:
-        print("FAIL REQ-TEST-002 the suite is far outside the fast-level budget")
+        print("FAIL REQ-TEST-002 workspace exceeded its separate 60 s budget")
         return 1
     print("PASS test suite audit")
     return 0

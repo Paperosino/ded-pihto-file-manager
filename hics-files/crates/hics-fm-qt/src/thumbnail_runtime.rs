@@ -8,6 +8,34 @@ use std::sync::atomic::{AtomicU64, Ordering};
 mod sys;
 use sys::sealed_input;
 
+fn cache_result<T>(
+    directory: &'static str,
+    result: Result<T, hics_fm_core::CacheError>,
+) -> Option<T> {
+    if result.as_ref().is_err_and(hics_fm_core::CacheError::is_no_space) {
+        report_full(directory);
+    }
+    result.ok()
+}
+
+fn report_full(directory: &'static str) {
+    static INCIDENTS: LazyLock<std::sync::Mutex<hics_fm_core::IncidentLog>> =
+        LazyLock::new(Default::default);
+    if INCIDENTS.lock().unwrap_or_else(std::sync::PoisonError::into_inner).should_log(directory) {
+        eprintln!("Thumbnail cache {directory}: ENOSPC");
+    }
+}
+
+fn publish_shared(cache: &ThumbnailCache, class: SizeClass, png: &[u8], meta: &ThumbnailMeta) {
+    let directory = class.directory();
+    if matches!(
+        cache_result(directory, cache.store_bounded(class, png, meta, DISK_ENTRIES, DISK_BYTES)),
+        Some(Some(hics_fm_core::WriteOutcome::NoSpace))
+    ) {
+        report_full(directory);
+    }
+}
+
 const DISK_BYTES: u64 = 64 * 1024 * 1024;
 const DISK_ENTRIES: usize = 256;
 static ROOTS: LazyLock<Option<(PathBuf, PathBuf)>> = LazyLock::new(|| {
@@ -163,10 +191,9 @@ fn prepare_at(
     // Zero nanoseconds can indicate a coarse timestamp filesystem. Do not persist/reuse there.
     let precise = before.mtime_nsec() != 0 && before.ctime_nsec() != 0;
     let admit = || {
-        private
-            .as_ref()
-            .filter(|_| precise)
-            .and_then(|cache| cache.private_session(DISK_ENTRIES, DISK_BYTES).ok().flatten())
+        private.as_ref().filter(|_| precise).and_then(|cache| {
+            cache_result("private", cache.private_session(DISK_ENTRIES, DISK_BYTES)).flatten()
+        })
     };
     if let Some(session) = admit() {
         let shared = roots.map(|(shared, _)| ThumbnailCache::new(shared));
@@ -260,7 +287,10 @@ fn prepare_at(
         let prepared = parse_reply(payload.to_vec());
         if matches!(prepared, Err("unsupported" | "decode_failed")) {
             if let Some(session) = admit() {
-                let _ = session.record_runtime_failure(&meta, &identity, unix_seconds());
+                cache_result(
+                    "private/fail",
+                    session.record_runtime_failure(&meta, &identity, unix_seconds()),
+                );
             }
         }
         return Ok(PreparedReply { prepared, isolation: isolation.to_owned() });
@@ -278,15 +308,11 @@ fn prepare_at(
         let _ = session.clear_failure(uri.as_str());
         if let Some(annotated) = annotate_thumbnail(png, &meta, &identity, source.0, source.1) {
             check_current(file, uri, before, cancel, deadline)?;
-            if session.replace(SizeClass::Large, &annotated, &meta).is_ok() {
+            if cache_result("private/large", session.replace(SizeClass::Large, &annotated, &meta))
+                .is_some()
+            {
                 if let Some(cache) = &shared {
-                    let _ = cache.store_bounded(
-                        SizeClass::Large,
-                        &annotated,
-                        &meta,
-                        DISK_ENTRIES,
-                        DISK_BYTES,
-                    );
+                    publish_shared(cache, SizeClass::Large, &annotated, &meta);
                     let small = normal.unwrap_or(png);
                     if (policy.write_all_classes || source.0.max(source.1) < 256)
                         && fits_source(small, source)
@@ -295,13 +321,7 @@ fn prepare_at(
                         if let Some(bytes) =
                             annotate_thumbnail(small, &meta, &identity, source.0, source.1)
                         {
-                            let _ = cache.store_bounded(
-                                SizeClass::Normal,
-                                &bytes,
-                                &meta,
-                                DISK_ENTRIES,
-                                DISK_BYTES,
-                            );
+                            publish_shared(cache, SizeClass::Normal, &bytes, &meta);
                         }
                     }
                 }

@@ -941,6 +941,14 @@
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>Remember view for this folder</source>
+            <translation>Remember view for this folder</translation>
+        </message>
+        <message>
+            <source>Use this view by default</source>
+            <translation>Use this view by default</translation>
+        </message>
+        <message>
             <source>Select only the name when renaming files</source>
             <translation>Select only the name when renaming files</translation>
         </message>
