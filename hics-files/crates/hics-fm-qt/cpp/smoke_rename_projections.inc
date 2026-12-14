@@ -4,6 +4,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
     static quint64 frame = 0, barrier = 0;
     static bool connected = false, dispatching = false, compactSent = false, supersessionSetup = false;
     static QElapsedTimer deadline;
+    static ulong pointerTime = 2400000;
     static QPointer<QQuickItem> savedField;
     static QPointer<QObject> savedOwner;
     static QPointer<QObject> focusTrace;
@@ -129,10 +130,12 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
                 << "hovered" << item->property("hovered") << "activeFocus" << item->hasActiveFocus()
                 << "enabled" << item->isEnabled() << "visible" << item->isVisible() << "accepted" << accepted;
         };
+        pointerTime += 1000;
         for (auto type : {QEvent::MouseMove, QEvent::MouseButtonPress, QEvent::MouseButtonRelease}) {
             menuClickState("before",type,false);
-            QMouseEvent event(type, point, point, type == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton,
+            QMouseEvent event(type, point, window->mapToGlobal(point), type == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton,
                 type == QEvent::MouseButtonPress ? Qt::LeftButton : Qt::NoButton, Qt::NoModifier);
+            event.setTimestamp(pointerTime++);
             QCoreApplication::sendEvent(window, &event);
             menuClickState("after",type,event.isAccepted());
         }
@@ -498,8 +501,11 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
             QMetaObject::invokeMethod(viewport, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, row), Q_ARG(int, sourceIndex));
             if (!row) { fail("menu source row missing"); return; }
             const auto point = row->mapToScene(QPointF(row->width()/2,row->height()/2));
-            for (auto type : {QEvent::MouseButtonPress,QEvent::MouseButtonRelease}) {
-                QMouseEvent event(type,point,point,Qt::RightButton,type == QEvent::MouseButtonPress ? Qt::RightButton : Qt::NoButton,Qt::NoModifier);
+            pointerTime += 1000;
+            for (auto type : {QEvent::MouseMove,QEvent::MouseButtonPress,QEvent::MouseButtonRelease}) {
+                QMouseEvent event(type,point,window->mapToGlobal(point),type == QEvent::MouseMove ? Qt::NoButton : Qt::RightButton,
+                    type == QEvent::MouseButtonPress ? Qt::RightButton : Qt::NoButton,Qt::NoModifier);
+                event.setTimestamp(pointerTime++);
                 QCoreApplication::sendEvent(window,&event);
             }
         }
@@ -523,6 +529,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
             << "deepestHit" << hit << hit->objectName() << hit->metaObject()->className()
             << "enabled" << action->isEnabled() << "editingBefore" << view->property("newFolderEditing");
         if (!click(action)) { fail("actual menu rename click failed"); return; }
+        if (menu->property("opened").toBool() && !view->property("renamingEntry").toBool())
+            window->grabWindow().save(m_output + ".menu-input.png");
         qWarning() << "rename-projections menu click dispatched" << "editingAfter" << view->property("newFolderEditing")
             << "renaming" << view->property("renamingEntry") << "targetUri" << view->property("renameTargetUri")
             << "menuOpened" << menu->property("opened") << "menuVisible" << menu->property("visible");

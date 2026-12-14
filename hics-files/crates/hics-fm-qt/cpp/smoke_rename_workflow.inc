@@ -162,7 +162,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
     const bool lateRetain = scenario == "focus-conflict-late-retain" || clearRetained;
     const bool lateInput = scenario == "focus-conflict-late-type" || lateRetain;
     const auto lateText = lateRetain ? QStringLiteral("b") : QStringLiteral("q");
-    if (lateRetain && (!p.filterPublicationObserved || (p.filterClearInjected && p.clearPublication.isEmpty())) && p.filterPublicationConnected && sender() == owner
+    if (lateInput && (!p.filterPublicationObserved || (p.filterClearInjected && p.clearPublication.isEmpty())) && p.filterPublicationConnected && sender() == owner
         && senderSignalIndex() == owner->metaObject()->indexOfSignal("filterStateChanged()")) {
         QString stateJson;
         if (!QMetaObject::invokeMethod(owner, "filterStateJson", Q_RETURN_ARG(QString, stateJson))) {
@@ -179,7 +179,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
             p.filterPublication = QJsonObject{{"state", state}, {"frame", qint64(p.frame)},
                 {"senderIsOwner", sender() == owner}, {"signalIndex", senderSignalIndex()}};
             p.barrierStage = -1;
-            std::fprintf(stderr, "CONTROLLED FILTER: queued owner filterStateChanged text=b observed before fresh-frame retained-row assertion\n");
+            if (lateRetain) std::fprintf(stderr, "CONTROLLED FILTER: queued owner filterStateChanged text=b observed before fresh-frame retained-row assertion\n");
         }
     }
     if (lateInput && p.stage == 7 && p.lateTypeFirstError.isEmpty()
@@ -817,7 +817,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         }
         else if (scenario == "rapid-input") key(Qt::Key_Return);
         else if (scenario.startsWith("focus-")) {
-            if (lateRetain && !p.filterPublicationConnected) {
+            if (lateInput && !p.filterPublicationConnected) {
                 if (owner->metaObject()->indexOfSignal("filterStateChanged()") < 0
                     || !connect(owner, SIGNAL(filterStateChanged()), this, SLOT(check()), Qt::QueuedConnection)) {
                     fail("queued terminal filter publication observation unavailable"); return;
@@ -885,7 +885,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         }
         if (owner != p.owner) { fail("operation changed pane owner"); return; }
         if (lateInput) {
-            if (lateRetain && (!p.filterPublicationObserved || p.frame <= p.filterPublicationFrame)) {
+            if (!p.filterPublicationObserved || p.frame <= p.filterPublicationFrame) {
                 window->update(); return;
             }
             const auto visible = rows();
@@ -895,8 +895,9 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
                 || !filter || !filter->hasActiveFocus() || filter->property("text").toString() != lateText
                 || !field || field != p.field || field->hasActiveFocus() || field->property("text").toString() != typed
                 || !view->property("newFolderEditing").toBool() || view->property("renameTargetUri").toString() != source
-                || frozen != p.receipt || (!lateRetain && (visible.isEmpty() ? !selected.isEmpty() || !currentUri().isEmpty()
-                    : visible != p.before || selected != p.receipt || currentUri() != source))) {
+                || frozen != p.receipt || (!lateRetain && (!visible.isEmpty() || !selected.isEmpty() || !currentUri().isEmpty()))) {
+                qWarning() << "rename-filter result" << mode << visible.size() << selected.size()
+                    << currentUri() << "source retained" << (frozen == p.receipt);
                 fail("late keyboard intent conflict lost filter focus, frozen editor receipt, or exact filtered selection"); return;
             }
             if (lateRetain) {

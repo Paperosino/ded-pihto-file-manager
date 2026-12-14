@@ -53,7 +53,9 @@ FocusScope {
     readonly property string currentUri: {
         previewRevision
         cacheRevision
-        return activeDirectoryModel && currentIndex >= 0 ? activeDirectoryModel.rowUri(currentIndex) : ""
+        // A filter can remove the row before the deferred cursor restore.
+        return activeDirectoryModel && currentIndex >= 0 && currentIndex < activeDirectoryModel.count
+            ? activeDirectoryModel.rowUri(currentIndex) : ""
     }
     property bool previewEnabled: true
     property int previewRevision: 0

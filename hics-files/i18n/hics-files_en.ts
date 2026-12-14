@@ -2652,6 +2652,26 @@ Details: %2</translation>
     <context>
         <name>BatchRenameDialog</name>
         <message>
+            <source>The resulting name exceeds 255 bytes.</source>
+            <translation>The resulting name exceeds 255 bytes.</translation>
+        </message>
+        <message>
+            <source>Remove bidirectional controls from the name.</source>
+            <translation>Remove bidirectional controls from the name.</translation>
+        </message>
+        <message>
+            <source>The transformation left the name empty.</source>
+            <translation>The transformation left the name empty.</translation>
+        </message>
+        <message>
+            <source>This transformation requires a UTF-8 name.</source>
+            <translation>This transformation requires a UTF-8 name.</translation>
+        </message>
+        <message>
+            <source>The target name is already taken.</source>
+            <translation>The target name is already taken.</translation>
+        </message>
+        <message>
             <source>Rename selected items</source>
             <translation>Rename selected items</translation>
         </message>

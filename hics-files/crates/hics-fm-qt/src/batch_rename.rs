@@ -460,7 +460,7 @@ fn plan(
         if row.verdict == BatchVerdict::Changed {
             changed += 1;
         }
-        rows.push(json!({"old":row.old.display(),"new":row.new.as_ref().map(|name|name.display()),"verdict":format!("{:?}",row.verdict),"error":row.error,"sourceUri":frozen[index].source.to_string(),"targetUri":target.as_ref().map(Uri::as_str)}));
+        rows.push(json!({"old":row.old.display_one_line(),"new":row.new.as_ref().map(|name|name.display_one_line()),"verdict":format!("{:?}",row.verdict),"error":row.error,"sourceUri":frozen[index].source.to_string(),"targetUri":target.as_ref().map(Uri::as_str)}));
         if preview.can_apply && row.verdict == BatchVerdict::Changed {
             let source = &frozen[index];
             let mut bytes = source.parent.local_bytes().to_vec();

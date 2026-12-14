@@ -8,6 +8,7 @@ Dialog {
     objectName: "batchRenameDialog"
     required property var renameModel
     property int page: 0
+    property string transformLocale: Qt.locale().name
     property bool initializing: false
     readonly property var presets: JSON.parse(hicsPreferences.renamePresetsJson)
     property var sourceOwner: null
@@ -190,13 +191,23 @@ Dialog {
             }
         }
     }
+    function describeIssue(reason) {
+        switch (reason) {
+        case "name exceeds 255 bytes": return qsTr("The resulting name exceeds 255 bytes.")
+        case "bidirectional control in name": return qsTr("Remove bidirectional controls from the name.")
+        case "transformation produced an empty name": return qsTr("The transformation left the name empty.")
+        case "Unicode transform requires a valid UTF-8 name": return qsTr("This transformation requires a UTF-8 name.")
+        case "target name already exists": return qsTr("The target name is already taken.")
+        default: return reason || ""
+        }
+    }
     function settings() {
         return { mode: ["Pattern", "FindReplace", "Numbering", "Case"][mode.currentIndex],
             pattern: pattern.text, find: find.text, replacement: replacement.text, regex: regex.checked,
             start: start.value, step: step.value, padding: numberPadding.value, reverse: reverse.checked,
             case: ["None", "Upper", "Lower", "Title", "Sentence"][letterCase.currentIndex],
             scope: ["Name", "Ext", "Both"][scope.currentIndex], translit: translit.checked,
-            conflict: ["Block", "Suffix", "Exclude"][conflicts.currentIndex], locale: Qt.locale().name }
+            conflict: ["Block", "Suffix", "Exclude"][conflicts.currentIndex], locale: transformLocale }
     }
     function updatePreview() {
         if (initializing || !visible) return
@@ -209,6 +220,7 @@ Dialog {
         const saved = presets[index]
         if (!saved) return
         const spec = saved.spec
+        transformLocale = spec.locale || Qt.locale().name
         initializing = true
         mode.currentIndex = Math.max(0, ["Pattern", "FindReplace", "Numbering", "Case"].indexOf(spec.mode))
         pattern.text = spec.pattern || ""
@@ -259,7 +271,7 @@ Dialog {
                     spacing: Theme.spaceS
                     Choice { id: presetPicker; displayText: currentIndex < 0 ? Accessible.name : currentText; objectName: "batchRenamePresets"; width: Math.min(220, settingsColumn.width); model: dialog.presets.map(preset => preset.name); Accessible.name: qsTr("Rename presets"); onActivated: index => dialog.loadPreset(index) }
                     Field { id: presetName; objectName: "batchRenamePresetName"; width: Math.min(180, settingsColumn.width); placeholderText: qsTr("Preset name"); Accessible.name: placeholderText; selectByMouse: true }
-                    ActionButton { text: qsTr("Save preset"); enabled: presetName.text.trim().length > 0 && !hicsPreferences.busy && !dialog.composing; onClicked: hicsPreferences.saveRenamePreset(presetName.text, JSON.stringify(dialog.settings())) }
+                    ActionButton { objectName: "batchRenameSavePreset"; text: qsTr("Save preset"); enabled: presetName.text.trim().length > 0 && !hicsPreferences.busy && !dialog.composing; onClicked: hicsPreferences.saveRenamePreset(presetName.text, JSON.stringify(dialog.settings())) }
                     ActionButton { symbol: "delete"; text: qsTr("Delete preset"); enabled: presetPicker.currentIndex >= 0 && !hicsPreferences.busy; onClicked: hicsPreferences.removeRenamePreset(dialog.presets[presetPicker.currentIndex].name) }
                 }
                 Label { Layout.fillWidth: true; visible: hicsPreferences.error.length > 0; text: qsTr("Could not save or load rename presets: %1").arg(hicsPreferences.details); color: Theme.error; wrapMode: Text.Wrap; textFormat: Text.PlainText }
@@ -303,7 +315,7 @@ Dialog {
                 GridLayout {
                     Layout.fillWidth: true
                     columns: dialog.width > 720 ? 4 : dialog.width > 450 ? 2 : 1
-                    Label { text: qsTr("Letter case"); color: Theme.mOnSurfaceVariant }
+                    Label { text: qsTr("Letter case") + (dialog.transformLocale === Qt.locale().name ? "" : " (" + dialog.transformLocale + ")"); textFormat: Text.PlainText; Layout.maximumWidth: settingsColumn.width / 3; elide: Text.ElideRight; color: Theme.mOnSurfaceVariant }
                     Choice { id: letterCase; objectName: "batchRenameCase"; Layout.fillWidth: true; model: [qsTr("Unchanged"), qsTr("UPPERCASE"), qsTr("lowercase"), qsTr("Title Case"), qsTr("Sentence case")]; onActivated: dialog.updatePreview() }
                     Label { text: qsTr("Conflicts"); color: Theme.mOnSurfaceVariant }
                     Choice { id: conflicts; objectName: "batchRenameConflicts"; Layout.fillWidth: true; model: [qsTr("Block application"), qsTr("Add a suffix"), qsTr("Exclude conflicting items")]; onActivated: dialog.updatePreview() }
@@ -335,7 +347,7 @@ Dialog {
                     anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: Theme.spaceM }
                     spacing: Theme.spaceXS
                     Label { Layout.fillWidth: true; text: modelData.old + " → " + (modelData.new === null ? "—" : modelData.new); color: modelData.verdict === "Unchanged" || modelData.verdict === "Excluded" ? Theme.mOnSurfaceVariant : Theme.mOnSurface; wrapMode: Text.Wrap; textFormat: Text.PlainText }
-                    Label { Layout.fillWidth: true; visible: !!modelData.error; text: qsTr("Cannot rename this item: %1").arg(modelData.error || ""); color: Theme.error; wrapMode: Text.Wrap; textFormat: Text.PlainText }
+                    Label { Layout.fillWidth: true; visible: !!modelData.error; text: qsTr("Cannot rename this item: %1").arg(dialog.describeIssue(modelData.error)); color: Theme.error; wrapMode: Text.Wrap; textFormat: Text.PlainText }
                     Label { visible: modelData.verdict === "Excluded"; text: qsTr("Excluded"); color: Theme.mOnSurfaceVariant }
                 }
             }

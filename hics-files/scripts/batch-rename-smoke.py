@@ -8,6 +8,7 @@ import signal
 import subprocess
 import sys
 import time
+import tomllib
 from pathlib import Path
 
 from fixture_inventory import inventory
@@ -17,7 +18,7 @@ parser.add_argument('--binary', type=Path, required=True)
 parser.add_argument('--output', type=Path, required=True)
 parser.add_argument('--locale', choices=('en', 'ru'), default='en')
 parser.add_argument('--key-undo', action='store_true')
-parser.add_argument('--flow', choices=('s3', 'nfs', 'sftp', 'ftp', 'ftps', 'smb', 'dav', 'storage', 'search', 'limit', 'denied', 'recent', 'empty', 'folders', 'bar', 'hover', 'failure'), default='')
+parser.add_argument('--flow', choices=('validation', 'order', 'presets', 's3', 'nfs', 'sftp', 'ftp', 'ftps', 'smb', 'dav', 'storage', 'search', 'limit', 'denied', 'recent', 'empty', 'folders', 'bar', 'hover', 'failure'), default='')
 parser.add_argument('--weston-prefix', type=Path)
 parser.add_argument('--reduced-motion', action='store_true')
 a = parser.parse_args()
@@ -221,6 +222,48 @@ try:
         assert inventory(home) == before
         result['status'] = 'passed'
         print('PASS: private storage lifecycle')
+    elif a.flow in ('presets', 'validation'):
+        def verify_dialog(session, directory, marker):
+            run = subprocess.run([binary, '--smoke-test'], env=session, capture_output=True, timeout=40, check=False)
+            log = run.stdout + run.stderr
+            (directory / 'app.log').write_bytes(log)
+            assert run.returncode == 0 and marker in log and b'hics-fm-qml:' not in log, log[-1600:]
+            history = directory / 'state/hics-fm/undo.jsonl'
+            assert not history.exists() or not history.read_bytes()
+
+        if a.flow == 'validation':
+            verify_dialog(env, case, b'PASS: validation and cancellation')
+        else:
+            env['HICS_BATCH_LOCALE'] = 'ru_RU' if a.locale == 'ru' else 'en_US'
+            verify_dialog(env, case, b'PASS: portable preset')
+            config = (private['config'] / 'hics-fm/config.toml').read_bytes()
+            saved = tomllib.loads(config.decode())['ops']['rename_presets']
+            assert len(saved) == 1 and saved[0]['name'] == 'Portable'
+            assert saved[0]['spec']['pattern'] == 'portable-{nn}'
+            assert saved[0]['spec']['locale'] == env['HICS_BATCH_LOCALE']
+            assert os.fsencode(home) not in config
+            other = output / 'imported'
+            other.mkdir(mode=0o700)
+            (other / 'batch-fixture').touch()
+            second = env.copy()
+            for var, child in [('HOME', 'home'), ('XDG_CONFIG_HOME', 'config'), ('XDG_CACHE_HOME', 'cache'),
+                               ('XDG_DATA_HOME', 'data'), ('XDG_STATE_HOME', 'state'), ('XDG_RUNTIME_DIR', 'run')]:
+                (other / child).mkdir(mode=0o700)
+                second[var] = str(other / child)
+            (other / 'config/hics-fm').mkdir(mode=0o700)
+            (other / 'config/hics-fm/config.toml').write_bytes(config)
+            for name in ('first.txt', 'second.txt', 'third.txt'):
+                (other / 'home' / name).write_text('untouched')
+            snapshot = inventory(other / 'home')
+            lang = 'en' if a.locale == 'ru' else 'ru'
+            locale_name = 'en_US.UTF-8' if lang == 'en' else 'ru_RU.UTF-8'
+            second.update(HICS_BATCH_IMPORT='1', HICS_FM_SMOKE_OUTPUT=str(other / 'frame'),
+                          HICS_FM_UI_LANGUAGE=lang, LANGUAGE=lang, LANG=locale_name, LC_ALL=locale_name)
+            verify_dialog(second, other, b'PASS: portable preset')
+            assert inventory(other / 'home') == snapshot
+        assert inventory(home) == before
+        print('PASS:', a.flow)
+        result['status'] = 'passed'
     elif a.flow == 'limit':
         folder = home / 'many'
         folder.mkdir()

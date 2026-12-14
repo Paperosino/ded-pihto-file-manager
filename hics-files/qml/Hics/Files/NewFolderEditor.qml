@@ -395,7 +395,7 @@ Rectangle {
             Label { objectName: "filenamePasteError"; Layout.fillWidth: true; visible: editor.pasteRejected; text: qsTr("Paste needs complete byte escapes. Select the complete escape sequence or correct the byte name first."); textFormat: Text.PlainText; color: Theme.error; wrapMode: Text.Wrap; Accessible.role: Accessible.AlertMessage }
             Label { objectName: "byteRenameHint"; Layout.fillWidth: true; visible: editor.renameMode && editor.directoryModel.renameEscaped && !editor.directoryModel.creatingDirectory && !editor.directoryModel.creationError.length; text: qsTr("Byte name: \\xHH — one byte, \\n — newline, \\\\ — backslash. Escape sequences keep the original bytes."); textFormat: Text.PlainText; color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
             Label { wrapMode: Text.Wrap; Layout.fillWidth: true; visible: (editor.directoryModel.creatingDirectory || editor.continuationPending) && !editor.directoryModel.creationError.length; text: editor.renameMode ? qsTr("Renaming…") : editor.fileMode ? qsTr("Creating file…") : qsTr("Creating folder…"); color: Theme.mOnSurfaceVariant }
-            Label { Layout.fillWidth: true; visible: editor.directoryModel.creationError.length > 0; text: editor.directoryModel.creationError; textFormat: Text.PlainText; color: Theme.error; wrapMode: Text.Wrap; Accessible.role: Accessible.AlertMessage }
+            Label { objectName: "renameInlineError"; Layout.fillWidth: true; visible: editor.directoryModel.creationError.length > 0; text: editor.directoryModel.creationError; textFormat: Text.PlainText; color: Theme.error; wrapMode: Text.Wrap; Accessible.role: Accessible.AlertMessage }
         }
     }
 }

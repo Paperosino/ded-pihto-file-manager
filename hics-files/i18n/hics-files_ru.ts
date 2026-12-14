@@ -2665,6 +2665,26 @@ Details: %2</source>
     <context>
         <name>BatchRenameDialog</name>
         <message>
+            <source>The resulting name exceeds 255 bytes.</source>
+            <translation>Полученное имя длиннее 255 байт.</translation>
+        </message>
+        <message>
+            <source>Remove bidirectional controls from the name.</source>
+            <translation>Удалите из имени символы управления направлением текста.</translation>
+        </message>
+        <message>
+            <source>The transformation left the name empty.</source>
+            <translation>После преобразования имя оказалось пустым.</translation>
+        </message>
+        <message>
+            <source>This transformation requires a UTF-8 name.</source>
+            <translation>Для этого преобразования нужно имя в кодировке UTF-8.</translation>
+        </message>
+        <message>
+            <source>The target name is already taken.</source>
+            <translation>Это имя уже занято.</translation>
+        </message>
+        <message>
             <source>Rename selected items</source>
             <translation>Переименовать выбранные объекты</translation>
         </message>

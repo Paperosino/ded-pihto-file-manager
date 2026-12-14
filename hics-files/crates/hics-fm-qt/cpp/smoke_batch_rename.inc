@@ -48,16 +48,16 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
         QKeyEvent press(QEvent::KeyPress, code, modifiers, text), release(QEvent::KeyRelease, code, modifiers, text);
         QCoreApplication::sendEvent(window, &press); QCoreApplication::sendEvent(window, &release);
     };
-    auto pointer = [&](QQuickItem* item, Qt::MouseButton button, bool background = false) {
+    auto pointer = [&](QQuickItem* item, Qt::MouseButton button, bool background = false, Qt::KeyboardModifiers mods = Qt::NoModifier) {
         if (!item || !item->isVisible() || !item->isEnabled() || !item->window()) return false;
         auto rect = item->mapRectToScene(item->boundingRect()).intersected(QRectF(0, 0, window->width(), window->height()));
         for (auto* parent = item->parentItem(); parent; parent = parent->parentItem())
             if (parent->clip()) rect = rect.intersected(parent->mapRectToScene(parent->boundingRect()));
         if (rect.width() < 4 || rect.height() < 4) return false;
         const auto point = background ? rect.bottomRight() - QPointF(12, 12) : rect.center();
-        QMouseEvent move(QEvent::MouseMove, point, point, Qt::NoButton, Qt::NoButton, Qt::NoModifier);
-        QMouseEvent press(QEvent::MouseButtonPress, point, point, button, button, Qt::NoModifier);
-        QMouseEvent release(QEvent::MouseButtonRelease, point, point, button, Qt::NoButton, Qt::NoModifier);
+        QMouseEvent move(QEvent::MouseMove, point, point, Qt::NoButton, Qt::NoButton, mods);
+        QMouseEvent press(QEvent::MouseButtonPress, point, point, button, button, mods);
+        QMouseEvent release(QEvent::MouseButtonRelease, point, point, button, Qt::NoButton, mods);
         move.setTimestamp(p.timestamp++); press.setTimestamp(p.timestamp++); release.setTimestamp(p.timestamp++);
         QCoreApplication::sendEvent(window, &move); QCoreApplication::sendEvent(window, &press); QCoreApplication::sendEvent(window, &release);
         return true;
@@ -1278,6 +1278,113 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
     }
     if (!ready() || view->property("switching").toBool() || batch->property("busy").toBool()) return;
     const auto report = QJsonDocument::fromJson(batch->property("previewJson").toString().toUtf8()).object();
+    auto selectRow = [&](int index, Qt::KeyboardModifiers mods) {
+        auto* viewport = view->findChild<QObject*>("listViewport");
+        QQuickItem* item = nullptr;
+        return viewport && QMetaObject::invokeMethod(viewport, "itemAtIndex",
+            Q_RETURN_ARG(QQuickItem*, item), Q_ARG(int, index)) &&
+            pointer(item, Qt::LeftButton, false, mods);
+    };
+    if (scenario == "validation") {
+        auto* editor = view->findChild<QQuickItem*>("newFolderName");
+        auto* error = view->findChild<QQuickItem*>("renameInlineError");
+        switch (p.stage) {
+        case 1:
+            if (!selectRow(0, Qt::NoModifier)) {fail("validation selection");return;}
+            ++p.stage;return;
+        case 2:
+            key(Qt::Key_F2); ++p.stage;return;
+        case 3: {
+            if (!editor || !editor->hasActiveFocus()) return;
+            QInputMethodEvent composition(QStringLiteral("仮"), {});
+            QCoreApplication::sendEvent(window, &composition);
+            if (!editor->property("inputMethodComposing").toBool()) {fail("no preedit");return;}
+            key(Qt::Key_Return); ++p.stage;return;
+        }
+        case 4: {
+            if (!editor || !editor->hasActiveFocus() || !view->property("newFolderEditing").toBool()
+                || model->property("creatingDirectory").toBool()) {fail("preedit submitted");return;}
+            QInputMethodEvent end;
+            QCoreApplication::sendEvent(window, &end);
+            key(Qt::Key_A, Qt::ControlModifier);
+            QInputMethodEvent draft;
+            draft.setCommitString(QString(128, QChar(0x044f)));
+            QCoreApplication::sendEvent(window, &draft);
+            key(Qt::Key_Return); ++p.stage;return;
+        }
+        case 5: {
+            if (!editor || !editor->hasActiveFocus() || !error || !error->isVisible()
+                || error->height()<=0 || !error->property("text").toString().contains("256")
+                || !error->property("text").toString().contains("128")
+                || editor->property("text").toString()!=QString(128, QChar(0x044f))) {
+                fail("inline UTF-8 length report");return;
+            }
+            if (!window->grabWindow().save(m_output+".invalid.png")) {fail("validation frame");return;}
+            key(Qt::Key_Escape); ++p.stage;return;
+        }
+        case 6:
+            if (view->property("newFolderEditing").toBool()) return;
+            p.stage=-1;std::fprintf(stderr,"PASS: validation and cancellation\n");
+            QCoreApplication::exit(0);return;
+        }
+        return;
+    }
+    if (scenario == "order" && p.stage == 1) {
+        const int selected = view->property("selectionCount").toInt();
+        if (selected == 3) {++p.stage; return;}
+        const int indices[] = {2,0,1};
+        if (selected<0 || selected>2 || !selectRow(indices[selected], selected ? Qt::ControlModifier : Qt::NoModifier))
+            fail("out-of-order selection");
+        return;
+    }
+    if (scenario == "presets" && p.stage >= 3) {
+        const bool reload = qEnvironmentVariableIsSet("HICS_BATCH_IMPORT");
+        auto* picker = root->findChild<QQuickItem*>("batchRenamePresets");
+        auto* name = root->findChild<QQuickItem*>("batchRenamePresetName");
+        auto* save = root->findChild<QQuickItem*>("batchRenameSavePreset");
+        if (!picker || !name || !save) {fail("preset controls");return;}
+        auto focusPreset = [&](QQuickItem* item) {
+            for (int i=0; i<32 && !item->hasActiveFocus(); ++i) key(Qt::Key_Tab);
+            if (!item->hasActiveFocus()) {
+                qWarning() << "Unreachable preset control" << item << window->activeFocusItem();
+                return false;
+            }
+            return true;
+        };
+        switch (p.stage) {
+        case 3:
+            if (!dialog->property("opened").toBool() || !field->hasActiveFocus()) return;
+            if (!reload) {edit("portable-{nn}");return;}
+            if (picker->property("count").toInt()!=1) return;
+            if (!focusPreset(picker)) {fail("open presets");return;}
+            key(Qt::Key_Space); p.stage=6;return;
+        case 4: {
+            if (!focusPreset(name)) {fail("preset name");return;}
+            QInputMethodEvent label;
+            label.setCommitString("Portable");
+            QCoreApplication::sendEvent(window,&label);
+            ++p.stage;return;
+        }
+        case 5:
+            if (!save->isEnabled()) return;
+            if (!focusPreset(save)) {fail("save preset");return;}
+            key(Qt::Key_Space); p.stage=7;return;
+        case 6:
+            key(Qt::Key_Home); key(Qt::Key_Return); ++p.stage;return;
+        case 7: {
+            if (picker->property("count").toInt()!=1 || !applyButton->isEnabled()) return;
+            const auto rows=report["rows"].toArray();
+            if (rows.size()!=3 || rows.first().toObject()["new"].toString()!="portable-01.txt"
+                || rows.last().toObject()["new"].toString()!="portable-03.txt"
+                || dialog->property("transformLocale").toString()!=qEnvironmentVariable("HICS_BATCH_LOCALE")) {
+                qWarning() << "preset locale" << dialog->property("transformLocale") << qEnvironmentVariable("HICS_BATCH_LOCALE");
+                fail("portable preset settings");return;
+            }
+            p.stage=-1;std::fprintf(stderr,"PASS: portable preset\n");QCoreApplication::exit(0);return;
+        }
+        }
+        return;
+    }
     switch (p.stage) {
     case 1: key(Qt::Key_A, Qt::ControlModifier); ++p.stage; return;
     case 2:

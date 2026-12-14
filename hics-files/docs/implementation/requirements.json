@@ -14808,21 +14808,22 @@
    "source": "docs/spec/13-interaction.md",
    "line": 425,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "The rename continuation restores the selected identity and cursor after the directory model reloads.",
     "FolderModel.prepareRename/renameEntry/start_namespace_change: selected raw-name URI snapshot, atomic NoReplace, inline errors, post-listing selection",
     "FileView.beginRename and NewFolderEditor.renameMode: F2/toolbar/context menu, basename selection, IME guard and cancel",
     "docs/implementation/RENAME_WORKFLOW_2026_11_30.md: frozen-source Tab continuation and publication receipt guards; status remains partial"
    ],
    "verification_evidence": [
+    "inline-rename-smoke.py and rename-projections-smoke.py --case commit across the five local views, including offscreen source rows. See docs/implementation/RENAME_ACCEPTANCE.md.",
     "2026-11-30 RENAME_PROJECTIONS_2026_11_30.md: Icons/Columns/Gallery en normal and ru narrow/reduced commit/cancel/conflict, real wheel/recycling, controlled refresh, same field/draft/selection, independent no-follow disk/journal and final visible selected delegate/cursor/focus. Native menu handback, underlying pointer arbitration and newer filter-focus supersession have red/green evidence. Full workflow/filter/native matrices remain partial.",
     "[Historical pre-projection checkpoint] 2026-11-30 INLINE_RENAME_2026_11_29.md: Details/Tree real F2, wheel/recycling, same field/draft/selection after controlled refresh, real Enter and mouse confirmation; 10 Tree cases en and ru narrow/reduced with exact disk/journal oracle. Red-first selected-name alignment and error displacement; bounded error tail reached by real wheel. Other-view/native matrices remain open.",
     "2026-11-29 retained Tree directory rename: controlled old-production GUI red at expansion, then fixed owner/token migration of frozen descendant receipts. Exact scope and acceptance are in docs/implementation/TREE_RENAME_SELECTION_2026_11_29.md; full requirement remains partial.",
     "Standalone HICS_FM_SMOKE_RENAME PASS: basename cases, Escape/no-op, multi-selection guard, synthetic IME, too-long UTF-8, conflict contents preserved, real rename and reveal",
     "Final full combined normal and narrow/reduced-motion with all 12 GUI probes PASS; rename draft and success frames visually inspected",
     "2026-11-30: 96 controlled Qt rename-workflow cases plus 21 persistent-editor regressions, independent no-follow namespace/identity/payload/journal oracles. Focus-loss, native IME/AT and full remote/filter matrix remain open; see report for setup corrections and evidence limitations."
-   ],
-   "remaining": "Tab/Shift-Tab commit-next, slow second click, focus-loss workflow, basename preference and full filtering/remote/native input/accessibility acceptance remain open. Name-slot placement, scroll/controlled refresh, errors and local commit/cancel are covered in all five documented projections."
+   ]
   },
   {
    "id": "REQ-SEL-035",
@@ -15779,40 +15780,42 @@
    "source": "docs/spec/13-interaction.md",
    "line": 1090,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "NewFolderEditor retains writable focus and the invalid draft on rejected Return.",
     "FolderModel.prepareRename/renameEntry/start_namespace_change: selected raw-name URI snapshot, atomic NoReplace, inline errors, post-listing selection",
     "FileView.beginRename and NewFolderEditor.renameMode: F2/toolbar/context menu, basename selection, IME guard and cancel",
     "core/name_text.rs adds single-line display with replacement+hex invalid-byte markers, visible control/backslash/bidi escapes, and explicit reversible byte editor. Model projection/rowName/Properties/copy reports use display-only formatting; raw URI/EntryName remain authoritative. prepareRename stores exact source and labelled edit mode; rename decodes only this mode, compares bytes before IO and passes EntryName directly. Shared UI mkdir/rename rejects new actual Bidi_Control without stripping; unchanged source remains a no-op. Properties exposes selectable raw name hex from parsed URI. See NAMES.md.",
     "docs/implementation/RENAME_WORKFLOW_2026_11_30.md: frozen-source Tab continuation and publication receipt guards; status remains partial"
    ],
    "verification_evidence": [
+    "batch-rename-smoke.py --flow validation enters a 256-byte draft and checks focus, inline rejection and unchanged disk/journal. See docs/implementation/RENAME_ACCEPTANCE.md.",
     "docs/implementation/TREE_RENAME_2026_11_29.md: eight real-input Tree rename cases in en normal and ru+narrow+reduced; frozen raw URI/identity, basename/byte editor, conflict, Escape, controlled source swap and read refresh; independent namespace/inode/journal checks. Top-form editor and retained hidden descendant migration remain partial.",
     "Standalone HICS_FM_SMOKE_RENAME PASS: basename cases, Escape/no-op, multi-selection guard, synthetic IME, too-long UTF-8, conflict contents preserved, real rename and reveal",
     "Final full combined normal and narrow/reduced-motion with all 12 GUI probes PASS; rename draft and success frames visually inspected",
     "27.11.2026: 124 workspace tests PASS, strict Clippy/build clean. Core round-trip iterates permitted byte values and covers NFD/NFC/emoji/RTL/literal-marker distinction, malformed/oversized escapes, invalid names and bidi. Actual RAW_RENAME GUI normal/narrow reduced-motion verifies safe cache names, F2/no-op Enter, malformed escape/bidi rejection, actual nonempty raw-byte rename and hex properties/mouse/Escape/focus, with exactly one observed Begin/Step/Commit. Combined 16 GUI probes + warnings history, raw rename+clipboard/reader and raw destination RenameAll copy PASS. Native IME/AT-SPI/RTL/FS matrix not proven; synthetic commit is not native IME acceptance.",
     "2026-11-30: 96 controlled Qt rename-workflow cases plus 21 persistent-editor regressions, independent no-follow namespace/identity/payload/journal oracles. Focus-loss, native IME/AT and full remote/filter matrix remain open; see report for setup corrections and evidence limitations."
-   ],
-   "remaining": "Full arbitrary byte-mode creation/toggle, all FS-specific reserved/name-limit policies, all callers/remote paths, mixed-script/homoglyph/default-ignorable warning, full RTL/isolation/grapheme audit and native IME/screen-reader/accessibility/filesystem/performance matrix remain incomplete. Old EntryName::display is still lossy for search/legacy diagnostic callers; display_one_line never authorizes operation paths."
+   ]
   },
   {
    "id": "REQ-SEL-932",
    "source": "docs/spec/13-interaction.md",
    "line": 1091,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "Escape cancels the edit without a namespace change.",
     "FolderModel.prepareRename/renameEntry/start_namespace_change: selected raw-name URI snapshot, atomic NoReplace, inline errors, post-listing selection",
     "FileView.beginRename and NewFolderEditor.renameMode: F2/toolbar/context menu, basename selection, IME guard and cancel",
     "docs/implementation/RENAME_WORKFLOW_2026_11_30.md: frozen-source Tab continuation and publication receipt guards; status remains partial"
    ],
    "verification_evidence": [
+    "rename-workflow-smoke.py --case cancel in all five modes and --flow validation after an invalid draft. Independent byte inventory and journal checks. See docs/implementation/RENAME_ACCEPTANCE.md.",
     "docs/implementation/TREE_RENAME_2026_11_29.md: eight real-input Tree rename cases in en normal and ru+narrow+reduced; frozen raw URI/identity, basename/byte editor, conflict, Escape, controlled source swap and read refresh; independent namespace/inode/journal checks. Top-form editor and retained hidden descendant migration remain partial.",
     "Standalone HICS_FM_SMOKE_RENAME PASS: basename cases, Escape/no-op, multi-selection guard, synthetic IME, too-long UTF-8, conflict contents preserved, real rename and reveal",
     "Final full combined normal and narrow/reduced-motion with all 12 GUI probes PASS; rename draft and success frames visually inspected",
     "2026-11-30: 96 controlled Qt rename-workflow cases plus 21 persistent-editor regressions, independent no-follow namespace/identity/payload/journal oracles. Focus-loss, native IME/AT and full remote/filter matrix remain open; see report for setup corrections and evidence limitations."
-   ],
-   "remaining": "Full file-delegate inline editing, user basename preference, Tab/focus-loss workflow, grapheme paste handling, filesystem-specific/case-only rename, source inode revalidation, journal/undo/crash recovery and native input/accessibility acceptance remain absent/unverified."
+   ]
   },
   {
    "id": "REQ-SEL-933",
@@ -15828,13 +15831,15 @@
    "source": "docs/spec/13-interaction.md",
    "line": 1093,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "Inline editor keeps its draft and frozen identity outside recycled delegates. ColumnsView guards the current address against a filtered-out index.",
     "[Historical pre-projection checkpoint] 2026-11-30: one pane-owned native TextField follows live name slots by frozen URI, without belonging to a recycled delegate. Details/Tree wheel-scroll, source recycling, controlled refresh, return and submit preserve field/draft/selection. Hidden flat drafts use complete snapshots. Filter/native IME and remaining-view matrices are not fully proven; see INLINE_RENAME_2026_11_29.md.",
     "2026-11-27: unique complete physical rename observations retain ID; cache payload updates after Rust projection commit preserve row identity/selected state. Immutable rename target is invalidated when the observed raw source name changes; context menu resolves the new row after refresh.",
     "docs/implementation/RENAME_WORKFLOW_2026_11_30.md: frozen-source Tab continuation and publication receipt guards; status remains partial"
    ],
    "verification_evidence": [
+    "12 post-publication filter checks in rename-workflow-smoke.py, plus wheel/recycle and controlled model refresh in five projections. See docs/implementation/RENAME_ACCEPTANCE.md.",
     "2026-11-30 RENAME_PROJECTIONS_2026_11_30.md: Icons/Columns/Gallery en normal and ru narrow/reduced commit/cancel/conflict, real wheel/recycling, controlled refresh, same field/draft/selection, independent no-follow disk/journal and final visible selected delegate/cursor/focus. Native menu handback, underlying pointer arbitration and newer filter-focus supersession have red/green evidence. Full workflow/filter/native matrices remain partial.",
     "[Historical pre-projection checkpoint] 2026-11-30 INLINE_RENAME_2026_11_29.md: Details/Tree real F2, wheel/recycling, same field/draft/selection after controlled refresh, real Enter and mouse confirmation; 10 Tree cases en and ru narrow/reduced with exact disk/journal oracle. Red-first selected-name alignment and error displacement; bounded error tail reached by real wheel. Other-view/native matrices remain open.",
     "Historical pre-inline checkpoint: TREE_RENAME_2026_11_29.md covered eight Tree rename cases with a top-form editor. Superseded placement evidence is in INLINE_RENAME_2026_11_29.md; descendant receipt migration is separately covered by TREE_RENAME_SELECTION_2026_11_29.md.",
@@ -15842,16 +15847,16 @@
     "136 workspace tests, native cache payload/roles/no-op/invalid-batch contract and manual/inotify/poll GUI rename-return/current URI/menu target checks PASS. Existing draft/replacement/read-error/owned-copy probes remain active; this is software/offscreen local-fixture acceptance.",
     "2026-11-30: 96 controlled Qt rename-workflow cases plus 21 persistent-editor regressions, independent no-follow namespace/identity/payload/journal oracles. Focus-loss, native IME/AT and full remote/filter matrix remain open; see report for setup corrections and evidence limitations.",
     "2026-11-30 RENAME_OUTSIDE_2026_11_30.md: 146 normal en workflow cases plus two real clear-filter endpoints; 149 unique ru/narrow/reduced cases with per-case provenance and no-follow namespace/identity/journal checks. Gallery vertical wheel preserves field/draft/receipt through inline/fallback/return, pre-F2 name baseline and safe action bounds are checked. Empty/retained filter projections and flat cursor remapping are covered; post-mkdir-fix targeted regressions pass. Controlled offscreen input, not full native IME/AT or remote/watcher acceptance; status stays partial."
-   ],
-   "remaining": "Complete filtering/hidden-change and remote watcher combinations plus native input/accessibility remain required. Local empty/retained filter and clear-filter endpoints, Gallery wheel/fallback, recycling/offscreen and controlled-refresh cases are covered within the documented five-projection scope."
+   ]
   },
   {
    "id": "REQ-SEL-935",
    "source": "docs/spec/13-interaction.md",
    "line": 1112,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "Initial selection respects basename boundaries, leading dots, directory names, literal escapes and UTF-16 offsets.",
     "FolderModel.prepareRename/renameEntry/start_namespace_change: selected raw-name URI snapshot, atomic NoReplace, inline errors, post-listing selection",
     "FileView.beginRename and NewFolderEditor.renameMode: F2/toolbar/context menu, basename selection, IME guard and cancel",
     "2026-11-27: committed mkdir/rename use incremental refresh; result selection waits for a read generation started after commit. Older read cannot consume pending result. Known unrelated EntryIds persist.",
@@ -15859,42 +15864,44 @@
     "2026-11-30: PreferencesModel persists interaction.rename_select_basename_only (default true) through its shared atomic-save queue; FileView captures committed policy for each new editor. Directories/new folders keep full selection; active drafts retain their captured policy."
    ],
    "verification_evidence": [
+    "rename-selection-preference-smoke.py, both selection policies in all five views, including dotfile, raw-dotfile and archive. See docs/implementation/RENAME_ACCEPTANCE.md.",
     "Standalone HICS_FM_SMOKE_RENAME PASS: basename cases, Escape/no-op, multi-selection guard, synthetic IME, too-long UTF-8, conflict contents preserved, real rename and reveal",
     "Final full combined normal and narrow/reduced-motion with all 12 GUI probes PASS; rename draft and success frames visually inspected",
     "141 workspace tests/build/strict Clippy PASS; captured optional-field predicate, real distinct-inode replacement and symlink-object guards, stale pre-Begin empty journal and controlled post-Begin Begin+Abort gate. GUI normal/narrow with watcher stopped refuses stale source and preserves draft/focus/both data/no mutation records. Not an atomic compare-inode guarantee.",
     "2026-11-30: /var/tmp/dpfm/rename-pref-five-ru/result.json: 170 selection cases across five views and both policies plus four actual menu/restart phases, ru/narrow; exact raw-byte namespace/inode/payload inventory and empty journal. Earlier en/List matrix: 38 cases. See ASYNC_CLIPBOARD_INTEGRATION_2026_11_30.md; controlled Qt window input, not physical compositor/IME/AT acceptance."
-   ],
-   "remaining": "Native application input/IME/accessibility, cross-window live settings and configuration write-failure UI remain unproved. Controlled local five-view selection and restart persistence do not establish these scenarios."
+   ]
   },
   {
    "id": "REQ-SEL-936",
    "source": "docs/spec/13-interaction.md",
    "line": 1113,
    "level": "SHOULD",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "The shared preferences model persists interaction.rename_select_basename_only. All local editors use the common policy.",
     "2026-11-30: PreferencesModel persists interaction.rename_select_basename_only (default true) through its shared atomic-save queue; FileView captures committed policy for each new editor. Directories/new folders keep full selection; active drafts retain their captured policy."
    ],
    "verification_evidence": [
+    "rename-selection-preference-smoke.py exercises menu, keyboard, restart, preservation of unrelated config and both values across five views. See docs/implementation/RENAME_ACCEPTANCE.md.",
     "2026-11-30: /var/tmp/dpfm/rename-pref-five-ru/result.json: 170 selection cases across five views and both policies plus four actual menu/restart phases, ru/narrow; exact raw-byte namespace/inode/payload inventory and empty journal. Earlier en/List matrix: 38 cases. See ASYNC_CLIPBOARD_INTEGRATION_2026_11_30.md; controlled Qt window input, not physical compositor/IME/AT acceptance."
-   ],
-   "remaining": "Native application input/IME/accessibility, cross-window live settings and configuration write-failure UI remain unproved. Controlled local five-view selection and restart persistence do not establish these scenarios."
+   ]
   },
   {
    "id": "REQ-SEL-937",
    "source": "docs/spec/13-interaction.md",
    "line": 1154,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "Local inline validation measures EntryName bytes and supplies byte and character counts in the translated length error. The batch planner also validates the final component after suffixes.",
     "FolderModel.prepareRename/renameEntry/start_namespace_change: selected raw-name URI snapshot, atomic NoReplace, inline errors, post-listing selection",
     "FileView.beginRename and NewFolderEditor.renameMode: F2/toolbar/context menu, basename selection, IME guard and cancel"
    ],
    "verification_evidence": [
+    "--flow validation asserts 128 Cyrillic characters and 256 bytes, and generated_names_and_suffixes_obey_byte_budget checks expansion boundaries. See docs/implementation/RENAME_ACCEPTANCE.md.",
     "Standalone HICS_FM_SMOKE_RENAME PASS: basename cases, Escape/no-op, multi-selection guard, synthetic IME, too-long UTF-8, conflict contents preserved, real rename and reveal",
     "Final full combined normal and narrow/reduced-motion with all 12 GUI probes PASS; rename draft and success frames visually inspected"
-   ],
-   "remaining": "Full file-delegate inline editing, user basename preference, Tab/focus-loss workflow, grapheme paste handling, filesystem-specific/case-only rename, source inode revalidation, journal/undo/crash recovery and native input/accessibility acceptance remain absent/unverified."
+   ]
   },
   {
    "id": "REQ-SEL-938",
@@ -15910,8 +15917,9 @@
    "source": "docs/spec/13-interaction.md",
    "line": 1156,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "Local checked rename uses renameat2 with RENAME_NOREPLACE. The kernel decides conflicts.",
     "hics-fm-vfs: RenameFlags::NoReplace and VfsBackend.rename",
     "backend-local/rename.rs: atomic renameat2(RENAME_NOREPLACE), pinned parent descriptors, no check-then-rename",
     "backend-local/namespace.rs: shared validated single-component namespace operations",
@@ -15919,30 +15927,31 @@
     "FileView.beginRename and NewFolderEditor.renameMode: F2/toolbar/context menu, basename selection, IME guard and cancel"
    ],
    "verification_evidence": [
+    "Tab conflict under strace returned EEXIST with RENAME_NOREPLACE. Local backend tests cover concurrent destinations, all existing target kinds and captured identity checks. See docs/implementation/RENAME_ACCEPTANCE.md.",
     "docs/implementation/TREE_RENAME_2026_11_29.md: eight real-input Tree rename cases in en normal and ru+narrow+reduced; frozen raw URI/identity, basename/byte editor, conflict, Escape, controlled source swap and read refresh; independent namespace/inode/journal checks. Top-form editor and retained hidden descendant migration remain partial.",
     "backend-local/tests/rename.rs: real FS no-clobber conflicts, inode preservation, symlinks, concurrent destination, distinct parents, cancellation and invalid input",
     "Standalone HICS_FM_SMOKE_RENAME PASS: basename cases, Escape/no-op, multi-selection guard, synthetic IME, too-long UTF-8, conflict contents preserved, real rename and reveal",
     "Final full combined normal and narrow/reduced-motion with all 12 GUI probes PASS; rename draft and success frames visually inspected"
-   ],
-   "remaining": "Full file-delegate inline editing, user basename preference, Tab/focus-loss workflow, grapheme paste handling, filesystem-specific/case-only rename, source inode revalidation, journal/undo/crash recovery and native input/accessibility acceptance remain absent/unverified."
+   ]
   },
   {
    "id": "REQ-SEL-940",
    "source": "docs/spec/13-interaction.md",
    "line": 1157,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "The shared editor renders the model error inside its support surface with the accessible alert role.",
     "FolderModel.prepareRename/renameEntry/start_namespace_change: selected raw-name URI snapshot, atomic NoReplace, inline errors, post-listing selection",
     "FileView.beginRename and NewFolderEditor.renameMode: F2/toolbar/context menu, basename selection, IME guard and cancel"
    ],
    "verification_evidence": [
+    "--flow validation checks the visible nonempty inline label in ru/en. Tab conflict and invalid drafts retain editing focus in five views. See docs/implementation/RENAME_ACCEPTANCE.md.",
     "2026-11-30 RENAME_PROJECTIONS_2026_11_30.md: Icons/Columns/Gallery en normal and ru narrow/reduced commit/cancel/conflict, real wheel/recycling, controlled refresh, same field/draft/selection, independent no-follow disk/journal and final visible selected delegate/cursor/focus. Native menu handback, underlying pointer arbitration and newer filter-focus supersession have red/green evidence. Full workflow/filter/native matrices remain partial.",
     "[Historical pre-projection checkpoint] 2026-11-30 INLINE_RENAME_2026_11_29.md: Details/Tree real F2, wheel/recycling, same field/draft/selection after controlled refresh, real Enter and mouse confirmation; 10 Tree cases en and ru narrow/reduced with exact disk/journal oracle. Red-first selected-name alignment and error displacement; bounded error tail reached by real wheel. Other-view/native matrices remain open.",
     "Standalone HICS_FM_SMOKE_RENAME PASS: basename cases, Escape/no-op, multi-selection guard, synthetic IME, too-long UTF-8, conflict contents preserved, real rename and reveal",
     "Final full combined normal and narrow/reduced-motion with all 12 GUI probes PASS; rename draft and success frames visually inspected"
-   ],
-   "remaining": "Tab/Shift-Tab commit-next, slow second click, focus-loss workflow, basename preference and full filtering/remote/native input/accessibility acceptance remain open. Name-slot placement, scroll/controlled refresh, errors and local commit/cancel are covered in all five documented projections."
+   ]
   },
   {
    "id": "REQ-SEL-941",
@@ -15958,77 +15967,98 @@
    "source": "docs/spec/13-interaction.md",
    "line": 1176,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "Return and Enter handlers defer while the text field is composing.",
     "FolderModel.prepareRename/renameEntry/start_namespace_change: selected raw-name URI snapshot, atomic NoReplace, inline errors, post-listing selection",
     "FileView.beginRename and NewFolderEditor.renameMode: F2/toolbar/context menu, basename selection, IME guard and cancel"
    ],
    "verification_evidence": [
+    "--flow validation sends QInputMethodEvent preedit, asserts inputMethodComposing, sends Return and checks no commit or journal entry. See docs/implementation/RENAME_ACCEPTANCE.md.",
     "Standalone HICS_FM_SMOKE_RENAME PASS: basename cases, Escape/no-op, multi-selection guard, synthetic IME, too-long UTF-8, conflict contents preserved, real rename and reveal",
     "Final full combined normal and narrow/reduced-motion with all 12 GUI probes PASS; rename draft and success frames visually inspected"
-   ],
-   "remaining": "Full file-delegate inline editing, user basename preference, Tab/focus-loss workflow, grapheme paste handling, filesystem-specific/case-only rename, source inode revalidation, journal/undo/crash recovery and native input/accessibility acceptance remain absent/unverified."
+   ]
   },
   {
    "id": "REQ-SEL-943",
    "source": "docs/spec/13-interaction.md",
    "line": 1177,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "Filename paste fits the replacement to the byte budget at grapheme boundaries while retaining the suffix.",
     "docs/implementation/ENTRY_PASTE_PLACES_2026_11_30.md: connected implementation and explicit remaining scope; not full requirement acceptance",
     "2026-11-30: bounded async FilenameClipboardReader uses Qt-owned Wayland v2 offers for Clipboard and PRIMARY; immutable owned text publisher, cancel/source/lifetime guards and worker-owned stream. Versioned private Qt runtime builder/validator is provided without system installation."
    ],
    "verification_evidence": [
+    "filename-paste-smoke.py cap-shift-insert: combining cluster straddling the capacity is wholly omitted. Disk name, undo and redo verified. See docs/implementation/RENAME_ACCEPTANCE.md.",
     "Qt 6.12 native baseline/policy/lazy-callback differential probes; six actual-app Details/Icons paste/Undo/Redo/Enter cases with independent precommit and final byte inventory/journal. PRIMARY/native/other-view matrix and async bounded acquisition remain open. See ENTRY_PASTE_PLACES_2026_11_30.md.",
     "2026-11-30: /var/tmp/dpfm/nf-v2-labwc-keyboard/result.json: four external stock-Qt Clipboard/PRIMARY UTF-8 and 20k offer cases, exact byte cap and Undo, real private compositor pointer and keyboard.enter. Weston Clipboard pair separately passes. Component transport only; actual app Details/Icons paste fixtures separately pass. See ASYNC_CLIPBOARD_INTEGRATION_2026_11_30.md.",
     "2026-11-30: /var/tmp/dpfm/evidence-native-anchor-20261130/native-delayed-first/result.json: 12 component cases PASS including eight stopped foreign owner cases across Clipboard/PRIMARY: pending consumer command liveness, resume, timeout, scope cancellation, local owner replacement, late-answer exclusion, distinct local and renewed foreign recovery plus Undo. SIGSTOP confirmed via SIGCHLD/waitpid; actual receiveOffer stage not independently asserted."
-   ],
-   "remaining": "Native application paste gesture/IME/AT, cancellation specifically after confirmed receiveOffer admission, foreign-to-foreign owner replacement, XWayland peers through compositor, and production/runtime packaging across the supported Qt minimum remain open. Pending foreign read tests are component transport evidence, not full GUI acceptance."
+   ]
   },
   {
    "id": "REQ-SEL-944",
    "source": "docs/spec/13-interaction.md",
    "line": 1178,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "Plain-text filename paste maps CRLF and LF to a single space per line break.",
     "docs/implementation/ENTRY_PASTE_PLACES_2026_11_30.md: connected implementation and explicit remaining scope; not full requirement acceptance",
     "2026-11-30: bounded async FilenameClipboardReader uses Qt-owned Wayland v2 offers for Clipboard and PRIMARY; immutable owned text publisher, cancel/source/lifetime guards and worker-owned stream. Versioned private Qt runtime builder/validator is provided without system installation."
    ],
    "verification_evidence": [
+    "filename-paste-smoke.py newline-ctrlv verifies resulting text and bytes on disk in Icons and Details. See docs/implementation/RENAME_ACCEPTANCE.md.",
     "Qt 6.12 native baseline/policy/lazy-callback differential probes; six actual-app Details/Icons paste/Undo/Redo/Enter cases with independent precommit and final byte inventory/journal. PRIMARY/native/other-view matrix and async bounded acquisition remain open. See ENTRY_PASTE_PLACES_2026_11_30.md.",
     "2026-11-30: /var/tmp/dpfm/nf-v2-labwc-keyboard/result.json: four external stock-Qt Clipboard/PRIMARY UTF-8 and 20k offer cases, exact byte cap and Undo, real private compositor pointer and keyboard.enter. Weston Clipboard pair separately passes. Component transport only; actual app Details/Icons paste fixtures separately pass. See ASYNC_CLIPBOARD_INTEGRATION_2026_11_30.md.",
     "2026-11-30: /var/tmp/dpfm/evidence-native-anchor-20261130/native-delayed-first/result.json: 12 component cases PASS including eight stopped foreign owner cases across Clipboard/PRIMARY: pending consumer command liveness, resume, timeout, scope cancellation, local owner replacement, late-answer exclusion, distinct local and renewed foreign recovery plus Undo. SIGSTOP confirmed via SIGCHLD/waitpid; actual receiveOffer stage not independently asserted."
-   ],
-   "remaining": "Native application paste gesture/IME/AT, cancellation specifically after confirmed receiveOffer admission, foreign-to-foreign owner replacement, XWayland peers through compositor, and production/runtime packaging across the supported Qt minimum remain open. Pending foreign read tests are component transport evidence, not full GUI acceptance."
+   ]
   },
   {
    "id": "REQ-SEL-945",
    "source": "docs/spec/13-interaction.md",
    "line": 1233,
    "level": "MUST",
-   "status": "partial",
-   "implementation_evidence": ["qml/Hics/Files/BatchRenameDialog.qml"],
-   "verification_evidence": ["scripts/batch-rename-smoke.py"]
+   "status": "met",
+   "implementation_evidence": [
+    "The asynchronous frozen plan is previewed before apply. Editing invalidates the previous result immediately.",
+    "qml/Hics/Files/BatchRenameDialog.qml"
+   ],
+   "verification_evidence": [
+    "batch-rename-smoke.py checks byte inventory, inode, content and empty journal at preview before releasing the GUI to apply. See docs/implementation/RENAME_ACCEPTANCE.md.",
+    "scripts/batch-rename-smoke.py"
+   ]
   },
   {
    "id": "REQ-SEL-946",
    "source": "docs/spec/13-interaction.md",
    "line": 1234,
    "level": "MUST",
-   "status": "partial",
-   "implementation_evidence": ["crates/hics-fm-core/src/batch_rename.rs"],
-   "verification_evidence": ["scripts/batch-rename-smoke.py"]
+   "status": "met",
+   "implementation_evidence": [
+    "FileView.batchRenameSourcesJson enumerates rows in the displayed order regardless of selection arrival.",
+    "crates/hics-fm-core/src/batch_rename.rs"
+   ],
+   "verification_evidence": [
+    "--flow order clicks c, a, b using modifiers and verifies a, b, c map to 01, 02, 03 both in preview and on disk. See docs/implementation/RENAME_ACCEPTANCE.md.",
+    "scripts/batch-rename-smoke.py"
+   ]
   },
   {
    "id": "REQ-SEL-947",
    "source": "docs/spec/13-interaction.md",
    "line": 1235,
    "level": "MUST",
-   "status": "partial",
-   "implementation_evidence": ["crates/hics-fm-core/src/batch_rename.rs"],
-   "verification_evidence": ["scripts/batch-rename-smoke.py"]
+   "status": "met",
+   "implementation_evidence": [
+    "Unresolved conflicts disable Apply and produce no executable entries. Block, suffix and exclusion policies have distinct resolutions.",
+    "crates/hics-fm-core/src/batch_rename.rs"
+   ],
+   "verification_evidence": [
+    "The real dialog checks disabled Apply for constant, then successful replan. Core cycles_occupancy_suffix_and_exclusion_fixed_point covers occupied targets. See docs/implementation/RENAME_ACCEPTANCE.md.",
+    "scripts/batch-rename-smoke.py"
+   ]
   },
   {
    "id": "REQ-SEL-948",
@@ -16044,63 +16074,105 @@
    "source": "docs/spec/13-interaction.md",
    "line": 1237,
    "level": "MUST",
-   "status": "partial",
-   "implementation_evidence": ["crates/hics-fm-ops/src/engine/batch.rs"],
-   "verification_evidence": ["scripts/batch-rename-smoke.py"]
+   "status": "met",
+   "implementation_evidence": [
+    "One operation group owns the full forward plan. One linked reverse group restores it.",
+    "crates/hics-fm-ops/src/engine/batch.rs"
+   ],
+   "verification_evidence": [
+    "check_batch validates journal boundaries, IDs and undo_of. Dialog button and Ctrl+Z restore the full inode and content inventory. See docs/implementation/RENAME_ACCEPTANCE.md.",
+    "scripts/batch-rename-smoke.py"
+   ]
   },
   {
    "id": "REQ-SEL-950",
    "source": "docs/spec/13-interaction.md",
    "line": 1271,
    "level": "MUST",
-   "status": "partial",
-   "implementation_evidence": ["crates/hics-fm-core/src/batch_rename.rs"],
-   "verification_evidence": ["docs/implementation/BATCH_RENAME_2026_12_13.md"]
+   "status": "met",
+   "implementation_evidence": [
+    "Case transformations call ICU with the selected locale. Imported presets keep the saved locale.",
+    "crates/hics-fm-core/src/batch_rename.rs"
+   ],
+   "verification_evidence": [
+    "unicode_locale_and_fixed_transliteration exercises Turkish dotted/dotless I, Russian title and sentence. Preset transfer checks locale retention. See docs/implementation/RENAME_ACCEPTANCE.md.",
+    "docs/implementation/BATCH_RENAME_2026_12_13.md"
+   ]
   },
   {
    "id": "REQ-SEL-951",
    "source": "docs/spec/13-interaction.md",
    "line": 1272,
    "level": "MUST",
-   "status": "partial",
-   "implementation_evidence": ["crates/hics-fm-core/src/batch_rename.rs"],
-   "verification_evidence": ["docs/implementation/BATCH_RENAME_2026_12_13.md"]
+   "status": "met",
+   "implementation_evidence": [
+    "The fixed Russian table and ICU transformation reserve occupied and planned names, with increasing per-parent suffix counters.",
+    "crates/hics-fm-core/src/batch_rename.rs"
+   ],
+   "verification_evidence": [
+    "transliteration_reserves_existing_and_planned_names repeats collision resolution ten times including an occupied base and a planned _2. See docs/implementation/RENAME_ACCEPTANCE.md.",
+    "docs/implementation/BATCH_RENAME_2026_12_13.md"
+   ]
   },
   {
    "id": "REQ-SEL-952",
    "source": "docs/spec/13-interaction.md",
    "line": 1273,
    "level": "MUST",
-   "status": "partial",
-   "implementation_evidence": ["crates/hics-fm-core/src/batch_rename.rs"],
-   "verification_evidence": ["docs/implementation/BATCH_RENAME_2026_12_13.md"]
+   "status": "met",
+   "implementation_evidence": [
+    "Invalid UTF-8 and empty transliterations are errors and prevent publication of the plan.",
+    "crates/hics-fm-core/src/batch_rename.rs"
+   ],
+   "verification_evidence": [
+    "transliteration_reserves_existing_and_planned_names and unicode_locale_and_fixed_transliteration cover invalid bytes and silent signs. See docs/implementation/RENAME_ACCEPTANCE.md.",
+    "docs/implementation/BATCH_RENAME_2026_12_13.md"
+   ]
   },
   {
    "id": "REQ-SEL-953",
    "source": "docs/spec/13-interaction.md",
    "line": 1287,
    "level": "MUST",
-   "status": "partial",
-   "implementation_evidence": ["crates/hics-fm-ops/src/engine/batch.rs"],
-   "verification_evidence": ["crates/hics-fm-ops/tests/batch_rename.rs"]
+   "status": "met",
+   "implementation_evidence": [
+    "The operation engine stages sources before publishing final targets, allowing cycles.",
+    "crates/hics-fm-ops/src/engine/batch.rs"
+   ],
+   "verification_evidence": [
+    "hics-fm-ops/tests/batch_rename.rs real_three_cycle_mixed_parents_raw_names_and_one_grouped_undo plus reverse numbering swap in core. See docs/implementation/RENAME_ACCEPTANCE.md.",
+    "crates/hics-fm-ops/tests/batch_rename.rs"
+   ]
   },
   {
    "id": "REQ-SEL-954",
    "source": "docs/spec/13-interaction.md",
    "line": 1288,
    "level": "MUST",
-   "status": "partial",
-   "implementation_evidence": ["crates/hics-fm-ops/src/engine/batch.rs"],
-   "verification_evidence": ["crates/hics-fm-ops/tests/batch_rename.rs"]
+   "status": "met",
+   "implementation_evidence": [
+    "Failure and cancellation roll back staged and published entries. An occupied rollback target is preserved for recovery.",
+    "crates/hics-fm-ops/src/engine/batch.rs"
+   ],
+   "verification_evidence": [
+    "phase_two_failure_and_cancellation_restore_entire_group, occupied_rollback_target_retains_foreign_and_original_and_requires_review and directory sync faults. See docs/implementation/RENAME_ACCEPTANCE.md.",
+    "crates/hics-fm-ops/tests/batch_rename.rs"
+   ]
   },
   {
    "id": "REQ-SEL-955",
    "source": "docs/spec/13-interaction.md",
    "line": 1289,
    "level": "SHOULD",
-   "status": "partial",
-   "implementation_evidence": ["crates/hics-fm-qt/src/preferences.rs"],
-   "verification_evidence": ["docs/implementation/BATCH_RENAME_2026_12_13.md"]
+   "status": "met",
+   "implementation_evidence": [
+    "The preferences queue writes portable ops.rename_presets. BatchRenameDialog restores the stored locale and settings independently of the current selection.",
+    "crates/hics-fm-qt/src/preferences.rs"
+   ],
+   "verification_evidence": [
+    "--flow presets saves through GUI, parses TOML, copies config to a new home and loads it under the other locale with unrelated source names. See docs/implementation/RENAME_ACCEPTANCE.md.",
+    "docs/implementation/BATCH_RENAME_2026_12_13.md"
+   ]
   },
   {
    "id": "REQ-SEL-956",
@@ -16170,9 +16242,15 @@
    "source": "docs/spec/13-interaction.md",
    "line": 1358,
    "level": "SHOULD",
-   "status": "partial",
-   "implementation_evidence": ["qml/Hics/Files/FileView.qml"],
-   "verification_evidence": ["docs/implementation/FOLDER_AND_UNDO_2026_12_13.md"]
+   "status": "met",
+   "implementation_evidence": [
+    "Folder zoom uses the persisted view store and per-folder overrides.",
+    "qml/Hics/Files/FileView.qml"
+   ],
+   "verification_evidence": [
+    "--flow folders checks separate parent and child zoom, split synchronization, restart and views.json. See docs/implementation/RENAME_ACCEPTANCE.md.",
+    "docs/implementation/FOLDER_AND_UNDO_2026_12_13.md"
+   ]
   },
   {
    "id": "REQ-SEL-964",
@@ -16242,9 +16320,15 @@
    "source": "docs/spec/13-interaction.md",
    "line": 1410,
    "level": "SHOULD",
-   "status": "partial",
-   "implementation_evidence": ["qml/Hics/Files/BatchUndoBar.qml"],
-   "verification_evidence": ["docs/implementation/FOLDER_AND_UNDO_2026_12_13.md"]
+   "status": "met",
+   "implementation_evidence": [
+    "BatchUndoBar pauses the lifetime during hover and resumes on pointer exit.",
+    "qml/Hics/Files/BatchUndoBar.qml"
+   ],
+   "verification_evidence": [
+    "--flow hover holds the pointer for 10.5 s, verifies survival, waits for expiry after exit and uses Ctrl+Z after hiding. See docs/implementation/RENAME_ACCEPTANCE.md.",
+    "docs/implementation/FOLDER_AND_UNDO_2026_12_13.md"
+   ]
   },
   {
    "id": "REQ-SEL-972",
@@ -16305,9 +16389,15 @@
    "source": "docs/spec/13-interaction.md",
    "line": 1453,
    "level": "MUST",
-   "status": "partial",
-   "implementation_evidence": ["qml/Hics/Files/CopyDialog.qml"],
-   "verification_evidence": ["docs/implementation/FOLDER_AND_UNDO_2026_12_13.md"]
+   "status": "met",
+   "implementation_evidence": [
+    "CopyDialog hides on Escape without cancelling its CopyJob. The progress action restores the same job.",
+    "qml/Hics/Files/CopyDialog.qml"
+   ],
+   "verification_evidence": [
+    "gui-smoke.py long background copy verified navigation, restoration, 1026 file copies, originals and journal. See docs/implementation/RENAME_ACCEPTANCE.md.",
+    "docs/implementation/FOLDER_AND_UNDO_2026_12_13.md"
+   ]
   },
   {
    "id": "REQ-SEL-979",

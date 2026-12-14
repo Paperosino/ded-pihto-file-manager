@@ -349,10 +349,20 @@ fn candidate(
         },
         RenameScope::Both => joined = output,
     }
-    if joined.len() > MAX_OUTPUT {
-        return Err("name expansion exceeds limit".into());
+    checked_target(joined)
+}
+
+// Apply the same local component policy to expanded patterns and generated
+// collision suffixes. The backend still has the final say on filesystem limits.
+fn checked_target(bytes: Vec<u8>) -> Result<EntryName, String> {
+    if bytes.len() > 255 {
+        return Err("name exceeds 255 bytes".into());
     }
-    EntryName::new(joined).map_err(|e| e.to_string())
+    let name = EntryName::new(bytes).map_err(|e| e.to_string())?;
+    if name.contains_bidi_controls() {
+        return Err("bidirectional control in name".into());
+    }
+    Ok(name)
 }
 fn literal_replace(input: &[u8], find: &[u8], replacement: &[u8]) -> Result<Vec<u8>, String> {
     if find.is_empty() {
@@ -507,6 +517,9 @@ pub fn preview_batch_rename(
                 claimed.insert((item.parent_key.clone(), item.name.as_bytes().to_vec()));
             }
         }
+        // The claimed set only grows. Never rescan the same suffix range
+        // for each duplicate base name in a large group.
+        let mut next_suffix = HashMap::new();
         for (item, row) in items.iter().zip(&mut rows) {
             if row.verdict != BatchVerdict::Changed {
                 continue;
@@ -515,12 +528,16 @@ pub fn preview_batch_rename(
                 continue;
             };
             let key = (item.parent_key.clone(), base.as_bytes().to_vec());
-            if claimed.insert(key) {
+            if claimed.insert(key.clone()) {
                 continue;
             }
             let (stem, ext) = parts(base.as_bytes(), item.is_directory);
-            let mut counter = 2u64;
+            let next = next_suffix.entry((key, item.is_directory)).or_insert(2u64);
             loop {
+                let counter = *next;
+                *next = counter
+                    .checked_add(1)
+                    .ok_or_else(|| BatchRenameError("suffix overflow".into()))?;
                 let mut bytes = stem.to_vec();
                 bytes.extend(
                     if spec.translit { format!("_{counter}") } else { format!(" ({counter})") }
@@ -532,7 +549,7 @@ pub fn preview_batch_rename(
                 }
                 let key = (item.parent_key.clone(), bytes.clone());
                 if !reserved.contains(&key) && !claimed.contains(&key) {
-                    match EntryName::new(bytes) {
+                    match checked_target(bytes) {
                         Ok(new) => {
                             row.new = Some(new);
                             claimed.insert(key.clone());
@@ -546,9 +563,6 @@ pub fn preview_batch_rename(
                     }
                     break;
                 }
-                counter = counter
-                    .checked_add(1)
-                    .ok_or_else(|| BatchRenameError("suffix overflow".into()))?;
             }
         }
     }
@@ -581,6 +595,56 @@ pub fn preview_batch_rename(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn generated_names_and_suffixes_obey_byte_budget() -> TestResult {
+        for (pattern, valid) in
+            [("я".repeat(125), true), ("я".repeat(126), false), ("a\u{202e}b".to_string(), false)]
+        {
+            let p = preview(&[b"x.txt"], BatchRenameSpec { pattern, ..Default::default() })?;
+            assert_eq!(p.can_apply, valid);
+            if !valid {
+                assert_eq!(p.rows[0].verdict, BatchVerdict::Error);
+            }
+        }
+        let p = preview(
+            &[b"x.txt", b"y.txt"],
+            BatchRenameSpec {
+                pattern: "a".repeat(251),
+                conflict_strategy: ConflictStrategy::Suffix,
+                ..Default::default()
+            },
+        )?;
+        assert!(!p.can_apply);
+        assert_eq!(p.rows[1].verdict, BatchVerdict::Error);
+        Ok(())
+    }
+
+    #[test]
+    fn transliteration_reserves_existing_and_planned_names() -> TestResult {
+        let items = ["еж.txt", "ёж.txt", "еж_2.txt", "ёж_2.txt"]
+            .iter()
+            .map(|s| item(s.as_bytes()))
+            .collect::<TestResult<Vec<_>>>()?;
+        let spec = BatchRenameSpec { mode: BatchMode::Case, translit: true, ..Default::default() };
+        for _ in 0..10 {
+            let plan = preview_batch_rename(
+                &items,
+                &spec,
+                &[(b"parent-key".to_vec(), b"ezh.txt".to_vec())],
+            )?;
+            assert!(plan.can_apply);
+            for (row, want) in
+                plan.rows.iter().zip(["ezh_3.txt", "ezh_4.txt", "ezh_2.txt", "ezh_2_2.txt"])
+            {
+                assert_eq!(new(row)?, want.as_bytes());
+            }
+        }
+        for source in [b"\xff.txt".as_slice(), "ьъ.txt".as_bytes()] {
+            let p = preview(&[source], spec.clone())?;
+            assert!(!p.can_apply && p.rows[0].new.is_none() && p.rows[0].error.is_some());
+        }
+        Ok(())
+    }
     use super::*;
     type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
     fn item(name: &[u8]) -> TestResult<BatchRenameItem> {

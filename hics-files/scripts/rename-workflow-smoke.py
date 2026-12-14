@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Five-view rename workflow: real keys/pointer plus independent no-follow disk/journal oracle.
 
 The same driver must run against the baseline for RED evidence before the fix.
@@ -8,8 +7,8 @@ import argparse
 import hashlib
 import json
 import os
-from pathlib import Path
 import subprocess
+from pathlib import Path
 from urllib.parse import quote_from_bytes
 
 from fixture_inventory import inventory
@@ -58,10 +57,10 @@ disk_path(Path('/var/tmp/dpfm/tmp')).mkdir(exist_ok=True)
 if output.exists():
     parser.error('output must be fresh')
 output.mkdir(mode=0o700)
-result = dict(status='running', appSha256=hashlib.sha256(binary.read_bytes()).hexdigest(),
-              language=a.language, narrow=a.narrow, reduced=a.reduced, diagnosticOnly=a.disable_rename_observer, cases=[],
-              unproved=['native Wayland/IME/AT', 'window deactivate',
-                        'split-pane supersession', 'physical compositor input'])
+result = {'status': 'running', 'appSha256': hashlib.sha256(binary.read_bytes()).hexdigest(),
+              'language': a.language, 'narrow': a.narrow, 'reduced': a.reduced, 'diagnosticOnly': a.disable_rename_observer, 'cases': [],
+              'unproved': ['native Wayland/IME/AT', 'window deactivate',
+                        'split-pane supersession', 'physical compositor input']}
 base = {k: v for k, v in os.environ.items() if not k.startswith('HICS_FM_')}
 try:
     for view in (a.view,) if a.view else VIEWS:
@@ -110,27 +109,27 @@ try:
             typed = 'bad/name' if scenario in ('focus-invalid', 'tab-invalid', 'focus-invalid-repeat', 'tab-invalid-repeat') else os.fsdecode(target)
             before = inventory(home)
 
-            def save_inventory(name, entries):
+            def save_inventory(name, entries, case=case):
                 (case / name).write_text(json.dumps({key.hex(): [*value[:3],
                     value[3].hex() if isinstance(value[3], bytes) else value[3]]
                     for key, value in entries.items()}, indent=2) + '\n')
 
             save_inventory('inventory-before.json', before)
 
-            def uri(name):
+            def uri(name, home=home):
                 return 'file://' + quote_from_bytes(os.fsencode(home) + b'/' + name, safe='/')
 
-            env = base | dict(HOME=str(home), XDG_RUNTIME_DIR=str(runtime),
-                XDG_CONFIG_HOME=str(case / 'config'), XDG_DATA_HOME=str(case / 'data'),
-                XDG_STATE_HOME=str(case / 'state'), XDG_CACHE_HOME=str(case / 'cache'),
-                TMPDIR='/var/tmp/dpfm/tmp', DBUS_SESSION_BUS_ADDRESS='unix:path=' + str(case / 'absent-bus'),
-                QT_QPA_PLATFORM='offscreen', QT_QUICK_BACKEND='software', QT_FORCE_STDERR_LOGGING='1',
-                LANGUAGE=a.language, LANG=a.language + ('_RU.UTF-8' if a.language == 'ru' else '_US.UTF-8'),
-                HICS_FM_SMOKE_RENAME_WORKFLOW='1', HICS_FM_TEST_RENAME_VIEW=view,
-                HICS_FM_TEST_RENAME_WORKFLOW_CASE=scenario, HICS_FM_TEST_RENAME_SOURCE=uri(source),
-                HICS_FM_TEST_RENAME_TARGET=uri(target), HICS_FM_TEST_RENAME_TYPED=typed,
-                HICS_FM_TEST_RENAME_CHAIN_TARGET=uri(chain_target), HICS_FM_TEST_RENAME_CHAIN_TYPED=os.fsdecode(chain_target),
-                HICS_FM_EXPECTED_ROWS=str(3 if scenario == 'tree-parent-next' else len(before)), HICS_FM_SMOKE_OUTPUT=str(case / 'frame'))
+            env = base | {'HOME': str(home), 'XDG_RUNTIME_DIR': str(runtime),
+                'XDG_CONFIG_HOME': str(case / 'config'), 'XDG_DATA_HOME': str(case / 'data'),
+                'XDG_STATE_HOME': str(case / 'state'), 'XDG_CACHE_HOME': str(case / 'cache'),
+                'TMPDIR': '/var/tmp/dpfm/tmp', 'DBUS_SESSION_BUS_ADDRESS': 'unix:path=' + str(case / 'absent-bus'),
+                'QT_QPA_PLATFORM': 'offscreen', 'QT_QUICK_BACKEND': 'software', 'QT_FORCE_STDERR_LOGGING': '1',
+                'LANGUAGE': a.language, 'LANG': a.language + ('_RU.UTF-8' if a.language == 'ru' else '_US.UTF-8'),
+                'HICS_FM_SMOKE_RENAME_WORKFLOW': '1', 'HICS_FM_TEST_RENAME_VIEW': view,
+                'HICS_FM_TEST_RENAME_WORKFLOW_CASE': scenario, 'HICS_FM_TEST_RENAME_SOURCE': uri(source),
+                'HICS_FM_TEST_RENAME_TARGET': uri(target), 'HICS_FM_TEST_RENAME_TYPED': typed,
+                'HICS_FM_TEST_RENAME_CHAIN_TARGET': uri(chain_target), 'HICS_FM_TEST_RENAME_CHAIN_TYPED': os.fsdecode(chain_target),
+                'HICS_FM_EXPECTED_ROWS': str(3 if scenario == 'tree-parent-next' else len(before)), 'HICS_FM_SMOKE_OUTPUT': str(case / 'frame')}
             env['LC_ALL'] = env['LANG']
             if a.disable_rename_observer:
                 env['HICS_FM_TEST_DISABLE_RENAME_OBSERVER'] = '1'
@@ -139,7 +138,7 @@ try:
             if a.reduced:
                 env['HICS_FM_REDUCED_MOTION'] = '1'
             completed = subprocess.run([str(binary), '--smoke-test'], env=env,
-                                       capture_output=True, text=True, timeout=36)
+                                       capture_output=True, text=True, timeout=36, check=False)
             log = completed.stdout + completed.stderr
             (case / 'app.log').write_text(log)
             if a.disable_rename_observer:
@@ -244,10 +243,10 @@ try:
                         has_range = before_field['selectionStart'] < before_field['selectionEnd']
                         writable = not before_field['readOnly']
                         assert receipt['selectionRangeNonEmpty'] == has_range, receipt
-                        assert receipt['enabled'] == dict(Undo=writable and before_field['canUndo'],
-                            Redo=writable and before_field['canRedo'], Cut=writable and has_range,
-                            Copy=has_range, Paste=writable and before_field['canPaste'],
-                            Delete=writable and has_range, SelectAll=bool(before_field['text'])), receipt
+                        assert receipt['enabled'] == {'Undo': writable and before_field['canUndo'],
+                            'Redo': writable and before_field['canRedo'], 'Cut': writable and has_range,
+                            'Copy': has_range, 'Paste': writable and before_field['canPaste'],
+                            'Delete': writable and has_range, 'SelectAll': bool(before_field['text'])}, receipt
                         if index == 10:
                             assert has_range and receipt['enabled']['Copy'], receipt
                         assert receipt['sourceReceipt'] == evidence['sourceReceipt'], receipt
@@ -391,11 +390,11 @@ try:
                     assert evidence['rootCurrentIndex'] == evidence['viewportCurrentIndex'] == row['index'] == 1, evidence
                     assert evidence['currentUri'] == row['uri'] == uri(source) and row['sourceReceipt'] == evidence['sourceReceipt'], evidence
                     assert row['visibleFrame'][2] > 0 and row['visibleFrame'][3] > 0, evidence
-                elif evidence['rowsAfter']:
-                    assert evidence['rowsAfter'] == evidence['rowsBefore'], evidence
-                    assert evidence['selected'] == evidence['sourceReceipt'] and evidence['currentUri'] == uri(source), evidence
                 else:
-                    assert evidence['selected'] == [] and evidence['currentUri'] == '', evidence
+                    publication = evidence['filterPublication']
+                    assert evidence['filterPublicationObserved'] and publication['senderIsOwner'], evidence
+                    assert publication['state']['text'] == 'q' and evidence['resultFrame'] > publication['frame'], evidence
+                    assert evidence['rowsAfter'] == [] and evidence['selected'] == [] and evidence['currentUri'] == '', evidence
             else:
                 assert sorted(row['uri'] for row in evidence['rowsAfter']) == sorted(uri(name) for name in expected), evidence
             if scenario == 'next-chain':
@@ -445,13 +444,13 @@ try:
                     assert records[1]['created'] == uri(target), records
             else:
                 assert records == [], records
-            result['cases'].append(dict(view=view, case=scenario, passed=True,
-                independentFullNamespaceInodePayloadJournal=True, acceptanceEligible=not a.disable_rename_observer, exitCode=completed.returncode))
+            result['cases'].append({'view': view, 'case': scenario, 'passed': True,
+                'independentFullNamespaceInodePayloadJournal': True, 'acceptanceEligible': not a.disable_rename_observer, 'exitCode': completed.returncode})
             print('DIAGNOSTIC ONLY rename workflow:' if a.disable_rename_observer else 'PASS independent rename workflow:', view, scenario, flush=True)
     result['status'] = 'diagnostic-only' if a.disable_rename_observer else 'passed'
 except BaseException as error:
     result['status'] = 'failed'
-    result['error'] = dict(type=type(error).__name__, message=str(error))
+    result['error'] = {'type': type(error).__name__, 'message': str(error)}
     raise
 finally:
     (output / 'result.json').write_text(json.dumps(result, indent=2) + '\n')
