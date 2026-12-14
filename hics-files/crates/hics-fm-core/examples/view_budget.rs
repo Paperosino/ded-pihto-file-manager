@@ -14,6 +14,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .map(|(name, i)| SortEntry {
             name: name.as_bytes(),
             directory: i % 13 == 0,
+            allocated: None,
             size: Some(i % 37),
             modified: Some((i64::from(u8::try_from(i % 71).unwrap_or_default()), 0)),
             id: EntryId(i),

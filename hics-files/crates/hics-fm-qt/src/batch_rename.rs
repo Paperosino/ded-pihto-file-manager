@@ -23,6 +23,9 @@ mod qobject {
         #[qinvokable]
         fn apply(self: Pin<&mut BatchRenameModel>);
         #[qinvokable]
+        #[cxx_name = "restoreUndo"]
+        fn restore_undo(self: Pin<&mut BatchRenameModel>);
+        #[qinvokable]
         fn undo(self: Pin<&mut BatchRenameModel>);
         #[qinvokable]
         fn reset(self: Pin<&mut BatchRenameModel>);
@@ -259,6 +262,29 @@ impl qobject::BatchRenameModel {
             return;
         }
         self.as_mut().run(false);
+    }
+    fn restore_undo(self: Pin<&mut Self>) {
+        let Some(runtime) = crate::RUNTIME.get() else { return };
+        let qt = self.qt_thread();
+        let revision = self.rust().revision;
+        runtime.spawn_blocking(move || {
+            let Ok(path) = crate::operations::journal_path() else { return };
+            let Ok(Some(id)) = hics_fm_ops::Journal::latest_batch(&path) else { return };
+            let _ = qt.queue(move |mut model| {
+                if model.rust().revision != revision
+                    || model.rust().busy
+                    || model.rust().undo_id.is_some()
+                {
+                    return;
+                }
+                {
+                    let mut rust = model.as_mut().rust_mut();
+                    rust.undo_id = Some(id);
+                    rust.can_undo = true;
+                }
+                model.as_mut().can_undo_changed();
+            });
+        });
     }
     fn undo(mut self: Pin<&mut Self>) {
         if self.rust().busy || !self.rust().can_undo {

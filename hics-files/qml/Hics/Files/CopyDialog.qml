@@ -220,6 +220,38 @@ Dialog {
                 Accessible.role: Accessible.AlertMessage
                 text: qsTr("%n file(s) were written without a staging copy and may be incomplete if the copy was interrupted.", "", Number(dialog.report.directCopies))
             }
+            Label {
+                objectName: "copyUncertainDirect"
+                Layout.fillWidth: true
+                readonly property var record: dialog.report.uncertainDirect
+                visible: !!record
+                color: Theme.error
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                Accessible.role: Accessible.AlertMessage
+                text: record ? qsTr("Direct write interrupted. Confirmed data: %1. Check the destination for an incomplete file: %2")
+                    .arg(dialog.sizeText(record.bytes)).arg(record.uri) : ""
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                visible: job.busy && dialog.report.phase === 2
+                spacing: Theme.spaceS
+                BusyIndicator {
+                    visible: !dialog.report.bytesTotal
+                    running: visible && !Motion.reduced
+                    Layout.preferredWidth: Theme.spaceL
+                    Layout.preferredHeight: Theme.spaceL
+                    Accessible.ignored: true
+                }
+                Label {
+                    objectName: "copyLogicalTotal"
+                    Layout.fillWidth: true
+                    text: dialog.report.bytesTotal ? qsTr("Data to copy: %1").arg(dialog.sizeText(dialog.report.bytesTotal))
+                        : qsTr("Total data size unknown")
+                    color: Theme.mOnSurfaceVariant
+                    wrapMode: Text.Wrap
+                }
+            }
             Label { objectName: "copyHumanSummary"; Layout.fillWidth: true; visible: dialog.report.phase > 0 && dialog.report.phase !== 1 && dialog.report.phase !== 6; text: qsTr("Processed %1 of %2 · Copied %3 · Errors %4 · Warnings %5 · %6").arg(dialog.report.processed).arg(dialog.report.total).arg(dialog.report.copied).arg(dialog.report.failed).arg(dialog.report.warnings).arg(dialog.sizeText(dialog.report.bytes)); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
             Label {
                 objectName: "copyTransferProgress"

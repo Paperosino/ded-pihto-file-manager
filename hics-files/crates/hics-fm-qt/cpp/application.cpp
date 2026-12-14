@@ -860,6 +860,7 @@ void SmokeProbe::check() {
     }
     // Synthetic rendering fixture only: native byte observations are tested in Rust.
     if(qEnvironmentVariableIntValue("HICS_FM_SMOKE_TRANSFER_FIGURE")==1 && m_transferFigureStage!=6) {
+        const bool english = qEnvironmentVariable("HICS_FM_UI_LANGUAGE")=="en";
         auto* view=root->findChild<QQuickItem*>("folderView"); auto* dialog=root->findChild<QObject*>("copyDialog");
         auto* job=root->findChild<QObject*>("copyJob"); auto* destination=root->findChild<QObject*>("copyDestinationModel");
         if(!view || !dialog || !job || !destination){QCoreApplication::exit(361);return;}
@@ -886,19 +887,26 @@ void SmokeProbe::check() {
         }
         if(m_transferFigureStage==12) {
             auto* phase=root->findChild<QObject*>("copyPhaseLabel");
-            if(!job->property("pauseRequested").toBool() || !phase || !phase->property("text").toString().contains("Приостановка")){QCoreApplication::exit(375);return;}
+            if(!job->property("pauseRequested").toBool() || !phase || !phase->property("text").toString().contains((english ? "Pausing" : "Приостановка"))){QCoreApplication::exit(375);return;}
             auto report=QJsonDocument::fromJson(job->property("snapshot").toString().toUtf8()).object();report["pauseStatus"]="paused";
             job->setProperty("snapshot",QString::fromUtf8(QJsonDocument(report).toJson(QJsonDocument::Compact)));frame(13);return;
         }
         if(m_transferFigureStage==13) {
             auto* phase=root->findChild<QObject*>("copyPhaseLabel");auto* button=root->findChild<QQuickItem*>("copyPause");
-            if(!phase || !button || phase->property("text").toString()!="Приостановлено"){QCoreApplication::exit(376);return;}
+            if(!phase || !button || phase->property("text").toString()!=(english ? "Paused" : "Приостановлено")){QCoreApplication::exit(376);return;}
             button->forceActiveFocus();QKeyEvent press(QEvent::KeyPress,Qt::Key_Space,Qt::NoModifier);QKeyEvent release(QEvent::KeyRelease,Qt::Key_Space,Qt::NoModifier);QCoreApplication::sendEvent(window,&press);QCoreApplication::sendEvent(window,&release);
             if(job->property("pauseRequested").toBool()){QCoreApplication::exit(377);return;}
             auto report=QJsonDocument::fromJson(job->property("snapshot").toString().toUtf8()).object();report["phase"]=2;report["checkedSources"]=12;report["pauseStatus"]="running";report["currentBytes"]="9007199254740993";report["currentTotalBytes"]="18014398509481986";report["currentStage"]="data";report["currentSpeedBps"]=7077888.0;report["currentEtaSeconds"]=43.0;report["requiredBytes"]="3000000000";report["availableBytes"]="10000000000";
             job->setProperty("snapshot",QString::fromUtf8(QJsonDocument(report).toJson(QJsonDocument::Compact)));frame(2);return;
         }
         if(m_transferFigureStage==2) {
+            auto* total=root->findChild<QQuickItem*>("copyLogicalTotal");
+            if (!total || !total->isVisible() || !total->property("text").toString().contains(english?"unknown":"неизвестен")) {
+                QCoreApplication::exit(364);return;
+            }
+            auto report=QJsonDocument::fromJson(job->property("snapshot").toString().toUtf8()).object();
+            report["bytesTotal"]="18014398509481986";
+            job->setProperty("snapshot",QString::fromUtf8(QJsonDocument(report).toJson(QJsonDocument::Compact)));
             if(qEnvironmentVariableIntValue("HICS_FM_SMOKE_NARROW")==1) {
                 auto* scroll=root->findChild<QObject*>("copyScroll");
                 auto* content=scroll ? scroll->property("contentItem").value<QObject*>() : nullptr;
@@ -909,6 +917,11 @@ void SmokeProbe::check() {
             frame(3);return;
         }
         if(m_transferFigureStage==3) {
+            auto* total=root->findChild<QQuickItem*>("copyLogicalTotal");
+            FormatHelper formatter;
+            if (!total || !total->isVisible() || !total->property("text").toString().contains(formatter.dataSizeText("18014398509481986"))) {
+                QCoreApplication::exit(364);return;
+            }
             const bool rtl = QGuiApplication::layoutDirection() == Qt::RightToLeft;
             for (auto name : {"copyBatchFill", "copyFileFill"}) {
                 auto* fill = root->findChild<QQuickItem*>(name);
@@ -947,13 +960,13 @@ void SmokeProbe::check() {
         }
         if(m_transferFigureStage==8) {
             auto* phase=root->findChild<QObject*>("copyPhaseLabel");
-            if(!phase || !phase->property("text").toString().contains("Приостановка")){QCoreApplication::exit(371);return;}
+            if(!phase || !phase->property("text").toString().contains((english ? "Pausing" : "Приостановка"))){QCoreApplication::exit(371);return;}
             auto report=QJsonDocument::fromJson(job->property("snapshot").toString().toUtf8()).object();report["pauseStatus"]="paused";
             job->setProperty("snapshot",QString::fromUtf8(QJsonDocument(report).toJson(QJsonDocument::Compact)));frame(9);return;
         }
         if(m_transferFigureStage==9) {
             auto* phase=root->findChild<QObject*>("copyPhaseLabel");auto* button=root->findChild<QQuickItem*>("copyPause");auto* estimate=root->findChild<QQuickItem*>("copyTransferEstimate");
-            if(!phase || !button || !estimate || estimate->isVisible() || phase->property("text").toString()!="Приостановлено" || button->property("text").toString()!="Возобновить"){QCoreApplication::exit(372);return;}
+            if(!phase || !button || !estimate || estimate->isVisible() || phase->property("text").toString()!=(english ? "Paused" : "Приостановлено") || button->property("text").toString()!=(english ? "Resume" : "Возобновить")){QCoreApplication::exit(372);return;}
             button->forceActiveFocus();QKeyEvent press(QEvent::KeyPress,Qt::Key_Space,Qt::NoModifier);QKeyEvent release(QEvent::KeyRelease,Qt::Key_Space,Qt::NoModifier);QCoreApplication::sendEvent(window,&press);QCoreApplication::sendEvent(window,&release);
             auto report=QJsonDocument::fromJson(job->property("snapshot").toString().toUtf8()).object();report["pauseStatus"]="running";report["currentSpeedBps"]=QJsonValue::Null;report["currentEtaSeconds"]=QJsonValue::Null;
             job->setProperty("snapshot",QString::fromUtf8(QJsonDocument(report).toJson(QJsonDocument::Compact)));frame(10);return;
@@ -965,16 +978,28 @@ void SmokeProbe::check() {
         }
         if(m_transferFigureStage==7) {
             auto* estimate=root->findChild<QQuickItem*>("copyTransferEstimate");
-            if(!estimate || !estimate->isVisible() || !estimate->property("text").toString().contains("Ожидание данных")){QCoreApplication::exit(368);return;}
+            if(!estimate || !estimate->isVisible() || !estimate->property("text").toString().contains((english ? "Waiting for data" : "Ожидание данных"))){QCoreApplication::exit(368);return;}
             auto report=QJsonDocument::fromJson(job->property("snapshot").toString().toUtf8()).object();report["currentStage"]="finalizing";report["currentBytes"]="18014398509481986";report["currentStalled"]=false;
             job->setProperty("snapshot",QString::fromUtf8(QJsonDocument(report).toJson(QJsonDocument::Compact)));frame(4);return;
         }
         if(m_transferFigureStage==4) {
             auto* label=root->findChild<QQuickItem*>("copyTransferProgress");auto* bar=root->findChild<QQuickItem*>("copyTransferBar");
-            if(!label || !bar || !label->isVisible() || bar->isVisible() || !label->property("text").toString().contains("Проверка")){QCoreApplication::exit(365);return;}
+            if(!label || !bar || !label->isVisible() || bar->isVisible() || !label->property("text").toString().contains((english ? "Verifying" : "Проверка"))){QCoreApplication::exit(365);return;}
             auto* estimate=root->findChild<QQuickItem*>("copyTransferEstimate");
             if(!estimate || estimate->isVisible()){QCoreApplication::exit(369);return;}
-            m_transferFigureStage=5;job->setProperty("busy",false);QMetaObject::invokeMethod(dialog,"close");return;
+            auto report=QJsonDocument::fromJson(job->property("snapshot").toString().toUtf8()).object();
+            report["phase"]=5;
+            report["failed"]=1;
+            report["uncertainDirect"]=QJsonObject{{"uri","file:///target/raw-%FF%23.bin"},{"bytes","853"}};
+            job->setProperty("snapshot",QString::fromUtf8(QJsonDocument(report).toJson(QJsonDocument::Compact)));
+            job->setProperty("busy",false);
+            frame(14);return;
+        }
+        if(m_transferFigureStage==14) {
+            auto* label=root->findChild<QQuickItem*>("copyUncertainDirect");
+            const auto text=label ? label->property("text").toString() : QString();
+            if(!label || !label->isVisible() || !text.contains("853") || !text.contains("file:///target/raw-%FF%23.bin")){QCoreApplication::exit(365);return;}
+            m_transferFigureStage=5;QMetaObject::invokeMethod(dialog,"close");return;
         }
         if(m_transferFigureStage==5) {if(dialog->property("visible").toBool())return;m_transferFigureStage=6;}
         else return;
@@ -1574,6 +1599,12 @@ void SmokeProbe::check() {
                 qWarning() << "trash probe: row count" << folder->property("count").toInt();
                 QCoreApplication::exit(463); return;
             }
+            bool successorSelected = false;
+            if (!QMetaObject::invokeMethod(folder,"isRowSelected",Q_RETURN_ARG(bool,successorSelected),Q_ARG(int,1))
+                || !successorSelected || folder->property("selectedCount").toInt()!=1) {
+                qWarning()<<"missing successor after delete"<<m_trashStage<<folder->property("selectedCount");
+                QCoreApplication::exit(471);return;
+            }
             std::fprintf(stderr, "PASS: Delete moved the selection to the freedesktop trash\n");
             // Now Shift+Delete on the remaining file (row 0 is the fixture folder, which
             // is deliberately refused by the permanent path) must ask for confirmation.
@@ -1621,6 +1652,12 @@ void SmokeProbe::check() {
                 qWarning() << "trash probe: count after permanent delete" << folder->property("count").toInt()
                            << "error" << folder->property("trashError");
                 QCoreApplication::exit(469); return;
+            }
+            bool successorSelected = false;
+            if (!QMetaObject::invokeMethod(folder,"isRowSelected",Q_RETURN_ARG(bool,successorSelected),Q_ARG(int,0))
+                || !successorSelected || folder->property("selectedCount").toInt()!=1) {
+                qWarning()<<"missing successor after delete"<<m_trashStage<<folder->property("selectedCount");
+                QCoreApplication::exit(471);return;
             }
             std::fprintf(stderr, "PASS: confirmed permanent deletion removed the file\n");
             m_trashStage = 4;
@@ -5639,8 +5676,14 @@ void SmokeProbe::check() {
             std::fprintf(stderr, "sparse probe: the allocated role is missing\n");
             QCoreApplication::exit(651); return;
         }
-        // The fixture's sparse file is the last row.
-        const int row = model->property("count").toInt() - 1;
+        static bool requested = false;
+        if (requested && (model->property("sorting").toBool() || model->property("sortField").toInt()!=3)) {
+            QTimer::singleShot(30,this,&SmokeProbe::check);return;
+        }
+        const auto matches = projection->match(projection->index(0,0),
+            projection->roleNames().key("name"),QStringLiteral("sparse.img"),1,Qt::MatchContains);
+        if (matches.isEmpty()) {QCoreApplication::exit(652);return;}
+        const int row = matches.first().row();
         const auto logical = projection->data(projection->index(row, 0), sizeRole).toLongLong();
         const auto allocated = projection->data(projection->index(row, 0), allocatedRole).toLongLong();
         if (logical < 1000000000LL) {
@@ -5652,7 +5695,24 @@ void SmokeProbe::check() {
                 allocated);
             QCoreApplication::exit(653); return;
         }
-        if (!metadataTooltip(row, true, QLocale().toString(allocated))) return;
+        if (!requested) {
+            if (!metadataTooltip(row, true, QLocale().toString(allocated))) return;
+            requested=true;
+            auto* action=root->findChild<QObject*>("sortAllocated");
+            if(!action || !QMetaObject::invokeMethod(action,"triggered")) {QCoreApplication::exit(652);return;}
+            QTimer::singleShot(30,this,&SmokeProbe::check);return;
+        }
+        auto* viewport=root->findChild<QQuickItem*>("listViewport");
+        QQuickItem* item=nullptr;
+        if(viewport) QMetaObject::invokeMethod(viewport,"itemAtIndex",Q_RETURN_ARG(QQuickItem*,item),Q_ARG(int,row));
+        auto* cell=item?item->findChild<QQuickItem*>("fileSize"):nullptr;
+        auto* header=root->findChild<QQuickItem*>("headerSize");
+        FormatHelper format;
+        if(!cell || !cell->isVisible() || cell->property("text").toString()!=format.dataSizeText(QString::number(allocated))
+            || !header || header->property("field").toInt()!=3) {
+            qWarning()<<"allocation column mismatch"<<row<<cell<<header;
+            QCoreApplication::exit(653);return;
+        }
         std::fprintf(stderr, "PASS: a sparse file reports its size and its disk usage\n");
         std::fprintf(stderr, "sparse: logical=%lld allocated=%lld\n", logical, allocated);
         m_sparseChecked = true;

@@ -30,7 +30,7 @@ use tantivy::{
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
 const MAX_ROWS: usize = hics_fm_core::DEFAULT_LIMIT;
 const MAX_DOCS: usize = 2_000_000;
-const VERSION: u64 = 7;
+const VERSION: u64 = 8; // Cursor order now prioritises the Documents subtree.
 struct Snapshot {
     index: Index,
     scan: Scan,
@@ -227,6 +227,21 @@ fn mount_id(path: &Path) -> Option<u64> {
     (stat.stx_mask & libc::STATX_MNT_ID != 0).then_some(stat.stx_mnt_id)
 }
 
+// A resumed DFS must use the same ordering for siblings and cursor pruning.
+// The root itself is visited before its Documents subtree.
+fn scan_order(documents: &Path, a: &Path, b: &Path) -> std::cmp::Ordering {
+    let rank = |p: &Path| {
+        if documents.starts_with(p) && p != documents {
+            0
+        } else if p.starts_with(documents) {
+            1
+        } else {
+            2
+        }
+    };
+    rank(a).cmp(&rank(b)).then_with(|| a.cmp(b))
+}
+
 fn walk(
     root: &Path,
     respect: bool,
@@ -248,8 +263,11 @@ fn walk(
     let failed = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let skipped = failed.clone();
     let cursor = after.map(Path::to_owned);
+    let documents = root.join("Documents");
+    let priority = documents.clone();
+    let resume = documents.clone();
     let walker = WalkBuilder::new(root)
-        .sort_by_file_name(|a, b| a.cmp(b))
+        .sort_by_file_path(move |a, b| scan_order(&priority, a, b))
         .follow_links(false)
         .same_file_system(true)
         .max_depth(Some(depth))
@@ -262,7 +280,10 @@ fn walk(
         .filter_entry(move |entry| {
             let path = entry.path();
             // Enter ancestors of the cursor, but skip already committed siblings.
-            if cursor.as_deref().is_some_and(|c| path < c && !c.starts_with(path)) {
+            if cursor
+                .as_deref()
+                .is_some_and(|c| scan_order(&resume, path, c).is_lt() && !c.starts_with(path))
+            {
                 return false;
             }
             match mount_id(path) {
@@ -301,7 +322,9 @@ fn walk(
             scan.limited = true;
             break;
         }
-        if result.as_ref().is_ok_and(|entry| after.is_some_and(|c| entry.path() <= c)) {
+        if result.as_ref().is_ok_and(|entry| {
+            after.is_some_and(|c| !scan_order(&documents, entry.path(), c).is_gt())
+        }) {
             continue;
         }
         scan.entries += 1;
@@ -928,4 +951,32 @@ mod tests {
         assert!(run(root, "raw", Some(cache.path()), true, || true).is_err());
         Ok(())
     }
+}
+
+#[test]
+fn documents_first_and_every_cursor_preserves_the_remaining_prefix() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let root = dir.path();
+    fs::create_dir(root.join("Documents"))?;
+    for name in ["A", "Z", "Documents/B", "Documents/A"] {
+        fs::write(root.join(name), b"x")?;
+    }
+    let expected =
+        ["", "Documents", "Documents/A", "Documents/B", "A", "Z"].map(|name| root.join(name));
+    for start in 0..=expected.len() {
+        let mut actual = vec![];
+        walk(
+            root,
+            false,
+            &|| false,
+            expected[..start].last().map(PathBuf::as_path),
+            32,
+            |p, _, _| {
+                actual.push(p.to_owned());
+                Ok(true)
+            },
+        )?;
+        assert_eq!(actual, expected[start..], "cursor before index {start}");
+    }
+    Ok(())
 }

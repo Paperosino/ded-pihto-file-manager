@@ -44,10 +44,10 @@ def check(root, env):
             try:
                 committed()
                 assert power.samples >= 2 and meta.exists()
-                config.write_text('[search.index]\nenabled=false\n')
+                config.write_text('version=1\n[search.index]\nenabled=false\n')
                 committed()
                 assert not meta.exists()
-                config.write_text('[search.index]\nenabled=true\n')
+                config.write_text('version=1\n[search.index]\nenabled=true\n')
                 committed()
                 assert meta.exists()
                 proc.stdin.write(b'stop\n')

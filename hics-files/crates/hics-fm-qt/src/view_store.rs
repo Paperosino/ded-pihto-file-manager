@@ -199,7 +199,7 @@ fn parse_state(text: &str) -> io::Result<ViewState> {
     field!("sortField", state.sort_field);
     field!("sortDescending", state.sort_descending);
     field!("secondarySort", state.secondary_sort);
-    if !(-3..=3).contains(&state.secondary_sort)
+    if !(-4..=4).contains(&state.secondary_sort)
         || state.secondary_sort.abs() - 1 == state.sort_field
     {
         state.secondary_sort = 0;

@@ -897,6 +897,13 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
     if (scenario == "selection") {
         const int mode = qEnvironmentVariableIntValue("HICS_SELECTION_MODE");
         const QStringList modes{"icons","list","columns","tree","gallery"};
+        if (qEnvironmentVariableIntValue("HICS_SELECTION_SECONDARY")==1) {
+            if (!root->property("splitOpen").toBool()) { root->setProperty("splitOpen",true);return; }
+            view=root->findChild<QQuickItem*>("folderViewSecondary");
+            auto* other=root->findChild<QObject*>("folderModelSecondary");
+            if (!view || !other || other->property("busy").toBool() || other->property("count").toInt()!=3) return;
+            if (p.stage==0) {root->setProperty("secondaryActive",true);view->forceActiveFocus();}
+        }
         if (mode<1 || mode>5) {fail("selection mode");return;}
         if (!window->isActive() || !root->property("fontsReady").toBool() ||
             !ready() || model->property("busy").toBool() || view->property("switching").toBool()) return;
@@ -925,6 +932,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
         struct Step { int row; Qt::KeyboardModifiers modifiers; int expected; int cursor; };
         // Bit masks refer to actual visible order, never click or storage order.
         const Step steps[]={
+            {-2,shift,3,1}, {0,plain,1,0}, {0,ctrl,0,0},
             {0,shift,1,0}, {1,shift,3,1}, {2,plain,4,2}, {0,ctrl,5,0},
             {1,shift,6,1}, {0,plain,1,0}, {2,ctrl,5,2}, {1,ctrl|shift,7,1},
             {1,plain,2,1}, {1,ctrl,0,1}, {0,Qt::AltModifier,0,1}, {2,Qt::MetaModifier,0,1},
@@ -956,13 +964,40 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
                 qWarning()<<"selection status"<<(status?status->property("text"):QVariant());
                 fail("visible selection total");return;
             }
+            static int menuStage=0;
+            auto* menu=view->findChild<QObject*>(mode==4?"treeContextMenu":"fileContextMenu");
+            if (!menu) {fail("context menu missing");return;}
+            if (!menuStage) {menuStage=1;key(Qt::Key_F10,Qt::ShiftModifier);return;}
+            if (menuStage==1) {
+                if (!menu->property("opened").toBool()) return;
+                if (view->property("selectionCount").toInt()!=3) {fail("context lost selection");return;}
+                if(!window->grabWindow().save(m_output+".menu"+QString::number(mode)+".png")) {fail("context frame");return;}
+                menuStage=2; key(Qt::Key_Escape);return;
+            }
+            if (menu->property("visible").toBool()) return;
             std::fprintf(stderr,"PASS: selection mode %d order %s\n",mode,qPrintable(uris.join(",")));
             p.stage=-1;QCoreApplication::exit(0);return;
         }
         const auto& step=steps[p.stage-1];
+        // A narrow ribbon can show only two of the three cards. Bring the
+        // actual delegate into the viewport before dispatching its pointer input.
+        if (mode==5 && step.row>=0) {
+            static int revealed=0;
+            if (revealed!=p.stage) {
+                revealed=p.stage;
+                if(!QMetaObject::invokeMethod(projection,"positionViewAtIndex",
+                    Q_ARG(QVariant,step.row),Q_ARG(QVariant,4))) {fail("reveal gallery item");return;}
+                p.barrierStage=-1;
+                return;
+            }
+        }
         p.timestamp+=1000;
-        if (step.row<0) key(Qt::Key_A,ctrl);
-        else if (!pointer(rows[step.row],Qt::LeftButton,false,step.modifiers)) {fail("row click");return;}
+        if (step.row==-2) {
+            if (view->property("selectionCount").toInt()!=0) {fail("initial selection must be empty");return;}
+            view->forceActiveFocus();
+            key(Qt::Key_Down,shift);
+        } else if (step.row<0) key(Qt::Key_A,ctrl);
+        else if (!pointer(rows[step.row],Qt::LeftButton,false,step.modifiers)) {window->grabWindow().save(m_output+".row-failure.png");fail("row click");return;}
         ++p.stage;return;
     }
     if (scenario == "recent") {
@@ -1367,6 +1402,13 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
     }
     if (!ready() || view->property("switching").toBool() || batch->property("busy").toBool()) return;
     const auto report = QJsonDocument::fromJson(batch->property("previewJson").toString().toUtf8()).object();
+    if (scenario == "resumeUndo" && p.stage == 1) {
+        if (!batch->property("canUndo").toBool()) return;
+        view->forceActiveFocus();
+        p.stage = 7;
+        key(Qt::Key_Z, Qt::ControlModifier);
+        return;
+    }
     auto selectRow = [&](int index, Qt::KeyboardModifiers mods) {
         auto* viewport = view->findChild<QObject*>("listViewport");
         QQuickItem* item = nullptr;
@@ -1504,6 +1546,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
     case 6:
         if (report["outcome"].toString() != "applied") { fail("apply outcome"); return; }
         if (!checkpoint(".applied")) return;
+        if (scenario == "restartUndo") { p.stage=-1; QCoreApplication::exit(0); return; }
         if (!scenario.isEmpty() || qEnvironmentVariableIntValue("HICS_FM_TEST_BATCH_KEY_UNDO") == 1) {
             if (!pointer(root->findChild<QQuickItem*>("batchRenameClose"), Qt::LeftButton)) {
                 fail("close"); return;

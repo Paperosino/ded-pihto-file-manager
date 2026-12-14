@@ -28,7 +28,7 @@ FocusScope {
     property int pendingEpoch: -1
     property bool restoringCursor: false
     function forceLayout() { ribbon.forceLayout() }
-    function positionViewAtIndex(index, mode) { ribbon.positionViewAtIndex(index, mode) }
+    function positionViewAtIndex(index, mode) { ensureItemVisible(ribbon); ribbon.positionViewAtIndex(index, mode) }
     function beginPublication(preservePreview) {
         // Filtering publishes its row map before reset; only the last valid
         // preview snapshot can identify the source across every publication.
@@ -121,12 +121,13 @@ FocusScope {
     function moveCursor(index, modifiers) {
         interacted()
         if (publishing || directoryModel.busy || directoryModel.refreshing || directoryModel.count < 1) return
-        if ((modifiers & 2) && currentIndex >= 0) directoryModel.anchorRange(currentIndex)
+        if (modifiers & 2) directoryModel.anchorRange(Math.max(0, currentIndex))
         const row = Math.max(0, Math.min(directoryModel.count - 1, index))
         if (!(modifiers & 1) || (modifiers & 2)) directoryModel.selectRow(row, modifiers)
         else directoryModel.moveSelectionCursor(row)
         currentIndex = row
         keyboardTarget.forceActiveFocus()
+        Qt.callLater(ensureItemVisible, ribbon)
     }
     function changeZoom(factor) {
         if (!imageReady) return
@@ -139,6 +140,9 @@ FocusScope {
         const modifiers = (event.modifiers & Qt.ControlModifier ? 1 : 0) | (event.modifiers & Qt.ShiftModifier ? 2 : 0)
         switch (event.key) {
         case Qt.Key_Left: moveCursor(row - 1, modifiers); return true
+        case Qt.Key_Down:
+            if (!(modifiers & 2)) return false
+            moveCursor(row + 1, modifiers); return true
         case Qt.Key_Right: moveCursor(row + 1, modifiers); return true
         case Qt.Key_Home: moveCursor(0, modifiers); return true
         case Qt.Key_End: moveCursor(directoryModel.count - 1, modifiers); return true
@@ -460,7 +464,7 @@ FocusScope {
                 height: 84
                 radius: Theme.radiusSmall
                 color: isSelected ? Theme.primaryContainer : Theme.surfaceContainer
-                border.width: index === gallery.currentIndex ? 2 : 0
+                border.width: index === Math.max(0, gallery.currentIndex) ? Theme.focusStrokeWidth : 0
                 border.color: Theme.primary
                 Accessible.role: Accessible.ListItem
                 Accessible.name: name

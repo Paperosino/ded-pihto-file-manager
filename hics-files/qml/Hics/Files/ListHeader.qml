@@ -112,9 +112,9 @@ Item {
                 HeaderCell {
                     anchors.fill: parent
                     objectName: "headerSize"
-                    text: qsTr("Size")
-                    field: 1
-                    active: header.directoryModel.sortField === 1
+                    text: field === 3 ? qsTr("On disk") : qsTr("Size")
+                    field: header.directoryModel.sortField === 3 ? 3 : 1
+                    active: header.directoryModel.sortField === field
                     secondary: Math.abs(header.directoryModel.secondarySort) === field + 1
                     descending: secondary ? header.directoryModel.secondarySort < 0 : header.directoryModel.sortDescending
                     onActivated: additive => {

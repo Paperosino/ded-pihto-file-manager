@@ -122,6 +122,14 @@
     <context>
         <name>CopyDialog</name>
         <message>
+            <source>Total data size unknown</source>
+            <translation>Total data size unknown</translation>
+        </message>
+        <message>
+            <source>Data to copy: %1</source>
+            <translation>Data to copy: %1</translation>
+        </message>
+        <message>
             <source>Copy to folder</source>
             <translation>Copy to folder</translation>
         </message>
@@ -236,6 +244,10 @@
         <message>
             <source>Sources checked: %1 of %2</source>
             <translation>Sources checked: %1 of %2</translation>
+        </message>
+        <message>
+            <source>Direct write interrupted. Confirmed data: %1. Check the destination for an incomplete file: %2</source>
+            <translation>Direct write interrupted. Confirmed data: %1. Check the destination for an incomplete file: %2</translation>
         </message>
         <message numerus="yes">
             <source>%n file(s) were written without a staging copy and may be incomplete if the copy was interrupted.</source>
@@ -523,6 +535,10 @@
     <context>
         <name>FileDelegate</name>
         <message>
+            <source>On disk: %1</source>
+            <translation>On disk: %1</translation>
+        </message>
+        <message>
             <source>modified %1</source>
             <translation>modified %1</translation>
         </message>
@@ -581,6 +597,10 @@
     </context>
     <context>
         <name>FileView</name>
+        <message>
+            <source>on disk</source>
+            <translation>on disk</translation>
+        </message>
         <message>
             <source>size</source>
             <translation>size</translation>
@@ -940,6 +960,14 @@
     </context>
     <context>
         <name>HicsFileManager</name>
+        <message>
+            <source>on disk</source>
+            <translation>on disk</translation>
+        </message>
+        <message>
+            <source>On disk</source>
+            <translation>On disk</translation>
+        </message>
         <message>
             <source>Remember view for this folder</source>
             <translation>Remember view for this folder</translation>
@@ -1406,6 +1434,10 @@
     </context>
     <context>
         <name>ListHeader</name>
+        <message>
+            <source>On disk</source>
+            <translation>On disk</translation>
+        </message>
         <message>
             <source>Name</source>
             <translation>Name</translation>
@@ -2285,6 +2317,12 @@ Source: %1
 Destination: %2
 Retained location: %3
 %4</translation>
+        </message>
+        <message>
+            <source>Move stopped. Hard link preservation could not be confirmed. The source was kept at %1. Check the partial copy at %2.
+%3</source>
+            <translation>Move stopped. Hard link preservation could not be confirmed. The source was kept at %1. Check the partial copy at %2.
+%3</translation>
         </message>
         <message>
             <source>The move was not completed. Check the source and destination before retrying.

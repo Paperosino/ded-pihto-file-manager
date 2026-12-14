@@ -329,6 +329,9 @@ def check_workspace_rules() -> list[str]:
     if not (ROOT / "Cargo.lock").is_file():
         problems.append("REQ-ENG-004: Cargo.lock is not committed")
     workspace = (ROOT / "Cargo.toml").read_text()
+    metadata = subprocess.run(["bash", "scripts/check-workspace.sh"], cwd=ROOT, capture_output=True, text=True)
+    if metadata.returncode:
+        problems.append(f"REQ-ENG-005: {metadata.stderr.strip()}")
     if 'edition = "2024"' not in workspace:
         problems.append("REQ-ENG-005: the workspace edition is not 2024")
     for manifest in sorted(CRATES.glob("*/Cargo.toml")):

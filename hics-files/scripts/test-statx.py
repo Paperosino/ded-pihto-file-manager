@@ -32,6 +32,7 @@ def trace(tmp, args, name, mask, flags):
         [
             "strace",
             "-f",
+            "-Y",
             "-yy",
             "-qq",
             "-X",
@@ -52,6 +53,10 @@ def trace(tmp, args, name, mask, flags):
     ]
     if len(rows) != 1:
         raise RuntimeError(f"expected one request for {name!r}: {rows}")
+    # The listing fixture uses a current-thread runtime, so only a blocking
+    # worker can issue this request outside the caller on a Tokio thread.
+    if "<tokio-runtime-" not in rows[0]:
+        raise RuntimeError(f"unexpected metadata worker: {rows[0]}")
     # strace prints the sync mode separately, even in raw mode.
     m = re.search(r'", ([0-9a-fx|]+), ([0-9a-fx|]+),', rows[0])
     if not m or tuple(bits(value) for value in m.groups()) != (flags, mask):

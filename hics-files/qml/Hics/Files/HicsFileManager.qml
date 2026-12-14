@@ -898,7 +898,7 @@ ApplicationWindow {
                     anchors.fill: parent
                     visible: !folder.sorting && !folder.refreshing
                     objectName: "sortButton"
-                    text: qsTr("Sort: %1, %2").arg(folder.sortField === 1 ? qsTr("size") : folder.sortField === 2 ? qsTr("modified") : qsTr("name")).arg(folder.sortDescending ? qsTr("descending") : qsTr("ascending"))
+                    text: qsTr("Sort: %1, %2").arg(folder.sortField === 3 ? qsTr("on disk") : folder.sortField === 1 ? qsTr("size") : folder.sortField === 2 ? qsTr("modified") : qsTr("name")).arg(folder.sortDescending ? qsTr("descending") : qsTr("ascending"))
                     symbol: folder.sortDescending ? "arrow_downward" : "arrow_upward"
                     compact: true
                     enabled: !folder.busy
@@ -920,6 +920,7 @@ ApplicationWindow {
                         MenuSeparator {}
                         MenuItem { text: qsTr("Name"); checkable: true; checked: folder.sortField === 0; onTriggered: { activeFileView.forceActiveFocus(); folder.sortBy(0, folder.sortDescending) } }
                         MenuItem { text: qsTr("Size"); checkable: true; checked: folder.sortField === 1; onTriggered: { activeFileView.forceActiveFocus(); folder.sortBy(1, folder.sortDescending) } }
+                        MenuItem { objectName: "sortAllocated"; text: qsTr("On disk"); checkable: true; checked: folder.sortField === 3; onTriggered: { activeFileView.forceActiveFocus(); folder.sortBy(3, folder.sortDescending) } }
                         MenuItem { text: qsTr("Modified"); checkable: true; checked: folder.sortField === 2; onTriggered: { activeFileView.forceActiveFocus(); folder.sortBy(2, folder.sortDescending) } }
                         MenuSeparator {}
                         MenuItem { objectName: "foldersFirstAction"; text: qsTr("Folders first"); checkable: true; checked: !folder.mixDirectories; onTriggered: { activeFileView.forceActiveFocus(); folder.setFoldersFirst(folder.mixDirectories) } }
@@ -1543,6 +1544,7 @@ ApplicationWindow {
     BatchRenameModel {
         id: batchRenameModel
         objectName: "batchRenameModel"
+        Component.onCompleted: restoreUndo()
         onDirectoryChanged: directory => {
             primaryFolder.refreshDirectory(directory)
             if (view.activeDirectoryModel !== primaryFolder) view.activeDirectoryModel.refreshDirectory(directory)

@@ -165,8 +165,7 @@ impl OperationEngine {
         } else {
             let original = undo.ok_or_else(|| invalid("missing undo operation"))?;
             self.journal(move |journal| {
-                if journal.state(original) != Some(crate::State::Committed)
-                    || journal.events().iter().any(|e| matches!(e.kind, EventKind::BatchBegin { undo_of: Some(id), .. } if id == original) && journal.state(e.op) != Some(crate::State::RolledBack)) {
+                if !journal.batch_available(original)? {
                     return Err(invalid("batch undo already used or unavailable"));
                 }
                 let mut entries = Vec::new();
@@ -177,9 +176,12 @@ impl OperationEngine {
                         entries.push(inverse);
                     }
                 }
-                if entries.is_empty() { return Err(invalid("not a committed batch")); }
+                if entries.is_empty() {
+                    return Err(invalid("not a committed batch"));
+                }
                 Ok(entries)
-            }).await?
+            })
+            .await?
         };
         if entries.is_empty() || entries.len() > 10_000 {
             return Err(invalid("batch requires 1..10000 changed pairs"));
@@ -272,10 +274,11 @@ impl OperationEngine {
                 })
                 .sum();
             journal.check_records(&records)?;
-            journal.reserve(
+            journal.reserve_protecting(
                 op,
                 records.len() + 4 * plan_count(&records) + 1,
                 encoded.iter().sum::<usize>() + extra + 4096,
+                undo,
             )?;
             for record in records {
                 if let Err(e) = journal.append(record) {

@@ -64,7 +64,8 @@ ListView {
         contextMenuRequested(index, sceneX, sceneY)
     }
     function keyboardContext() {
-        const index = indexOfUri(currentUri)
+        const target = selectedUris.length && !selectedUris.includes(currentUri) ? selectedUris[0] : currentUri
+        const index = target ? indexOfUri(target) : (rows.length ? 0 : -1)
         if (index < 0) return
         const item = itemAtIndex(index)
         const position = item ? item.mapToItem(null, 0, item.height) : mapToItem(null, 0, 0)
@@ -121,7 +122,7 @@ ListView {
         const shift = !!(modifiers & Qt.ShiftModifier)
         currentUri = row.uri
         currentIndex = index
-        if (shift && keyboard && previous.length) directoryModel.treeAnchorRange(previous)
+        if (shift && keyboard && rows.length) directoryModel.treeAnchorRange(previous || rows[0].uri)
         if (!(control && keyboard && !shift))
             directoryModel.treeSelectUri(row.uri, (control ? 1 : 0) | (shift ? 2 : 0))
         else directoryModel.treeMoveSelectionCursor(row.uri)

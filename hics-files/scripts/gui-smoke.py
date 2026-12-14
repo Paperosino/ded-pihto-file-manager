@@ -246,6 +246,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         (home / folder_name / "sub").mkdir()
         (home / folder_name / "original.txt").write_bytes(b"shared body")
         os.link(home / folder_name / "original.txt", home / folder_name / "sub" / "alias.txt")
+        original = (home / folder_name / "original.txt").stat()
         (home / "destination").mkdir()
     space_warning = os.environ.get("HICS_FM_SMOKE_SPACE_WARNING") == "1"
     if space_warning:
@@ -433,6 +434,8 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
             payload.seek(8 * 1024 * 1024)
             payload.write(b"end")
         (tree_source / "a").chmod(0o640)
+        os.setxattr(tree_source / "a", b"user.hics.fixture", b"raw-\xff")
+        subprocess.run(["setfacl", "-m", "u:65534:r--", str(tree_source / "a")], check=True)
         os.utime(tree_source / "a", ns=(1_700_000_000_000_000_100,) * 2)
         os.link(tree_source / "a", tree_source / "sub/b")
         (tree_source / "sub/link").symlink_to("../missing")
@@ -782,7 +785,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         print("PASS: real window close, clean process shutdown and no namespace job; loading=" + str(environment.get("HICS_FM_SMOKE_COLUMNS_CLOSE_LOADING") == "1"))
         raise SystemExit(0)
     if transfer_figure:
-        for suffix in (".transfer-3.png", ".transfer-4.png", ".transfer-7.png", ".transfer-8.png", ".transfer-9.png", ".transfer-10.png", ".transfer-11.png", ".transfer-12.png", ".transfer-13.png"):
+        for suffix in (".transfer-3.png", ".transfer-4.png", ".transfer-7.png", ".transfer-8.png", ".transfer-9.png", ".transfer-10.png", ".transfer-11.png", ".transfer-12.png", ".transfer-13.png", ".transfer-14.png"):
             assert Path(str(output)+suffix).read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
         journal = private / "state/hics-fm/undo.jsonl"
         assert not journal.exists() or not journal.read_bytes()
@@ -1020,6 +1023,8 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
             assert copied_file.stat().st_mode & 0o777 == 0o640
             assert copied_file.stat().st_mtime_ns == source_file.stat().st_mtime_ns
             assert copied_file.stat().st_nlink == 2
+            for attr in (b"user.hics.fixture", b"system.posix_acl_access"):
+                assert os.getxattr(copied_file, attr) == os.getxattr(source_file, attr), attr
             assert (copied_tree / "a").stat().st_ino == (copied_tree / "sub/b").stat().st_ino
             assert (copied_tree / "a").stat().st_ino != (tree_source / "a").stat().st_ino
             assert os.readlink(copied_tree / "sub/link") == "../missing"
@@ -1052,7 +1057,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         assert not (home / "file2.txt").exists(), "the owned hidden-deletion fixture must be removed"
         assert (home / "file10.txt").is_file() and (home / folder_name).is_dir()
     if move_probe:
-        expected_links = os.environ.get("HICS_FM_TEST_MOVE_EXPECT_LINKS", "").strip()
+        expected_links = "2" if hardlink_move else os.environ.get("HICS_FM_TEST_MOVE_EXPECT_LINKS", "").strip()
         if expected_links:
             # The whole directory left the home: it must not be there any more.
             assert not (home / folder_name).exists(), "the moved directory must leave the home"
@@ -1064,7 +1069,9 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
             moved_tree = home / "destination" / folder_name
             first = moved_tree / "original.txt"
             second = moved_tree / "sub" / "alias.txt"
-            assert first.stat().st_ino == second.stat().st_ino, (
+            if hardlink_move:
+                assert os.path.samestat(first.stat(), original) and first.read_bytes() == b"shared body"
+            assert os.path.samestat(first.stat(), second.stat()), (
                 f"the two names must share one inode, got {first.stat().st_ino} and {second.stat().st_ino}"
             )
             assert first.stat().st_nlink == int(expected_links), (

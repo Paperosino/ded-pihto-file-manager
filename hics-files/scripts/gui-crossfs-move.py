@@ -15,9 +15,11 @@ root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--binary', type=Path, default=root / 'target/debug/hics-fm-app')
 parser.add_argument('--kind', choices=['file', 'directory', 'empty'], required=True)
+parser.add_argument('--deny-hardlink', action='store_true', help='Simulate EOPNOTSUPP on an existing regular file in the two-name fixture')
 parser.add_argument('--restore', action='store_true', help='Use the real two-step retained source restore after the partial directory move')
 parser.add_argument('--output', type=Path, required=True, help='Fresh evidence directory')
 args = parser.parse_args()
+if args.deny_hardlink and (args.kind != 'directory' or args.restore): parser.error('use directory without restore for hardlink rejection')
 if args.restore and args.kind == 'file': parser.error('file retirement/restore is not implemented; this gate must not substitute it')
 def verified_disk_directory(path):
     path = Path(path).resolve(strict=True)
@@ -82,8 +84,15 @@ try:
         HICS_FM_SMOKE_CROSSFS_MOVE='1', HICS_FM_SMOKE_VERBOSE='1', HICS_FM_SMOKE_OUTPUT=str(output/'frame.png'), HICS_FM_EXPECTED_ROWS='2',
         HICS_FM_TEST_CROSSFS_SOURCE=source.as_uri(), HICS_FM_TEST_CROSSFS_TARGET=destination.as_uri(), HICS_FM_TEST_CROSSFS_KIND=args.kind,
         HICS_FM_TEST_CROSSFS_RESTORE='1' if args.restore else '0')
+    command = [str(binary),'--smoke-test']
+    if args.deny_hardlink:
+        env['HICS_TEST_DENY_HARDLINK']='1'
+        fixture = private / "deny-hardlink.so"
+        subprocess.run(["cc","-shared","-fPIC","-Wall","-Wextra","-Werror",
+                        str(root / "tests/deny-hardlink.c"),"-o",str(fixture)],check=True)
+        env["LD_PRELOAD"] = str(fixture)
     with (output/'session.log').open('w') as log:
-        process = subprocess.Popen([str(binary),'--smoke-test'], env=env, stdout=log, stderr=log, start_new_session=True)
+        process = subprocess.Popen(command, env=env, stdout=log, stderr=log, start_new_session=True)
         status = process.wait(timeout=40)
     log = (output/'session.log').read_text()
     assert status == 0 and 'PASS crossfs actual pointer' in log, log[-5000:]
@@ -91,7 +100,17 @@ try:
     assert decoy.read_bytes() == b'decoy must stay'
     target = destination/source.name
     events = [json.loads(line) for line in (private/'state/hics-fm/undo.jsonl').read_text().splitlines()]
-    if args.kind == 'file':
+    if args.deny_hardlink:
+        assert "fixture EOPNOTSUPP on hardlink" in log, log[-1200:]
+        assert (source/'body').read_bytes() == expected == (source/'alias').read_bytes()
+        assert os.path.samestat((source/'body').stat(), (source/'alias').stat())
+        published = [target/n for n in ('alias','body') if (target/n).exists()]
+        assert len(published) == 1 and published[0].read_bytes() == expected
+        assert published[0].stat().st_nlink == 1 and (source/'body').stat().st_nlink == 2
+        assert not any(e.get('retirement') for e in events)
+        assert any(e.get('kind')=='hardlink' for e in events)
+        record['injected'] = 'EOPNOTSUPP on destination hardlink'
+    elif args.kind == 'file':
         assert source.read_bytes() == expected == target.read_bytes()
         assert (source.stat().st_dev, source.stat().st_ino) == (before.st_dev, before.st_ino)
         copies = [e for e in events if e['k']=='op.begin' and e.get('kind')=='copy']
@@ -121,6 +140,7 @@ try:
             assert (data/'body').stat().st_ino==(data/'alias').stat().st_ino
             assert (target/'body').stat().st_ino==(target/'alias').stat().st_ino
             for folder in (data,target):
+                assert (folder/'body').stat().st_nlink == 2
                 assert os.readlink(folder/'link')=='body'
                 assert Path(os.fsdecode(os.fsencode(folder)+b'/sub/raw-\xff')).read_bytes()==b'raw child'
         else: assert not list(data.iterdir()) and not list(target.iterdir())

@@ -75,6 +75,10 @@ async fn real_three_cycle_mixed_parents_raw_names_and_one_grouped_undo() -> Test
     assert_eq!(std::fs::read(&names[0])?, [2]);
     assert_eq!(std::fs::read(&names[1])?, [0]);
     assert_eq!(std::fs::read(&raw_target)?, b"raw");
+    close(engine).await;
+    assert_eq!(Journal::latest_batch(&journal)?, Some(receipt.op));
+    let engine =
+        OperationEngine::open(journal.clone(), Arc::new(LocalBackend), Limits::default()).await?;
     let undo = engine.undo_batch(receipt.op, context()).await?;
     assert_ne!(undo.op, receipt.op);
     for (i, name) in names.iter().enumerate() {
@@ -89,6 +93,14 @@ async fn real_three_cycle_mixed_parents_raw_names_and_one_grouped_undo() -> Test
         2
     );
     assert!(replay.unresolved().next().is_none());
+    drop(replay);
+    assert_eq!(Journal::latest_batch(&journal)?, None);
+    let mut limited = Journal::open(&journal, Limits { operations: 2, ..Limits::default() })?;
+    limited.reserve(OpId::new()?, 2, 4096)?;
+    drop(limited);
+    let compact = Journal::open(&journal, Limits::default())?;
+    assert!(compact.events().is_empty(), "linked inverse must expire together with forward");
+
     Ok(())
 }
 

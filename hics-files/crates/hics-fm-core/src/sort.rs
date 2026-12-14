@@ -127,6 +127,8 @@ pub enum SortField {
     Size,
     /// Unix modification time with nanosecond precision.
     Modified,
+    /// Actual filesystem allocation, independent of logical length.
+    Allocated,
 }
 
 /// Borrowed sort key; does not perform metadata I/O.
@@ -138,6 +140,8 @@ pub struct SortEntry<'a> {
     pub directory: bool,
     /// Logical size if available.
     pub size: Option<u64>,
+    /// Allocated bytes if reported by the filesystem.
+    pub allocated: Option<u64>,
     /// Modification time (seconds, nanoseconds) if available.
     pub modified: Option<(i64, u32)>,
     /// Stable final tie-break, never reversed.
@@ -173,6 +177,7 @@ impl EntrySort {
                     natural_compare(left.name, right.name)
                 }
             },
+            SortField::Allocated => compare_optional(left.allocated, right.allocated, descending),
             SortField::Size => compare_optional(left.size, right.size, descending),
             SortField::Modified => compare_optional(left.modified, right.modified, descending),
         };
@@ -210,6 +215,7 @@ mod metadata_sort_tests {
         let a = SortEntry {
             name: b"a",
             directory: false,
+            allocated: None,
             size: Some(4),
             modified: Some((1, 2)),
             id: EntryId(1),
@@ -244,6 +250,7 @@ mod metadata_sort_tests {
         let base = SortEntry {
             name: b"z",
             directory: false,
+            allocated: None,
             size: Some(10),
             modified: Some((-1, 2)),
             id: EntryId(1),
@@ -277,6 +284,7 @@ mod metadata_sort_tests {
         let file = SortEntry {
             name: b"a",
             directory: false,
+            allocated: None,
             size: Some(1),
             modified: Some((1, 0)),
             id: EntryId(1),
@@ -284,6 +292,7 @@ mod metadata_sort_tests {
         let directory = SortEntry {
             name: b"z",
             directory: true,
+            allocated: None,
             size: Some(9),
             modified: Some((9, 0)),
             id: EntryId(2),

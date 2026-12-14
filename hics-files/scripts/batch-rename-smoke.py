@@ -18,7 +18,7 @@ parser.add_argument('--binary', type=Path, required=True)
 parser.add_argument('--output', type=Path, required=True)
 parser.add_argument('--locale', choices=('en', 'ru'), default='en')
 parser.add_argument('--key-undo', action='store_true')
-parser.add_argument('--flow', choices=('selection', 'validation', 'order', 'presets', 's3', 'nfs', 'sftp', 'ftp', 'ftps', 'smb', 'dav', 'storage', 'search', 'limit', 'denied', 'recent', 'empty', 'folders', 'bar', 'hover', 'failure'), default='')
+parser.add_argument('--flow', choices=('restartUndo', 'selection', 'validation', 'order', 'presets', 's3', 'nfs', 'sftp', 'ftp', 'ftps', 'smb', 'dav', 'storage', 'search', 'limit', 'denied', 'recent', 'empty', 'folders', 'bar', 'hover', 'failure'), default='')
 parser.add_argument('--weston-prefix', type=Path)
 parser.add_argument('--reduced-motion', action='store_true')
 a = parser.parse_args()
@@ -85,6 +85,12 @@ def run_batch():
                         preserved = inventory(home)
                 (case / f'frame.{stage}-ok').write_text('verified\n')
             returncode = process.wait(timeout=40)
+            if a.flow == 'restartUndo':
+                assert returncode == 0 and inventory(home) == renamed
+                resumed = subprocess.run([str(binary), '--smoke-test'],
+                    env=env | {'HICS_FM_TEST_FLOW': 'resumeUndo'}, stdout=app_log,
+                    stderr=subprocess.STDOUT, timeout=40)
+                returncode = resumed.returncode
         finally:
             if process.poll() is None:
                 process.kill()
@@ -226,17 +232,19 @@ try:
         print('PASS: private storage lifecycle')
     elif a.flow == 'selection':
         failures = []
-        for number in range(1, 6):
+        for secondary, number in ((side, mode) for side in (0, 1) for mode in range(1, 6)):
+            env["HICS_SELECTION_SECONDARY"] = str(secondary)
+            env["HICS_FM_SMOKE_OUTPUT"] = str(case / f"pane-{secondary}")
             env['HICS_SELECTION_MODE'] = str(number)
             run = subprocess.run([binary, '--smoke-test'], env=env, capture_output=True, timeout=38, check=False)
             transcript = run.stdout + run.stderr
-            (case / f'mode-{number}.log').write_bytes(transcript)
+            (case / f'pane-{secondary}-mode-{number}.log').write_bytes(transcript)
             if run.returncode or b'PASS: selection mode' not in transcript or b'hics-fm-qml:' in transcript:
-                failures.append((number, transcript[-650:]))
+                failures.append((secondary, number, transcript[-650:]))
             assert inventory(home) == before and (not journal.exists() or not journal.read_bytes())
         assert not failures, failures
         result['status'] = 'passed'
-        print('PASS: five selection modes, modifiers, visible order and cursor')
+        print('PASS: five modes in both panes, Shift+Down, modifiers, selection, Shift+F10 and Escape')
     elif a.flow in ('presets', 'validation'):
         def verify_dialog(session, directory, marker):
             run = subprocess.run([binary, '--smoke-test'], env=session, capture_output=True, timeout=40, check=False)

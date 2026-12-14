@@ -245,7 +245,7 @@ impl qobject::PasteJob {
                                 Err(error) => {
                                     failed += 1;
                                     if error.destination_may_exist { changed.push(source.uri.clone()); }
-                                    ("error", crate::model::message("move_tree_incomplete", &[&error.to_string()]).to_string())
+                                    ("error", error.user_message())
                                 },
                             };
                             rows.push(json!({"name":display_name,"uri":source.uri.to_string(),"status":status,"detail":detail}));

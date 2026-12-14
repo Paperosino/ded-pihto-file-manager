@@ -125,7 +125,7 @@ Rectangle {
             // REQ-A11Y-012: the size is repeated in the row description; the column itself
             // is decoration for AT, which must not read the same number twice.
             Accessible.ignored: true
-            text: Format.dataSizeText(row.sizeBytes) || "—"
+            text: Format.dataSizeText(row.controller.activeDirectoryModel.sortField === 3 ? row.allocatedBytes : row.sizeBytes) || "—"
             horizontalAlignment: Text.AlignRight
             anchors.verticalCenter: parent.verticalCenter
             x: nameColumn.x + nameColumn.width + parent.gap
@@ -264,6 +264,7 @@ Rectangle {
     }
     readonly property string accessibilityItemDescription: {
         const parts = [itemKindText]
+        if (controller.activeDirectoryModel.sortField === 3 && allocatedBytes.length) parts.push(qsTr("On disk: %1").arg(Format.dataSizeText(allocatedBytes)))
         const sizeText = Format.dataSizeText(sizeBytes)
         if (!isDirectory && kindId !== "directory" && sizeText.length) parts.push(sizeText)
         if (modifiedAvailable) parts.push(qsTr("modified %1").arg(Format.relativeTimeText(modifiedText)))

@@ -4,6 +4,8 @@ exclude = ["vendor/qt-build-utils", "vendor/suppaftp"]
 members = ["crates/hics-fm-backend-gvfs", "crates/hics-fm-storage", "crates/hics-fm-search", "crates/hics-fm-unicode", "crates/hics-fm-core", "crates/hics-fm-vfs", "crates/hics-fm-backend-local", "crates/hics-fm-cli", "crates/hics-fm-qt", "crates/hics-fm-app", "crates/hics-fm-ops"]
 
 [workspace.package]
+# Local Git repository until a public remote is configured.
+repository = "file:///home/paperos/Prog/ded-pihto-file-manager"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.85"

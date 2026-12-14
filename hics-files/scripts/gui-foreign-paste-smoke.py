@@ -18,6 +18,7 @@ parser.add_argument("--binary", type=Path, default=root / "target/debug/hics-fm-
 parser.add_argument("--output", type=Path, required=True, help="Fresh evidence directory")
 parser.add_argument("--cut", action="store_true")
 parser.add_argument("--expect-unsupported", action="store_true", help="Require explicit rejection on stock Qt, without mutations")
+parser.add_argument("--profile", choices=["nautilus","dolphin","thunar"])
 parser.add_argument("--peer-binary", type=Path, required=True)
 parser.add_argument("--trigger", choices=["context", "keyboard"], required=True)
 parser.add_argument("--qt-wayland-runtime", type=Path, help="Private exact-version runtime prefix with lib/ and manifest.json; never installs system Qt")
@@ -69,6 +70,8 @@ environment = dict(
     HICS_FM_EXPECTED_ROWS="2",
 )
 # Allows a verified, extracted package without installing or changing system libraries.
+if args.profile:
+    environment["HICS_TEST_OFFER_PROFILE"] = args.profile
 environment["LD_LIBRARY_PATH"] = str(prefix / "lib") + ":" + str(prefix / "lib/weston")
 environment["HICS_FM_NATIVE_PEER_LD_LIBRARY_PATH"] = environment["LD_LIBRARY_PATH"]
 if qt_runtime:
@@ -117,6 +120,14 @@ try:
     assert '"hicsClipboardExtension":false' in log, "peer did not attest stock Qt"
     assert '"pointerEntered":true' in log, "peer did not receive native pointer Enter"
     assert '"published":true' in log, "peer did not publish"
+    if args.profile:
+        marker = next(line for line in log.splitlines() if '"offerProfile"' in line)
+        offer = json.loads(marker[marker.index('{'):])
+        gnome = 'x-special/gnome-copied-files'
+        profile_formats = {'nautilus': {gnome,'text/uri-list'}, 'thunar': {gnome},
+                    'dolphin': {'text/uri-list','application/x-kde-cutselection'}}
+        assert offer['offerProfile'] == args.profile and set(offer['offered']) == profile_formats[args.profile], offer
+        result['offer'] = offer
     result["peerUsesStockQt"] = True
     result["peerNativePointerEnter"] = True
     assert "hics-fm-qml:" not in log and "hics-fm-app: GUI exited" not in log, log[-5000:]

@@ -174,8 +174,22 @@ pub struct CopyProgressSnapshot {
 }
 /// Constant-memory latest-value transfer observation. Never calls user/UI code.
 #[derive(Debug, Default)]
-pub struct CopyProgress(std::sync::Mutex<CopyProgressSnapshot>);
+pub struct CopyProgress(
+    std::sync::Mutex<CopyProgressSnapshot>,
+    std::sync::Mutex<Option<hics_fm_core::Uri>>,
+);
 impl CopyProgress {
+    /// Record the actual exclusive name, including any keep-both suffix.
+    pub fn direct_publication(&self, path: &hics_fm_core::Uri) {
+        *self.1.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(path.clone());
+    }
+
+    /// Diagnostic only. The name may have been replaced since publication.
+    #[must_use]
+    pub fn direct_path(&self) -> Option<hics_fm_core::Uri> {
+        self.1.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
+    }
+
     /// Read a consistent observation without waiting for disk work.
     #[must_use]
     pub fn snapshot(&self) -> CopyProgressSnapshot {
@@ -183,6 +197,7 @@ impl CopyProgress {
     }
     /// Begin a fresh backend attempt using the pinned source size.
     pub fn begin(&self, total_bytes: u64) {
+        *self.1.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = None;
         let mut state = self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let Some(attempt) = state.attempt.checked_add(1) else {
             // Exhausted telemetry identity never wraps into an old observation epoch.
@@ -228,10 +243,8 @@ mod progress_tests {
         progress.begin(100);
         progress.advance_to(95);
         assert_eq!(progress.snapshot().attempt, first + 1);
-        let exhausted = CopyProgress(std::sync::Mutex::new(CopyProgressSnapshot {
-            attempt: u64::MAX,
-            ..CopyProgressSnapshot::default()
-        }));
+        let exhausted = CopyProgress::default();
+        exhausted.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner).attempt = u64::MAX;
         for _ in 0..2 {
             exhausted.begin(100);
             exhausted.advance_to(100);

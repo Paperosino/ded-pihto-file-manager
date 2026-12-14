@@ -517,6 +517,34 @@ impl Journal {
         }
         Ok(journal)
     }
+    /// Discover the last reversible batch without taking the process writer lock.
+    /// Never offer an inverse as another forward action, or cross a later mutation.
+    pub fn latest_batch(path: &Path) -> Result<Option<OpId>, JournalError> {
+        let journal = Self::open_snapshot(path, Limits::default())?;
+        if journal.tail_offset.is_some() || journal.unresolved().next().is_some() {
+            return Ok(None);
+        }
+        let Some(event) = journal.events.last() else { return Ok(None) };
+        Ok((matches!(event.kind, EventKind::Commit { warnings: None, .. })
+            && journal.batch_available(event.op)?)
+        .then_some(event.op))
+    }
+
+    pub(crate) fn batch_available(&self, id: OpId) -> Result<bool, JournalError> {
+        let cutoff = history_cutoff()?;
+        Ok(self.state(id) == Some(State::Committed)
+            && self.events.iter().any(|e| {
+                e.op == id && matches!(e.kind, EventKind::BatchBegin { undo_of: None, .. })
+            })
+            && self.events.iter().any(|e| {
+                e.op == id && matches!(e.kind, EventKind::Commit { .. }) && e.ts >= cutoff
+            })
+            && !self.events.iter().any(|e| {
+                matches!(e.kind,EventKind::BatchBegin{undo_of:Some(parent),..} if parent==id)
+                    && self.state(e.op) != Some(State::RolledBack)
+            }))
+    }
+
     /// Valid preceding events, in original order.
     pub fn events(&self) -> &[Event] {
         &self.events
@@ -551,6 +579,15 @@ impl Journal {
     /// Reserve terminal-event capacity before mutation. The writer protects this budget
     /// from all other appends until commit/abort. This is not a retention policy.
     pub fn reserve(&mut self, op: OpId, events: usize, bytes: usize) -> Result<(), JournalError> {
+        self.reserve_protecting(op, events, bytes, None)
+    }
+    pub(crate) fn reserve_protecting(
+        &mut self,
+        op: OpId,
+        events: usize,
+        bytes: usize,
+        original: Option<OpId>,
+    ) -> Result<(), JournalError> {
         self.writable()?;
         if self.states.contains_key(&op) || self.reservations.contains_key(&op) || events < 2 {
             return Err(JournalError::Invalid("invalid reservation"));
@@ -558,62 +595,63 @@ impl Journal {
         if events > self.limits.events || bytes > self.limits.bytes {
             return Err(JournalError::Capacity);
         }
-        self.retain_history()?;
+        self.retain_history(original)?;
         self.space(op, events, bytes, true)?;
         self.reservations.insert(op, (events, bytes));
         Ok(())
     }
     // Compact only independent, settled operations. Never discard recovery evidence,
     // retained payloads, linked inverses or a reservation that has not yet begun.
-    fn retain_history(&mut self) -> Result<(), JournalError> {
+    fn retain_history(&mut self, original: Option<OpId>) -> Result<(), JournalError> {
         use std::collections::BTreeSet;
         let reserved = self.reservations.keys().filter(|id| !self.states.contains_key(id)).count();
         let full = self.states.len() + reserved >= self.limits.operations;
-        let now = SystemTime::now().duration_since(UNIX_EPOCH).map_err(|_| JournalError::Clock)?;
-        let cutoff =
-            format_timestamp(now.saturating_sub(std::time::Duration::from_secs(30 * 86400)))?;
-        let mut expired = BTreeSet::new();
-        let protected: BTreeSet<_> = self
-            .events
-            .iter()
-            .filter(|e| e.retirement.is_some() || e.v != 1)
-            .map(|e| e.op)
-            .collect();
-        let mut oldest = None;
-        for event in &self.events {
-            if event.retirement.is_some()
-                || event.v != 1
-                || self.reservations.contains_key(&event.op)
-            {
-                continue;
-            }
-            let settled = match event.kind {
-                EventKind::Commit { warnings: None, .. } => {
-                    self.state(event.op) == Some(State::Committed)
-                },
-                EventKind::Abort { .. } => {
-                    self.state(event.op) == Some(State::Aborted)
-                        && !self.last_steps.contains_key(&event.op)
-                },
-                _ => false,
+        let cutoff = history_cutoff()?;
+        // A persisted inverse depends on its forward plan. Retire the whole
+        // connected group or keep it intact, including rolled-back retries.
+        let mut roots = std::collections::BTreeMap::new();
+        let mut protected = BTreeSet::new();
+        let mut terminal = std::collections::BTreeMap::new();
+        for (index, event) in self.events.iter().enumerate() {
+            let group = match event.kind {
+                EventKind::BatchBegin { undo_of: Some(id), .. } => *roots.get(&id).unwrap_or(&id),
+                _ => *roots.get(&event.op).unwrap_or(&event.op),
             };
-            if !settled {
-                continue;
+            roots.insert(event.op, group);
+            if event.retirement.is_some()
+                || !matches!(event.v, 1 | 3)
+                || original == Some(event.op)
+                || self.reservations.contains_key(&event.op)
+                || matches!(self.state(event.op), Some(State::Pending) | None)
+                || self.state(event.op) == Some(State::Aborted)
+                    && self.last_steps.contains_key(&event.op)
+                || matches!(event.kind, EventKind::Commit { warnings: Some(_), .. })
+            {
+                protected.insert(group);
             }
-            if !full && event.ts >= cutoff {
-                continue;
-            }
-            if protected.contains(&event.op) {
-                continue;
-            }
-            oldest.get_or_insert(event.op);
-            if event.ts.len() == cutoff.len() && event.ts.ends_with('Z') && event.ts < cutoff {
-                expired.insert(event.op);
+            if matches!(
+                event.kind,
+                EventKind::Commit { .. } | EventKind::Abort { .. } | EventKind::BatchRolledBack
+            ) {
+                terminal.insert(group, (index, &event.ts));
             }
         }
-        if full && expired.is_empty() {
-            expired.insert(oldest.ok_or(JournalError::Capacity)?);
+        terminal.retain(|group, _| !protected.contains(group));
+        let mut retired: BTreeSet<_> = terminal
+            .iter()
+            .filter_map(|(id, (_, ts))| {
+                (ts.len() == cutoff.len() && ts.ends_with('Z') && **ts < cutoff).then_some(*id)
+            })
+            .collect();
+        if full && retired.is_empty() {
+            let oldest =
+                terminal.iter().min_by_key(|(_, (i, _))| *i).ok_or(JournalError::Capacity)?;
+            retired.insert(*oldest.0);
         }
+        let expired: BTreeSet<_> = roots
+            .into_iter()
+            .filter_map(|(id, group)| retired.contains(&group).then_some(id))
+            .collect();
         if expired.is_empty() {
             return Ok(());
         }
@@ -1195,6 +1233,10 @@ fn check_named_file(file: &File, path: &Path) -> Result<(), JournalError> {
     Ok(())
 }
 
+fn history_cutoff() -> Result<String, JournalError> {
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).map_err(|_| JournalError::Clock)?;
+    format_timestamp(now.saturating_sub(std::time::Duration::from_secs(30 * 86400)))
+}
 fn timestamp() -> Result<String, JournalError> {
     format_timestamp(SystemTime::now().duration_since(UNIX_EPOCH).map_err(|_| JournalError::Clock)?)
 }

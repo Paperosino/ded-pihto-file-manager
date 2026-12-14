@@ -188,3 +188,54 @@ async fn cached_listing_does_not_weaken_a_refreshed_persistent_identity()
     }
     Ok(())
 }
+
+#[tokio::test]
+async fn hardlink_partitions_and_timestamp_boundaries_match_disk()
+-> Result<(), Box<dyn std::error::Error>> {
+    use std::time::UNIX_EPOCH;
+    let root = tempfile::tempdir()?;
+    let uri = Uri::from_absolute_bytes(root.path().as_os_str().as_bytes())?;
+    // Deterministic varying cardinalities, including non-UTF-8 leaf names.
+    for i in 0_u8..24 {
+        let file = root.path().join(format!("original-{i}"));
+        let handle = fs::File::create(&file)?;
+        let instant = match i % 3 {
+            0 => UNIX_EPOCH,
+            1 => UNIX_EPOCH - Duration::from_nanos(1),
+            _ => UNIX_EPOCH + Duration::new(1_600_000_000, 123_456_789),
+        };
+        handle.set_modified(instant)?;
+        for j in 0..(i % 5) {
+            fs::hard_link(
+                &file,
+                root.path().join(OsString::from_vec(vec![0xff, b'A' + i, b'0' + j])),
+            )?;
+        }
+    }
+    let rows = observed_entries(&uri).await?;
+    assert_eq!(rows.len(), 70);
+    let mut groups = vec![];
+    for row in rows {
+        let disk = fs::symlink_metadata(root.path().join(OsStr::from_bytes(row.name.as_bytes())))?;
+        let id = row.local_identity.ok_or("identity")?;
+        let t = row.modified.ok_or("mtime")?;
+        assert_eq!((t.sec, i64::from(t.nsec)), (disk.mtime(), disk.mtime_nsec()));
+        let pair = (disk.dev(), disk.ino());
+        for &(other, other_pair) in &groups {
+            assert_eq!(
+                id.matches_observation(other),
+                pair == other_pair,
+                "identity partition for {:?}",
+                row.name
+            );
+        }
+        groups.push((id, pair));
+        let mut changed = id;
+        changed.device_minor ^= 1;
+        assert!(!id.matches_observation(changed));
+        changed = id;
+        changed.device_major ^= 1;
+        assert!(!id.matches_observation(changed));
+    }
+    Ok(())
+}

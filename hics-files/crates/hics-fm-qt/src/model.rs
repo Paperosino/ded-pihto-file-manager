@@ -650,7 +650,7 @@ impl TreeDeleteSelectionIntent {
             revision,
             lead,
             generation: model.rust().generation,
-            order: if tree { model.tree_context_order() } else { Vec::new() },
+            order: if tree { model.tree_context_order() } else { model.context_order() },
         }
     }
     fn candidates(&self, targets: &BTreeSet<String>) -> Vec<TreeReceipt> {
@@ -1696,9 +1696,7 @@ impl qobject::FolderModel {
                     successor,
                     cancellation.is_cancelled(),
                 );
-                if tree {
-                    model.as_mut().sync_selection_context();
-                }
+                model.as_mut().sync_selection_context();
                 model.as_mut().set_trashing(false);
                 if !summary.is_empty() {
                     model.as_mut().set_trash_error(QString::from(&summary));
@@ -1959,7 +1957,7 @@ impl qobject::FolderModel {
                             },
                             Err(error) => {
                                 source_may_have_changed |= error.destination_may_exist;
-                                failures.push(message("move_tree_incomplete", &[&error.to_string()]).to_string());
+                                failures.push(error.user_message());
                             },
                         }
                         // No later selection is moved while the retained result needs review.
@@ -4986,9 +4984,9 @@ mod tree_delete_selection_tests {
         assert!(selection(&intent.owner).is_empty());
     }
     #[test]
-    fn non_tree_intent_has_no_successor_authority_even_with_a_retained_nested_lead() {
+    fn empty_projection_has_no_successor_authority_even_with_a_retained_nested_lead() {
         let (mut intent, order) = fixture();
-        // The flat entry point captures no Tree order, regardless of an older Tree cache.
+        // An empty projection must never borrow candidates from an older Tree cache.
         intent.order.clear();
         assert!(intent.candidates(&BTreeSet::from([order[1].0.clone()])).is_empty());
         intent.apply(&intent.owner, 7, &order[1..2], Some(order[2].clone()), false);

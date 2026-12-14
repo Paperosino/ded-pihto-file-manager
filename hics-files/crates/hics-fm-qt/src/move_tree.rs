@@ -30,6 +30,19 @@ pub(crate) struct MoveTreeFailure {
     pub recovery: Option<MoveTreeRecovery>,
     pub detail: String,
 }
+impl MoveTreeFailure {
+    pub(crate) fn user_message(&self) -> String {
+        if self.phase == "copy_with_links" {
+            crate::model::message(
+                "move_links_incomplete",
+                &[self.source.as_str(), self.target.as_str(), &self.detail],
+            )
+            .to_string()
+        } else {
+            crate::model::message("move_tree_incomplete", &[&self.to_string()]).to_string()
+        }
+    }
+}
 impl std::fmt::Display for MoveTreeFailure {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
@@ -204,7 +217,14 @@ pub(crate) async fn move_directory_across_filesystems(
             context.child(),
         )
         .await
-        .map_err(|error| failed("copy", true, None, error.to_string()))?;
+        .map_err(|error| {
+            failed(
+                if plan.hardlink_groups.is_empty() { "copy" } else { "copy_with_links" },
+                true,
+                None,
+                error.to_string(),
+            )
+        })?;
     let pairs = hics_fm_ops::retirement_coverage(&plan, &receipts, target)
         .map_err(|error| failed("receipt_coverage", true, None, error.to_string()))?;
     let nodes = pairs

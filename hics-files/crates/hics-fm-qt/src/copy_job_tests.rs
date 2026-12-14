@@ -860,8 +860,16 @@ async fn hardlink_groups_and_cancellation_do_not_publish_unintended_copies()
         &mut |_| {},
     )
     .await;
-    assert_eq!((report.copied, report.failed), (0, 2));
-    assert_eq!(std::fs::read_dir(&target)?.count(), 0);
+    assert_eq!((report.copied, report.failed), (2, 0), "{:?}", report.rows);
+    use std::os::unix::fs::MetadataExt;
+    let first = target.join("a").metadata()?;
+    assert_eq!(first.ino(), target.join("b").metadata()?.ino());
+    assert_ne!(first.ino(), a.metadata()?.ino());
+    assert_eq!(first.nlink(), 2);
+    assert_eq!(report.bytes, 8);
+    assert_eq!(report.snapshot_value(true)["bytesTotal"], "8");
+    let target = temp.path().join("cancel");
+    std::fs::create_dir(&target)?;
     let context = OpContext::new(DirGeneration(2));
     let cancel = context.cancellation.clone();
     let report = run_batch(
@@ -1017,6 +1025,7 @@ async fn recursive_batch_links_keep_both_and_saved_report() -> Result<(), Box<dy
     )
     .await;
     assert_eq!((report.phase, report.copied, report.failed), (3, 2, 0), "{}", report.encode(true));
+    assert_eq!(report.snapshot_value(true)["bytesTotal"], "9");
     assert!(report.rows[0]["completedSteps"].as_array().is_some_and(|s| s.len() == 7));
     let copied = target.join("tree (2)");
     assert_eq!(std::fs::read(copied.join("a"))?, b"tree data");

@@ -263,6 +263,7 @@ pub(crate) fn decode_sort_field(field: i32) -> Option<SortField> {
         0 => Some(SortField::Name),
         1 => Some(SortField::Size),
         2 => Some(SortField::Modified),
+        3 => Some(SortField::Allocated),
         _ => None,
     }
 }
@@ -276,6 +277,7 @@ pub(crate) fn compare_entries(
             name: entry.name.as_bytes(),
             directory: entry.kind == EntryKind::Directory,
             size: entry.size,
+            allocated: entry.allocated.filter(|_| entry.kind == EntryKind::File),
             modified: entry.modified.map(|time| (time.sec, time.nsec)),
             id: entry.id,
         }
@@ -305,7 +307,8 @@ pub(crate) async fn enrich_sort_metadata(
         let mut indices = Vec::new();
         let mut targets = Vec::new();
         for (index, entry) in entries.iter().enumerate().take(end).skip(start) {
-            if (field == SortField::Size && entry.size.is_some())
+            if (field == SortField::Allocated && entry.allocated.is_some())
+                || (field == SortField::Size && entry.size.is_some())
                 || (field == SortField::Modified && entry.modified.is_some())
             {
                 continue;
@@ -332,6 +335,7 @@ pub(crate) async fn enrich_sort_metadata(
         )
         .await?;
         for (index, metadata) in indices.into_iter().zip(metadata) {
+            entries[index].allocated = metadata.blocks.and_then(|n| n.checked_mul(512));
             entries[index].size = metadata.size;
             entries[index].modified = metadata.mtime;
         }

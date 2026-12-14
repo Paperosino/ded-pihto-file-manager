@@ -112,7 +112,11 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_CROSSFS_MOVE") == 1) {
         if (cross.stage == 6) return;
         if (cross.stage == 5) {
             const bool tree = qEnvironmentVariable("HICS_FM_TEST_CROSSFS_KIND") != QStringLiteral("file");
-            if (projection->rowCount() != (tree ? 1 : 2)) { fail("unexpected source model projection after retention"); return; }
+            const bool denied = qEnvironmentVariableIntValue("HICS_TEST_DENY_HARDLINK")==1;
+            if (denied && !model->property("trashError").toString().contains("жёстких ссылок")) {
+                fail("missing hardlink warning");return;
+            }
+            if (projection->rowCount() != (tree && !denied ? 1 : 2)) { fail("unexpected source model projection after retention"); return; }
             if (qEnvironmentVariableIntValue("HICS_FM_TEST_CROSSFS_RESTORE") == 1) {
                 if (!tree || !click("errorOperationJournal")) { fail("restore journal action unavailable"); return; }
                 cross.stage = 7; tick(); return;

@@ -559,6 +559,7 @@ struct Report {
     pause: PauseStatus,
     error: String,
     rows: Vec<Value>,
+    bytes_total: Option<u128>,
     required_bytes: Option<u128>,
     available_bytes: Option<u128>,
     /// Which warning the interface shows: "short", "unknown", "unreadable" or empty
@@ -569,6 +570,7 @@ struct Report {
     /// The interface names these, because "3 of 5 copied" hides that one of them may be
     /// incomplete after an interruption.
     direct_copies: usize,
+    uncertain_direct: Option<(String, u64)>,
     /// The mode this copy will run in: "safe" or "direct" (REQ-OPS-955).
     ///
     /// It starts at "safe" because staging is what the product does unless the measurement
@@ -595,10 +597,12 @@ impl Default for Report {
             pause: PauseStatus::Running,
             error: String::new(),
             rows: Vec::new(),
+            bytes_total: None,
             required_bytes: None,
             available_bytes: None,
             space_warning_kind: String::new(),
             direct_copies: 0,
+            uncertain_direct: None,
             // Staging is what the product does unless the measurement says otherwise.
             copy_safety: "safe".to_string(),
         }
@@ -613,7 +617,7 @@ impl Report {
         self.snapshot_value(rows).to_string()
     }
     fn snapshot_value(&self, rows: bool) -> Value {
-        json!({"currentIsTree":self.current_is_tree,"checkedSources":self.checked_sources,"pauseStatus":match self.pause { PauseStatus::Running=>"running",PauseStatus::Requested=>"requested",PauseStatus::Paused=>"paused" },"currentSpeedBps":self.estimate.speed_bps,"currentEtaSeconds":self.estimate.eta_seconds,"currentStalled":self.estimate.stalled,"currentBytes":self.transfer.logical_bytes.to_string(),"currentTotalBytes":self.transfer.total_bytes.map(|n|n.to_string()),"currentStage":match self.transfer.stage { CopyStage::Preparing=>"preparing",CopyStage::Data=>"data",CopyStage::Finalizing=>"finalizing" },"requiredBytes":self.required_bytes.map(|n|n.to_string()),"availableBytes":self.available_bytes.map(|n|n.to_string()),"spaceWarningKind":self.space_warning_kind,"directCopies":self.direct_copies,"copySafety":self.copy_safety,"phase":self.phase,"total":self.total,"processed":self.processed,"copied":self.copied,"failed":self.failed,"warnings":self.warnings,"bytes":self.bytes.to_string(),"current":self.current,"error":self.error,"rows":if rows { self.rows.iter().take(200).map(|row| json!({"name":row["name"],"status":row["status"],"detail":row["detail"].as_str().unwrap_or_default().chars().take(512).collect::<String>()})).collect::<Vec<_>>() } else { Vec::new() },"truncated":self.processed>200})
+        json!({"bytesTotal":self.bytes_total.map(|n|n.to_string()),"uncertainDirect":self.uncertain_direct.as_ref().map(|(uri,count)|json!({"uri":uri,"bytes":count.to_string()})),"currentIsTree":self.current_is_tree,"checkedSources":self.checked_sources,"pauseStatus":match self.pause { PauseStatus::Running=>"running",PauseStatus::Requested=>"requested",PauseStatus::Paused=>"paused" },"currentSpeedBps":self.estimate.speed_bps,"currentEtaSeconds":self.estimate.eta_seconds,"currentStalled":self.estimate.stalled,"currentBytes":self.transfer.logical_bytes.to_string(),"currentTotalBytes":self.transfer.total_bytes.map(|n|n.to_string()),"currentStage":match self.transfer.stage { CopyStage::Preparing=>"preparing",CopyStage::Data=>"data",CopyStage::Finalizing=>"finalizing" },"requiredBytes":self.required_bytes.map(|n|n.to_string()),"availableBytes":self.available_bytes.map(|n|n.to_string()),"spaceWarningKind":self.space_warning_kind,"directCopies":self.direct_copies,"copySafety":self.copy_safety,"phase":self.phase,"total":self.total,"processed":self.processed,"copied":self.copied,"failed":self.failed,"warnings":self.warnings,"bytes":self.bytes.to_string(),"current":self.current,"error":self.error,"rows":if rows { self.rows.iter().take(200).map(|row| json!({"name":row["name"],"status":row["status"],"detail":row["detail"].as_str().unwrap_or_default().chars().take(512).collect::<String>()})).collect::<Vec<_>>() } else { Vec::new() },"truncated":self.processed>200})
     }
     fn committed(
         &mut self,
@@ -764,7 +768,7 @@ async fn run_batch(
         return Report::failure("Папка назначения изменилась. Вставка остановлена.".into());
     }
     let mut preflight = Vec::with_capacity(sources.len());
-    let mut identities = BTreeMap::new();
+    let mut estimated = std::collections::BTreeSet::new();
     let mut trees = BTreeMap::new();
     let mut tree_entries = 0_usize;
     let mut tree_uri_bytes = 0_usize;
@@ -800,13 +804,6 @@ async fn run_batch(
             }
             Ok(metadata)
         });
-        if let Ok(metadata) = &metadata {
-            if let Some(id) = metadata.local_identity {
-                *identities
-                    .entry((id.device_major, id.device_minor, id.inode))
-                    .or_insert(0_usize) += 1;
-            }
-        }
         if let Ok(m) = &metadata {
             if m.kind == EntryKind::Directory {
                 let planned = preflight_step(
@@ -881,6 +878,29 @@ async fn run_batch(
         report.phase = 3;
         return report;
     }
+    // Count actual file transfers. Each tree has its own hardlink scope.
+    // Keep logical bytes separate from allocation rounding and safe-space margins.
+    let mut sizes: Vec<_> = preflight
+        .iter()
+        .filter_map(|m| m.as_ref().ok())
+        .filter(|m| {
+            m.kind == EntryKind::File
+                && m.local_identity.is_none_or(|id| estimated.insert(link_key(id)))
+        })
+        .map(|m| m.size)
+        .collect();
+    for tree in trees.values() {
+        let aliases: std::collections::BTreeSet<_> =
+            tree.hardlink_groups.iter().flat_map(|g| g.iter().skip(1).copied()).collect();
+        sizes.extend(
+            tree.entries
+                .iter()
+                .enumerate()
+                .filter(|(i, n)| n.entry.kind == EntryKind::File && !aliases.contains(i))
+                .map(|(_, n)| n.entry.size),
+        );
+    }
+    report.bytes_total = estimate_bytes(sizes.iter().copied(), 1);
     // A full-data estimate is deliberately conservative for sparse files/reflinks.
     // It is neither a reservation nor a bound on metadata/quota usage.
     let mut max_name_bytes = 255;
@@ -913,27 +933,7 @@ async fn run_batch(
                 return report;
             }
             report.available_bytes = Some(space.available_bytes);
-            report.required_bytes = estimate_bytes(
-                preflight
-                    .iter()
-                    .filter_map(|m| m.as_ref().ok())
-                    .filter(|m| {
-                        m.kind == EntryKind::File
-                            && m.local_identity.is_some_and(|id| {
-                                identities.get(&(id.device_major, id.device_minor, id.inode))
-                                    == Some(&1)
-                            })
-                    })
-                    .map(|m| m.size)
-                    .chain(
-                        trees
-                            .values()
-                            .flat_map(|plan| plan.entries.iter())
-                            .filter(|n| n.entry.kind == EntryKind::File)
-                            .map(|n| n.entry.size),
-                    ),
-                space.allocation_unit,
-            );
+            report.required_bytes = estimate_bytes(sizes.into_iter(), space.allocation_unit);
             // REQ-OPS-948: the warning states the mode, the reason and the consequence
             // before anything is copied. The text is built in QML from these numbers, because
             // a message assembled here can only ever be in one language.
@@ -989,13 +989,25 @@ async fn run_batch(
     // this batch runs, and every remaining element would then fail. The space is therefore
     // re-measured as the batch proceeds, and an element that no longer fits stops it with an
     // honest report instead of a run of identical failures.
+    let mut published = BTreeMap::<_, (Uri, Option<hics_fm_vfs::LocalIdentity>, _)>::new();
     const SPACE_RECHECK_INTERVAL: usize = 16;
     for (index, (captured, metadata)) in sources.into_iter().zip(preflight).enumerate() {
         let source = captured.uri;
-        let next_needed = metadata.as_ref().ok().and_then(|value| value.size).map_or(0, u128::from);
+        let group = metadata
+            .as_ref()
+            .ok()
+            .filter(|m| m.kind == EntryKind::File)
+            .and_then(|m| m.local_identity)
+            .map(link_key);
+        let sibling = group.and_then(|key| published.get(&key)).cloned();
+        let next_needed = if sibling.is_some() {
+            0
+        } else {
+            metadata.as_ref().ok().and_then(|value| value.size).map_or(0, u128::from)
+        };
         // A user who explicitly accepted low space has already made this decision; the
         // re-check must not overrule it, or the confirmation would be meaningless.
-        let recheck = if index % SPACE_RECHECK_INTERVAL == 0 { index == 0 } else { false };
+        let recheck = index % SPACE_RECHECK_INTERVAL == 0;
         if !batch.allow_low_space && (recheck || next_needed > 0) {
             let space = mounts
                 .preflight(&target, &context, |ctx| backend.filesystem_space(&target, ctx))
@@ -1055,20 +1067,6 @@ async fn run_batch(
                 continue;
             },
         };
-        if metadata.kind == EntryKind::File
-            && metadata.local_identity.is_some_and(|id| {
-                identities.get(&(id.device_major, id.device_minor, id.inode)).copied().unwrap_or(0)
-                    > 1
-            })
-        {
-            report.failed += 1;
-            report.item(
-                &source,
-                "error",
-                "Копирование группы жёстких ссылок пока недоступно.".into(),
-            );
-            continue;
-        }
         let name = match source
             .local_bytes()
             .rsplit(|b| *b == b'/')
@@ -1137,6 +1135,36 @@ async fn run_batch(
                             Err(failure.error)
                         },
                     }
+                } else if let Some((first, identity, stamp)) = sibling {
+                    // The receipt names the newly copied inode, never the original.
+                    // Reject a replaced or edited alias before linking to that receipt.
+                    let current = backend
+                        .stat(&source, Follow::NoFollow, StatSync::Refresh, copy_context.child())
+                        .await?;
+                    if current.kind != EntryKind::File
+                        || !metadata
+                            .local_identity
+                            .zip(current.local_identity)
+                            .is_some_and(|(a, b)| a.matches_observation(b))
+                        || (current.size, current.mtime, current.ctime) != stamp
+                    {
+                        return Err(VfsError::SourceChanged { uri: source.clone() }.into());
+                    }
+                    let id = identity
+                        .ok_or_else(|| VfsError::DestinationChanged { uri: first.clone() })?;
+                    single_receipt(
+                        copy_named(
+                            engine,
+                            backend,
+                            first,
+                            destination.clone(),
+                            NamedCopy::Hardlink(id, target_identity),
+                            ConflictNaming { keep_both: batch.keep_both, max_name_bytes },
+                            copy_context,
+                        )
+                        .await
+                        .map_err(|f| f.error)?,
+                    )
                 } else if metadata.kind == EntryKind::Symlink {
                     let symlink_options =
                         SymlinkCopyOptions::from_source(&metadata, target_identity, options)?;
@@ -1208,6 +1236,16 @@ async fn run_batch(
         report.pause = PauseStatus::Running;
         match result {
             Ok(receipt) => {
+                if let (Some(key), Some(copy)) = (group, receipt.copied) {
+                    published.insert(
+                        key,
+                        (
+                            receipt.target.clone(),
+                            copy.published_identity,
+                            (metadata.size, metadata.mtime, metadata.ctime),
+                        ),
+                    );
+                }
                 report.copied += 1;
                 // REQ-OPS-955/951: the report has to say which mode actually ran, per item.
                 // A direct copy is not hidden behind an aggregate count: the user needs to
@@ -1289,6 +1327,10 @@ async fn run_batch(
                 report.item(&source, "error", error_message(&error));
                 report.completed_steps(&tree_receipts);
                 if let OperationError::Uncertain { op, .. } = &error {
+                    if let Some(actual) = transfer.direct_path() {
+                        report.uncertain_direct =
+                            Some((actual.to_string(), transfer.snapshot().logical_bytes));
+                    }
                     if let Some(Value::Object(row)) = report.rows.last_mut() {
                         row.insert("uncertain".into(), Value::Bool(true));
                         row.insert("operationId".into(), Value::String(op.to_string()));
@@ -1323,10 +1365,15 @@ fn receipt_has_warnings(r: &hics_fm_ops::Receipt) -> bool {
         || r.symlink.is_some_and(|c| !c.warnings.is_empty())
         || r.directory_metadata.is_some_and(|c| !c.warnings.is_empty())
 }
+fn link_key(id: hics_fm_vfs::LocalIdentity) -> (u32, u32, u64, Option<(i64, u32)>) {
+    (id.device_major, id.device_minor, id.inode, id.birth)
+}
+
 #[derive(Clone, Copy)]
 enum NamedCopy<'a> {
     File(CopyFileOptions),
     Link(SymlinkCopyOptions),
+    Hardlink(hics_fm_vfs::LocalIdentity, hics_fm_vfs::LocalIdentity),
     Tree(&'a TreePlan, CopyFileOptions),
 }
 fn single_receipt(
@@ -1441,6 +1488,7 @@ async fn copy_named(
         // in the shared engine remains authoritative if a writer wins this race.
         match match request {
             NamedCopy::File(options) => engine.execute(Mutation::CopyFile { source: source.clone(), target: candidate, options }, context.child()).await.map(|r| vec![r]),
+            NamedCopy::Hardlink(expected_source,expected_parent) => engine.execute(Mutation::Hardlink {source:source.clone(),target:candidate,expected_source,expected_parent},context.child()).await.map(|r|vec![r]),
             NamedCopy::Link(options) => engine.execute(Mutation::CopySymlink { source: source.clone(), target: candidate, options }, context.child()).await.map(|r| vec![r]),
             NamedCopy::Tree(plan, options) => {
                 let parent = options.expected_target_parent.ok_or_else(|| VfsError::InvalidInput("Идентичность назначения отсутствует.".into()))?;

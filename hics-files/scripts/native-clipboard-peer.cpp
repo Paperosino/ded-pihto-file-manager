@@ -7,6 +7,7 @@
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QJsonArray>
 #include <QMimeData>
 #include <QSocketNotifier>
 #include <QRasterWindow>
@@ -100,8 +101,16 @@ int main(int argc, char** argv) {
             else if (op == "publish") {
                 auto* mime = new QMimeData;
                 const auto formats = command.value("formats").toObject();
-                for (auto it = formats.begin(); it != formats.end(); ++it)
+                const auto profile = qEnvironmentVariable("HICS_TEST_OFFER_PROFILE");
+                for (auto it = formats.begin(); it != formats.end(); ++it) {
+                    if (profile == "dolphin" && it.key() == "x-special/gnome-copied-files") continue;
+                    if ((profile == "nautilus" || profile == "thunar") && it.key() == "application/x-kde-cutselection") continue;
+                    if (profile == "thunar" && it.key() == "text/uri-list") continue;
                     mime->setData(it.key(), QByteArray::fromBase64(it.value().toString().toLatin1()));
+                }
+                if (!profile.isEmpty()) {
+                    reply({{"offerProfile", profile}, {"offered", QJsonArray::fromStringList(mime->formats())}});
+                }
                 app.clipboard()->setMimeData(mime, mode);
                 reply({{"published", true}, {"mode", modeName}, {"owns", mode == QClipboard::Selection ? app.clipboard()->ownsSelection() : app.clipboard()->ownsClipboard()}});
             } else if (op == "read") {

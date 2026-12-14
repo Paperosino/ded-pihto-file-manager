@@ -68,6 +68,7 @@ QString hics_message(const QString& code, const QString& arguments)
     if (key == QLatin1String("paste_retained")) return tr("The copy was created, but the move was not completed. The source was kept. Operation: %1").arg(parts.value(0));
     if (key == QLatin1String("move_retained_unknown")) return tr("Not confirmed; inspect the operation journal.");
     if (key == QLatin1String("move_retained_review")) return tr("The copy was created, but the move needs review. Source data was retained; nothing was purged.\nSource: %1\nDestination: %2\nRetained location: %3\n%4").arg(parts.value(0), parts.value(1), parts.value(2), parts.value(3));
+    if (key == QLatin1String("move_links_incomplete")) return tr("Move stopped. Hard link preservation could not be confirmed. The source was kept at %1. Check the partial copy at %2.\n%3").arg(parts.value(0), parts.value(1), parts.value(2));
     if (key == QLatin1String("move_tree_incomplete")) return tr("The move was not completed. Check the source and destination before retrying.\n%1").arg(parts.value(0));
     if (key == QLatin1String("move_source_kept")) return tr("The copy was created, but the move was not completed. The source was not removed. Check both locations before retrying.\nSource: %1\nDestination: %2\n%3").arg(parts.value(0), parts.value(1), parts.value(2));
     if (key == QLatin1String("restore_source_done")) return tr("The source was restored to %1. The destination copy was kept.").arg(parts.value(0));

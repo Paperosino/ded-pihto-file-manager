@@ -816,7 +816,7 @@ FocusScope {
         const count = entryCount
         const sortField = activeDirectoryModel && activeDirectoryModel.sortField !== undefined
             ? activeDirectoryModel.sortField : 0
-        const field = sortField === 1 ? qsTr("size") : sortField === 2 ? qsTr("modified") : qsTr("name")
+        const field = sortField === 3 ? qsTr("on disk") : sortField === 1 ? qsTr("size") : sortField === 2 ? qsTr("modified") : qsTr("name")
         //% "The entry count is plural; the control says how many entries are visible."
         const entries = qsTr("%n entries", "", count)
         return qsTr("%1, sorted by %2").arg(entries).arg(field)
@@ -1554,8 +1554,8 @@ FocusScope {
         cancelRepresentationCursor()
         if (!activeDirectoryModel.count || activeDirectoryModel.busy || switching) return
         clearTypeAhead()
-        if ((modifiers & Qt.ShiftModifier) && currentIndex >= 0) activeDirectoryModel.anchorRange(currentIndex)
-        currentIndex = currentIndex < 0 ? 0 : Math.max(0, Math.min(activeDirectoryModel.count - 1, target))
+        if (modifiers & Qt.ShiftModifier) activeDirectoryModel.anchorRange(cursorRow)
+        currentIndex = currentIndex < 0 && !(modifiers & Qt.ShiftModifier) ? 0 : Math.max(0, Math.min(activeDirectoryModel.count - 1, target))
         if (!(modifiers & Qt.ControlModifier) || (modifiers & Qt.ShiftModifier))
             activeDirectoryModel.selectRow(currentIndex, selectionModifiers(modifiers))
         else activeDirectoryModel.moveSelectionCursor(currentIndex)
@@ -2135,15 +2135,28 @@ FocusScope {
         if (event.modifiers & (Qt.AltModifier | Qt.MetaModifier)) return
         if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && event.modifiers === Qt.ShiftModifier)) {
             if (!event.isAutoRepeat) {
-                const item = currentItem
+                const projected = columnsActive || galleryActive ? loader.item.currentIndex : cursorRow
+                let target = Math.max(0, projected)
+                if (activeDirectoryModel.selectedCount && !activeDirectoryModel.isRowSelected(target)) {
+                    for (let i = 0; i < activeDirectoryModel.count; ++i) {
+                        if (activeDirectoryModel.isRowSelected(i)) { target = i; break }
+                    }
+                }
+                const item = renameViewport ? renameViewport.itemAtIndex(target) : null
                 const position = item ? item.mapToItem(root, 0, item.height) : Qt.point(0, 0)
-                showContext(currentIndex, activeDirectoryModel.selectedCount > 0, position.x, position.y)
+                showContext(target, activeDirectoryModel.selectedCount > 0, position.x, position.y)
             }
             event.accepted = true
             return
         }
         switch (event.key) {
         case Qt.Key_Down:
+            if (event.modifiers & Qt.ShiftModifier) {
+                // In a one-row grid there is no cell below. Extend in display order.
+                const delta = icons && columns < activeDirectoryModel.count ? columns : 1
+                moveCursor(cursorRow + delta, event.modifiers)
+                break
+            }
             if (icons && currentIndex >= 0 && Math.floor(currentIndex / columns) === Math.floor((activeDirectoryModel.count - 1) / columns)) break
             moveCursor(currentIndex + columns, event.modifiers); break
         case Qt.Key_Up:

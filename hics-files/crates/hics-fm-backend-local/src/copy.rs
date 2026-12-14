@@ -245,6 +245,9 @@ fn copy_inner(
     let prepared = (|| -> Result<_, VfsError> {
         if let Some(progress) = &context.copy_progress {
             progress.begin(initial.size());
+            if direct {
+                progress.direct_publication(to);
+            }
         }
         let mut method = CopyMethod::NoData;
         let mut cloned = false;
@@ -622,12 +625,15 @@ mod tests {
         std::fs::write(&src, b"original")?;
         std::fs::write(&replacement, b"other")?;
         let mut swap = Ok(());
+        let mut ctx = context();
+        let progress = std::sync::Arc::new(hics_fm_vfs::CopyProgress::default());
+        ctx.copy_progress = Some(progress.clone());
         let result = copy_inner(
             &uri(&src)?,
             &uri(&dst)?,
             options(),
             hics_fm_core::choose_mode(8, Some(0), 1024),
-            &context(),
+            &ctx,
             |step| {
                 if matches!(step, Checkpoint::BeforePublish) {
                     swap = std::fs::rename(&replacement, &dst);
@@ -635,6 +641,10 @@ mod tests {
             },
         );
         swap?;
+        assert_eq!(progress.direct_path(), Some(uri(&dst)?));
+        assert_eq!(progress.snapshot().logical_bytes, 8);
+        progress.begin(1);
+        assert!(progress.direct_path().is_none());
         assert!(matches!(result, Err(VfsError::Published { .. })));
         assert_eq!(std::fs::read(dst)?, b"other");
         Ok(())
