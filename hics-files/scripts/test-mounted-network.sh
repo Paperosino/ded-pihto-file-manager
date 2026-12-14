@@ -50,7 +50,7 @@ if [[ -n $mtp_package ]]; then
     cp "$CARGO_TARGET_DIR/debug/hics-fm-mtp" root/usr/bin/
     for i in {1..100};do printf 'image-%s' "$i" >"data/photo-$i.jpg";done
     truncate -s 96M data/large.bin
-    usb=(-device qemu-xhci -device "usb-mtp,rootdir=$PWD/data,readonly=on")
+    usb=(-trace "enable=usb_mtp_command,file=$PWD/containers.log" -device usb-ehci -device "usb-mtp,rootdir=$PWD/data,readonly=on")
     bsdtar xf "$mtp_package" -C root usr
     cp -L /usr/bin/{dbus-daemon,dbus-uuidgen,udevadm} root/usr/bin/
     cp --parents /usr/lib/{gvfsd,gvfsd-fuse,gio/modules/libgvfsdbus.so,udev/mtp-probe,systemd/libsystemd-shared*.so} \
@@ -100,8 +100,11 @@ check live
 umount /mnt
 timeout 10 mount -i -t nfs -o addr=127.0.0.1,clientaddr=127.0.0.1,vers=4.2,hard,actimeo=0 127.0.0.1:/ /mnt
 rpc.nfsd 0
+check preflight &
+preflight=$!
 check cancel
 check timeout
+wait "$preflight"
 rpc.nfsd -N 3 4
 check live
 umount /mnt
@@ -181,14 +184,24 @@ chmod +x root/init
 if [[ ${HICS_NATIVE_ONLY:-0} == 1 ]]; then touch root/native-only; fi
 if [[ ${HICS_NATIVE_ONLY:-0} == 2 ]]; then touch root/native-only root/disconnect; fi
 mkfs.ext4 -q -F -d root disk 512M
+if [[ ${HICS_NATIVE_ONLY:-0} == 1 ]];then
+    ( timeout 20 bash -c 'until grep -qs MTP-WAIT-EVENT boot.log; do sleep 0.05; done' && printf new >data/new.jpg ) &
+    changed=$!
+fi
 timeout 75 qemu-system-x86_64 -accel kvm -cpu host -m 768 -smp 2 -kernel /lib/modules/$v/vmlinuz -drive file=disk,if=virtio,format=raw -net none "${usb[@]}" -display none -serial stdio -no-reboot -append 'root=/dev/vda rw init=/init console=ttyS0 quiet panic=1' >boot.log 2>&1
 
 grep '^PASS:' boot.log
 # The VM can reset before its serial console drains. Require durable guest completion.
 debugfs -R 'cat /completed' disk 2>/dev/null | grep -qx 'MOUNTS-PASS'
 if [[ -n $mtp_package ]]; then
+    if [[ ${HICS_NATIVE_ONLY:-0} == 1 ]];then
+        awk '/usb_mtp_command/ {counts[$5]++} END {
+            printf "MTP GetObjectPropList=%d GetObjectPropValue=%d GetObjectInfo=%d\n",counts["0x9805,"],counts["0x9803,"],counts["0x1008,"]
+            if (!counts["0x9805,"] && !counts["0x1008,"]) exit 1
+        }' containers.log
+    fi
     case ${HICS_NATIVE_ONLY:-0} in
-        1) grep -q '^PASS: MTP cancel' boot.log ;;
+        1) wait "$changed"; grep -q '^PASS: MTP cached generation' boot.log ;;
         2) grep -q '^PASS: MTP unplug' boot.log ;;
         *) grep -q '^PASS: mounted mtp-drop ' boot.log ;;
     esac

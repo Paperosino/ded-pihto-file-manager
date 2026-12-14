@@ -32,3 +32,24 @@ fn stalled_ssh_keeps_its_host_and_socket_reservations() -> Result<()> {
     drop(active);
     Ok(())
 }
+
+#[tokio::test]
+async fn mixed_transports_share_four_slots() -> Result<()> {
+    let reserve = |s: &str| HostLease::reserve(&super::native::endpoint(s)?);
+    let dav = reserve("davs://shared.invalid/")?;
+    let _a = dav.range().await?;
+    let _b = dav.range().await?;
+    let c = dav.range().await?;
+    let d = dav.range().await?;
+    assert_eq!(reserve("ftp://SHARED.invalid.:2121/").err(), Some("backendUnavailable"));
+    let mut fifth = Box::pin(dav.range());
+    assert!(futures::poll!(&mut fifth).is_pending());
+    drop(fifth);
+    drop((c, d));
+    let ftp = reserve("ftp://SHARED.invalid.:2121/")?;
+    let mut third = Box::pin(dav.range());
+    assert!(futures::poll!(&mut third).is_pending());
+    drop(ftp);
+    let _released = third.await?;
+    Ok(())
+}

@@ -4,6 +4,7 @@ use russh_sftp::client::fs::File as Remote;
 use tokio::io::AsyncSeekExt;
 
 struct Pending {
+    link: link::Link,
     session: Arc<SftpSession>,
     path: String,
     source: tokio::fs::File,
@@ -40,7 +41,8 @@ impl Pending {
         let mut local = vec![0; CHUNK];
         let mut left = len;
         while left > 0 {
-            let n = usize::try_from(left.min(CHUNK as u64)).map_err(|_| "limit")?;
+            let n =
+                usize::try_from(left.min(self.link.chunk(CHUNK) as u64)).map_err(|_| "limit")?;
             file.read_exact(&mut remote[..n]).await.map_err(|_| "connection")?;
             self.source.read_exact(&mut local[..n]).await.map_err(|_| "local")?;
             if local[..n] != remote[..n] {
@@ -88,14 +90,18 @@ impl Pending {
         };
         let mut buf = vec![0; CHUNK];
         while self.confirmed < self.stamp.2 {
-            let n = usize::try_from((self.stamp.2 - self.confirmed).min(CHUNK as u64))
-                .map_err(|_| "limit")?;
+            let n =
+                usize::try_from((self.stamp.2 - self.confirmed).min(self.link.chunk(CHUNK) as u64))
+                    .map_err(|_| "limit")?;
             self.source.read_exact(&mut buf[..n]).await.map_err(|_| "changed")?;
             self.sent = self.confirmed + n as u64;
-            tokio::time::timeout(Duration::from_secs(8), file.write_all(&buf[..n]))
-                .await
-                .map_err(|_| "timeout")?
-                .map_err(|_| "transfer")?;
+            tokio::time::timeout(
+                Duration::from_secs(self.link.seconds(8)),
+                file.write_all(&buf[..n]),
+            )
+            .await
+            .map_err(|_| "timeout")?
+            .map_err(|_| "transfer")?;
             self.confirmed = self.sent;
             crate::progress::record(self.confirmed, Some(self.stamp.2));
         }
@@ -166,6 +172,7 @@ pub(super) async fn publish(
         None
     };
     let mut guard = Guard(Some(Pending {
+        link: login.read_flow.link(),
         session: session.clone(),
         path,
         source,
@@ -196,6 +203,7 @@ pub(super) async fn publish(
                     Ok(Ok(pair)) => {
                         (*connection, *session) = pair;
                         pending.session = session.clone();
+                        pending.link=login.read_flow.link();
                         break;
                     },
                     Ok(Err("connection")) | Err(_) => continue,

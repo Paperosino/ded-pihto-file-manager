@@ -69,6 +69,7 @@ impl Partial {
 
     async fn read(
         &mut self,
+        link: link::Link,
         session: &SftpSession,
         path: &str,
         out: &mut tokio::fs::File,
@@ -82,12 +83,12 @@ impl Partial {
             return Err("changed");
         }
         out.rewind().await.map_err(|_| "local")?;
-        let mut buf = vec![0; CHUNK];
+        let mut buf = vec![0; link.chunk(CHUNK)];
         let mut saved = vec![0; CHUNK];
         let mut pos = 0;
         loop {
             // Bound a stalled READ independently of SSH keepalives and local writes.
-            let n = tokio::time::timeout(Duration::from_secs(8), src.read(&mut buf))
+            let n = tokio::time::timeout(Duration::from_secs(link.seconds(8)), src.read(&mut buf))
                 .await
                 .map_err(|_| "timeout")?
                 .map_err(|_| "connection")?;
@@ -132,7 +133,7 @@ pub(super) async fn download(
             continue;
         }
         let reader = match tokio::time::timeout(
-            Duration::from_secs(8),
+            Duration::from_secs(login.read_flow.link().seconds(8)),
             pipeline::Reader::open(connection, &path, login.read_flow.clone()),
         )
         .await
@@ -148,7 +149,7 @@ pub(super) async fn download(
             if let Some(reader) = reader {
                 partial.parallel(reader, login.windows.transfer(), out).await
             } else {
-                partial.read(session, &path, out).await
+                partial.read(login.read_flow.link(), session, &path, out).await
             }
         };
         tokio::select! {

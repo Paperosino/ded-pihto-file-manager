@@ -3,6 +3,7 @@ mod admission;
 mod connection;
 #[cfg(test)]
 mod host_tests;
+pub mod metrics;
 pub mod progress;
 pub mod protocol;
 pub use admission::Admission;
@@ -129,14 +130,36 @@ fn cloud(text: &str) -> Result<Option<&str>> {
     Ok(Some(scheme))
 }
 fn network(text: &str, cancel: &Cancellable) -> Result<Value> {
+    network_with(text, cancel, mount_gvfs)
+}
+fn network_with(
+    text: &str,
+    cancel: &Cancellable,
+    mount: impl FnOnce(&str, &str, &Cancellable) -> Result<Value>,
+) -> Result<Value> {
     if let Some(scheme) = cloud(text)? {
-        return mount_gvfs(text, scheme, cancel);
+        return mount(text, scheme, cancel);
     }
     let uri = address(text)?;
     if uri.scheme() == "s3" {
         return Err("unsupported");
     }
-    mount_gvfs(text, uri.scheme().as_str(), cancel)
+    let scheme = uri.scheme();
+    let _reservation = admission::HostLease::reserve(&native::endpoint(text)?)?;
+    let result = mount(text, scheme.as_str(), cancel);
+    if scheme == "smb" {
+        return smb_referral_result(result);
+    }
+    result
+}
+
+// GVfs resolves DFS itself. Do not guess a target or follow it with a
+// second client. A failed referral can also mean an ordinary missing share.
+fn smb_referral_result(result: Result<Value>) -> Result<Value> {
+    match result {
+        Err("connection" | "missingFolder" | "offline" | "refused") => Err("smbReferral"),
+        other => other,
+    }
 }
 fn mount_gvfs(text: &str, scheme: &str, cancel: &Cancellable) -> Result<Value> {
     let _connection = connection::ConnectionId::start(scheme);
@@ -484,6 +507,34 @@ mod tests {
             assert!(!cloud_under(&root.join(other), root));
         }
         assert!(!cloud_under(Path::new("/home/onedrive:id=x"), root));
+    }
+    #[test]
+    fn dfs_keeps_namespace_and_distinguishes_provider_failures() {
+        use gio::IOErrorEnum as Io;
+        let input = "smb://domain.invalid/public/Branch%20A/Reports";
+        let cancel = Cancellable::new();
+        let result = network_with(input, &cancel, |original, scheme, _| {
+            assert_eq!(original, input);
+            assert_eq!(scheme, "smb");
+            Ok(json!({"open":"file:///fixture/gvfs/resolved/Reports"}))
+        });
+        assert_eq!(result, Ok(json!({"open":"file:///fixture/gvfs/resolved/Reports"})));
+        for (failure, code) in [
+            (Io::NotFound, "smbReferral"),
+            (Io::HostUnreachable, "smbReferral"),
+            (Io::PermissionDenied, "signIn"),
+            (Io::Cancelled, "cancelled"),
+            (Io::NotSupported, "unsupported"),
+        ] {
+            let result = network_with(input, &cancel, |_, _, _| {
+                Err(network_error(&glib::Error::new(failure, "provider")))
+            });
+            assert_eq!(result, Err(code));
+        }
+        assert_eq!(
+            network_with("smb://user@domain.invalid/share", &cancel, |_, _, _| Ok(Value::Null)),
+            Err("invalid")
+        );
     }
     #[test]
     fn cloud_routes_only_to_gvfs() {

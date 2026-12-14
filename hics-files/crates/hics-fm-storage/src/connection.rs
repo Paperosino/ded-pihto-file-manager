@@ -38,6 +38,9 @@ impl ConnectionId {
         this
     }
 
+    pub(crate) fn id(&self) -> String {
+        self.id.to_string()
+    }
     fn record(&self, mut out: impl Write, active: bool) {
         let event = if active { "open" } else { "close" };
         // Emit one complete JSON line, even with concurrent workers.

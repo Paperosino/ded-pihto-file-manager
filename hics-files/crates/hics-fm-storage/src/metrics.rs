@@ -1,0 +1,216 @@
+//! Opt-in structured samples. Only a closed vocabulary of labels crosses the
+//! export boundary. Each operation owns its samples, including cancellation.
+use crate::{Result, Value, json};
+use std::{
+    sync::{
+        Arc, LazyLock, Mutex,
+        atomic::{AtomicUsize, Ordering},
+        mpsc,
+    },
+    time::{Duration, Instant},
+};
+
+static ENABLED: LazyLock<bool> = LazyLock::new(|| {
+    std::env::var_os("HICS_FM_NET_TRACE").as_deref() == Some(std::ffi::OsStr::new("1"))
+});
+static OUTPUT: LazyLock<mpsc::SyncSender<Value>> = LazyLock::new(|| {
+    let (tx, rx) = mpsc::sync_channel::<Value>(256);
+    std::thread::spawn(move || {
+        use std::io::Write;
+        for value in rx {
+            if std::io::stderr()
+                .lock()
+                .write_all(format!("NET_METRIC {value}\n").as_bytes())
+                .is_err()
+            {
+                break;
+            }
+        }
+    });
+    tx
+});
+fn emit(row: Value) {
+    if !*ENABLED {
+        return;
+    }
+    // Backpressure from a log reader must not stall transfers.
+    let _dropped = OUTPUT.try_send(row);
+}
+const SCHEMES: [&str; 10] =
+    ["sftp", "smb", "ftp", "ftps", "davs", "s3", "mtp", "nfs", "fuse", "other"];
+static ACTIVE: [AtomicUsize; SCHEMES.len()] = [const { AtomicUsize::new(0) }; SCHEMES.len()];
+fn scheme(location: &str) -> usize {
+    let key = location.split(':').next().unwrap_or_default();
+    let key = if key == "https" { "davs" } else { key };
+    SCHEMES.iter().position(|s| *s == key).unwrap_or(SCHEMES.len() - 1)
+}
+fn kind(err: &str) -> &'static str {
+    match err {
+        "connection" | "offline" | "refused" => "connection",
+        "signIn" | "denied" => "access",
+        "timeout" => "timeout",
+        "cancelled" => "cancelled",
+        "locked" | "changed" | "exists" => "conflict",
+        _ => "other",
+    }
+}
+#[derive(Default)]
+struct Counts {
+    bytes: u64,
+    retries: u32,
+    window: Option<usize>,
+}
+#[derive(Clone, Default)]
+pub(crate) struct Sample(Arc<Mutex<Counts>>);
+tokio::task_local! {static CURRENT:Sample;}
+impl Sample {
+    pub(crate) fn current() -> Option<Self> {
+        CURRENT.try_with(Clone::clone).ok()
+    }
+    pub(crate) fn bytes(&self, n: u64) {
+        self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner).bytes = n;
+    }
+}
+pub(crate) fn window(n: usize) {
+    let _sample = CURRENT.try_with(|s| {
+        s.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner).window = Some(n)
+    });
+}
+/// Count a recovery attempt in the current operation only.
+pub fn reconnect() {
+    let _sample = CURRENT
+        .try_with(|s| s.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner).retries += 1);
+}
+pub(crate) fn cache_hit(address: &str) {
+    if *ENABLED {
+        emit(json!({"scheme":SCHEMES[scheme(address)],"offline_cache_hits":1}));
+    }
+}
+pub(crate) fn bridge(read: bool, elapsed: Duration) {
+    if *ENABLED {
+        emit(
+            json!({"scheme":"fuse","op":if read{"read"}else{"stat"},"bridge_ops":1,"bridge_latency_us":elapsed.as_micros()}),
+        );
+    }
+}
+struct Operation {
+    index: usize,
+    op: &'static str,
+    start: Instant,
+    max_poll: Duration,
+    sample: Sample,
+    result: Option<&'static str>,
+    rows: Option<usize>,
+    connection: Option<String>,
+}
+impl Operation {
+    fn row(&self, active: usize) -> Value {
+        let data = self.sample.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut row = json!({"scheme":SCHEMES[self.index],"op":self.op,"net_inflight":active,
+            "net_op_duration_us":self.start.elapsed().as_micros(),"net_poll_max_us":self.max_poll.as_micros()});
+        if let Some(error) = self.result {
+            row["net_errors"] = json!(1);
+            row["kind"] = json!(kind(error));
+        }
+        if let Some(n) = self.rows {
+            row["net_list_batches"] = json!(n);
+        }
+        if let Some(window) = data.window {
+            row["net_cwnd"] = json!(window);
+            row["connection"] = json!(self.connection);
+        }
+        if data.retries > 0 {
+            row["net_reconnects"] = json!(data.retries);
+            row["reason"] = json!("transfer");
+        }
+        if matches!(self.op, "upload" | "download" | "replace") {
+            row["net_bytes"] = json!(data.bytes);
+            row["dir"] = json!(if self.op == "download" { "in" } else { "out" });
+        }
+        row
+    }
+}
+impl Drop for Operation {
+    fn drop(&mut self) {
+        let remaining = ACTIVE[self.index].fetch_sub(1, Ordering::Relaxed) - 1;
+        emit(self.row(remaining));
+    }
+}
+/// Scope the native operation, never passing addresses or application data to the sink.
+pub struct Scope(Option<(usize, &'static str, Option<String>)>);
+impl Scope {
+    /// Capture only protocol, operation class and opaque connection identity.
+    pub fn new(location: &str, op: &str, browser: Option<&crate::native::Browser>) -> Self {
+        if !*ENABLED {
+            return Self(None);
+        }
+        let op = match op {
+            "open" => "open",
+            "list" => "list",
+            "download" => "download",
+            "upload" => "upload",
+            "replace" => "replace",
+            "delete" => "delete",
+            "rename" => "rename",
+            "copy" => "copy",
+            "bridge" => "bridge",
+            "external" => "external",
+            _ => "other",
+        };
+        Self(Some((scheme(location), op, browser.map(crate::native::Browser::metric_id))))
+    }
+    /// Track completion, failure or cancellation.
+    pub async fn observe(self, work: impl Future<Output = Result<Value>>) -> Result<Value> {
+        let Some((index, op, connection)) = self.0 else {
+            return work.await;
+        };
+        let active = ACTIVE[index].fetch_add(1, Ordering::Relaxed) + 1;
+        let mut guard = Operation {
+            index,
+            op,
+            start: Instant::now(),
+            max_poll: Duration::ZERO,
+            sample: Sample::default(),
+            result: Some("cancelled"),
+            rows: None,
+            connection,
+        };
+        emit(json!({"scheme":SCHEMES[index],"op":op,"net_inflight":active}));
+        // Count synchronous work within a poll, excluding suspension between polls.
+        let scoped = CURRENT.scope(guard.sample.clone(), work);
+        tokio::pin!(scoped);
+        let result = std::future::poll_fn(|cx| {
+            let start = Instant::now();
+            let result = scoped.as_mut().poll(cx);
+            guard.max_poll = guard.max_poll.max(start.elapsed());
+            result
+        })
+        .await;
+        guard.result = result.as_ref().err().copied();
+        guard.rows = result.as_ref().ok().and_then(|v| v["items"].as_array()).map(Vec::len);
+        result
+    }
+}
+
+#[tokio::test]
+async fn scoped_metrics_balance_errors_and_cancellation() {
+    let index = scheme("nfs");
+    let scope = || Scope(Some((index, "download", None)));
+    let task = scope().observe(async {
+        let sample = Sample::current().ok_or("missing")?;
+        sample.bytes(8192);
+        window(4);
+        reconnect();
+        let counts = sample.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        assert_eq!((counts.bytes, counts.retries, counts.window), (8192, 1, Some(4)));
+        assert_eq!(ACTIVE[index].load(Ordering::Relaxed), 1);
+        Err("connection")
+    });
+    assert_eq!(task.await, Err("connection"));
+    let mut stalled = Box::pin(scope().observe(std::future::pending()));
+    assert!(futures::poll!(&mut stalled).is_pending());
+    drop(stalled);
+    assert_eq!(ACTIVE[index].load(Ordering::Relaxed), 0);
+    assert_eq!(SCHEMES[scheme("private input")], "other");
+    assert_eq!(kind("private input"), "other");
+}

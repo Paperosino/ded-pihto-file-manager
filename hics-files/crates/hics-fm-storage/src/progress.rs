@@ -51,13 +51,16 @@ impl State {
     }
 }
 #[derive(Clone)]
-pub(crate) struct Meter(Arc<Mutex<State>>);
+pub(crate) struct Meter(Arc<Mutex<State>>, Option<crate::metrics::Sample>);
 tokio::task_local! {static ACTIVE:Meter;}
 impl Meter {
     pub(crate) fn current() -> Option<Self> {
         ACTIVE.try_with(Clone::clone).ok()
     }
     pub(crate) fn record(&self, done: u64, total: Option<u64>) {
+        if let Some(metric) = &self.1 {
+            metric.bytes(done);
+        }
         self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner).update(
             done,
             total,
@@ -70,7 +73,8 @@ pub(crate) fn record(done: u64, total: Option<u64>) {
 }
 /// Sample only while this operation is live. Dropping the owner stops updates.
 pub async fn observe<T>(work: impl Future<Output = T>, mut update: impl FnMut(Sample)) -> T {
-    let meter = Meter(Arc::new(Mutex::new(State::new(Instant::now()))));
+    let meter =
+        Meter(Arc::new(Mutex::new(State::new(Instant::now()))), crate::metrics::Sample::current());
     let future = ACTIVE.scope(meter.clone(), work);
     tokio::pin!(future);
     let mut clock = tokio::time::interval(Duration::from_millis(250));

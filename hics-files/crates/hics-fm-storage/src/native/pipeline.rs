@@ -19,6 +19,7 @@ fn failure(e: Error) -> &'static str {
     crate::protocol::sftp(e, "connection")
 }
 async fn channel(
+    link: link::Link,
     connection: &client::Handle<KnownHost>,
 ) -> Result<Option<(RawSftpSession, Option<russh_sftp::extensions::LimitsExtension>)>> {
     let channel = match connection.channel_open_session().await {
@@ -28,7 +29,7 @@ async fn channel(
     };
     channel.request_subsystem(true, "sftp").await.map_err(|_| "connection")?;
     let raw = RawSftpSession::new(channel.into_stream());
-    raw.set_timeout(8).await;
+    raw.set_timeout(link.seconds(8)).await;
     let start = raw.init().await.map_err(failure)?;
 
     let limits = if start.extensions.get("limits@openssh.com").is_some_and(|v| v == "1") {
@@ -51,11 +52,11 @@ impl Writer {
         path: &str,
         flow: Arc<flow::Flow>,
     ) -> Result<Option<Self>> {
-        let Some((raw, limits)) = channel(connection).await? else { return Ok(None) };
+        let Some((raw, limits)) = channel(flow.link(), connection).await? else { return Ok(None) };
         let (limit, packet) = limits.map_or((0, 0), |l| (l.max_write_len, l.max_packet_len));
         // SSH_FXP_WRITE has 21 bytes of framing plus a handle of at most
         // 256 bytes under SFTP v3. Validate before creating the remote stage.
-        let chunk = chunk_size(limit, packet, 277)?;
+        let chunk = flow.link().chunk(chunk_size(limit, packet, 277)?);
         let flags = OpenFlags::WRITE | OpenFlags::CREATE | OpenFlags::EXCLUDE;
         let handle = raw
             .open(path, flags, FileAttributes::empty())
@@ -96,9 +97,9 @@ impl Reader {
         path: &str,
         flow: Arc<flow::Flow>,
     ) -> Result<Option<Self>> {
-        let Some((raw, limits)) = channel(connection).await? else { return Ok(None) };
+        let Some((raw, limits)) = channel(flow.link(), connection).await? else { return Ok(None) };
         let (limit, packet) = limits.map_or((0, 0), |l| (l.max_read_len, l.max_packet_len));
-        let chunk = chunk_size(limit, packet, 9)?;
+        let chunk = flow.link().chunk(chunk_size(limit, packet, 9)?);
         let handle =
             raw.open(path, OpenFlags::READ, FileAttributes::empty()).await.map_err(failure)?.handle;
         let before = raw.fstat(&handle).await.map_err(failure)?.attrs;
@@ -140,7 +141,7 @@ impl Reader {
             .map(move |offset| {
                 self.range(offset, offset.saturating_add(self.chunk as u64).min(size))
             })
-            .buffered(window.max(self.flow.current()))
+            .buffered(self.flow.link().window(window.max(self.flow.current())))
     }
 
     pub(super) async fn finish(self) -> Result<()> {

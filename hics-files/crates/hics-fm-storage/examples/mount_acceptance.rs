@@ -17,6 +17,30 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .iter()
         .find(|v| v["uri"] == uri && v["network"] == true)
         .ok_or("missing mount")?;
+    if mode == "preflight" {
+        runtime.block_on(async {
+            let uri = hics_fm_core::Uri::parse("file:///mnt/probe").map_err(|_| "path")?;
+            let mounts = hics_fm_vfs::mounts::MountPlan::load().await;
+            let ctx = hics_fm_vfs::OpContext::new(hics_fm_core::DirGeneration(1));
+            let start = Instant::now();
+            let result = mounts
+                .preflight(&uri, &ctx, |child| async move {
+                    assert!(child.deadline.is_some());
+                    tokio::fs::metadata("/mnt/probe")
+                        .await
+                        .map(|_| ())
+                        .map_err(|_| hics_fm_vfs::VfsError::Cancelled)
+                })
+                .await;
+            assert!(matches!(result, Err(hics_fm_vfs::VfsError::Timeout)));
+            assert!((30..32).contains(&start.elapsed().as_secs()));
+            assert!(ctx.check().is_ok());
+            println!("PASS: NFS hard preflight timeout {:?}", start.elapsed());
+            Ok::<_, &'static str>(())
+        })?;
+        runtime.shutdown_background();
+        return Ok(());
+    }
     if mode == "mtp-native" || mode == "mtp-disconnect" {
         return runtime.block_on(camera(row.clone(), mode == "mtp-disconnect"));
     }
@@ -187,6 +211,24 @@ async fn camera(
             "PASS: 100 camera images and 2 files in {:?}, exclusive admission",
             start.elapsed()
         );
+        let mut observed = Vec::new();
+        let copy_start = Instant::now();
+        assert_eq!(device.import_jpegs(dest, |n, total| observed.push((n, total))).await?, 100);
+        assert_eq!(observed, (0..=100).map(|n| (n, 100)).collect::<Vec<_>>());
+        for i in 1..=100 {
+            assert_eq!(
+                tokio::fs::read(format!("/export/photo-{i}.jpg")).await?,
+                format!("image-{i}").as_bytes()
+            );
+        }
+        assert_eq!(device.import_jpegs(dest, |_, _| {}).await, Err("exists"));
+        for action in ["move", "rename"] {
+            assert_eq!(
+                device.create(action, index("camera.txt")?, "", "different.txt", None).await,
+                Err("unsupported")
+            );
+        }
+        println!("PASS: MTP 100 JPEG objects, progress and conflict in {:?}", copy_start.elapsed());
         device.download(index("camera.txt")?, dest).await?;
         assert_eq!(std::fs::read("/export/camera.txt")?, b"MTP via USB\n");
         assert_eq!(device.download(index("camera.txt")?, dest).await, Err("exists"));
@@ -209,6 +251,17 @@ async fn camera(
         .await??;
         assert_eq!(again.1["items"], view["items"]);
         println!("PASS: MTP cancel with unpublished stage and reopen");
+        let expiry = again.0.camera_expiry().ok_or("no expiry")?;
+        println!("MTP-WAIT-EVENT");
+        assert!(tokio::time::timeout(Duration::from_secs(4), expiry).await?);
+        drop(again);
+        let refreshed = Browser::camera(row.clone()).await?;
+        assert!(
+            refreshed.1["items"]
+                .as_array()
+                .is_some_and(|v| v.iter().any(|i| i["label"] == "new.jpg"))
+        );
+        println!("PASS: MTP cached generation invalidated and new object listed");
         return Ok(());
     }
     let mut first = None;

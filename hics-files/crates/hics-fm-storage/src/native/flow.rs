@@ -7,14 +7,17 @@ use std::{
 };
 use tokio::sync::{Notify, Semaphore};
 
+use super::link::Link;
+
 static REQUESTS: Semaphore = Semaphore::const_new(64);
 pub(super) struct Flow {
-    host: Option<std::sync::Arc<Semaphore>>,
+    host: Option<std::sync::Arc<crate::admission::HostLease>>,
     state: Mutex<State>,
     changed: Notify,
     max: usize,
 }
 struct State {
+    link: Link,
     active: usize,
     window: usize,
     successes: u8,
@@ -56,6 +59,7 @@ impl Flow {
         Self {
             host: None,
             state: Mutex::new(State {
+                link: Link::default(),
                 active: 0,
                 window: initial,
                 successes: 0,
@@ -66,22 +70,32 @@ impl Flow {
             changed: Notify::new(),
         }
     }
-    pub(super) fn with_host(mut self, host: &crate::admission::HostLease) -> Self {
-        self.host = Some(host.1.clone());
+    pub(super) fn with_host(mut self, host: &std::sync::Arc<crate::admission::HostLease>) -> Self {
+        self.host = Some(host.clone());
         self
     }
     fn lock(&self) -> std::sync::MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
     pub(super) fn current(&self) -> usize {
-        self.lock().window
+        let state = self.lock();
+        state.link.window(state.window)
+    }
+    #[cfg(feature = "native-sftp")]
+    pub(super) fn link(&self) -> Link {
+        self.lock().link
+    }
+    #[cfg(feature = "native-sftp")]
+    pub(super) fn set_link(&self, link: Link) {
+        self.lock().link = link;
+        self.changed.notify_waiters();
     }
     async fn enter(&self) -> Active<'_> {
         loop {
             let changed = self.changed.notified();
             {
                 let mut s = self.lock();
-                if s.active < s.window {
+                if s.active < s.link.window(s.window) {
                     s.active += 1;
                     return Active(self, s.epoch);
                 }
@@ -91,17 +105,14 @@ impl Flow {
     }
     pub(super) async fn run<T>(&self, request: impl Future<Output = Result<T>>) -> Result<T> {
         let active = self.enter().await;
-        let _host = if let Some(host) = &self.host {
-            Some(host.acquire().await.map_err(|_| "unavailable")?)
-        } else {
-            None
-        };
+        let _host = if let Some(host) = &self.host { Some(host.range().await?) } else { None };
         let _process = REQUESTS.acquire().await.map_err(|_| "unavailable")?;
         let start = Instant::now();
         let result = request.await;
         if result.is_ok() || matches!(&result, Err("connection" | "timeout" | "transfer")) {
             self.lock().feedback(self.max, active.1, start.elapsed(), result.is_ok());
         }
+        crate::metrics::window(self.current());
         result
     }
 }

@@ -25,6 +25,7 @@ cp "$CARGO_TARGET_DIR/debug/hics-fm-fuse" root/usr/bin/
 cp short root/usr/bin/short
 strip root/usr/bin/check
 for i in root/usr/bin/*;do ldd "$i";done|awk '/=> \//{print $3} /^\s*\//{print $1}'|grep -v ld-linux|sort -u|xargs -r cp -L -t root/usr/lib/
+cp /usr/lib/gio-launch-desktop root/usr/lib/
 cp -L /lib64/ld-linux-x86-64.so.2 root/usr/lib/
 modprobe --show-depends fuse |awk '/^insmod/{print $2}'|xargs -r cp --parents -t root/
 mkdir -p "root/lib/modules/$v"
@@ -33,6 +34,26 @@ echo 'root:x:0:0:root:/:/bin/bash' >root/etc/passwd
 echo 'root:x:0:' >root/etc/group
 touch root/etc/fstab root/var/tmp/dpfm/test/.sftp-test
 ln -s /proc/mounts root/etc/mtab
+mkdir -p root/usr/share/{applications,mime} root/etc/xdg
+cp -r /usr/share/mime/. root/usr/share/mime/
+cat >root/usr/bin/handler <<'HANDLER'
+#!/bin/bash
+set -eu
+[[ $# == 1 ]]
+printf '%s' "$1" >/run/handler-tmp
+mv /run/handler-tmp /run/handler-result
+HANDLER
+chmod +x root/usr/bin/handler
+for field in u f; do
+    cat >"root/usr/share/applications/reader-$field.desktop" <<DESKTOP
+[Desktop Entry]
+Name=Reader
+Type=Application
+Exec=/usr/bin/handler %$field
+MimeType=text/plain;
+DESKTOP
+done
+update-desktop-database root/usr/share/applications
 cat >root/init <<'GUEST'
 #!/bin/bash
 export PATH=/usr/bin
@@ -44,6 +65,11 @@ ip link set lo up
 modprobe fuse
 export HOME=/var/tmp/dpfm/test XDG_RUNTIME_DIR=/run/user/0 HICS_ISOLATED_SFTP=1 HICS_BRIDGE_CASE=1
 chown 0:0 "$XDG_RUNTIME_DIR"
+printf '[Default Applications]\ntext/plain=reader-u.desktop;\n' >/etc/xdg/mimeapps.list
+HICS_BRIDGE_CASE=uri timeout 6 check
+mv /run/handler-result /run/direct
+printf '[Default Applications]\ntext/plain=reader-f.desktop;\n' >/etc/xdg/mimeapps.list
+HICS_BRIDGE_CASE=local timeout 6 check
 timeout 10 check
 HICS_BRIDGE_CASE=crash check &
 owner=$!

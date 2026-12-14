@@ -9,11 +9,24 @@ use std::{sync::Arc, time::Duration};
 use tokio::io::AsyncReadExt;
 use zeroize::Zeroizing;
 
+tokio::task_local! {
+    static EARLY_ROWS: Box<dyn Fn(String) + Send>;
+}
+
+/// Publish names and types before slow optional attributes become available.
+pub async fn observe_listing<T>(
+    future: impl Future<Output = T>,
+    emit: impl Fn(String) + Send + 'static,
+) -> T {
+    EARLY_ROWS.scope(Box::new(emit), future).await
+}
+
 const MAX_ROWS: usize = 10000;
 const MAX_PREVIEW: usize = 65536;
 
 #[cfg(feature = "native-sftp")]
 struct KnownHost {
+    _parent: Option<client::Handle<KnownHost>>,
     _transport: crate::admission::SshLease,
     known: Vec<keys::PublicKey>,
     choice: Option<CertificateChoice>,
@@ -140,6 +153,9 @@ fn valid_name(s: &str) -> bool {
 }
 
 impl Browser {
+    pub(crate) fn metric_id(&self) -> String {
+        self._connection.id()
+    }
     /// Current remote directory for admission accounting.
     pub fn location(&self) -> Result<&str> {
         self.stack.last().map(Url::as_str).ok_or("changed")
@@ -242,7 +258,15 @@ impl Browser {
                 let windows = tokio::task::spawn_blocking(crate::routes::windows)
                     .await
                     .map_err(|_| "connection")?;
+                let target = url.clone();
+                let account = user.clone();
+                let hops = tokio::task::spawn_blocking(move || {
+                    jump::load(&target, &account).map_err(|_| "jumpProfile")
+                })
+                .await
+                .map_err(|_| "profile")??;
                 let login = Box::new(SftpLogin {
+                    hops,
                     read_flow: Arc::new(flow::Flow::new(windows.transfer(), 64)),
                     preview_flow: Arc::new(flow::Flow::new(windows.preview(), 64)),
                     windows,
@@ -265,6 +289,7 @@ impl Browser {
                 .map_err(|_| "connection")??;
             let client = Client::builder()
                 .https_only(true)
+                .pool_max_idle_per_host(0)
                 .use_preconfigured_tls(config)
                 .redirect(reqwest::redirect::Policy::none())
                 .connect_timeout(Duration::from_secs(8))
@@ -407,6 +432,10 @@ impl Browser {
         Ok(json!({"preview":text,"title":row.label}))
     }
     async fn list(&mut self, url: Url) -> Result<Value> {
+        #[cfg(feature = "native-sftp")]
+        let mut sorted = false;
+        #[cfg(not(feature = "native-sftp"))]
+        let sorted = false;
         let mut recovery = String::new();
         let mut skipped = 0;
         let (mut rows, quota) = match &self.transport {
@@ -456,6 +485,23 @@ impl Browser {
                         confirmed_file: false,
                     });
                 }
+                if !entries.is_empty() {
+                    sorted = EARLY_ROWS
+                        .try_with(|send| {
+                            entries.sort_by(|a, b| {
+                                b.directory.cmp(&a.directory).then_with(|| a.label.cmp(&b.label))
+                            });
+                            let items: Vec<_> = entries
+                                .iter()
+                                .map(|e| json!({"label":e.label,"folder":e.directory}))
+                                .collect();
+                            send(
+                                json!({"items":items,"scheme":"sftp","pending":true,"caps":{}})
+                                    .to_string(),
+                            );
+                        })
+                        .is_ok();
+                }
                 let quota = match tokio::time::timeout(
                     Duration::from_secs(3),
                     session.fs_info(decode(url.path())?),
@@ -498,7 +544,9 @@ impl Browser {
                 parser.await.map_err(|_| "connection")??
             },
         };
-        rows.sort_by(|a, b| b.directory.cmp(&a.directory).then_with(|| a.label.cmp(&b.label)));
+        if !sorted {
+            rows.sort_by(|a, b| b.directory.cmp(&a.directory).then_with(|| a.label.cmp(&b.label)));
+        }
         let smb = url.scheme() == "smb";
         self.smb_pending = None;
         let items: Vec<_> = rows
@@ -602,6 +650,9 @@ mod dav;
 mod flow;
 mod ftp;
 #[cfg(feature = "native-sftp")]
+mod jump;
+mod link;
+#[cfg(feature = "native-sftp")]
 mod pipeline;
 mod tls;
 pub use ftp::CertificateChoice;
@@ -612,6 +663,7 @@ pub use transfer::pump;
 
 #[cfg(feature = "native-sftp")]
 struct SftpLogin {
+    hops: Vec<jump::Hop>,
     read_flow: Arc<flow::Flow>,
     preview_flow: Arc<flow::Flow>,
     windows: crate::routes::Windows,
@@ -646,15 +698,28 @@ impl SftpLogin {
             return Err("hostKey");
         }
         let config = client::Config {
+            // Small READ requests and window updates must not wait for a delayed TCP ACK.
+            nodelay: true,
             preferred: auth::ssh_preferences(),
             keepalive_interval: Some(Duration::from_secs(15)),
             keepalive_max: 3,
             ..Default::default()
         };
-        let mut handle = client::connect(
-            Arc::new(config),
-            (host.as_str(), port),
-            KnownHost { _transport: self.lease.ssh()?, known, choice, seen: self.pinned.clone() },
+        let reservation = self.lease.ssh()?;
+        let config = Arc::new(config);
+        let (socket, link, parent) = jump::route(&self.hops, &host, port, config.clone()).await?;
+        self.read_flow.set_link(link);
+        self.preview_flow.set_link(link);
+        let mut handle = client::connect_stream(
+            config,
+            socket,
+            KnownHost {
+                _parent: parent,
+                _transport: reservation,
+                known,
+                choice,
+                seen: self.pinned.clone(),
+            },
         )
         .await
         .map_err(|e| {
@@ -680,6 +745,7 @@ impl SftpLogin {
         channel.request_subsystem(true, "sftp").await.map_err(|_| "connection")?;
         let session = SftpSession::new(channel.into_stream()).await.map_err(|_| "connection")?;
 
+        session.set_timeout(link.seconds(10)).await;
         Ok((handle, Arc::new(session)))
     }
 }

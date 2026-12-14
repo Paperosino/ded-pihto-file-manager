@@ -61,7 +61,12 @@ struct HostCounts {
     ssh: usize,
 }
 static HOSTS: LazyLock<Mutex<HashMap<String, HostCounts>>> = LazyLock::new(Mutex::default);
-pub(crate) struct HostLease(String, pub(crate) std::sync::Arc<tokio::sync::Semaphore>);
+pub(crate) struct HostLease(
+    String,
+    std::sync::Arc<tokio::sync::Semaphore>,
+    tokio::sync::OwnedSemaphorePermit,
+    tokio::sync::Semaphore,
+);
 impl HostLease {
     pub(crate) fn reserve(url: &reqwest::Url) -> Result<std::sync::Arc<Self>> {
         let host = url.host_str().ok_or("invalid")?.trim_end_matches('.').to_ascii_lowercase();
@@ -73,10 +78,29 @@ impl HostLease {
         if count.sessions >= 2 {
             return Err("backendUnavailable");
         }
-        count.sessions += 1;
         let ranges =
             count.ranges.get_or_insert_with(|| std::sync::Arc::new(tokio::sync::Semaphore::new(4)));
-        Ok(std::sync::Arc::new(Self(host, ranges.clone())))
+        // Two guaranteed slots per session (FTP control + passive data,
+        // SMB control + writer, or SSH reconnect). A lone HTTP reader may
+        // borrow the unused pair until another backend reserves it.
+        let reserved =
+            ranges.clone().try_acquire_many_owned(2).map_err(|_| "backendUnavailable")?;
+        count.sessions += 1;
+        Ok(std::sync::Arc::new(Self(
+            host,
+            ranges.clone(),
+            reserved,
+            tokio::sync::Semaphore::new(2),
+        )))
+    }
+    pub(crate) async fn range(&self) -> Result<tokio::sync::SemaphorePermit<'_>> {
+        debug_assert_eq!(self.2.num_permits(), 2);
+        tokio::select! {
+            biased;
+            own=self.3.acquire()=>own,
+            borrowed=self.1.acquire()=>borrowed,
+        }
+        .map_err(|_| "unavailable")
     }
 }
 impl Drop for HostLease {

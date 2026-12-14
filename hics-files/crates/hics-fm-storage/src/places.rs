@@ -267,6 +267,7 @@ impl Store {
                 let response = json!({"offline":{"items":items,"id":id,"path":snap.path,"parent":parent,"back":back,"saved":snap.date,"offline":true,"scheme":p.address.split(':').next()}});
                 dirs.insert(0, snap);
                 self.persist(p, dirs)?;
+                crate::metrics::cache_hit(&p.address);
                 return Ok(response);
             },
             "places" => {},

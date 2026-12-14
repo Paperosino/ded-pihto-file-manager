@@ -221,11 +221,13 @@ impl Browser {
                         i64::try_from(done).map_err(std::io::Error::other)
                     };
                     let budget = Duration::from_secs(if n == 0 { 4 } else { 19 });
+                    let started = std::time::Instant::now();
                     let result = tokio::time::timeout(budget, request)
                         .await
                         .ok()
                         .and_then(std::result::Result::ok)
                         .unwrap_or(-1);
+                    crate::metrics::bridge(n > 0, started.elapsed());
                     tx.write_i64_le(result).await?;
                     if result < 0 {
                         break;
@@ -256,5 +258,59 @@ impl Browser {
     /// No native handle is available in a GVfs-only SFTP build.
     pub async fn export_read_only(&mut self, _index: i32) -> Result<PathBuf> {
         Err("unsupported")
+    }
+}
+
+enum Launch {
+    Direct,
+    Local(String),
+}
+
+fn dispatch(label: &str, uri: &str) -> Result<Launch> {
+    use gio::prelude::*;
+    let (kind, _) = gio::content_type_guess(Some(label), &[]);
+    let app = gio::AppInfo::default_for_type(&kind, false).ok_or("noHandler")?;
+    if app.supports_uris() {
+        app.launch_uris(&[uri], None::<&gio::AppLaunchContext>).map_err(|_| "noHandler")?;
+        Ok(Launch::Direct)
+    } else if app.supports_files() {
+        Ok(Launch::Local(app.id().ok_or("noHandler")?.to_string()))
+    } else {
+        Err("noHandler")
+    }
+}
+
+impl Browser {
+    /// Open the selected SFTP file with its MIME handler. Only local-only
+    /// handlers need the short-lived read-only export.
+    pub async fn open_external(&mut self, index: i32) -> Result<Option<PathBuf>> {
+        let entry = self
+            .entries
+            .get(usize::try_from(index).map_err(|_| "invalid")?)
+            .filter(|e| !e.directory && e.url.scheme() == "sftp" && valid_name(&e.label))
+            .ok_or("invalid")?;
+        let uri = entry.url.to_string();
+        crate::address(&uri)?;
+        let label = entry.label.clone();
+        let route = tokio::task::spawn_blocking(move || dispatch(&label, &uri))
+            .await
+            .map_err(|_| "noHandler")??;
+        let Launch::Local(id) = route else { return Ok(None) };
+        let path = self.export_read_only(index).await?;
+        let launched = tokio::task::spawn_blocking(move || {
+            use gio::prelude::*;
+            let app = gio::DesktopAppInfo::new(&id)
+                .filter(|a| a.supports_files() && !a.supports_uris())
+                .ok_or("noHandler")?;
+            app.launch(&[gio::File::for_path(&path)], None::<&gio::AppLaunchContext>)
+                .map_err(|_| "noHandler")?;
+            Ok(path)
+        })
+        .await
+        .unwrap_or(Err("noHandler"));
+        if launched.is_err() {
+            self.release_export();
+        }
+        launched.map(Some)
     }
 }

@@ -160,6 +160,9 @@ impl russh_sftp::server::Handler for Listing {
         if request != "statvfs@openssh.com" || data != b"\0\0\0\x06/docs/" {
             return Err(StatusCode::OpUnsupported);
         }
+        if std::env::var_os("HICS_SFTP_GUI_CASE").is_some() {
+            tokio::time::sleep(Duration::from_millis(900)).await;
+        }
         let data = [8192u64, 4096, 100, 30, 20, 200, 100, 80, 1, 0, 255]
             .into_iter()
             .flat_map(u64::to_be_bytes)
@@ -778,6 +781,29 @@ async fn bridge_case(url: &str) -> TestResult {
         return Ok(());
     }
     let (mut one, _) = login().await?;
+    if mode == "uri" || mode == "local" {
+        let exported = one.open_external(0).await?;
+        let expected = if mode == "uri" {
+            assert!(exported.is_none());
+            format!("{url}read%20me.txt")
+        } else {
+            let path = exported.ok_or("expected local bridge")?;
+            assert_eq!(tokio::fs::read(&path).await?, b"local preview");
+            path.to_str().ok_or("non-UTF8 path")?.to_owned()
+        };
+        let received = tokio::time::timeout(Duration::from_secs(2), async {
+            loop {
+                if let Ok(value) = tokio::fs::read_to_string("/run/handler-result").await {
+                    break value;
+                }
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await?;
+        assert_eq!(received, expected);
+        println!("PASS: desktop {mode} argument matched");
+        return Ok(());
+    }
     if mode == "missing" {
         assert_eq!(one.export_read_only(0).await, Err("bridgeUnavailable"));
         assert_eq!(one.select(0).await?["preview"], "local preview");

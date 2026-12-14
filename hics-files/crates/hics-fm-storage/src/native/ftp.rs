@@ -33,19 +33,20 @@ impl Drop for Close {
         }
     }
 }
-async fn socket(addr: SocketAddr, sockets: &Sockets) -> std::io::Result<TcpStream> {
-    let stream =
-        tokio::time::timeout(TIMEOUT, tokio::net::TcpStream::connect(addr)).await??.into_std()?;
+async fn socket(addr: SocketAddr, sockets: &Sockets) -> std::io::Result<(TcpStream, link::Link)> {
+    let (stream, link) = tokio::time::timeout(TIMEOUT, link::dial(addr)).await??;
+    let stream = stream.into_std()?;
+    let timeout = Duration::from_secs(link.seconds(TIMEOUT.as_secs()));
     stream.set_nonblocking(false)?;
-    stream.set_read_timeout(Some(TIMEOUT))?;
-    stream.set_write_timeout(Some(TIMEOUT))?;
+    stream.set_read_timeout(Some(timeout))?;
+    stream.set_write_timeout(Some(timeout))?;
     sockets
         .lock()
         .map_err(|_| std::io::Error::other("closed"))?
         .as_mut()
         .ok_or_else(|| std::io::Error::other("closed"))?
         .push(stream.try_clone()?);
-    Ok(stream)
+    Ok((stream, link))
 }
 
 fn secure(
@@ -89,7 +90,7 @@ impl Login {
     async fn run<T: Send + 'static>(
         &self,
         url: &Url,
-        op: impl FnOnce(&mut FtpStream) -> Result<T> + Send + 'static,
+        op: impl FnOnce(&mut FtpStream, link::Link) -> Result<T> + Send + 'static,
     ) -> Result<T> {
         let host = url.host_str().ok_or("invalid")?.trim_matches(['[', ']']).to_owned();
         let choice = self.choice.clone();
@@ -109,7 +110,7 @@ impl Login {
             .map_err(|_| "offline")?
             .next()
             .ok_or("offline")?;
-        let stream = socket(addr, &sockets).await.map_err(|_| "connection")?;
+        let (stream, link) = socket(addr, &sockets).await.map_err(|_| "connection")?;
         // A passive connect can still be pending when the control channel closes.
         let stop = tokio_util::sync::CancellationToken::new();
         let _cancel = stop.clone().drop_guard();
@@ -126,14 +127,14 @@ impl Login {
                     tokio::select! {
                         biased;
                         _ = stop.cancelled() => Err(std::io::ErrorKind::ConnectionAborted.into()),
-                        result = socket(SocketAddr::new(addr.ip(), endpoint.port()), &sockets) => result,
+                        result = socket(SocketAddr::new(addr.ip(), endpoint.port()), &sockets) => result.map(|(stream,_)|stream),
                     }
                 }).map_err(FtpError::ConnectionError)
             });
             ftp.set_mode(if pasv { Mode::Passive } else { Mode::ExtendedPassive });
             ftp.login(user.as_str(), password.as_str()).map_err(|e| reply(e, "signIn"))?;
             ftp.cwd(&dir).map_err(|e| reply(e, "missingFolder"))?;
-            op(&mut ftp)
+            op(&mut ftp,link)
         }))
         .await
         .map_err(|_| "connection")?
@@ -141,7 +142,7 @@ impl Login {
 
     pub async fn list(&self, url: &Url) -> Result<(Vec<(String, bool)>, usize)> {
         let (rows, skipped, pasv) = self
-            .run(url, |ftp| {
+            .run(url, |ftp, _| {
                 let mlsd = ftp.feat().is_ok_and(|features| {
                     features
                         .keys()
@@ -188,13 +189,13 @@ impl Login {
     ) -> Result<W> {
         let meter = crate::progress::Meter::current();
         let name = row.label.clone();
-        self.run(&row.url.join(".").map_err(|_| "invalid")?, move |ftp| {
+        self.run(&row.url.join(".").map_err(|_| "invalid")?, move |ftp, link| {
             binary(ftp)?;
             let size = ftp.size(&name).ok();
             binary(ftp)?;
             let mut data = ftp.retr_as_stream(&name).map_err(|e| reply(e, "connection"))?;
             let mut reader = (&mut data).take(if preview { MAX_PREVIEW as u64 } else { u64::MAX });
-            let n = copy_progress(&mut reader, &mut out, meter, size.map(|n| n as u64))
+            let n = copy_progress(link, &mut reader, &mut out, meter, size.map(|n| n as u64))
                 .map_err(|_| "transfer")?;
             if !preview {
                 ftp.finalize_retr_stream(data).map_err(|e| reply(e, "transfer"))?;
@@ -211,10 +212,10 @@ impl Login {
         let name = name.to_owned();
         let meter = crate::progress::Meter::current();
         let encrypted = base.scheme() == "ftps";
-        self.run(base, move |ftp| {
+        self.run(base, move |ftp, link| {
             binary(ftp)?;
             let mut data = ftp.put_with_stream(&name).map_err(|e| reply(e, "ftpInterrupted"))?;
-            let n = copy_progress(&mut src.take(size), &mut data, meter, Some(size))
+            let n = copy_progress(link, &mut src.take(size), &mut data, meter, Some(size))
                 .map_err(|_| "ftpInterrupted")?;
             // TLS must emit close_notify before the underlying TCP half-close.
             if !encrypted {
@@ -242,12 +243,13 @@ fn reply(err: FtpError, fallback: &'static str) -> &'static str {
 }
 
 fn copy_progress(
+    link: link::Link,
     reader: &mut impl Read,
     writer: &mut impl std::io::Write,
     meter: Option<crate::progress::Meter>,
     total: Option<u64>,
 ) -> std::io::Result<u64> {
-    let mut bytes = vec![0; 65536];
+    let mut bytes = vec![0; link.chunk(65536)];
     let mut done = 0;
     loop {
         let n = match reader.read(&mut bytes) {

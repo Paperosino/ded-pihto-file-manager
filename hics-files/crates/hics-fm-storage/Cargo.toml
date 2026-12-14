@@ -53,3 +53,7 @@ required-features = ["native-sftp"]
 [[test]]
 name = "sftp_listing"
 required-features = ["native-sftp"]
+
+[[example]]
+name = "jump_acceptance"
+required-features = ["native-sftp"]

@@ -11,6 +11,30 @@
 #include <string.h>
 #include <sys/prctl.h>
 #include <signal.h>
+#include <poll.h>
+#include <sys/time.h>
+
+// The list is a cache of session-scoped object IDs. Invalidate the whole
+// generation instead of guessing which IDs a store change has recycled.
+static int invalidated;
+static void event_received(int status, LIBMTP_event_t event, uint32_t id, void *ctx) {
+    (void)status; (void)event; (void)id; (void)ctx;
+    invalidated = 1;
+}
+
+static int input_ready(int watching) {
+    if (!watching) return 1;
+    struct pollfd input = { .fd = STDIN_FILENO, .events = POLLIN };
+    while (!invalidated) {
+        int result = poll(&input, 1, 150);
+        struct timeval timeout = { .tv_sec = 0, .tv_usec = 1000 };
+        if (LIBMTP_Handle_Events_Timeout_Completed(&timeout, &invalidated) < 0)
+            return 0;
+        if (result < 0) return 0;
+        if (result > 0) return !invalidated;
+    }
+    return 0;
+}
 
 static FILE *wire;
 static int send_length(uint32_t value) {
@@ -63,6 +87,7 @@ int main(int argc, char **argv) {
     }
     free(devices);
     if (!dev) return 4;
+    int watching = LIBMTP_Read_Event_Async(dev, event_received, NULL) == 0;
     LIBMTP_Clear_Errorstack(dev);
     LIBMTP_file_t *list=LIBMTP_Get_Filelisting(dev);
     if (!list && LIBMTP_Get_Errorstack(dev)) return 5;
@@ -85,11 +110,11 @@ int main(int argc, char **argv) {
     if (!send_length(0) || fflush(wire)) return 8;
     int result=0;
     uint32_t request;
-    while (fread(&request,sizeof request,1,stdin)==1) {
+    while (input_ready(watching) && fread(&request,sizeof request,1,stdin)==1) {
         uint32_t index=le32toh(request);
         if (index>=total || LIBMTP_Get_File_To_Handler(dev,ids[index],put,NULL,NULL,NULL)
-            || !flush_frame() || !send_length(0) || fflush(wire)) { result=9; break; }
+            || invalidated || !flush_frame() || !send_length(0) || fflush(wire)) { result=9; break; }
     }
     LIBMTP_Release_Device(dev);
-    return result;
+    return invalidated ? 11 : result;
 }

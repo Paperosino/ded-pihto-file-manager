@@ -24,6 +24,13 @@ async fn measured_delay_reduces_admission() -> std::io::Result<()> {
         assert_eq!(flow.run(measure()).await, Ok(()));
         assert!(now.elapsed() >= Duration::from_millis(180));
         assert_eq!(flow.current(), 4);
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+        let (_, link) = super::super::link::dial(listener.local_addr()?).await?;
+        assert_eq!(link.seconds(8), 16);
+        assert_eq!(link.window(32), 1);
+        assert_eq!(link.chunk(65536), 16384);
+        assert_eq!(link.chunk(8192), 8192);
+        assert_eq!(Link::measured(Duration::from_millis(300)).window(8), 8);
         println!("NETEM-PASS");
         return Ok(());
     }

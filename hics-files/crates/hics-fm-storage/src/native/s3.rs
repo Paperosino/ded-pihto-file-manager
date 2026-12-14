@@ -51,6 +51,7 @@ fn builder(url: &Url) -> Result<AmazonS3Builder> {
     let endpoint = url.as_str().replacen("s3://", "https://", 1);
     let endpoint = endpoint.strip_suffix(url.path()).ok_or("invalid")?;
     Ok(AmazonS3Builder::new()
+        .with_client_options(object_store::ClientOptions::new().with_pool_max_idle_per_host(0))
         .with_http_connector(status::Connector)
         .with_endpoint(endpoint)
         .with_bucket_name(bucket)

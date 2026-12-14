@@ -15,6 +15,7 @@ pub(super) struct Session {
     sizes: Vec<u64>,
     stop: CancellationToken,
     valid: bool,
+    invalidated: CancellationToken,
 }
 impl Drop for Session {
     fn drop(&mut self) {
@@ -32,6 +33,49 @@ async fn present(row: Value) -> Result<()> {
     }
 }
 impl Browser {
+    /// Notification for this camera generation only. Closing the session
+    /// releases the observer without marking a subsequent session stale.
+    pub fn camera_expiry(&self) -> Option<impl Future<Output = bool> + Send + 'static + use<>> {
+        let Transport::Camera(session) = &self.transport else { return None };
+        let changed = session.invalidated.clone();
+        let stop = session.stop.clone();
+        Some(async move {
+            tokio::select! {_=changed.cancelled()=>true,_=stop.cancelled()=>false}
+        })
+    }
+    /// Import JPEG objects serially. Already published files survive an error.
+    pub async fn import_jpegs(
+        &mut self,
+        folder: &str,
+        mut progress: impl FnMut(usize, usize) + Send,
+    ) -> Result<usize> {
+        if !matches!(self.transport, Transport::Camera(_)) {
+            return Err("unsupported");
+        }
+        let mut names = std::collections::HashSet::new();
+        let mut photos = Vec::new();
+        for (index, item) in self.entries.iter().enumerate() {
+            if item.label.rsplit_once('.').is_some_and(|(_, ext)| {
+                ext.eq_ignore_ascii_case("jpg") || ext.eq_ignore_ascii_case("jpeg")
+            }) {
+                if !names.insert(item.label.clone()) {
+                    return Err("exists");
+                }
+                photos.push(i32::try_from(index).map_err(|_| "limit")?);
+            }
+        }
+        let total = photos.len();
+        if total == 0 {
+            return Err("changed");
+        }
+        progress(0, total);
+        for (i, index) in photos.into_iter().enumerate() {
+            self.download(index, folder).await?;
+            progress(i + 1, total);
+        }
+        Ok(total)
+    }
+
     /// Open a read-only flat import view of the selected USB generation.
     pub async fn camera(row: Value) -> Result<(Self, Value)> {
         tokio::time::timeout(STALL, Self::attach_camera(row)).await.map_err(|_| GONE)?
@@ -61,6 +105,8 @@ impl Browser {
         let rx = child.stdout.take().ok_or(GONE)?;
         let stop = CancellationToken::new();
         let end = stop.clone();
+        let invalidated = CancellationToken::new();
+        let changed = invalidated.clone();
         tokio::spawn(async move {
             let _slot = slot;
             // Closing the pipes lets libmtp release the device on cancellation.
@@ -71,10 +117,10 @@ impl Browser {
                         let _=child.kill().await;
                     }
                 },
-                _=child.wait()=>{}
+                _=child.wait()=>{changed.cancel();}
             }
         });
-        let mut session = Session { tx, rx, stop, sizes: Vec::new(), valid: true };
+        let mut session = Session { tx, rx, stop, sizes: Vec::new(), valid: true, invalidated };
         let mut entries = Vec::new();
         let mut items = Vec::new();
         let mut budget = 4 * 1024 * 1024;
@@ -133,7 +179,7 @@ impl Session {
         out: &mut tokio::fs::File,
         report: &mut (dyn FnMut(u64, u64) + Send),
     ) -> Result<()> {
-        if !self.valid {
+        if !self.valid || self.invalidated.is_cancelled() {
             return Err(GONE);
         }
         let index = u32::try_from(index).map_err(|_| "invalid")?;
