@@ -7,6 +7,7 @@ use serde::Deserialize;
 #[derive(Default, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 struct Network {
+    sftp: Windows,
     backends: Overrides,
 }
 #[derive(Default, Deserialize)]
@@ -88,4 +89,64 @@ fn route_matrix() {
         choose("", false, cfg!(feature = "native-sftp"))["sftp"],
         !cfg!(feature = "native-sftp")
     );
+}
+
+fn window_size<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<usize, D::Error> {
+    let n = usize::deserialize(deserializer)?;
+    if (1..=64).contains(&n) {
+        Ok(n)
+    } else {
+        Err(serde::de::Error::custom("SFTP window outside 1..64"))
+    }
+}
+#[derive(Deserialize, Clone, Copy, Debug)]
+#[serde(default, deny_unknown_fields)]
+pub(crate) struct Windows {
+    #[serde(deserialize_with = "window_size")]
+    interactive: usize,
+    #[serde(deserialize_with = "window_size")]
+    transfer: usize,
+    #[serde(deserialize_with = "window_size")]
+    bulk: usize,
+    bulk_enabled: bool,
+}
+impl Default for Windows {
+    fn default() -> Self {
+        Self { interactive: 8, transfer: 32, bulk: 64, bulk_enabled: false }
+    }
+}
+#[cfg(feature = "native-sftp")]
+impl Windows {
+    pub(crate) fn preview(self) -> usize {
+        self.interactive
+    }
+    pub(crate) fn transfer(self) -> usize {
+        if self.bulk_enabled { self.bulk } else { self.transfer }
+    }
+}
+
+#[cfg(feature = "native-sftp")]
+pub(crate) fn windows() -> Windows {
+    let path = gio::glib::user_config_dir().join("hics-files/network.toml");
+    crate::places::bytes(&path, 16384)
+        .ok()
+        .flatten()
+        .and_then(|bytes| toml::from_str::<Network>(std::str::from_utf8(&bytes).ok()?).ok())
+        .unwrap_or_default()
+        .sftp
+}
+
+#[cfg(feature = "native-sftp")]
+#[test]
+fn windows_are_bounded_and_bulk_is_explicit() -> Result<(), toml::de::Error> {
+    let defaults = Windows::default();
+    assert_eq!((defaults.preview(), defaults.transfer()), (8, 32));
+    let bulk = toml::from_str::<Network>("[sftp]\nbulk_enabled=true")?.sftp;
+    assert_eq!(bulk.transfer(), 64);
+    let custom = toml::from_str::<Network>("[sftp]\ninteractive=2\ntransfer=7\nbulk=15")?.sftp;
+    assert_eq!((custom.preview(), custom.transfer()), (2, 7));
+    for invalid in ["interactive=0", "transfer=65", "bulk=-1", "bulk_enabled=123"] {
+        assert!(toml::from_str::<Network>(&format!("[sftp]\n{invalid}")).is_err());
+    }
+    Ok(())
 }

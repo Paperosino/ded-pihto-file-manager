@@ -55,6 +55,31 @@ impl Pending {
         Ok(file)
     }
 
+    async fn batch(&mut self, writer: pipeline::Writer, window: usize) -> Result<()> {
+        use futures::{TryStreamExt, stream::FuturesOrdered};
+        let size = self.stamp.2;
+        {
+            // Only advance the contiguous prefix after ordered acknowledgements.
+            let mut writes = FuturesOrdered::new();
+            while self.sent < size || !writes.is_empty() {
+                while self.sent < size && writes.len() < window {
+                    let n = usize::try_from((size - self.sent).min(writer.chunk as u64))
+                        .map_err(|_| "limit")?;
+                    let mut bytes = vec![0; n];
+                    self.source.read_exact(&mut bytes).await.map_err(|_| "changed")?;
+                    writes.push_back(writer.write(self.sent, bytes));
+                    self.sent += n as u64;
+                }
+                self.confirmed = writes.try_next().await?.ok_or("transfer")?;
+            }
+        }
+        if self.confirmed != size
+            || identity(&self.source.metadata().await.map_err(|_| "local")?) != self.stamp
+        {
+            return Err("changed");
+        }
+        writer.finish(size).await
+    }
     async fn write(&mut self, opened: Option<Remote>) -> Result<()> {
         let mut file = match opened {
             Some(file) => file,
@@ -127,12 +152,17 @@ pub(super) async fn publish(
     let Transport::Sftp { connection, session, login } = transport else { return Err("invalid") };
     let path = decode(tmp.path())?;
     let destination = decode(dest.path())?;
-    let mut first = Some(
-        session
-            .open_with_flags(&path, OpenFlags::WRITE | OpenFlags::CREATE | OpenFlags::EXCLUDE)
-            .await
-            .map_err(|e| crate::protocol::sftp(e, "transfer"))?,
-    );
+    let mut writer = pipeline::Writer::create(connection, &path).await?;
+    let mut first = if writer.is_none() {
+        Some(
+            session
+                .open_with_flags(&path, OpenFlags::WRITE | OpenFlags::CREATE | OpenFlags::EXCLUDE)
+                .await
+                .map_err(|e| crate::protocol::sftp(e, "transfer"))?,
+        )
+    } else {
+        None
+    };
     let mut guard = Guard(Some(Pending {
         session: session.clone(),
         path,
@@ -147,7 +177,10 @@ pub(super) async fn publish(
             let result = tokio::select! {
                 biased;
                 _=&mut *connection=>Err("connection"),
-                result=pending.write(first.take())=>result,
+                result=async{
+                    if let Some(writer)=writer.take(){pending.batch(writer,login.windows.transfer()).await}
+                    else{pending.write(first.take()).await}
+                }=>result,
             };
             if result == Ok(()) {
                 break;

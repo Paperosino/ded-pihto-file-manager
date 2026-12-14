@@ -9136,9 +9136,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 290,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "native/pipeline.rs, transfer/recovery.rs, transfer/send_sftp.rs and routes.rs: configurable per-channel SFTP preview, transfer and explicit bulk windows 8/32/64. Ordered READ responses and WRITE acknowledgements. Serial resume after prefix verification, single-session fallback."
+   ],
+   "verification_evidence": [
+    "windows_are_bounded_and_bulk_is_explicit, requests_are_in_flight_and_reordered_before_delivery (withheld replies until 8 outstanding, reverse delivery twice), sftp_acceptance real SSH roundtrip, 5s disconnect, changed prefix, lost acknowledgement, cleanup, stalled read, host key rotation and frozen server. RU and EN GUI trust/space checks."
+   ]
   },
   {
    "id": "REQ-NET-014",
@@ -9147,10 +9151,10 @@
    "level": "MUST",
    "status": "met",
    "implementation_evidence": [
-    "native::pump, recovery and send_sftp bound reads, preview and writes to 32768 bytes even when the peer permits more."
+    "native/pipeline.rs limits reads/writes to 32 KiB by default and permits up to 256 KiB only with negotiated limits, respecting packet framing. Serial fallback remains bounded at 32 KiB."
    ],
    "verification_evidence": [
-    "examples/openssh_chunks.rs verifies packet lengths with the installed OpenSSH subsystem and exact output. sftp_acceptance.rs rejects oversized reads/writes on a peer without limits."
+    "read_limits_respect_framing_and_server_ceiling unit cases. sftp_acceptance rejects requests above 32768 on server without limits. openssh_chunks checks the serial path with installed OpenSSH. No throughput claim."
    ]
   },
   {

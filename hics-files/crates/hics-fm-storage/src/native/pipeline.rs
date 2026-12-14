@@ -1,0 +1,230 @@
+//! Transfer several offsets on one SFTP handle. Responses may arrive out of
+//! order, but committed bytes and resume comparisons always advance in order.
+use super::*;
+use futures::{StreamExt, TryStreamExt, stream};
+use russh_sftp::{
+    client::{RawSftpSession, error::Error},
+    protocol::{FileAttributes, OpenFlags},
+};
+
+pub(super) struct Reader {
+    raw: RawSftpSession,
+    chunk: usize,
+    handle: String,
+    pub(super) size: u64,
+    pub(super) mtime: Option<u32>,
+}
+fn failure(e: Error) -> &'static str {
+    crate::protocol::sftp(e, "connection")
+}
+async fn channel(
+    connection: &client::Handle<KnownHost>,
+) -> Result<Option<(RawSftpSession, Option<russh_sftp::extensions::LimitsExtension>)>> {
+    let channel = match connection.channel_open_session().await {
+        Ok(c) => c,
+        Err(_) if !connection.is_closed() => return Ok(None),
+        Err(_) => return Err("connection"),
+    };
+    channel.request_subsystem(true, "sftp").await.map_err(|_| "connection")?;
+    let raw = RawSftpSession::new(channel.into_stream());
+    raw.set_timeout(8).await;
+    let start = raw.init().await.map_err(failure)?;
+
+    let limits = if start.extensions.get("limits@openssh.com").is_some_and(|v| v == "1") {
+        Some(raw.limits().await.map_err(failure)?)
+    } else {
+        None
+    };
+    Ok(Some((raw, limits)))
+}
+
+pub(super) struct Writer {
+    raw: RawSftpSession,
+    handle: String,
+    pub(super) chunk: usize,
+}
+impl Writer {
+    pub(super) async fn create(
+        connection: &client::Handle<KnownHost>,
+        path: &str,
+    ) -> Result<Option<Self>> {
+        let Some((raw, limits)) = channel(connection).await? else { return Ok(None) };
+        let (limit, packet) = limits.map_or((0, 0), |l| (l.max_write_len, l.max_packet_len));
+        // SSH_FXP_WRITE has 21 bytes of framing plus a handle of at most
+        // 256 bytes under SFTP v3. Validate before creating the remote stage.
+        let chunk = chunk_size(limit, packet, 277)?;
+        let flags = OpenFlags::WRITE | OpenFlags::CREATE | OpenFlags::EXCLUDE;
+        let handle = raw
+            .open(path, flags, FileAttributes::empty())
+            .await
+            .map_err(|e| crate::protocol::sftp(e, "transfer"))?
+            .handle;
+        Ok(Some(Self { raw, handle, chunk }))
+    }
+    pub(super) async fn write(&self, offset: u64, data: Vec<u8>) -> Result<u64> {
+        let end = offset + data.len() as u64;
+        self.raw.write(&self.handle, offset, data).await.map_err(|e| match e {
+            Error::Timeout => "timeout",
+            Error::Status(s) => crate::protocol::status("SFTP", s.status_code as u32, "transfer"),
+            _ => "connection",
+        })?;
+        Ok(end)
+    }
+    pub(super) async fn finish(self, size: u64) -> Result<()> {
+        let actual = self.raw.fstat(&self.handle).await.map_err(failure)?.attrs.size;
+        self.raw.close(self.handle).await.map_err(failure)?;
+        if actual != Some(size) {
+            return Err("changed");
+        }
+        Ok(())
+    }
+}
+impl Reader {
+    /// A second channel shares the authenticated SSH transport. A server
+    /// which only allows one session still has the ordinary serial reader.
+    pub(super) async fn open(
+        connection: &client::Handle<KnownHost>,
+        path: &str,
+    ) -> Result<Option<Self>> {
+        let Some((raw, limits)) = channel(connection).await? else { return Ok(None) };
+        let (limit, packet) = limits.map_or((0, 0), |l| (l.max_read_len, l.max_packet_len));
+        let chunk = chunk_size(limit, packet, 9)?;
+        let handle =
+            raw.open(path, OpenFlags::READ, FileAttributes::empty()).await.map_err(failure)?.handle;
+        let before = raw.fstat(&handle).await.map_err(failure)?.attrs;
+        let Some(size) = before.size else { return Ok(None) };
+        Ok(Some(Self { raw, chunk, handle, size, mtime: before.mtime }))
+    }
+
+    async fn range(&self, start: u64, end: u64) -> Result<Vec<u8>> {
+        let mut pos = start;
+        let mut data = Vec::with_capacity(self.chunk);
+        while pos < end {
+            let need = u32::try_from(end - pos).map_err(|_| "limit")?;
+            let block = self.raw.read(&self.handle, pos, need).await.map_err(failure)?.data;
+            if block.is_empty() || block.len() > need as usize {
+                return Err("changed");
+            }
+            pos += block.len() as u64;
+            data.extend_from_slice(&block);
+        }
+        Ok(data)
+    }
+
+    pub(super) async fn first(&self) -> Result<Vec<u8>> {
+        self.range(0, self.size.min(self.chunk as u64)).await
+    }
+
+    pub(super) fn blocks(
+        &self,
+        start: u64,
+        limit: u64,
+        window: usize,
+    ) -> impl futures::Stream<Item = Result<Vec<u8>>> + '_ {
+        let size = self.size.min(limit);
+        stream::iter((start..size).step_by(self.chunk))
+            .map(move |offset| {
+                self.range(offset, offset.saturating_add(self.chunk as u64).min(size))
+            })
+            .buffered(window)
+    }
+
+    pub(super) async fn finish(self) -> Result<()> {
+        let after = self.raw.fstat(&self.handle).await.map_err(failure)?.attrs;
+        self.raw.close(self.handle).await.map_err(failure)?;
+        if Some(self.size) != after.size || self.mtime != after.mtime {
+            return Err("changed");
+        }
+        Ok(())
+    }
+    pub(super) async fn preview(self, window: usize) -> Result<Vec<u8>> {
+        let mut bytes = Vec::new();
+        {
+            let mut stream = self.blocks(0, MAX_PREVIEW as u64 + 1, window);
+            while let Some(block) = stream.try_next().await? {
+                bytes.extend_from_slice(&block);
+            }
+        }
+        self.finish().await?;
+        Ok(bytes)
+    }
+}
+
+fn chunk_size(read: u64, packet: u64, overhead: u64) -> Result<usize> {
+    // SSH_FXP_DATA framing: type, request id and string length.
+    let payload =
+        if packet == 0 { u64::MAX } else { packet.checked_sub(overhead).ok_or("unsupported")? };
+    let cap = match read {
+        0 => 32768,
+        262144.. => 262144,
+        _ => read.min(32768),
+    };
+    let size = payload.min(cap);
+    if size == 0 {
+        return Err("unsupported");
+    }
+    usize::try_from(size).map_err(|_| "limit")
+}
+
+#[test]
+fn read_limits_respect_framing_and_server_ceiling() {
+    assert_eq!(chunk_size(0, 0, 9), Ok(32768));
+    assert_eq!(chunk_size(524288, 524288, 9), Ok(262144));
+    assert_eq!(chunk_size(131072, 0, 9), Ok(32768));
+    assert_eq!(chunk_size(16384, 0, 9), Ok(16384));
+    assert_eq!(chunk_size(32768, 1024, 9), Ok(1015));
+    assert!(chunk_size(4096, 9, 9).is_err());
+    assert_eq!(chunk_size(262144, 32768, 277), Ok(32491));
+}
+
+#[test]
+fn requests_are_in_flight_and_reordered_before_delivery() -> std::io::Result<()> {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    tokio::runtime::Builder::new_current_thread().enable_all().build()?.block_on(async {
+        let (stream, mut server) = tokio::io::duplex(8192);
+        let protocol = async move {
+            assert_eq!(server.read_u32().await?, 5);
+            assert_eq!(server.read_u8().await?, 1);
+            assert_eq!(server.read_u32().await?, 3);
+            server.write_all(&[0, 0, 0, 5, 2, 0, 0, 0, 3]).await?;
+            for group in 0..2 {
+                let mut replies = Vec::new();
+                // Withhold every reply until the configured window is full.
+                for i in 0..8 {
+                    assert_eq!(server.read_u32().await?, 22);
+                    assert_eq!(server.read_u8().await?, 5);
+                    let id = server.read_u32().await?;
+                    assert_eq!(server.read_u32().await?, 1);
+                    assert_eq!(server.read_u8().await?, b'h');
+                    let pos = server.read_u64().await?;
+                    assert_eq!(pos, 8 * group + i);
+                    assert_eq!(server.read_u32().await?, 1);
+                    replies.push((id, u8::try_from(pos).map_err(std::io::Error::other)?));
+                }
+                // All immediately available requests have been polled.
+                assert!(server.read_u8().now_or_never().is_none());
+                for (id, value) in replies.into_iter().rev() {
+                    server.write_u32(10).await?;
+                    server.write_u8(103).await?;
+                    server.write_u32(id).await?;
+                    server.write_u32(1).await?;
+                    server.write_u8(value).await?;
+                }
+            }
+            Ok::<_, std::io::Error>(())
+        };
+        let client = async {
+            let raw = RawSftpSession::new(stream);
+            raw.set_timeout(2).await;
+            raw.init().await.map_err(std::io::Error::other)?;
+            let reader = Reader { raw, chunk: 1, handle: "h".to_owned(), size: 16, mtime: None };
+            let blocks: Vec<Vec<u8>> =
+                reader.blocks(0, 16, 8).try_collect().await.map_err(std::io::Error::other)?;
+            assert_eq!(blocks.concat(), (0_u8..16).collect::<Vec<_>>());
+            Ok::<_, std::io::Error>(())
+        };
+        use futures::FutureExt;
+        tokio::try_join!(client, protocol)?;
+        Ok(())
+    })
+}

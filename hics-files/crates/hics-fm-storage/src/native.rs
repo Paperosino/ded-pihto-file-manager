@@ -237,7 +237,11 @@ impl Browser {
                 if user.is_empty() || (!agent && password.is_empty()) {
                     return Err("signIn");
                 }
+                let windows = tokio::task::spawn_blocking(crate::routes::windows)
+                    .await
+                    .map_err(|_| "connection")?;
                 let login = Box::new(SftpLogin {
+                    windows,
                     lease: lease.clone(),
                     user,
                     password: SessionSecret(password),
@@ -327,14 +331,19 @@ impl Browser {
                 data
             },
             #[cfg(feature = "native-sftp")]
-            Transport::Sftp { session, .. } => {
-                let file = session
-                    .open(decode(row.url.path())?)
-                    .await
-                    .map_err(|e| crate::protocol::sftp(e, "connection"))?;
-                let mut data = Vec::new();
-                pump(file.take(MAX_PREVIEW as u64 + 1), &mut data).await?;
-                data
+            Transport::Sftp { session, connection, login } => {
+                let path = decode(row.url.path())?;
+                if let Some(reader) = pipeline::Reader::open(connection, &path).await? {
+                    reader.preview(login.windows.preview()).await?
+                } else {
+                    let file = session
+                        .open(path)
+                        .await
+                        .map_err(|e| crate::protocol::sftp(e, "connection"))?;
+                    let mut data = Vec::new();
+                    pump(file.take(MAX_PREVIEW as u64 + 1), &mut data).await?;
+                    data
+                }
             },
             Transport::Dav { client, user, password } => {
                 let request = conditional(client.get(row.url.clone()), row.etag.as_deref())
@@ -576,6 +585,8 @@ mod auth;
 pub mod bridge;
 mod dav;
 mod ftp;
+#[cfg(feature = "native-sftp")]
+mod pipeline;
 mod tls;
 pub use ftp::CertificateChoice;
 mod smb;
@@ -585,6 +596,7 @@ pub use transfer::pump;
 
 #[cfg(feature = "native-sftp")]
 struct SftpLogin {
+    windows: crate::routes::Windows,
     lease: Arc<crate::admission::HostLease>,
     user: String,
     password: SessionSecret,

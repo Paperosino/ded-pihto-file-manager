@@ -31,7 +31,9 @@ static DOWN: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new(
 fn payload() -> Vec<u8> {
     (0..=255_u8).collect::<Vec<_>>().repeat(4096)
 }
-struct TestPeer(Option<Channel<Msg>>, keys::PublicKey);
+// SSH channels in one connection share the same remote namespace.
+type Files = Arc<tokio::sync::Mutex<std::collections::BTreeMap<String, Vec<u8>>>>;
+struct TestPeer(Option<Channel<Msg>>, keys::PublicKey, Option<Files>);
 
 impl server::Handler for TestPeer {
     type Error = russh::Error;
@@ -71,7 +73,11 @@ impl server::Handler for TestPeer {
         if name == "sftp" {
             if let Some(ch) = self.0.take() {
                 session.channel_success(id)?;
-                russh_sftp::server::run(ch.into_stream(), Listing::new(session.handle())).await;
+                russh_sftp::server::run(
+                    ch.into_stream(),
+                    Listing::new(session.handle(), &mut self.2),
+                )
+                .await;
                 return Ok(());
             }
         }
@@ -81,13 +87,18 @@ impl server::Handler for TestPeer {
 }
 
 struct Listing {
+    read_case: usize,
     peer: server::Handle,
-    files: std::collections::BTreeMap<String, Vec<u8>>,
+    files: Files,
     folder: bool,
     done: bool,
 }
 impl Listing {
-    fn new(peer: server::Handle) -> Self {
+    fn new(peer: server::Handle, namespace: &mut Option<Files>) -> Self {
+        let read_case = MODE.load(SeqCst);
+        if let Some(files) = namespace {
+            return Self { read_case, peer, files: files.clone(), folder: false, done: false };
+        }
         let data = match MODE.load(SeqCst) {
             0 => b"local preview".to_vec(),
             4 => {
@@ -103,7 +114,9 @@ impl Listing {
                 files.insert(path, bytes);
             }
         }
-        Self { peer, files, folder: false, done: false }
+        let files = Arc::new(tokio::sync::Mutex::new(files));
+        *namespace = Some(files.clone());
+        Self { read_case, peer, files, folder: false, done: false }
     }
     fn attrs(data: &[u8]) -> FileAttributes {
         let mut a = FileAttributes::default();
@@ -177,6 +190,8 @@ impl russh_sftp::server::Handler for Listing {
         self.done = true;
         let mut files: Vec<_> = self
             .files
+            .lock()
+            .await
             .iter()
             .map(|(path, data)| File::new(&path[6..], Self::attrs(data)))
             .collect();
@@ -192,21 +207,22 @@ impl russh_sftp::server::Handler for Listing {
         flags: OpenFlags,
         _: FileAttributes,
     ) -> Reply<Handle> {
+        let mut files = self.files.lock().await;
         if flags.bits() == (OpenFlags::READ | OpenFlags::WRITE).bits()
-            && self.files.contains_key(&filename)
+            && files.contains_key(&filename)
         {
             return Ok(Handle { id, handle: filename });
         }
         if flags.contains(OpenFlags::WRITE) {
             if !flags.contains(OpenFlags::EXCLUDE | OpenFlags::CREATE)
                 || !filename.starts_with("/docs/.hics-")
-                || self.files.contains_key(&filename)
+                || files.contains_key(&filename)
             {
                 return Err(StatusCode::Failure);
             }
-            self.files.insert(filename.clone(), vec![]);
+            files.insert(filename.clone(), vec![]);
         }
-        if !self.files.contains_key(&filename) {
+        if !files.contains_key(&filename) {
             return Err(StatusCode::NoSuchFile);
         }
         Ok(Handle { id, handle: filename })
@@ -218,7 +234,7 @@ impl russh_sftp::server::Handler for Listing {
         if !path.starts_with("/docs/.hics-") {
             return Err(StatusCode::Failure);
         }
-        self.files.remove(&path).ok_or(StatusCode::NoSuchFile)?;
+        self.files.lock().await.remove(&path).ok_or(StatusCode::NoSuchFile)?;
         REMOVED.fetch_add(1, SeqCst);
         if MODE.load(SeqCst) == 17 {
             DID_CLEAN.notify_one();
@@ -229,7 +245,10 @@ impl russh_sftp::server::Handler for Listing {
         if MODE.load(SeqCst) == 91 {
             std::future::pending::<()>().await;
         }
-        Ok(Attrs { id, attrs: Self::attrs(self.files.get(&h).ok_or(StatusCode::NoSuchFile)?) })
+        Ok(Attrs {
+            id,
+            attrs: Self::attrs(self.files.lock().await.get(&h).ok_or(StatusCode::NoSuchFile)?),
+        })
     }
     async fn read(&mut self, id: u32, h: String, offset: u64, len: u32) -> Reply<Data> {
         if MODE.load(SeqCst) == 92 {
@@ -238,7 +257,12 @@ impl russh_sftp::server::Handler for Listing {
         if len > 32768 {
             return Err(StatusCode::Failure);
         }
-        let mode = MODE.load(SeqCst);
+        // A timed-out channel can still drain queued READs. Never let it
+        // consume a disconnect intended for the next independent test case.
+        let mode = self.read_case;
+        if mode != MODE.load(SeqCst) && matches!(mode, 1 | 3 | 5 | 7 | 9) {
+            return Err(StatusCode::ConnectionLost);
+        }
         if mode == 5 && offset >= 65536 {
             MODE.store(6, SeqCst);
             tokio::time::sleep(Duration::from_secs(12)).await;
@@ -261,7 +285,8 @@ impl russh_sftp::server::Handler for Listing {
                 .map_err(|_| StatusCode::Failure)?;
             return Err(StatusCode::ConnectionLost);
         }
-        let bytes = self.files.get(&h).ok_or(StatusCode::NoSuchFile)?;
+        let files = self.files.lock().await;
+        let bytes = files.get(&h).ok_or(StatusCode::NoSuchFile)?;
         let start = usize::try_from(offset).map_err(|_| StatusCode::Failure)?;
         if start >= bytes.len() {
             return Err(StatusCode::Eof);
@@ -269,7 +294,8 @@ impl russh_sftp::server::Handler for Listing {
         Ok(Data { id, data: bytes[start..bytes.len().min(start + len as usize)].to_vec() })
     }
     async fn write(&mut self, id: u32, h: String, offset: u64, data: Vec<u8>) -> Reply<Status> {
-        let file = self.files.get_mut(&h).ok_or(StatusCode::NoSuchFile)?;
+        let mut files = self.files.lock().await;
+        let file = files.get_mut(&h).ok_or(StatusCode::NoSuchFile)?;
         if file.len() as u64 != offset || data.len() > 32768 {
             return Err(StatusCode::Failure);
         }
@@ -278,7 +304,8 @@ impl russh_sftp::server::Handler for Listing {
             return Err(StatusCode::PermissionDenied);
         }
         file.extend(data);
-        if mode == 17 && offset >= 65536 {
+        // Hold exactly one response. Additional pipelined writes can already be queued.
+        if mode == 17 && offset == 65536 {
             WRITE_PENDING.notify_one();
             WRITE_RELEASE.notified().await;
         }
@@ -298,11 +325,12 @@ impl russh_sftp::server::Handler for Listing {
         Ok(success(id))
     }
     async fn rename(&mut self, id: u32, old: String, new: String) -> Reply<Status> {
-        if self.files.contains_key(&new) {
+        let mut files = self.files.lock().await;
+        if files.contains_key(&new) {
             return Err(StatusCode::Failure);
         }
-        let bytes = self.files.remove(&old).ok_or(StatusCode::NoSuchFile)?;
-        self.files.insert(new, bytes);
+        let bytes = files.remove(&old).ok_or(StatusCode::NoSuchFile)?;
+        files.insert(new, bytes);
         Ok(success(id))
     }
     async fn mkdir(&mut self, id: u32, path: String, _: FileAttributes) -> Reply<Status> {
@@ -391,7 +419,7 @@ async fn exercise() -> TestResult {
                 tokio::spawn(relay(stream, peer));
                 tokio::spawn(async move {
                     if let Ok(session) =
-                        server::run_stream(config, remote, TestPeer(None, approved)).await
+                        server::run_stream(config, remote, TestPeer(None, approved, None)).await
                     {
                         let _ = session.await;
                     }
@@ -401,7 +429,7 @@ async fn exercise() -> TestResult {
             let cancellation_probe = MODE.load(SeqCst) == 93;
             tokio::spawn(async move {
                 if let Ok(session) =
-                    server::run_stream(config, stream, TestPeer(None, approved)).await
+                    server::run_stream(config, stream, TestPeer(None, approved, None)).await
                 {
                     let _ = session.await;
                     if cancellation_probe {
