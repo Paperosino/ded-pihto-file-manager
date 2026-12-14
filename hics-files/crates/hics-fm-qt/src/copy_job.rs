@@ -73,7 +73,7 @@ mod qobject {
     impl cxx_qt::Threading for CopyJob {}
 }
 use crate::copy_sources::{self, Source};
-use crate::transfer_estimate::{Estimate, TransferEstimate};
+use crate::transfer_estimate::{Estimate, ProgressClock, TransferEstimate, UPDATE_PERIOD};
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 use hics_fm_backend_local::LocalBackend;
@@ -91,7 +91,7 @@ use std::{
         Arc,
         atomic::{AtomicBool, Ordering},
     },
-    time::{Duration, Instant},
+    time::Instant,
 };
 use tokio_util::sync::CancellationToken;
 
@@ -389,9 +389,12 @@ impl qobject::CopyJob {
         self.as_mut()
             .set_snapshot(QString::from(&Report { phase: 1, ..Report::default() }.encode(true)));
         self.as_mut().set_busy(true);
+        // Keep phase boundaries observable to the engine even for tiny batches.
+        // Only presentation is rate limited. The terminal callback bypasses this gate.
+        let mut presentation = ProgressClock::new();
         runtime.spawn(async move {
             let mut progress = move |state: &Report| {
-                if updates.swap(true, Ordering::AcqRel) {
+                if !presentation.take(Instant::now()) || updates.swap(true, Ordering::AcqRel) {
                     return;
                 }
                 let snapshot = state.encode(false);
@@ -688,7 +691,7 @@ async fn preflight_step<T, F: std::future::Future<Output = Result<T, VfsError>>>
         request().await
     };
     tokio::pin!(work);
-    let period = Duration::from_millis(100);
+    let period = UPDATE_PERIOD;
     let mut ticks = tokio::time::interval_at(tokio::time::Instant::now() + period, period);
     ticks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     loop {
@@ -850,7 +853,7 @@ async fn run_batch(
         }
         preflight.push(metadata);
         report.checked_sources += 1;
-        if last.elapsed() >= Duration::from_millis(100) {
+        if last.elapsed() >= UPDATE_PERIOD {
             report.current = source.to_string();
             report.transfer = CopyProgressSnapshot::default();
             report.estimate = Estimate::default();
@@ -942,9 +945,11 @@ async fn run_batch(
             );
             report.copy_safety = mode.report_name().to_string();
             match report.required_bytes {
-                Some(required) if required > space.available_bytes => {
+                Some(required) if mode.mode == hics_fm_core::CopyMode::Direct => {
+                    // Show the same safe-copy threshold that selected direct mode.
+                    report.required_bytes =
+                        Some(required.saturating_add(hics_fm_core::headroom(space.total_bytes)));
                     report.space_warning_kind = "short".into();
-                    let _ = required;
                 },
                 None => report.space_warning_kind = "unknown".into(),
                 _ => {},
@@ -1023,7 +1028,7 @@ async fn run_batch(
         report.transfer = CopyProgressSnapshot::default();
         report.estimate = Estimate::default();
         report.pause = PauseStatus::Running;
-        if last.elapsed() >= Duration::from_millis(100) {
+        if last.elapsed() >= UPDATE_PERIOD {
             progress(&report);
             last = Instant::now();
         }
@@ -1162,7 +1167,7 @@ async fn run_batch(
             tokio::pin!(copying);
             let mut estimator = TransferEstimate::default();
             let mut pause_changes = context.copy_pause.as_ref().map(|pause| pause.subscribe());
-            let period = Duration::from_millis(100);
+            let period = UPDATE_PERIOD;
             let mut ticks = tokio::time::interval_at(tokio::time::Instant::now() + period, period);
             ticks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
             loop {

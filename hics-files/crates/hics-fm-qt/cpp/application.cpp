@@ -5650,31 +5650,34 @@ void SmokeProbe::check() {
             });return;
         }
         if (m_spaceStage==7) {
-            // The warning shown in this case is the mode label; the second label only
-            // appears when the sizes were unknown, so requiring it here would contradict
-            // the interface rather than check it.
             auto* warning=root->findChild<QQuickItem*>("copyModeWarning");
             auto* proceed=root->findChild<QQuickItem*>("copyStart");
-            if (!warning || !warning->isVisible() || !proceed || !proceed->isEnabled() || proceed->property("text").toString()!=QStringLiteral("Продолжить")) { QCoreApplication::exit(275);return; }
-            // REQ-OPS-948: the warning has to name the mode, the numbers and the consequence,
-            // and it has to be visible before anything is copied (phase 6, nothing processed).
+            if (!warning || !warning->isVisible() || !proceed || !proceed->isVisible()
+                || !proceed->isEnabled() || proceed->property("text").toString()
+                    != QCoreApplication::translate("CopyDialog", "Continue")) {
+                QCoreApplication::exit(275); return;
+            }
             const auto live = QJsonDocument::fromJson(job->property("snapshot").toString().toUtf8()).object();
+            const auto required = live["requiredBytes"].toString();
+            const auto available = live["availableBytes"].toString();
             if (live["copySafety"].toString() != QStringLiteral("direct")
-                || live["spaceWarningKind"].toString().isEmpty()) {
-                qWarning() << "space warning: the mode is not reported" << live["copySafety"] << live["spaceWarningKind"];
+                || live["spaceWarningKind"].toString() != QStringLiteral("short")
+                || live["phase"].toInt() != 6 || live["processed"].toInt(-1) != 0
+                || available.isEmpty() || required.toULongLong() <= available.toULongLong()) {
+                qWarning() << "invalid preflight totals" << required << available;
                 QCoreApplication::exit(276); return;
             }
-            // The mode is named in its own label, which states the consequence; the phase-6
-            // warning is the confirmation text that follows it.
-            auto* mode = root->findChild<QQuickItem*>("copyModeWarning");
-            if (!mode || !mode->isVisible()) {
-                qWarning() << "space warning: the mode label is not shown";
+            QVariant need, freeSpace;
+            if (!QMetaObject::invokeMethod(dialog, "sizeText", Q_RETURN_ARG(QVariant, need), Q_ARG(QVariant, QVariant(required)))
+                || !QMetaObject::invokeMethod(dialog, "sizeText", Q_RETURN_ARG(QVariant, freeSpace), Q_ARG(QVariant, QVariant(available)))
+                || need.toString().isEmpty() || freeSpace.toString().isEmpty() || need == freeSpace) {
                 QCoreApplication::exit(277); return;
             }
-            const auto modeText = mode->property("text").toString();
-            if (!modeText.contains(QStringLiteral("напрямую"))
-                || !modeText.contains(QStringLiteral("неполный файл"))) {
-                qWarning() << "space warning: the consequence is not stated" << modeText;
+            const auto expected = QCoreApplication::translate("CopyDialog",
+                "Not enough free space for a safe copy: %1 needed, %2 available. The copy will write directly and an interruption can leave a partial file. Continue?")
+                .arg(need.toString(), freeSpace.toString());
+            if (warning->property("text").toString() != expected) {
+                qWarning() << "space warning mismatch" << expected << warning->property("text");
                 QCoreApplication::exit(278); return;
             }
             std::fprintf(stderr, "PASS: the copy dialog names the direct mode, the numbers and the consequence before starting\n");

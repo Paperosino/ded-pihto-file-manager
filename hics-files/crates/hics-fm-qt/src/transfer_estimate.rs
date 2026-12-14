@@ -92,6 +92,36 @@ impl TransferEstimate {
     }
 }
 
+/// One budget for preflight and transfer, including phase transitions.
+pub(crate) const UPDATE_PERIOD: Duration = Duration::from_millis(100);
+
+pub(crate) struct ProgressClock(Instant);
+
+impl ProgressClock {
+    pub fn new() -> Self {
+        Self(Instant::now())
+    }
+
+    pub fn take(&mut self, now: Instant) -> bool {
+        if now.saturating_duration_since(self.0) < UPDATE_PERIOD {
+            return false;
+        }
+        self.0 = now;
+        true
+    }
+}
+
+#[test]
+fn phase_changes_and_late_ticks_do_not_burst() {
+    let mut clock = ProgressClock::new();
+    let start = clock.0;
+    for (ms, due) in
+        [(0, false), (99, false), (100, true), (100, false), (399, true), (400, false), (499, true)]
+    {
+        assert_eq!(clock.take(start + Duration::from_millis(ms)), due);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

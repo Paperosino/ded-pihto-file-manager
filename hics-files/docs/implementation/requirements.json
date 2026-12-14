@@ -8504,12 +8504,14 @@
    "source": "docs/spec/08-metadata.md",
    "line": 1406,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "2026-11-27: Mutation::Hardlink/VFS hard_link pins captured regular source, checks target-parent fd, publishes no-clobber via trusted procfs fd linkat, strictly syncs inode/parent and validates target observation. New required hardlink journal policy/source observation and recovery kind/label; no byte-copy or unchecked fallback. Existing copied leader→hardlink chain uses one NEW inode for copied group, not original source inode. Full TreePlan/UI/default group integration, unreadable-file retained-FD/deferred metadata and remaining policies still open. See TREE_COPY.md."
+    "Recursive tree execution recreates later names as hardlinks to the new destination inode.",
+    "[Historical] 2026-11-27: Mutation::Hardlink/VFS hard_link pins captured regular source, checks target-parent fd, publishes no-clobber via trusted procfs fd linkat, strictly syncs inode/parent and validates target observation. New required hardlink journal policy/source observation and recovery kind/label; no byte-copy or unchecked fallback. Existing copied leader→hardlink chain uses one NEW inode for copied group, not original source inode. Full TreePlan/UI/default group integration, unreadable-file retained-FD/deferred metadata and remaining policies still open. See TREE_COPY.md."
    ],
    "verification_evidence": [
-    "196 workspace tests PASS: exact new inode group/nlink/source preservation, raw names/no-clobber, source leaf links/type refusal, source/parent preconditions, pause/resume/cancel, deterministic source replacement after final check, policy/kind/observation validation, postpublication replacement/Published EINVAL pending recovery and late-cancel Commit. Actual narrow/reduced-motion hardlink recovery GUI review preserves source nlink/target absence/history then permits ordinary mkdir; legacy review and 103-source copy/report/restart/retry regressions pass. Native hardware/NFS/crash/full tree acceptance remain unproven."
+    "COPY_TREE checks two names, nlink 2, distinct source inode, sparse payload and journal hardlink event. See docs/implementation/COPY_PROGRESS_REPORT_ACCEPTANCE.md.",
+    "[Historical] 196 workspace tests PASS: exact new inode group/nlink/source preservation, raw names/no-clobber, source leaf links/type refusal, source/parent preconditions, pause/resume/cancel, deterministic source replacement after final check, policy/kind/observation validation, postpublication replacement/Published EINVAL pending recovery and late-cancel Commit. Actual narrow/reduced-motion hardlink recovery GUI review preserves source nlink/target absence/history then permits ordinary mkdir; legacy review and 103-source copy/report/restart/retry regressions pass. Native hardware/NFS/crash/full tree acceptance remain unproven."
    ]
   },
   {
@@ -10991,36 +10993,38 @@
    "source": "docs/spec/07-file-operations.md",
    "line": 166,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-backend-local/src/copy.rs + hics-fm-vfs/src/copy.rs: explicit single regular-file copy, O_TMPFILE/linkat no-clobber publication, reflink/CFR/sendfile/buffer chain, sparse extents, selected mode/times, strict durability result boundary. See docs/implementation/COPY.md.",
-    "OperationEngine Mutation::CopyFile now records durable begin(kind copy, source/target/observation, explicit CopyPolicy), step and commit(logical bytes). Pinned source expected-identity check and actual published FD identity receipt guard against namespace substitution; post-publication errors remain Uncertain, no false Abort. No user copy/paste UI yet; see COPY.md.",
-    "docs/implementation/COPY_UI.md: async copy-to-directory UI over existing per-file engine; regular files only, bounded sequential adapter; full conflict/batch/recursion/capability requirements remain open."
+    "Local copy preserves sparse extents via SEEK_DATA/SEEK_HOLE and final length, or whole-inode cloning.",
+    "[Historical] crates/hics-fm-backend-local/src/copy.rs + hics-fm-vfs/src/copy.rs: explicit single regular-file copy, O_TMPFILE/linkat no-clobber publication, reflink/CFR/sendfile/buffer chain, sparse extents, selected mode/times, strict durability result boundary. See docs/implementation/COPY.md.",
+    "[Historical] OperationEngine Mutation::CopyFile now records durable begin(kind copy, source/target/observation, explicit CopyPolicy), step and commit(logical bytes). Pinned source expected-identity check and actual published FD identity receipt guard against namespace substitution; post-publication errors remain Uncertain, no false Abort. No user copy/paste UI yet; see COPY.md.",
+    "[Historical] docs/implementation/COPY_UI.md: async copy-to-directory UI over existing per-file engine; regular files only, bounded sequential adapter; full conflict/batch/recursion/capability requirements remain open."
    ],
    "verification_evidence": [
-    "87 workspace tests PASS; real-file copy integrations and deterministic cancellation/source-target-parent substitution tests; explicit sendfile/buffer tests. No hardware cancellation/performance/power-loss acceptance.",
-    "95 workspace tests PASS; copy engine tests cover policy/bytes, source/target substitution, hardlink refusal, Published EINVAL uncertainty, Drop terminal, cancel/preconditions/capacity, journal validation. GUI copy-review fixture plus 12 normal/narrow probes PASS; pending/corrupt bytes preserved. No copy/paste UI or native SLA acceptance.",
-    "copy_job.rs three tests + gui-smoke.py HICS_FM_SMOKE_COPY_JOB: actual data/no-clobber/journal checks, pointer directory selection/start, narrow/reduced motion; no native hardware/all-operation acceptance."
-   ],
-   "remaining": "Only mkdir/rename and single regular-file copy are journaled. Explicit limited xattr/SELinux-capability warning policy and durable CLI/GUI warning history now work; full user metadata default/security semantics, ACL degradation, owner/special bits/hardlinks, directory ACLs, copy/paste UI/clipboard, recursion, named-temp fallback, batch/priority/byte credits, live progress/conflicts/resume/Undo, rotation/retention, automatic recovery, large-history UI and native FS/power-loss/performance acceptance remain incomplete."
+    "Backend sparse and all-hole tests with reflink disabled and COPY_TREE with an 8 MiB hole compare bytes and allocated blocks. See docs/implementation/COPY_PROGRESS_REPORT_ACCEPTANCE.md.",
+    "[Historical] 87 workspace tests PASS; real-file copy integrations and deterministic cancellation/source-target-parent substitution tests; explicit sendfile/buffer tests. No hardware cancellation/performance/power-loss acceptance.",
+    "[Historical] 95 workspace tests PASS; copy engine tests cover policy/bytes, source/target substitution, hardlink refusal, Published EINVAL uncertainty, Drop terminal, cancel/preconditions/capacity, journal validation. GUI copy-review fixture plus 12 normal/narrow probes PASS; pending/corrupt bytes preserved. No copy/paste UI or native SLA acceptance.",
+    "[Historical] copy_job.rs three tests + gui-smoke.py HICS_FM_SMOKE_COPY_JOB: actual data/no-clobber/journal checks, pointer directory selection/start, narrow/reduced motion; no native hardware/all-operation acceptance."
+   ]
   },
   {
    "id": "REQ-OPS-023",
    "source": "docs/spec/07-file-operations.md",
    "line": 167,
    "level": "SHOULD",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-backend-local/src/copy.rs + hics-fm-vfs/src/copy.rs: explicit single regular-file copy, O_TMPFILE/linkat no-clobber publication, reflink/CFR/sendfile/buffer chain, sparse extents, selected mode/times, strict durability result boundary. See docs/implementation/COPY.md.",
-    "OperationEngine Mutation::CopyFile now records durable begin(kind copy, source/target/observation, explicit CopyPolicy), step and commit(logical bytes). Pinned source expected-identity check and actual published FD identity receipt guard against namespace substitution; post-publication errors remain Uncertain, no false Abort. No user copy/paste UI yet; see COPY.md.",
-    "docs/implementation/COPY_UI.md: async copy-to-directory UI over existing per-file engine; regular files only, bounded sequential adapter; full conflict/batch/recursion/capability requirements remain open."
+    "Local copy attempts FICLONE under the reflink policy before the data transfer chain.",
+    "[Historical] crates/hics-fm-backend-local/src/copy.rs + hics-fm-vfs/src/copy.rs: explicit single regular-file copy, O_TMPFILE/linkat no-clobber publication, reflink/CFR/sendfile/buffer chain, sparse extents, selected mode/times, strict durability result boundary. See docs/implementation/COPY.md.",
+    "[Historical] OperationEngine Mutation::CopyFile now records durable begin(kind copy, source/target/observation, explicit CopyPolicy), step and commit(logical bytes). Pinned source expected-identity check and actual published FD identity receipt guard against namespace substitution; post-publication errors remain Uncertain, no false Abort. No user copy/paste UI yet; see COPY.md.",
+    "[Historical] docs/implementation/COPY_UI.md: async copy-to-directory UI over existing per-file engine; regular files only, bounded sequential adapter; full conflict/batch/recursion/capability requirements remain open."
    ],
    "verification_evidence": [
-    "87 workspace tests PASS; real-file copy integrations and deterministic cancellation/source-target-parent substitution tests; explicit sendfile/buffer tests. No hardware cancellation/performance/power-loss acceptance.",
-    "95 workspace tests PASS; copy engine tests cover policy/bytes, source/target substitution, hardlink refusal, Published EINVAL uncertainty, Drop terminal, cancel/preconditions/capacity, journal validation. GUI copy-review fixture plus 12 normal/narrow probes PASS; pending/corrupt bytes preserved. No copy/paste UI or native SLA acceptance.",
-    "copy_job.rs three tests + gui-smoke.py HICS_FM_SMOKE_COPY_JOB: actual data/no-clobber/journal checks, pointer directory selection/start, narrow/reduced motion; no native hardware/all-operation acceptance."
-   ],
-   "remaining": "Only mkdir/rename and single regular-file copy are journaled. Explicit limited xattr/SELinux-capability warning policy and durable CLI/GUI warning history now work; full user metadata default/security semantics, ACL degradation, owner/special bits/hardlinks, directory ACLs, copy/paste UI/clipboard, recursion, named-temp fallback, batch/priority/byte credits, live progress/conflicts/resume/Undo, rotation/retention, automatic recovery, large-history UI and native FS/power-loss/performance acceptance remain incomplete."
+    "clone_policy_tracks_real_filesystem_support_and_byte_fallback compares the actual method against a separate ioctl and mutates each destination independently. See docs/implementation/COPY_PROGRESS_REPORT_ACCEPTANCE.md.",
+    "[Historical] 87 workspace tests PASS; real-file copy integrations and deterministic cancellation/source-target-parent substitution tests; explicit sendfile/buffer tests. No hardware cancellation/performance/power-loss acceptance.",
+    "[Historical] 95 workspace tests PASS; copy engine tests cover policy/bytes, source/target substitution, hardlink refusal, Published EINVAL uncertainty, Drop terminal, cancel/preconditions/capacity, journal validation. GUI copy-review fixture plus 12 normal/narrow probes PASS; pending/corrupt bytes preserved. No copy/paste UI or native SLA acceptance.",
+    "[Historical] copy_job.rs three tests + gui-smoke.py HICS_FM_SMOKE_COPY_JOB: actual data/no-clobber/journal checks, pointer directory selection/start, narrow/reduced motion; no native hardware/all-operation acceptance."
+   ]
   },
   {
    "id": "REQ-OPS-024",
@@ -11075,35 +11079,37 @@
    "source": "docs/spec/07-file-operations.md",
    "line": 170,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "TreePlan::check_destination and VFS check_tree_destination: bounded O_PATH/openat ancestry against all captured source directory dev/inode identities, parent precondition and final pathname recheck; no lexical-prefix shortcut. See TREE_COPY.md.",
-    "OperationEngine::copy_tree executes validated TreePlan through MkdirChecked/CopyFile/CopySymlink/Hardlink/DirectoryMetadata; ancestry and parent/source guards before each step, no-clobber, completed receipts retained on failure. Backend only; GUI and grouped durable lifecycle not connected. See TREE_COPY.md.",
-    "COPY_UI.md: CopyJob now preflights bounded directory TreePlans, executes them through shared copy_tree, and copies literal symlinks. Shared no-clobber/keep-both naming retries tree root only before any successful step. Partial completedSteps retained in reports with refresh and explicit partial text; typed DestinationInsideSource has Russian UI message. Detailed tree live progress and grouped Undo/resume remain open."
+    "Tree plan checks captured source identities against destination ancestry before creating the root. Qt maps self-copy refusal to a destination hint.",
+    "[Historical] TreePlan::check_destination and VFS check_tree_destination: bounded O_PATH/openat ancestry against all captured source directory dev/inode identities, parent precondition and final pathname recheck; no lexical-prefix shortcut. See TREE_COPY.md.",
+    "[Historical] OperationEngine::copy_tree executes validated TreePlan through MkdirChecked/CopyFile/CopySymlink/Hardlink/DirectoryMetadata; ancestry and parent/source guards before each step, no-clobber, completed receipts retained on failure. Backend only; GUI and grouped durable lifecycle not connected. See TREE_COPY.md.",
+    "[Historical] COPY_UI.md: CopyJob now preflights bounded directory TreePlans, executes them through shared copy_tree, and copies literal symlinks. Shared no-clobber/keep-both naming retries tree root only before any successful step. Partial completedSteps retained in reports with refresh and explicit partial text; typed DestinationInsideSource has Russian UI message. Detailed tree live progress and grouped Undo/resume remain open."
    ],
    "verification_evidence": [
-    "215 workspace tests PASS; actual filesystem self/nested/symlink aliases rejected, sibling allowed, replaced parent/cancel/empty-policy rejected; TreePlan end-to-end preparation test PASS. Privileged bind-mount/namespace races not tested.",
-    "218 workspace tests PASS; tree_execute three actual filesystem integrations cover nested/raw/symlink/hardlink/mode/journal reopen, self/existing/order/cancel refusal and partial outcomes on source replacement. Updated targeted tests PASS after validation budget refinement; no native crash/performance acceptance.",
-    "221 workspace tests PASS; strict all-target Clippy and offline locked build checked. Actual QML COPY_TREE narrow/reduced-motion fixture copies injected captured external directory/link sources, verifies new hardlink group, literal symlinks, durable terminals and root no-clobber. 103-source legacy keep-both/report/restart/error-retry GUI regression PASS. Tree preview cap/search and report save/load tests PASS. Offscreen software renderer, not native platform/crash/performance acceptance."
-   ],
-   "remaining": "Local Copy To now supports regular files, prepared directory trees and literal symbolic links. Full grouped progress/report browsing/Undo/resume, merge/replace conflicts, separately selected hardlink groups, unreadable-file retained FD, special files, efficient shared ancestry policy, remote filesystem and native metadata/race/crash/power-loss/visual acceptance remain incomplete. Prior evidence describes earlier slices, not the current UI boundary."
+    "ancestry and tree_execute reject self, descendant and alias without publishing a target. See docs/implementation/COPY_PROGRESS_REPORT_ACCEPTANCE.md.",
+    "[Historical] 215 workspace tests PASS; actual filesystem self/nested/symlink aliases rejected, sibling allowed, replaced parent/cancel/empty-policy rejected; TreePlan end-to-end preparation test PASS. Privileged bind-mount/namespace races not tested.",
+    "[Historical] 218 workspace tests PASS; tree_execute three actual filesystem integrations cover nested/raw/symlink/hardlink/mode/journal reopen, self/existing/order/cancel refusal and partial outcomes on source replacement. Updated targeted tests PASS after validation budget refinement; no native crash/performance acceptance.",
+    "[Historical] 221 workspace tests PASS; strict all-target Clippy and offline locked build checked. Actual QML COPY_TREE narrow/reduced-motion fixture copies injected captured external directory/link sources, verifies new hardlink group, literal symlinks, durable terminals and root no-clobber. 103-source legacy keep-both/report/restart/error-retry GUI regression PASS. Tree preview cap/search and report save/load tests PASS. Offscreen software renderer, not native platform/crash/performance acceptance."
+   ]
   },
   {
    "id": "REQ-OPS-027",
    "source": "docs/spec/07-file-operations.md",
    "line": 171,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-backend-local/src/space.rs: filesystem_space/fstatvfs",
-    "crates/hics-fm-qt/src/copy_job.rs + qml/Hics/Files/CopyDialog.qml: пользовательское предупреждение до запуска",
-    "crates/hics-fm-qt/src/move_tree.rs: required_units/preflight"
+    "CopyJob computes required and available bytes before allowing the user to proceed. CopyDialog renders both numbers and direct-mode consequences.",
+    "[Historical] crates/hics-fm-backend-local/src/space.rs: filesystem_space/fstatvfs",
+    "[Historical] crates/hics-fm-qt/src/copy_job.rs + qml/Hics/Files/CopyDialog.qml: пользовательское предупреждение до запуска",
+    "[Historical] crates/hics-fm-qt/src/move_tree.rs: required_units/preflight"
    ],
    "verification_evidence": [
-    "crates/hics-fm-backend-local/tests/move.rs::move_to_a_full_filesystem_is_refused_before_copying",
-    "Existing application.cpp HICS_FM_SMOKE_SPACE_WARNING asserts numbers and pre-mutation wait; this audit did not rerun it"
+    "SPACE_WARNING in Russian and narrow English verifies phase 6, zero processed, exact localized text and cancellation leaving no target or journal records. See docs/implementation/COPY_PROGRESS_REPORT_ACCEPTANCE.md.",
+    "[Historical] crates/hics-fm-backend-local/tests/move.rs::move_to_a_full_filesystem_is_refused_before_copying",
+    "[Historical] Existing application.cpp HICS_FM_SMOKE_SPACE_WARNING asserts numbers and pre-mutation wait; this audit did not rerun it"
    ],
-   "remaining": "Preflight is currently in local GUI copy adapter; all CLI/recursive/remote operations, quotas/inodes/metadata budgets/reservations, physical sparse/CoW estimation, retained target capability across batch/confirmation, source selection snapshot identity and native filesystem/large-selection/performance matrix remain incomplete. Available bytes are an observation, not a guarantee against concurrent writers or future ENOSPC.",
    "previous_evidence": {
     "status": "met",
     "implementation_evidence": [
@@ -11271,14 +11277,16 @@
    "source": "docs/spec/07-file-operations.md",
    "line": 186,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "FileView.requestTrash routes plain Delete and context actions to checked Trash: flat trashSelection or frozen mixed-parent trashTreeSources. Shift+Delete remains a separate confirmed permanent-deletion action.",
-    "Tree Trash groups selected directory ancestors with covered descendants, validates captured identities NoFollow, and retires only successful receipts. Checked EXDEV is still Unsupported, so the full requirement remains partial."
+    "Plain Delete routes through Trash. Shift+Delete requires separate confirmation.",
+    "[Historical] FileView.requestTrash routes plain Delete and context actions to checked Trash: flat trashSelection or frozen mixed-parent trashTreeSources. Shift+Delete remains a separate confirmed permanent-deletion action.",
+    "[Historical] Tree Trash groups selected directory ancestors with covered descendants, validates captured identities NoFollow, and retires only successful receipts. Checked EXDEV is still Unsupported, so the full requirement remains partial."
    ],
    "verification_evidence": [
-    "docs/implementation/TREE_TRASH_2026_11_29.md: seven real-input scenarios in normal en and ru+narrow+reduced; independent Trash inode/payload/info/cache/unselected oracle and successor checks.",
-    "docs/implementation/TRASH_SOURCE_IDENTITY_AUDIT_2026_11_29.md: deterministic GUI/backend source replacement red/green, without claiming an atomic inode-conditional rename."
+    "TRASH verifies payload, original path and permanent removal separately. tree-trash-smoke checks keyboard and context paths for files, links and directories. See docs/implementation/COPY_PROGRESS_REPORT_ACCEPTANCE.md.",
+    "[Historical] docs/implementation/TREE_TRASH_2026_11_29.md: seven real-input scenarios in normal en and ru+narrow+reduced; independent Trash inode/payload/info/cache/unselected oracle and successor checks.",
+    "[Historical] docs/implementation/TRASH_SOURCE_IDENTITY_AUDIT_2026_11_29.md: deterministic GUI/backend source replacement red/green, without claiming an atomic inode-conditional rename."
    ]
   },
   {
@@ -11555,30 +11563,32 @@
    "source": "docs/spec/07-file-operations.md",
    "line": 445,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "CopyJob RenameAll/keep-both policy + EntryName::numbered: raw stem (n).last-extension, leading-dot handling, reported f_namemax/fallback budget, UTF-8 boundary shortening, explicit impossible-budget failure. Async no-follow candidate probes followed by authoritative shared-engine no-clobber; only AlreadyExists retries, 10k bound, cancellation between probes. CopyDialog existing HICS Styled checkable button fixes policy per run and reports actual chosen display name. See COPY_UI.md."
+    "Keep both inserts a numeric suffix before the extension and retries occupied candidates.",
+    "[Historical] CopyJob RenameAll/keep-both policy + EntryName::numbered: raw stem (n).last-extension, leading-dot handling, reported f_namemax/fallback budget, UTF-8 boundary shortening, explicit impossible-budget failure. Async no-follow candidate probes followed by authoritative shared-engine no-clobber; only AlreadyExists retries, 10k bound, cancellation between probes. CopyDialog existing HICS Styled checkable button fixes policy per run and reports actual chosen display name. See COPY_UI.md."
    ],
    "verification_evidence": [
-    "27.11.2026: 122 workspace tests PASS. Core naming bounds/raw/hidden/LF tests; actual occupied file/symlink/directory raw-name copy test; controlled stale-stat writer test preserves racing bytes and produces next name with durable Abort/Commit and no pending entries after drain/close. Combined 16 GUI probes normal + narrow/reduced-motion/warnings history PASS; pointer and Space toggle, file2 (3)/file10 (2), original preservation, raw source + raw destination bytes and journal terminals verified. Strict Clippy/build/fmt/glyph/manifest/Python checks PASS. Controlled race is not natural external-FM/native filesystem race acceptance."
-   ],
-   "remaining": "Full Ask conflict manager, paired type/date/size/thumbnails, individual choices/apply-to-all remaining-conflict count, cancellation preview, overwrite/merge/resume, recursive/source links/hardlink groups, compound-extension MIME policy, full report/export, live view reconciliation and native filesystem/concurrent-client/performance/a11y acceptance remain incomplete. Existing default is still NoReplace per-item error, not the specified complete Ask flow."
+    "COPY_RENAME checks file10 (2).txt and file2 (3).txt with an existing directory occupying candidate two. See docs/implementation/COPY_PROGRESS_REPORT_ACCEPTANCE.md.",
+    "[Historical] 27.11.2026: 122 workspace tests PASS. Core naming bounds/raw/hidden/LF tests; actual occupied file/symlink/directory raw-name copy test; controlled stale-stat writer test preserves racing bytes and produces next name with durable Abort/Commit and no pending entries after drain/close. Combined 16 GUI probes normal + narrow/reduced-motion/warnings history PASS; pointer and Space toggle, file2 (3)/file10 (2), original preservation, raw source + raw destination bytes and journal terminals verified. Strict Clippy/build/fmt/glyph/manifest/Python checks PASS. Controlled race is not natural external-FM/native filesystem race acceptance."
+   ]
   },
   {
    "id": "REQ-OPS-103",
    "source": "docs/spec/07-file-operations.md",
    "line": 446,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "docs/implementation/COPY_UI.md: async copy-to-directory UI over existing per-file engine; regular files only, bounded sequential adapter; full conflict/batch/recursion/capability requirements remain open.",
-    "CopyJob RenameAll/keep-both policy + EntryName::numbered: raw stem (n).last-extension, leading-dot handling, reported f_namemax/fallback budget, UTF-8 boundary shortening, explicit impossible-budget failure. Async no-follow candidate probes followed by authoritative shared-engine no-clobber; only AlreadyExists retries, 10k bound, cancellation between probes. CopyDialog existing HICS Styled checkable button fixes policy per run and reports actual chosen display name. See COPY_UI.md."
+    "The default conflict path does not replace directories with files. Keep both skips occupied names regardless of type.",
+    "[Historical] docs/implementation/COPY_UI.md: async copy-to-directory UI over existing per-file engine; regular files only, bounded sequential adapter; full conflict/batch/recursion/capability requirements remain open.",
+    "[Historical] CopyJob RenameAll/keep-both policy + EntryName::numbered: raw stem (n).last-extension, leading-dot handling, reported f_namemax/fallback budget, UTF-8 boundary shortening, explicit impossible-budget failure. Async no-follow candidate probes followed by authoritative shared-engine no-clobber; only AlreadyExists retries, 10k bound, cancellation between probes. CopyDialog existing HICS Styled checkable button fixes policy per run and reports actual chosen display name. See COPY_UI.md."
    ],
    "verification_evidence": [
-    "copy_job.rs three tests + gui-smoke.py HICS_FM_SMOKE_COPY_JOB: actual data/no-clobber/journal checks, pointer directory selection/start, narrow/reduced motion; no native hardware/all-operation acceptance.",
-    "27.11.2026: 122 workspace tests PASS. Core naming bounds/raw/hidden/LF tests; actual occupied file/symlink/directory raw-name copy test; controlled stale-stat writer test preserves racing bytes and produces next name with durable Abort/Commit and no pending entries after drain/close. Combined 16 GUI probes normal + narrow/reduced-motion/warnings history PASS; pointer and Space toggle, file2 (3)/file10 (2), original preservation, raw source + raw destination bytes and journal terminals verified. Strict Clippy/build/fmt/glyph/manifest/Python checks PASS. Controlled race is not natural external-FM/native filesystem race acceptance."
-   ],
-   "remaining": "Full Ask conflict manager, paired type/date/size/thumbnails, individual choices/apply-to-all remaining-conflict count, cancellation preview, overwrite/merge/resume, recursive/source links/hardlink groups, compound-extension MIME policy, full report/export, live view reconciliation and native filesystem/concurrent-client/performance/a11y acceptance remain incomplete. Existing default is still NoReplace per-item error, not the specified complete Ask flow."
+    "keep_both_preserves_raw_names_and_occupied_symlink_and_directory and COPY_RENAME verify the existing directory survives. See docs/implementation/COPY_PROGRESS_REPORT_ACCEPTANCE.md.",
+    "[Historical] copy_job.rs three tests + gui-smoke.py HICS_FM_SMOKE_COPY_JOB: actual data/no-clobber/journal checks, pointer directory selection/start, narrow/reduced motion; no native hardware/all-operation acceptance.",
+    "[Historical] 27.11.2026: 122 workspace tests PASS. Core naming bounds/raw/hidden/LF tests; actual occupied file/symlink/directory raw-name copy test; controlled stale-stat writer test preserves racing bytes and produces next name with durable Abort/Commit and no pending entries after drain/close. Combined 16 GUI probes normal + narrow/reduced-motion/warnings history PASS; pointer and Space toggle, file2 (3)/file10 (2), original preservation, raw source + raw destination bytes and journal terminals verified. Strict Clippy/build/fmt/glyph/manifest/Python checks PASS. Controlled race is not natural external-FM/native filesystem race acceptance."
+   ]
   },
   {
    "id": "REQ-OPS-104",
@@ -11607,16 +11617,17 @@
    "source": "docs/spec/07-file-operations.md",
    "line": 477,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "docs/implementation/COPY_UI.md: async copy-to-directory UI over existing per-file engine; regular files only, bounded sequential adapter; full conflict/batch/recursion/capability requirements remain open.",
-    "2026-11-27: Copy To threads a bounded CopyProgress latest snapshot through OpContext children/shared engine to native chunks; pinned source size, logical coverage and nonterminal finalizing stage. Batch awaits the same operation future while sampling every 100 ms with Skip/coalesced Qt delivery. Exact decimal strings in QML; see COPY_PROGRESS.md."
+    "CopyJob gates intermediate Qt submissions with one monotonic 100 ms clock across phases and at most one outstanding update. Terminal delivery bypasses throttling.",
+    "[Historical] docs/implementation/COPY_UI.md: async copy-to-directory UI over existing per-file engine; regular files only, bounded sequential adapter; full conflict/batch/recursion/capability requirements remain open.",
+    "[Historical] 2026-11-27: Copy To threads a bounded CopyProgress latest snapshot through OpContext children/shared engine to native chunks; pinned source size, logical coverage and nonterminal finalizing stage. Batch awaits the same operation future while sampling every 100 ms with Skip/coalesced Qt delivery. Exact decimal strings in QML; see COPY_PROGRESS.md."
    ],
    "verification_evidence": [
-    "copy_job.rs three tests + gui-smoke.py HICS_FM_SMOKE_COPY_JOB: actual data/no-clobber/journal checks, pointer directory selection/start, narrow/reduced motion; no native hardware/all-operation acceptance.",
-    "150 workspace tests PASS: unknown/empty/u64::MAX monotonic/clamped attempt state, real dense+sparse data complete before publication followed by cancellation/no target, controlled data/finalizing notifications before actual copy Commit with >=100 ms spacing and durable result. This is not a global all-operation rate/latency acceptance claim."
-   ],
-   "remaining": "Full all-operation/global phase-transition coalescing and hardware performance/latency acceptance, complete batch byte totals and indeterminate remote traversal, EMA/ETA, taskbar/notification and accessibility matrix remain open."
+    "phase_changes_and_late_ticks_do_not_burst tests adjacent and delayed ticks. Active transfer test and COPY_LONG exercise live updates. See docs/implementation/COPY_PROGRESS_REPORT_ACCEPTANCE.md.",
+    "[Historical] copy_job.rs three tests + gui-smoke.py HICS_FM_SMOKE_COPY_JOB: actual data/no-clobber/journal checks, pointer directory selection/start, narrow/reduced motion; no native hardware/all-operation acceptance.",
+    "[Historical] 150 workspace tests PASS: unknown/empty/u64::MAX monotonic/clamped attempt state, real dense+sparse data complete before publication followed by cancellation/no target, controlled data/finalizing notifications before actual copy Commit with >=100 ms spacing and durable result. This is not a global all-operation rate/latency acceptance claim."
+   ]
   },
   {
    "id": "REQ-OPS-121",
@@ -11639,28 +11650,30 @@
    "source": "docs/spec/07-file-operations.md",
    "line": 479,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "2026-11-27: Copy To current-file data preparation uses time-weighted EMA tau=3 s, integer deltas before f64, >=2 s observed attempt age plus >=5% exact u128 gate, finite positive ETA <=7 days. Stalled >=3 s hides estimates; retry epoch/size/counter/clock reset baseline; preparing/finalizing/terminal omit estimates. HICS styled tooltip explains logical coverage and excluded finalization. See COPY_PROGRESS.md."
+    "TransferEstimate weights logical byte deltas by elapsed time with a three-second EMA and resets on retries and pause.",
+    "[Historical] 2026-11-27: Copy To current-file data preparation uses time-weighted EMA tau=3 s, integer deltas before f64, >=2 s observed attempt age plus >=5% exact u128 gate, finite positive ETA <=7 days. Stalled >=3 s hides estimates; retry epoch/size/counter/clock reset baseline; preparing/finalizing/terminal omit estimates. HICS styled tooltip explains logical coverage and excluded finalization. See COPY_PROGRESS.md."
    ],
    "verification_evidence": [
-    "156 workspace tests PASS: EMA decay/recovery, variable cadence/same instant, both ETA gates, unknown/empty/finalizing, retry advancing beyond prior counter, size/regression/clock reset, u64::MAX precision/threshold and remote-future forecast cap. Checked epoch exhaustion cannot wrap. Per-file scope only; not global/batch/job-manager acceptance."
-   ],
-   "remaining": "Batch-wide and other-operation estimates, taskbar/notification/job manager, real hardware throughput/latency and full locale/accessibility matrix remain open; current-file logical coverage is not physical I/O benchmarking."
+    "Deterministic irregular intervals, exponential decay, stall and recovery tests plus TRANSFER_FIGURE. See docs/implementation/COPY_PROGRESS_REPORT_ACCEPTANCE.md.",
+    "[Historical] 156 workspace tests PASS: EMA decay/recovery, variable cadence/same instant, both ETA gates, unknown/empty/finalizing, retry advancing beyond prior counter, size/regression/clock reset, u64::MAX precision/threshold and remote-future forecast cap. Checked epoch exhaustion cannot wrap. Per-file scope only; not global/batch/job-manager acceptance."
+   ]
   },
   {
    "id": "REQ-OPS-123",
    "source": "docs/spec/07-file-operations.md",
    "line": 480,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "2026-11-27: Copy To current-file data preparation uses time-weighted EMA tau=3 s, integer deltas before f64, >=2 s observed attempt age plus >=5% exact u128 gate, finite positive ETA <=7 days. Stalled >=3 s hides estimates; retry epoch/size/counter/clock reset baseline; preparing/finalizing/terminal omit estimates. HICS styled tooltip explains logical coverage and excluded finalization. See COPY_PROGRESS.md."
+    "Estimated remaining time is gated by both two seconds and five percent of known logical bytes for the current attempt.",
+    "[Historical] 2026-11-27: Copy To current-file data preparation uses time-weighted EMA tau=3 s, integer deltas before f64, >=2 s observed attempt age plus >=5% exact u128 gate, finite positive ETA <=7 days. Stalled >=3 s hides estimates; retry epoch/size/counter/clock reset baseline; preparing/finalizing/terminal omit estimates. HICS styled tooltip explains logical coverage and excluded finalization. See COPY_PROGRESS.md."
    ],
    "verification_evidence": [
-    "156 workspace tests PASS: EMA decay/recovery, variable cadence/same instant, both ETA gates, unknown/empty/finalizing, retry advancing beyond prior counter, size/regression/clock reset, u64::MAX precision/threshold and remote-future forecast cap. Checked epoch exhaustion cannot wrap. Per-file scope only; not global/batch/job-manager acceptance."
-   ],
-   "remaining": "Batch-wide and other-operation estimates, taskbar/notification/job manager, real hardware throughput/latency and full locale/accessibility matrix remain open; current-file logical coverage is not physical I/O benchmarking."
+    "eta_requires_both_age_and_five_percent_and_excludes_finalization plus QML transfer frames. See docs/implementation/COPY_PROGRESS_REPORT_ACCEPTANCE.md.",
+    "[Historical] 156 workspace tests PASS: EMA decay/recovery, variable cadence/same instant, both ETA gates, unknown/empty/finalizing, retry advancing beyond prior counter, size/regression/clock reset, u64::MAX precision/threshold and remote-future forecast cap. Checked epoch exhaustion cannot wrap. Per-file scope only; not global/batch/job-manager acceptance."
+   ]
   },
   {
    "id": "REQ-OPS-124",
@@ -11676,17 +11689,18 @@
    "source": "docs/spec/07-file-operations.md",
    "line": 482,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "2026-11-27: Copy To per-job cooperative pause via OpContext CopyPause watch gate; requested differs from acknowledged parked state. Safe async admission/retry and native blocking chunk/phase boundaries, cancellation/deadline wakeups, no pause after publication before durability/journal confirmation. Source revalidated after prepublication pause; estimates reset even for short coalesced request/resume. See COPY_PAUSE.md.",
-    "2026-11-27: selected-root preflight now pauses before constructing target/source stat and space-query factories, with 100 ms reports while the current request completes. checkedSources separates metadata checks from processed/copy counts; cancellation of an unissued query does not increment it. Gates also cover all-error completion and transition to confirmation/transfer. See COPY_PAUSE.md."
+    "Pause waits at step boundaries in preflight and local transfer, leaving in-flight system calls to finish.",
+    "[Historical] 2026-11-27: Copy To per-job cooperative pause via OpContext CopyPause watch gate; requested differs from acknowledged parked state. Safe async admission/retry and native blocking chunk/phase boundaries, cancellation/deadline wakeups, no pause after publication before durability/journal confirmation. Source revalidated after prepublication pause; estimates reset even for short coalesced request/resume. See COPY_PAUSE.md.",
+    "[Historical] 2026-11-27: selected-root preflight now pauses before constructing target/source stat and space-query factories, with 100 ms reports while the current request completes. checkedSources separates metadata checks from processed/copy counts; cancellation of an unissued query does not increment it. Gates also cover all-error completion and transition to confirmation/transfer. See COPY_PAUSE.md."
    ],
    "verification_evidence": [
-    "163 workspace tests: request/ack/resume/cancel/deadline/drop, rapid repause/multiple waiters, real native prepublication resume/cancel/source-change refusal, postpublication pause+cancel preserves receipt, pre-Begin batch pause→Commit or Cancel with no mutation records. Synthetic QML uses actual mouse pause and Space resume; backend acknowledgement there is explicitly synthetic.",
-    "Native mutation owner abort while acknowledged paused wakes the actual spawn_blocking worker through cancellation and reclaims the unpublished temporary inode; source contents and no final target verified. Watch change version preserves short coalesced pause/reset evidence.",
-    "165 workspace tests PASS: controlled in-flight first-source stat completes before acknowledgement; next source method and space query are not constructed while paused. Resume copies both real files with two Commit records; cancel preserves checkedSources=1 and empty mutation journal. Pre-target paused cancellation issues zero requests. QML fixture checks phase-1 count, actual mouse request and Space resume with explicitly synthetic backend acknowledgement."
-   ],
-   "remaining": "Recursive scanning pause, other operations/remote backends, aggregate job manager acknowledgement, scheduler releasing native permits/mutation locks, crash persistence/resume and full hardware/a11y/latency acceptance remain open."
+    "PreflightGate, native_pause_before_publication_resumes_cancels_and_revalidates, paused owner drop and pause after publication tests. See docs/implementation/COPY_PROGRESS_REPORT_ACCEPTANCE.md.",
+    "[Historical] 163 workspace tests: request/ack/resume/cancel/deadline/drop, rapid repause/multiple waiters, real native prepublication resume/cancel/source-change refusal, postpublication pause+cancel preserves receipt, pre-Begin batch pause→Commit or Cancel with no mutation records. Synthetic QML uses actual mouse pause and Space resume; backend acknowledgement there is explicitly synthetic.",
+    "[Historical] Native mutation owner abort while acknowledged paused wakes the actual spawn_blocking worker through cancellation and reclaims the unpublished temporary inode; source contents and no final target verified. Watch change version preserves short coalesced pause/reset evidence.",
+    "[Historical] 165 workspace tests PASS: controlled in-flight first-source stat completes before acknowledgement; next source method and space query are not constructed while paused. Resume copies both real files with two Commit records; cancel preserves checkedSources=1 and empty mutation journal. Pre-target paused cancellation issues zero requests. QML fixture checks phase-1 count, actual mouse request and Space resume with explicitly synthetic backend acknowledgement."
+   ]
   },
   {
    "id": "REQ-OPS-130",
@@ -11801,24 +11815,25 @@
    "source": "docs/spec/01-competitive-analysis.md",
    "line": 1076,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "2026-11-27: Copy To retains every processed result separately from the 200-row/512-char preview. Latest completed report survives dialog close/reset and is reachable through operation journal UI; phase-6 confirmation does not replace completed history. Explicit private atomic JSON export carries requested sources, exact URI, full controller detail, committed targetUri/opId, warnings and uncertain flag. See COPY_REPORTS.md.",
-    "2026-11-27: latest-report in-app viewer uses immutable Rust index lists and on-demand 25-record pages; problems includes warning/cancelled/error and explicit unprocessed requests. Full selectable detail exposes exact source/target URI/opId and warning reasons. Async loader has one active/one latest pending query with page/report generation guards; hidden viewer releases QML row model. See COPY_REPORTS.md.",
-    "2026-11-27: full latest-report Unicode literal substring search reuses ICU NFC/full-fold preparation across name/detail/opId/source and target URI, valid UTF-8 decoded paths and active warning tokens. Combines problems filter, debounces committed input, supports Enter/Ctrl+F/Escape/clear, cancels obsolete work and caches one query index. Explicit 16 KiB per-field/query refusal; archive export remains unfiltered. See COPY_REPORTS.md.",
-    "2026-11-27: report-field ICU preparation has an independent 64 MiB UTF-8/256 Mi UTF-16-unit expansion budget; short query/typeahead retains 16 KiB/64 Ki units. Full page render/search now runs in spawn_blocking with JoinError surfaced and cancellation checked before/after field preparation. This removes the previous 16 KiB long-detail refusal without changing normalization or trimming archive data; normalization remains whole-field, not streaming.",
-    "2026-11-27: explicit Load saved report action in journal restores the fixed private v1 JSON slot on blocking pool; no automatic replay or progress replacement. Private owner/direct-directory/regular-leaf checks use directory fd + openat O_NOFOLLOW/O_NONBLOCK, 64 MiB bounded read, canonical distinct sources/results/counters/terminal phase validation and sanitized summary. New copy serial prevents stale restore replacing current work. Missing/error statuses allow retry; current report is preserved.",
-    "2026-11-27: restored-summary GUI transport projects at most 4096 Unicode scalars of terminal reason with an explicit full-JSON marker and errorTruncated flag; full archive reason remains unchanged. Serialized summary stays below30KiB even for escaped control characters. Page/detail byte budgets remain separate and open."
+    "The report archive retains per-source outcomes, reasons and aggregate counts beyond dialog close and process restart.",
+    "[Historical] 2026-11-27: Copy To retains every processed result separately from the 200-row/512-char preview. Latest completed report survives dialog close/reset and is reachable through operation journal UI; phase-6 confirmation does not replace completed history. Explicit private atomic JSON export carries requested sources, exact URI, full controller detail, committed targetUri/opId, warnings and uncertain flag. See COPY_REPORTS.md.",
+    "[Historical] 2026-11-27: latest-report in-app viewer uses immutable Rust index lists and on-demand 25-record pages; problems includes warning/cancelled/error and explicit unprocessed requests. Full selectable detail exposes exact source/target URI/opId and warning reasons. Async loader has one active/one latest pending query with page/report generation guards; hidden viewer releases QML row model. See COPY_REPORTS.md.",
+    "[Historical] 2026-11-27: full latest-report Unicode literal substring search reuses ICU NFC/full-fold preparation across name/detail/opId/source and target URI, valid UTF-8 decoded paths and active warning tokens. Combines problems filter, debounces committed input, supports Enter/Ctrl+F/Escape/clear, cancels obsolete work and caches one query index. Explicit 16 KiB per-field/query refusal; archive export remains unfiltered. See COPY_REPORTS.md.",
+    "[Historical] 2026-11-27: report-field ICU preparation has an independent 64 MiB UTF-8/256 Mi UTF-16-unit expansion budget; short query/typeahead retains 16 KiB/64 Ki units. Full page render/search now runs in spawn_blocking with JoinError surfaced and cancellation checked before/after field preparation. This removes the previous 16 KiB long-detail refusal without changing normalization or trimming archive data; normalization remains whole-field, not streaming.",
+    "[Historical] 2026-11-27: explicit Load saved report action in journal restores the fixed private v1 JSON slot on blocking pool; no automatic replay or progress replacement. Private owner/direct-directory/regular-leaf checks use directory fd + openat O_NOFOLLOW/O_NONBLOCK, 64 MiB bounded read, canonical distinct sources/results/counters/terminal phase validation and sanitized summary. New copy serial prevents stale restore replacing current work. Missing/error statuses allow retry; current report is preserved.",
+    "[Historical] 2026-11-27: restored-summary GUI transport projects at most 4096 Unicode scalars of terminal reason with an explicit full-JSON marker and errorTruncated flag; full archive reason remains unchanged. Serialized summary stays below30KiB even for escaped control characters. Page/detail byte budgets remain separate and open."
    ],
    "verification_evidence": [
-    "168 workspace tests: 500 raw/LF records and long reasons beyond preview, partial unprocessed count, real KeepBoth URI/opId correlation, atomic private persistence, final symlink sentinel, directory privacy refusal and 64 MiB failure preserving old report. Actual GUI copy→close→journal→report→write-error→retry→save→show folder→reset preserves report and verifies schema/0600/journal correlation. Native report export is real, not a synthetic toast.",
-    "170 workspace tests PASS: page beyond preview200, raw/LF and full detail, 25-record bound, problems/cancelled/uncertain/unprocessed/empty/bad indices. Actual 103-source GUI fixture traverses next page, rapid all/problems requests, visual-tree delegate detail click, full103 export and show-folder; normal and narrow reduced-motion frames reviewed. Export remains unfiltered. No worst-case hardware/a11y latency claim.",
-    "173 workspace tests PASS including Unicode/canonical accents/raw paths/compound filtering/cancellation/late record299/cross-field exclusion/size refusal/query cache pagination. Actual 103-source narrow reduced-motion GUI search finds REPORT-0099.TXT, coalesces competing queries, checks no-match/clear and full export; rendered search frame reviewed. Native IME/Orca and worst-case performance remain unverified.",
-    "175 workspace tests PASS: >100 KiB report detail matches folded/decomposed Unicode and tail text, returns exact original detail, no-match and cancellation; independent short-key refusal, report acceptance and explicit >64 MiB field refusal. Existing typeahead semantics unchanged.",
-    "178 workspace tests PASS including saved raw/non-UTF8/cancelled/unprocessed roundtrip, malformed/version/counter/status/URI/flags refusal preserving bytes, private permissions, direct-directory/leaf symlink refusal, FIFO nonblocking refusal and sparse >64 MiB size refusal. Normal and 103-source narrow/reduced-motion GUI harness launches a second application process, clicks journal→Load saved→report→results, verifies total and nonempty page, and proves exported JSON and authoritative journal unchanged.",
-    "179 workspace tests PASS: restored summary bounds for NUL escaping and multibyte Unicode, exact4096 boundary and unchanged full archive reason. GUI retry fixture added for malformed saved JSON→visible error/empty report state→actual retry after private fixture repair; execution results recorded in IMPLEMENTATION_STATUS.md."
-   ],
-   "remaining": "Only latest available Copy To report per window (current completed or explicitly loaded saved slot); persistent all-job history, advanced filters and streaming text search beyond current field limits, arbitrary export destination/portal, whole errors clipboard shortcut, worst-case streaming memory/page byte/latency budgets and full crash/hardware/locale/a11y matrix remain open."
+    "ten_sources_one_unreadable_preserves_all_report_outcomes verifies 9/1 and disk bytes. COPY_REPORT, REPORT_PAGES and malformed report retry verify persistent results. See docs/implementation/COPY_PROGRESS_REPORT_ACCEPTANCE.md.",
+    "[Historical] 168 workspace tests: 500 raw/LF records and long reasons beyond preview, partial unprocessed count, real KeepBoth URI/opId correlation, atomic private persistence, final symlink sentinel, directory privacy refusal and 64 MiB failure preserving old report. Actual GUI copy→close→journal→report→write-error→retry→save→show folder→reset preserves report and verifies schema/0600/journal correlation. Native report export is real, not a synthetic toast.",
+    "[Historical] 170 workspace tests PASS: page beyond preview200, raw/LF and full detail, 25-record bound, problems/cancelled/uncertain/unprocessed/empty/bad indices. Actual 103-source GUI fixture traverses next page, rapid all/problems requests, visual-tree delegate detail click, full103 export and show-folder; normal and narrow reduced-motion frames reviewed. Export remains unfiltered. No worst-case hardware/a11y latency claim.",
+    "[Historical] 173 workspace tests PASS including Unicode/canonical accents/raw paths/compound filtering/cancellation/late record299/cross-field exclusion/size refusal/query cache pagination. Actual 103-source narrow reduced-motion GUI search finds REPORT-0099.TXT, coalesces competing queries, checks no-match/clear and full export; rendered search frame reviewed. Native IME/Orca and worst-case performance remain unverified.",
+    "[Historical] 175 workspace tests PASS: >100 KiB report detail matches folded/decomposed Unicode and tail text, returns exact original detail, no-match and cancellation; independent short-key refusal, report acceptance and explicit >64 MiB field refusal. Existing typeahead semantics unchanged.",
+    "[Historical] 178 workspace tests PASS including saved raw/non-UTF8/cancelled/unprocessed roundtrip, malformed/version/counter/status/URI/flags refusal preserving bytes, private permissions, direct-directory/leaf symlink refusal, FIFO nonblocking refusal and sparse >64 MiB size refusal. Normal and 103-source narrow/reduced-motion GUI harness launches a second application process, clicks journal→Load saved→report→results, verifies total and nonempty page, and proves exported JSON and authoritative journal unchanged.",
+    "[Historical] 179 workspace tests PASS: restored summary bounds for NUL escaping and multibyte Unicode, exact4096 boundary and unchanged full archive reason. GUI retry fixture added for malformed saved JSON→visible error/empty report state→actual retry after private fixture repair; execution results recorded in IMPLEMENTATION_STATUS.md."
+   ]
   },
   {
    "id": "REQ-OPS-143",
@@ -11924,26 +11939,27 @@
    "source": "docs/spec/07-file-operations.md",
    "line": 509,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-ops/src/journal.rs: reservation-time retention for settled independent operations, locked replacement and replay; linked and recovery records protected",
-    "hics-fm-ops/engine.rs: actual journaled mkdir/rename, reservations, bounded admission, owned completion and uncertain outcome",
-    "hics-fm-qt/operations.rs and FolderModel: shared lazy XDG-state engine used by real UI mutations",
-    "hics-fm-app main: normal Qt exit drains owned namespace jobs with a bounded grace period",
-    "Recovery slice: recovery.rs read-only report and explicit durable Reviewed; CLI journal query/ack; engine pause resumes only after all unresolved IDs reviewed. Basic graphical manual review now available; no Undo or automatic reconciliation; see docs/implementation/JOURNAL.md.",
-    "crates/hics-fm-qt/src/recovery.rs, operations.rs and qml/Hics/Files/RecoveryDialog.qml: async manual review; exact-ID two-step acknowledgment; Theme visuals, modal shortcut guard and focus return. No automatic content/identity reconciliation.",
-    "OperationEngine Mutation::CopyFile now records durable begin(kind copy, source/target/observation, explicit CopyPolicy), step and commit(logical bytes). Pinned source expected-identity check and actual published FD identity receipt guard against namespace substitution; post-publication errors remain Uncertain, no false Abort. No user copy/paste UI yet; see COPY.md.",
-    "Explicit allow_metadata_warnings permits only non-ACL xattr unsupported and exact SELinux/capability permission denial; fixed flags persist in validated Commit and appear in coherent report + actual CLI/Qt warning cards. ACL/data/other errors stay fatal, strict intent cannot silently lose metadata."
+    "Journal append writes one event and syncs at boundaries, deferring StepDone and BatchPlan. Retention is separate locked compaction.",
+    "[Historical] crates/hics-fm-ops/src/journal.rs: reservation-time retention for settled independent operations, locked replacement and replay; linked and recovery records protected",
+    "[Historical] hics-fm-ops/engine.rs: actual journaled mkdir/rename, reservations, bounded admission, owned completion and uncertain outcome",
+    "[Historical] hics-fm-qt/operations.rs and FolderModel: shared lazy XDG-state engine used by real UI mutations",
+    "[Historical] hics-fm-app main: normal Qt exit drains owned namespace jobs with a bounded grace period",
+    "[Historical] Recovery slice: recovery.rs read-only report and explicit durable Reviewed; CLI journal query/ack; engine pause resumes only after all unresolved IDs reviewed. Basic graphical manual review now available; no Undo or automatic reconciliation; see docs/implementation/JOURNAL.md.",
+    "[Historical] crates/hics-fm-qt/src/recovery.rs, operations.rs and qml/Hics/Files/RecoveryDialog.qml: async manual review; exact-ID two-step acknowledgment; Theme visuals, modal shortcut guard and focus return. No automatic content/identity reconciliation.",
+    "[Historical] OperationEngine Mutation::CopyFile now records durable begin(kind copy, source/target/observation, explicit CopyPolicy), step and commit(logical bytes). Pinned source expected-identity check and actual published FD identity receipt guard against namespace substitution; post-publication errors remain Uncertain, no false Abort. No user copy/paste UI yet; see COPY.md.",
+    "[Historical] Explicit allow_metadata_warnings permits only non-ACL xattr unsupported and exact SELinux/capability permission denial; fixed flags persist in validated Commit and appear in coherent report + actual CLI/Qt warning cards. ACL/data/other errors stay fatal, strict intent cannot silently lose metadata."
    ],
    "verification_evidence": [
-    "cargo test -p hics-fm-ops --locked: 7 focused tests PASS, reopen, torn commit prefixes, corruption, lock/perms, write and sync failure injection",
-    "Ops engine integration tests + GUI persisted-record checks; pending/corrupt GUI fixtures reject namespace writes and preserve journal bytes",
-    "73 workspace tests PASS; recovery/CLI/engine tests and actual CLI-reviewed journal → GUI restart/mutations PASS; pending/corrupt GUI fixtures preserve original bytes.",
-    "74 workspace tests PASS; combined 12-probe GUI normal/narrow PASS; additional synthetic pointer + Space + Escape review with actual subsequent mkdir/rename PASS. Corrupt fixture had one parallel 20s timeout, isolated repeat PASS; see IMPLEMENTATION_STATUS.md.",
-    "95 workspace tests PASS; copy engine tests cover policy/bytes, source/target substitution, hardlink refusal, Published EINVAL uncertainty, Drop terminal, cancel/preconditions/capacity, journal validation. GUI copy-review fixture plus 12 normal/narrow probes PASS; pending/corrupt bytes preserved. No copy/paste UI or native SLA acceptance.",
-    "107 workspace tests PASS, strict Clippy/build PASS; warning fixture + 12 normal/narrow GUI probes including actual wheel contentYChanged/Escape PASS, data/history preserved. Controlled faults/seeded journal are not native FS/security denial reproduction. Pending/corrupt refusal regression PASS."
-   ],
-   "remaining": "Only mkdir/rename and single regular-file copy are journaled. Explicit limited xattr/SELinux-capability warning policy and durable CLI/GUI warning history now work; full user metadata default/security semantics, ACL degradation, owner/special bits/hardlinks, directory ACLs, copy/paste UI/clipboard, recursion, named-temp fallback, batch/priority/byte credits, live progress/conflicts/resume/Undo, rotation/retention, automatic recovery, large-history UI and native FS/power-loss/performance acceptance remain incomplete."
+    "Journal boundary failure and torn-prefix tests plus parsed GUI transactions and long-copy retention. See docs/implementation/COPY_PROGRESS_REPORT_ACCEPTANCE.md.",
+    "[Historical] cargo test -p hics-fm-ops --locked: 7 focused tests PASS, reopen, torn commit prefixes, corruption, lock/perms, write and sync failure injection",
+    "[Historical] Ops engine integration tests + GUI persisted-record checks; pending/corrupt GUI fixtures reject namespace writes and preserve journal bytes",
+    "[Historical] 73 workspace tests PASS; recovery/CLI/engine tests and actual CLI-reviewed journal → GUI restart/mutations PASS; pending/corrupt GUI fixtures preserve original bytes.",
+    "[Historical] 74 workspace tests PASS; combined 12-probe GUI normal/narrow PASS; additional synthetic pointer + Space + Escape review with actual subsequent mkdir/rename PASS. Corrupt fixture had one parallel 20s timeout, isolated repeat PASS; see IMPLEMENTATION_STATUS.md.",
+    "[Historical] 95 workspace tests PASS; copy engine tests cover policy/bytes, source/target substitution, hardlink refusal, Published EINVAL uncertainty, Drop terminal, cancel/preconditions/capacity, journal validation. GUI copy-review fixture plus 12 normal/narrow probes PASS; pending/corrupt bytes preserved. No copy/paste UI or native SLA acceptance.",
+    "[Historical] 107 workspace tests PASS, strict Clippy/build PASS; warning fixture + 12 normal/narrow GUI probes including actual wheel contentYChanged/Escape PASS, data/history preserved. Controlled faults/seeded journal are not native FS/security denial reproduction. Pending/corrupt refusal regression PASS."
+   ]
   },
   {
    "id": "REQ-OPS-941",
@@ -11968,26 +11984,27 @@
    "source": "docs/spec/07-file-operations.md",
    "line": 512,
    "level": "SHOULD",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-ops/src/journal.rs: reservation-time retention for settled independent operations, locked replacement and replay; linked and recovery records protected",
-    "hics-fm-ops/engine.rs: actual journaled mkdir/rename, reservations, bounded admission, owned completion and uncertain outcome",
-    "hics-fm-qt/operations.rs and FolderModel: shared lazy XDG-state engine used by real UI mutations",
-    "hics-fm-app main: normal Qt exit drains owned namespace jobs with a bounded grace period",
-    "Recovery slice: recovery.rs read-only report and explicit durable Reviewed; CLI journal query/ack; engine pause resumes only after all unresolved IDs reviewed. Basic graphical manual review now available; no Undo or automatic reconciliation; see docs/implementation/JOURNAL.md.",
-    "crates/hics-fm-qt/src/recovery.rs, operations.rs and qml/Hics/Files/RecoveryDialog.qml: async manual review; exact-ID two-step acknowledgment; Theme visuals, modal shortcut guard and focus return. No automatic content/identity reconciliation.",
-    "OperationEngine Mutation::CopyFile now records durable begin(kind copy, source/target/observation, explicit CopyPolicy), step and commit(logical bytes). Pinned source expected-identity check and actual published FD identity receipt guard against namespace substitution; post-publication errors remain Uncertain, no false Abort. No user copy/paste UI yet; see COPY.md.",
-    "Explicit allow_metadata_warnings permits only non-ACL xattr unsupported and exact SELinux/capability permission denial; fixed flags persist in validated Commit and appear in coherent report + actual CLI/Qt warning cards. ACL/data/other errors stay fatal, strict intent cannot silently lose metadata."
+    "The local operation journal stores newline-separated JSON events with operation ids and typed records.",
+    "[Historical] crates/hics-fm-ops/src/journal.rs: reservation-time retention for settled independent operations, locked replacement and replay; linked and recovery records protected",
+    "[Historical] hics-fm-ops/engine.rs: actual journaled mkdir/rename, reservations, bounded admission, owned completion and uncertain outcome",
+    "[Historical] hics-fm-qt/operations.rs and FolderModel: shared lazy XDG-state engine used by real UI mutations",
+    "[Historical] hics-fm-app main: normal Qt exit drains owned namespace jobs with a bounded grace period",
+    "[Historical] Recovery slice: recovery.rs read-only report and explicit durable Reviewed; CLI journal query/ack; engine pause resumes only after all unresolved IDs reviewed. Basic graphical manual review now available; no Undo or automatic reconciliation; see docs/implementation/JOURNAL.md.",
+    "[Historical] crates/hics-fm-qt/src/recovery.rs, operations.rs and qml/Hics/Files/RecoveryDialog.qml: async manual review; exact-ID two-step acknowledgment; Theme visuals, modal shortcut guard and focus return. No automatic content/identity reconciliation.",
+    "[Historical] OperationEngine Mutation::CopyFile now records durable begin(kind copy, source/target/observation, explicit CopyPolicy), step and commit(logical bytes). Pinned source expected-identity check and actual published FD identity receipt guard against namespace substitution; post-publication errors remain Uncertain, no false Abort. No user copy/paste UI yet; see COPY.md.",
+    "[Historical] Explicit allow_metadata_warnings permits only non-ACL xattr unsupported and exact SELinux/capability permission denial; fixed flags persist in validated Commit and appear in coherent report + actual CLI/Qt warning cards. ACL/data/other errors stay fatal, strict intent cannot silently lose metadata."
    ],
    "verification_evidence": [
-    "cargo test -p hics-fm-ops --locked: 7 focused tests PASS, reopen, torn commit prefixes, corruption, lock/perms, write and sync failure injection",
-    "Ops engine integration tests + GUI persisted-record checks; pending/corrupt GUI fixtures reject namespace writes and preserve journal bytes",
-    "73 workspace tests PASS; recovery/CLI/engine tests and actual CLI-reviewed journal → GUI restart/mutations PASS; pending/corrupt GUI fixtures preserve original bytes.",
-    "74 workspace tests PASS; combined 12-probe GUI normal/narrow PASS; additional synthetic pointer + Space + Escape review with actual subsequent mkdir/rename PASS. Corrupt fixture had one parallel 20s timeout, isolated repeat PASS; see IMPLEMENTATION_STATUS.md.",
-    "95 workspace tests PASS; copy engine tests cover policy/bytes, source/target substitution, hardlink refusal, Published EINVAL uncertainty, Drop terminal, cancel/preconditions/capacity, journal validation. GUI copy-review fixture plus 12 normal/narrow probes PASS; pending/corrupt bytes preserved. No copy/paste UI or native SLA acceptance.",
-    "107 workspace tests PASS, strict Clippy/build PASS; warning fixture + 12 normal/narrow GUI probes including actual wheel contentYChanged/Escape PASS, data/history preserved. Controlled faults/seeded journal are not native FS/security denial reproduction. Pending/corrupt refusal regression PASS."
-   ],
-   "remaining": "Only mkdir/rename and single regular-file copy are journaled. Explicit limited xattr/SELinux-capability warning policy and durable CLI/GUI warning history now work; full user metadata default/security semantics, ACL degradation, owner/special bits/hardlinks, directory ACLs, copy/paste UI/clipboard, recursion, named-temp fallback, batch/priority/byte credits, live progress/conflicts/resume/Undo, rotation/retention, automatic recovery, large-history UI and native FS/power-loss/performance acceptance remain incomplete."
+    "gui-smoke parses each line independently and correlates begin, step and terminal identities with real copies. See docs/implementation/COPY_PROGRESS_REPORT_ACCEPTANCE.md.",
+    "[Historical] cargo test -p hics-fm-ops --locked: 7 focused tests PASS, reopen, torn commit prefixes, corruption, lock/perms, write and sync failure injection",
+    "[Historical] Ops engine integration tests + GUI persisted-record checks; pending/corrupt GUI fixtures reject namespace writes and preserve journal bytes",
+    "[Historical] 73 workspace tests PASS; recovery/CLI/engine tests and actual CLI-reviewed journal → GUI restart/mutations PASS; pending/corrupt GUI fixtures preserve original bytes.",
+    "[Historical] 74 workspace tests PASS; combined 12-probe GUI normal/narrow PASS; additional synthetic pointer + Space + Escape review with actual subsequent mkdir/rename PASS. Corrupt fixture had one parallel 20s timeout, isolated repeat PASS; see IMPLEMENTATION_STATUS.md.",
+    "[Historical] 95 workspace tests PASS; copy engine tests cover policy/bytes, source/target substitution, hardlink refusal, Published EINVAL uncertainty, Drop terminal, cancel/preconditions/capacity, journal validation. GUI copy-review fixture plus 12 normal/narrow probes PASS; pending/corrupt bytes preserved. No copy/paste UI or native SLA acceptance.",
+    "[Historical] 107 workspace tests PASS, strict Clippy/build PASS; warning fixture + 12 normal/narrow GUI probes including actual wheel contentYChanged/Escape PASS, data/history preserved. Controlled faults/seeded journal are not native FS/security denial reproduction. Pending/corrupt refusal regression PASS."
+   ]
   },
   {
    "id": "REQ-OPS-944",
@@ -16497,9 +16514,16 @@
    "source": "docs/spec/13-interaction.md",
    "line": 1468,
    "level": "SHOULD",
-   "status": "partial",
-   "implementation_evidence": ["crates/hics-fm-qt/src/copy_job.rs", "qml/Hics/Files/CopyReportDialog.qml"],
-   "verification_evidence": ["docs/implementation/FOLDER_AND_UNDO_2026_12_13.md"]
+   "status": "met",
+   "implementation_evidence": [
+    "The report action exports the error list through the clipboard owner, independently of preview truncation.",
+    "[Historical] crates/hics-fm-qt/src/copy_job.rs",
+    "[Historical] qml/Hics/Files/CopyReportDialog.qml"
+   ],
+   "verification_evidence": [
+    "ERROR_EXPORT clicks the button and compares clipboard text against the full list including all three failed objects. Unit coverage includes row 202 and size limits. See docs/implementation/COPY_PROGRESS_REPORT_ACCEPTANCE.md.",
+    "[Historical] docs/implementation/FOLDER_AND_UNDO_2026_12_13.md"
+   ]
   },
   {
    "id": "REQ-SEL-981",

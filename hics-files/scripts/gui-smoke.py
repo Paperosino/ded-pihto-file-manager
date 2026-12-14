@@ -110,6 +110,9 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
     report_probe = os.environ.get("HICS_FM_SMOKE_COPY_REPORT") == "1"
     if report_probe and os.environ.get("HICS_FM_SMOKE_COPY_JOB") != "1":
         raise SystemExit("copy report probe requires a real COPY_JOB fixture")
+    export_errors = os.environ.get("HICS_FM_SMOKE_ERROR_EXPORT") == "1"
+    if export_errors and (not report_probe or os.environ.get("HICS_FM_SMOKE_COPY_RENAME") == "1"):
+        raise SystemExit("error export requires COPY_REPORT with unresolved conflicts")
     report_pages_probe = os.environ.get("HICS_FM_SMOKE_REPORT_PAGES") == "1"
     if report_pages_probe:
         if not report_probe or os.environ.get("HICS_FM_SMOKE_COPY_RENAME") != "1":
@@ -388,6 +391,12 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         tree_source = private / "tree-source"
         (tree_source / "sub").mkdir(parents=True)
         (tree_source / "a").write_bytes(b"tree payload")
+        # Keep a large hole between two real extents, including through the second name.
+        with (tree_source / "a").open("r+b") as payload:
+            payload.seek(8 * 1024 * 1024)
+            payload.write(b"end")
+        (tree_source / "a").chmod(0o640)
+        os.utime(tree_source / "a", ns=(1_700_000_000_000_000_100,) * 2)
         os.link(tree_source / "a", tree_source / "sub/b")
         (tree_source / "sub/link").symlink_to("../missing")
         tree_link = private / "literal-link"
@@ -775,6 +784,14 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         assert saved_report["resultsComplete"]
         assert len(saved_report["results"]) == saved_report["summary"]["processed"]
         assert len(saved_report["requestedSources"]) == saved_report["summary"]["total"]
+        failures = [row for row in saved_report["results"] if row["status"] == "error"]
+        successes = [row for row in saved_report["results"] if row["status"] in ("ok", "warning")]
+        assert len(failures) == saved_report["summary"]["failed"]
+        assert len(successes) == saved_report["summary"]["copied"]
+        assert all(row["detail"].strip() and row["uri"] for row in failures)
+        if export_errors:
+            assert len(failures) == 3
+            assert "PASS: full error list copied from report" in result.stderr
         assert report_path.stat().st_mode & 0o777 == 0o600
         journal = [json.loads(line) for line in (private / "state/hics-fm/undo.jsonl").read_text().splitlines()]
         begins = {record["op"]: record for record in journal if record["k"] == "op.begin"}
@@ -959,7 +976,13 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         assert sum(event["k"] == "op.abort" and event["op"] in copy_ids for event in records) == (0 if long_copy else len(sources))
         if tree_probe:
             copied_tree = copy_target / "tree-source"
-            assert (copied_tree / "a").read_bytes() == b"tree payload"
+            source_file = tree_source / "a"
+            copied_file = copied_tree / "a"
+            assert copied_file.read_bytes() == source_file.read_bytes()
+            assert copied_file.stat().st_blocks * 512 < copied_file.stat().st_size // 2
+            assert copied_file.stat().st_mode & 0o777 == 0o640
+            assert copied_file.stat().st_mtime_ns == source_file.stat().st_mtime_ns
+            assert copied_file.stat().st_nlink == 2
             assert (copied_tree / "a").stat().st_ino == (copied_tree / "sub/b").stat().st_ino
             assert (copied_tree / "a").stat().st_ino != (tree_source / "a").stat().st_ino
             assert os.readlink(copied_tree / "sub/link") == "../missing"
@@ -1013,6 +1036,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         trash_root = Path(environment.get("XDG_DATA_HOME", str(private / "data"))) / "Trash"
         files = sorted(p.name for p in (trash_root / "files").iterdir()) if (trash_root / "files").is_dir() else []
         infos = sorted(p.name for p in (trash_root / "info").iterdir()) if (trash_root / "info").is_dir() else []
+        assert (trash_root / "files/file2.txt").read_bytes() == b"second file"
         assert files == ["file2.txt"], f"trash content must be the trashed file, got {files}"
         assert infos == ["file2.txt.trashinfo"], f"trashinfo must keep the object name, got {infos}"
         body = (trash_root / "info" / "file2.txt.trashinfo").read_text()

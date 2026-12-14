@@ -1,12 +1,13 @@
 //! Tests for the copy job.
 //!
 //! Kept beside rather than inside `copy_job.rs` so the production file stays within the
-//! size the engineering guidelines set (REQ-ENG-008). The tests are unchanged.
+//! size the engineering guidelines set (REQ-ENG-008).
 use super::*;
 use std::{
     error::Error,
     os::unix::{ffi::OsStrExt, fs::PermissionsExt},
     path::Path,
+    time::Duration,
 };
 struct SpaceProbe(Option<hics_fm_vfs::FilesystemSpace>, Option<std::io::ErrorKind>);
 impl VfsBackend for SpaceProbe {
@@ -447,7 +448,7 @@ async fn active_transfer_reports_data_and_finalization_before_commit() -> Result
         hics_fm_ops::Limits::default(),
     )
     .await?;
-    let mut observations = Vec::new();
+    let mut gated_stages = Vec::new();
     let report = tokio::time::timeout(
         Duration::from_secs(3),
         run_batch(
@@ -458,25 +459,32 @@ async fn active_transfer_reports_data_and_finalization_before_commit() -> Result
             OpContext::new(DirGeneration(1)),
             BatchOptions::default(),
             &mut |report| {
-                if report.transfer.total_bytes.is_some() {
-                    assert_eq!(report.copied, 0);
-                    assert!(!target.join("source").exists());
-                    observations.push((Instant::now(), report.transfer));
-                    match report.transfer.stage {
-                        CopyStage::Data => gate.data.notify_one(),
-                        CopyStage::Finalizing => gate.finalizing.notify_one(),
-                        CopyStage::Preparing => {},
-                    }
+                let sample = report.transfer;
+                if sample.total_bytes.is_none() {
+                    return;
                 }
+                assert_eq!(report.copied, 0);
+                // Only the first two handshakes hold publication. Once released,
+                // the real backend starts another attempt and may already have
+                // linked the file while the engine is syncing its journal.
+                let release = match (gated_stages.len(), sample.stage) {
+                    (0, CopyStage::Data) => {
+                        assert_eq!(sample.logical_bytes, 2);
+                        &gate.data
+                    },
+                    (1, CopyStage::Finalizing) => &gate.finalizing,
+                    _ => return,
+                };
+                assert_eq!(sample.attempt, 1);
+                assert!(matches!(target.join("source").try_exists(), Ok(false)));
+                gated_stages.push(sample.stage);
+                release.notify_one();
             },
         ),
     )
     .await?;
     assert_eq!((report.phase, report.copied, report.failed), (3, 1, 0));
-    assert_eq!(observations.len(), 2);
-    assert_eq!(observations[0].1.logical_bytes, 2);
-    assert_eq!(observations[1].1.stage, CopyStage::Finalizing);
-    assert!(observations[1].0.duration_since(observations[0].0) >= Duration::from_millis(100));
+    assert_eq!(gated_stages, [CopyStage::Data, CopyStage::Finalizing]);
     assert_eq!(std::fs::read(target.join("source"))?, b"large");
     let encoded: Value = serde_json::from_str(&report.encode(true))?;
     assert_eq!(encoded["currentBytes"], "5");
@@ -570,6 +578,7 @@ async fn space_confirmation_precedes_mutations_and_read_only_cannot_be_overridde
     };
     for (space, allow, phase) in [
         (Some(low), false, 6),
+        (Some(FilesystemSpace { available_bytes: 4096, ..low }), false, 6),
         (None, false, 6),
         (Some(FilesystemSpace { read_only: true, ..low }), true, 5),
     ] {
@@ -586,10 +595,16 @@ async fn space_confirmation_precedes_mutations_and_read_only_cannot_be_overridde
         assert_eq!((report.phase, report.processed, report.copied), (phase, 0, 0));
         assert_eq!(std::fs::read_dir(&target)?.count(), 0);
         assert_eq!(std::fs::metadata(temp.path().join("state/undo.jsonl"))?.len(), 0);
-        if space == Some(low) {
-            assert_eq!((report.required_bytes, report.available_bytes), (Some(4096), Some(0)));
+        if let Some(space) = space.filter(|space| !space.read_only) {
+            assert_eq!(
+                (report.required_bytes, report.available_bytes),
+                (
+                    Some(4096 + hics_fm_core::headroom(space.total_bytes)),
+                    Some(space.available_bytes)
+                )
+            );
             let encoded: Value = serde_json::from_str(&report.encode(true))?;
-            assert_eq!(encoded["availableBytes"], "0");
+            assert_eq!(encoded["availableBytes"], space.available_bytes.to_string());
             // The dialog builds its text from these numbers, so they are what the test can
             // check: the shortfall is reported as a kind, and the mode is named.
             assert_eq!(report.space_warning_kind, "short");
@@ -1182,4 +1197,54 @@ fn error_export_includes_late_rows_and_refuses_partial_clipboard_data() {
     assert_eq!(report_errors(&report), "Stopped\nfile:///raw-%FF: denied");
     report["results"][201]["detail"] = Value::String("Ж".repeat(2 * 1024 * 1024));
     assert!(report_errors(&report).is_empty());
+}
+
+#[tokio::test]
+async fn ten_sources_one_unreadable_preserves_all_report_outcomes() -> Result<(), Box<dyn Error>> {
+    let temp = tempfile::tempdir()?;
+    let target = temp.path().join("destination");
+    std::fs::create_dir(&target)?;
+    let mut inputs = Vec::new();
+    for index in 0..10u8 {
+        let path = temp.path().join(index.to_string());
+        std::fs::write(&path, [index])?;
+        inputs.push(uri(&path)?);
+    }
+    let sources = capture_sources(inputs.clone()).await;
+    let denied = temp.path().join("4");
+    std::fs::set_permissions(&denied, std::fs::Permissions::from_mode(0o000))?;
+    // Privileged runners bypass mode bits. Still require a real mid-batch failure.
+    match std::fs::File::open(&denied) {
+        Ok(_) => std::fs::remove_file(&denied)?,
+        Err(e) => assert_eq!(e.kind(), std::io::ErrorKind::PermissionDenied),
+    }
+    let engine = engine(temp.path()).await?;
+    let report = run_batch(
+        &engine,
+        &LocalBackend,
+        sources,
+        uri(&target)?,
+        OpContext::new(DirGeneration(1)),
+        BatchOptions::default(),
+        &mut |_| {},
+    )
+    .await;
+    assert_eq!((report.total, report.processed, report.copied, report.failed), (10, 10, 9, 1));
+    let requested = inputs.iter().map(|source| Value::String(source.to_string())).collect();
+    let saved = archive_report(report, requested, target.display().to_string());
+    let rows = saved["results"].as_array().ok_or("results")?;
+    assert_eq!(rows.len(), 10);
+    for (index, row) in (0..10u8).zip(rows) {
+        let path = target.join(index.to_string());
+        assert_eq!(row["uri"], inputs[usize::from(index)].as_str());
+        if index == 4 {
+            assert_eq!(row["status"], "error");
+            assert!(!row["detail"].as_str().ok_or("error reason")?.trim().is_empty());
+            assert!(!path.try_exists()?);
+        } else {
+            assert_eq!(row["status"], "ok");
+            assert_eq!(std::fs::read(path)?, [index]);
+        }
+    }
+    Ok(())
 }
