@@ -307,6 +307,59 @@ mod mask_tests {
         assert_eq!(optional_stamp(libc::STATX_MTIME, libc::STATX_BTIME, 1700, 0), None);
     }
 
+    #[test]
+    fn compare_listing_masks_on_ten_thousand_entries() -> Result<(), Box<dyn std::error::Error>> {
+        use std::{fs::File, os::fd::AsRawFd, time::Instant};
+        let root = tempfile::tempdir()?;
+        for n in 0..10_000 {
+            File::create(root.path().join(format!("row-{n}")))?;
+        }
+        let measure = |full: bool| -> Result<u128, Box<dyn std::error::Error>> {
+            let dir = File::open(root.path())?;
+            let fd = dir.as_raw_fd();
+            let mut buffer = vec![0; 65536];
+            let mut count = 0;
+            let start = Instant::now();
+            loop {
+                let n = read_directory(fd, &mut buffer)?;
+                if n == 0 {
+                    break;
+                }
+                for (name, _) in decode_records(&buffer[..n])? {
+                    if name == b"." || name == b".." {
+                        continue;
+                    }
+                    let meta = if full {
+                        stat_at(fd, &name, Follow::NoFollow, StatSync::Cached)?
+                    } else {
+                        stat_listing_at(fd, &name, StatSync::Cached)?
+                    };
+                    assert_eq!(meta.kind, EntryKind::File);
+                    count += 1;
+                }
+            }
+            assert_eq!(count, 10000);
+            Ok(start.elapsed().as_micros())
+        };
+        // Warm both paths, then alternate which mask runs first.
+        measure(false)?;
+        measure(true)?;
+        let mut samples = [[0u128; 8]; 2];
+        for i in 0..8 {
+            for full in [i % 2 != 0, i % 2 == 0] {
+                samples[usize::from(full)][i] = measure(full)?;
+            }
+        }
+        for (path, mut timings) in ["basic", "basic+birth+mount"].into_iter().zip(samples) {
+            timings.sort_unstable();
+            println!(
+                "statx 10000 {path} median_us={} sorted_us={timings:?}",
+                timings[3].midpoint(timings[4])
+            );
+        }
+        Ok(())
+    }
+
     /// REQ-META-036: the listing asks for the basic statistics and nothing more.
     ///
     /// The requirement is a property of the request, so it is asserted on the constants
