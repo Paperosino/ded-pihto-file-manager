@@ -2,6 +2,7 @@
 // This is a bounded real-keyboard depth probe. Explicit activateColumn/contentY
 // calls below are controller/state tests, not pointer reachability evidence.
 if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_COLUMNS_STRESS")) {
+    static DirectoryReadProbe cachedDirectory;
     struct ColumnsStressState {
         int stage = 0;
         int depth = 1;
@@ -237,6 +238,7 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_COLUMNS_STRESS")) {
             if (stress.cachedNames.size() != 82) { fail(807, "cached navigation namespace precondition"); return; }
             stress.cachedScrollY = list->property("contentY").toReal();
             if (stress.cachedScrollY <= 0) { fail(807, "cached navigation did not scroll"); return; }
+            if (!cachedDirectory.start(QFileInfo(source).absolutePath())) { fail(807, "cache watch"); return; }
             stress.stage = 5;
             key(Qt::Key_Left); tick(); return;
         }
@@ -246,6 +248,7 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_COLUMNS_STRESS")) {
             columns->forceActiveFocus(); key(Qt::Key_Right); tick(); return;
         case 6:
             if (!activeAt(63) || !settled(active)) { tick(); return; }
+            if (!cachedDirectory.quiet()) { fail(808, "cached directory was reopened"); return; }
             if (active != stress.deepest) { fail(808, "cached model was recreated"); return; }
             {
                 auto* list = visualFind(stressWindow->contentItem(), "columnsList-63");

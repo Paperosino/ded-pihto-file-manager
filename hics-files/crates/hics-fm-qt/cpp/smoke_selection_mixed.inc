@@ -160,7 +160,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_MIXED") == 1) {
         if (modes[modeIndex] != "tree") {
             if (!counts(0, 2) || sources() != "[]") { fail("flat projection selected unrelated root EntryId"); return; }
             ++modeIndex; stage = 8;
-            if (!click(root->findChild<QQuickItem*>("viewButton"))) fail("view menu unavailable"); return;
+            if (!click(root->findChild<QQuickItem*>("viewButton"))) fail("view menu unavailable");
+            return;
         }
         if (!tree) return;
         stage = 10; return;

@@ -29,6 +29,8 @@ class AuditTests(unittest.TestCase):
             ('const UI: &str = "Item { width: 1 }";', ".rs"),
             ('const UI: &str = "import QtQuick\\nItem {}";', ".rs"),
             ('Item {}', ".qml"),
+            ('<RCC><qresource><file>../../qml/View.qml</file></qresource></RCC>', ".qrc"),
+            ('<RCC><qresource><file alias="View.qml">blob</file></qresource></RCC>', ".qrc"),
         ]
         for source, suffix in cases:
             with self.subTest(source=source):

@@ -1,4 +1,6 @@
 #include "format.h"
+#include <QFontMetricsF>
+#include <QTextBoundaryFinder>
 #include "relative_time.h"
 
 #include <QDateTime>
@@ -160,18 +162,34 @@ QString FormatHelper::elideToWidth(const QString& text, QVariantList prefixWidth
     return QString::fromUtf8(utf8.constData(), cut) + QStringLiteral("\u2026");
 }
 
-QString FormatHelper::elideName(const QString& name, QVariantList stemWidths,
-                                qreal availableWidth) const
+QString FormatHelper::elideName(const QString& name, const QFont& font, qreal width) const
 {
-    if (availableWidth <= 0)
-        return {};
-    QVector<float> widths;
-    widths.reserve(stemWidths.size());
-    for (const auto& value : stemWidths)
-        widths.append(static_cast<float>(value.toDouble()));
-    return hics_elide_name(
-        name, rust::Slice<const float>(widths.constData(), static_cast<std::size_t>(widths.size())),
-        static_cast<float>(availableWidth));
+    if (!(width > 0)) return {};
+    const QFontMetricsF metrics(font);
+    if (metrics.horizontalAdvance(name) <= width) return name;
+    const bool isolated = name.startsWith(QChar(0x2068)) && name.endsWith(QChar(0x2069));
+    const auto body = isolated ? name.mid(1, name.size()-2) : name;
+    const auto dot = body.lastIndexOf(u'.');
+    QTextBoundaryFinder finder(QTextBoundaryFinder::Grapheme, body);
+    QList<qsizetype> cuts{0};
+    while (finder.toNextBoundary() >= 0) cuts.append(finder.position());
+    const bool extension = dot > 0 && dot+1 < body.size() && cuts.contains(dot);
+    const auto suffix = extension ? body.mid(dot) : QString();
+    const auto wrap = [isolated](const QString& text) {
+        return isolated ? QChar(0x2068) + text + QChar(0x2069) : text;
+    };
+    const QString dots = QStringLiteral("…");
+    if (metrics.horizontalAdvance(dots + suffix) > width) {
+        if (!suffix.isEmpty() && metrics.horizontalAdvance(suffix) <= width) return wrap(suffix);
+        return metrics.horizontalAdvance(dots) <= width ? wrap(dots) : QString();
+    }
+    qsizetype lo = 0, hi = extension ? cuts.indexOf(dot) : cuts.size()-1;
+    while (lo < hi) {
+        const auto mid = (lo + hi + 1) / 2;
+        if (metrics.horizontalAdvance(body.left(cuts[mid]) + dots + suffix) <= width) lo = mid;
+        else hi = mid - 1;
+    }
+    return wrap(body.left(cuts[lo]) + dots + suffix);
 }
 
 namespace {

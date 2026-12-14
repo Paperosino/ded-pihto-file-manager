@@ -2209,13 +2209,15 @@
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 292,
    "level": "MUST NOT",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-qt/ui.qrc QML resource aliases",
-    "scripts/check-test-suite.py check_workspace_rules only fails when both include_str! and .qml occur, missing ordinary qrc resources"
+    "Resource manifest now lives in qml/ui.qrc. The Qt build consumes it from outside crates.",
+    "[Historical] crates/hics-fm-qt/ui.qrc QML resource aliases",
+    "[Historical] scripts/check-test-suite.py check_workspace_rules only fails when both include_str! and .qml occur, missing ordinary qrc resources"
    ],
    "verification_evidence": [
-    "Read-only resource inspection directly contradicts the literal qrc clause; guard has a coverage hole"
+    "Resource build, startup and suite checks including XML file and alias cases. See docs/implementation/VIEW_SORT_INPUT_ACCEPTANCE.md.",
+    "[Historical] Read-only resource inspection directly contradicts the literal qrc clause; guard has a coverage hole"
    ],
    "previous_evidence": {
     "status": "met",
@@ -4713,14 +4715,16 @@
    "source": "docs/spec/21-accessibility-i18n.md",
    "line": 595,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "FileDelegate.qml:175–194 builds widths using stem.substring(0,index) for index<=stem.length (UTF-16 units)",
-    "cpp/format.h elideName contract: stemWidths[i] is advance width of first i grapheme clusters",
-    "src/relative_time.rs cluster/elide bridge consumes core grapheme API; FolderTree/Columns/Gallery use separate Qt elision paths"
+    "QTextBoundaryFinder selects grapheme cuts. QFontMetricsF measures the composed caption including ellipsis and extension. Qt handles standard Text elision.",
+    "[Historical] FileDelegate.qml:175–194 builds widths using stem.substring(0,index) for index<=stem.length (UTF-16 units)",
+    "[Historical] cpp/format.h elideName contract: stemWidths[i] is advance width of first i grapheme clusters",
+    "[Historical] src/relative_time.rs cluster/elide bridge consumes core grapheme API; FolderTree/Columns/Gallery use separate Qt elision paths"
    ],
    "verification_evidence": [
-    "application.cpp TRUNCATE tests emoji+modifier with one-unit-per-cluster widths; not actual font metrics/all displayed names"
+    "CAPTION uses real Qt font metrics and composed strings. Identity and raw name remain untouched. See docs/implementation/VIEW_SORT_INPUT_ACCEPTANCE.md.",
+    "[Historical] application.cpp TRUNCATE tests emoji+modifier with one-unit-per-cluster widths; not actual font metrics/all displayed names"
    ],
    "previous_evidence": {
     "status": "met",
@@ -4745,13 +4749,15 @@
    "source": "docs/spec/21-accessibility-i18n.md",
    "line": 596,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "QML Label/Text elide with pixel layout widths throughout FileDelegate/FolderTree/Columns/Gallery",
-    "cpp/format.cpp receives measured prefix widths from callers for custom elision"
+    "QTextBoundaryFinder selects grapheme cuts. QFontMetricsF measures the composed caption including ellipsis and extension. Qt handles standard Text elision.",
+    "[Historical] QML Label/Text elide with pixel layout widths throughout FileDelegate/FolderTree/Columns/Gallery",
+    "[Historical] cpp/format.cpp receives measured prefix widths from callers for custom elision"
    ],
    "verification_evidence": [
-    "Read-only label/layout and formatting callsite inspection; synthetic TRUNCATE probe is not cited as actual font measurement"
+    "CAPTION uses real Qt font metrics and composed strings. Identity and raw name remain untouched. See docs/implementation/VIEW_SORT_INPUT_ACCEPTANCE.md.",
+    "[Historical] Read-only label/layout and formatting callsite inspection; synthetic TRUNCATE probe is not cited as actual font measurement"
    ],
    "previous_evidence": {
     "status": "met",
@@ -5749,14 +5755,15 @@
    "source": "docs/spec/14-keyboard.md",
    "line": 78,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "FileView/FolderTree/Columns/Gallery Keys switch Qt.Key; core/keymap.rs defaults"
+    "Navigation and operation handlers route on Qt.Key and modifiers. Text entry and IME commits are separate.",
+    "[Historical] FileView/FolderTree/Columns/Gallery Keys switch Qt.Key; core/keymap.rs defaults"
    ],
    "verification_evidence": [
-    "/tmp/hics-next-confirm-tests.log:every_binding_names_a_key PASS; GUI probes logical QKeyEvent (одна схема)"
+    "KEYS, TREEREAL, COLUMNS_STRESS and REFRESH deliver Qt logical key events. This requirement excludes physical Vim mapping and layout remapping. See docs/implementation/VIEW_SORT_INPUT_ACCEPTANCE.md.",
+    "[Historical] /tmp/hics-next-confirm-tests.log:every_binding_names_a_key PASS; GUI probes logical QKeyEvent (одна схема)"
    ],
-   "remaining": "Current binding subset uses logical keys; full command registry, remapping, all missing operations and physical multi-layout/native keyboard acceptance remain incomplete.",
    "previous_evidence": {
     "status": "met",
     "implementation_evidence": [
@@ -5974,12 +5981,14 @@
    "source": "docs/spec/14-keyboard.md",
    "line": 145,
    "level": "MUST NOT",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "[4610cf3] ['Escape is not wired to cancellation: the layer chain has no operation entry, and cancelling a running job stays with the progress dialog button.']"
+    "The copy popup dismisses on Escape without cancelling the owning job.",
+    "[Historical] [4610cf3] ['Escape is not wired to cancellation: the layer chain has no operation entry, and cancelling a running job stays with the progress dialog button.']"
    ],
    "verification_evidence": [
-    "[4610cf3] ['Not proven for a running operation: no probe starts a job and presses Escape.']"
+    "COPY_JOB + COPY_BACKGROUND + COPY_LONG sends Escape while busy, navigates, reopens and checks 514 copies and durable terminals. See docs/implementation/VIEW_SORT_INPUT_ACCEPTANCE.md.",
+    "[Historical] [4610cf3] ['Not proven for a running operation: no probe starts a job and presses Escape.']"
    ]
   },
   {
@@ -6090,12 +6099,14 @@
    "source": "docs/spec/14-keyboard.md",
    "line": 182,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "FileDelegate.qml:37; FolderTree.qml:287; ColumnsView.qml:849: 2px indicators"
+    "FileDelegate uses a 2 logical pixel focus border. HeaderCell uses Theme.focusStrokeWidth.",
+    "[Historical] FileDelegate.qml:37; FolderTree.qml:287; ColumnsView.qml:849: 2px indicators"
    ],
    "verification_evidence": [
-    "Static inspection confirms logical width 2 in these implementations; no current 200% pixel assertion supplied"
+    "ROW_FOCUS checks the live delegate border after navigation and mode changes. Rendered strokes measure 2 and 4 physical pixels at DPR 1 and 2. See docs/implementation/VIEW_SORT_INPUT_ACCEPTANCE.md.",
+    "[Historical] Static inspection confirms logical width 2 in these implementations; no current 200% pixel assertion supplied"
    ],
    "previous_evidence": {
     "status": "met",
@@ -15002,12 +15013,14 @@
    "source": "docs/spec/13-interaction.md",
    "line": 468,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "[2026-11-29 root integration] Real root pointer fixture rejects header drag and checks row click and sub-threshold movement."
+    "bandMayStartAt excludes occupied cells and scrollbar strips. The drag surface starts below the header. Hover controls are inside occupied cells.",
+    "[Historical] [2026-11-29 root integration] Real root pointer fixture rejects header drag and checks row click and sub-threshold movement."
    ],
    "verification_evidence": [
-    "[2026-11-29] /var/tmp/dpfm/root-source-final-band.log and root-source-final-clickopen.log; controlled offscreen Qt input, not host HICS acceptance. Gap: Row drag, scrollbar/hover-button exclusion and all applicable projections are not fully proven."
+    "BAND sends header, row, subthreshold and background gestures. HEADER_HORIZONTAL drags the scrollbar without changing selection. AccessibilityHost bounds and delegate containment checked in source. See docs/implementation/VIEW_SORT_INPUT_ACCEPTANCE.md.",
+    "[Historical] [2026-11-29] /var/tmp/dpfm/root-source-final-band.log and root-source-final-clickopen.log; controlled offscreen Qt input, not host HICS acceptance. Gap: Row drag, scrollbar/hover-button exclusion and all applicable projections are not fully proven."
    ]
   },
   {
@@ -15030,12 +15043,14 @@
    "source": "docs/spec/13-interaction.md",
    "line": 470,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "[2026-11-29 root integration] Band hit-test and selection snapshots use loaded projection/delegate data, no filesystem operation is introduced in this path."
+    "Band hit testing uses the loaded projection and viewport geometry.",
+    "[Historical] [2026-11-29 root integration] Band hit-test and selection snapshots use loaded projection/delegate data, no filesystem operation is introduced in this path."
    ],
    "verification_evidence": [
-    "[2026-11-29] /var/tmp/dpfm/root-source-final-band.log and root-source-final-clickopen.log; controlled offscreen Qt input, not host HICS acceptance. Gap: No system-call tracing or large-directory/virtualized acceptance in this pass."
+    "BAND observes no directory or direct child open/access while dragging, cancelling and applying modifiers. Source review covers metadata calls invisible to inotify. See docs/implementation/VIEW_SORT_INPUT_ACCEPTANCE.md.",
+    "[Historical] [2026-11-29] /var/tmp/dpfm/root-source-final-band.log and root-source-final-clickopen.log; controlled offscreen Qt input, not host HICS acceptance. Gap: No system-call tracing or large-directory/virtualized acceptance in this pass."
    ]
   },
   {
@@ -16220,9 +16235,15 @@
    "source": "docs/spec/13-interaction.md",
    "line": 1236,
    "level": "MUST",
-   "status": "partial",
-   "implementation_evidence": ["crates/hics-fm-core/src/batch_rename.rs"],
-   "verification_evidence": ["crates/hics-fm-core/examples/batch_preview_bench.rs"]
+   "status": "met",
+   "implementation_evidence": [
+    "Batch preview generation is bounded to the supplied in-memory inputs.",
+    "[Historical] crates/hics-fm-core/src/batch_rename.rs"
+   ],
+   "verification_evidence": [
+    "Release view_budget validates 1000 successful previews without conflicts under the 50 ms limit. See docs/implementation/VIEW_SORT_INPUT_ACCEPTANCE.md.",
+    "[Historical] crates/hics-fm-core/examples/batch_preview_bench.rs"
+   ]
   },
   {
    "id": "REQ-SEL-949",
@@ -19553,19 +19574,20 @@
    "source": "docs/spec/11-ui-architecture.md",
    "line": 176,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-core/src/sort.rs: NameSort",
-    "crates/hics-fm-qt/src/model.rs: sort_indices/toggle_sort and immutable Arc snapshot",
-    "crates/hics-fm-qt/cpp/folder_model_shim.cpp: reorder_rows",
-    "qml/Hics/Files/HicsFileManager.qml: ID cursor capture/restore and sorting UI"
+    "FolderModelShim::reorder signals layout changes and remaps persistent indices. FileView captures the first visible identity, its offset and the cursor around sort.",
+    "[Historical] crates/hics-fm-core/src/sort.rs: NameSort",
+    "[Historical] crates/hics-fm-qt/src/model.rs: sort_indices/toggle_sort and immutable Arc snapshot",
+    "[Historical] crates/hics-fm-qt/cpp/folder_model_shim.cpp: reorder_rows",
+    "[Historical] qml/Hics/Files/HicsFileManager.qml: ID cursor capture/restore and sorting UI"
    ],
    "verification_evidence": [
-    "HICS_FM_SMOKE_SORT=1 combined GUI: ascending/descending cursor+ID+selection, Qt persistent index, modelReset=0, hidden sorting, mouse cancel and cancel/navigation PASS 2026-11-27",
-    "private cache reorder permutation/persistent index/SelectedRole/duplicate rejection PASS 2026-11-27",
-    "cargo test --workspace --locked: NameSort grouping/numeric/non-UTF-8 comparator policy test PASS 2026-11-27"
-   ],
-   "remaining": "Name sorting only. No full Size/Date/MIME/multi-key/locale ordering, explicit equal-key EntryId property test, full scroll anchor/100k performance or hardware Wayland acceptance. Hidden filtering is temporarily unavailable while sorting. Other sorting paths and folder preferences incomplete."
+    "SORT and REFRESH + SORT_ANCHOR in both list and grid check persistent index, cursor, selection count, offset within 0.5 px and zero model resets. See docs/implementation/VIEW_SORT_INPUT_ACCEPTANCE.md.",
+    "[Historical] HICS_FM_SMOKE_SORT=1 combined GUI: ascending/descending cursor+ID+selection, Qt persistent index, modelReset=0, hidden sorting, mouse cancel and cancel/navigation PASS 2026-11-27",
+    "[Historical] private cache reorder permutation/persistent index/SelectedRole/duplicate rejection PASS 2026-11-27",
+    "[Historical] cargo test --workspace --locked: NameSort grouping/numeric/non-UTF-8 comparator policy test PASS 2026-11-27"
+   ]
   },
   {
    "id": "REQ-UI-012",
@@ -19605,17 +19627,18 @@
    "source": "docs/spec/11-ui-architecture.md",
    "line": 230,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "2026-11-27: EntrySort adds Size/Modified ordering with optional keys and nanosecond Timestamp; model sortBy loads missing metadata asynchronously before existing ID permutation",
-    "2026-11-27: hics-fm-vfs stat_batch provides completion-driven bounded fallback scheduling; model metadata enrichment chunks at 1024 and eight concurrent requests",
-    "2026-11-27: optional directories-first policy shared by initial listing, hidden projection and worker sort; selection/cursor preserved when changing grouping",
-    "Hics.Blobs module: BlobGroup/BlobShape/BlobInvertedRect port the shell's SDF membrane (circular smooth-min fillets, per-corner radii, bridged shapes) into the file manager's scene graph; HicsBlob.qml and BlobPopup.qml expose it to QML."
+    "EntrySort compares loaded row keys without filesystem access.",
+    "[Historical] 2026-11-27: EntrySort adds Size/Modified ordering with optional keys and nanosecond Timestamp; model sortBy loads missing metadata asynchronously before existing ID permutation",
+    "[Historical] 2026-11-27: hics-fm-vfs stat_batch provides completion-driven bounded fallback scheduling; model metadata enrichment chunks at 1024 and eight concurrent requests",
+    "[Historical] 2026-11-27: optional directories-first policy shared by initial listing, hidden projection and worker sort; selection/cursor preserved when changing grouping",
+    "[Historical] Hics.Blobs module: BlobGroup/BlobShape/BlobInvertedRect port the shell's SDF membrane (circular smooth-min fillets, per-corner radii, bridged shapes) into the file manager's scene graph; HicsBlob.qml and BlobPopup.qml expose it to QML."
    ],
    "verification_evidence": [
-    "2026-11-27: both full GUI smoke PASS including Size/Modified both directions, 100 ns timestamp difference, retained selection/cursor/persistent index and return to Name"
-   ],
-   "remaining": "No full MIME/Type/multi-key/locale ordering, durable folder preferences, explicit scroll anchor or 100k performance/hardware Wayland acceptance. Hidden filtering is temporarily unavailable while sorting. Missing metadata uses bounded fallback batches (1024 targets, eight in-flight, shared 30-second deadline); kernel io_uring/statx batching, configurable concurrency and watcher-driven invalidation remain incomplete."
+    "Release view_budget validates the resulting order and separately enforces 120 ms on each 100k permutation. See docs/implementation/VIEW_SORT_INPUT_ACCEPTANCE.md.",
+    "[Historical] 2026-11-27: both full GUI smoke PASS including Size/Modified both directions, 100 ns timestamp difference, retained selection/cursor/persistent index and return to Name"
+   ]
   },
   {
    "id": "REQ-UI-021",
@@ -19640,67 +19663,70 @@
    "source": "docs/spec/11-ui-architecture.md",
    "line": 233,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-core/src/sort.rs: NameSort",
-    "crates/hics-fm-qt/src/model.rs: sort_indices/toggle_sort and immutable Arc snapshot",
-    "crates/hics-fm-qt/cpp/folder_model_shim.cpp: reorder_rows",
-    "qml/Hics/Files/HicsFileManager.qml: ID cursor capture/restore and sorting UI",
-    "2026-11-27: EntrySort adds Size/Modified ordering with optional keys and nanosecond Timestamp; model sortBy loads missing metadata asynchronously before existing ID permutation",
-    "2026-11-27: hics-fm-vfs stat_batch provides completion-driven bounded fallback scheduling; model metadata enrichment chunks at 1024 and eight concurrent requests",
-    "2026-11-27: optional directories-first policy shared by initial listing, hidden projection and worker sort; selection/cursor preserved when changing grouping",
-    "Motion singleton (qml/Hics/Files/Motion.qml) implements HICS passports M01-M12; scripts/check-motion.py rejects animations that bypass them; HicsMenu applies the blob membrane to the file context menu and toolbar menus."
+    "EntrySort resolves complete key ties by ascending EntryId independently of both key directions.",
+    "[Historical] crates/hics-fm-core/src/sort.rs: NameSort",
+    "[Historical] crates/hics-fm-qt/src/model.rs: sort_indices/toggle_sort and immutable Arc snapshot",
+    "[Historical] crates/hics-fm-qt/cpp/folder_model_shim.cpp: reorder_rows",
+    "[Historical] qml/Hics/Files/HicsFileManager.qml: ID cursor capture/restore and sorting UI",
+    "[Historical] 2026-11-27: EntrySort adds Size/Modified ordering with optional keys and nanosecond Timestamp; model sortBy loads missing metadata asynchronously before existing ID permutation",
+    "[Historical] 2026-11-27: hics-fm-vfs stat_batch provides completion-driven bounded fallback scheduling; model metadata enrichment chunks at 1024 and eight concurrent requests",
+    "[Historical] 2026-11-27: optional directories-first policy shared by initial listing, hidden projection and worker sort; selection/cursor preserved when changing grouping",
+    "[Historical] Motion singleton (qml/Hics/Files/Motion.qml) implements HICS passports M01-M12; scripts/check-motion.py rejects animations that bypass them; HicsMenu applies the blob membrane to the file context menu and toolbar menus."
    ],
    "verification_evidence": [
-    "HICS_FM_SMOKE_SORT=1 combined GUI: ascending/descending cursor+ID+selection, Qt persistent index, modelReset=0, hidden sorting, mouse cancel and cancel/navigation PASS 2026-11-27",
-    "private cache reorder permutation/persistent index/SelectedRole/duplicate rejection PASS 2026-11-27",
-    "cargo test --workspace --locked: NameSort grouping/numeric/non-UTF-8 comparator policy test PASS 2026-11-27",
-    "2026-11-27: both full GUI smoke PASS including Size/Modified both directions, 100 ns timestamp difference, retained selection/cursor/persistent index and return to Name"
-   ],
-   "remaining": "No full MIME/Type/multi-key/locale ordering, durable folder preferences, explicit scroll anchor or 100k performance/hardware Wayland acceptance. Hidden filtering is temporarily unavailable while sorting. Missing metadata uses bounded fallback batches (1024 targets, eight in-flight, shared 30-second deadline); kernel io_uring/statx batching, configurable concurrency and watcher-driven invalidation remain incomplete."
+    "Core sort tests exercise equal keys and reversed directions. HEADER distinguishes equal sizes by secondary timestamp. See docs/implementation/VIEW_SORT_INPUT_ACCEPTANCE.md.",
+    "[Historical] HICS_FM_SMOKE_SORT=1 combined GUI: ascending/descending cursor+ID+selection, Qt persistent index, modelReset=0, hidden sorting, mouse cancel and cancel/navigation PASS 2026-11-27",
+    "[Historical] private cache reorder permutation/persistent index/SelectedRole/duplicate rejection PASS 2026-11-27",
+    "[Historical] cargo test --workspace --locked: NameSort grouping/numeric/non-UTF-8 comparator policy test PASS 2026-11-27",
+    "[Historical] 2026-11-27: both full GUI smoke PASS including Size/Modified both directions, 100 ns timestamp difference, retained selection/cursor/persistent index and return to Name"
+   ]
   },
   {
    "id": "REQ-UI-024",
    "source": "docs/spec/11-ui-architecture.md",
    "line": 234,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-core/src/sort.rs: NameSort",
-    "crates/hics-fm-qt/src/model.rs: sort_indices/toggle_sort and immutable Arc snapshot",
-    "crates/hics-fm-qt/cpp/folder_model_shim.cpp: reorder_rows",
-    "qml/Hics/Files/HicsFileManager.qml: ID cursor capture/restore and sorting UI",
-    "2026-11-27: EntrySort adds Size/Modified ordering with optional keys and nanosecond Timestamp; model sortBy loads missing metadata asynchronously before existing ID permutation",
-    "2026-11-27: hics-fm-vfs stat_batch provides completion-driven bounded fallback scheduling; model metadata enrichment chunks at 1024 and eight concurrent requests",
-    "2026-11-27: optional directories-first policy shared by initial listing, hidden projection and worker sort; selection/cursor preserved when changing grouping",
-    "Motion singleton (qml/Hics/Files/Motion.qml) implements HICS passports M01-M12; scripts/check-motion.py rejects animations that bypass them; HicsMenu applies the blob membrane to the file context menu and toolbar menus."
+    "FolderModelShim::reorder signals layout changes and remaps persistent indices. FileView captures the first visible identity, its offset and the cursor around sort.",
+    "[Historical] crates/hics-fm-core/src/sort.rs: NameSort",
+    "[Historical] crates/hics-fm-qt/src/model.rs: sort_indices/toggle_sort and immutable Arc snapshot",
+    "[Historical] crates/hics-fm-qt/cpp/folder_model_shim.cpp: reorder_rows",
+    "[Historical] qml/Hics/Files/HicsFileManager.qml: ID cursor capture/restore and sorting UI",
+    "[Historical] 2026-11-27: EntrySort adds Size/Modified ordering with optional keys and nanosecond Timestamp; model sortBy loads missing metadata asynchronously before existing ID permutation",
+    "[Historical] 2026-11-27: hics-fm-vfs stat_batch provides completion-driven bounded fallback scheduling; model metadata enrichment chunks at 1024 and eight concurrent requests",
+    "[Historical] 2026-11-27: optional directories-first policy shared by initial listing, hidden projection and worker sort; selection/cursor preserved when changing grouping",
+    "[Historical] Motion singleton (qml/Hics/Files/Motion.qml) implements HICS passports M01-M12; scripts/check-motion.py rejects animations that bypass them; HicsMenu applies the blob membrane to the file context menu and toolbar menus."
    ],
    "verification_evidence": [
-    "HICS_FM_SMOKE_SORT=1 combined GUI: ascending/descending cursor+ID+selection, Qt persistent index, modelReset=0, hidden sorting, mouse cancel and cancel/navigation PASS 2026-11-27",
-    "private cache reorder permutation/persistent index/SelectedRole/duplicate rejection PASS 2026-11-27",
-    "cargo test --workspace --locked: NameSort grouping/numeric/non-UTF-8 comparator policy test PASS 2026-11-27",
-    "2026-11-27: both full GUI smoke PASS including Size/Modified both directions, 100 ns timestamp difference, retained selection/cursor/persistent index and return to Name"
-   ],
-   "remaining": "No full MIME/Type/multi-key/locale ordering, durable folder preferences, explicit scroll anchor or 100k performance/hardware Wayland acceptance. Hidden filtering is temporarily unavailable while sorting. Missing metadata uses bounded fallback batches (1024 targets, eight in-flight, shared 30-second deadline); kernel io_uring/statx batching, configurable concurrency and watcher-driven invalidation remain incomplete."
+    "SORT and REFRESH + SORT_ANCHOR in both list and grid check persistent index, cursor, selection count, offset within 0.5 px and zero model resets. See docs/implementation/VIEW_SORT_INPUT_ACCEPTANCE.md.",
+    "[Historical] HICS_FM_SMOKE_SORT=1 combined GUI: ascending/descending cursor+ID+selection, Qt persistent index, modelReset=0, hidden sorting, mouse cancel and cancel/navigation PASS 2026-11-27",
+    "[Historical] private cache reorder permutation/persistent index/SelectedRole/duplicate rejection PASS 2026-11-27",
+    "[Historical] cargo test --workspace --locked: NameSort grouping/numeric/non-UTF-8 comparator policy test PASS 2026-11-27",
+    "[Historical] 2026-11-27: both full GUI smoke PASS including Size/Modified both directions, 100 ns timestamp difference, retained selection/cursor/persistent index and return to Name"
+   ]
   },
   {
    "id": "REQ-UI-030",
    "source": "docs/spec/11-ui-architecture.md",
    "line": 259,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "2026-11-27: Same-directory refresh reconciles raw names and available physical identity into monotonic EntryIds; selection retains surviving IDs, known replacements lose selection. See docs/implementation/REFRESH.md.",
-    "2026-11-27: committed mkdir/rename use incremental refresh; result selection waits for a read generation started after commit. Older read cannot consume pending result. Known unrelated EntryIds persist.",
-    "Polling/native-loss fallback use existing reconciliation; real poll list/grid probes retain surviving selection and invalidate known replaced source.",
-    "2026-11-27: unique complete physical rename observations retain ID; cache payload updates after Rust projection commit preserve row identity/selected state. Immutable rename target is invalidated when the observed raw source name changes; context menu resolves the new row after refresh.",
-    "Motion singleton (qml/Hics/Files/Motion.qml) implements HICS passports M01-M12; scripts/check-motion.py rejects animations that bypass them; HicsMenu applies the blob membrane to the file context menu and toolbar menus."
+    "Refresh reconciles surviving identities before restoring the viewport.",
+    "[Historical] 2026-11-27: Same-directory refresh reconciles raw names and available physical identity into monotonic EntryIds; selection retains surviving IDs, known replacements lose selection. See docs/implementation/REFRESH.md.",
+    "[Historical] 2026-11-27: committed mkdir/rename use incremental refresh; result selection waits for a read generation started after commit. Older read cannot consume pending result. Known unrelated EntryIds persist.",
+    "[Historical] Polling/native-loss fallback use existing reconciliation; real poll list/grid probes retain surviving selection and invalidate known replaced source.",
+    "[Historical] 2026-11-27: unique complete physical rename observations retain ID; cache payload updates after Rust projection commit preserve row identity/selected state. Immutable rename target is invalidated when the observed raw source name changes; context menu resolves the new row after refresh.",
+    "[Historical] Motion singleton (qml/Hics/Files/Motion.qml) implements HICS passports M01-M12; scripts/check-motion.py rejects animations that bypass them; HicsMenu applies the blob membrane to the file context menu and toolbar menus."
    ],
    "verification_evidence": [
-    "127 workspace tests; refresh GUI list/grid × normal/narrow PASS, persistent index/selection/pixel anchor/draft preservation, controlled replacement, read failure/recovery and owned-copy refresh; software/offscreen acceptance.",
-    "136 workspace tests, native cache payload/roles/no-op/invalid-batch contract and manual/inotify/poll GUI rename-return/current URI/menu target checks PASS. Existing draft/replacement/read-error/owned-copy probes remain active; this is software/offscreen local-fixture acceptance."
-   ],
-   "remaining": "External shallow inotify now drives reconciliation; recursive/network/suspend policies, complete identity on filesystems without birth metadata and full selection matrix remain open."
+    "REFRESH, REFRESH_GRID and WATCH exercise insertion and removal around a selected item, then replacement and refresh recovery. See docs/implementation/VIEW_SORT_INPUT_ACCEPTANCE.md.",
+    "[Historical] 127 workspace tests; refresh GUI list/grid × normal/narrow PASS, persistent index/selection/pixel anchor/draft preservation, controlled replacement, read failure/recovery and owned-copy refresh; software/offscreen acceptance.",
+    "[Historical] 136 workspace tests, native cache payload/roles/no-op/invalid-batch contract and manual/inotify/poll GUI rename-return/current URI/menu target checks PASS. Existing draft/replacement/read-error/owned-copy probes remain active; this is software/offscreen local-fixture acceptance."
+   ]
   },
   {
    "id": "REQ-UI-031",
@@ -21498,12 +21524,14 @@
    "source": "docs/spec/12-views.md",
    "line": 114,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "FileDelegate.qml:caption widths/elideName/fallback; GalleryView.qml:card Label; core/truncate.rs"
+    "FileDelegate binds icon captions to Format.elideName with the actual font and width. It reserves the extension when it fits.",
+    "[Historical] FileDelegate.qml:caption widths/elideName/fallback; GalleryView.qml:card Label; core/truncate.rs"
    ],
    "verification_evidence": [
-    "/tmp/hics-next-confirm-tests.log: truncate/name tests PASS; HICS_FM_SMOKE_CAPTION существует для Icons"
+    "CAPTION checks an unchanged name, extension, ZWJ and combining marks. See docs/implementation/VIEW_SORT_INPUT_ACCEPTANCE.md.",
+    "[Historical] /tmp/hics-next-confirm-tests.log: truncate/name tests PASS; HICS_FM_SMOKE_CAPTION существует для Icons"
    ],
    "previous_evidence": {
     "status": "met",
@@ -21605,12 +21633,14 @@
    "source": "docs/spec/12-views.md",
    "line": 151,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "HeaderCell.qml:signal activated() без modifiers; ListHeader.qml:sortBy(field,descending); core sort single field"
+    "HeaderCell and ListHeader dispatch primary and additive keys via click or keyboard. Model persists the second field and direction in view_store.",
+    "[Historical] HeaderCell.qml:signal activated() без modifiers; ListHeader.qml:sortBy(field,descending); core sort single field"
    ],
    "verification_evidence": [
-    "application.cpp:HICS_FM_SMOKE_HEADER обычный Size click/direction; secondary sort assertion нет"
+    "HEADER sorts by Size then Shift+Modified twice with equal-size rows. VIEWMODES checks secondary key state. Store round trip covers descending secondary. See docs/implementation/VIEW_SORT_INPUT_ACCEPTANCE.md.",
+    "[Historical] application.cpp:HICS_FM_SMOKE_HEADER обычный Size click/direction; secondary sort assertion нет"
    ],
    "previous_evidence": {
     "status": "met",
@@ -21704,12 +21734,14 @@
    "source": "docs/spec/12-views.md",
    "line": 168,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "FolderTree.qml:toggle/reload; model.rs:tree_list async; core/tree.rs:loading"
+    "FolderTree expands one requested node and shows progress_activity during pending async delivery.",
+    "[Historical] FolderTree.qml:toggle/reload; model.rs:tree_list async; core/tree.rs:loading"
    ],
    "verification_evidence": [
-    "/tmp/hics-accept-menu.log + menu-gpu/narrow: реальные expand/tree copy PASS; next-confirm-tests tree tests PASS"
+    "TREEREAL observes no directory IN_ACCESS before expansion, immediate loading state, positive read control, child rows and a second level with a raw name. See docs/implementation/VIEW_SORT_INPUT_ACCEPTANCE.md.",
+    "[Historical] /tmp/hics-accept-menu.log + menu-gpu/narrow: реальные expand/tree copy PASS; next-confirm-tests tree tests PASS"
    ],
    "previous_evidence": {
     "status": "met",
@@ -21764,14 +21796,16 @@
    "source": "docs/spec/12-views.md",
    "line": 170,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "[0bf3ac5] Only the root listing is read; a collapsed node contributes one row and nothing is walked.",
-    "[correction] The tree component exists and its model contract is tested, but TreeView.qml is not instantiated by the main window: there is no tree view in the product yet. The no-recursion property therefore holds for a component nobody can open."
+    "FolderTree expands one requested node and shows progress_activity during pending async delivery.",
+    "[Historical] [0bf3ac5] Only the root listing is read; a collapsed node contributes one row and nothing is walked.",
+    "[Historical] [correction] The tree component exists and its model contract is tested, but TreeView.qml is not instantiated by the main window: there is no tree view in the product yet. The no-recursion property therefore holds for a component nobody can open."
    ],
    "verification_evidence": [
-    "[0bf3ac5] tree::tests::a_collapsed_tree_shows_only_the_first_level; the probe asserts no rows appear before children are delivered",
-    "[correction] The probe supplies synthetic child rows rather than reading a real directory, so it proves the model rule, not the feature."
+    "TREEREAL observes no directory IN_ACCESS before expansion, immediate loading state, positive read control, child rows and a second level with a raw name. See docs/implementation/VIEW_SORT_INPUT_ACCEPTANCE.md.",
+    "[Historical] [0bf3ac5] tree::tests::a_collapsed_tree_shows_only_the_first_level; the probe asserts no rows appear before children are delivered",
+    "[Historical] [correction] The probe supplies synthetic child rows rather than reading a real directory, so it proves the model rule, not the feature."
    ]
   },
   {
@@ -21792,12 +21826,14 @@
    "source": "docs/spec/12-views.md",
    "line": 188,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "ColumnsView cache32 reuses cached model objects, defers navigation within its owner lifetime; see ACTIVE_PANE_2026_11_29.md."
+    "ColumnsView bounds its retained models and anchors each column using identity and offset.",
+    "[Historical] ColumnsView cache32 reuses cached model objects, defers navigation within its owner lifetime; see ACTIVE_PANE_2026_11_29.md."
    ],
    "verification_evidence": [
-    "2026-11-29 pane-final-columns-stress.log PASS: real cache overflow/eviction and cached deepest QObject reuse. This does not count backend reads/strace and does not prove the full no-reread clause."
+    "COLUMNS_STRESS checks a real keyboard return with no IN_OPEN or IN_ACCESS, retained cursor and offset, depth limit, eviction and replacement. See docs/implementation/VIEW_SORT_INPUT_ACCEPTANCE.md.",
+    "[Historical] 2026-11-29 pane-final-columns-stress.log PASS: real cache overflow/eviction and cached deepest QObject reuse. This does not count backend reads/strace and does not prove the full no-reread clause."
    ]
   },
   {
@@ -21805,12 +21841,14 @@
    "source": "docs/spec/12-views.md",
    "line": 189,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "ColumnsView retains URI+frozen identity cursor/anchor and scroll offset across model eviction; owner-bound restore timers retain slot admission."
+    "ColumnsView bounds its retained models and anchors each column using identity and offset.",
+    "[Historical] ColumnsView retains URI+frozen identity cursor/anchor and scroll offset across model eviction; owner-bound restore timers retain slot admission."
    ],
    "verification_evidence": [
-    "2026-11-29 pane-final-columns-stress.log PASS: actual first model destruction/reacquisition, cursor and contentY=327 restored within1 logical pixel after frame; second eviction and inode replacement refuses inherited cursor. Controller activateColumn/contentY injection, not natural pointer reachability; full resize/filter/scale matrix remains open."
+    "COLUMNS_STRESS checks a real keyboard return with no IN_OPEN or IN_ACCESS, retained cursor and offset, depth limit, eviction and replacement. See docs/implementation/VIEW_SORT_INPUT_ACCEPTANCE.md.",
+    "[Historical] 2026-11-29 pane-final-columns-stress.log PASS: actual first model destruction/reacquisition, cursor and contentY=327 restored within1 logical pixel after frame; second eviction and inode replacement refuses inherited cursor. Controller activateColumn/contentY injection, not natural pointer reachability; full resize/filter/scale matrix remains open."
    ]
   },
   {
@@ -21990,16 +22028,17 @@
    "source": "docs/spec/12-views.md",
    "line": 267,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-core/src/sort.rs: EntrySort uses ascending EntryId tie-break independent of direction; unknown metadata is last",
-    "crates/hics-fm-qt/src/model.rs: one comparator for initial listing, visible projection and worker sorting"
+    "EntrySort resolves complete key ties by ascending EntryId independently of both key directions.",
+    "[Historical] crates/hics-fm-core/src/sort.rs: EntrySort uses ascending EntryId tie-break independent of direction; unknown metadata is last",
+    "[Historical] crates/hics-fm-qt/src/model.rs: one comparator for initial listing, visible projection and worker sorting"
    ],
    "verification_evidence": [
-    "Core metadata_sort_tests checks equal keys, unknown values, directory grouping, u64::MAX and nanosecond precision",
-    "GUI metadata sort assertions preserve persistent model indexes and selected object identity"
-   ],
-   "remaining": "Only Name/Size/Modified fields implemented; future multi-key, locale and MIME/Type ordering require equivalent tie-break coverage. Full large-catalog acceptance and concurrent watcher updates remain unverified."
+    "Core sort tests exercise equal keys and reversed directions. HEADER distinguishes equal sizes by secondary timestamp. See docs/implementation/VIEW_SORT_INPUT_ACCEPTANCE.md.",
+    "[Historical] Core metadata_sort_tests checks equal keys, unknown values, directory grouping, u64::MAX and nanosecond precision",
+    "[Historical] GUI metadata sort assertions preserve persistent model indexes and selected object identity"
+   ]
   },
   {
    "id": "REQ-VIEW-084",

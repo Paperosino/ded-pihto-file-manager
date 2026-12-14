@@ -16,10 +16,29 @@ Item {
     required property int field
     required property bool active
     required property bool descending
-    signal activated()
+    required property bool secondary
+    signal activated(bool additive)
+    activeFocusOnTab: true
+    Accessible.role: Accessible.Button
+    Accessible.name: text
+    Accessible.onPressAction: activated(false)
+    Keys.onPressed: event => {
+        if (![Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter].includes(event.key)) return
+        event.accepted = true
+        if (!event.isAutoRepeat) activated(!!(event.modifiers & Qt.ShiftModifier))
+    }
+    Rectangle {
+        anchors.fill: parent
+        visible: cell.activeFocus
+        color: "transparent"
+        radius: Theme.radiusSmall
+        border.width: Theme.focusStrokeWidth
+        border.color: Theme.primary
+    }
     implicitHeight: 28
     HoverHandler { id: hover }
-    TapHandler { acceptedButtons: Qt.LeftButton; onTapped: cell.activated() }
+    TapHandler { acceptedButtons: Qt.LeftButton; acceptedModifiers: Qt.NoModifier; onTapped: cell.activated(false) }
+    TapHandler { acceptedButtons: Qt.LeftButton; acceptedModifiers: Qt.ShiftModifier; onTapped: cell.activated(true) }
     RowLayout {
         anchors.fill: parent
         spacing: Theme.small
@@ -34,10 +53,24 @@ Item {
             elide: Text.ElideRight
             textFormat: Text.PlainText
         }
+        Rectangle {
+            visible: cell.secondary
+            implicitWidth: 18
+            implicitHeight: 18
+            radius: height / 2
+            color: Theme.secondaryContainer
+            Label {
+                anchors.centerIn: parent
+                text: "2"
+                color: Theme.onSecondaryContainer
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSmall
+            }
+        }
         MaterialIcon {
             // Named per column so a probe can find the active one rather than any arrow.
             objectName: "sortIndicator-" + cell.field
-            visible: cell.active
+            visible: cell.active || cell.secondary
             // An arrow always points at the direction values move: down for descending.
             symbol: cell.descending ? "arrow_downward" : "arrow_upward"
             color: Theme.primary

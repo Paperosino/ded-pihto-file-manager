@@ -30,7 +30,7 @@ Stable-id reconciliation updates and moves rows without ListModel.clear/reset an
 
 1. lib.rs: `mod bookmarks; mod places;`.
 2. build.rs: add `src/places.rs` to the QML module's Rust bridge files.
-3. ui.qrc and qmldir: add PlacesSidebar.qml and BookmarkEditor.qml.
+3. qml/ui.qrc and qmldir: add PlacesSidebar.qml and BookmarkEditor.qml.
 4. application.cpp: include smoke_places.inc in the early independent-probe section of SmokeProbe::check; include HICS_FM_SMOKE_PLACES in long_flow. The existing directory discovery tracks the new include.
 5. Merge exact translation inputs from places-bookmarks-translations.json and regenerate the existing QM catalogs.
 

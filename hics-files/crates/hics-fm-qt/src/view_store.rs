@@ -173,6 +173,12 @@ fn parse_state(text: &str) -> io::Result<ViewState> {
     field!("zoom", state.zoom);
     field!("sortField", state.sort_field);
     field!("sortDescending", state.sort_descending);
+    field!("secondarySort", state.secondary_sort);
+    if !(-3..=3).contains(&state.secondary_sort)
+        || state.secondary_sort.abs() - 1 == state.sort_field
+    {
+        state.secondary_sort = 0;
+    }
     field!("showHidden", state.show_hidden);
     field!("widths", state.column_widths);
     field!("used", state.used);
@@ -215,7 +221,7 @@ fn state_value(state: &ViewState, bits: Option<u16>) -> io::Result<JsonObject> {
     // Only known, bounded typed values pass through Value.
     let mut value = serde_json::json!({
         "mode": mode_name(state.mode), "zoom": state.zoom,
-        "sortField": state.sort_field, "sortDescending": state.sort_descending,
+        "sortField": state.sort_field, "secondarySort": state.secondary_sort, "sortDescending": state.sort_descending,
         "showHidden": state.show_hidden, "widths": state.column_widths,
         "scroll": state.scroll.map(|(id, offset)| (id.0, offset)), "used": state.used
     });
@@ -240,6 +246,7 @@ const STATE_KEYS: &[&str] = &[
     "zoom",
     "sortField",
     "sortDescending",
+    "secondarySort",
     "showHidden",
     "widths",
     "scroll",
@@ -699,6 +706,7 @@ mod tests {
                     mode: ViewMode::Details,
                     zoom: 48,
                     sort_field: 2,
+                    secondary_sort: -2,
                     sort_descending: true,
                     show_hidden: true,
                     scroll: Some((EntryId(11), -64)),
@@ -738,6 +746,7 @@ mod tests {
         assert_eq!(state.mode, ViewMode::Details);
         assert_eq!(state.zoom, 48);
         assert_eq!(state.sort_field, 2);
+        assert_eq!(state.secondary_sort, -2);
         assert!(state.sort_descending);
         assert!(state.show_hidden);
         assert_eq!(state.scroll, Some((EntryId(11), -64)));

@@ -147,6 +147,8 @@ pub struct SortEntry<'a> {
 /// Ordering independent from Qt and filesystem access.
 #[derive(Clone, Copy, Debug)]
 pub struct EntrySort {
+    /// Optional secondary key and its independent direction.
+    pub secondary: Option<(SortField, bool)>,
     /// Primary field.
     pub field: SortField,
     /// Reverse known values only.
@@ -156,24 +158,31 @@ pub struct EntrySort {
 }
 impl Default for EntrySort {
     fn default() -> Self {
-        Self { field: SortField::Name, descending: false, directories_first: true }
+        Self { secondary: None, field: SortField::Name, descending: false, directories_first: true }
     }
 }
 impl EntrySort {
     /// Keep directories first and equal field values ordered by EntryId.
     #[must_use]
     pub fn compare(self, left: SortEntry<'_>, right: SortEntry<'_>) -> Ordering {
-        let direction = |order: Ordering| if self.descending { order.reverse() } else { order };
+        let by = |field, descending: bool| match field {
+            SortField::Name => {
+                if descending {
+                    natural_compare(right.name, left.name)
+                } else {
+                    natural_compare(left.name, right.name)
+                }
+            },
+            SortField::Size => compare_optional(left.size, right.size, descending),
+            SortField::Modified => compare_optional(left.modified, right.modified, descending),
+        };
         (if self.directories_first {
             right.directory.cmp(&left.directory)
         } else {
             Ordering::Equal
         })
-        .then_with(|| match self.field {
-            SortField::Name => direction(natural_compare(left.name, right.name)),
-            SortField::Size => compare_optional(left.size, right.size, self.descending),
-            SortField::Modified => compare_optional(left.modified, right.modified, self.descending),
-        })
+        .then_with(|| by(self.field, self.descending))
+        .then_with(|| self.secondary.map_or(Ordering::Equal, |(field, desc)| by(field, desc)))
         .then_with(|| left.id.cmp(&right.id))
     }
 }
@@ -196,6 +205,40 @@ fn compare_optional<T: Ord>(left: Option<T>, right: Option<T>, descending: bool)
 mod metadata_sort_tests {
     use super::*;
     use crate::EntryId;
+    #[test]
+    fn secondary_only_breaks_primary_ties_and_id_is_always_ascending() {
+        let a = SortEntry {
+            name: b"a",
+            directory: false,
+            size: Some(4),
+            modified: Some((1, 2)),
+            id: EntryId(1),
+        };
+        for descending in [false, true] {
+            for reverse in [false, true] {
+                let order = EntrySort {
+                    field: SortField::Size,
+                    descending,
+                    secondary: Some((SortField::Modified, reverse)),
+                    directories_first: true,
+                };
+                let b = SortEntry { name: b"b", id: EntryId(2), ..a };
+                assert!(order.compare(a, b).is_lt());
+                assert_eq!(
+                    order.compare(a, SortEntry { modified: Some((1, 3)), ..b }).is_gt(),
+                    reverse
+                );
+                assert_eq!(
+                    order
+                        .compare(a, SortEntry { size: Some(5), modified: Some((1, 1)), ..b })
+                        .is_gt(),
+                    descending
+                );
+                assert!(order.compare(a, SortEntry { modified: None, ..b }).is_lt());
+            }
+        }
+    }
+
     #[test]
     fn numeric_unknown_and_equal_keys_keep_total_order_in_both_directions() {
         let base = SortEntry {
@@ -247,7 +290,8 @@ mod metadata_sort_tests {
         };
         for field in [SortField::Name, SortField::Size, SortField::Modified] {
             for descending in [false, true] {
-                let grouped = EntrySort { field, descending, directories_first: true };
+                let grouped =
+                    EntrySort { secondary: None, field, descending, directories_first: true };
                 let mixed = EntrySort { directories_first: false, ..grouped };
                 assert!(grouped.compare(directory, file).is_lt());
                 assert_eq!(mixed.compare(directory, file).is_lt(), descending);

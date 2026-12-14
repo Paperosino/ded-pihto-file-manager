@@ -1,0 +1,58 @@
+//! CPU budgets for loaded rows, independent of window startup and filesystem speed.
+use hics_fm_core::{
+    BatchRenameItem, BatchRenameSpec, EntryId, EntryName, EntrySort, SortEntry, SortField,
+    preview_batch_rename,
+};
+use std::time::{Duration, Instant};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let names: Vec<_> =
+        (0..100_000u64).map(|i| format!("документ-{}.txt", (i * 7919) % 100_000)).collect();
+    let rows: Vec<_> = names
+        .iter()
+        .zip(0..)
+        .map(|(name, i)| SortEntry {
+            name: name.as_bytes(),
+            directory: i % 13 == 0,
+            size: Some(i % 37),
+            modified: Some((i64::from(u8::try_from(i % 71).unwrap_or_default()), 0)),
+            id: EntryId(i),
+        })
+        .collect();
+    for field in [SortField::Name, SortField::Size, SortField::Modified] {
+        let sort = EntrySort {
+            field,
+            secondary: (field != SortField::Name).then_some((SortField::Name, false)),
+            ..EntrySort::default()
+        };
+        let mut indices: Vec<_> = (0..rows.len()).collect();
+        let start = Instant::now();
+        indices.sort_by(|&a, &b| sort.compare(rows[a], rows[b]));
+        let elapsed = start.elapsed();
+        assert!(indices.windows(2).all(|p| !sort.compare(rows[p[0]], rows[p[1]]).is_gt()));
+        println!("100000 {field:?} {elapsed:?}");
+        assert!(elapsed <= Duration::from_millis(120));
+    }
+    let items = names
+        .iter()
+        .take(1000)
+        .map(|n| {
+            EntryName::new(n.as_bytes().to_vec()).map(|name| BatchRenameItem {
+                name,
+                parent_key: b"/folder".to_vec(),
+                parent_name: b"folder".to_vec(),
+                date: None,
+                is_directory: false,
+            })
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let spec = BatchRenameSpec { pattern: "{name}-{n}".into(), ..BatchRenameSpec::default() };
+    let start = Instant::now();
+    let preview = preview_batch_rename(&items, &spec, &[])?;
+    let elapsed = start.elapsed();
+    assert_eq!(preview.rows.len(), 1000);
+    assert!(preview.conflicts.is_empty() && preview.rows.iter().all(|r| r.new.is_some()));
+    println!("1000 previews {elapsed:?}");
+    assert!(elapsed <= Duration::from_millis(50));
+    Ok(())
+}

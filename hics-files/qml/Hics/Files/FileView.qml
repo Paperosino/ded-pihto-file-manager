@@ -846,8 +846,12 @@ FocusScope {
     }
     readonly property int rowIconWidth: Math.ceil(rowIconMetrics.advanceWidth)
     // Preserve every requested column on narrow panes; only the viewport shrinks.
-    readonly property real detailsContentWidth: Math.max(width, nameColumnWidth + sizeColumnWidth
-        + modifiedColumnWidth + typeColumnWidth + rowIconWidth + 4 * columnGap + 2 * Theme.medium)
+    readonly property real fixedColumnsWidth: sizeColumnWidth + modifiedColumnWidth
+        + typeColumnWidth + rowIconWidth + 4 * columnGap + 2 * Theme.medium
+    // Distribute the extra space once. Independent RowLayouts can otherwise
+    // allocate different slack to a label and its header while resizing.
+    readonly property real detailsNameWidth: Math.max(nameColumnWidth, Math.floor(width - fixedColumnsWidth))
+    readonly property real detailsContentWidth: detailsNameWidth + fixedColumnsWidth
     property real wheelRemainder: 0
     property int zoomGeneration: 0
     function changeZoom(steps) { setZoom(zoomLevel + steps) }
@@ -1466,6 +1470,8 @@ FocusScope {
         }
         function onBusyChanged() { if (root.activeDirectoryModel.busy) root.cancelPendingOpen(false); else root.activeDirectoryModel.flushRefresh() }
         function onRefreshingChanged() { if (root.activeDirectoryModel.refreshing) root.cancelPendingOpen(false); else root.activeDirectoryModel.flushRefresh() }
+        function onSortAboutToApply() { root.cancelBand(); root.captureRefreshAnchor() }
+        function onSortApplied() { root.restoreRefreshAnchor() }
         function onRefreshAboutToApply() { root.cancelBand(); root.captureRefreshAnchor() }
         function onRefreshApplied() {
             contextMenu.refreshRevision = (contextMenu.refreshRevision + 1) % 1048576
@@ -1570,6 +1576,9 @@ FocusScope {
     // its last rendered texture freezes; the second slot displays the new projection.
     // Recursive rendering is off: these layers never request idle animation frames.
     readonly property bool viewEffectsVisible: visible && width > 0 && height > 0 && Motion.viewDuration > 0
+        // Software ShaderEffectSource can produce an opaque black viewport
+        // on scaled displays. Render the live surface directly in that case.
+        && !(GraphicsInfo.api === GraphicsInfo.Software && Screen.devicePixelRatio > 1)
         && root.Window.window && root.Window.window.visible
         && root.Window.window.visibility !== Window.Minimized
     property int activeViewTexture: 0
@@ -1664,7 +1673,7 @@ FocusScope {
         // header on the new width and the cells on their old built-in defaults.
         widths: root.columnWidths
         columnGap: root.columnGap
-        nameWidth: root.nameColumnWidth
+        nameWidth: root.detailsNameWidth
         iconWidth: root.rowIconWidth
         contentWidth: root.detailsContentWidth
         contentX: loader.item && root.mode === "list" ? loader.item.contentX : 0

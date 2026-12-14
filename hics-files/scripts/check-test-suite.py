@@ -257,6 +257,14 @@ def embeds_qml(text: str, suffix: str) -> bool:
     This is a lexical gate, not Rust macro expansion: include_str! paths assembled
     from literals (including concat!) are checked without evaluating Rust code.
     """
+    if suffix == ".qrc":
+        import xml.etree.ElementTree as ET
+        try:
+            root = ET.fromstring(text)
+        except ET.ParseError:
+            return True
+        return any((node.text or "").strip().endswith(".qml") or node.get("alias","").endswith(".qml")
+                   for node in root.iter("file"))
     if suffix == ".qml":
         return True
     if suffix != ".rs":

@@ -10,6 +10,7 @@
 // must. The frame taken mid-drag is the visual evidence for §5.1: the band is a
 // translucent plate in the semantic primary colour.
 if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BAND") == 1 && !m_bandDone) {
+    static DirectoryReadProbe duringDrag;
     auto* view = root->findChild<QQuickItem*>("folderView");
     auto* projection = qobject_cast<QAbstractItemModel*>(model);
     auto* surface = root->findChild<QQuickItem*>("viewBackground");
@@ -175,6 +176,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BAND") == 1 && !m_bandDone) {
             if (selectionText() != QStringLiteral("0:0,0,0")) {
                 fail("the real drag did not start from the unchanged empty baseline", 827); return;
             }
+            if (!duringDrag.start(QDir::homePath() + "/folder")) { fail("band watch", 828); return; }
             press(from);
             ++m_bandDragStep;
             tick(); return;
@@ -294,6 +296,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BAND") == 1 && !m_bandDone) {
         tick(); return;
     }
     default:
+        if (!duringDrag.quiet()) { fail("directory or child read during band", 829); return; }
         m_bandDone = true;
         std::fprintf(stderr,
             "PASS: rubber band background/header/row/threshold, intersection without centres, "

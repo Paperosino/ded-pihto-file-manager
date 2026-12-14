@@ -50,13 +50,13 @@ Rectangle {
     // makes the indicator visible on a freshly opened folder.
     border.width: controller.cursorRow === index && controller.activeFocus ? 2 : 0
     border.color: Theme.primary
-    RowLayout {
+    Item {
         visible: !row.controller.icons
         anchors.fill: parent
         anchors.leftMargin: Theme.medium
         anchors.rightMargin: Theme.medium
         // The same gap the header uses, from the same place (REQ-VIEW-031).
-        spacing: row.controller.columnGap
+        readonly property real gap: row.controller.columnGap
         // A row always reads icon → name → type, in that order, whichever way the
         // application layout runs: mirroring the row would put the type label between the
         // icon and the name it belongs to. The chrome above (toolbar, breadcrumb) still
@@ -69,9 +69,9 @@ Rectangle {
             // REQ-META-027: the icon follows the MIME type, from the same table the
             // type column uses.
             symbol: row.iconSymbol
-            Layout.minimumWidth: row.controller.rowIconWidth
-            Layout.preferredWidth: row.controller.rowIconWidth
-            Layout.maximumWidth: row.controller.rowIconWidth
+            anchors.verticalCenter: parent.verticalCenter
+            id: iconSlot
+            width: row.controller.rowIconWidth
             color: Theme.primary
             font.pixelSize: Math.min(24, row.controller.rowHeight - 6)
         }
@@ -80,17 +80,14 @@ Rectangle {
         // treated as wide as `iiii`.
         // The column slot, of the header's width. The slot spans it and lays its contents out
         // inside it, so a long name elides in its cell instead of pushing the Size
-        // column, and the Cut badge never widens the Name column (REQ-VIEW-031). It is also
-        // the only growing item, exactly like the header's Name column, so the slack that
-        // justify leaves in the last gap lands in the same place in both layouts.
+        // column, and the Cut badge never widens the Name column (REQ-VIEW-031).
         Item {
             id: nameColumn
             objectName: "rowNameSlot"
-            Layout.preferredWidth: row.controller.nameColumnWidth
-            Layout.minimumWidth: row.controller.nameColumnWidth
-            Layout.fillWidth: true
+            anchors.verticalCenter: parent.verticalCenter
+            x: iconSlot.x + iconSlot.width + parent.gap
+            width: row.controller.detailsNameWidth
             implicitHeight: nameLayout.implicitHeight
-            Layout.alignment: Qt.AlignVCenter
             RowLayout {
                 id: nameLayout
                 anchors.fill: parent
@@ -130,15 +127,9 @@ Rectangle {
             Accessible.ignored: true
             text: Format.dataSizeText(row.sizeBytes) || "—"
             horizontalAlignment: Text.AlignRight
-            // The header fixes its cell width and lets the label fill it; the row must do
-            // the same, or `preferredWidth` only sets a desire and the label shrinks to its
-            // text while the header stays wide (REQ-VIEW-031).
-            // The same width the header's Size column has, from the same source in
-            // FileView. A minimum equal to it would only fight the layout when the window
-            // is narrower than the columns together (REQ-VIEW-031).
-            Layout.preferredWidth: row.controller.sizeColumnWidth
-            Layout.fillWidth: false
-            Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+            anchors.verticalCenter: parent.verticalCenter
+            x: nameColumn.x + nameColumn.width + parent.gap
+            width: row.controller.sizeColumnWidth
             color: Theme.mOnSurfaceVariant
             LayoutMirroring.enabled: false
             textFormat: Text.PlainText
@@ -159,8 +150,9 @@ Rectangle {
             HoverHandler { id: modifiedHover }
             Accessible.description: row.modifiedAvailable ? Format.exactTimeText(row.modifiedText, row.modifiedNsec) : ""
             horizontalAlignment: Text.AlignRight
-            Layout.preferredWidth: row.controller.modifiedColumnWidth
-            Layout.fillWidth: false
+            anchors.verticalCenter: parent.verticalCenter
+            x: sizeCell.x + sizeCell.width + parent.gap
+            width: row.controller.modifiedColumnWidth
             elide: Text.ElideRight
             color: Theme.mOnSurfaceVariant
             LayoutMirroring.enabled: false
@@ -186,7 +178,10 @@ Rectangle {
                 : qsTr("File")
             textFormat: Text.PlainText
             color: Theme.mOnSurfaceVariant
-            Layout.preferredWidth: row.controller.typeColumnWidth
+            anchors.verticalCenter: parent.verticalCenter
+            id: typeSlot
+            x: timeCell.x + timeCell.width + parent.gap
+            width: row.controller.typeColumnWidth
             horizontalAlignment: Text.AlignRight
             LayoutMirroring.enabled: false
             elide: Text.ElideRight
@@ -206,55 +201,19 @@ Rectangle {
             Layout.alignment: Qt.AlignHCenter
             Layout.fillHeight: true
         }
-        // REQ-VIEW-021: an icon caption keeps the extension visible, cut at grapheme
-        // clusters using the real font's advance widths. `elide` stays as a fallback for
-        // the brief moment before the measurement settles.
         Label {
             id: captionLabel
             // REQ-A11Y-012: the caption is the row's name drawn again under the icon.
             Accessible.ignored: true
             opacity: row.controller.inlineRenameUri === row.entryUri ? 0 : row.cutPending ? 0.55 : 1
             objectName: "cutVisualName"
-            // The elided text is computed against the *available* width, which the layout
-            // fixes, so the label's own text never feeds back into the measurement.
-            text: caption.elided.length ? caption.elided : row.name
+            text: Format.elideName(row.name, font, width)
             textFormat: Text.PlainText
             color: Theme.mOnSurface
-            elide: Text.ElideMiddle
             horizontalAlignment: Text.AlignHCenter
             Layout.fillWidth: true
-            TextMetrics {
-                id: captionMeasure
-                font: captionLabel.font
-            }
-            QtObject {
-                id: caption
-                // Widths for 0..n clusters of the stem, measured once per name change.
-                property var widths: []
-                property string elided: ""
-                readonly property string stem: {
-                    const name = row.name
-                    const dot = name.lastIndexOf(".")
-                    return dot > 0 ? name.substring(0, dot) : name
-                }
-                onStemChanged: {
-                    const measured = []
-                    for (let index = 0; index <= stem.length; ++index) {
-                        captionMeasure.text = stem.substring(0, index)
-                        measured.push(captionMeasure.advanceWidth)
-                    }
-                    widths = measured
-                }
-                function refresh() {
-                    // `Layout` fixes the width for this cell; using `captionLabel.width`
-                    // inside a binding on `text` would loop through the label's hint.
-                    if (!widths.length || row.width <= 0) return
-                    const cut = Format.elideName(row.name, widths, row.width - Theme.small * 2)
-                    // `Format.elideName` returns the whole name when nothing had to change.
-                    elided = cut === row.name ? "" : cut
-                }
-                onWidthsChanged: refresh()
-            }
+            Layout.preferredWidth: 0
+            clip: true
         }
         Label {
             objectName: "cutVisualBadge"

@@ -68,28 +68,26 @@ Item {
         x: -header.contentX
         width: header.contentWidth
         height: parent.height
-        RowLayout {
+        Item {
             id: row
             anchors.fill: parent
             anchors.leftMargin: Theme.medium
             anchors.rightMargin: Theme.medium
-            spacing: header.columnGap
+            readonly property real gap: header.columnGap
             // Same mirroring rule as the rows: the header never flips.
             LayoutMirroring.enabled: false
             LayoutMirroring.childrenInherit: false
             // Match the row's five slots and four gaps, including its icon.
             Item {
-                Layout.minimumWidth: header.iconWidth
-                Layout.preferredWidth: header.iconWidth
-                Layout.maximumWidth: header.iconWidth
-                Layout.fillHeight: true
+                id: iconSlot
+                width: header.iconWidth
+                height: parent.height
             }
             Item {
                 id: nameSlot
                 objectName: "headerNameSlot"
-                Layout.fillWidth: true
-                Layout.preferredWidth: header.nameWidth
-                Layout.minimumWidth: header.nameWidth
+                x: iconSlot.x + iconSlot.width + parent.gap
+                width: header.nameWidth
                 implicitHeight: header.implicitHeight
                 HeaderCell {
                     anchors.fill: parent
@@ -97,14 +95,19 @@ Item {
                     text: qsTr("Name")
                     field: 0
                     active: header.directoryModel.sortField === 0
-                    descending: header.directoryModel.sortDescending
-                    onActivated: header.directoryModel.sortBy(0, header.nextDirection(0))
+                    secondary: Math.abs(header.directoryModel.secondarySort) === field + 1
+                    descending: secondary ? header.directoryModel.secondarySort < 0 : header.directoryModel.sortDescending
+                    onActivated: additive => {
+                        if (additive) header.directoryModel.addSortKey(field)
+                        else header.directoryModel.sortBy(field, header.nextDirection(field))
+                    }
                 }
             }
             Item {
                 objectName: "headerSizeSlot"
-                Layout.fillWidth: false
-                Layout.preferredWidth: header.sizeWidth
+                id: sizeSlot
+                x: nameSlot.x + nameSlot.width + parent.gap
+                width: header.sizeWidth
                 implicitHeight: header.implicitHeight
                 HeaderCell {
                     anchors.fill: parent
@@ -112,15 +115,19 @@ Item {
                     text: qsTr("Size")
                     field: 1
                     active: header.directoryModel.sortField === 1
-                    descending: header.directoryModel.sortDescending
-                    onActivated: header.directoryModel.sortBy(1, header.nextDirection(1))
+                    secondary: Math.abs(header.directoryModel.secondarySort) === field + 1
+                    descending: secondary ? header.directoryModel.secondarySort < 0 : header.directoryModel.sortDescending
+                    onActivated: additive => {
+                        if (additive) header.directoryModel.addSortKey(field)
+                        else header.directoryModel.sortBy(field, header.nextDirection(field))
+                    }
                 }
             }
             Item {
                 id: modifiedSlot
                 objectName: "headerModifiedSlot"
-                Layout.fillWidth: false
-                Layout.preferredWidth: header.modifiedWidth
+                x: sizeSlot.x + sizeSlot.width + parent.gap
+                width: header.modifiedWidth
                 implicitHeight: header.implicitHeight
                 HeaderCell {
                     anchors.fill: parent
@@ -128,14 +135,19 @@ Item {
                     text: qsTr("Modified")
                     field: 2
                     active: header.directoryModel.sortField === 2
-                    descending: header.directoryModel.sortDescending
-                    onActivated: header.directoryModel.sortBy(2, header.nextDirection(2))
+                    secondary: Math.abs(header.directoryModel.secondarySort) === field + 1
+                    descending: secondary ? header.directoryModel.secondarySort < 0 : header.directoryModel.sortDescending
+                    onActivated: additive => {
+                        if (additive) header.directoryModel.addSortKey(field)
+                        else header.directoryModel.sortBy(field, header.nextDirection(field))
+                    }
                 }
             }
             Item {
                 objectName: "headerTypeSlot"
-                Layout.fillWidth: false
-                Layout.preferredWidth: header.typeWidth
+                id: typeSlot
+                x: modifiedSlot.x + modifiedSlot.width + parent.gap
+                width: header.typeWidth
                 implicitHeight: header.implicitHeight
                 Label {
                     // The invisible half of the header's slack (see `headerNameSlot`): it keeps

@@ -129,6 +129,14 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_HEADER_GEOMETRY") == 1) {
                 if (auto* found = visual(child, name)) return found;
             return nullptr;
         };
+    // A delegate retained by the reuse pool can still be in the visual tree.
+    // Inspect the actual visible row, never the first arbitrary descendant.
+    auto visibleSize = [&]() -> QQuickItem* {
+        auto* viewport = view->findChild<QQuickItem*>("listViewport");
+        QQuickItem* row = nullptr;
+        if (viewport) QMetaObject::invokeMethod(viewport,"itemAtIndex",Q_RETURN_ARG(QQuickItem*,row),Q_ARG(int,0));
+        return row ? visual(row, "fileSize") : nullptr;
+    };
     auto navigationFrameReady = [&] {
         // Arm only after the caller has observed its new location and populated model.
         // A model's busyChanged signal can run check() before ListView has polished.
@@ -139,7 +147,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_HEADER_GEOMETRY") == 1) {
             return false;
         }
         if (frameSerial <= barrierSerial) { window->update(); return false; }
-        auto* label = visual(view, "fileSize");
+        auto* label = visibleSize();
         if (!label || label->width() <= 0 || label->height() <= 0) {
             window->update();
             return false;
@@ -147,7 +155,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_HEADER_GEOMETRY") == 1) {
         return true;
     };
     auto rowAligned = [&] {
-        auto* label = visual(view, "fileSize");
+        auto* label = visibleSize();
         return label && qAbs(label->width() - size->width()) < 0.75
             && qAbs(label->mapToScene(QPointF()).x() - size->mapToScene(QPointF()).x()) < 0.75;
     };
@@ -367,6 +375,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_HEADER_GEOMETRY") == 1) {
         stage = 9; return;
     }
     if (stage == 9) {
+        if (!navigationFrameReady()) return;
         if (!widthIs(fitted) || !geometry()) { fail("double-click did not apply/store auto-fit"); return; }
         if (!rowAligned()) { fail("auto-fit header/row alignment differs"); return; }
         parentLocation = model->property("location").toString();
@@ -410,7 +419,10 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_HEADER_GEOMETRY") == 1) {
         stage = 14; return;
     }
     if (stage == 14) {
+        if (!navigationFrameReady()) return;
         if (!widthIs(childWidth) || childWidth == fitted || !geometry() || !rowAligned()) {
+            auto* label = visibleSize();
+            qWarning() << "child geometry" << label << size << (label ? label->mapToScene(QPointF()) : QPointF()) << size->mapToScene(QPointF());
             fail("child resize must establish distinct, aligned model width"); return;
         }
         send(QEvent::MouseButtonRelease, header->mapToScene(pressInHeader + QPointF(childDelta, 0)), Qt::NoButton);

@@ -38,6 +38,8 @@ pub struct ViewState {
     pub zoom: u16,
     /// Sort field index and direction, kept opaque: the caller owns the meaning.
     pub sort_field: i32,
+    /// Signed one-based secondary field, negative for descending, zero for none.
+    pub secondary_sort: i32,
     /// Whether the sort is descending.
     pub sort_descending: bool,
     /// Whether hidden entries are shown.
@@ -83,6 +85,7 @@ impl Default for ViewState {
             mode: ViewMode::Icons,
             zoom: 0,
             sort_field: 0,
+            secondary_sort: 0,
             sort_descending: false,
             show_hidden: false,
             scroll: None,
@@ -158,6 +161,7 @@ impl ViewState {
         }
         if overrides.contains(Overrides::SORT) {
             self.sort_field = folder.sort_field;
+            self.secondary_sort = folder.secondary_sort;
             self.sort_descending = folder.sort_descending;
         }
         if overrides.contains(Overrides::HIDDEN) {
@@ -181,7 +185,10 @@ impl ViewState {
         if self.zoom != global.zoom {
             bits = bits.union(Overrides::ZOOM);
         }
-        if self.sort_field != global.sort_field || self.sort_descending != global.sort_descending {
+        if self.sort_field != global.sort_field
+            || self.secondary_sort != global.secondary_sort
+            || self.sort_descending != global.sort_descending
+        {
             bits = bits.union(Overrides::SORT);
         }
         if self.show_hidden != global.show_hidden {
@@ -199,6 +206,7 @@ impl ViewState {
         self.mode != other.mode
             || self.zoom != other.zoom
             || self.sort_field != other.sort_field
+            || self.secondary_sort != other.secondary_sort
             || self.sort_descending != other.sort_descending
             || self.show_hidden != other.show_hidden
             || self.scroll != other.scroll
@@ -475,7 +483,7 @@ impl ViewStore {
             }
             first = false;
             out.push_str(&format!(
-                "{}:{{\"mode\":\"{}\",\"zoom\":{},\"sortField\":{},\"sortDescending\":{},\"showHidden\":{},\"scroll\":{},\"used\":{}}}",
+                "{}:{{\"mode\":\"{}\",\"zoom\":{},\"sortField\":{},\"sortDescending\":{},\"secondarySort\":{},\"showHidden\":{},\"scroll\":{},\"used\":{}}}",
                 json_string(path),
                 match state.mode {
                     ViewMode::Icons => "icons",
@@ -485,6 +493,7 @@ impl ViewStore {
                 state.zoom,
                 state.sort_field,
                 state.sort_descending,
+                state.secondary_sort,
                 state.show_hidden,
                 state.scroll.map_or_else(
                     || "null".to_owned(),

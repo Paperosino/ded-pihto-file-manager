@@ -81,6 +81,9 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         with (home / "file2.txt").open("r+b") as source:
             source.truncate(1234567)
     (home / "file10.txt").write_text("#!/bin/sh\n")
+    if os.environ.get("HICS_FM_SMOKE_HEADER") == "1":
+        (home / "file10.txt").write_bytes(b"same length")
+        assert (home / "file2.txt").stat().st_size == (home / "file10.txt").stat().st_size
     # REQ-META-004: the sparse probe needs a file whose holes make it far bigger than it
     # occupies. `truncate` creates one without writing a gigabyte of zeros.
     # REQ-META-001: a name that is not valid UTF-8 must still render and keep its bytes.
@@ -1018,7 +1021,9 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
             assert sum(r["kind"] == "directory_metadata" for r in tree_begins) == 2
             print("PASS: real QML copy job recursively copies injected captured directory/link fixtures, preserves new hardlink group, refuses existing roots")
         print("PASS: actual copy files, source/conflict preservation and durable copy terminals")
-    if refresh_probe:
+    if refresh_probe and os.environ.get("HICS_FM_SMOKE_SORT_ANCHOR") == "1":
+        assert (home / "item-0090.txt").exists() and not (home / "!inserted.txt").exists()
+    elif refresh_probe:
         assert (home / "!inserted.txt").read_bytes() == b"inserted"
         assert not (home / "item-0090.txt").exists()
         assert (home / "item-0060.txt").read_bytes() == b"replacement"

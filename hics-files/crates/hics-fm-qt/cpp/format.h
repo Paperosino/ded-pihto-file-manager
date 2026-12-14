@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QObject>
+#include <QFont>
 #include <QString>
 #include <QVariantList>
 #include <QTimer>
@@ -46,13 +47,8 @@ public:
     Q_INVOKABLE QString elideToWidth(const QString& text, QVariantList prefixWidths,
                                      qreal availableWidth) const;
 
-    /// Elide a file name so its extension stays visible (REQ-VIEW-021).
-    ///
-    /// `stemWidths[i]` is the advance width of the first `i` clusters of the stem, so the
-    /// caller's font metrics decide what fits; the extension and the ellipsis are always
-    /// kept whole when they fit at all.
-    Q_INVOKABLE QString elideName(const QString& name, QVariantList stemWidths,
-                                  qreal availableWidth) const;
+    /// Fit the full shaped caption, preserving grapheme boundaries and the suffix.
+    Q_INVOKABLE QString elideName(const QString& name, const QFont& font, qreal availableWidth) const;
 
     /// Shared lazy clock: one 30-second single-shot while views consume it.
     qint64 clockSeconds() const;

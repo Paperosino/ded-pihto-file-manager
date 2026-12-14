@@ -104,6 +104,7 @@ pub(crate) mod qobject {
         #[qproperty(QString, type_ahead_match, cxx_name = "typeAheadMatch")]
         #[qproperty(QString, type_ahead_error, cxx_name = "typeAheadError")]
         #[qproperty(bool, sort_descending, cxx_name = "sortDescending")]
+        #[qproperty(i32, secondary_sort, cxx_name = "secondarySort")]
         #[qproperty(i32, sort_field, cxx_name = "sortField")]
         #[qproperty(bool, mix_directories, cxx_name = "mixDirectories")]
         #[qproperty(bool, show_hidden, cxx_name = "showHidden")]
@@ -444,6 +445,9 @@ pub(crate) mod qobject {
         #[cxx_name = "toggleSort"]
         fn toggle_sort(self: Pin<&mut FolderModel>);
         #[qinvokable]
+        #[cxx_name = "addSortKey"]
+        fn add_sort_key(self: Pin<&mut FolderModel>, field: i32);
+        #[qinvokable]
         #[cxx_name = "sortBy"]
         fn sort_by(self: Pin<&mut FolderModel>, field: i32, descending: bool);
         #[qinvokable]
@@ -746,6 +750,7 @@ pub struct FolderModelRust {
     type_ahead_cancellation: CancellationToken,
     sort_descending: bool,
     sort_field: i32,
+    secondary_sort: i32,
     mix_directories: bool,
     sort_cancellation: CancellationToken,
     show_hidden: bool,
@@ -2615,14 +2620,36 @@ impl qobject::FolderModel {
     }
     pub fn sort_by(self: Pin<&mut Self>, field: i32, descending: bool) {
         let mixed = self.rust().mix_directories;
-        self.request_sort(field, descending, mixed);
+        self.request_sort(field, descending, mixed, 0);
+    }
+    pub fn add_sort_key(self: Pin<&mut Self>, field: i32) {
+        if decode_sort_field(field).is_none() {
+            return;
+        }
+        let state = self.rust();
+        let secondary = if field == state.sort_field {
+            0
+        } else if state.secondary_sort == field + 1 {
+            -(field + 1)
+        } else {
+            field + 1
+        };
+        let args = (state.sort_field, state.sort_descending, state.mix_directories);
+        self.request_sort(args.0, args.1, args.2, secondary);
     }
     pub fn set_folders_first(self: Pin<&mut Self>, enabled: bool) {
         let field = self.rust().sort_field;
         let descending = self.rust().sort_descending;
-        self.request_sort(field, descending, !enabled);
+        let secondary = self.rust().secondary_sort;
+        self.request_sort(field, descending, !enabled, secondary);
     }
-    fn request_sort(mut self: Pin<&mut Self>, field: i32, descending: bool, mixed: bool) {
+    fn request_sort(
+        mut self: Pin<&mut Self>,
+        field: i32,
+        descending: bool,
+        mixed: bool,
+        secondary: i32,
+    ) {
         self.as_mut().clear_type_ahead();
         let Some(sort_field) = decode_sort_field(field) else {
             return;
@@ -2651,7 +2678,16 @@ impl qobject::FolderModel {
             let mut context = OpContext::new(DirGeneration(generation));
             context.cancellation = cancellation.clone();
             context.deadline = Some(std::time::Instant::now() + std::time::Duration::from_secs(30));
-            let enriched = enrich_sort_metadata(entries, uri, sort_field, context).await;
+            let extra = secondary_key(secondary);
+            let enriched = async {
+                let entries =
+                    enrich_sort_metadata(entries, uri.clone(), sort_field, context.child()).await?;
+                match extra {
+                    Some((key, _)) => enrich_sort_metadata(entries, uri, key, context).await,
+                    None => Ok(entries),
+                }
+            }
+            .await;
             if cancellation.is_cancelled() {
                 return;
             }
@@ -2676,7 +2712,12 @@ impl qobject::FolderModel {
                 sort_indices(
                     &entries,
                     &mut visible,
-                    EntrySort { field: sort_field, descending, directories_first: !mixed },
+                    EntrySort {
+                        secondary: extra,
+                        field: sort_field,
+                        descending,
+                        directories_first: !mixed,
+                    },
                 );
                 if worker_token.is_cancelled() {
                     return None;
@@ -2717,6 +2758,7 @@ impl qobject::FolderModel {
                             model.as_mut().set_mix_directories(mixed);
                             model.as_mut().set_error(QString::default());
                             model.as_mut().set_sort_field(field);
+                            model.as_mut().set_secondary_sort(secondary);
                             model.as_mut().set_sort_descending(descending);
                             // The new sort is now this folder's view state (REQ-VIEW-001).
                             model.as_mut().remember_view();
@@ -2974,6 +3016,7 @@ impl qobject::FolderModel {
             &self.rust().entries,
             &mut visible,
             EntrySort {
+                secondary: secondary_key(self.rust().secondary_sort),
                 field: decode_sort_field(self.rust().sort_field).unwrap_or_default(),
                 descending: self.rust().sort_descending,
                 directories_first: !self.rust().mix_directories,
@@ -3085,9 +3128,8 @@ impl qobject::FolderModel {
         let (path, important) = folder_state_key(uri);
         let key = hics_fm_core::FolderKey { path: &path, important };
         let state = crate::view_store::store(|store| store.resolve(&key));
-        self.as_mut().rust_mut().sort_field = state.sort_field;
-        self.as_mut().rust_mut().sort_descending = state.sort_descending;
-        self.as_mut().rust_mut().show_hidden = state.show_hidden;
+        self.as_mut().set_sort_field(state.sort_field);
+        self.as_mut().set_secondary_sort(state.secondary_sort);
         self.as_mut().set_show_hidden(state.show_hidden);
         self.as_mut().set_sort_descending(state.sort_descending);
     }
@@ -3512,6 +3554,7 @@ impl qobject::FolderModel {
         let changed = crate::view_store::store(|store| {
             let state = hics_fm_core::ViewState {
                 sort_field: self.rust().sort_field,
+                secondary_sort: self.rust().secondary_sort,
                 sort_descending: self.rust().sort_descending,
                 show_hidden: self.rust().show_hidden,
                 ..store.resolve(&key)
@@ -3589,7 +3632,12 @@ impl qobject::FolderModel {
         let qt_thread = self.qt_thread();
         let descending = self.rust().sort_descending;
         let field = decode_sort_field(self.rust().sort_field).unwrap_or_default();
-        let sort = EntrySort { field, descending, directories_first: !self.rust().mix_directories };
+        let sort = EntrySort {
+            secondary: secondary_key(self.rust().secondary_sort),
+            field,
+            descending,
+            directories_first: !self.rust().mix_directories,
+        };
         let mime_rows = Arc::clone(&self.rust().mime_rows);
         runtime.spawn(async move {
             let result = collect(&uri, context, sort, false, Arc::clone(&mime_rows)).await;
@@ -5126,4 +5174,8 @@ mod publication_receipt_tests {
         assert!(!publication_selection_admitted(&context, &uri, &id, true, revision));
         Ok(())
     }
+}
+
+pub(crate) fn secondary_key(code: i32) -> Option<(hics_fm_core::SortField, bool)> {
+    decode_sort_field(code.checked_abs()? - 1).map(|field| (field, code < 0))
 }

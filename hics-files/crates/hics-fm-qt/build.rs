@@ -73,7 +73,7 @@ fn track_blob_sources() {
         "cpp/blobs/blobmaterial.h",
         "cpp/blobs/shaders/dpfm_blob.frag",
         "cpp/blobs/shaders/dpfm_blob.vert",
-        "ui.qrc",
+        "../../qml/ui.qrc",
     ] {
         println!("cargo:rerun-if-changed={file}");
     }
@@ -237,7 +237,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             qml_files: &[] as &[&str],
             ..Default::default()
         })
-        .qrc("ui.qrc")
+        .qrc("../../qml/ui.qrc")
         .qobject_header("cpp/folder_model_shim.h")
         .qobject_header("cpp/application.h")
         .qobject_header(cxx_qt_build::QObjectHeaderOpts::from("cpp/menu_control.h").moc_arguments(
