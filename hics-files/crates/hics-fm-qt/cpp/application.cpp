@@ -103,10 +103,8 @@ namespace hics {
 namespace {
 class WatchInputObserver final : public QObject {
     QPointer<QObject> m_root;
-    QPointer<QObject> m_main;
-    QPointer<QObject> m_destination;
 public:
-    explicit WatchInputObserver(QObject* root) : QObject(root), m_root(root), m_main(root->findChild<QObject*>("folderModel")), m_destination(root->findChild<QObject*>("copyDestinationModel")) {}
+    explicit WatchInputObserver(QObject* root) : QObject(root), m_root(root) {}
     bool eventFilter(QObject* watched, QEvent* event) override {
         const auto type = event->type();
         const bool pointerPress = type == QEvent::MouseButtonPress || type == QEvent::MouseButtonDblClick;
@@ -136,12 +134,10 @@ public:
             if (m_root) QMetaObject::invokeMethod(m_root, "observeUserInput", Qt::DirectConnection);
             if (!self || !receiver) return !receiver;
         }
-        switch(event->type()) {
-        case QEvent::KeyPress: case QEvent::MouseButtonPress: case QEvent::Wheel: case QEvent::TouchBegin:
-            if(m_main) QMetaObject::invokeMethod(m_main,"touchWatcher");
-            if(m_destination) QMetaObject::invokeMethod(m_destination,"touchWatcher");
-            break;
-        default: break;
+        if ((windowInput || imeInput || type == QEvent::Shortcut) && m_root) {
+            QPointer<QObject> receiver(watched);
+            QMetaObject::invokeMethod(m_root, "touchDirectoryWatchers", Qt::DirectConnection);
+            return !receiver;
         }
         return false;
     }
@@ -1034,7 +1030,13 @@ void SmokeProbe::check() {
     if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_REFRESH")==1 && m_refreshStage!=20) {
         auto* view=root->findChild<QQuickItem*>("folderView");
         if(view && qEnvironmentVariableIntValue("HICS_FM_SMOKE_REFRESH_GRID")==1 && !view->property("icons").toBool()) {
-            QMetaObject::invokeMethod(view,"setIcons",Q_ARG(bool,true));QMetaObject::invokeMethod(this,&SmokeProbe::check,Qt::QueuedConnection);return;
+            if (!QMetaObject::invokeMethod(view, "setIcons", Q_ARG(QVariant, true))
+                || !view->property("icons").toBool()) {
+                qWarning() << "refresh grid: could not switch to icons";
+                QCoreApplication::exit(310); return;
+            }
+            QMetaObject::invokeMethod(this, &SmokeProbe::check, Qt::QueuedConnection);
+            return;
         }
         auto* viewport=root->findChild<QQuickItem*>(view && view->property("icons").toBool() ? "gridViewport" : "listViewport");
         auto* projection=qobject_cast<QAbstractItemModel*>(model);
@@ -1051,6 +1053,14 @@ void SmokeProbe::check() {
         if (!m_refreshStage) {
             if(qEnvironmentVariableIntValue("HICS_FM_SMOKE_POLL")==1) {
                 if(model->property("watchMechanism").toString()!="polling") {QCoreApplication::exit(333);return;}
+                // Both deadlines are 1 s. Keep the prefix alive across a real polling
+                // tick in this probe only, so stage 5 still rejects a refresh that clears it.
+                auto* expiry = view->findChild<QObject*>("typeAheadExpiry");
+                if (!expiry || expiry->property("interval").toInt() != 1000
+                    || !expiry->setProperty("interval", 10000)) {
+                    qWarning() << "poll probe: missing or unexpected type-ahead timer";
+                    QCoreApplication::exit(316); return;
+                }
                 // The subsequent real key event must resume polling through the input observer.
                 QMetaObject::invokeMethod(model,"setWatchActivity",Q_ARG(int,3));
             }
@@ -1092,6 +1102,12 @@ void SmokeProbe::check() {
             const int row=rowFor(m_refreshCursor),first=rowFor(m_refreshAnchor);
             QQuickItem* item=nullptr;QMetaObject::invokeMethod(viewport,"itemAtIndex",Q_RETURN_ARG(QQuickItem*,item),Q_ARG(int,first));
             if(m_refreshResets || row<0 || !m_refreshIndex.isValid() || m_refreshIndex.row()!=row || view->property("currentIndex").toInt()!=row || model->property("selectedCount").toInt()!=1 || view->property("typeAheadText").toString()!="item-0060" || !item || qAbs(item->y()-viewport->property("contentY").toReal()-m_refreshOffset)>0.5 || find("/%21inserted.txt")<0 || find("/item-0090.txt")>=0) {qWarning()<<"refresh state"<<row<<first<<m_refreshResets<<m_refreshIndex.isValid()<<m_refreshIndex.row()<<model->property("selectedCount")<<view->property("currentIndex")<<view->property("typeAheadText")<<(item ? item->y()-viewport->property("contentY").toReal() : -999)<<m_refreshOffset;QCoreApplication::exit(316);return;}
+            if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_POLL") == 1) {
+                auto* expiry = view->findChild<QObject*>("typeAheadExpiry");
+                if (!expiry || !expiry->setProperty("interval", 1000)) {
+                    QCoreApplication::exit(316); return;
+                }
+            }
             QMetaObject::invokeMethod(view,"showContext",Q_ARG(QVariant,row),Q_ARG(QVariant,true),Q_ARG(QVariant,20),Q_ARG(QVariant,20));
             if(!QFile::rename(QDir::homePath()+"/item-0060.txt",QDir::homePath()+"/renamed-0060.txt")){QCoreApplication::exit(337);return;}
             m_refreshStage=27;m_watchExpected=m_watchApplied+1;
@@ -1155,7 +1171,7 @@ void SmokeProbe::check() {
         if(m_refreshStage==25) {if(watchProbe && m_watchApplied<m_watchExpected) return;frame(26);return;}
         if(m_refreshStage==26) {
             auto* field=root->findChild<QQuickItem*>("newFolderName");
-            if(!field || field->property("text").toString()!="draft-in-progress.txt" || !field->hasActiveFocus() || m_refreshIndex.isValid() || model->property("selectedCount").toInt()!=0 || !model->property("creationError").toString().contains(QStringLiteral("изменился"))) {QCoreApplication::exit(330);return;}
+            if(!field || field->property("text").toString()!="draft-in-progress.txt" || !field->hasActiveFocus() || m_refreshIndex.isValid() || model->property("selectedCount").toInt()!=0 || model->property("creationError").toString()!=hics_message(QStringLiteral("rename_draft_stale"))) {QCoreApplication::exit(330);return;}
             key(Qt::Key_Return);if(model->property("creatingDirectory").toBool() || !view->property("newFolderEditing").toBool()) {QCoreApplication::exit(331);return;}
             m_refreshStage=24;key(Qt::Key_Escape);
             const int row=find("/file2.txt");m_refreshIndex=projection->index(row,0);m_refreshCursor=identity(row);view->setProperty("currentIndex",row);QMetaObject::invokeMethod(model,"selectRow",Q_ARG(int,row),Q_ARG(int,0));
@@ -5039,7 +5055,7 @@ void SmokeProbe::check() {
                 QCoreApplication::exit(711); return;
             }
             m_viewKeepStage = 2;
-            QMetaObject::invokeMethod(view, "setIcons", Q_ARG(bool, true));
+            QMetaObject::invokeMethod(view, "setIcons", Q_ARG(QVariant, true));
             QTimer::singleShot(200, this, &SmokeProbe::check);
             return;
         }
@@ -5054,7 +5070,7 @@ void SmokeProbe::check() {
                 QCoreApplication::exit(712); return;
             }
             m_viewKeepStage = 3;
-            QMetaObject::invokeMethod(view, "setIcons", Q_ARG(bool, false));
+            QMetaObject::invokeMethod(view, "setIcons", Q_ARG(QVariant, false));
             QTimer::singleShot(200, this, &SmokeProbe::check);
             return;
         }
@@ -5256,12 +5272,12 @@ void SmokeProbe::check() {
             return;
         case 3:
             if (folder->property("busy").toBool()) return;
-            QMetaObject::invokeMethod(view, "setIcons", Q_ARG(bool, true));
+            QMetaObject::invokeMethod(view, "setIcons", Q_ARG(QVariant, true));
             m_focusRowStage = 4;
             QTimer::singleShot(150, this, &SmokeProbe::check);
             return;
         case 4:
-            QMetaObject::invokeMethod(view, "setIcons", Q_ARG(bool, false));
+            QMetaObject::invokeMethod(view, "setIcons", Q_ARG(QVariant, false));
             m_focusRowStage = 5;
             QTimer::singleShot(150, this, &SmokeProbe::check);
             return;

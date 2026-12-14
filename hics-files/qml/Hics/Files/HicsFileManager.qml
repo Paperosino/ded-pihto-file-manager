@@ -422,6 +422,11 @@ ApplicationWindow {
         function onActiveDirectoryModelChanged() { window.cancelPasteRead() }
     }
     onClosing: { fileClipboardReader.cancel(); pasteJob.cancel() }
+    function touchDirectoryWatchers() {
+        if (view) view.touchDirectoryWatchers()
+        if (secondaryLoader.item) secondaryLoader.item.fileView.touchDirectoryWatchers()
+        if (copyDialog && copyDialog.visible) copyDialog.touchDirectoryWatchers()
+    }
     function syncWatchActivity() {
         const state = !window.visible || window.visibility === Window.Minimized ? 2 : window.active ? 0 : 1
         if (view) {

@@ -1,6 +1,6 @@
 //! Navigation-owned shallow observation; bounded queued callbacks, no disk work in Qt.
 use super::*;
-use hics_fm_vfs::{PollState, RescanReason, WatchEvent, WatchMechanism, WatchMode, Watcher};
+use hics_fm_vfs::{PollState, RescanReason, WatchEvent, WatchMechanism, WatchMode};
 impl qobject::FolderModel {
     pub fn stop_watching(mut self: Pin<&mut Self>) {
         self.rust().watch_cancellation.cancel();
@@ -56,7 +56,7 @@ impl qobject::FolderModel {
         self.as_mut().set_watch_error(QString::default());
         let qt = self.qt_thread();
         runtime.spawn(async move {
-            let result=LocalBackend.watch(&uri,WatchMode::DirtyOnly,context).await;
+            let result=LocalBackend.observe(&uri,WatchMode::DirtyOnly,context).await;
             let mut stream=match result {
                 Ok(stream)=>stream,
                 Err(error)=>{
@@ -78,10 +78,6 @@ impl qobject::FolderModel {
             let mechanism=stream.mechanism();
             let (mut state,mut access)=*activity.borrow_and_update();
             stream.set_poll_state(state);
-            if std::env::var("HICS_FM_LOG").as_deref()==Ok("debug") {
-                use std::io::Write;
-                let _=writeln!(std::io::stderr().lock(),"watch {serial}: {mechanism:?}");
-            }
             // Registration and the initial listing may race; request a post-registration read.
             let started=token.clone();
             let (ack,received)=tokio::sync::oneshot::channel();
@@ -94,7 +90,6 @@ impl qobject::FolderModel {
                 let _=ack.send(());
             }).is_err() {return;}
             tokio::select!{biased;_=token.cancelled()=>return,_=received=>{}}
-            let mut reported_mechanism=mechanism;
             loop {
                 let next=tokio::select! {
                     biased;
@@ -112,13 +107,6 @@ impl qobject::FolderModel {
                     Ok(Some(event))=>Ok(event),Ok(None)=>return,Err(VfsError::Cancelled)=>return,Err(error)=>Err(error.to_string()),
                 };
                 let current_mechanism=stream.mechanism();
-                if current_mechanism!=reported_mechanism {
-                    if std::env::var("HICS_FM_LOG").as_deref()==Ok("debug") {
-                        use std::io::Write;
-                        let _=writeln!(std::io::stderr().lock(),"watch {serial}: {current_mechanism:?}");
-                    }
-                    reported_mechanism=current_mechanism;
-                }
                 let ended=event.is_err() || (current_mechanism!=WatchMechanism::Polling && matches!(&event,Ok(WatchEvent::Unmounted|WatchEvent::Rescan{reason:RescanReason::Invalidated})));
                 let active=token.clone();let (ack,received)=tokio::sync::oneshot::channel();
                 if qt.queue(move |mut model| {

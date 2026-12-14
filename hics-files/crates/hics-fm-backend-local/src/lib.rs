@@ -54,6 +54,10 @@ use tokio::sync::mpsc;
 pub struct LocalBackend;
 
 impl VfsBackend for LocalBackend {
+    fn watcher(&self) -> Option<&dyn hics_fm_vfs::Watcher> {
+        Some(self)
+    }
+
     fn sync_directory(
         &self,
         directory: &Uri,

@@ -273,3 +273,34 @@ async fn a_tree_size_counts_each_inode_once() -> Result<(), Box<dyn std::error::
     );
     Ok(())
 }
+
+#[tokio::test]
+async fn shared_backend_crosses_threads_with_independent_contexts()
+-> Result<(), Box<dyn std::error::Error>> {
+    use std::sync::Arc;
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("shared");
+    fs::write(&path, b"payload")?;
+    let target = Uri::from_absolute_bytes(path.as_os_str().as_bytes())?;
+    let backend: Arc<dyn VfsBackend> = Arc::new(LocalBackend);
+    let request = |generation, cancel| {
+        let backend = Arc::clone(&backend);
+        let target = target.clone();
+        let runtime = tokio::runtime::Handle::current();
+        tokio::task::spawn_blocking(move || {
+            let context = OpContext::new(DirGeneration(generation));
+            if cancel {
+                context.cancellation.cancel();
+            }
+            runtime.block_on(backend.stat(&target, Follow::NoFollow, StatSync::Refresh, context))
+        })
+    };
+    let cancelled = request(1, true);
+    let live = request(2, false);
+    let failed = cancelled.await.map_err(|_| "cancelled worker panicked")?;
+    let file = live.await.map_err(|_| "live worker panicked")??;
+    assert!(matches!(failed, Err(VfsError::Cancelled)));
+    assert_eq!(file.size, Some(7));
+    assert_eq!(Arc::strong_count(&backend), 1);
+    Ok(())
+}

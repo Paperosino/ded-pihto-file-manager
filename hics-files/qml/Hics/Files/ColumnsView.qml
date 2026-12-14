@@ -205,6 +205,14 @@ FocusScope {
         return index >= 0 && index < chain.count && left < viewport.contentX + viewport.width
             && left + chain.get(index).widthPx > viewport.contentX
     }
+    function touchDirectoryWatchers() {
+        if (!visible) return
+        for (const entry of cache) {
+            const index = chainIndex(entry.uri)
+            if (index >= 0 && (index === activeColumn || visibleColumn(index)))
+                entry.folderModel.touchWatcher()
+        }
+    }
     function syncActivity() {
         for (const entry of cache) {
             const index = chainIndex(entry.uri)

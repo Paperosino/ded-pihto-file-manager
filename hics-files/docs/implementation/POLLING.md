@@ -1,6 +1,6 @@
 # Адаптивный polling-fallback открытого каталога
 
-Продолжение WATCHER.md и §9.4 `06-vfs.md`. Это локальный directory-metadata observer. Рекурсивный scheduler, сетевые интервалы/тома и полная watcher architecture ещё требуют реализации.
+Продолжение WATCHER.md и §9.4 `06-vfs.md`. Таблица ниже относится к локальным каталогам. На распознанных сетевых монтированиях Active и Visible используют 5 с, Background — 30 с. Рекурсивный обход пока не поддерживается.
 
 ## Выбор механизма и переходы
 
@@ -10,7 +10,7 @@ Native subscription обёрнута adaptive lifetime owner. IN_MOVE_SELF/DELET
 
 Polling при временном NotFound сохраняет Missing fingerprint и продолжает ждать. Missing→Present/Present→Missing вызывает Rescan. Восстановление исходного path обнаруживается автоматически; ручной F5 для этого больше не обязателен. Нативная подписка автоматически обратно не восстанавливается: после fallback остаётся polling до новой navigation/registration. Полное parent-watch/rebind, mount events и retry/backoff ещё не завершены.
 
-`WatchSubscription.mechanism()` сообщает текущий Inotify/Polling, а не только механизм начальной регистрации. Qt обновляет watchMechanism; idle status/destination picker показывают «автообновление опросом» существующими HICS fonts/colors. HICS_FM_LOG=debug печатает механизм при старте и переходе без имени файла/секретов; serial всё ещё per-model, не глобальный WatchId.
+`WatchSubscription.mechanism()` сообщает текущий Inotify/Polling, а не только механизм начальной регистрации. Qt обновляет watchMechanism; idle status/destination picker показывают «автообновление опросом» существующими HICS fonts/colors. HICS_FM_LOG=debug печатает механизм при старте и переходе без имени файла/секретов. Номер выдаёт RegisteredWatch один раз на весь срок подписки. Локальный Qt serial отбрасывает устаревшие callback и в лог не попадает.
 
 ## Политика времени
 
@@ -23,7 +23,7 @@ VFS PollPolicy использует std::time::Instant:
 | Background: скрыто/минимизировано | 30 s |
 | Suspended/неактивность ≥ 600 s вне Active | ∞ |
 
-Window.active/visibility управляют состоянием главного view и destination picker. Новых вкладок пока нет, но setWatchActivity API принимает соответствующее background состояние. Becoming Active считается доступом; touch сбрасывает idle и возобновляет paused observer. Прозрачный QObject event filter замечает KeyPress/MouseButtonPress/Wheel/TouchBegin внутри приложения, вызывает touchWatcher у двух существующих моделей и всегда возвращает false. Он не перехватывает событие и не работает на каждом mouse move.
+Окно передаёт активность обеим панелям, колонкам и диалогу копирования. Переход в Active считается обращением. WatchInputObserver передаёт нажатия, прокрутку, касания, ввод IME и горячие клавиши через корень QML. touchWatcher сбрасывает простой, включая вторую панель, активную и видимые колонки, открытый диалог копирования. Скрытые колонки в кэше сохраняют паузу. Повторная доставка на каждый QQuickItem и движение указателя не запускают обход.
 
 Изменение активности передаётся одним watch-channel latest-value сообщением с access counter. Observer task выбирает cancellation/activity/event, отменяет старое ожидание безопасно и применяет новую политику. Backend хранит next_due между вызовами: частый ввод не откладывает очередной probe. Missed ticks не догоняются серией запросов. При idle pause нет активного polling timer; доступ/смена состояния будит task через channel. Native inotify delivery ещё не адаптирует тяжёлый refresh под background — это отдельная открытая работа.
 
@@ -46,8 +46,10 @@ Fingerprint содержит kind/dev/inode/mount/birth/mtime/ctime/size с со
 - Это software/offscreen acceptance. Poll GUI принудительно задаёт Active для предсказуемого 1 s интервала; реальный фокус/видимость всех платформ не объявлены принятыми. Native/a11y/power/performance matrix остаётся открытой.
 
 ```bash
-HICS_FM_SMOKE_POLL=1 python3 scripts/gui-smoke.py --output /tmp/poll-list.png
-HICS_FM_SMOKE_POLL=1 HICS_FM_SMOKE_REFRESH_GRID=1 HICS_FM_SMOKE_NARROW=1 HICS_FM_REDUCED_MOTION=1 python3 scripts/gui-smoke.py --output /tmp/poll-grid.png
+HICS_FM_SMOKE_POLL=1 python3 scripts/gui-smoke.py --binary "$CARGO_TARGET_DIR/debug/hics-fm-app" --output /var/tmp/dpfm/poll-list.png
+HICS_FM_SMOKE_POLL=1 HICS_FM_SMOKE_REFRESH_GRID=1 HICS_FM_SMOKE_NARROW=1 HICS_FM_REDUCED_MOTION=1 python3 scripts/gui-smoke.py --binary "$CARGO_TARGET_DIR/debug/hics-fm-app" --output /var/tmp/dpfm/poll-grid.png
 ```
+
+В проверке опроса интервал сброса префикса поиска временно увеличен с 1 до 10 с до первого обновления. Иначе истечение префикса совпадает с очередным опросом, и проверка не может отличить сброс по таймеру от потери состояния списка. На этапе 5 интервал восстанавливается. Штатные интервалы опроса остаются неизменными. Проверка ошибки замены сравнивает текст с переводом кода rename_draft_stale в выбранной локали.
 
 Первичные основания: [inotify(7)](https://man7.org/linux/man-pages/man7/inotify.7.html), [statx(2)](https://man7.org/linux/man-pages/man2/statx.2.html). Все 1865 требований и VIS supplement сохраняются; перечисленные проверки не означают завершения всей спецификации.

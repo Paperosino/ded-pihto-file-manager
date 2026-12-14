@@ -27,6 +27,7 @@ Dialog {
     readonly property var report: job.snapshot.length ? JSON.parse(job.snapshot) : ({checkedSources: 0, pauseStatus: "running", currentSpeedBps: null, currentEtaSeconds: null, currentStalled: false, currentBytes: "0", currentTotalBytes: null, currentStage: "preparing", requiredBytes: null, availableBytes: null, spaceWarning: "", phase: 0, total: 0, processed: 0, copied: 0, failed: 0, warnings: 0, bytes: "0", current: "", error: "", rows: [], truncated: false})
     function sizeText(decimal) { return Format.dataSizeText(typeof decimal === "string" ? decimal : "") || qsTr("unknown") }
     function speedText(bytesPerSecond) { return Format.dataRate(bytesPerSecond) || qsTr("unknown") }
+    function touchDirectoryWatchers() { if (destination) destination.touchWatcher() }
     function setWatchActivity(state) { if (destination) destination.setWatchActivity(state) }
     function showFor(sources, initialTarget) {
         if (!job.busy && !destination.creatingDirectory) {

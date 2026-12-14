@@ -188,6 +188,22 @@ mod tests {
                 .collect::<Result<_, _>>()?,
         ))
     }
+    #[tokio::test]
+    async fn backend_without_watcher_refuses_registration() -> TestResult {
+        let (backend, _, targets) = fixture(None)?;
+        let backend: &dyn VfsBackend = backend.as_ref();
+        assert!(backend.watcher().is_none());
+        let result = backend
+            .observe(
+                &targets[0],
+                crate::WatchMode::Shallow,
+                OpContext::new(hics_fm_core::DirGeneration(1)),
+            )
+            .await;
+        assert!(matches!(result, Err(VfsError::Unsupported { op: "watch", .. })));
+        Ok(())
+    }
+
     async fn started(events: &mut mpsc::UnboundedReceiver<Event>) -> TestResult<usize> {
         loop {
             if let Event::Started(index) = events.recv().await.ok_or("fake event channel closed")? {

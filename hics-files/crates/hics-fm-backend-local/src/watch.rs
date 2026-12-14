@@ -59,7 +59,11 @@ impl Watcher for LocalBackend {
         mode: WatchMode,
         context: OpContext,
     ) -> hics_fm_vfs::WatchRegistration {
-        watch_with_budget(target.clone(), mode, context, WATCH_SLOTS.clone())
+        let registration = watch_with_budget(target.clone(), mode, context, WATCH_SLOTS.clone());
+        Box::pin(async move {
+            let stream = registration.await?;
+            Ok(Box::new(hics_fm_vfs::RegisteredWatch::new(stream)?) as Box<dyn WatchSubscription>)
+        })
     }
 }
 fn watch_with_budget(
@@ -415,6 +419,32 @@ mod tests {
         drop(watch);
         Ok(())
     }
+    #[tokio::test]
+    async fn independent_watch_ids_survive_fallback() -> Result<(), Box<dyn std::error::Error>> {
+        use hics_fm_vfs::{VfsBackend, WatchMechanism};
+        let dir = tempfile::tempdir()?;
+        let child = dir.path().join("private-watch-name");
+        std::fs::create_dir(&child)?;
+        let target = Uri::from_absolute_bytes(child.as_os_str().as_bytes())?;
+        let backend: &dyn VfsBackend = &LocalBackend;
+        assert!(backend.watcher().is_some());
+        let start =
+            || backend.observe(&target, WatchMode::DirtyOnly, OpContext::new(DirGeneration(1)));
+        let mut first = start().await?;
+        let second = start().await?;
+        let id = first.watch_id().ok_or("no watch ID")?;
+        assert_ne!(id, second.watch_id().ok_or("no second watch ID")?);
+        assert_eq!(first.mechanism(), WatchMechanism::Inotify);
+        std::fs::remove_dir(&child)?;
+        assert_eq!(
+            tokio::time::timeout(Duration::from_secs(3), first.next_event()).await??,
+            Some(WatchEvent::Rescan { reason: RescanReason::Invalidated })
+        );
+        assert_eq!(first.mechanism(), WatchMechanism::Polling);
+        assert_eq!(first.watch_id(), Some(id));
+        Ok(())
+    }
+
     #[tokio::test]
     async fn deletion_releases_the_only_native_slot_before_polling_is_dropped()
     -> Result<(), Box<dyn std::error::Error>> {

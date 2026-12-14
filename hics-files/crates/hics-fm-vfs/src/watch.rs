@@ -50,6 +50,10 @@ pub enum WatchMechanism {
 /// Lifetime-owned subscription. Dropping it releases native descriptors and budget.
 /// Pull-based delivery bounds user-space buffering without a detached producer task.
 pub trait WatchSubscription: Send {
+    /// Process-wide diagnostic identity for registered observers.
+    fn watch_id(&self) -> Option<u64> {
+        None
+    }
     /// Report the current mechanism; observation loss may switch it to polling.
     fn mechanism(&self) -> WatchMechanism;
     /// Update polling activity; native event subscriptions may ignore this.
@@ -68,4 +72,67 @@ pub type WatchRegistration =
 pub trait Watcher: Send + Sync {
     /// Register before listing; rescan once registration completes to cover startup races.
     fn watch(&self, target: &Uri, mode: WatchMode, context: OpContext) -> WatchRegistration;
+}
+
+/// One lifetime and identity across native and fallback subscriptions.
+/// No paths or user-supplied strings are included in diagnostics.
+pub struct RegisteredWatch {
+    id: u64,
+    inner: Box<dyn WatchSubscription>,
+    reported: WatchMechanism,
+    debug: bool,
+}
+
+impl RegisteredWatch {
+    /// Assign a non-recycled ID only after successful registration.
+    pub fn new(inner: Box<dyn WatchSubscription>) -> Result<Self, VfsError> {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static NEXT: AtomicU64 = AtomicU64::new(1);
+        let id = NEXT
+            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+            .map_err(|_| VfsError::InvalidInput("watch ID exhausted".into()))?;
+        let watch = Self {
+            id,
+            reported: inner.mechanism(),
+            inner,
+            debug: std::env::var("HICS_FM_LOG").as_deref() == Ok("debug"),
+        };
+        watch.report();
+        Ok(watch)
+    }
+
+    fn report(&self) {
+        if self.debug {
+            use std::io::Write;
+            let _ = writeln!(std::io::stderr().lock(), "watch {}: {:?}", self.id, self.reported);
+        }
+    }
+}
+
+impl WatchSubscription for RegisteredWatch {
+    fn watch_id(&self) -> Option<u64> {
+        Some(self.id)
+    }
+    fn mechanism(&self) -> WatchMechanism {
+        self.inner.mechanism()
+    }
+    fn touch(&mut self) {
+        self.inner.touch();
+    }
+    fn set_poll_state(&mut self, state: PollState) {
+        self.inner.set_poll_state(state);
+    }
+    fn next_event(
+        &mut self,
+    ) -> Pin<Box<dyn Future<Output = Result<Option<WatchEvent>, VfsError>> + Send + '_>> {
+        Box::pin(async move {
+            let event = self.inner.next_event().await;
+            let mechanism = self.inner.mechanism();
+            if mechanism != self.reported {
+                self.reported = mechanism;
+                self.report();
+            }
+            event
+        })
+    }
 }

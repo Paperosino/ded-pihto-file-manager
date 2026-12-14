@@ -19964,18 +19964,19 @@
    "source": "docs/spec/06-vfs.md",
    "line": 684,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
     "crates/hics-fm-vfs/src/metadata.rs",
     "crates/hics-fm-vfs/src/lib.rs",
     "crates/hics-fm-backend-local/src/metadata.rs",
-    "crates/hics-fm-backend-local/src/sys/native.rs"
+    "crates/hics-fm-backend-local/src/sys/native.rs",
+    "VfsBackend: Send + Sync + 'static. LocalBackend is stateless. No thread_local connection state in production VFS, local or storage sources."
    ],
    "verification_evidence": [
     "backend unit/integration mask, follow policy, cancellation and queue tests: PASS 2026-11-27",
-    "scripts/test-cli-metadata.py: local CLI JSON/flags/raw bytes PASS 2026-11-27"
-   ],
-   "remaining": "No full statx_batch/io_uring, remote backend, all-filesystem acceptance, strace or mask performance benchmark. META-036 vs VFS-028 mask conflict documented in IMPLEMENTATION_STATUS.md. GUI properties and selection restoration not wired."
+    "scripts/test-cli-metadata.py: local CLI JSON/flags/raw bytes PASS 2026-11-27",
+    "shared_backend_crosses_threads_with_independent_contexts shares Arc<dyn VfsBackend> on blocking workers. One cancelled request leaves a real seven-byte metadata read intact."
+   ]
   },
   {
    "id": "REQ-VFS-015",
@@ -20416,16 +20417,17 @@
    "source": "docs/spec/06-vfs.md",
    "line": 1781,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
     "2026-11-27: Independent Watcher/WatchSubscription trait; LocalBackend shallow/dirty registration; Recursive fails Unsupported. See docs/implementation/WATCHER.md.",
-    "WatchSubscription now exposes current mechanism plus polling activity/touch; backend changes mechanism after native observation loss."
+    "WatchSubscription now exposes current mechanism plus polling activity/touch; backend changes mechanism after native observation loss.",
+    "VfsBackend::watcher() returns the optional Watcher interface as the WATCH capability, avoiding an independent boolean flag. Qt registers through observe. Lifetime uses an owned pull stream and Drop."
    ],
    "verification_evidence": [
     "Real kernel raw-parent burst/coalescence/cancellation/deadline/delete tests; injected record parser overflow+ignored/malformed tests; real Qt external-change list and narrow grid observer probes PASS. No real kernel overflow claim.",
-    "Final 2026-11-27: 130 workspace tests/build/strict Clippy PASS; combined 16 GUI probes normal/narrow + warnings, raw rename and sparse-space gates PASS with observer enabled. HICS checkout unchanged."
-   ],
-   "remaining": "Exact WatchId/sink/mode/mechanism API, WATCH capability integration and explicit backend-without-watch compile gate remain incomplete."
+    "Final 2026-11-27: 130 workspace tests/build/strict Clippy PASS; combined 16 GUI probes normal/narrow + warnings, raw rename and sparse-space gates PASS with observer enabled. HICS checkout unchanged.",
+    "backend_without_watcher_refuses_registration compiles a backend with no Watcher, verifies absent capability and Unsupported. independent_watch_ids_survive_fallback verifies LocalBackend via dyn VfsBackend."
+   ]
   },
   {
    "id": "REQ-VFS-061",
@@ -20485,28 +20487,30 @@
    "source": "docs/spec/06-vfs.md",
    "line": 1786,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "2026-11-27: PollPolicy Active/Visible/Background/Suspended uses 1/5/30/infinite timing. Qt window focus/visibility and transparent input observer drive latest-value activity channel. See docs/implementation/POLLING.md."
+    "2026-11-27: PollPolicy Active/Visible/Background/Suspended uses 1/5/30/infinite timing. Qt window focus/visibility and transparent input observer drive latest-value activity channel. See docs/implementation/POLLING.md.",
+    "Local polling applies monotonic 1/5/30 s deadlines and pauses without a timer in Suspended. Network mounts use the separate 5 s minimum. Pane, visibility and column activity feed the observer."
    ],
    "verification_evidence": [
-    "134 workspace tests/build/strict Clippy PASS. Real local budget fallback, monotonic policy, raw metadata stream/missing-return, controlled dropped-receive transition; software GUI polling list/narrow grid pause-input-resume/automatic return and native-to-polling transition PASS. No real kernel ENOSPC or ten-minute wall-clock claim."
-   ],
-   "remaining": "Real platform focus/visibility/occlusion/tab/native power matrix, network-specific timing, full child metadata freshness and recursive scheduler remain incomplete."
+    "134 workspace tests/build/strict Clippy PASS. Real local budget fallback, monotonic policy, raw metadata stream/missing-return, controlled dropped-receive transition; software GUI polling list/narrow grid pause-input-resume/automatic return and native-to-polling transition PASS. No real kernel ENOSPC or ten-minute wall-clock claim.",
+    "PollPolicy interval and transition unit tests, real poll/list and narrow grid input-resume probes. Tests cover the scheduling contract, not compositor-specific occlusion or power consumption."
+   ]
   },
   {
    "id": "REQ-VFS-066",
    "source": "docs/spec/06-vfs.md",
    "line": 1787,
    "level": "SHOULD",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "2026-11-27: Monotonic policy stops polling at 600 seconds unfocused idle; access/focus resumes, input does not defer next scheduled probe. Paused observer has no active periodic timer. See docs/implementation/POLLING.md."
+    "2026-11-27: Monotonic policy stops polling at 600 seconds unfocused idle; access/focus resumes, input does not defer next scheduled probe. Paused observer has no active periodic timer. See docs/implementation/POLLING.md.",
+    "PollPolicy suspends unfocused polling after 600 s without access as specified in section 9.4. Window input reaches both panels, visible columns and the open destination dialog. Hidden cached columns stay suspended."
    ],
    "verification_evidence": [
-    "134 workspace tests/build/strict Clippy PASS. Real local budget fallback, monotonic policy, raw metadata stream/missing-return, controlled dropped-receive transition; software GUI polling list/narrow grid pause-input-resume/automatic return and native-to-polling transition PASS. No real kernel ENOSPC or ten-minute wall-clock claim."
-   ],
-   "remaining": "Ten-minute native wall-clock/power acceptance and all application/AT-SPI input lifecycle cases remain unverified."
+    "134 workspace tests/build/strict Clippy PASS. Real local budget fallback, monotonic policy, raw metadata stream/missing-return, controlled dropped-receive transition; software GUI polling list/narrow grid pause-input-resume/automatic return and native-to-polling transition PASS. No real kernel ENOSPC or ten-minute wall-clock claim.",
+    "Injected monotonic times at 599/600 s, touch, focus and sustained Active. GUI forces Suspended then wakes via keyboard and verifies external changes without F5. No ten-minute physical battery measurement."
+   ]
   },
   {
    "id": "REQ-VFS-067",
@@ -20562,17 +20566,18 @@
    "source": "docs/spec/06-vfs.md",
    "line": 1791,
    "level": "SHOULD",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
     "2026-11-27: HICS_FM_LOG=debug prints per-model watch serial and inotify shallow mechanism/200 ms policy. See docs/implementation/WATCHER.md.",
-    "2026-11-27: Current mechanism query and Qt watchMechanism report Inotify/Polling; HICS_FM_LOG=debug reports startup/transition. Debug GUI output observed Inotify then Polling. See docs/implementation/POLLING.md."
+    "2026-11-27: Current mechanism query and Qt watchMechanism report Inotify/Polling; HICS_FM_LOG=debug reports startup/transition. Debug GUI output observed Inotify then Polling. See docs/implementation/POLLING.md.",
+    "Process-wide non-recycled IDs on LocalBackend registrations; RegisteredWatch reports initial mechanism and transitions without paths, while Qt serial remains local to callback rejection."
    ],
    "verification_evidence": [
     "Real kernel raw-parent burst/coalescence/cancellation/deadline/delete tests; injected record parser overflow+ignored/malformed tests; real Qt external-change list and narrow grid observer probes PASS. No real kernel overflow claim.",
     "Final 2026-11-27: 130 workspace tests/build/strict Clippy PASS; combined 16 GUI probes normal/narrow + warnings, raw rename and sparse-space gates PASS with observer enabled. HICS checkout unchanged.",
-    "134 workspace tests/build/strict Clippy PASS. Real local budget fallback, monotonic policy, raw metadata stream/missing-return, controlled dropped-receive transition; software GUI polling list/narrow grid pause-input-resume/automatic return and native-to-polling transition PASS. No real kernel ENOSPC or ten-minute wall-clock claim."
-   ],
-   "remaining": "Global unique WatchId/structured diagnostics and full capability/mechanism-query API remain incomplete."
+    "134 workspace tests/build/strict Clippy PASS. Real local budget fallback, monotonic policy, raw metadata stream/missing-return, controlled dropped-receive transition; software GUI polling list/narrow grid pause-input-resume/automatic return and native-to-polling transition PASS. No real kernel ENOSPC or ten-minute wall-clock claim.",
+    "scripts/test-watch-log.sh verifies unique IDs and Inotify to Polling continuity on actual deletion with HICS_FM_LOG=debug and no watch diagnostics at info."
+   ]
   },
   {
    "id": "REQ-VFS-071",

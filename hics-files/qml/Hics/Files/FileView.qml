@@ -74,6 +74,10 @@ FocusScope {
         directoryModel.goUp()
         return true
     }
+    function touchDirectoryWatchers() {
+        directoryModel.touchWatcher()
+        if (readyColumnsItem) readyColumnsItem.touchDirectoryWatchers()
+    }
     function setWatchActivity(state) {
         watchActivity = state
         activeDirectoryModel.setWatchActivity(state)
@@ -909,7 +913,7 @@ FocusScope {
         typeAheadIncludeCurrent = includeCurrent
         activeDirectoryModel.findTypeAhead(typeInput.text, currentIndex, reverse, includeCurrent)
     }
-    Timer { id: prefixTimer; interval: 1000; onTriggered: root.clearTypeAhead() }
+    Timer { id: prefixTimer; objectName: "typeAheadExpiry"; interval: 1000; onTriggered: root.clearTypeAhead() }
     // REQ-A11Y-012: the type-ahead input is an implementation detail, not something a
     // screen reader should announce. `Accessible.ignored` on the TextInput itself has no
     // effect (Qt only reads the attached property from the item that owns a Control or a

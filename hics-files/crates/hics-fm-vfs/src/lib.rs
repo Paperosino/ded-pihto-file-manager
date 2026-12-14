@@ -6,8 +6,8 @@ mod poll;
 pub use poll::{PollPolicy, PollState};
 mod watch;
 pub use watch::{
-    RescanReason, WatchEvent, WatchMechanism, WatchMode, WatchRegistration, WatchSubscription,
-    Watcher,
+    RegisteredWatch, RescanReason, WatchEvent, WatchMechanism, WatchMode, WatchRegistration,
+    WatchSubscription, Watcher,
 };
 
 mod pause;
@@ -439,6 +439,22 @@ pub enum RenameFlags {
 
 /// Initial VFS contract for the listing vertical slice. Further operations extend this trait.
 pub trait VfsBackend: Send + Sync + 'static {
+    /// Optional WATCH capability. Returning the interface itself keeps the
+    /// advertised capability and the registration implementation in sync.
+    fn watcher(&self) -> Option<&dyn Watcher> {
+        None
+    }
+
+    /// Register a directory observer, or explicitly refuse unsupported backends.
+    fn observe(&self, target: &Uri, mode: WatchMode, context: OpContext) -> WatchRegistration {
+        match self.watcher() {
+            Some(watcher) => watcher.watch(target, mode, context),
+            None => {
+                Box::pin(async { Err(VfsError::Unsupported { op: "watch", scheme: "unknown" }) })
+            },
+        }
+    }
+
     /// Flush one captured directory's namespace changes to stable storage.
     /// The backend must pin/revalidate the directory identity and refuse unsupported
     /// durability instead of reporting success. This does not mutate child names.
